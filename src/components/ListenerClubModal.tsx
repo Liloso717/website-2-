@@ -10,14 +10,12 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Crown,
+  Copy,
   Disc3,
   Flame,
+  Link2,
   Lock,
-  Medal,
   RotateCcw,
-  Star,
-  ThumbsUp,
   Trophy,
   Unlock,
   Zap,
@@ -51,7 +49,10 @@ import {
   ListenerProfile,
   ListenerReview,
   ModalType,
+  ProfileReview,
+  ProfileSocialLinks,
   SongRatingMap,
+  TalentPortfolioItem,
   Top10Ranking,
   formatListenDuration,
 } from '../types';
@@ -67,14 +68,10 @@ import {
   buildDailyActivitySeries,
   computeClubScoreProgress,
   computeLevelInfo,
-  createListenerReview,
   loadAnsweredTriviaIds,
-  loadHelpfulReviewIds,
   loadMentionsSentCount,
   loadTrackListenMap,
-  markReviewHelpful,
   saveAnsweredTriviaIds,
-  saveHelpfulReviewIds,
   subscribeListenerReviews,
 } from '../services/community';
 import { GamesHubStudio } from './GamesHubStudio';
@@ -86,6 +83,11 @@ import { SegmentedControl } from './dissolve/segmented-control';
 import { UserProfileTwoStep } from './UserProfileTwoStep';
 import { VipLifeOsHub } from './VipLifeOsHub';
 import { VipLeaderboardStudio } from './VipLeaderboardStudio';
+import { ProfileReviewsSection } from './ProfileReviewsSection';
+import {
+  buildBrandedProfileDisplay,
+  buildShareableProfileUrl,
+} from '../services/profileLinks';
 
 interface ListenerClubModalProps {
   profile: ListenerProfile | null;
@@ -105,6 +107,11 @@ interface ListenerClubModalProps {
     tagline: string;
     city: string;
     socialHandle: string;
+    talentHeadline?: string;
+    primaryTalent?: string;
+    secondaryTalent?: string;
+    availableForHire?: boolean;
+    socialLinks?: ProfileSocialLinks;
   }) => Promise<void>;
   onAddQuizPoints: (points: number, sourceLabel: string) => Promise<void>;
   onRecordReviewSubmitted: () => Promise<void>;
@@ -136,17 +143,19 @@ interface ListenerClubModalProps {
   onDailyCheckIn?: () => Promise<void>;
   isOfficialMember?: boolean;
   memberTier?: string;
+  portfolioItems?: TalentPortfolioItem[];
+  profileReviews?: ProfileReview[];
+  onShowToast?: (title: string, subtitle?: string) => void;
+  onPreviewPublicProfile?: (profile: ListenerProfile) => void;
 }
 
 export type ClubSubTab =
   | 'profile'
   | 'dailyActivity'
   | 'stats'
-  | 'first100'
   | 'leaderboard'
   | 'socialWall'
   | 'artistryAnalytics'
-  | 'reviews'
   | 'cashin'
   | 'wrapped'
   | 'top10'
@@ -159,9 +168,7 @@ type VipSubView =
   | 'menu'
   | 'analytics'
   | 'social'
-  | 'leaderboard'
-  | 'first100'
-  | 'reviews';
+  | 'leaderboard';
 
 type ProfileSectionKey =
   | 'wrapped'
@@ -207,7 +214,7 @@ export function ListenerClubModal({
   copiedKey,
   onSaveProfile,
   onAddQuizPoints,
-  onRecordReviewSubmitted,
+  onRecordReviewSubmitted: _onRecordReviewSubmitted,
   onShareWrapped,
   onNavigateModal,
   onTriggerHaptic,
@@ -236,6 +243,10 @@ export function ListenerClubModal({
   onDailyCheckIn,
   isOfficialMember = false,
   memberTier,
+  portfolioItems = [],
+  profileReviews = [],
+  onShowToast,
+  onPreviewPublicProfile,
 }: ListenerClubModalProps) {
   const allCatalog =
     catalogTracks && catalogTracks.length > 0 ? catalogTracks : SOUNDCLOUD_ALL_109_TRACKS;
@@ -423,41 +434,11 @@ export function ListenerClubModal({
     onTriggerHaptic(8);
   };
 
-  const [first100Scope, setFirst100Scope] = useState<'top20' | 'all100'>('top20');
-
-  // First 100 Club Roster — ranked strictly by W's (winsCount) & Club Points (clubPoints)
-  const first100Roster = useMemo(() => {
-    const merged = [...leaderboard];
-    if (profile && !merged.some((m) => m.profileId === profile.profileId)) {
-      merged.push(profile);
-    }
-    return merged
-      .sort((a, b) => {
-        const scoreA = (a.winsCount || 0) * 1000 + (a.clubPoints || 0);
-        const scoreB = (b.winsCount || 0) * 1000 + (b.clubPoints || 0);
-        if (scoreB !== scoreA) return scoreB - scoreA;
-        return (b.xpScore || 0) - (a.xpScore || 0);
-      })
-      .slice(0, 100);
-  }, [leaderboard, profile]);
-
-  const top20FansRoster = useMemo(() => first100Roster.slice(0, 20), [first100Roster]);
-
-  const myFirst100Rank = useMemo(() => {
-    if (!profile) return 0;
-    const idx = first100Roster.findIndex((m) => m.profileId === profile.profileId);
-    return idx >= 0 ? idx + 1 : 0;
-  }, [first100Roster, profile]);
-
   const inspectedMember = useMemo(() => {
     if (!inspectedProfileId) return null;
     if (profile && profile.profileId === inspectedProfileId) return profile;
-    return (
-      first100Roster.find((m) => m.profileId === inspectedProfileId) ||
-      leaderboard.find((m) => m.profileId === inspectedProfileId) ||
-      null
-    );
-  }, [inspectedProfileId, profile, first100Roster, leaderboard]);
+    return leaderboard.find((m) => m.profileId === inspectedProfileId) || null;
+  }, [inspectedProfileId, profile, leaderboard]);
 
   useEffect(() => {
     if (!initialTab) return;
@@ -496,14 +477,7 @@ export function ListenerClubModal({
   const [guessPlaying, setGuessPlaying] = useState(false);
   const guessAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
-  // Review Rewards state
   const [reviews, setReviews] = useState<ListenerReview[]>([]);
-  const [reviewTarget, setReviewTarget] = useState<string>(currentTrackTitle);
-  const [reviewRating, setReviewRating] = useState<number>(5);
-  const [reviewHeadline, setReviewHeadline] = useState<string>('');
-  const [reviewComment, setReviewComment] = useState<string>('');
-  const [submittingReview, setSubmittingReview] = useState<boolean>(false);
-  const [helpfulReviewIds, setHelpfulReviewIds] = useState<string[]>(() => loadHelpfulReviewIds());
 
   useEffect(() => {
     const unsubReviews = subscribeListenerReviews(setReviews);
@@ -527,12 +501,6 @@ export function ListenerClubModal({
       setGuessPlaying(false);
     }
   }, [isGamesMode, gamesSubView, triviaMode]);
-
-  useEffect(() => {
-    if (!reviewTarget) {
-      setReviewTarget(currentTrackTitle);
-    }
-  }, [currentTrackTitle, reviewTarget]);
 
   const effectiveListenSeconds = Math.max(
     profile?.totalListenSeconds || 0,
@@ -793,48 +761,6 @@ export function ListenerClubModal({
     return 0;
   };
 
-  const handleSubmitReview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!profile || !reviewHeadline.trim() || !reviewComment.trim() || submittingReview) return;
-    setSubmittingReview(true);
-    try {
-      await createListenerReview({
-        profile,
-        targetLabel: reviewTarget.trim() || currentTrackTitle,
-        rating: reviewRating,
-        headline: reviewHeadline,
-        comment: reviewComment,
-        rewardXp: 150,
-      });
-      setReviewHeadline('');
-      setReviewComment('');
-      setReviewRating(5);
-      await onRecordReviewSubmitted();
-      onTriggerHaptic([12, 24, 12]);
-    } finally {
-      setSubmittingReview(false);
-    }
-  };
-
-  const handleHelpfulReview = async (reviewId: string) => {
-    if (helpfulReviewIds.includes(reviewId)) return;
-    const next = [...helpfulReviewIds, reviewId];
-    setHelpfulReviewIds(next);
-    saveHelpfulReviewIds(next);
-    onTriggerHaptic(8);
-    await markReviewHelpful(reviewId);
-  };
-
-  const targetPresets = useMemo(
-    () => [
-      currentTrackTitle,
-      '109+ SoundCloud Catalog',
-      'Listen on Apple Music',
-      '360° Spatial Lookbook',
-    ],
-    [currentTrackTitle]
-  );
-
   return (
     <div ref={containerRef} className="space-y-4 animate-fadeIn">
       {/* Header & Main Hub: Two-Step User Profile vs Games & Quests vs Sorted Life OS VIP */}
@@ -866,11 +792,15 @@ export function ListenerClubModal({
             onDailyCheckIn={onDailyCheckIn}
             isOfficialMember={isOfficialMember}
             memberTier={memberTier}
+            portfolioItems={portfolioItems}
+            profileReviews={profileReviews}
             onSaveProfile={onSaveProfile}
             onOpenSection={(section) => navigateProfileSubView(section)}
             onNavigateModal={onNavigateModal}
             onPlayTrackIndex={onPlayTrackIndex}
             onTriggerHaptic={onTriggerHaptic}
+            onShowToast={onShowToast}
+            onPreviewPublicProfile={onPreviewPublicProfile}
           />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 animate-fadeIn">
@@ -938,8 +868,6 @@ export function ListenerClubModal({
               topCityName={cityStandings[0]?.city || 'Nashville, TN'}
               leaderboardCount={leaderboard.length}
               userRank={userRank}
-              first100Count={first100Roster.length}
-              reviews={reviews}
               recentTop10Lists={recentTop10Lists}
               unreadMentionCount={unreadMentionCount}
               effectiveTracksPlayed={effectiveTracksPlayed}
@@ -978,8 +906,6 @@ export function ListenerClubModal({
                 {vipSubView === 'analytics' && 'Artist Music & Site Analytics'}
                 {vipSubView === 'social' && 'Social Wall & Live Chat'}
                 {vipSubView === 'leaderboard' && 'Global Leaderboards'}
-                {vipSubView === 'first100' && 'First 100 VIP Club'}
-                {vipSubView === 'reviews' && 'Fan Track Reviews'}
               </span>
             </div>
           )}
@@ -1123,6 +1049,43 @@ export function ListenerClubModal({
                   <span>Close</span>
                 </button>
               </div>
+            </div>
+
+            {/* TheWclubbiggs Branded Profile Link Strip */}
+            <div className="rounded-xl bg-black/55 border border-white/12 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Link2 className="w-3.5 h-3.5 text-[#35C8C2] shrink-0" />
+                <span className="text-[11px] font-mono font-bold text-[#F3E5AB] truncate">
+                  {buildBrandedProfileDisplay(
+                    inspectedMember.handle,
+                    inspectedMember.displayName
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  onTriggerHaptic(6);
+                  const url = buildShareableProfileUrl(
+                    inspectedMember.handle,
+                    inspectedMember.displayName
+                  );
+                  const branded = buildBrandedProfileDisplay(
+                    inspectedMember.handle,
+                    inspectedMember.displayName
+                  );
+                  try {
+                    await navigator.clipboard.writeText(url);
+                    onShowToast?.('TheWclubbiggs Link Copied', branded);
+                  } catch {
+                    onShowToast?.('Profile Link', url);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+              >
+                <Copy className="w-3 h-3" />
+                <span>Copy Link</span>
+              </button>
             </div>
 
             {/* Quick Reactions Row */}
@@ -1302,360 +1265,22 @@ export function ListenerClubModal({
                 </div>
               )}
             </div>
-          </div>
-        );
-      })()}
 
-      {/* VIP SECTION: FIRST 100 CLUB + TOP 20 FANS LEADERBOARD (RANKED BY W's & CLUB POINTS) */}
-      {isVipClubMode && vipSubView === 'first100' && (() => {
-        const activeList = first100Scope === 'top20' ? top20FansRoster : first100Roster;
-        const podiumTop3 = top20FansRoster.slice(0, 3);
-        const rank20Member = top20FansRoster.length >= 20 ? top20FansRoster[19] : null;
-        const myScore = profile ? (profile.winsCount || 0) * 1000 + (profile.clubPoints || 0) : 0;
-        const rank20Score = rank20Member
-          ? (rank20Member.winsCount || 0) * 1000 + (rank20Member.clubPoints || 0)
-          : 0;
-        const ptsNeededForTop20 =
-          rank20Member && myFirst100Rank > 20 ? Math.max(1, rank20Score - myScore + 1) : 0;
-
-        return (
-          <div className="rounded-3xl bg-[#111216] text-white p-4 sm:p-5 border border-slate-200/70 shadow-xl space-y-4">
-            {/* Top 100 Hero Summary Card */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#2B1A0E] via-[#17120E] to-[#0B1D2C] border border-[#D4AF37]/55 p-4 sm:p-5 space-y-3 shadow-xl">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#FF9C59] font-bold">
-                    TOP 100 FOUNDING ROSTER · TOP 20 FANS LEADERBOARD
-                  </div>
-                  <h3
-                    className="text-xl sm:text-2xl font-bold text-white mt-0.5"
-                    style={{ fontFamily: 'var(--font-heading)' }}
-                  >
-                    The First 100 Club
-                  </h3>
-                  <p className="text-xs text-white/75 mt-1 max-w-xl leading-relaxed">
-                    Earn W&apos;s and Club Points by streaming tracks, completing quests, posting song
-                    reviews, and building Top 10 playlists. Top 20 fans headline the inner circle
-                    inside the Top 100 Founding Roster.
-                  </p>
-                </div>
-                <div className="text-right tabular-nums shrink-0">
-                  <div className="text-2xl font-extrabold text-[#35C8C2]">
-                    {first100Roster.length} / 100
-                  </div>
-                  <div className="text-[11px] font-mono text-[#F3E5AB]">
-                    {Math.max(0, 100 - first100Roster.length)} Founding Spots Open
-                  </div>
-                </div>
-              </div>
-
-              <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-[#FF9C59] via-[#D4AF37] to-[#35C8C2]"
-                  style={{ width: `${Math.min(100, Math.max(4, first100Roster.length))}%` }}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-white/70">
-                <span>#1–#20 Top 20 Fans · #21–#50 Gold Pass · #51–#100 Top 100</span>
-                {profile && (
-                  <button
-                    type="button"
-                    onClick={() => setInspectedProfileId(profile.profileId)}
-                    className="toy-btn toy-tan px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer"
-                  >
-                    View My Public Profile
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Scope Toggle (Top 20 Fans Leaderboard vs Full Top 100) + Personal Standing */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-white/15 bg-black/55 p-3">
-              <div className="inline-flex items-center p-1 rounded-full bg-black/75 border border-white/15 self-start">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFirst100Scope('top20');
-                    onTriggerHaptic(6);
-                  }}
-                  className={`h-8 px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border-0 transition-colors whitespace-nowrap ${
-                    first100Scope === 'top20'
-                      ? 'bg-[#EE6B20] text-white shadow'
-                      : 'bg-transparent text-white/75 hover:text-white'
-                  }`}
-                >
-                  <Trophy className="w-3.5 h-3.5" strokeWidth={2.4} />
-                  <span>Top 20 Fans ({top20FansRoster.length}/20)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFirst100Scope('all100');
-                    onTriggerHaptic(6);
-                  }}
-                  className={`h-8 px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border-0 transition-colors whitespace-nowrap ${
-                    first100Scope === 'all100'
-                      ? 'bg-[#35C8C2] text-[#052928] shadow'
-                      : 'bg-transparent text-white/75 hover:text-white'
-                  }`}
-                >
-                  <Crown className="w-3.5 h-3.5" strokeWidth={2.4} />
-                  <span>Full Top 100 ({first100Roster.length}/100)</span>
-                </button>
-              </div>
-
-              <div className="text-[11px] font-mono text-white/80 tabular-nums">
-                {myFirst100Rank >= 1 && myFirst100Rank <= 20 ? (
-                  <span className="inline-flex items-center gap-1.5 text-[#F7DF94] font-bold">
-                    <Crown className="w-3.5 h-3.5 text-[#FF9C59]" />
-                    <span>You&apos;re #{myFirst100Rank} in the Top 20 Fans Leaderboard</span>
-                  </span>
-                ) : myFirst100Rank > 20 ? (
-                  <span>
-                    Ranked <strong className="text-[#35C8C2]">#{myFirst100Rank}</strong> in Top 100
-                    {ptsNeededForTop20 > 0
-                      ? ` · ${ptsNeededForTop20.toLocaleString()} pts to Top 20`
-                      : ''}
-                  </span>
-                ) : (
-                  <span className="text-white/65">
-                    Stream &amp; stack Club Points to claim a Top 20 Fan spot
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* TOP 3 FANS PODIUM SPOTLIGHT (Shown inside Top 20 Fans Leaderboard) */}
-            {first100Scope === 'top20' && podiumTop3.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {podiumTop3.map((fan, pIdx) => {
-                  const rank = pIdx + 1;
-                  const isSelf = profile?.profileId === fan.profileId;
-                  const podiumBorder =
-                    rank === 1
-                      ? 'border-[#F7DF94]/70 bg-gradient-to-b from-[#3A240E]/90 to-[#14100C]/95'
-                      : rank === 2
-                      ? 'border-slate-300/45 bg-gradient-to-b from-[#23272F]/90 to-[#121318]/95'
-                      : 'border-[#CD7F32]/55 bg-gradient-to-b from-[#2C1A10]/90 to-[#14100D]/95';
-                  const badgeTone =
-                    rank === 1
-                      ? 'bg-[#D4AF37] text-[#1A1002]'
-                      : rank === 2
-                      ? 'bg-slate-200 text-slate-900'
-                      : 'bg-[#CD7F32] text-white';
-
-                  return (
-                    <button
-                      key={`podium-${fan.profileId}`}
-                      type="button"
-                      onClick={() => {
-                        setInspectedProfileId(fan.profileId);
-                        onTriggerHaptic(6);
-                      }}
-                      className={`rounded-2xl border p-3.5 text-left cursor-pointer transition-colors hover:brightness-110 ${podiumBorder}`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-2.5">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold ${badgeTone}`}
-                        >
-                          {rank === 1 ? (
-                            <Crown className="w-3 h-3" strokeWidth={2.5} />
-                          ) : (
-                            <Medal className="w-3 h-3" strokeWidth={2.5} />
-                          )}
-                          <span>#{rank} FAN</span>
-                        </span>
-                        {isSelf && (
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[#35C8C2] text-[#052928]">
-                            YOU
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {fan.avatarDataUrl ? (
-                          <img
-                            src={fan.avatarDataUrl}
-                            alt={`${fan.displayName} avatar`}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-10 h-10 rounded-full object-cover border border-[#F3E5AB]/70 shrink-0"
-                          />
-                        ) : (
-                          <ToyIconPlate tone={fan.avatarTone || 'orange'} size="md">
-                            <span className="text-xs font-extrabold uppercase">
-                              {fan.displayName.slice(0, 2)}
-                            </span>
-                          </ToyIconPlate>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-bold text-white truncate">
-                            {fan.displayName}
-                          </div>
-                          <div className="text-[11px] font-mono text-white/60 truncate">
-                            {fan.handle}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-                        <span className="text-[#FF9C59] font-bold">
-                          {fan.winsCount || 0} W&apos;s
-                        </span>
-                        <span className="text-[#35C8C2] font-bold">
-                          {(fan.clubPoints || 0).toLocaleString()} Pts
-                        </span>
-                        <span className="text-white/60">
-                          {formatListenDuration(fan.totalListenSeconds || 0)}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Ranked List (Top 20 Fans OR Full Top 100) */}
-            {activeList.length === 0 ? (
-              <div className="rounded-2xl border border-white/15 bg-neutral-950/90 p-8 text-center space-y-2">
-                <div className="text-sm font-bold text-white">
-                  Claim Spot #1 in the Top 20 Fans &amp; Top 100 Club
-                </div>
-                <p className="text-xs text-white/65 max-w-md mx-auto">
-                  Set your free listener handle above to lock #1 on the Top 20 Fans Leaderboard and
-                  start stacking W&apos;s and Club Points.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-white/15 bg-neutral-950/90 divide-y divide-white/10 overflow-hidden">
-                <div className="px-3.5 py-2.5 bg-white/[0.04] flex items-center justify-between gap-2 text-[11px] font-mono">
-                  <span className="text-[#F3E5AB] font-bold uppercase tracking-wider">
-                    {first100Scope === 'top20'
-                      ? `Top 20 Fans Leaderboard (${top20FansRoster.length} / 20)`
-                      : `Top 100 Founding Roster (${first100Roster.length} / 100)`}
-                  </span>
-                  <span className="text-white/55">Ranked by W&apos;s &amp; Club Pts</span>
-                </div>
-
-                {activeList.map((member, idx) => {
-                  const slot = idx + 1;
-                  const isSelf = profile?.profileId === member.profileId;
-                  const tierLabel =
-                    slot <= 3
-                      ? 'Top 3 Fan'
-                      : slot <= 20
-                      ? 'Top 20 Fan'
-                      : slot <= 50
-                      ? 'Gold Pass'
-                      : 'Top 100';
-                  const isFollowing = followedProfileIds.includes(member.profileId);
-
-                  return (
-                    <div
-                      key={member.profileId}
-                      onClick={() => {
-                        setInspectedProfileId(member.profileId);
-                        onTriggerHaptic(6);
-                      }}
-                      className={`flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 cursor-pointer transition-colors ${
-                        isSelf
-                          ? 'bg-[#C26B3B]/20'
-                          : slot <= 20 && first100Scope === 'all100'
-                          ? 'bg-[#D4AF37]/[0.05] hover:bg-white/[0.07]'
-                          : 'hover:bg-white/[0.06]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <ToyIconPlate
-                          tone={
-                            slot === 1
-                              ? 'orange'
-                              : slot <= 3
-                              ? 'copper'
-                              : slot <= 20
-                              ? 'teal'
-                              : 'black'
-                          }
-                          size="md"
-                        >
-                          <span className="text-[11px] font-mono font-bold text-white">
-                            #{slot}
-                          </span>
-                        </ToyIconPlate>
-                        {member.avatarDataUrl ? (
-                          <img
-                            src={member.avatarDataUrl}
-                            alt={`${member.displayName} avatar`}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-9 h-9 rounded-full object-cover border border-[#F3E5AB]/60 shrink-0"
-                          />
-                        ) : (
-                          <ToyIconPlate tone={member.avatarTone || 'brown'} size="md">
-                            <span className="text-[11px] font-extrabold uppercase">
-                              {member.displayName.slice(0, 2)}
-                            </span>
-                          </ToyIconPlate>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-bold text-white truncate">
-                              {member.displayName}
-                            </span>
-                            <span className="text-[11px] font-mono text-white/60 truncate">
-                              {member.handle}
-                            </span>
-                            <span
-                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                                slot <= 20
-                                  ? 'bg-[#D4AF37]/25 text-[#F7DF94] font-semibold'
-                                  : 'bg-white/10 text-white/70'
-                              }`}
-                            >
-                              {tierLabel}
-                            </span>
-                            {isSelf && (
-                              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[#35C8C2] text-[#052928]">
-                                YOU
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-white/60 truncate">
-                            {formatListenDuration(member.totalListenSeconds || 0)} listened ·{' '}
-                            {member.streakDays || 1}d streak ·{' '}
-                            {(member.unlockedAchievementIds || []).length} badges
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0 font-mono text-xs tabular-nums">
-                        <span className="px-2.5 py-1 rounded-full bg-[#EE6B20]/20 text-[#FF9C59] font-bold">
-                          {member.winsCount || 0} W&apos;s
-                        </span>
-                        <span className="px-2.5 py-1 rounded-full bg-[#0A6A66]/30 text-[#35C8C2] font-bold">
-                          {(member.clubPoints || 0).toLocaleString()} Pts
-                        </span>
-                        {!isSelf && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleFollowMember(member.profileId);
-                            }}
-                            className={`toy-btn px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
-                              isFollowing ? 'toy-teal' : 'toy-tan'
-                            }`}
-                          >
-                            {isFollowing ? 'Following' : 'Follow'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            {/* Peer Profile Reviews (Rate & Review this Member's Profile) */}
+            <ProfileReviewsSection
+              targetProfileId={inspectedMember.profileId}
+              targetName={inspectedMember.displayName}
+              targetHandle={inspectedMember.handle}
+              currentProfile={profile}
+              reviews={profileReviews}
+              theme="dark"
+              onRequestCreateProfile={() => {
+                setInspectedProfileId(null);
+                onNavigateModal('profile');
+              }}
+              onTriggerHaptic={onTriggerHaptic}
+              onShowToast={onShowToast}
+            />
           </div>
         );
       })()}
@@ -1663,8 +1288,7 @@ export function ListenerClubModal({
       <div
         className={
           (isUserProfileMode && profileSubView !== 'menu') ||
-          (isGamesMode && gamesSubView !== 'menu') ||
-          (isVipClubMode && vipSubView === 'reviews')
+          (isGamesMode && gamesSubView !== 'menu')
             ? 'rounded-3xl bg-[#111216] text-white p-4 sm:p-5 border border-slate-200/70 shadow-xl space-y-4'
             : 'space-y-4'
         }
@@ -2432,224 +2056,6 @@ export function ListenerClubModal({
             </div>
           )}
         </section>
-      )}
-
-      {/* VIP SECTION: REVIEW REWARDS */}
-      {isVipClubMode && vipSubView === 'reviews' && (
-        <div className="space-y-4">
-          <form
-            onSubmit={handleSubmitReview}
-            className="rounded-[24px] bg-[#FAF7F0] text-[#141413] border border-[#C59B27]/50 p-4 sm:p-5 space-y-3.5 shadow-md"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-2.5">
-              <div>
-                <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-900 font-bold">
-                  REVIEW REWARDS · +150 PTS &amp; +1 W PER REVIEW
-                </div>
-                <h3
-                  className="text-base sm:text-lg font-bold text-[#141413]"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  Rate a Song, Apple Music Catalog, or 3D Experience
-                </h3>
-              </div>
-              <span className="toy-plate toy-orange px-3 py-1 text-[11px] font-mono font-bold text-white">
-                Instant +150 Pts Reward
-              </span>
-            </div>
-
-            {!profile ? (
-              <div className="p-3 rounded-xl bg-[#EFE0C9]/70 border border-[#A37F50]/40 text-xs text-[#23150A] font-medium flex flex-wrap items-center justify-between gap-2">
-                <span>Create your User Profile to post verified reviews and claim Review Rewards.</span>
-                <button
-                  type="button"
-                  onClick={() => onNavigateModal('profile')}
-                  className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
-                >
-                  Open User Profile
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Target Presets */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-mono font-bold text-zinc-600 uppercase">
-                    What are you reviewing?
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {targetPresets.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => {
-                          setReviewTarget(preset);
-                          onTriggerHaptic(6);
-                        }}
-                        className={`toy-btn px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer max-w-[220px] truncate ${
-                          reviewTarget === preset ? 'toy-brown' : 'toy-tan'
-                        }`}
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="text"
-                    maxLength={140}
-                    value={reviewTarget}
-                    onChange={(e) => setReviewTarget(e.target.value)}
-                    placeholder="Or enter a specific track / feature name..."
-                    className="w-full rounded-xl border border-black/20 bg-white px-3 py-2 text-xs text-[#141413]"
-                  />
-                </div>
-
-                {/* Star Rating Selector */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-[#141413] mr-1">Rating:</span>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => {
-                          setReviewRating(star);
-                          onTriggerHaptic(6);
-                        }}
-                        className={`toy-btn toy-plate w-8 h-8 flex items-center justify-center cursor-pointer ${
-                          star <= reviewRating ? 'toy-orange' : 'toy-tan'
-                        }`}
-                        aria-label={`${star} star rating`}
-                      >
-                        <Star
-                          className={`w-4 h-4 ${
-                            star <= reviewRating ? 'fill-white text-white' : 'text-[#4B2B15]'
-                          }`}
-                          strokeWidth={2.2}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-xs font-mono font-bold text-amber-900">
-                    {reviewRating} / 5 Stars
-                  </span>
-                </div>
-
-                <input
-                  required
-                  type="text"
-                  maxLength={100}
-                  value={reviewHeadline}
-                  onChange={(e) => setReviewHeadline(e.target.value)}
-                  placeholder="Review headline (e.g. Unmatched bass texture & smooth 3D spin)"
-                  className="w-full rounded-xl border border-black/20 bg-white px-3.5 py-2 text-xs text-[#141413]"
-                />
-                <textarea
-                  required
-                  rows={2}
-                  maxLength={600}
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder="Share what stood out to you about this track, mix, or experience..."
-                  className="w-full rounded-xl border border-black/20 bg-white px-3.5 py-2 text-xs text-[#141413] resize-none"
-                />
-
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono text-zinc-600">
-                    Total reviews submitted by you: <strong>{reviewsCount}</strong>
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={submittingReview || !reviewHeadline.trim() || !reviewComment.trim()}
-                    className="toy-btn toy-orange pl-2 pr-4 py-1.5 min-h-[38px] rounded-full text-xs font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <ToyIconPlate tone="black" size="xs">
-                      <Star className="w-3 h-3 text-[#FF9C59]" strokeWidth={2.4} />
-                    </ToyIconPlate>
-                    <span>
-                      {submittingReview ? 'Claiming Reward...' : 'Submit Review (+150 Pts)'}
-                    </span>
-                  </button>
-                </div>
-              </>
-            )}
-          </form>
-
-          {/* Community Reviews Feed */}
-          {reviews.length === 0 ? (
-            <div className="rounded-2xl border border-white/15 bg-neutral-900/80 p-8 text-center text-xs text-white/65">
-              No listener reviews posted yet — leave the first verified review above to claim your Review Reward!
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {reviews.map((rev) => {
-                const markedHelpful = helpfulReviewIds.includes(rev.id);
-                return (
-                  <article
-                    key={rev.id}
-                    className="rounded-2xl bg-neutral-950/90 border border-white/15 p-4 space-y-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <ToyIconPlate tone={rev.avatarTone || 'brown'} size="sm">
-                          <span className="text-[9px] font-extrabold uppercase">
-                            {rev.authorName.slice(0, 2)}
-                          </span>
-                        </ToyIconPlate>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-xs">
-                            <span className="font-bold text-white truncate">{rev.authorName}</span>
-                            <span className="font-mono text-white/60 truncate">
-                              {rev.authorHandle}
-                            </span>
-                            <span className="text-[10px] font-mono text-white/45">
-                              · {formatRelativeTime(rev.createdAt)}
-                            </span>
-                          </div>
-                          <div className="text-[10px] font-mono text-[#35C8C2] truncate">
-                            Reviewed: {rev.targetLabel}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-0.5 text-[#FF9C59]">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star
-                              key={i}
-                              className={`w-3.5 h-3.5 ${
-                                i < rev.rating ? 'fill-[#FF9C59]' : 'text-white/20'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-                          +{rev.rewardXp} Pts
-                        </span>
-                      </div>
-                    </div>
-
-                    <h4 className="text-sm font-bold text-white">{rev.headline}</h4>
-                    <p className="text-xs text-white/75 leading-relaxed">{rev.comment}</p>
-
-                    <div className="flex items-center justify-end pt-1">
-                      <button
-                        type="button"
-                        disabled={markedHelpful}
-                        onClick={() => handleHelpfulReview(rev.id)}
-                        className={`toy-btn pl-2 pr-3 py-1 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 ${
-                          markedHelpful ? 'toy-teal' : 'toy-tan'
-                        }`}
-                      >
-                        <ThumbsUp className="w-3 h-3" strokeWidth={2.4} />
-                        <span>Helpful ({rev.helpfulCount})</span>
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
       )}
 
       {/* USER PROFILE SECTION 4: LEVELS & BADGES */}

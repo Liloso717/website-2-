@@ -24,6 +24,7 @@ export type ModalType =
   | 'newsletter'
   | 'member'
   | 'inbox'
+  | 'talent'
   | null;
 
 export type PlatformFilter = 'all' | 'x' | 'instagram' | 'tiktok' | 'youtube';
@@ -77,10 +78,105 @@ export interface ListenerProfile {
   top10SharedCount?: number;
   top10TrackIds?: string[];
   dailyActivityMap?: Record<string, StoredDailyActivityRecord>;
+  talentHeadline?: string;
+  primaryTalent?: string;
+  secondaryTalent?: string;
+  skills?: string[];
+  availableForHire?: boolean;
+  rateLabel?: string;
+  socialLinks?: ProfileSocialLinks;
   xpScore: number;
   createdAt: string;
   updatedAt: string;
 }
+
+export const TALENT_CATEGORIES = [
+  'Producer / Beatmaker',
+  'Audio Engineer',
+  'Videographer / Director',
+  'Photographer',
+  'Stylist & Fashion',
+  'Graphic & 3D Designer',
+  'DJ / Event Host',
+  'Vocalist / Songwriter',
+  'Event Promoter',
+  'Social & Brand Strategist',
+  'Dancer / Choreographer',
+  'Other Creative',
+] as const;
+
+export type TalentCategory = (typeof TALENT_CATEGORIES)[number];
+
+export type TalentSocialPlatform =
+  | 'instagram'
+  | 'tiktok'
+  | 'x'
+  | 'youtube'
+  | 'soundcloud'
+  | 'website';
+
+export type TalentMediaType = 'photo' | 'video_link' | 'audio_link' | 'project_link';
+
+export interface ProfileSocialLinks {
+  instagram?: string;
+  tiktok?: string;
+  x?: string;
+  youtube?: string;
+  website?: string;
+}
+
+export interface TalentPortfolioItem {
+  itemId: string;
+  profileId: string;
+  creatorName: string;
+  creatorHandle: string;
+  avatarTone: ToyTone;
+  avatarDataUrl?: string;
+  city: string;
+  talentCategory: string;
+  skills: string[];
+  title: string;
+  description: string;
+  mediaType: TalentMediaType;
+  previewImageDataUrl?: string;
+  proofUrl?: string;
+  socialPlatform: TalentSocialPlatform;
+  socialHandle: string;
+  socialUrl?: string;
+  rateLabel?: string;
+  availableForHire: boolean;
+  endorsements: number;
+  createdAt: string;
+}
+
+export interface ProfileReview {
+  reviewId: string;
+  targetProfileId: string;
+  targetName: string;
+  targetHandle: string;
+  reviewerProfileId: string;
+  reviewerName: string;
+  reviewerHandle: string;
+  reviewerAvatarTone: ToyTone;
+  reviewerAvatarDataUrl?: string;
+  rating: number;
+  comment: string;
+  helpfulCount: number;
+  createdAt: string;
+}
+
+export const POPULAR_TALENT_CITIES = [
+  'Nashville, TN',
+  'Atlanta, GA',
+  'Los Angeles, CA',
+  'New York, NY',
+  'Houston, TX',
+  'Miami, FL',
+  'Chicago, IL',
+  'Dallas, TX',
+  'Toronto, ON',
+  'London, UK',
+] as const;
 
 export interface AchievementDefinition {
   id: string;

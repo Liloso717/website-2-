@@ -1712,6 +1712,415 @@ button, a, [role="button"], input[type="range"] {
     4px 6px 16px -6px rgba(238, 152, 72, 0.32);
 }
 
+/* ===================================================================== */
+/* THEWCLUBBIGGS INTERACTIVE DRESS-UP STUDIO & 3D ORDER RACK             */
+/* ===================================================================== */
+.dressup-studio-root {
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-dressup-mono: 'Space Mono', ui-monospace, monospace;
+}
+
+.dressup-studio-root .font-display,
+.dressup-studio-root h1,
+.dressup-studio-root h2,
+.dressup-studio-root h3 {
+  font-family: var(--font-display);
+}
+
+.dressup-studio-root .font-mono-tabular,
+.font-mono-tabular {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-handwritten {
+  font-family: 'Caveat', cursive;
+}
+
+.sims4-studio-bg {
+  background-color: #f4eee0;
+  background-image:
+    radial-gradient(
+      ellipse 78% 72% at 50% 44%,
+      rgba(255, 253, 247, 0.78) 0%,
+      rgba(244, 238, 224, 0.24) 60%,
+      rgba(214, 200, 174, 0.5) 100%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' viewBox='0 0 480 480'%3E%3Cg fill='none' stroke='%23B9AA8F' stroke-linecap='round'%3E%3Cpath d='M-20 74 C 60 32, 134 118, 220 84 C 304 52, 378 14, 500 74' stroke-width='1.35' opacity='0.58'/%3E%3Cpath d='M-20 112 C 74 70, 148 158, 236 122 C 322 88, 396 50, 500 112' stroke-width='1.1' opacity='0.48'/%3E%3Cpath d='M-20 156 C 84 122, 166 200, 260 162 C 350 124, 412 96, 500 156' stroke-width='0.95' opacity='0.4'/%3E%3Cpath d='M48 272 C 42 222, 114 196, 178 214 C 234 230, 252 288, 212 326 C 170 366, 56 332, 48 272 Z' stroke-width='1.35' opacity='0.56'/%3E%3Cpath d='M78 272 C 74 238, 126 220, 168 232 C 206 244, 218 282, 192 308 C 164 334, 84 312, 78 272 Z' stroke-width='1.1' opacity='0.48'/%3E%3Cpath d='M284 358 C 276 306, 336 266, 404 282 C 458 296, 466 356, 434 398 C 398 446, 294 420, 284 358 Z' stroke-width='1.35' opacity='0.54'/%3E%3Cpath d='M-20 426 C 72 396, 152 454, 246 430 C 338 406, 414 452, 500 426' stroke-width='1.2' opacity='0.46'/%3E%3Cpath d='M292 64 C 318 28, 398 22, 430 62 C 456 96, 420 144, 368 144 C 314 144, 270 96, 292 64 Z' stroke-width='1.15' opacity='0.46'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 480px 480px;
+}
+
+.sims4-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 247, 0.96) 0%,
+    rgba(250, 243, 225, 0.92) 100%
+  );
+  border: 2px solid #1e1b18;
+  box-shadow:
+    3px 4px 0 rgba(30, 27, 24, 0.92),
+    0 12px 28px rgba(30, 27, 24, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.sims4-btn {
+  background: linear-gradient(180deg, #fffdf7 0%, #f8f0dc 100%);
+  border: 1.5px solid rgba(30, 27, 24, 0.32);
+  box-shadow:
+    0 2px 0 rgba(30, 27, 24, 0.2),
+    0 4px 10px rgba(30, 27, 24, 0.08),
+    inset 0 1px 0 #ffffff;
+  color: #1b1815;
+}
+
+@media (hover: hover) {
+  .sims4-btn:hover:not(:disabled) {
+    background: #fffdf7;
+    border-color: #1e1b18;
+    box-shadow:
+      2px 3px 0 #1e1b18,
+      inset 0 1px 0 #ffffff;
+  }
+}
+
+.sims4-btn:active:not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow: 0 1px 0 #1e1b18;
+}
+
+.sims4-active-cyan {
+  background: linear-gradient(180deg, #e8fff3 0%, #baf6d6 100%);
+  border: 2px solid #0d2f8a;
+  box-shadow:
+    2px 3px 0 #1e1b18,
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.sims4-btn-confirm {
+  background: linear-gradient(180deg, #6ef4ae 0%, #34c786 65%, #23b574 100%);
+  border: 2px solid #1e1b18;
+  box-shadow:
+    3px 4px 0 #1e1b18,
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+  color: #061d5c;
+}
+
+.sims4-btn-confirm:hover:not(:disabled) {
+  background: linear-gradient(180deg, #83f8bb 0%, #3be48e 65%, #28c77f 100%);
+  box-shadow:
+    4px 5px 0 #1e1b18,
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.72);
+  transform: translate(-1px, -1px);
+}
+
+.sims4-btn-confirm:active:not(:disabled) {
+  transform: translate(2px, 3px);
+  box-shadow: 1px 1px 0 #1e1b18;
+}
+
+.sims4-meter-fill {
+  background: linear-gradient(
+    90deg,
+    #34c786 0%,
+    #5eeea6 28%,
+    #ffd23f 60%,
+    #ffa93a 82%,
+    #ff6b57 100%
+  );
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.6),
+    inset 0 -1.5px 2px rgba(30, 27, 24, 0.14);
+}
+
+.sims4-pedestal-top {
+  background: radial-gradient(
+    ellipse at center,
+    #fffdf7 0%,
+    #f7efdc 58%,
+    #e5d7b8 86%,
+    #cbb892 100%
+  );
+  border-color: #0d2f8a;
+  box-shadow:
+    0 0 0 2px rgba(52, 199, 134, 0.45),
+    0 8px 22px rgba(30, 27, 24, 0.22),
+    inset 0 0 14px rgba(255, 210, 63, 0.28);
+}
+
+.sims4-pedestal-base {
+  background: linear-gradient(
+    90deg,
+    #52402d 0%,
+    #9c835c 18%,
+    #e8d9b8 38%,
+    #776042 56%,
+    #d7c399 78%,
+    #4c3b28 100%
+  );
+  border-bottom: 3px solid #1e1b18;
+  box-shadow:
+    0 14px 26px rgba(30, 27, 24, 0.26),
+    0 4px 12px rgba(52, 199, 134, 0.22);
+}
+
+.y2k-grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(13, 47, 138, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(13, 47, 138, 0.11) 1px, transparent 1px),
+    radial-gradient(ellipse 52% 66% at 50% 45%, rgba(255, 253, 247, 0.96) 0%, rgba(244, 238, 224, 0.6) 70%, transparent 100%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+.y2k-airbrush-backdrop {
+  background:
+    radial-gradient(ellipse 58% 66% at 50% 44%, rgba(255, 253, 247, 0.96) 0%, rgba(232, 255, 243, 0.72) 52%, rgba(255, 240, 200, 0.6) 85%, transparent 100%);
+}
+
+.y2k-spotlight-backdrop {
+  background:
+    radial-gradient(ellipse 54% 66% at 50% 44%, #fffdf7 0%, rgba(254, 249, 235, 0.85) 55%, rgba(255, 210, 63, 0.34) 100%);
+}
+
+.y2k-magazine-backdrop {
+  background:
+    radial-gradient(ellipse 58% 66% at 50% 46%, #fffdf7 0%, rgba(244, 238, 224, 0.9) 72%, rgba(214, 200, 174, 0.55) 100%);
+}
+
+.editorial-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.editorial-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.05);
+  border-radius: 9999px;
+}
+
+.editorial-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.24);
+  border-radius: 9999px;
+}
+
+.editorial-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.48);
+}
+
+.editorial-scroll,
+.sims4-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.28) rgba(15, 23, 42, 0.05);
+}
+
+.safe-area-pt {
+  padding-top: max(0.625rem, env(safe-area-inset-top));
+}
+
+.safe-area-pb {
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+
+@keyframes sparklePulse {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.16) rotate(12deg);
+    opacity: 1;
+  }
+}
+
+.animate-glint {
+  animation: sparklePulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes gentleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float-subtle {
+  animation: gentleFloat 3.6s ease-in-out infinite;
+}
+
+.chrome-rail-bar {
+  background: linear-gradient(
+    180deg,
+    #faf3e1 0%,
+    #d4be92 36%,
+    #7c6643 62%,
+    #efe2c4 88%,
+    #8c744f 100%
+  );
+  border-top: 1px solid rgba(30, 27, 24, 0.28);
+  border-bottom: 1.5px solid #1e1b18;
+  box-shadow:
+    0 3px 8px rgba(30, 27, 24, 0.2),
+    inset 0 1px 0 rgba(255, 253, 247, 0.9);
+}
+
+.hang-tag-card {
+  background: linear-gradient(180deg, #fffdf7 0%, #f8f0dc 100%);
+  border: 1.5px solid rgba(30, 27, 24, 0.34);
+  box-shadow:
+    2px 3px 0 rgba(30, 27, 24, 0.22),
+    0 4px 10px rgba(30, 27, 24, 0.08),
+    inset 0 1px 0 #ffffff;
+}
+
+.fisheye-lens-ring {
+  box-shadow:
+    0 18px 42px rgba(15, 23, 42, 0.32),
+    0 0 0 2.5px rgba(255, 255, 255, 0.95),
+    0 0 0 5px rgba(0, 216, 255, 0.48),
+    inset 0 0 22px rgba(14, 165, 233, 0.22),
+    inset 0 0 8px rgba(255, 255, 255, 0.85);
+}
+
+.fisheye-dome-gloss {
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 24%, transparent 52%),
+    radial-gradient(circle at 50% 50%, transparent 64%, rgba(56, 189, 248, 0.16) 84%, rgba(30, 64, 175, 0.28) 100%);
+}
+
+.topographic-paper-bg {
+  background-color: #f4eee0;
+  background-image:
+    radial-gradient(
+      ellipse 78% 72% at 50% 44%,
+      rgba(255, 253, 247, 0.72) 0%,
+      rgba(244, 238, 224, 0.2) 60%,
+      rgba(214, 200, 174, 0.48) 100%
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' viewBox='0 0 480 480'%3E%3Cg fill='none' stroke='%23B9AA8F' stroke-linecap='round'%3E%3Cpath d='M-20 74 C 60 32, 134 118, 220 84 C 304 52, 378 14, 500 74' stroke-width='1.35' opacity='0.62'/%3E%3Cpath d='M-20 112 C 74 70, 148 158, 236 122 C 322 88, 396 50, 500 112' stroke-width='1.1' opacity='0.52'/%3E%3Cpath d='M-20 156 C 84 122, 166 200, 260 162 C 350 124, 412 96, 500 156' stroke-width='0.95' opacity='0.44'/%3E%3Cpath d='M48 272 C 42 222, 114 196, 178 214 C 234 230, 252 288, 212 326 C 170 366, 56 332, 48 272 Z' stroke-width='1.35' opacity='0.6'/%3E%3Cpath d='M78 272 C 74 238, 126 220, 168 232 C 206 244, 218 282, 192 308 C 164 334, 84 312, 78 272 Z' stroke-width='1.1' opacity='0.52'/%3E%3Cpath d='M108 272 C 106 254, 136 244, 158 252 C 178 258, 184 278, 170 290 C 154 304, 112 292, 108 272 Z' stroke-width='1.0' opacity='0.46'/%3E%3Cpath d='M284 358 C 276 306, 336 266, 404 282 C 458 296, 466 356, 434 398 C 398 446, 294 420, 284 358 Z' stroke-width='1.35' opacity='0.58'/%3E%3Cpath d='M316 358 C 312 324, 352 298, 396 308 C 432 318, 438 354, 416 382 C 392 412, 322 396, 316 358 Z' stroke-width='1.1' opacity='0.48'/%3E%3Cpath d='M348 356 C 346 338, 368 326, 390 332 C 408 338, 410 356, 398 368 C 386 382, 350 374, 348 356 Z' stroke-width='0.95' opacity='0.42'/%3E%3Cpath d='M-20 426 C 72 396, 152 454, 246 430 C 338 406, 414 452, 500 426' stroke-width='1.2' opacity='0.5'/%3E%3Cpath d='M292 64 C 318 28, 398 22, 430 62 C 456 96, 420 144, 368 144 C 314 144, 270 96, 292 64 Z' stroke-width='1.15' opacity='0.48'/%3E%3Cpath d='M322 72 C 338 50, 386 48, 404 72 C 418 90, 398 118, 368 118 C 336 118, 310 90, 322 72 Z' stroke-width='0.95' opacity='0.42'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 480px 480px;
+}
+
+.crayon-tile {
+  border-radius: 7px;
+  box-shadow: 3px 4px 0 #1e1b18;
+  will-change: transform;
+}
+
+.crayon-tile:hover:not(:disabled) {
+  animation-play-state: paused;
+  transform: translate(-1px, -2px) rotate(-0.8deg) !important;
+  box-shadow: 4px 6px 0 #1e1b18;
+}
+
+.crayon-tile:active:not(:disabled) {
+  animation-play-state: paused;
+  transform: translate(2px, 3px) rotate(0deg) !important;
+  box-shadow: 1px 1px 0 #1e1b18;
+}
+
+.crayon-tile-active {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.45),
+    2px 2px 0 #1e1b18;
+  transform: translate(1px, 2px);
+}
+
+.crayon-grain-overlay {
+  background-image:
+    repeating-linear-gradient(
+      -34deg,
+      rgba(255, 255, 255, 0.16) 0px,
+      rgba(255, 255, 255, 0.16) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    repeating-linear-gradient(
+      56deg,
+      rgba(27, 24, 21, 0.065) 0px,
+      rgba(27, 24, 21, 0.065) 1.5px,
+      transparent 1.5px,
+      transparent 5px
+    );
+  mix-blend-mode: multiply;
+}
+
+@keyframes crayonWobbleA {
+  0%, 100% {
+    transform: rotate(-1.15deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(1.05deg) translateY(-1.8px);
+  }
+}
+
+@keyframes crayonWobbleB {
+  0%, 100% {
+    transform: rotate(1.1deg) translateY(-1px);
+  }
+  50% {
+    transform: rotate(-1.2deg) translateY(1.2px);
+  }
+}
+
+@keyframes crayonWobbleC {
+  0%, 100% {
+    transform: rotate(-0.75deg) translateY(0.8px);
+  }
+  50% {
+    transform: rotate(1.35deg) translateY(-1.6px);
+  }
+}
+
+@keyframes crayonWobbleD {
+  0%, 100% {
+    transform: rotate(0.95deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(-0.95deg) translateY(-1.4px);
+  }
+}
+
+.crayon-wobble-1 {
+  animation: crayonWobbleA 3.4s ease-in-out infinite;
+}
+
+.crayon-wobble-2 {
+  animation: crayonWobbleB 3.9s ease-in-out infinite -0.9s;
+}
+
+.crayon-wobble-3 {
+  animation: crayonWobbleC 3.6s ease-in-out infinite -1.7s;
+}
+
+.crayon-wobble-4 {
+  animation: crayonWobbleD 4.1s ease-in-out infinite -2.4s;
+}
+
+@media (pointer: fine) {
+  .cash-cursor-active,
+  .cash-cursor-active * {
+    cursor: none !important;
+  }
+
+  .cash-cursor-active input[type="text"],
+  .cash-cursor-active input[type="search"],
+  .cash-cursor-active input:not([type]),
+  .cash-cursor-active textarea {
+    cursor: text !important;
+  }
+
+  .cash-cursor-active select {
+    cursor: pointer !important;
+  }
+
+  .cash-cursor-active canvas.cursor-crosshair {
+    cursor: crosshair !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -1721,7 +2130,13 @@ button, a, [role="button"], input[type="range"] {
   .animate-spin-vinyl,
   .glass-star-spin,
   .glass-star-glint-a,
-  .glass-star-glint-b {
+  .glass-star-glint-b,
+  .animate-glint,
+  .animate-float-subtle,
+  .crayon-wobble-1,
+  .crayon-wobble-2,
+  .crayon-wobble-3,
+  .crayon-wobble-4 {
     animation: none !important;
   }
 }

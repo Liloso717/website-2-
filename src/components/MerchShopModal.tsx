@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
   Mail,
   Receipt,
+  Shirt,
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
@@ -15,6 +16,14 @@ import { submitEventTicketBooking } from '../services/community';
 import { ToyIconPlate } from './ToyIconPlate';
 import { ModalStaggerGroup, ModalStaggerItem } from './ModalStagger';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
+import { GlassStarLoader } from './GlassStarLoader';
+import { AppErrorBoundary } from './AppErrorBoundary';
+
+const DressUpStudio = lazy(() =>
+  import('../dressup/DressUpStudio').then((m) => ({
+    default: m.DressUpStudio,
+  }))
+);
 
 interface MerchShopModalProps {
   activeOutfitId?: string;
@@ -23,6 +32,9 @@ interface MerchShopModalProps {
   onTriggerHaptic: () => void;
   onQuickDropSignup?: (email: string) => Promise<void>;
   initialBagOpen?: boolean;
+  isStudioFullscreen?: boolean;
+  onToggleStudioFullscreen?: (fullscreen: boolean) => void;
+  onAdvertiseBrand?: () => void;
 }
 
 const CUSTOM_MERCH_PIECES = [
@@ -38,7 +50,11 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
   onNavigateModal,
   onTriggerHaptic,
   onQuickDropSignup,
+  isStudioFullscreen = false,
+  onToggleStudioFullscreen,
+  onAdvertiseBrand,
 }) => {
+  const [merchTab, setMerchTab] = useState<'studio' | 'drops'>('studio');
   const [dropEmail, setDropEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [dropReceipt, setDropReceipt] = useState<CrumpleReceiptData | null>(null);
@@ -146,25 +162,94 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
     }
   };
 
+  const showingFullscreenStudio = merchTab === 'studio' && isStudioFullscreen;
+
   return (
-    <ModalStaggerGroup delayChildren={0} staggerChildren={0.01} className="space-y-5">
-      <ModalStaggerItem className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#FF9C59] block mb-1">
+    <div className={showingFullscreenStudio ? 'w-full h-full' : 'space-y-2 sm:space-y-4'}>
+      {/* Header & Mode Switcher */}
+      {!showingFullscreenStudio && (
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <div className="min-w-0">
+          <span className="hidden sm:block text-[11px] font-mono uppercase tracking-[0.2em] text-[#FF9C59] mb-1">
             Thewclubbiggs® Official Merch
           </span>
           <h2
-            className="text-2xl sm:text-3xl font-medium text-white"
+            className="text-base sm:text-3xl font-medium text-white truncate"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
-            Merch
+            Merch &amp; Dress-Up Studio
           </h2>
-          <p className="text-xs sm:text-sm text-white/70 mt-1">
-            Official mrbiggs717o &amp; Thewclubbiggs® drops plus direct custom merch invoices.
+          <p className="hidden sm:block text-xs sm:text-sm text-white/70 mt-1">
+            Style 360° fits on the 3D Order Rack, try on capsules, or request custom merch invoices.
           </p>
         </div>
-      </ModalStaggerItem>
 
+        <div
+          role="tablist"
+          aria-label="Merch sections"
+          className="inline-flex items-center gap-1 p-1 rounded-full bg-white/10 border border-white/15 shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={merchTab === 'studio'}
+            onClick={() => {
+              onTriggerHaptic();
+              setMerchTab('studio');
+            }}
+            className={`px-3 sm:px-3.5 py-1.5 sm:py-2 min-h-[36px] sm:min-h-[38px] rounded-full text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+              merchTab === 'studio'
+                ? 'toy-btn toy-orange'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <Shirt className="w-3.5 h-3.5 shrink-0" />
+            <span>Studio</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={merchTab === 'drops'}
+            onClick={() => {
+              onTriggerHaptic();
+              onToggleStudioFullscreen?.(false);
+              setMerchTab('drops');
+            }}
+            className={`px-3 sm:px-3.5 py-1.5 sm:py-2 min-h-[36px] sm:min-h-[38px] rounded-full text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+              merchTab === 'drops'
+                ? 'toy-btn toy-teal'
+                : 'text-white/80 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5 shrink-0" />
+            <span>Drops &amp; Invoices</span>
+          </button>
+        </div>
+      </div>
+      )}
+
+      {/* TAB 1: Interactive Dress-Up Studio, 3D Order Rack & Editorial Lookbook */}
+      {merchTab === 'studio' && (
+        <AppErrorBoundary compact>
+          <Suspense
+            fallback={
+              <div className="w-full h-[64dvh] min-h-[460px] rounded-2xl border border-[#E5C158]/40 bg-[#F4EEE0] flex flex-col items-center justify-center">
+                <GlassStarLoader size="lg" tone="light" label="Loading Dress-Up Studio" />
+              </div>
+            }
+          >
+            <DressUpStudio
+              isFullscreen={isStudioFullscreen}
+              onFullscreenChange={onToggleStudioFullscreen}
+              onAdvertiseBrand={onAdvertiseBrand}
+            />
+          </Suspense>
+        </AppErrorBoundary>
+      )}
+
+      {/* TAB 2: Drop List, 3D Crumple Receipts & Direct Custom Merch Invoices */}
+      {merchTab === 'drops' && (
+      <ModalStaggerGroup delayChildren={0} staggerChildren={0.01} className="space-y-5">
       {/* Interactive 3D Crumpling Receipt for Completed Merch Orders or Drop Passes */}
       {merchReceipt && (
         <ModalStaggerItem>
@@ -378,6 +463,8 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
           ({BIZ_CONTACT.legalName}) for custom merch inquiries and sizing requests.
         </p>
       </ModalStaggerItem>
-    </ModalStaggerGroup>
+      </ModalStaggerGroup>
+      )}
+    </div>
   );
 });

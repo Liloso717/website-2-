@@ -24,7 +24,6 @@ import {
   MessageCircle,
   MessageSquare,
   MessagesSquare,
-  Music,
   Pin,
   Plus,
   Reply,
@@ -36,7 +35,6 @@ import {
   ThumbsUp,
   Trophy,
 } from 'lucide-react';
-import { AGENTMDG007_APPLE_MUSIC_URL } from '../data/soundcloudPlaylist';
 import {
   CommunityChatMessage,
   CommunitySuggestion,
@@ -164,7 +162,7 @@ const OFFICIAL_ANNOUNCEMENTS: OfficialAnnouncement[] = [
     id: 'ann-vip-avatars',
     category: 'VIP Update',
     title: 'Custom Profile Pictures & The WClub Biggs VIP Sub-Menus Live',
-    body: 'Upload your own profile photo from the Profile button at the top right, climb the Global Leaderboard, and unlock your spot in the First 100 VIP Club.',
+    body: 'Upload your own profile photo from the Profile button at the top right, climb the Global Leaderboard, and join the live VIP community.',
     dateLabel: 'Pinned · VIP Club',
     ctaLabel: 'Edit My Profile',
     ctaModal: 'profile',
@@ -362,8 +360,8 @@ function MemberAvatar({
 }
 
 export function SocialWallModal({
-  activePlatformFilter,
-  onSelectPlatformFilter,
+  activePlatformFilter: _activePlatformFilter,
+  onSelectPlatformFilter: _onSelectPlatformFilter,
   reactions,
   onToggleReaction,
   onNavigateModal,
@@ -568,9 +566,8 @@ export function SocialWallModal({
   }, [chatMessages, listenerProfile]);
 
   const filteredPosts = useMemo(() => {
-    if (activePlatformFilter === 'all') return SOCIAL_WALL_POSTS;
-    return SOCIAL_WALL_POSTS.filter((post) => post.platform === activePlatformFilter);
-  }, [activePlatformFilter]);
+    return SOCIAL_WALL_POSTS.filter((post) => post.platform === 'x');
+  }, []);
 
   const filteredForumThreads = useMemo(() => {
     if (forumFilter === 'All') return forumThreads;
@@ -797,7 +794,7 @@ export function SocialWallModal({
       ? 'Music Battles'
       : sectionTab === 'suggestions'
       ? 'Feedback & Votes'
-      : 'Official Feed';
+      : 'Tweets';
 
   const sectionSubtitle =
     sectionTab === 'chat'
@@ -810,7 +807,7 @@ export function SocialWallModal({
       ? `${musicBattles.length} active track matchups`
       : sectionTab === 'suggestions'
       ? `${suggestions.length} listener ideas`
-      : `${filteredPosts.length} official dispatches`;
+      : `${filteredPosts.length} tweets · @biggs717o`;
 
   return (
     <div
@@ -830,7 +827,7 @@ export function SocialWallModal({
                 Messages &amp; Social Wall
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Group chat · Notes · Forum · Battles · Official feed
+                Group chat · Notes · Forum · Battles · Tweets
               </p>
             </div>
 
@@ -962,8 +959,8 @@ export function SocialWallModal({
                 },
                 {
                   id: 'feed' as WallSectionTab,
-                  title: 'Official Feed',
-                  subtitle: 'X, Instagram, TikTok & YouTube',
+                  title: 'Tweets',
+                  subtitle: '@biggs717o · Latest tweets on X',
                   glassClass: 'lg-silver',
                   isLight: true,
                   Icon: Sparkles,
@@ -2598,135 +2595,45 @@ export function SocialWallModal({
         </div>
       )}
 
-      {/* SECTION 6: OFFICIAL PLATFORM DISPATCH FEED (iMessage Cards + Liquid Glass Buttons) */}
+      {/* SECTION 6: TWEETS FEED (X / @biggs717o) */}
       {sectionTab === 'feed' && (
         <div className="space-y-4">
-          <div className="rounded-[24px] bg-white/92 border border-white p-4 shadow-xs space-y-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/75">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
-                  alt="mrbiggs717o Social Wall"
-                  className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0"
-                />
-                <div>
-                  <div className="text-[11px] font-semibold text-[#007AFF]">
-                    Official Channels
-                  </div>
-                  <h3
-                    className="text-sm sm:text-base font-bold text-slate-900 tracking-tight"
-                    style={{ fontFamily: 'var(--font-heading)' }}
-                  >
-                    X, Instagram, TikTok &amp; YouTube
-                  </h3>
+          <div className="rounded-[24px] bg-white/92 border border-white p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+                alt="@biggs717o Tweets"
+                className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-[#007AFF]">
+                  Tweets on X
                 </div>
-              </div>
-
-              {/* Liquid Glass Platform Filters */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                {(
-                  [
-                    { id: 'all', label: 'All', activeClass: 'lg-obsidian' },
-                    { id: 'x', label: 'X', activeClass: 'lg-obsidian' },
-                    { id: 'instagram', label: 'Instagram', activeClass: 'lg-sunset' },
-                    { id: 'tiktok', label: 'TikTok', activeClass: 'lg-cyan' },
-                    { id: 'youtube', label: 'YouTube', activeClass: 'lg-sunset' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectPlatformFilter(tab.id);
-                      onTriggerHaptic(8);
-                    }}
-                    className={`lg-pill px-3.5 py-1.5 min-h-[36px] text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap ${
-                      activePlatformFilter === tab.id ? tab.activeClass : 'lg-silver'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+                <h3
+                  className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate"
+                  style={{ fontFamily: 'var(--font-heading)' }}
+                >
+                  @biggs717o
+                </h3>
               </div>
             </div>
 
-            {/* Direct 1-Tap Liquid Glass Follow Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-              <a
-                href="https://x.com/biggs717o?s=21"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => onTriggerHaptic(8)}
-                className="lg-pill lg-obsidian !justify-between px-3 py-2 min-h-[44px] gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="lg-icon-lens w-6 h-6 text-[10px] font-bold">X</span>
-                  <span className="text-xs font-semibold truncate">@biggs717o</span>
-                </div>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
-              </a>
-
-              <a
-                href="https://www.instagram.com/biggs717og?lqvp=MXQwc3R3Y3hmbjRyYQ%3D%3D&utm_source=qr"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => onTriggerHaptic(8)}
-                className="lg-pill lg-sunset !justify-between px-3 py-2 min-h-[44px] gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="lg-icon-lens w-6 h-6 text-[10px] font-bold">IG</span>
-                  <span className="text-xs font-semibold truncate">@biggs717og</span>
-                </div>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
-              </a>
-
-              <a
-                href="https://www.tiktok.com/@thewclubbiggs"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => onTriggerHaptic(8)}
-                className="lg-pill lg-cyan !justify-between px-3 py-2 min-h-[44px] gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="lg-icon-lens w-6 h-6 text-[10px] font-bold">TT</span>
-                  <span className="text-xs font-semibold truncate">TikTok</span>
-                </div>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
-              </a>
-
-              <a
-                href="https://youtube.com/@thewclubbiggs?si=g_VNxPy7q3gSN3sS"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => onTriggerHaptic(8)}
-                className="lg-pill lg-emerald !justify-between px-3 py-2 min-h-[44px] gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="lg-icon-lens w-6 h-6 text-[10px] font-bold">YT</span>
-                  <span className="text-xs font-semibold truncate">YouTube</span>
-                </div>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
-              </a>
-
-              <a
-                href={AGENTMDG007_APPLE_MUSIC_URL}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => onTriggerHaptic(8)}
-                className="lg-pill lg-violet !justify-between col-span-2 sm:col-span-1 px-3 py-2 min-h-[44px] gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="lg-icon-lens w-6 h-6">
-                    <Music className="w-3 h-3 text-white" />
-                  </span>
-                  <span className="text-xs font-semibold truncate">Listen on Apple Music</span>
-                </div>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
-              </a>
-            </div>
+            <a
+              href="https://x.com/biggs717o?s=21"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => onTriggerHaptic(8)}
+              className="lg-pill lg-obsidian !justify-between px-3.5 py-2 min-h-[42px] gap-2 shrink-0"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="lg-icon-lens w-6 h-6 text-[10px] font-bold">X</span>
+                <span className="text-xs font-semibold whitespace-nowrap">Follow @biggs717o</span>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
+            </a>
           </div>
 
-          {/* UNIFIED iMessage DISPATCH FEED GRID */}
+          {/* TWEETS GRID */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {filteredPosts.map((post) => {
               const activeReactionKey = reactions[post.id];

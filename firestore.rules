@@ -60,6 +60,41 @@ service cloud.firestore {
       return val in ['chat', 'note', 'forum_thread', 'forum_reply'];
     }
 
+    function isValidTalentCategory(val) {
+      return val in [
+        'Producer / Beatmaker',
+        'Audio Engineer',
+        'Videographer / Director',
+        'Photographer',
+        'Stylist & Fashion',
+        'Graphic & 3D Designer',
+        'DJ / Event Host',
+        'Vocalist / Songwriter',
+        'Event Promoter',
+        'Social & Brand Strategist',
+        'Dancer / Choreographer',
+        'Other Creative'
+      ];
+    }
+
+    function isValidSocialPlatform(val) {
+      return val in ['instagram', 'tiktok', 'x', 'youtube', 'soundcloud', 'website'];
+    }
+
+    function isValidHttpUrl(val) {
+      return val is string && val.size() <= 300 && (val.size() == 0 || val.matches('^https?://.*'));
+    }
+
+    function isValidSocialLinksMap(links) {
+      return links is map &&
+             links.keys().hasOnly(['instagram', 'tiktok', 'x', 'youtube', 'website']) &&
+             (!('instagram' in links) || (links.instagram is string && links.instagram.size() <= 120)) &&
+             (!('tiktok' in links) || (links.tiktok is string && links.tiktok.size() <= 120)) &&
+             (!('x' in links) || (links.x is string && links.x.size() <= 120)) &&
+             (!('youtube' in links) || (links.youtube is string && links.youtube.size() <= 180)) &&
+             (!('website' in links) || isValidHttpUrl(links.website));
+    }
+
     // Entity Validation: User
     function isValidUser(data) {
       return data.keys().hasAll(['email', 'displayName', 'createdAt']) &&
@@ -120,6 +155,7 @@ service cloud.firestore {
                'clubPoints', 'pointsSpent', 'completedQuestIds', 'redeemedRewardIds',
                'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
                'dailyActivityMap',
+               'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'socialLinks',
                'xpScore', 'createdAt', 'updatedAt'
              ]) &&
              isValidId(data.profileId) &&
@@ -167,6 +203,16 @@ service cloud.firestore {
              (!('dailyActivityMap' in data) || (
                data.dailyActivityMap is map && data.dailyActivityMap.size() <= 35
              )) &&
+             (!('talentHeadline' in data) || (data.talentHeadline is string && data.talentHeadline.size() <= 90)) &&
+             (!('primaryTalent' in data) || (data.primaryTalent is string && data.primaryTalent.size() <= 50)) &&
+             (!('secondaryTalent' in data) || (data.secondaryTalent is string && data.secondaryTalent.size() <= 50)) &&
+             (!('skills' in data) || (
+               data.skills is list && data.skills.size() <= 8 &&
+               (data.skills.size() == 0 || (data.skills[0] is string && data.skills[0].size() <= 36))
+             )) &&
+             (!('availableForHire' in data) || data.availableForHire is bool) &&
+             (!('rateLabel' in data) || (data.rateLabel is string && data.rateLabel.size() <= 50)) &&
+             (!('socialLinks' in data) || isValidSocialLinksMap(data.socialLinks)) &&
              data.xpScore is number && data.xpScore >= 0 &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
@@ -590,6 +636,73 @@ service cloud.firestore {
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
     }
 
+    // Entity Validation: TalentPortfolioItem (Public portfolio work proof — zero PII)
+    function isValidTalentPortfolioItem(data) {
+      return data.keys().hasAll([
+               'itemId', 'profileId', 'creatorName', 'creatorHandle', 'avatarTone',
+               'city', 'talentCategory', 'skills', 'title', 'description',
+               'mediaType', 'socialPlatform', 'socialHandle', 'availableForHire',
+               'endorsements', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'itemId', 'profileId', 'creatorName', 'creatorHandle', 'avatarTone', 'avatarDataUrl',
+               'city', 'talentCategory', 'skills', 'title', 'description',
+               'mediaType', 'previewImageDataUrl', 'proofUrl', 'socialPlatform',
+               'socialHandle', 'socialUrl', 'rateLabel', 'availableForHire',
+               'endorsements', 'createdAt'
+             ]) &&
+             isValidId(data.itemId) &&
+             isValidId(data.profileId) &&
+             data.creatorName is string && data.creatorName.size() > 0 && data.creatorName.size() <= 50 &&
+             data.creatorHandle is string && data.creatorHandle.size() > 0 && data.creatorHandle.size() <= 32 &&
+             isValidToyTone(data.avatarTone) &&
+             (!('avatarDataUrl' in data) || (data.avatarDataUrl is string && data.avatarDataUrl.size() <= 95000)) &&
+             data.city is string && data.city.size() > 0 && data.city.size() <= 60 &&
+             data.talentCategory is string && data.talentCategory.size() > 0 && data.talentCategory.size() <= 50 &&
+             data.skills is list && data.skills.size() >= 1 && data.skills.size() <= 8 &&
+             (data.skills[0] is string && data.skills[0].size() > 0 && data.skills[0].size() <= 36) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 90 &&
+             data.description is string && data.description.size() >= 2 && data.description.size() <= 400 &&
+             data.mediaType in ['photo', 'video_link', 'audio_link', 'project_link'] &&
+             (!('previewImageDataUrl' in data) || (data.previewImageDataUrl is string && data.previewImageDataUrl.size() <= 115000)) &&
+             (!('proofUrl' in data) || isValidHttpUrl(data.proofUrl)) &&
+             isValidSocialPlatform(data.socialPlatform) &&
+             data.socialHandle is string && data.socialHandle.size() > 0 && data.socialHandle.size() <= 48 &&
+             (!('socialUrl' in data) || isValidHttpUrl(data.socialUrl)) &&
+             (!('rateLabel' in data) || (data.rateLabel is string && data.rateLabel.size() <= 50)) &&
+             data.availableForHire is bool &&
+             data.endorsements is number && data.endorsements >= 0 && data.endorsements <= 1000000 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: ProfileReview (Public peer review on another user's profile — zero PII)
+    function isValidProfileReview(data) {
+      return data.keys().hasAll([
+               'reviewId', 'targetProfileId', 'targetName', 'targetHandle',
+               'reviewerProfileId', 'reviewerName', 'reviewerHandle', 'reviewerAvatarTone',
+               'rating', 'comment', 'helpfulCount', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'reviewId', 'targetProfileId', 'targetName', 'targetHandle',
+               'reviewerProfileId', 'reviewerName', 'reviewerHandle', 'reviewerAvatarTone',
+               'reviewerAvatarDataUrl', 'rating', 'comment', 'helpfulCount', 'createdAt'
+             ]) &&
+             isValidId(data.reviewId) &&
+             isValidId(data.targetProfileId) &&
+             isValidId(data.reviewerProfileId) &&
+             data.targetProfileId != data.reviewerProfileId &&
+             data.targetName is string && data.targetName.size() > 0 && data.targetName.size() <= 50 &&
+             data.targetHandle is string && data.targetHandle.size() > 0 && data.targetHandle.size() <= 32 &&
+             data.reviewerName is string && data.reviewerName.size() > 0 && data.reviewerName.size() <= 50 &&
+             data.reviewerHandle is string && data.reviewerHandle.size() > 0 && data.reviewerHandle.size() <= 32 &&
+             isValidToyTone(data.reviewerAvatarTone) &&
+             (!('reviewerAvatarDataUrl' in data) || (data.reviewerAvatarDataUrl is string && data.reviewerAvatarDataUrl.size() <= 95000)) &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 400 &&
+             data.helpfulCount is number && data.helpfulCount >= 0 && data.helpfulCount <= 1000000 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
     // User profiles (PII protected: only owner or admin can read)
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
@@ -640,6 +753,7 @@ service cloud.firestore {
                       'clubPoints', 'pointsSpent', 'completedQuestIds', 'redeemedRewardIds',
                       'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
                       'dailyActivityMap',
+                      'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'socialLinks',
                       'xpScore', 'updatedAt'
                     ]);
       allow delete: if isValidId(profileId) && isAdmin();
@@ -978,6 +1092,53 @@ service cloud.firestore {
                       )
                     );
       allow delete: if isValidDateKey(dateKey) && isAdmin();
+    }
+
+    // Talent Marketplace Portfolio Proof Works (Public display, zero PII; endorsements increment +1)
+    match /talent_portfolio_items/{itemId} {
+      allow read: if true;
+      allow create: if isValidId(itemId) &&
+                    incoming().itemId == itemId &&
+                    incoming().endorsements == 0 &&
+                    isValidTalentPortfolioItem(incoming());
+      allow update: if isValidId(itemId) &&
+                    isValidTalentPortfolioItem(incoming()) &&
+                    incoming().itemId == existing().itemId &&
+                    incoming().profileId == existing().profileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['endorsements']) &&
+                        incoming().endorsements == existing().endorsements + 1
+                      )
+                    );
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // Peer Profile Reviews (Public display, zero PII; self-reviews blocked; helpfulCount increments +1)
+    match /profile_reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isValidId(reviewId) &&
+                    incoming().reviewId == reviewId &&
+                    incoming().helpfulCount == 0 &&
+                    isValidProfileReview(incoming());
+      allow update: if isValidId(reviewId) &&
+                    isValidProfileReview(incoming()) &&
+                    incoming().reviewId == existing().reviewId &&
+                    incoming().targetProfileId == existing().targetProfileId &&
+                    incoming().reviewerProfileId == existing().reviewerProfileId &&
+                    incoming().rating == existing().rating &&
+                    incoming().comment == existing().comment &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount']) &&
+                        incoming().helpfulCount == existing().helpfulCount + 1
+                      )
+                    );
+      allow delete: if isValidId(reviewId) && isAdmin();
     }
   }
 }

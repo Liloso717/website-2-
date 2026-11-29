@@ -1,0 +1,122 @@
+export type CategoryId =
+  | 'favorites'
+  | 'poses'
+  | 'headwear'
+  | 'shades'
+  | 'bling'
+  | 'fits'
+  | 'props'
+  | 'stage';
+
+export type ModelPoseId =
+  | 'default'
+  | 'relaxed-stand'
+  | 'bboy-cross'
+  | 'hip-pop'
+  | 'chain-flex'
+  | 'shades-adjust'
+  | 'hype-throw'
+  | 'cover-three-quarter'
+  | 'lookback-drip';
+
+export type StageViewMode = 'hero' | 'spin360' | 'profile2d';
+
+export type SuitColorwayId =
+  | 'chocolate'
+  | 'onyx'
+  | 'maroon'
+  | 'platinum'
+  | 'emerald'
+  | 'gold';
+
+export type BackdropId =
+  | 'studio'
+  | 'chrome-grid'
+  | 'magazine'
+  | 'airbrush'
+  | 'spotlight';
+
+export type SlotKey =
+  | 'hat'
+  | 'eyewear'
+  | 'face'
+  | 'chain'
+  | 'wrist'
+  | 'ring'
+  | 'shirt'
+  | 'outer'
+  | 'bottoms'
+  | 'shoes'
+  | 'belt'
+  | 'bag'
+  | 'wings'
+  | 'free';
+
+export interface AnchorPoint {
+  x: number; // percentage 0..100 from stage left
+  y: number; // percentage 0..100 from stage top
+  scale: number;
+  rotation?: number;
+}
+
+export interface WardrobeItem {
+  id: string;
+  name: string;
+  category: Exclude<CategoryId, 'stage' | 'favorites' | 'poses'>;
+  slot: SlotKey;
+  price: number;
+  zLayer: 'behind' | 'front';
+  /** Default coordinates for the full-body front-facing hero model */
+  heroAnchor: AnchorPoint;
+  /** Default coordinates when character faces front in 360° video mode */
+  frontAnchor: AnchorPoint;
+  /** Default coordinates for the 2D side-profile illustration */
+  profileAnchor: AnchorPoint;
+  /** Default rendered width as percentage of stage width */
+  baseWidthPct: number;
+  tagline: string;
+  /** Partner brand & phygital affiliate storefront metadata */
+  brand?: string;
+  retailer?: string;
+  affiliateUrl?: string;
+  commissionPct?: number;
+  fulfillmentType?: 'partner-affiliate' | 'phygital-direct';
+}
+
+export interface EquippedItem {
+  instanceId: string;
+  itemId: string;
+  x: number; // percentage 0..100
+  y: number; // percentage 0..100
+  scale: number;
+  rotation: number;
+  flipped: boolean;
+  zIndex: number;
+}
+
+export interface SuitColorway {
+  id: SuitColorwayId;
+  name: string;
+  price: number;
+  swatch: string;
+  swatchAccent: string;
+  cssFilter: string;
+}
+
+export interface BackdropOption {
+  id: BackdropId;
+  name: string;
+  price: number;
+  previewClass: string;
+  stageClass: string;
+  editionLabel: string;
+}
+
+export interface PresetLook {
+  id: string;
+  name: string;
+  subtitle: string;
+  colorway: SuitColorwayId;
+  backdrop: BackdropId;
+  itemIds: string[];
+}

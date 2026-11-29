@@ -102,6 +102,7 @@ import {
   subscribeCommunitySuggestions,
   subscribeLeaderboard,
   subscribeMentionNotifications,
+  fetchListenerProfileByHandle,
   subscribeRadioAdSlots,
   subscribeRecentTop10Lists,
   subscribeSiteSponsors,
@@ -111,6 +112,10 @@ import {
   upsertActivePresence,
   upsertListenerProfileInFirestore,
 } from './services/community';
+import {
+  normalizeProfileSlug,
+  parseProfileSlugFromLocation,
+} from './services/profileLinks';
 import {
   onAuthStateChanged,
   User as FirebaseUser,
@@ -125,6 +130,8 @@ import {
   SoundCloudTrackItem,
 } from './data/soundcloudPlaylist';
 import { loadFullCatalogTracks } from './data/catalogLoader';
+import { subscribeTalentPortfolioItems } from './services/talent';
+import { subscribeProfileReviews } from './services/profileReviews';
 import {
   ActivePresenceRecord,
   AdminBookingRecord,
@@ -138,10 +145,13 @@ import {
   MusicBattle,
   PendingBooking,
   PlatformFilter,
+  ProfileReview,
+  ProfileSocialLinks,
   RadioAdSlot,
   ReactionKey,
   SiteSponsor,
   SongRatingMap,
+  TalentPortfolioItem,
   Top10Ranking,
   TourCityRequest,
   WheelSpinResult,
@@ -151,6 +161,7 @@ import { SiteSponsorFrameSlot } from './components/SiteSponsorFrameSlot';
 import { ClassicIpodPlayer } from './components/ClassicIpodPlayer';
 import { GlassStarLoader } from './components/GlassStarLoader';
 import { FeedbackFloatingDialog } from './components/FeedbackFloatingDialog';
+import { PublicProfileCardModal } from './components/PublicProfileCardModal';
 import type {
   ChatBookingDraft,
   ChatSuggestedAction,
@@ -194,6 +205,7 @@ const MODAL_TO_VIEW_SLUG: Record<Exclude<ModalType, null>, string> = {
   newsletter: 'newsletter',
   member: 'member',
   inbox: 'inbox',
+  talent: 'talent',
 };
 
 const VIEW_SLUG_TO_MODAL: Record<string, Exclude<ModalType, null>> = {
@@ -211,6 +223,9 @@ const VIEW_SLUG_TO_MODAL: Record<string, Exclude<ModalType, null>> = {
   profile: 'profile',
   activity: 'profile',
   stats: 'profile',
+  talent: 'talent',
+  marketplace: 'talent',
+  portfolio: 'talent',
   calendar: 'calendar',
   events: 'calendar',
   experiences: 'calendar',
@@ -291,6 +306,9 @@ function parseModalFromUrl(
     if (rawView === 'top10') {
       return { modal: 'games', tab: 'top10' };
     }
+    if (!modal && params.get('fit')) {
+      return { modal: 'shop' };
+    }
     const tab = rawTab && VALID_CLUB_TABS.has(rawTab) ? (rawTab as ClubSubTab) : undefined;
     return { modal, tab };
   } catch {
@@ -335,6 +353,11 @@ const MerchShopModal = lazy(() =>
 const SiteAnalyticsModal = lazy(() =>
   import('./components/SiteAnalyticsModal').then((m) => ({
     default: m.SiteAnalyticsModal,
+  }))
+);
+const TalentMarketplaceModal = lazy(() =>
+  import('./components/TalentMarketplaceModal').then((m) => ({
+    default: m.TalentMarketplaceModal,
   }))
 );
 const LiveCalendarModal = lazy(() =>
@@ -799,6 +822,7 @@ export default function App() {
     if (typeof window === 'undefined') return null;
     return parseModalFromUrl(window.location.search, window.location.hash).modal;
   });
+  const [shopFullscreen, setShopFullscreen] = useState(false);
   const [bookingInitialSubView, setBookingInitialSubView] = useState<
     | 'menu'
     | 'book-me'
@@ -863,6 +887,9 @@ export default function App() {
     } else if (activeModal !== 'tour') {
       setBookingInitialSubView('menu');
     }
+    if (activeModal !== 'shop') {
+      setShopFullscreen(false);
+    }
   }, [activeModal]);
   const [clubInitialTab, setClubInitialTab] = useState<ClubSubTab>(() => {
     if (typeof window === 'undefined') return 'profile';
@@ -900,6 +927,11 @@ export default function App() {
         setClubInitialTab(parsed.tab);
       }
       setActiveModal(parsed.modal);
+      const nextProfileSlug = parseProfileSlugFromLocation(window.location.pathname, window.location.search);
+      setSharedProfileSlug(nextProfileSlug);
+      if (!nextProfileSlug) {
+        setSharedPublicProfile(null);
+      }
       setMobileMenuOpen(false);
       setGooeyMenuOpen(false);
     };
@@ -1459,6 +1491,14 @@ export default function App() {
   const [musicBattles, setMusicBattles] = useState<MusicBattle[]>([]);
   const [recentTop10Lists, setRecentTop10Lists] = useState<Top10Ranking[]>([]);
   const [featuredSharedList, setFeaturedSharedList] = useState<Top10Ranking | null>(null);
+  const [talentPortfolioItems, setTalentPortfolioItems] = useState<TalentPortfolioItem[]>([]);
+  const [profileReviews, setProfileReviews] = useState<ProfileReview[]>([]);
+  const [sharedPublicProfile, setSharedPublicProfile] = useState<ListenerProfile | null>(null);
+  const [sharedProfileSlug, setSharedProfileSlug] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return parseProfileSlugFromLocation(window.location.pathname, window.location.search);
+  });
+  const [sharedProfileLoading, setSharedProfileLoading] = useState<boolean>(false);
 
   const [totalSiteVisits, setTotalSiteVisits] = useState<number>(1);
   const [siteVisitsLoaded, setSiteVisitsLoaded] = useState<boolean>(false);
@@ -1487,14 +1527,22 @@ export default function App() {
     return Array.from(set);
   }, [leaderboard]);
 
-  // Gate heavy real-time Firestore subscriptions until user opens a community/profile/club/games/analytics modal
+  // Gate heavy real-time Firestore subscriptions until user opens a community/profile/club/games/analytics/talent modal
   // so initial hero load and 360° scroll rotation have zero background listener re-renders.
   const needsCommunityLiveSync =
     activeModal === 'club' ||
     activeModal === 'profile' ||
     activeModal === 'games' ||
     activeModal === 'media' ||
-    activeModal === 'analytics';
+    activeModal === 'analytics' ||
+    activeModal === 'talent';
+
+  const needsTalentPortfolioSync =
+    activeModal === 'profile' ||
+    activeModal === 'talent' ||
+    activeModal === 'club' ||
+    Boolean(sharedProfileSlug) ||
+    Boolean(sharedPublicProfile);
 
   useEffect(() => {
     if (!needsCommunityLiveSync) return;
@@ -1509,6 +1557,20 @@ export default function App() {
     );
     return () => unsub();
   }, [needsCommunityLiveSync]);
+
+  useEffect(() => {
+    if (!needsTalentPortfolioSync) return;
+    const unsubWorks = subscribeTalentPortfolioItems((items) => {
+      setTalentPortfolioItems(items);
+    });
+    const unsubReviews = subscribeProfileReviews((items) => {
+      setProfileReviews(items);
+    });
+    return () => {
+      unsubWorks();
+      unsubReviews();
+    };
+  }, [needsTalentPortfolioSync]);
 
   // Load ?top10=<listId> shared ranking on mount
   useEffect(() => {
@@ -1530,6 +1592,75 @@ export default function App() {
       }
     } catch {}
   }, [showMusicToast]);
+
+  // Resolve TheWclubbiggs branded profile links (?profile=handle or /@handle)
+  useEffect(() => {
+    if (!sharedProfileSlug) return;
+    if (
+      sharedPublicProfile &&
+      normalizeProfileSlug(sharedPublicProfile.handle, sharedPublicProfile.displayName).toLowerCase() ===
+        sharedProfileSlug.toLowerCase()
+    ) {
+      return;
+    }
+    const targetLower = sharedProfileSlug.toLowerCase();
+    const localSelf = listenerProfileRef.current;
+    if (
+      localSelf &&
+      normalizeProfileSlug(localSelf.handle, localSelf.displayName).toLowerCase() === targetLower
+    ) {
+      setSharedPublicProfile(localSelf);
+      setSharedProfileLoading(false);
+      return;
+    }
+    const fromBoard = leaderboard.find(
+      (p) => normalizeProfileSlug(p.handle, p.displayName).toLowerCase() === targetLower
+    );
+    if (fromBoard) {
+      setSharedPublicProfile(fromBoard);
+      setSharedProfileLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSharedProfileLoading(true);
+    fetchListenerProfileByHandle(sharedProfileSlug)
+      .then((found) => {
+        if (cancelled) return;
+        setSharedPublicProfile(found);
+      })
+      .catch(() => {
+        if (!cancelled) setSharedPublicProfile(null);
+      })
+      .finally(() => {
+        if (!cancelled) setSharedProfileLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sharedProfileSlug, sharedPublicProfile, leaderboard]);
+
+  const handleCloseSharedPublicProfile = useCallback(() => {
+    setSharedPublicProfile(null);
+    setSharedProfileSlug(null);
+    setSharedProfileLoading(false);
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('profile');
+        url.searchParams.delete('u');
+        const cleanPath = /^\/@[a-zA-Z0-9._-]+\/?$/.test(url.pathname) ? '/' : url.pathname;
+        window.history.replaceState(window.history.state, '', `${cleanPath}${url.search}`);
+      } catch {}
+    }
+  }, []);
+
+  const handlePreviewPublicProfile = useCallback((target: ListenerProfile) => {
+    setSharedPublicProfile(target);
+    setSharedProfileSlug(normalizeProfileSlug(target.handle, target.displayName));
+    setSharedProfileLoading(false);
+  }, []);
 
   // Defer one-time site visit ping slightly after hero first paint
   useEffect(() => {
@@ -1780,6 +1911,13 @@ export default function App() {
         ...draft,
         city: draft.city || '',
         socialHandle: draft.socialHandle || '',
+        talentHeadline: draft.talentHeadline ?? prev?.talentHeadline ?? '',
+        primaryTalent: draft.primaryTalent ?? prev?.primaryTalent ?? '',
+        secondaryTalent: draft.secondaryTalent ?? prev?.secondaryTalent ?? '',
+        skills: draft.skills ?? prev?.skills ?? [],
+        availableForHire: draft.availableForHire ?? prev?.availableForHire ?? false,
+        rateLabel: draft.rateLabel ?? prev?.rateLabel ?? '',
+        socialLinks: draft.socialLinks ?? prev?.socialLinks ?? {},
         quizPoints: qp,
         reviewsCount: rc,
         suggestionsCount: sc,
@@ -2064,6 +2202,11 @@ export default function App() {
       tagline: string;
       city: string;
       socialHandle: string;
+      talentHeadline?: string;
+      primaryTalent?: string;
+      secondaryTalent?: string;
+      availableForHire?: boolean;
+      socialLinks?: ProfileSocialLinks;
     }) => {
       const existing = listenerProfileRef.current;
       const today = getTodayDayKey();
@@ -2098,6 +2241,28 @@ export default function App() {
           tagline: input.tagline,
           city: input.city,
           socialHandle: input.socialHandle,
+          talentHeadline:
+            input.talentHeadline !== undefined
+              ? input.talentHeadline
+              : existing?.talentHeadline || '',
+          primaryTalent:
+            input.primaryTalent !== undefined
+              ? input.primaryTalent
+              : existing?.primaryTalent || '',
+          secondaryTalent:
+            input.secondaryTalent !== undefined
+              ? input.secondaryTalent
+              : existing?.secondaryTalent || '',
+          skills: existing?.skills || [],
+          availableForHire:
+            input.availableForHire !== undefined
+              ? input.availableForHire
+              : existing?.availableForHire || false,
+          rateLabel: existing?.rateLabel || '',
+          socialLinks:
+            input.socialLinks !== undefined
+              ? input.socialLinks
+              : existing?.socialLinks || {},
           totalListenSeconds: nextListenSec,
           tracksPlayed: nextTracks,
           topTrackTitle: topInfo.topTrackTitle || currentTrack?.title || '',
@@ -4138,6 +4303,12 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (
+          e.defaultPrevented ||
+          document.querySelector('[data-dressup-submodal="true"]')
+        ) {
+          return;
+        }
         setActiveModal(null);
         setMobileMenuOpen(false);
         return;
@@ -5613,7 +5784,13 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/80"
+            className={`fixed inset-0 z-50 flex ${
+              activeModal === 'shop' && !shopFullscreen
+                ? 'items-start pt-1.5 px-1 sm:items-center sm:p-6'
+                : activeModal === 'shop' && shopFullscreen
+                ? 'items-center p-0'
+                : 'items-end sm:items-center p-0 sm:p-6'
+            } justify-center bg-black/80`}
             onClick={() => {
               setActiveModal(null);
               triggerHaptic(8);
@@ -5647,19 +5824,25 @@ export default function App() {
                   : { type: 'spring', stiffness: 390, damping: 32 }
               }
               className={`origin-bottom sm:origin-center relative w-full ${
-                activeModal === 'Lookbook'
-                  ? 'max-w-5xl'
-                  : activeModal === 'profile' ||
-                    activeModal === 'games' ||
-                    activeModal === 'club'
-                  ? 'max-w-4xl'
-                  : 'max-w-3xl'
-              } rounded-t-[28px] sm:rounded-[28px] border-b-0 sm:border-b p-4 sm:p-7 max-h-[92vh] sm:max-h-[90vh] overflow-y-auto pb-safe ${
+                activeModal === 'shop' && shopFullscreen
+                  ? 'max-w-none h-[100dvh] max-h-[100dvh] rounded-none border-0 p-0 overflow-hidden'
+                  : `${
+                      activeModal === 'shop'
+                        ? 'max-w-6xl p-2 sm:p-5 rounded-[22px] sm:rounded-[28px] max-h-[97dvh] sm:max-h-[92dvh]'
+                        : activeModal === 'Lookbook' || activeModal === 'talent'
+                        ? 'max-w-5xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
+                        : activeModal === 'profile' ||
+                          activeModal === 'games' ||
+                          activeModal === 'club'
+                        ? 'max-w-4xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
+                        : 'max-w-3xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
+                    } border-b-0 sm:border-b overflow-y-auto overscroll-y-contain pb-safe`
+              } ${
                 activeModal === 'music'
                   ? 'crystal-modal-surface border text-[#161D2A]'
                   : activeModal === 'calendar'
                   ? 'lg-calendar-modal border text-[#11151E]'
-                  : activeModal === 'profile' || activeModal === 'games'
+                  : activeModal === 'profile' || activeModal === 'games' || activeModal === 'talent'
                   ? 'profile-3d-modal border text-[#0F172A]'
                   : activeModal === 'club'
                   ? 'vip-lifeos-modal border text-[#18181B]'
@@ -5671,12 +5854,14 @@ export default function App() {
               }`}
               onClick={(e) => e.stopPropagation()}
             >
+            {!(activeModal === 'shop' && shopFullscreen) && activeModal !== 'shop' && (
             <div
               className={`w-12 h-1 rounded-full mx-auto mb-3 sm:hidden shrink-0 ${
                 activeModal === 'music' ||
                 activeModal === 'calendar' ||
                 activeModal === 'profile' ||
                 activeModal === 'games' ||
+                activeModal === 'talent' ||
                 activeModal === 'club' ||
                 activeModal === 'Lookbook'
                   ? 'bg-slate-500/45'
@@ -5685,10 +5870,12 @@ export default function App() {
                   : 'bg-white/40'
               }`}
             />
+            )}
             {activeModal !== 'music' &&
               activeModal !== 'calendar' &&
               activeModal !== 'profile' &&
               activeModal !== 'games' &&
+              activeModal !== 'talent' &&
               activeModal !== 'club' &&
               activeModal !== 'Lookbook' && (
               <div
@@ -5701,13 +5888,18 @@ export default function App() {
             )}
 
             {/* STICKY COMPACT MODAL HEADER BAR (EASY-TO-READ CLOSE & NAVIGATION) */}
+            {!(activeModal === 'shop' && shopFullscreen) && (
             <div
-              className={`sticky -top-4 sm:-top-7 z-30 -mx-4 sm:-mx-7 -mt-4 sm:-mt-7 mb-4 px-3.5 sm:px-5 py-2.5 ${
+              className={`sticky ${
+                activeModal === 'shop'
+                  ? '-top-2 sm:-top-5 -mx-2 sm:-mx-5 -mt-2 sm:-mt-5 mb-1.5 sm:mb-3 px-3 sm:px-5 py-1.5 sm:py-2'
+                  : '-top-4 sm:-top-7 -mx-4 sm:-mx-7 -mt-4 sm:-mt-7 mb-4 px-3.5 sm:px-5 py-2.5'
+              } z-30 ${
                 activeModal === 'music'
                   ? 'crystal-header-bar'
                   : activeModal === 'calendar'
                   ? 'lg-calendar-header'
-                  : activeModal === 'profile' || activeModal === 'games'
+                  : activeModal === 'profile' || activeModal === 'games' || activeModal === 'talent'
                   ? 'profile-3d-header'
                   : activeModal === 'club'
                   ? 'vip-lifeos-header'
@@ -5731,6 +5923,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
                         ? 'pl-2.5 pr-3.5 py-1.5 min-h-[40px] rounded-full bg-white hover:bg-slate-100 text-[#0F172A] border border-slate-200 shadow-xs text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-colors'
@@ -5756,6 +5949,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
                         ? 'px-2.5 sm:pl-3 sm:pr-3.5 py-1.5 min-w-[40px] min-h-[40px] rounded-full bg-white hover:bg-slate-100 text-[#0F172A] border border-slate-200 shadow-xs text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors'
@@ -5772,6 +5966,7 @@ export default function App() {
                       activeModal === 'calendar' ||
                       activeModal === 'profile' ||
                       activeModal === 'games' ||
+                      activeModal === 'talent' ||
                       activeModal === 'club' ||
                       activeModal === 'Lookbook'
                         ? 'text-[#11151E]'
@@ -5784,6 +5979,8 @@ export default function App() {
                       ? 'Games & Quests'
                       : activeModal === 'profile'
                       ? 'User Profile'
+                      : activeModal === 'talent'
+                      ? 'Talent Market · Talent & Cities'
                       : activeModal === 'member'
                       ? memberProfile
                         ? 'Member Vault'
@@ -5800,7 +5997,7 @@ export default function App() {
                       : activeModal === 'Lookbook'
                       ? 'Photo & Visuals'
                       : activeModal === 'shop'
-                      ? 'Merch'
+                      ? 'Merch · Dress-Up Studio'
                       : activeModal === 'bio'
                       ? 'Artist Bio'
                       : activeModal === 'inbox'
@@ -5824,6 +6021,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
                         ? 'w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white hover:bg-slate-100 border border-slate-200 shadow-xs flex items-center justify-center cursor-pointer transition-colors'
@@ -5838,6 +6036,7 @@ export default function App() {
                           activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
                             ? 'text-[#10B981]'
@@ -5851,6 +6050,7 @@ export default function App() {
                           activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
                             ? 'text-[#1B2332]'
@@ -5873,6 +6073,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'talent' ||
                           activeModal === 'club'
                         ? 'min-h-[40px] px-3.5 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white shadow-sm font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors'
                         : 'min-h-[40px] px-3.5 rounded-full bg-[#FAF7F0] hover:bg-white text-[#111318] border-2 border-[#E5C158] shadow-[0_4px_16px_rgba(0,0,0,0.55)] font-extrabold text-xs tracking-wide inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158]'
@@ -5886,6 +6087,7 @@ export default function App() {
                         activeModal === 'music' ||
                         activeModal === 'profile' ||
                         activeModal === 'games' ||
+                        activeModal === 'talent' ||
                         activeModal === 'club'
                           ? 'text-white'
                           : 'text-[#111318]'
@@ -5897,6 +6099,7 @@ export default function App() {
                 </div>
               </div>
             </div>
+            )}
 
             <ModalContentReveal key={activeModal}>
             <AppErrorBoundary compact key={`err-${activeModal}`} onReset={() => setActiveModal(null)}>
@@ -5910,6 +6113,7 @@ export default function App() {
                       activeModal === 'calendar' ||
                       activeModal === 'profile' ||
                       activeModal === 'games' ||
+                      activeModal === 'talent' ||
                       activeModal === 'club' ||
                       activeModal === 'Lookbook'
                         ? 'light'
@@ -5939,6 +6143,18 @@ export default function App() {
                 />
               )}
 
+              {activeModal === 'talent' && (
+                <TalentMarketplaceModal
+                  currentProfile={listenerProfile}
+                  profiles={leaderboard}
+                  portfolioItems={talentPortfolioItems}
+                  profileReviews={profileReviews}
+                  onNavigateModal={openModalView}
+                  onTriggerHaptic={triggerHaptic}
+                  onShowToast={showMusicToast}
+                />
+              )}
+
               {activeModal === 'shop' && (
                 <MerchShopModal
                   activeOutfitId={activeOutfitId}
@@ -5947,6 +6163,17 @@ export default function App() {
                   onTriggerHaptic={() => triggerHaptic(8)}
                   onQuickDropSignup={handleQuickDropSignup}
                   initialBagOpen={openBagDrawerOnShop}
+                  isStudioFullscreen={shopFullscreen}
+                  onToggleStudioFullscreen={setShopFullscreen}
+                  onAdvertiseBrand={() => {
+                    setShopFullscreen(false);
+                    setTourBookingForm((prev) => ({
+                      ...prev,
+                      type: 'Virtual Brand Ambassador',
+                    }));
+                    setBookingInitialSubView('virtual-ambassador');
+                    openModalView('tour');
+                  }}
                 />
               )}
 
@@ -6006,6 +6233,10 @@ export default function App() {
                   onDailyCheckIn={handleDailyCheckIn}
                   isOfficialMember={Boolean(memberProfile)}
                   memberTier={memberProfile?.tier}
+                  portfolioItems={talentPortfolioItems}
+                  profileReviews={profileReviews}
+                  onShowToast={showMusicToast}
+                  onPreviewPublicProfile={handlePreviewPublicProfile}
                   socialWallSlot={
                     activeModal === 'club' ? (
                       <SocialWallModal
@@ -6381,11 +6612,30 @@ export default function App() {
         </Suspense>
       )}
 
+      {/* BRANDED THEWCLUBBIGGS PUBLIC PROFILE CARD MODAL (?profile=handle or /@handle) */}
+      {(sharedProfileSlug || sharedPublicProfile) && (
+        <PublicProfileCardModal
+          targetProfile={sharedPublicProfile}
+          loading={sharedProfileLoading}
+          notFoundSlug={sharedProfileSlug}
+          currentProfile={listenerProfile}
+          portfolioItems={talentPortfolioItems}
+          profileReviews={profileReviews}
+          onClose={handleCloseSharedPublicProfile}
+          onRequestCreateProfile={() => {
+            handleCloseSharedPublicProfile();
+            openModalView('profile');
+          }}
+          onTriggerHaptic={triggerHaptic}
+          onShowToast={showMusicToast}
+        />
+      )}
+
       {/* FEEDBACK BUTTON (DESKTOP BOTTOM-LEFT) & SUGGEST IMPROVEMENTS DIALOG (ACCESSIBLE ON MOBILE VIA MENU & FOOTER) */}
       <FeedbackFloatingDialog
         listenerProfile={listenerProfile}
         heroScrollOpacity={heroScrollOpacity}
-        isModalOpen={Boolean(activeModal || pendingBooking)}
+        isModalOpen={Boolean(activeModal || pendingBooking || sharedProfileSlug || sharedPublicProfile)}
         mobileMenuOpen={mobileMenuOpen}
         externalOpen={feedbackDialogOpen}
         onExternalOpenChange={setFeedbackDialogOpen}
@@ -6402,7 +6652,7 @@ export default function App() {
           <FanBookingChatWidget
             open={fanChatOpen}
             onOpenChange={setFanChatOpen}
-            hidden={Boolean(activeModal || pendingBooking || mobileMenuOpen || feedbackDialogOpen)}
+            hidden={Boolean(activeModal || pendingBooking || sharedProfileSlug || sharedPublicProfile || mobileMenuOpen || feedbackDialogOpen)}
             currentTrackTitle={trackInfo.title}
             totalTracks={catalogTracks.length}
             copiedKey={copiedKey}
@@ -6500,7 +6750,7 @@ export default function App() {
       <GooeyMenu
         open={gooeyMenuOpen}
         onOpenChange={setGooeyMenuOpen}
-        hidden={Boolean(activeModal || pendingBooking || mobileMenuOpen || feedbackDialogOpen || fanChatOpen || siteSearchOpen)}
+        hidden={Boolean(activeModal || pendingBooking || sharedProfileSlug || sharedPublicProfile || mobileMenuOpen || feedbackDialogOpen || fanChatOpen || siteSearchOpen)}
         buttonSize={44}
         itemSize={34}
         onTriggerHaptic={triggerHaptic}

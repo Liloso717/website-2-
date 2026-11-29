@@ -10,14 +10,26 @@ import {
   Disc3,
   Edit3,
   Flame,
+  Globe,
   MapPin,
   Sparkles,
   Trash2,
   Trophy,
   User,
 } from 'lucide-react';
-import { ListenerProfile, formatListenDuration } from '../types';
+import {
+  ListenerProfile,
+  POPULAR_TALENT_CITIES,
+  ProfileSocialLinks,
+  TALENT_CATEGORIES,
+  formatListenDuration,
+} from '../types';
 import { TOY_TONE_OPTIONS, sanitizeHandle } from '../services/community';
+import {
+  formatProfileSocialLinksInput,
+  normalizeTalentCategory,
+  parseProfileSocialLinksInput,
+} from '../services/talent';
 import { ToyTone } from './ToyIconPlate';
 
 interface ProfileClaimBannerProps {
@@ -32,6 +44,11 @@ interface ProfileClaimBannerProps {
     tagline: string;
     city: string;
     socialHandle: string;
+    talentHeadline?: string;
+    primaryTalent?: string;
+    secondaryTalent?: string;
+    availableForHire?: boolean;
+    socialLinks?: ProfileSocialLinks;
   }) => Promise<void>;
   onTriggerHaptic: (pattern?: number | number[]) => void;
   compact?: boolean;
@@ -76,7 +93,10 @@ function resizeAvatarFileToDataUrl(file: File): Promise<string> {
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/jpeg', 0.8));
+        const out = canvas.toDataURL('image/jpeg', 0.8);
+        canvas.width = 0;
+        canvas.height = 0;
+        resolve(out);
       };
       img.src = String(reader.result || '');
     };
@@ -97,25 +117,35 @@ export function ProfileClaimBanner({
 }: ProfileClaimBannerProps) {
   const [editing, setEditing] = useState(defaultEditing ?? !profile);
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
-  const [handle, setHandle] = useState(profile?.handle?.replace(/^@/, '') || '');
   const [avatarTone, setAvatarTone] = useState<ToyTone>(profile?.avatarTone || 'navy');
   const [avatarDataUrl, setAvatarDataUrl] = useState<string>(profile?.avatarDataUrl || '');
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [tagline, setTagline] = useState(profile?.tagline || '');
+  const [tagline, setTagline] = useState(profile?.tagline || profile?.talentHeadline || '');
   const [city, setCity] = useState(profile?.city || '');
-  const [socialHandle, setSocialHandle] = useState(profile?.socialHandle || '');
+  const [primaryTalent, setPrimaryTalent] = useState<string>(
+    normalizeTalentCategory(profile?.primaryTalent)
+  );
+  const [secondaryTalent, setSecondaryTalent] = useState<string>(
+    normalizeTalentCategory(profile?.secondaryTalent)
+  );
+  const [portfolioSocialInput, setPortfolioSocialInput] = useState<string>(
+    formatProfileSocialLinksInput(profile?.socialLinks, profile?.socialHandle)
+  );
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const openEditor = () => {
     setDisplayName(profile?.displayName || '');
-    setHandle(profile?.handle?.replace(/^@/, '') || '');
     setAvatarTone(profile?.avatarTone || 'navy');
     setAvatarDataUrl(profile?.avatarDataUrl || '');
     setPhotoError(null);
-    setTagline(profile?.tagline || '');
+    setTagline(profile?.tagline || profile?.talentHeadline || '');
     setCity(profile?.city || '');
-    setSocialHandle(profile?.socialHandle || '');
+    setPrimaryTalent(normalizeTalentCategory(profile?.primaryTalent));
+    setSecondaryTalent(normalizeTalentCategory(profile?.secondaryTalent));
+    setPortfolioSocialInput(
+      formatProfileSocialLinksInput(profile?.socialLinks, profile?.socialHandle)
+    );
     setEditing(true);
     onTriggerHaptic(8);
   };
@@ -144,18 +174,20 @@ export function ProfileClaimBanner({
     if (!cleanName || saving) return;
     setSaving(true);
     try {
-      const cleanedSocial = socialHandle.trim().replace(/\s+/g, '');
-      const normalizedSocial = cleanedSocial
-        ? `@${cleanedSocial.replace(/^@+/, '').slice(0, 30)}`
-        : '';
+      const cleanBio = tagline.trim().slice(0, 120);
+      const parsedSocials = parseProfileSocialLinksInput(portfolioSocialInput);
       await onSaveProfile({
         displayName: cleanName.slice(0, 50),
-        handle: sanitizeHandle(handle || cleanName),
+        handle: profile?.handle || sanitizeHandle(cleanName),
         avatarTone,
         avatarDataUrl: avatarDataUrl || '',
-        tagline: tagline.trim().slice(0, 120),
+        tagline: cleanBio,
         city: city.trim().slice(0, 60),
-        socialHandle: normalizedSocial.slice(0, 32),
+        socialHandle: parsedSocials.socialHandle,
+        primaryTalent: normalizeTalentCategory(primaryTalent),
+        secondaryTalent: normalizeTalentCategory(secondaryTalent),
+        talentHeadline: cleanBio.slice(0, 90),
+        socialLinks: parsedSocials.socialLinks,
       });
       setEditing(false);
       onTriggerHaptic([8, 18, 10]);
@@ -398,56 +430,84 @@ export function ProfileClaimBanner({
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Club Handle
+              City / Market
             </label>
             <input
               type="text"
-              maxLength={30}
-              value={handle}
-              onChange={(e) => setHandle(e.target.value)}
-              placeholder="e.g. biggsfan717"
-              className="w-full h-10 rounded-xl border border-slate-200 bg-[#F4F7FC] focus:bg-white px-3.5 text-xs font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              City / State
-            </label>
-            <input
-              type="text"
+              list="profile-talent-cities-list"
               maxLength={60}
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="e.g. Nashville, TN"
+              placeholder="e.g. Nashville, TN or Atlanta, GA"
+              className="w-full h-10 rounded-xl border border-slate-200 bg-[#F4F7FC] focus:bg-white px-3.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
+            />
+            <datalist id="profile-talent-cities-list">
+              {POPULAR_TALENT_CITIES.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              Primary Talent
+            </label>
+            <input
+              type="text"
+              list="profile-talent-suggestions-list"
+              maxLength={50}
+              value={primaryTalent}
+              onChange={(e) => setPrimaryTalent(e.target.value)}
+              placeholder="e.g. Producer, Videographer, Stylist"
               className="w-full h-10 rounded-xl border border-slate-200 bg-[#F4F7FC] focus:bg-white px-3.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
             />
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Social Handle (Optional)
+              Secondary Talent (Optional)
             </label>
             <input
               type="text"
-              maxLength={32}
-              value={socialHandle}
-              onChange={(e) => setSocialHandle(e.target.value)}
-              placeholder="e.g. @fanhandle"
-              className="w-full h-10 rounded-xl border border-slate-200 bg-[#F4F7FC] focus:bg-white px-3.5 text-xs font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
+              list="profile-talent-suggestions-list"
+              maxLength={50}
+              value={secondaryTalent}
+              onChange={(e) => setSecondaryTalent(e.target.value)}
+              placeholder="e.g. Photographer, Audio Engineer, DJ"
+              className="w-full h-10 rounded-xl border border-slate-200 bg-[#F4F7FC] focus:bg-white px-3.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
             />
           </div>
+          <datalist id="profile-talent-suggestions-list">
+            {TALENT_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat} />
+            ))}
+          </datalist>
         </div>
 
         <div>
           <label className="block text-[11px] font-bold text-slate-600 mb-1">
-            Bio / Favorite Bar (Optional)
+            Bio / Talent Headline (Optional)
           </label>
           <input
             type="text"
             maxLength={120}
             value={tagline}
             onChange={(e) => setTagline(e.target.value)}
-            placeholder="Day 1 listener · spinning the catalog"
+            placeholder="e.g. Music Video Director & Colorist based in Atlanta"
             className="w-full h-10 rounded-xl border border-slate-200 bg-[#F4F7FC] focus:bg-white px-3.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
+          />
+        </div>
+
+        <div>
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 mb-1">
+            <Globe className="w-3.5 h-3.5 text-[#2563EB]" />
+            <span>Tag Your Work / Portfolio / Social Media</span>
+          </label>
+          <input
+            type="text"
+            maxLength={240}
+            value={portfolioSocialInput}
+            onChange={(e) => setPortfolioSocialInput(e.target.value)}
+            placeholder="e.g. @yourhandle, instagram.com/you, or https://yourportfolio.com"
+            className="w-full h-10 rounded-xl border border-slate-200 bg-[#F4F7FC] focus:bg-white px-3.5 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
           />
         </div>
 

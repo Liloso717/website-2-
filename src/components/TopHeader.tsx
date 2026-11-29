@@ -6,6 +6,7 @@
 import React, { useEffect } from 'react';
 import {
   Aperture,
+  Briefcase,
   Crown,
   Disc3,
   Calendar,
@@ -117,6 +118,13 @@ export const TopHeader = React.memo(function TopHeader({
           label: 'Games & Quests',
           plateTone: 'copper',
           Icon: Gamepad2,
+        },
+        {
+          id: 'talent',
+          label: 'Talent Market',
+          meta: 'Talent & Cities',
+          plateTone: 'teal',
+          Icon: Briefcase,
         },
         {
           id: 'profile',

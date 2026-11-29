@@ -7,13 +7,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Coins,
   Crown,
   Disc3,
-  Edit3,
   Flame,
   Gamepad2,
   Heart,
@@ -21,20 +19,27 @@ import {
   Play,
   TrendingUp,
   Trophy,
-  User,
 } from 'lucide-react';
 import {
   DailyActivityEntry,
   ListenerProfile,
   ModalType,
+  ProfileReview,
+  ProfileSocialLinks,
   SongRatingMap,
+  TalentPortfolioItem,
   Top10Ranking,
   formatListenDuration,
 } from '../types';
 import { ACHIEVEMENT_DEFINITIONS, computeClubScoreProgress } from '../services/community';
+import { computeProfileRatingStats } from '../services/profileReviews';
 import { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
-import { ProfileClaimBanner } from './ProfileClaimBanner';
+import { InteractiveProfileCard } from './InteractiveProfileCard';
+import { ProfileTalentPortfolioSection } from './ProfileTalentPortfolioSection';
+import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ToyTone } from './ToyIconPlate';
+
+type ProfileCategoryTab = 'overview' | 'portfolio' | 'reviews' | 'activity';
 
 export type ProfileDetailSubSection =
   | 'wrapped'
@@ -77,6 +82,8 @@ interface UserProfileTwoStepProps {
   onDailyCheckIn?: () => Promise<void>;
   isOfficialMember: boolean;
   memberTier?: string;
+  portfolioItems?: TalentPortfolioItem[];
+  profileReviews?: ProfileReview[];
   onSaveProfile: (input: {
     displayName: string;
     handle: string;
@@ -85,11 +92,18 @@ interface UserProfileTwoStepProps {
     tagline: string;
     city: string;
     socialHandle: string;
+    talentHeadline?: string;
+    primaryTalent?: string;
+    secondaryTalent?: string;
+    availableForHire?: boolean;
+    socialLinks?: ProfileSocialLinks;
   }) => Promise<void>;
   onOpenSection: (section: ProfileDetailSubSection) => void;
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
   onPlayTrackIndex?: (trackIdx: number) => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
+  onShowToast?: (title: string, subtitle?: string) => void;
+  onPreviewPublicProfile?: (profile: ListenerProfile) => void;
 }
 
 function buildSmoothSplinePath(pts: { x: number; y: number }[]): string {
@@ -174,21 +188,44 @@ export function UserProfileTwoStep({
   onDailyCheckIn,
   isOfficialMember,
   memberTier,
+  portfolioItems = [],
+  profileReviews = [],
   onSaveProfile,
   onOpenSection,
   onNavigateModal,
   onPlayTrackIndex,
   onTriggerHaptic,
+  onShowToast,
+  onPreviewPublicProfile,
 }: UserProfileTwoStepProps) {
-  const [showEditor, setShowEditor] = useState(!profile);
+  const [activeCategory, setActiveCategory] = useState<ProfileCategoryTab>('overview');
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
   const [selectedHabitDayKey, setSelectedHabitDayKey] = useState<string | null>(null);
+  const profileCardRef = useRef<HTMLDivElement | null>(null);
   const habitSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollToProfileCard = () => {
+    onTriggerHaptic(6);
+    profileCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const scrollToHabitTracker = () => {
     onTriggerHaptic(6);
-    habitSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setActiveCategory('activity');
+    window.setTimeout(() => {
+      habitSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
   };
+
+  const myWorksCount = useMemo(() => {
+    if (!profile) return 0;
+    return portfolioItems.filter((item) => item.profileId === profile.profileId).length;
+  }, [portfolioItems, profile]);
+
+  const myRatingStats = useMemo(() => {
+    if (!profile) return { count: 0, average: 0 };
+    return computeProfileRatingStats(profileReviews, profile.profileId);
+  }, [profileReviews, profile]);
 
   const streakDays = Math.max(1, profile?.streakDays || 1);
   const habitDaysList = useMemo(() => thirtyDayActivityData.slice(-30), [thirtyDayActivityData]);
@@ -457,98 +494,98 @@ export function UserProfileTwoStep({
         loadStage >= 1 ? 'opacity-100' : 'opacity-0'
       }`}
     >
-      {/* INLINE CREATE / EDIT PROFILE */}
-      {showEditor && (
-        <div className={revealClass(1, 'translate-y-2')}>
-          <ProfileClaimBanner
-            defaultEditing
-            profile={profile}
-            liveListenSeconds={effectiveListenSeconds}
-            liveTracksPlayed={effectiveTracksPlayed}
-            onSaveProfile={async (input) => {
-              await onSaveProfile(input);
-              setShowEditor(false);
-            }}
-            onCancel={profile ? () => setShowEditor(false) : undefined}
-            onTriggerHaptic={onTriggerHaptic}
-          />
-        </div>
-      )}
+      {/* ===================================================================== */}
+      {/* INTERACTIVE PROFILE CARD — EDIT DIRECTLY ON THE CARD (ZERO BOXES)     */}
+      {/* ===================================================================== */}
+      <div ref={profileCardRef} className={revealClass(1, 'translate-y-2')}>
+        <InteractiveProfileCard
+          profile={profile}
+          clubScore={targetScore}
+          userRank={userRank}
+          averageRating={myRatingStats.average}
+          reviewCount={myRatingStats.count}
+          profileReviews={profileReviews}
+          onPreviewPublicProfile={onPreviewPublicProfile}
+          onReviewOtherProfiles={() => onNavigateModal('talent')}
+          onShowToast={onShowToast}
+          onSaveProfile={onSaveProfile}
+          onTriggerHaptic={onTriggerHaptic}
+        />
+      </div>
 
       {/* ===================================================================== */}
-      {/* HERO PROFILE SCORE CARD — BLANK-TO-LOADED + ANIMATED BLUE ARC GAUGE   */}
+      {/* GROUPED PROFILE CATEGORIES BAR (OVERVIEW · PORTFOLIO · REVIEWS · ACTIVITY) */}
       {/* ===================================================================== */}
       <div
-        className={`relative rounded-[28px] overflow-hidden bg-gradient-to-b from-[#FFFFFF] via-[#F7FAFF] to-[#EEF4FF] border border-[#D8E5FB] shadow-[0_20px_48px_-14px_rgba(29,78,216,0.16)] ${revealClass(
+        role="tablist"
+        aria-label="Profile categories"
+        className={`flex items-center gap-1 p-1.5 rounded-2xl bg-[#EEF3FC] border border-[#DCE8FC] overflow-x-auto no-scrollbar ${revealClass(
           1,
-          'translate-y-4'
+          'translate-y-2'
         )}`}
       >
-        {/* Soft studio top ambient blue glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full bg-[#3B82F6]/14 blur-3xl"
-        />
-
-        <div className="relative z-10 p-4 sm:p-6 space-y-4">
-          {/* Header Row: Member Identity + Edit Button */}
-          <div className={`flex items-center justify-between gap-3 ${revealClass(1, 'translate-y-2')}`}>
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setShowEditor(true)}
-                aria-label="Edit profile avatar"
-                className="w-12 h-12 sm:w-13 sm:h-13 rounded-2xl overflow-hidden bg-gradient-to-b from-[#DBEAFE] to-[#BFDBFE] border-2 border-white shadow-[0_4px_14px_rgba(37,99,235,0.18)] shrink-0 flex items-center justify-center cursor-pointer"
-              >
-                {profile?.avatarDataUrl ? (
-                  <img
-                    src={profile.avatarDataUrl}
-                    alt={profile.displayName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <User className="w-6 h-6 text-[#1D4ED8]" strokeWidth={2.2} />
-                )}
-              </button>
-
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h2
-                    className="text-lg sm:text-xl font-extrabold tracking-tight text-[#0F172A] truncate leading-tight"
-                    style={{ fontFamily: 'var(--font-heading)' }}
-                  >
-                    {profile ? profile.displayName : 'Member Profile'}
-                  </h2>
-                  <CheckCircle2
-                    className="w-4 h-4 text-[#007AFF] fill-[#DBEAFE] shrink-0"
-                    strokeWidth={2.4}
-                  />
-                </div>
-                <p className="text-xs text-slate-500 font-semibold truncate mt-0.5">
-                  {profile?.handle || '@listener'}
-                  {userRank ? ` · Rank #${userRank}` : ''}
-                  {profile?.city ? ` · ${profile.city}` : ''}
-                </p>
-              </div>
-            </div>
-
+        {(
+          [
+            { id: 'overview', label: 'Overview', count: null },
+            { id: 'portfolio', label: 'Portfolio', count: myWorksCount > 0 ? myWorksCount : null },
+            {
+              id: 'reviews',
+              label: 'Reviews',
+              count: myRatingStats.count > 0 ? myRatingStats.count : null,
+            },
+            { id: 'activity', label: 'Activity', count: null },
+          ] as const
+        ).map((tab) => {
+          const isActive = activeCategory === tab.id;
+          return (
             <button
+              key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => {
-                setShowEditor((v) => !v);
-                onTriggerHaptic(6);
+                setActiveCategory(tab.id);
+                onTriggerHaptic(4);
               }}
-              className="px-3.5 py-2 min-h-[40px] rounded-2xl bg-white hover:bg-blue-50/80 border border-slate-200/90 text-[#0F172A] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap shrink-0"
+              className={`flex-1 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors tabular-nums ${
+                isActive
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-slate-600 hover:text-[#0F172A]'
+              }`}
             >
-              <Edit3 className="w-3.5 h-3.5 text-[#007AFF]" />
-              <span>{showEditor ? 'Done' : profile ? 'Edit' : 'Create'}</span>
+              <span>{tab.label}</span>
+              {tab.count !== null && (
+                <span
+                  className={`ml-1.5 ${isActive ? 'text-[#2563EB]' : 'text-slate-400'}`}
+                >
+                  {tab.count}
+                </span>
+              )}
             </button>
-          </div>
+          );
+        })}
+      </div>
 
-          {/* =============================================================== */}
-          {/* CENTERPIECE: PTS TILL NEXT + W'S ABOVE BLUE ARC CLUB SCORE      */}
-          {/* =============================================================== */}
-          <div className="rounded-[24px] bg-white/95 border border-[#DCE8FC] px-4 pt-4 pb-5 shadow-[0_12px_32px_-12px_rgba(37,99,235,0.14)]">
+      {/* ===================================================================== */}
+      {/* CATEGORY 1: OVERVIEW — CLUB SCORE GAUGE, KEY METRICS & QUICK ACTIONS  */}
+      {/* ===================================================================== */}
+      {activeCategory === 'overview' && (
+        <div className="space-y-4">
+          <div
+            className={`relative rounded-[28px] overflow-hidden bg-gradient-to-b from-[#FFFFFF] via-[#F7FAFF] to-[#EEF4FF] border border-[#D8E5FB] shadow-[0_20px_48px_-14px_rgba(29,78,216,0.14)] ${revealClass(
+              1,
+              'translate-y-3'
+            )}`}
+          >
+            {/* Soft studio top ambient blue glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[360px] h-[220px] rounded-full bg-[#3B82F6]/12 blur-3xl"
+            />
+
+            <div className="relative z-10 p-4 sm:p-6 space-y-4">
+              {/* CENTERPIECE: PTS TILL NEXT + W'S ABOVE BLUE ARC CLUB SCORE */}
+              <div className="rounded-[24px] bg-white/95 border border-[#DCE8FC] px-4 pt-4 pb-5 shadow-[0_12px_32px_-12px_rgba(37,99,235,0.12)]">
             {/* Populating Metrics Above the Blue Arc Gauge */}
             <div
               className={`grid grid-cols-2 gap-2.5 max-w-[360px] mx-auto mb-1 ${revealClass(
@@ -825,20 +862,118 @@ export function UserProfileTwoStep({
               <ChevronRight className="w-4 h-4 text-blue-600 shrink-0" />
             </button>
           </div>
+            </div>
+          </div>
+
+          {/* OPTIONAL PAID MEMBER 1-LINE BAR */}
+          <div className="rounded-2xl bg-[#0F172A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Crown className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="text-xs font-bold text-white/95 truncate">
+                {isOfficialMember
+                  ? `Member Active · ${memberTier || 'All-Access'}`
+                  : 'Member Pass · Courses, 4K Videos & Vault'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(8);
+                onNavigateModal('member');
+              }}
+              className="px-3.5 py-2 min-h-[38px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <span>{isOfficialMember ? 'Open Vault' : 'Member Pass'}</span>
+              <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.6} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* ===================================================================== */}
-      {/* INLINE LIQUID GLASS 30-DAY HABIT TRACKER (STREAK & DAYS + LISTEN TIME) */}
+      {/* CATEGORY 2: PORTFOLIO — TALENT & WORK PROOF SHOWCASE                  */}
       {/* ===================================================================== */}
-      <div
-        ref={habitSectionRef}
-        id="profile-glass-habit-tracker"
-        className={`relative rounded-[26px] overflow-hidden border border-white/85 bg-gradient-to-br from-white/75 via-[#EFF6FF]/65 to-[#E0F2FE]/55 backdrop-blur-xl p-4 sm:p-5 shadow-[0_18px_42px_-16px_rgba(37,99,235,0.18),inset_0_1px_0_rgba(255,255,255,0.92)] ${revealClass(
-          4,
-          'translate-y-3'
-        )}`}
-      >
+      {activeCategory === 'portfolio' && (
+        <div>
+          <ProfileTalentPortfolioSection
+            profile={profile}
+            portfolioItems={portfolioItems}
+            onEditTalentProfile={scrollToProfileCard}
+            onOpenMarketplace={() => {
+              onTriggerHaptic(8);
+              onNavigateModal('talent');
+            }}
+            onTriggerHaptic={onTriggerHaptic}
+          />
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* CATEGORY 3: REVIEWS — PEER REVIEWS ON YOUR PROFILE                    */}
+      {/* ===================================================================== */}
+      {activeCategory === 'reviews' && (
+        <div className="rounded-[26px] bg-white border border-[#DCE8FC] p-4 sm:p-5 shadow-[0_14px_34px_-14px_rgba(29,78,216,0.12)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3
+                className="text-base sm:text-lg font-extrabold tracking-tight text-[#0F172A] leading-tight"
+                style={{ fontFamily: 'var(--font-heading)' }}
+              >
+                Your Profile Reviews
+              </h3>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                Reviews other members leave on your profile &amp; talent work.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(8);
+                onNavigateModal('talent');
+              }}
+              className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[#F4F8FF] hover:bg-[#E8F1FF] border border-[#DCE8FC] text-[#1D4ED8] text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+            >
+              Review Other Profiles
+            </button>
+          </div>
+
+          {profile ? (
+            <ProfileReviewsSection
+              targetProfileId={profile.profileId}
+              targetName={profile.displayName}
+              targetHandle={profile.handle}
+              currentProfile={profile}
+              reviews={profileReviews}
+              theme="light"
+              onTriggerHaptic={onTriggerHaptic}
+            />
+          ) : (
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-500">
+                Save your profile card above so other users can rate and review your work.
+              </p>
+              <button
+                type="button"
+                onClick={scrollToProfileCard}
+                className="px-3.5 py-2 min-h-[36px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                Edit Profile Card
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* CATEGORY 4: ACTIVITY — 30-DAY HABIT TRACKER, ANALYTICS & BADGES       */}
+      {/* ===================================================================== */}
+      {activeCategory === 'activity' && (
+        <div className="space-y-4">
+          <div
+            ref={habitSectionRef}
+            id="profile-glass-habit-tracker"
+            className="relative rounded-[26px] overflow-hidden border border-white/85 bg-gradient-to-br from-white/75 via-[#EFF6FF]/65 to-[#E0F2FE]/55 backdrop-blur-xl p-4 sm:p-5 shadow-[0_18px_42px_-16px_rgba(37,99,235,0.18),inset_0_1px_0_rgba(255,255,255,0.92)]"
+          >
         {/* Subtle luminous glass sheen highlights */}
         <div
           aria-hidden="true"
@@ -1178,34 +1313,8 @@ export function UserProfileTwoStep({
           <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
       </div>
-
-      {/* OPTIONAL PAID MEMBER 1-LINE BAR */}
-      <div
-        className={`rounded-2xl bg-[#0F172A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${revealClass(
-          5,
-          'translate-y-4'
-        )}`}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Crown className="w-4 h-4 text-amber-300 shrink-0" />
-          <span className="text-xs font-bold text-white/95 truncate">
-            {isOfficialMember
-              ? `Member Active · ${memberTier || 'All-Access'}`
-              : 'Member Pass · Courses, 4K Videos & Vault'}
-          </span>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            onTriggerHaptic(8);
-            onNavigateModal('member');
-          }}
-          className="px-3.5 py-2 min-h-[38px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-        >
-          <span>{isOfficialMember ? 'Open Vault' : 'Member Pass'}</span>
-          <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.6} />
-        </button>
-      </div>
+      )}
     </div>
   );
 }

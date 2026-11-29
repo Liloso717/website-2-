@@ -126,7 +126,7 @@ const BOOK_ME_GROUPS: { id: BookMeGroupId; label: string; subtitle: string; code
   {
     id: 'book-me',
     label: 'Book Me · Appearances & Sessions',
-    subtitle: 'Tour stops, meetups, club walk-throughs, studio sessions, acting & speaking',
+    subtitle: 'Tour stops, meet & greets, meetups, club walk-throughs, studio sessions, acting & speaking',
     code: '05',
   },
 ];
@@ -259,6 +259,12 @@ const BOOK_ME_PRESETS: BookMePresetItem[] = [
     detail: 'Request your city & favorite song for the next tour stop',
     group: 'book-me',
     routeTo: 'tickets',
+  },
+  {
+    label: 'Meet & Greet',
+    value: 'Meet & Greet',
+    detail: 'VIP fan meet & greet, photos, autographs & backstage hangout',
+    group: 'book-me',
   },
   {
     label: 'Host IRL Meetup',
@@ -834,18 +840,32 @@ export function TourModal({
     return Math.min(50000, Math.round(num * 100) / 100);
   })();
 
-  // 1. Virtual Brand Ambassador (Avatar Interactive Digital Closet Placement) state
+  // 1. Virtual Brand Ambassador (Avatar Interactive Digital Closet Placement) state — Flexible Schedule
+  type VirtualPlacementCadence = 'Daily' | 'Weekly' | 'Monthly' | 'Custom Dates';
+  const VIRTUAL_CADENCE_META: Record<
+    VirtualPlacementCadence,
+    { unitLabel: string; unitPlural: string; maxUnits: number; hint: string }
+  > = {
+    Daily: { unitLabel: 'Day', unitPlural: 'Days', maxUnits: 60, hint: 'Drop days & pop-ups' },
+    Weekly: { unitLabel: 'Week', unitPlural: 'Weeks', maxUnits: 16, hint: 'Short campaign bursts' },
+    Monthly: { unitLabel: 'Month', unitPlural: 'Months', maxUnits: 12, hint: 'Ongoing closet run' },
+    'Custom Dates': { unitLabel: 'Day', unitPlural: 'Days', maxUnits: 365, hint: 'Exact start & end dates' },
+  };
   const [virtualClosetSlots, setVirtualClosetSlots] = useState<string[]>(['Outerwear / Jacket']);
-  const [virtualDuration, setVirtualDuration] = useState<
-    '30-Day Placement' | '90-Day Quarter' | 'Season Placement'
-  >('30-Day Placement');
+  const [virtualCadence, setVirtualCadence] = useState<VirtualPlacementCadence>('Weekly');
+  const [virtualDurationUnits, setVirtualDurationUnits] = useState<number>(2);
   const [virtualBrandName, setVirtualBrandName] = useState('');
   const [virtualProductName, setVirtualProductName] = useState('');
   const [virtualProductUrl, setVirtualProductUrl] = useState('');
   const [virtualFeeInput, setVirtualFeeInput] = useState('1500');
   const [virtualLaunchDate, setVirtualLaunchDate] = useState(() => {
     const dt = new Date();
-    dt.setDate(dt.getDate() + 14);
+    dt.setDate(dt.getDate() + 7);
+    return toLocalDateKey(dt);
+  });
+  const [virtualEndDate, setVirtualEndDate] = useState(() => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() + 21);
     return toLocalDateKey(dt);
   });
   const [virtualContactName, setVirtualContactName] = useState('');
@@ -853,6 +873,31 @@ export function TourModal({
   const [virtualNotes, setVirtualNotes] = useState('');
   const [virtualSubmitting, setVirtualSubmitting] = useState(false);
   const [virtualReceipt, setVirtualReceipt] = useState<CrumpleReceiptData | null>(null);
+
+  const selectedVirtualCadenceMeta = VIRTUAL_CADENCE_META[virtualCadence];
+  const clampedVirtualUnits = Math.max(
+    1,
+    Math.min(selectedVirtualCadenceMeta.maxUnits, virtualDurationUnits)
+  );
+  const customVirtualRangeDays = (() => {
+    if (!virtualLaunchDate || !virtualEndDate) return 0;
+    const startMs = Date.parse(`${virtualLaunchDate}T00:00:00`);
+    const endMs = Date.parse(`${virtualEndDate}T00:00:00`);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return 0;
+    return Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
+  })();
+  const virtualDuration =
+    virtualCadence === 'Custom Dates'
+      ? customVirtualRangeDays > 0
+        ? `${virtualLaunchDate} → ${virtualEndDate} (${customVirtualRangeDays} ${
+            customVirtualRangeDays === 1 ? 'Day' : 'Days'
+          })`
+        : `Custom Run starting ${virtualLaunchDate || 'TBD'}`
+      : `${clampedVirtualUnits}-${
+          clampedVirtualUnits === 1
+            ? selectedVirtualCadenceMeta.unitLabel
+            : selectedVirtualCadenceMeta.unitPlural
+        } Flexible Run`;
 
   const parsedVirtualFee = (() => {
     const cleaned = virtualFeeInput.replace(/[^0-9.]/g, '');
@@ -3434,8 +3479,12 @@ export function TourModal({
                     notes: [
                       `Product: ${product}`,
                       `Digital Closet Slots: ${slotSummary}`,
+                      `Flexible Schedule: ${virtualDuration}`,
                       virtualProductUrl.trim() ? `URL: ${virtualProductUrl.trim()}` : '',
-                      virtualLaunchDate ? `Drop Date: ${virtualLaunchDate}` : '',
+                      virtualLaunchDate ? `Start Date: ${virtualLaunchDate}` : '',
+                      virtualCadence === 'Custom Dates' && virtualEndDate
+                        ? `End Date: ${virtualEndDate}`
+                        : '',
                       virtualNotes.trim(),
                     ]
                       .filter(Boolean)
@@ -3519,35 +3568,136 @@ export function TourModal({
                 </div>
               </div>
 
-              {/* Placement Term */}
-              <div className="space-y-2">
-                <div className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
-                  Placement Term
+              {/* Flexible Placement Schedule */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
+                    Flexible Placement Schedule
+                  </span>
+                  <span className="text-xs font-medium text-[#3D3832]">
+                    Book by day, week, month, or custom dates
+                  </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['30-Day Placement', '90-Day Quarter', 'Season Placement'] as const).map(
-                    (term) => {
-                      const active = virtualDuration === term;
-                      return (
-                        <button
-                          key={term}
-                          type="button"
-                          onClick={() => {
-                            playIpodSound('click');
-                            setVirtualDuration(term);
-                          }}
-                          className={`px-2.5 py-2.5 min-h-[44px] rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
-                            active
-                              ? 'bg-[#191714] border-[#191714] text-white'
-                              : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(['Daily', 'Weekly', 'Monthly', 'Custom Dates'] as const).map((cadence) => {
+                    const active = virtualCadence === cadence;
+                    const meta = VIRTUAL_CADENCE_META[cadence];
+                    return (
+                      <button
+                        key={cadence}
+                        type="button"
+                        onClick={() => {
+                          playIpodSound('click');
+                          setVirtualCadence(cadence);
+                          if (cadence !== 'Custom Dates') {
+                            setVirtualDurationUnits((prev) =>
+                              Math.max(1, Math.min(meta.maxUnits, prev))
+                            );
+                          }
+                        }}
+                        className={`px-2.5 py-2.5 min-h-[54px] rounded-lg border text-left cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#191714] border-[#191714] text-white'
+                            : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+                        }`}
+                      >
+                        <div className="text-xs font-bold leading-tight">{cadence}</div>
+                        <div
+                          className={`text-[10px] mt-0.5 leading-snug ${
+                            active ? 'text-white/75' : 'text-[#4A433A]'
                           }`}
                         >
-                          {term}
-                        </button>
-                      );
-                    }
-                  )}
+                          {meta.hint}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {virtualCadence !== 'Custom Dates' ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
+                    <div>
+                      <div className="text-xs font-bold text-[#141210]">
+                        Flexible Run Length ({selectedVirtualCadenceMeta.unitPlural})
+                      </div>
+                      <div className="text-[11px] text-[#4A433A] mt-0.5">
+                        Adjust anytime — no fixed 30/90/seasonal lock-in
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playIpodSound('click');
+                          setVirtualDurationUnits((prev) => Math.max(1, prev - 1));
+                        }}
+                        aria-label="Decrease placement duration"
+                        className="w-9 h-9 rounded-md bg-[#191714] hover:bg-[#C84B1C] text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="min-w-[104px] text-center tabular-nums">
+                        <div className="text-sm font-bold text-[#141210]">
+                          {clampedVirtualUnits}{' '}
+                          {clampedVirtualUnits === 1
+                            ? selectedVirtualCadenceMeta.unitLabel
+                            : selectedVirtualCadenceMeta.unitPlural}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#524A40] uppercase">
+                          {virtualCadence} Plan
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playIpodSound('click');
+                          setVirtualDurationUnits((prev) =>
+                            Math.min(selectedVirtualCadenceMeta.maxUnits, prev + 1)
+                          );
+                        }}
+                        aria-label="Increase placement duration"
+                        className="w-9 h-9 rounded-md bg-[#191714] hover:bg-[#C84B1C] text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                        Start Date *
+                      </label>
+                      <input
+                        required
+                        type="date"
+                        value={virtualLaunchDate}
+                        onChange={(e) => {
+                          const nextStart = e.target.value;
+                          setVirtualLaunchDate(nextStart);
+                          if (virtualEndDate && nextStart > virtualEndDate) {
+                            setVirtualEndDate(nextStart);
+                          }
+                        }}
+                        className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                        End Date *
+                      </label>
+                      <input
+                        required
+                        type="date"
+                        min={virtualLaunchDate || undefined}
+                        value={virtualEndDate}
+                        onChange={(e) => setVirtualEndDate(e.target.value)}
+                        className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* 02. Brand & Digital Product Details */}

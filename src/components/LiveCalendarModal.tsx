@@ -80,6 +80,7 @@ interface LiveCalendarModalProps {
 const BOOKING_SERVICE_OPTIONS = [
   'Live Performance / Show',
   'City Stop for Tour',
+  'Meet & Greet',
   'Host IRL Meetup',
   'Private Studio Listening Experience',
   'Walk Through / Club Appearance',

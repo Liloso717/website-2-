@@ -135,9 +135,9 @@ export function SiteSearchModal({
       {
         id: 'page-bag',
         category: 'Pages',
-        title: 'Merch',
-        subtitle: 'Official Thewclubbiggs® hoodies, streetwear capsules & drops',
-        keywords: 'shop merch store hoodies shirts drops',
+        title: 'Merch · Dress-Up Studio',
+        subtitle: 'Interactive 3D Order Rack, Dress-Up Fit Check, Digital Closet & capsule drops',
+        keywords: 'shop merch store hoodies shirts drops dress up dressup closet avatar 3d rack fit check',
         icon: <ShoppingBag className="w-4 h-4 text-[#111318]" />,
         action: () => {
           onClose();
@@ -170,6 +170,7 @@ export function SiteSearchModal({
       },
       // Unified Book Me categories
       ...[
+        'Meet & Greet',
         'Work Out With Me',
         'Consultations',
         'Endorsements',

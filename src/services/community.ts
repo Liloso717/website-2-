@@ -8,6 +8,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -66,6 +67,11 @@ import {
   WallPinType,
 } from '../types';
 import { ToyTone } from '../components/ToyIconPlate';
+import {
+  normalizeTalentCategory,
+  sanitizeSkillsList,
+  sanitizeSocialLinks,
+} from './talent';
 
 export { BIZ_CONTACT };
 
@@ -883,6 +889,58 @@ export async function fetchListenerProfileById(
   }
 }
 
+export async function fetchListenerProfileByHandle(
+  rawHandle: string
+): Promise<ListenerProfile | null> {
+  const cleanedSlug = rawHandle
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '')
+    .slice(0, 30);
+  if (!cleanedSlug) return null;
+  const normalizedLower = cleanedSlug.toLowerCase();
+  const exactHandle = `@${cleanedSlug}`;
+
+  try {
+    const exactQuery = query(
+      collection(db, 'listener_profiles'),
+      where('handle', '==', exactHandle),
+      limit(1)
+    );
+    const exactSnap = await getDocs(exactQuery);
+    if (!exactSnap.empty) {
+      const d = exactSnap.docs[0];
+      const data = d.data() as ListenerProfile;
+      return {
+        ...data,
+        profileId: data.profileId || d.id,
+        dailyActivityMap: sanitizeDailyActivityMap(data.dailyActivityMap),
+      };
+    }
+
+    // Case-insensitive fallback scan across recent/top profiles
+    const fallbackQuery = query(collection(db, 'listener_profiles'), limit(80));
+    const fallbackSnap = await getDocs(fallbackQuery);
+    for (const d of fallbackSnap.docs) {
+      const data = d.data() as ListenerProfile;
+      const docSlug = (data.handle || '').replace(/^@+/, '').trim().toLowerCase();
+      if (docSlug && docSlug === normalizedLower) {
+        return {
+          ...data,
+          profileId: data.profileId || d.id,
+          dailyActivityMap: sanitizeDailyActivityMap(data.dailyActivityMap),
+        };
+      }
+    }
+    return null;
+  } catch (error) {
+    try {
+      handleFirestoreError(error, OperationType.LIST, 'listener_profiles');
+    } catch {}
+    return null;
+  }
+}
+
 export async function upsertListenerProfileInFirestore(profile: ListenerProfile): Promise<void> {
   const mergedActivity = mergeDailyActivityMaps(
     loadDailyActivityMap(),
@@ -925,6 +983,13 @@ export async function upsertListenerProfileInFirestore(profile: ListenerProfile)
     top10SharedCount: Math.max(0, Math.min(100000, Math.round(profile.top10SharedCount || 0))),
     top10TrackIds: (profile.top10TrackIds || []).slice(0, 10).map((id) => id.slice(0, 48)),
     dailyActivityMap: mergedActivity,
+    talentHeadline: (profile.talentHeadline || '').trim().slice(0, 90),
+    primaryTalent: normalizeTalentCategory(profile.primaryTalent),
+    secondaryTalent: normalizeTalentCategory(profile.secondaryTalent),
+    skills: sanitizeSkillsList(profile.skills),
+    availableForHire: Boolean(profile.availableForHire),
+    rateLabel: (profile.rateLabel || '').trim().slice(0, 50),
+    socialLinks: sanitizeSocialLinks(profile.socialLinks),
     xpScore: Number.isFinite(profile.xpScore) ? Math.max(0, Math.round(profile.xpScore)) : 0,
     createdAt: profile.createdAt.slice(0, 40),
     updatedAt: new Date().toISOString().slice(0, 40),
@@ -965,6 +1030,13 @@ export function subscribeLeaderboard(
           top10SharedCount: data.top10SharedCount ?? 0,
           top10TrackIds: data.top10TrackIds ?? [],
           dailyActivityMap: sanitizeDailyActivityMap(data.dailyActivityMap),
+          talentHeadline: data.talentHeadline ?? '',
+          primaryTalent: normalizeTalentCategory(data.primaryTalent),
+          secondaryTalent: normalizeTalentCategory(data.secondaryTalent),
+          skills: Array.isArray(data.skills) ? data.skills : [],
+          availableForHire: Boolean(data.availableForHire),
+          rateLabel: data.rateLabel ?? '',
+          socialLinks: sanitizeSocialLinks(data.socialLinks),
         };
       });
       onData(list);

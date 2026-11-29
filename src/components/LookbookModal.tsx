@@ -5,7 +5,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   ArrowUpRight,
   Camera,
   ChevronLeft,
@@ -21,7 +20,6 @@ import { INSTAGRAM_PROFILE_URL, ModalType } from '../types';
 import { GlassStarLoader } from './GlassStarLoader';
 
 const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@thewclubbiggs';
-const INSTAGRAM_EMBED_URL = 'https://www.instagram.com/biggs717og/embed';
 
 type VisualCategory =
   | 'all'
@@ -249,7 +247,7 @@ function normalizeAngleDeg(deg: number): number {
 }
 
 export function LookbookModal({
-  onNavigateModal,
+  onNavigateModal: _onNavigateModal,
   onTriggerHaptic,
 }: LookbookModalProps) {
   const [activeTab, setActiveTab] = useState<VisualCategory>('all');
@@ -261,7 +259,6 @@ export function LookbookModal({
   // Active inline video player or fullscreen photo/clip lightbox
   const [playingItem, setPlayingItem] = useState<CarouselCardItem | null>(null);
   const [lightboxItem, setLightboxItem] = useState<CarouselCardItem | null>(null);
-  const [showLiveIgEmbed, setShowLiveIgEmbed] = useState(false);
   const [showAllVideos, setShowAllVideos] = useState(false);
   const theaterRef = useRef<HTMLDivElement | null>(null);
 
@@ -1135,18 +1132,6 @@ export function LookbookModal({
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          {activeTab === 'photos' && (
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerHaptic(6);
-                setShowLiveIgEmbed((prev) => !prev);
-              }}
-              className="text-xs font-bold text-[#252748] hover:text-[#16182B] underline underline-offset-4 cursor-pointer whitespace-nowrap"
-            >
-              {showLiveIgEmbed ? 'Hide Live IG Feed' : 'Open Live IG Feed'}
-            </button>
-          )}
           <span className="text-xs font-mono font-bold text-[#3C3E61] tabular-nums">
             {String(activeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
           </span>
@@ -1254,37 +1239,6 @@ export function LookbookModal({
           )}
         </section>
       )}
-
-      {/* OPTIONAL EXPANDABLE LIVE INSTAGRAM FEED IN PHOTOS TAB */}
-      {activeTab === 'photos' && showLiveIgEmbed && (
-        <div className="rounded-[24px] overflow-hidden border border-white bg-white shadow-lg animate-fadeIn">
-          <iframe
-            src={feed?.instagram.embedUrl || INSTAGRAM_EMBED_URL}
-            title="Instagram @biggs717og Live Photo Feed"
-            className="w-full h-[500px] sm:h-[580px] border-0 bg-white"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-          />
-        </div>
-      )}
-
-      {/* SUBTLE FOOTER JUMP TO SOCIAL WALL */}
-      <div className="rounded-[20px] bg-white/60 backdrop-blur-md border border-white/80 px-4 py-3 flex items-center justify-between gap-3">
-        <span className="text-xs font-bold text-[#35375A] truncate">
-          Want community clips &amp; live chat? Explore the Social Wall.
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            onNavigateModal('media');
-            onTriggerHaptic(8);
-          }}
-          className="px-3.5 py-2 min-h-[36px] rounded-full bg-[#181A2C] hover:bg-[#2B2E4E] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-        >
-          <span>Social Wall</span>
-          <ArrowRight className="w-3.5 h-3.5" strokeWidth={2.4} />
-        </button>
-      </div>
 
       {/* FULLSCREEN PHOTO & CLIP LIGHTBOX */}
       {lightboxItem && (

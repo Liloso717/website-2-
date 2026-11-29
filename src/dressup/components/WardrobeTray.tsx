@@ -1,0 +1,1218 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Flame,
+  Heart,
+  RotateCcw,
+  Search,
+  Share2,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  BackdropId,
+  CategoryId,
+  EquippedItem,
+  ModelPoseId,
+  PresetLook,
+  SuitColorwayId,
+  WardrobeItem,
+} from '../types/wardrobe';
+import {
+  BACKDROPS,
+  CATEGORIES,
+  getItemPartnerListing,
+  PRESET_LOOKS,
+  SUIT_COLORWAYS,
+  WARDROBE_ITEMS,
+} from '../data/wardrobe';
+import { MODEL_POSES } from '../data/poses';
+import { AnimatePresence, motion } from 'motion/react';
+import { DripStats, getItemDripAura } from '../utils/dripMeter';
+import { useHaptics } from '../hooks/useHaptics';
+import { ItemArtwork } from './ItemArtwork';
+import { TailorHangerIllustration } from './AtelierIllustrations';
+import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
+
+type ClothingTypeFilter =
+  | 'all'
+  | 'outer'
+  | 'shirt'
+  | 'bottoms'
+  | 'shoes'
+  | 'hat'
+  | 'eyewear'
+  | 'bling'
+  | 'props';
+
+type PriceRangeFilter = 'all' | 'under-500' | '500-2k' | '2k-10k' | '10k-plus';
+type SortOption = 'featured' | 'drip-desc' | 'aura-desc' | 'price-asc' | 'price-desc';
+
+const CLOTHING_TYPE_OPTIONS: { id: ClothingTypeFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'outer', label: 'Outer' },
+  { id: 'shirt', label: 'Shirts' },
+  { id: 'bottoms', label: 'Pants' },
+  { id: 'shoes', label: 'Shoes' },
+  { id: 'hat', label: 'Hats' },
+  { id: 'eyewear', label: 'Shades' },
+  { id: 'bling', label: 'Bling' },
+  { id: 'props', label: 'Props' },
+];
+
+const PRICE_RANGE_OPTIONS: { id: PriceRangeFilter; label: string }[] = [
+  { id: 'all', label: 'Any $' },
+  { id: 'under-500', label: '< $500' },
+  { id: '500-2k', label: '$500–2K' },
+  { id: '2k-10k', label: '$2K–10K' },
+  { id: '10k-plus', label: '$10K+' },
+];
+
+function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'bling') return item.category === 'bling';
+  if (filter === 'props') return item.category === 'props';
+  if (filter === 'eyewear') return item.category === 'shades';
+  if (filter === 'hat') return item.slot === 'hat';
+  return item.slot === filter;
+}
+
+function matchesPriceRange(price: number, filter: PriceRangeFilter): boolean {
+  switch (filter) {
+    case 'under-500':
+      return price < 500;
+    case '500-2k':
+      return price >= 500 && price <= 2000;
+    case '2k-10k':
+      return price > 2000 && price <= 10000;
+    case '10k-plus':
+      return price > 10000;
+    case 'all':
+    default:
+      return true;
+  }
+}
+
+interface WardrobeTrayProps {
+  activeCategory: CategoryId;
+  onSelectCategory: (cat: CategoryId) => void;
+  activePoseId: ModelPoseId;
+  onSelectPose: (poseId: ModelPoseId) => void;
+  equippedItems: EquippedItem[];
+  onEquipItem: (item: WardrobeItem) => void;
+  favoriteIds: string[];
+  onToggleFavorite: (itemId: string) => void;
+  activeColorway: SuitColorwayId;
+  onSelectColorway: (id: SuitColorwayId) => void;
+  activeBackdrop: BackdropId;
+  onSelectBackdrop: (id: BackdropId) => void;
+  onApplyPreset: (preset: PresetLook) => void;
+  onSharePiece?: (item: WardrobeItem) => void;
+  dripStats?: DripStats;
+  totalPrice?: number;
+  onAdvertiseBrand?: () => void;
+}
+
+const CategoryIcon: React.FC<{ id: CategoryId; active?: boolean }> = ({ id, active }) => {
+  switch (id) {
+    case 'favorites':
+      return (
+        <Heart
+          className={`w-4 h-4 sm:w-[18px] sm:h-[18px] transition-colors ${
+            active ? 'fill-rose-500 text-rose-500' : 'text-rose-500/85'
+          }`}
+        />
+      );
+    case 'poses':
+      return (
+        <svg
+          viewBox="0 0 28 28"
+          className="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="14" cy="5.5" r="2.6" fill="currentColor" stroke="none" />
+          <path d="M14 9.5V17.5" />
+          <path d="M7.5 11.5L11 13.5L14 11.5L17.5 13.5L21 10" />
+          <path d="M14 17.5L10.5 24.5" />
+          <path d="M14 17.5L17.5 24.5" />
+        </svg>
+      );
+    case 'headwear':
+      return (
+        <svg viewBox="0 0 36 28" className="w-6 h-4" fill="currentColor" aria-hidden="true">
+          <path d="M9 17C10 9 13 5 18 5C23 5 26 9 27 17H9Z" />
+          <ellipse cx="18" cy="18.5" rx="16" ry="3.5" />
+          <rect x="9.5" y="13.5" width="17" height="2.2" fill="#FFFFFF" opacity="0.7" />
+        </svg>
+      );
+    case 'shades':
+      return (
+        <svg viewBox="0 0 36 20" className="w-6 h-3.5" fill="currentColor" aria-hidden="true">
+          <path d="M2 5H16V11C16 14 13 16 9 16C5 16 2 14 2 10V5Z" />
+          <path d="M20 5H34V10C34 14 31 16 27 16C23 16 20 14 20 11V5Z" />
+          <path d="M15.5 7.5H20.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      );
+    case 'bling':
+      return (
+        <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+          <path d="M7 5C7 17 11 26 16 26C21 26 25 17 25 5" strokeLinecap="round" strokeDasharray="3.5 3.5" />
+          <circle cx="16" cy="25.5" r="3" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case 'fits':
+      return (
+        <svg viewBox="0 0 32 32" className="w-5 h-5" fill="currentColor" aria-hidden="true">
+          <path d="M11 4L6 7L3 18L8 19L10 12V28H15V14H17V28H22V12L24 19L29 18L26 7L21 4L16 9L11 4Z" />
+        </svg>
+      );
+    case 'props':
+      return (
+        <svg viewBox="0 0 32 32" className="w-5 h-5" fill="currentColor" aria-hidden="true">
+          <path d="M11 11V9C11 6.2 13.2 4 16 4C18.8 4 21 6.2 21 9V11H25C26.1 11 27 11.9 27 13V25C27 26.6 25.6 28 24 28H8C6.4 28 5 26.6 5 25V13C5 11.9 5.9 11 7 11H11ZM13.5 11H18.5V9C18.5 7.6 17.4 6.5 16 6.5C14.6 6.5 13.5 7.6 13.5 9V11Z" />
+        </svg>
+      );
+    case 'stage':
+    default:
+      return (
+        <svg viewBox="0 0 32 32" className="w-5 h-5" fill="currentColor" aria-hidden="true">
+          <path d="M16 3L18.8 11.2L27 14L18.8 16.8L16 25L13.2 16.8L5 14L13.2 11.2L16 3Z" />
+          <circle cx="25" cy="24" r="3" />
+        </svg>
+      );
+  }
+};
+
+/**
+ * Crisp minimalist vector figure silhouette preview for each static Y2K pose card.
+ */
+const PoseSilhouettePreview: React.FC<{ poseId: ModelPoseId; active?: boolean }> = ({
+  poseId,
+  active,
+}) => {
+  const stroke = active ? '#0D2F8A' : '#1B1815';
+  const accent = active ? '#34C786' : '#7C6643';
+
+  switch (poseId) {
+    case 'default':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="28" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M28 16V37" />
+          <path d="M28 19L20 26L20 39" />
+          <path d="M28 19L36 26L36 39" />
+          <path d="M28 37L23 58" />
+          <path d="M28 37L33 58" />
+        </svg>
+      );
+    case 'relaxed-stand':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="28" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M28 16V37" />
+          <path d="M28 19L19 25L18 39" />
+          <path d="M28 19L37 25L38 39" />
+          <path d="M28 37L24 58" />
+          <path d="M28 37L33 58" />
+        </svg>
+      );
+    case 'bboy-cross':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="28" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M28 16V37" />
+          <path d="M28 19L17 26L33 27" />
+          <path d="M28 19L39 26L23 28" stroke={accent} />
+          <path d="M28 37L20 58" />
+          <path d="M28 37L36 58" />
+        </svg>
+      );
+    case 'hip-pop':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="29" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M28 16L29 37" />
+          <path d="M28 19L15 26L24 35" />
+          <path d="M28 19L41 26L33 35" />
+          <path d="M29 37L22 58" />
+          <path d="M29 37L36 47L33 58" />
+        </svg>
+      );
+    case 'chain-flex':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="27" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M28 16V37" />
+          <path d="M28 19L16 26L23 35" />
+          <path d="M28 19L39 25L30 23" stroke={accent} />
+          <path d="M28 37L22 58" />
+          <path d="M28 37L35 58" />
+        </svg>
+      );
+    case 'shades-adjust':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="29" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M28 16V37" />
+          <path d="M28 19L16 17L24 11" stroke={accent} />
+          <path d="M28 19L37 26L38 39" />
+          <path d="M28 37L22 58" />
+          <path d="M28 37L35 58" />
+        </svg>
+      );
+    case 'hype-throw':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="28" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M28 16V37" />
+          <path d="M28 19L15 22L12 10" stroke={accent} />
+          <path d="M28 19L41 22L44 10" stroke={accent} />
+          <path d="M28 37L19 58" />
+          <path d="M28 37L37 58" />
+        </svg>
+      );
+    case 'cover-three-quarter':
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="30" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M29 16L27 37" />
+          <path d="M29 19L22 28L23 39" />
+          <path d="M29 19L35 28L34 39" />
+          <path d="M27 37L24 58" />
+          <path d="M27 37L32 58" />
+          <path d="M40 16A10 10 0 0 1 43 27" stroke={accent} strokeWidth="2.2" />
+        </svg>
+      );
+    case 'lookback-drip':
+    default:
+      return (
+        <svg viewBox="0 0 56 64" className="w-11 h-12" fill="none" stroke={stroke} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="26" cy="10" r="4.5" fill={stroke} stroke="none" />
+          <path d="M27 16L29 37" />
+          <path d="M18 20H36" />
+          <path d="M29 37L24 58" />
+          <path d="M29 37L34 58" />
+          <path d="M16 15A10 10 0 0 0 13 26" stroke={accent} strokeWidth="2.2" />
+        </svg>
+      );
+  }
+};
+
+export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
+  activeCategory,
+  onSelectCategory,
+  activePoseId,
+  onSelectPose,
+  equippedItems,
+  onEquipItem,
+  favoriteIds,
+  onToggleFavorite,
+  activeColorway,
+  onSelectColorway,
+  activeBackdrop,
+  onSelectBackdrop,
+  onApplyPreset,
+  onSharePiece,
+  dripStats,
+  totalPrice,
+  onAdvertiseBrand,
+}) => {
+  const haptics = useHaptics();
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+  const isTouchDevice = isMobileOrLowMemDevice();
+  const [showPresets, setShowPresets] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [clothingTypeFilter, setClothingTypeFilter] =
+    useState<ClothingTypeFilter>('all');
+  const [brandFilter, setBrandFilter] = useState<string>('all');
+  const [priceFilter, setPriceFilter] = useState<PriceRangeFilter>('all');
+  const [minDripFilter, setMinDripFilter] = useState<number>(0);
+  const [sortBy, setSortBy] = useState<SortOption>('featured');
+
+  // Always scroll back to top when switching categories so newly selected pieces appear immediately
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = 0;
+    }
+  }, [activeCategory]);
+
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const categoryLabelMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of CATEGORIES) {
+      map[c.id] = c.label.toLowerCase();
+    }
+    return map;
+  }, []);
+
+  const availableBrands = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of WARDROBE_ITEMS) {
+      set.add(getItemPartnerListing(item).brand);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, []);
+
+  const activeFilterCount =
+    (clothingTypeFilter !== 'all' ? 1 : 0) +
+    (brandFilter !== 'all' ? 1 : 0) +
+    (priceFilter !== 'all' ? 1 : 0) +
+    (minDripFilter > 0 ? 1 : 0) +
+    (sortBy !== 'featured' ? 1 : 0);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const isSearching = normalizedQuery.length > 0;
+  const hasActiveClothingFilters = activeFilterCount > 0;
+  const isCatalogFilteredView = isSearching || hasActiveClothingFilters;
+
+  const resetAllFilters = () => {
+    setClothingTypeFilter('all');
+    setBrandFilter('all');
+    setPriceFilter('all');
+    setMinDripFilter(0);
+    setSortBy('featured');
+    setSearchQuery('');
+  };
+
+  const itemsInCategory = useMemo(() => {
+    let list: WardrobeItem[];
+
+    if (isCatalogFilteredView) {
+      list =
+        activeCategory === 'favorites' && !isSearching
+          ? WARDROBE_ITEMS.filter((item) => favoriteSet.has(item.id))
+          : [...WARDROBE_ITEMS];
+    } else if (activeCategory === 'favorites') {
+      list = WARDROBE_ITEMS.filter((item) => favoriteSet.has(item.id));
+    } else {
+      list = WARDROBE_ITEMS.filter((item) => item.category === activeCategory);
+    }
+
+    if (isSearching) {
+      list = list.filter((item) => {
+        const catLabel = categoryLabelMap[item.category] ?? '';
+        const partner = getItemPartnerListing(item);
+        return (
+          item.name.toLowerCase().includes(normalizedQuery) ||
+          item.category.toLowerCase().includes(normalizedQuery) ||
+          catLabel.includes(normalizedQuery) ||
+          item.slot.toLowerCase().includes(normalizedQuery) ||
+          item.tagline.toLowerCase().includes(normalizedQuery) ||
+          partner.brand.toLowerCase().includes(normalizedQuery) ||
+          partner.retailer.toLowerCase().includes(normalizedQuery)
+        );
+      });
+    }
+
+    if (clothingTypeFilter !== 'all') {
+      list = list.filter((item) => matchesClothingType(item, clothingTypeFilter));
+    }
+    if (brandFilter !== 'all') {
+      list = list.filter(
+        (item) => getItemPartnerListing(item).brand === brandFilter
+      );
+    }
+    if (priceFilter !== 'all') {
+      list = list.filter((item) => matchesPriceRange(item.price, priceFilter));
+    }
+    if (minDripFilter > 0) {
+      list = list.filter((item) => {
+        const { dripScore, auraScore } = getItemDripAura(item);
+        return Math.max(dripScore, auraScore) >= minDripFilter;
+      });
+    }
+
+    if (sortBy !== 'featured') {
+      list = [...list].sort((a, b) => {
+        if (sortBy === 'price-asc') return a.price - b.price;
+        if (sortBy === 'price-desc') return b.price - a.price;
+        const aStats = getItemDripAura(a);
+        const bStats = getItemDripAura(b);
+        if (sortBy === 'drip-desc') return bStats.dripScore - aStats.dripScore;
+        return bStats.auraScore - aStats.auraScore;
+      });
+    }
+
+    return list;
+  }, [
+    isCatalogFilteredView,
+    isSearching,
+    normalizedQuery,
+    activeCategory,
+    favoriteSet,
+    categoryLabelMap,
+    clothingTypeFilter,
+    brandFilter,
+    priceFilter,
+    minDripFilter,
+    sortBy,
+  ]);
+
+  const activeCategoryLabel =
+    CATEGORIES.find((c) => c.id === activeCategory)?.label ?? 'Wardrobe';
+
+  const countEquipped = (itemId: string) =>
+    equippedItems.filter((eq) => eq.itemId === itemId).length;
+
+  const handleTrayButtonCapture = (e: React.MouseEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    // Equip item cards handle their own distinct Equip light-pulse via onEquipItem
+    if (target.closest('[data-haptic-equip="true"]')) return;
+    if (target.closest('button, [role="button"]')) {
+      haptics.triggerTap();
+    }
+  };
+
+  return (
+    <section
+      aria-label="Mrbiggs717o Wardrobe"
+      onClickCapture={handleTrayButtonCapture}
+      className="w-full sims4-panel rounded-2xl sm:rounded-3xl flex flex-col h-full min-h-0 overflow-hidden"
+    >
+      {/* Header: Ultra-compact on mobile so clothing pieces fill the drawer immediately */}
+      <div className="px-2.5 sm:px-3.5 pt-2 sm:pt-3 pb-1.5 sm:pb-2 shrink-0">
+        <div className="flex items-center justify-between gap-1.5 mb-1.5">
+          <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
+            <h2 className="font-display text-sm sm:text-lg tracking-tight text-[#1B1815] truncate">
+              <span className="font-extrabold">Mrbiggs717o</span>{' '}
+              <span className="font-normal text-[#5E5242]">
+                Wardrobe
+              </span>
+            </h2>
+            {dripStats ? (
+              <span className="md:hidden text-[10px] font-mono-tabular font-bold text-[#0D2F8A] whitespace-nowrap shrink-0">
+                · D{dripStats.score >= 95 ? 'MAX' : dripStats.score} · A{dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
+                {typeof totalPrice === 'number' ? ` · $${totalPrice.toLocaleString()}` : ''}
+              </span>
+            ) : (
+              <span className="md:hidden text-[11px] font-bold text-[#0D2F8A] truncate">
+                {isCatalogFilteredView ? 'Filtered' : activeCategoryLabel}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {/* Compact Mobile Search & Filter Toggles (reclaims ~40px of vertical height on mobile) */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowMobileSearch((prev) => !prev);
+                setShowPresets(false);
+              }}
+              aria-label="Toggle wardrobe search"
+              aria-expanded={showMobileSearch || isSearching}
+              className={`md:hidden sims4-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+                showMobileSearch || isSearching ? 'sims4-active-cyan text-[#0D2F8A]' : ''
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowFilters((prev) => !prev);
+                setShowPresets(false);
+              }}
+              aria-label="Toggle clothing filters"
+              aria-expanded={showFilters}
+              className={`md:hidden relative sims4-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+                showFilters || hasActiveClothingFilters ? 'sims4-active-cyan text-[#0D2F8A]' : ''
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {activeFilterCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[9px] font-mono-tabular font-bold flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowPresets((prev) => !prev);
+                setShowFilters(false);
+              }}
+              className={`sims4-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 transition-transform cursor-pointer ${
+                showPresets ? 'sims4-active-cyan text-[#0D2F8A]' : ''
+              }`}
+              title="Starter outfits"
+              aria-label="Toggle starter outfits"
+              aria-expanded={showPresets}
+            >
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  showPresets ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        {/* Full Live Fit Drip Score · Aura · Total Price Strip (Pinned on md+ desktop; inline header summary above on mobile) */}
+        {dripStats && (
+          <div className="hidden md:block mb-2 px-2.5 py-1.5 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/20 shadow-[inset_0_1px_0_#ffffff]">
+            <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono-tabular font-bold">
+              <span className="inline-flex items-center gap-1 text-[#1B1815]">
+                <Flame className="w-3 h-3 text-[#FF6B57] shrink-0" />
+                <span>
+                  DRIP {dripStats.score >= 95 ? 'MAX' : dripStats.score}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#0D2F8A] truncate">
+                <Sparkles className="w-3 h-3 text-[#34C786] shrink-0" />
+                <span>
+                  AURA {dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
+                </span>
+                <span className="text-[#7C6643] font-normal">
+                  · +{dripStats.auraPoints.toLocaleString()}
+                </span>
+              </span>
+              {typeof totalPrice === 'number' && (
+                <span className="text-[#1B1815] shrink-0">
+                  ${totalPrice.toLocaleString()}
+                </span>
+              )}
+            </div>
+            <div className="mt-1 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
+              <div
+                className="h-full rounded-full sims4-meter-fill transition-all duration-300"
+                style={{ width: `${Math.max(10, dripStats.score)}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Search Input + Clothing Filters Toggle Button (Always visible on md+ desktop; toggled on mobile) */}
+        <div
+          className={`${
+            showMobileSearch || isSearching ? 'flex' : 'hidden md:flex'
+          } items-center gap-1.5 mb-1.5 sm:mb-2`}
+        >
+          <div className="relative flex-1 min-w-0">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#7C6643]"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search pieces, brands..."
+              aria-label="Search wardrobe pieces by name, brand, or category"
+              className="w-full h-8 sm:h-9 pl-8 pr-7 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/25 text-[13px] sm:text-xs font-medium text-[#1B1815] placeholder:text-[#8A7B64] shadow-[inset_0_1px_2px_rgba(30,27,24,0.06)] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A] transition-all"
+            />
+            {isSearching && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#E7DEC8] hover:bg-[#D9CCB0] text-[#1B1815] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowFilters((prev) => !prev)}
+            aria-expanded={showFilters}
+            aria-label="Toggle clothing filters"
+            title="Filter by clothing type, brand, price, drip & aura"
+            className={`hidden md:inline-flex relative h-8 sm:h-9 px-2.5 rounded-xl items-center gap-1.5 text-[11px] font-bold shrink-0 transition-all cursor-pointer ${
+              showFilters || hasActiveClothingFilters
+                ? 'sims4-active-cyan text-[#0D2F8A]'
+                : 'sims4-btn text-[#1B1815]'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[9.5px] font-mono-tabular font-bold flex items-center justify-center">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* 8 Rounded Category Icon Buttons incl. Favorites & Pose Library */}
+        <div className="grid grid-cols-8 gap-1">
+          {CATEGORIES.map((cat) => {
+            const isActive = !isCatalogFilteredView && cat.id === activeCategory;
+            const isFavTab = cat.id === 'favorites';
+            const isPoseTab = cat.id === 'poses';
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  if (isCatalogFilteredView) resetAllFilters();
+                  setShowPresets(false);
+                  setShowFilters(false);
+                  setShowMobileSearch(false);
+                  onSelectCategory(cat.id);
+                  if (scrollAreaRef.current) {
+                    scrollAreaRef.current.scrollTop = 0;
+                  }
+                }}
+                title={
+                  isFavTab && favoriteIds.length > 0
+                    ? `${cat.label} (${favoriteIds.length})`
+                    : cat.label
+                }
+                aria-label={
+                  isFavTab && favoriteIds.length > 0
+                    ? `${cat.label}, ${favoriteIds.length} saved`
+                    : cat.label
+                }
+                aria-pressed={isActive}
+                className={`relative h-9 sm:h-11 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+                  isActive
+                    ? 'sims4-active-cyan text-[#0D2F8A]'
+                    : 'sims4-btn text-[#4B4135] hover:text-[#1B1815]'
+                }`}
+              >
+                <CategoryIcon id={cat.id} active={isActive} />
+                {isFavTab && favoriteIds.length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-1 rounded-full bg-[#FF6B57] text-white text-[9px] font-mono-tabular font-bold flex items-center justify-center shadow-xs">
+                    {favoriteIds.length}
+                  </span>
+                )}
+                {isPoseTab && activePoseId !== 'default' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#34C786] ring-2 ring-[#FFFDF7]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Pinned Color Swatches on Desktop (md+); tucked into scrollable shelf on mobile to maximize item scrolling height */}
+        <div className="hidden md:flex mt-2 items-center gap-2.5 overflow-x-auto no-scrollbar py-0.5">
+          {SUIT_COLORWAYS.map((cw) => {
+            const active = cw.id === activeColorway;
+            return (
+              <button
+                key={cw.id}
+                type="button"
+                onClick={() => onSelectColorway(cw.id)}
+                title={`Suit: ${cw.name}`}
+                aria-label={`Set suit colorway ${cw.name}`}
+                className={`w-6 h-6 rounded-full shrink-0 transition-transform active:scale-95 cursor-pointer flex items-center justify-center ${
+                  active
+                    ? 'ring-[2.5px] ring-[#0D2F8A] ring-offset-2 ring-offset-[#FAF3E1] shadow-[0_0_8px_rgba(13,47,138,0.35)] scale-105'
+                    : 'border border-[#1E1B18]/25 hover:scale-105'
+                }`}
+                style={{
+                  background: `linear-gradient(135deg, ${cw.swatch} 55%, ${cw.swatchAccent} 100%)`,
+                }}
+              >
+                {active && <Check className="w-3 h-3 text-white drop-shadow" />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Unified Smoothly Scrollable Content Region (Swatches on mobile Fits, Presets, Filters & Active Tab Grid) */}
+      <div
+        ref={scrollAreaRef}
+        className="px-2.5 sm:px-3 pb-3 pt-1 flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y sims4-scroll"
+      >
+        {/* Mobile Color Swatch Strip shown cleanly on Fits tab so other categories open directly to their pieces */}
+        {!isCatalogFilteredView && activeCategory === 'fits' && (
+          <div className="md:hidden mb-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar touch-pan-x py-0.5 px-0.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
+              Suit
+            </span>
+            {SUIT_COLORWAYS.map((cw) => {
+              const active = cw.id === activeColorway;
+              return (
+                <button
+                  key={cw.id}
+                  type="button"
+                  onClick={() => onSelectColorway(cw.id)}
+                  title={`Suit: ${cw.name}`}
+                  aria-label={`Set suit colorway ${cw.name}`}
+                  className={`w-5 h-5 rounded-full shrink-0 transition-transform active:scale-95 cursor-pointer flex items-center justify-center ${
+                    active
+                      ? 'ring-[2px] ring-[#0D2F8A] ring-offset-1 ring-offset-[#FAF3E1] scale-105'
+                      : 'border border-[#1E1B18]/25'
+                  }`}
+                  style={{
+                    background: `linear-gradient(135deg, ${cw.swatch} 55%, ${cw.swatchAccent} 100%)`,
+                  }}
+                >
+                  {active && <Check className="w-2.5 h-2.5 text-white drop-shadow" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {/* Collapsible Starter Fits Quick Drawer */}
+        <AnimatePresence initial={false}>
+          {showPresets && (
+            <motion.div
+              key="presets-drawer"
+              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="mb-2.5 p-2 rounded-2xl bg-white/80 border border-white grid grid-cols-2 gap-1.5"
+            >
+              {PRESET_LOOKS.map((preset) => (
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    onApplyPreset(preset);
+                    setShowPresets(false);
+                  }}
+                  className="sims4-btn px-2.5 py-2 rounded-xl text-left cursor-pointer"
+                >
+                  <div className="text-xs font-bold text-[#0F172A] truncate">
+                    {preset.name}
+                  </div>
+                  <div className="text-[10px] text-slate-500 truncate">
+                    {preset.subtitle}
+                  </div>
+                </motion.button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Collapsible Clothing, Brand, Price, Drip & Aura Filter Panel */}
+        <AnimatePresence initial={false}>
+          {showFilters && (
+            <motion.div
+              key="filters-drawer"
+              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="mb-2.5 p-2.5 rounded-2xl bg-[#FFFDF7] border border-[#1E1B18]/20 space-y-2 shadow-[0_4px_14px_rgba(30,27,24,0.06)]"
+            >
+            {/* Clothing Type Row */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#6D5F4D]">
+                  Clothing Type
+                </span>
+                {hasActiveClothingFilters && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="text-[10px] font-bold text-[#0D2F8A] hover:underline cursor-pointer"
+                  >
+                    Reset all
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                {CLOTHING_TYPE_OPTIONS.map((opt) => {
+                  const active = clothingTypeFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setClothingTypeFilter(opt.id)}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#0D2F8A] text-[#8CF7BE]'
+                          : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Brand & Sort Selectors */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="block">
+                <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
+                  Brand
+                </span>
+                <select
+                  value={brandFilter}
+                  onChange={(e) => setBrandFilter(e.target.value)}
+                  className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
+                >
+                  <option value="all">All Brands ({availableBrands.length})</option>
+                  {availableBrands.map((brand) => (
+                    <option key={brand} value={brand}>
+                      {brand}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
+                  Sort By
+                </span>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
+                >
+                  <option value="featured">Featured</option>
+                  <option value="drip-desc">Highest Drip Score</option>
+                  <option value="aura-desc">Highest Aura</option>
+                  <option value="price-asc">Price: Low to High</option>
+                  <option value="price-desc">Price: High to Low</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Price Tier & Min Drip/Aura Row */}
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {PRICE_RANGE_OPTIONS.map((opt) => {
+                  const active = priceFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setPriceFilter(opt.id)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#34C786] text-[#061D5C] border border-[#0D2F8A]'
+                          : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setMinDripFilter((prev) => (prev === 0 ? 80 : prev === 80 ? 90 : 0))
+                }
+                className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                  minDripFilter > 0
+                    ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18]'
+                    : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
+                }`}
+              >
+                {minDripFilter > 0 ? `Drip/Aura ${minDripFilter}+` : 'Any Aura'}
+              </button>
+            </div>
+          </motion.div>
+        )}
+        </AnimatePresence>
+
+        {/* Pose Library Tab OR Stage Customizer OR Partner Brand Item Grid */}
+        {!isCatalogFilteredView && activeCategory === 'poses' ? (
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+              <div>
+                <h3 className="text-xs font-extrabold text-[#1B1815] tracking-tight">
+                  Pose Library
+                </h3>
+                <p className="text-[10px] text-[#6D5F4D]">
+                  Y2K editorial poses · keeps your outfit
+                </p>
+              </div>
+              {activePoseId !== 'default' && (
+                <button
+                  type="button"
+                  onClick={() => onSelectPose('default')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF7] border border-[#1E1B18]/25 text-[10px] font-bold text-[#0D2F8A] hover:bg-white cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 gap-2 pb-1">
+              {MODEL_POSES.map((pose) => {
+                const isSelected = pose.id === activePoseId;
+                return (
+                  <button
+                    key={pose.id}
+                    type="button"
+                    onClick={() => onSelectPose(pose.id)}
+                    aria-pressed={isSelected}
+                    className={`group relative flex flex-col items-center justify-between p-2.5 rounded-2xl text-center transition-all duration-150 cursor-pointer ${
+                      isSelected ? 'sims4-active-cyan' : 'sims4-btn'
+                    }`}
+                  >
+                    {isSelected && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#0D2F8A] text-[#8CF7BE] flex items-center justify-center shadow-xs">
+                        <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
+
+                    <span className="self-start text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-none">
+                      {pose.eraTag}
+                    </span>
+
+                    <div className="my-1 flex items-center justify-center transition-transform duration-150 group-hover:scale-105">
+                      <PoseSilhouettePreview poseId={pose.id} active={isSelected} />
+                    </div>
+
+                    <div className="w-full">
+                      <div className="text-[11px] font-extrabold text-[#0F172A] truncate leading-tight">
+                        {pose.name}
+                      </div>
+                      <div className="text-[9.5px] text-slate-500 truncate mt-0.5">
+                        {pose.subtitle}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : !isCatalogFilteredView && activeCategory === 'stage' ? (
+          <div className="space-y-3 pb-1">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-xs font-bold text-[#0F172A]">Studio Backdrop</h3>
+                <span className="text-[11px] text-slate-500">Scene lighting</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {BACKDROPS.map((bp) => {
+                  const active = bp.id === activeBackdrop;
+                  return (
+                    <button
+                      key={bp.id}
+                      type="button"
+                      onClick={() => onSelectBackdrop(bp.id)}
+                      className={`flex items-center gap-2.5 p-2.5 min-h-[50px] rounded-2xl text-left transition-all cursor-pointer ${
+                        active ? 'sims4-active-cyan' : 'sims4-btn'
+                      }`}
+                    >
+                      <span
+                        className={`w-8 h-8 rounded-xl shrink-0 border border-slate-300/70 ${bp.previewClass}`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#0F172A] truncate">
+                          {bp.name}
+                        </div>
+                        <div className="text-[11px] font-mono-tabular text-slate-500">
+                          {bp.price === 0 ? 'Included' : `+$${bp.price.toLocaleString()}`}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Modern Sims 4 Frosted White Partner-Brand Item Grid */
+          <div>
+            {/* Native Brand Placement Callout directly above Fits & Pieces */}
+            <button
+              type="button"
+              onClick={() => onAdvertiseBrand?.()}
+              title="Feature your brand's clothing pieces & accessories in the Mrbiggs717o dress-up game"
+              className="w-full mb-2 px-2.5 py-1.5 rounded-xl bg-[#FAF3E1]/90 hover:bg-[#F3E8CE] border border-[#1E1B18]/15 text-[#1B1815] transition-colors flex items-center justify-between gap-2 text-left cursor-pointer group"
+            >
+              <span className="min-w-0 flex items-center gap-1.5 text-[10.5px] sm:text-[11px]">
+                <span className="font-extrabold text-[#0D2F8A] whitespace-nowrap">
+                  Advertise your brand here
+                </span>
+                <span className="text-[#5E5242] font-medium truncate">
+                  · Feature your clothes &amp; accessories
+                </span>
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </button>
+
+            {isCatalogFilteredView && (
+              <div className="flex items-center justify-between mb-1.5 px-0.5 text-[11px] font-semibold text-slate-500">
+                <span>
+                  {itemsInCategory.length}{' '}
+                  {itemsInCategory.length === 1 ? 'piece' : 'pieces'} matched
+                </span>
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="text-[#0D2F8A] font-bold hover:underline cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              </div>
+            )}
+
+            {!isCatalogFilteredView && (
+              <div className="flex items-center justify-between mb-1.5 px-0.5">
+                <span className="text-[11px] font-extrabold text-[#1B1815] tracking-tight">
+                  {activeCategoryLabel}
+                  <span className="ml-1.5 font-mono-tabular font-semibold text-[#6D5F4D]">
+                    ({itemsInCategory.length})
+                  </span>
+                </span>
+                <span className="text-[10px] font-semibold text-[#6D5F4D]">
+                  Tap piece to try on
+                </span>
+              </div>
+            )}
+
+            {isCatalogFilteredView && itemsInCategory.length === 0 ? (
+              <div className="min-h-[140px] flex flex-col items-center justify-center text-center px-4 py-5 rounded-2xl bg-[#FFFDF7] border border-[#1E1B18]/15">
+                <TailorHangerIllustration className="w-16 h-16 text-[#1B1815] mb-1" />
+                <p className="text-xs font-bold text-[#1B1815]">
+                  No pieces match your current filters
+                </p>
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="mt-2 px-3 py-1 rounded-full bg-[#FAF3E1] text-[11px] font-bold text-[#0D2F8A] border border-[#0D2F8A]/35 cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              </div>
+            ) : !isCatalogFilteredView && activeCategory === 'favorites' && itemsInCategory.length === 0 ? (
+              <div className="min-h-[140px] flex flex-col items-center justify-center text-center px-4 py-5 rounded-2xl bg-white/55 border border-white/80">
+                <TailorHangerIllustration className="w-16 h-16 text-rose-500 mb-1" />
+                <p className="text-xs font-bold text-[#0F172A]">No favorites saved yet</p>
+                <p className="text-[10px] text-[#5E5242] mt-0.5">
+                  Tap the heart on any garment to save it here
+                </p>
+              </div>
+            ) : (
+              <div
+                key={`${activeCategory}-${isCatalogFilteredView ? 'filtered' : 'tab'}`}
+                className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-3 gap-1.5 sm:gap-2 pb-2"
+              >
+                {itemsInCategory.map((item) => {
+                  const qty = countEquipped(item.id);
+                  const isEquipped = qty > 0;
+                  const isFavorite = favoriteSet.has(item.id);
+                  const partner = getItemPartnerListing(item);
+                  const { dripScore, auraScore } = getItemDripAura(item);
+
+                  return (
+                    <div
+                      key={item.id}
+                      role="button"
+                      tabIndex={0}
+                      data-haptic-equip="true"
+                      draggable={!isTouchDevice}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', item.id);
+                        e.dataTransfer.effectAllowed = 'copy';
+                      }}
+                      onClick={() => onEquipItem(item)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onEquipItem(item);
+                        }
+                      }}
+                      className={`group relative flex flex-col items-center justify-between aspect-[1/1.16] sm:aspect-[1/1.2] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-center transition-all duration-150 cursor-pointer ${
+                        isEquipped ? 'sims4-active-cyan' : 'sims4-btn'
+                      }`}
+                    >
+                      {/* Favorite Heart Toggle Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleFavorite(item.id);
+                        }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        aria-label={
+                          isFavorite
+                            ? `Remove ${item.name} from favorites`
+                            : `Save ${item.name} to favorites`
+                        }
+                        aria-pressed={isFavorite}
+                        title={isFavorite ? 'Remove from favorites' : 'Save to favorites'}
+                        className={`absolute top-1.5 left-1.5 z-10 w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                          isFavorite
+                            ? 'bg-rose-500/12 text-rose-500 scale-105'
+                            : 'bg-white/75 text-slate-400 hover:text-rose-500 hover:bg-white'
+                        }`}
+                      >
+                        <Heart
+                          className={`w-3.5 h-3.5 transition-transform active:scale-90 ${
+                            isFavorite ? 'fill-rose-500 text-rose-500' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {/* Quick Export-to-Social Piece Button */}
+                      {onSharePiece && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSharePiece(item);
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          aria-label={`Export ${item.name} to social`}
+                          title={`Share ${item.name} to social`}
+                          className={`absolute right-1.5 z-10 w-6 h-6 rounded-full bg-[#FFFDF7]/90 text-[#5E5242] hover:text-[#0D2F8A] hover:bg-white flex items-center justify-center transition-all cursor-pointer opacity-80 group-hover:opacity-100 ${
+                            isEquipped ? 'top-7' : 'top-1.5'
+                          }`}
+                        >
+                          <Share2 className="w-3 h-3" />
+                        </button>
+                      )}
+
+                      {isEquipped && (
+                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#0D2F8A] text-[#8CF7BE] flex items-center justify-center text-[10px] font-mono-tabular font-bold shadow-xs">
+                          {qty > 1 ? qty : <Check className="w-3 h-3" />}
+                        </span>
+                      )}
+
+                      <div className="flex-1 w-full flex items-center justify-center p-1 transition-transform duration-150 group-hover:scale-105 min-h-0">
+                        <ItemArtwork itemId={item.id} className="max-w-full max-h-full object-contain" />
+                      </div>
+
+                      <div className="w-full pt-0.5 space-y-0.5">
+                        <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#0D2F8A] truncate leading-tight">
+                          {partner.brand}
+                        </div>
+                        <div className="text-[10.5px] font-bold text-[#1B1815] truncate leading-tight">
+                          {item.name}
+                        </div>
+                        <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
+                          <span className="font-bold text-[#1B1815]">
+                            ${item.price.toLocaleString()}
+                          </span>
+                          <span
+                            className="text-[#6D5F4D] truncate"
+                            title={`Drip Score ${dripScore} · Aura ${auraScore}`}
+                          >
+                            D{dripScore}·A{auraScore}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

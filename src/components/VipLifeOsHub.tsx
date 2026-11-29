@@ -5,17 +5,15 @@
 
 import {
   BarChart3,
+  Briefcase,
   Camera,
   ChevronRight,
-  Crown,
   Disc3,
-  MessageCircle,
   Trophy,
 } from 'lucide-react';
 import {
   DailyActivityEntry,
   ListenerProfile,
-  ListenerReview,
   ModalType,
   Top10Ranking,
 } from '../types';
@@ -25,9 +23,7 @@ export type VipHubSubView =
   | 'menu'
   | 'analytics'
   | 'social'
-  | 'leaderboard'
-  | 'first100'
-  | 'reviews';
+  | 'leaderboard';
 
 interface VipLifeOsHubProps {
   profile: ListenerProfile | null;
@@ -37,8 +33,6 @@ interface VipLifeOsHubProps {
   topCityName: string;
   leaderboardCount: number;
   userRank: number | null;
-  first100Count: number;
-  reviews: ListenerReview[];
   recentTop10Lists: Top10Ranking[];
   unreadMentionCount: number;
   effectiveTracksPlayed: number;
@@ -65,8 +59,6 @@ export function VipLifeOsHub({
   totalSiteVisits,
   activeHereNow,
   leaderboardCount,
-  first100Count,
-  reviews,
   unreadMentionCount,
   onOpenVipSubView,
   onOpenLeaderboardCategory,
@@ -132,14 +124,6 @@ export function VipLifeOsHub({
             onClick: () => onOpenVipSubView('social'),
           },
           {
-            title: 'First 100',
-            desc: 'Founding supporter roster & VIP spots',
-            sub: `${first100Count}/100 spots`,
-            iconBg: 'linear-gradient(135deg, #F472B6 0%, #DB2777 100%)',
-            Icon: Crown,
-            onClick: () => onOpenVipSubView('first100'),
-          },
-          {
             title: 'Analytics',
             desc: 'Live site traffic, cities & catalog trends',
             sub: `${totalSiteVisits.toLocaleString()} visits`,
@@ -147,7 +131,7 @@ export function VipLifeOsHub({
             Icon: BarChart3,
             onClick: () => onOpenVipSubView('analytics'),
           },
-        ].map((tile) => (
+        ].map((tile, idx, arr) => (
           <button
             key={tile.title}
             type="button"
@@ -155,7 +139,9 @@ export function VipLifeOsHub({
               onTriggerHaptic(8);
               tile.onClick();
             }}
-            className="group rounded-[24px] bg-white/78 hover:bg-white/95 backdrop-blur-md border border-white/90 p-4 sm:p-5 text-left shadow-[0_12px_28px_rgba(30,27,75,0.06)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
+            className={`group rounded-[24px] bg-white/78 hover:bg-white/95 backdrop-blur-md border border-white/90 p-4 sm:p-5 text-left shadow-[0_12px_28px_rgba(30,27,75,0.06)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3 ${
+              arr.length % 2 === 1 && idx === arr.length - 1 ? 'sm:col-span-2' : ''
+            }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
@@ -179,19 +165,8 @@ export function VipLifeOsHub({
         ))}
       </div>
 
-      {/* SUBTLE 2-LINK FOOTER STRIP (REVIEWS & STREAM MUSIC) */}
+      {/* SUBTLE 2-LINK FOOTER STRIP (STREAM MUSIC & TALENT MARKET) */}
       <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-        <button
-          type="button"
-          onClick={() => {
-            onTriggerHaptic(6);
-            onOpenVipSubView('reviews');
-          }}
-          className="px-3.5 py-1.5 rounded-full bg-white/70 hover:bg-white border border-white/90 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-        >
-          <MessageCircle className="w-3.5 h-3.5 text-violet-600" />
-          <span>Track Reviews ({reviews.length})</span>
-        </button>
         <button
           type="button"
           onClick={() => {
@@ -202,6 +177,17 @@ export function VipLifeOsHub({
         >
           <Disc3 className="w-3.5 h-3.5 text-blue-600" />
           <span>Stream Music ({allCatalog.length}+)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(6);
+            onNavigateModal('talent');
+          }}
+          className="px-3.5 py-1.5 rounded-full bg-white/70 hover:bg-white border border-white/90 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+        >
+          <Briefcase className="w-3.5 h-3.5 text-teal-600" />
+          <span>Talent Market</span>
         </button>
       </div>
     </div>

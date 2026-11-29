@@ -1,0 +1,174 @@
+import React, { useEffect, useState } from 'react';
+import { EquippedItem, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
+import { getItemById } from '../data/wardrobe';
+import { isFlatLayPiece } from '../utils/flatLayExtractor';
+import {
+  DigitalTwinConfig,
+  renderVirtualTryOnCanvas,
+} from '../utils/virtualTryOnEngine';
+import { ModelAngle } from '../utils/modelBaseExtractor';
+import { ItemArtwork } from './ItemArtwork';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+
+const thumbDataUrlCache = new Map<string, string>();
+const inflightThumbPromises = new Map<string, Promise<string | null>>();
+let thumbRenderChain: Promise<unknown> = Promise.resolve();
+
+async function renderCachedThumbDataUrl(
+  cacheKey: string,
+  equippedItems: EquippedItem[],
+  colorwayId: SuitColorwayId,
+  digitalTwin: DigitalTwinConfig | null,
+  angle: ModelAngle,
+  poseId: ModelPoseId
+): Promise<string | null> {
+  const existing = thumbDataUrlCache.get(cacheKey);
+  if (existing) return existing;
+
+  const inflight = inflightThumbPromises.get(cacheKey);
+  if (inflight) return inflight;
+
+  const runWork = async (): Promise<string | null> => {
+    const rendered = await renderVirtualTryOnCanvas(
+      equippedItems,
+      colorwayId,
+      digitalTwin,
+      angle,
+      poseId
+    );
+    if (!rendered || !rendered.width || !rendered.height) return null;
+
+    // Downscale cleanly to crisp editorial thumbnail dimensions for instant grid rendering
+    const maxH = isMobileOrLowMemDevice() ? 280 : 440;
+    const scale = Math.min(1, maxH / rendered.height);
+    const outW = Math.max(2, Math.round(rendered.width * scale));
+    const outH = Math.max(2, Math.round(rendered.height * scale));
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = outH;
+    const ctx = out.getContext('2d');
+    if (!ctx) {
+      releaseCanvas(out);
+      return null;
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(rendered, 0, 0, outW, outH);
+
+    const url = out.toDataURL('image/png');
+    releaseCanvas(out);
+    thumbDataUrlCache.set(cacheKey, url);
+    return url;
+  };
+
+  // Serialize thumbnail canvas synthesis so 12 Lookbook cards never spike mobile RAM concurrently
+  const task = thumbRenderChain.then(runWork, runWork);
+  thumbRenderChain = task.catch(() => {});
+
+  inflightThumbPromises.set(cacheKey, task);
+  const res = await task;
+  inflightThumbPromises.delete(cacheKey);
+  return res;
+}
+
+interface LookbookFigureThumbProps {
+  equippedItems: EquippedItem[];
+  colorwayId: SuitColorwayId;
+  digitalTwin?: DigitalTwinConfig | null;
+  angle?: ModelAngle;
+  poseId?: ModelPoseId;
+  alt: string;
+  className?: string;
+}
+
+/**
+ * Lightweight cached full-body dressed figure renderer for luxury editorial
+ * contact sheets (Lookbook right-page 4x3 grid & Roll Call floor lineup).
+ */
+export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
+  equippedItems,
+  colorwayId,
+  digitalTwin = null,
+  angle = 'front',
+  poseId = 'relaxed-stand',
+  alt,
+  className = '',
+}) => {
+  const twinKey = digitalTwin
+    ? `${digitalTwin.id}:${digitalTwin.removeBg ? 'cut' : 'full'}:${digitalTwin.fitProfile}`
+    : 'mrbiggs';
+  const cacheKey = `${twinKey}:${angle}:${poseId}:${colorwayId}:${equippedItems
+    .map((e) => e.itemId)
+    .sort()
+    .join(',')}`;
+
+  const [src, setSrc] = useState<string | null>(
+    () => thumbDataUrlCache.get(cacheKey) ?? null
+  );
+
+  useEffect(() => {
+    const cached = thumbDataUrlCache.get(cacheKey);
+    if (cached) {
+      setSrc(cached);
+      return;
+    }
+    let active = true;
+    renderCachedThumbDataUrl(
+      cacheKey,
+      equippedItems,
+      colorwayId,
+      digitalTwin,
+      angle,
+      poseId
+    ).then((url) => {
+      if (active && url) setSrc(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [cacheKey, equippedItems, colorwayId, digitalTwin, angle, poseId]);
+
+  const extraAccessories = equippedItems.filter(
+    (eq) => !isFlatLayPiece(eq.itemId)
+  );
+
+  return (
+    <div
+      className={`relative h-full w-full flex items-end justify-center select-none pointer-events-none ${className}`}
+    >
+      {src ? (
+        <div className="relative h-full aspect-[3/5] max-w-full flex items-end justify-center">
+          <img
+            src={src}
+            alt={alt}
+            draggable={false}
+            className="h-full w-auto max-w-full object-contain"
+          />
+          {extraAccessories.map((eq) => {
+            const meta = getItemById(eq.itemId);
+            if (!meta) return null;
+            return (
+              <div
+                key={eq.instanceId}
+                style={{
+                  left: `${eq.x}%`,
+                  top: `${eq.y}%`,
+                  width: `${meta.baseWidthPct}%`,
+                  zIndex: meta.zLayer === 'behind' ? 2 : 12 + eq.zIndex,
+                  transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
+                    eq.rotation
+                  }deg) scaleX(${eq.flipped ? -1 : 1})`,
+                }}
+                className="absolute pointer-events-none"
+              >
+                <ItemArtwork itemId={eq.itemId} className="w-full h-auto block" />
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="h-[78%] w-10 rounded-full bg-neutral-100 animate-pulse" />
+      )}
+    </div>
+  );
+};

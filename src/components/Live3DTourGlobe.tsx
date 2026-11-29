@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 import {
   CalendarDays,
   CalendarPlus,
@@ -1742,12 +1743,13 @@ export function Live3DTourGlobe({
     const container = mountRef.current;
     if (!container) return;
 
+    const isMobile = isMobileOrLowMemDevice();
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isMobile,
         alpha: true,
-        powerPreference: 'high-performance',
+        powerPreference: isMobile ? 'default' : 'high-performance',
       });
     } catch {
       setWebglUnavailable(true);
@@ -1759,7 +1761,9 @@ export function Live3DTourGlobe({
     const rendererStr = debugExt ? String(gl.getParameter(debugExt.UNMASKED_RENDERER_WEBGL) || '') : '';
     const isSoftwareGl = /swiftshader|llvmpipe|software|mesa/i.test(rendererStr);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1.0 : 1.5));
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1.0 : isMobile ? 1.25 : 1.5)
+    );
     renderer.setSize(container.clientWidth || 640, container.clientHeight || 430);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1933,14 +1937,18 @@ export function Live3DTourGlobe({
     const globePivot = new THREE.Group();
     cradleTiltGroup.add(globePivot);
 
-    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = isMobile ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const mapW = isMobile ? 1024 : 2048;
+    const mapH = isMobile ? 512 : 1024;
+    const auxW = isMobile ? 512 : 1024;
+    const auxH = isMobile ? 256 : 512;
 
-    const baseTerrainCanvas = buildBaseEarthTerrainCanvas(2048, 1024);
+    const baseTerrainCanvas = buildBaseEarthTerrainCanvas(mapW, mapH);
     baseTerrainCanvasRef.current = baseTerrainCanvas;
 
     const mapCanvas = document.createElement('canvas');
-    mapCanvas.width = 2048;
-    mapCanvas.height = 1024;
+    mapCanvas.width = mapW;
+    mapCanvas.height = mapH;
     mapCanvasRef.current = mapCanvas;
 
     renderRealisticEarthMapCanvas(
@@ -1957,15 +1965,19 @@ export function Live3DTourGlobe({
     mapTextureRef.current = mapTexture;
 
     // Linear data maps: Ocean vs Land roughness & topographic relief bump
-    const roughnessCanvas = buildEarthRoughnessCanvas(1024, 512);
+    const roughnessCanvas = buildEarthRoughnessCanvas(auxW, auxH);
     const roughnessTexture = new THREE.CanvasTexture(roughnessCanvas);
     roughnessTexture.anisotropy = maxAniso;
 
-    const bumpCanvas = buildEarthBumpCanvas(1024, 512);
+    const bumpCanvas = buildEarthBumpCanvas(auxW, auxH);
     const bumpTexture = new THREE.CanvasTexture(bumpCanvas);
     bumpTexture.anisotropy = maxAniso;
 
-    const sphereGeo = new THREE.SphereGeometry(1.0, isSoftwareGl ? 48 : 64, isSoftwareGl ? 36 : 48);
+    const sphereGeo = new THREE.SphereGeometry(
+      1.0,
+      isSoftwareGl || isMobile ? 42 : 64,
+      isSoftwareGl || isMobile ? 32 : 48
+    );
     const sphereMat = new THREE.MeshStandardMaterial({
       map: mapTexture,
       roughnessMap: roughnessTexture,
@@ -1979,12 +1991,16 @@ export function Live3DTourGlobe({
     globePivot.add(globeMesh);
 
     // Translucent drifting atmospheric cloud shell
-    const cloudsCanvas = buildEarthCloudsCanvas(1024, 512);
+    const cloudsCanvas = buildEarthCloudsCanvas(auxW, auxH);
     const cloudsTexture = new THREE.CanvasTexture(cloudsCanvas);
     cloudsTexture.colorSpace = THREE.SRGBColorSpace;
     cloudsTexture.anisotropy = maxAniso;
 
-    const cloudGeo = new THREE.SphereGeometry(1.012, isSoftwareGl ? 40 : 56, isSoftwareGl ? 28 : 40);
+    const cloudGeo = new THREE.SphereGeometry(
+      1.012,
+      isSoftwareGl || isMobile ? 36 : 56,
+      isSoftwareGl || isMobile ? 24 : 40
+    );
     const cloudMat = new THREE.MeshStandardMaterial({
       map: cloudsTexture,
       transparent: true,
@@ -2560,9 +2576,16 @@ export function Live3DTourGlobe({
       dynamicArcGeos.forEach((g) => g.dispose());
       dynamicArcMats.forEach((m) => m.dispose());
       mapTexture.dispose();
+      releaseCanvas(baseTerrainCanvas);
+      releaseCanvas(mapCanvas);
+      releaseCanvas(roughnessCanvas);
+      releaseCanvas(bumpCanvas);
+      releaseCanvas(cloudsCanvas);
       envTarget.dispose();
       pmremGenerator.dispose();
+      const glCanvas = renderer.domElement;
       renderer.dispose();
+      releaseCanvas(glCanvas);
     };
   }, []);
 

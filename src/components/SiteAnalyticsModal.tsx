@@ -382,7 +382,7 @@ export function SiteAnalyticsModal({
           : view === 'media'
           ? 'Social Wall'
           : view === 'club'
-          ? 'First 100 Club'
+          ? 'TheWclubbiggs VIP'
           : view === 'analytics'
           ? 'Growth Dashboard'
           : view === 'lookbook'

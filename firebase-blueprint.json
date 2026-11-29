@@ -222,6 +222,33 @@
           "type": "object",
           "description": "Last 30 days of per-day listening seconds, tracks played, and streak day synced across devices"
         },
+        "talentHeadline": {
+          "type": "string",
+          "maxLength": 90
+        },
+        "primaryTalent": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "secondaryTalent": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "skills": {
+          "type": "array",
+          "description": "Up to 8 creative skills or talent tags"
+        },
+        "availableForHire": {
+          "type": "boolean"
+        },
+        "rateLabel": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "socialLinks": {
+          "type": "object",
+          "description": "Tagged public social media handles/URLs for proof of portfolio (instagram, tiktok, x, youtube, website)"
+        },
         "createdAt": {
           "type": "string",
           "maxLength": 40
@@ -1171,6 +1198,214 @@
         }
       },
       "required": ["dateKey", "status", "requestCount", "updatedAt"]
+    },
+    "TalentPortfolioItem": {
+      "title": "TalentPortfolioItem",
+      "description": "Public portfolio work proof item uploaded by a user profile with tagged social media, skill category, and city for the Talent Marketplace (zero PII)",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "creatorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "avatarDataUrl": {
+          "type": "string",
+          "maxLength": 95000
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "talentCategory": {
+          "type": "string",
+          "enum": [
+            "Producer / Beatmaker",
+            "Audio Engineer",
+            "Videographer / Director",
+            "Photographer",
+            "Stylist & Fashion",
+            "Graphic & 3D Designer",
+            "DJ / Event Host",
+            "Vocalist / Songwriter",
+            "Event Promoter",
+            "Social & Brand Strategist",
+            "Dancer / Choreographer",
+            "Other Creative"
+          ]
+        },
+        "skills": {
+          "type": "array",
+          "description": "Up to 8 skills tagged on this portfolio piece"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 90
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["photo", "video_link", "audio_link", "project_link"]
+        },
+        "previewImageDataUrl": {
+          "type": "string",
+          "maxLength": 115000
+        },
+        "proofUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialPlatform": {
+          "type": "string",
+          "enum": ["instagram", "tiktok", "x", "youtube", "soundcloud", "website"]
+        },
+        "socialHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "socialUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "rateLabel": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "availableForHire": {
+          "type": "boolean"
+        },
+        "endorsements": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "itemId",
+        "profileId",
+        "creatorName",
+        "creatorHandle",
+        "avatarTone",
+        "city",
+        "talentCategory",
+        "skills",
+        "title",
+        "description",
+        "mediaType",
+        "socialPlatform",
+        "socialHandle",
+        "availableForHire",
+        "endorsements",
+        "createdAt"
+      ]
+    },
+    "ProfileReview": {
+      "title": "ProfileReview",
+      "description": "Public star rating and written review left by one user on another user's profile (zero PII)",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetProfileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "targetHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "reviewerProfileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "reviewerHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "reviewerAvatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "reviewerAvatarDataUrl": {
+          "type": "string",
+          "maxLength": 95000
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "helpfulCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "reviewId",
+        "targetProfileId",
+        "targetName",
+        "targetHandle",
+        "reviewerProfileId",
+        "reviewerName",
+        "reviewerHandle",
+        "reviewerAvatarTone",
+        "rating",
+        "comment",
+        "helpfulCount",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1277,6 +1512,14 @@
     "/booking_availability/{dateKey}": {
       "schema": "BookingAvailabilitySlot",
       "description": "Public real-time date availability statuses for the TourModal booking calendar (zero PII)"
+    },
+    "/talent_portfolio_items/{itemId}": {
+      "schema": "TalentPortfolioItem",
+      "description": "Public creator portfolio proof works with tagged social media, skills, and city for the Talent Marketplace (zero PII)"
+    },
+    "/profile_reviews/{reviewId}": {
+      "schema": "ProfileReview",
+      "description": "Public peer star ratings and written reviews left on other users' profiles (zero PII)"
     }
   }
 }

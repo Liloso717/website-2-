@@ -1,0 +1,1636 @@
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import {
+  ArrowRight,
+  BookmarkPlus,
+  Dices,
+  HelpCircle,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  RotateCw,
+  Share2,
+  ShoppingBag,
+  SlidersHorizontal,
+  Sparkles,
+  Tag,
+  Trophy,
+  Undo2,
+  UserCheck,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  BackdropId,
+  CategoryId,
+  EquippedItem,
+  ModelPoseId,
+  PresetLook,
+  StageViewMode,
+  SuitColorwayId,
+  WardrobeItem,
+} from './types/wardrobe';
+import {
+  BASE_FIGURE_PRICE,
+  getBackdropById,
+  getColorwayById,
+  getItemById,
+  SUIT_COLORWAYS,
+  BACKDROPS,
+  WARDROBE_ITEMS,
+} from './data/wardrobe';
+import {
+  INITIAL_RACK_ORDERS,
+  LogisticsStage,
+  normalizeLogisticsStage,
+  RackOrderCard,
+  sortOrdersByLogisticsStage,
+} from './data/rackOrders';
+import { SavedCustomLook } from './data/lookbook';
+import type { CompletedReceiptPayload } from './components/OutfitReceiptPrinter';
+import type { StageFormation } from './components/FitQueueStage';
+import { DryCleaningRackStudio } from './components/DryCleaningRackStudio';
+import { CrayonSvgDefs, CrayonTileButton } from './components/CrayonTileButton';
+import { StudioTooltip } from './components/StudioTooltip';
+import { ContextNavTip } from './components/SiteNavTipsModal';
+import { soundEngine } from './utils/sound';
+import { useHaptics } from './hooks/useHaptics';
+import { calculateDripStats } from './utils/dripMeter';
+import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
+import { DigitalTwinConfig } from './utils/virtualTryOnEngine';
+import { MODEL_TURNTABLE_ANGLES } from './utils/modelBaseExtractor';
+import { isMobileOrLowMemDevice } from './utils/mobilePerf';
+
+const FitQueueStage = lazy(() =>
+  import('./components/FitQueueStage').then((m) => ({ default: m.FitQueueStage }))
+);
+const LookbookStudio = lazy(() =>
+  import('./components/LookbookStudio').then((m) => ({ default: m.LookbookStudio }))
+);
+const PresentModal = lazy(() =>
+  import('./components/PresentModal').then((m) => ({ default: m.PresentModal }))
+);
+const SocialShareModal = lazy(() =>
+  import('./components/SocialShareModal').then((m) => ({ default: m.SocialShareModal }))
+);
+const SaveLookModal = lazy(() =>
+  import('./components/SaveLookModal').then((m) => ({ default: m.SaveLookModal }))
+);
+const DigitalTwinModal = lazy(() =>
+  import('./components/DigitalTwinModal').then((m) => ({ default: m.DigitalTwinModal }))
+);
+const SiteNavTipsModal = lazy(() =>
+  import('./components/SiteNavTipsModal').then((m) => ({ default: m.SiteNavTipsModal }))
+);
+const CashBrickCursor3D = lazy(() =>
+  import('./components/CashBrickCursor3D').then((m) => ({ default: m.CashBrickCursor3D }))
+);
+
+interface HistorySnapshot {
+  equippedItems: EquippedItem[];
+  colorwayId: SuitColorwayId;
+  backdropId: BackdropId;
+  poseId: ModelPoseId;
+}
+
+function makeInstanceId() {
+  return `eq_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function getAnchorForMode(item: WardrobeItem, viewMode: StageViewMode) {
+  if (viewMode === 'hero' || viewMode === 'spin360') return item.heroAnchor;
+  return item.profileAnchor;
+}
+
+function buildEquippedItem(
+  item: WardrobeItem,
+  viewMode: StageViewMode,
+  zIndex: number,
+  overridePos?: { x: number; y: number }
+): EquippedItem {
+  const anchor = getAnchorForMode(item, viewMode);
+  return {
+    instanceId: makeInstanceId(),
+    itemId: item.id,
+    x: overridePos ? overridePos.x : anchor.x,
+    y: overridePos ? overridePos.y : anchor.y,
+    scale: anchor.scale,
+    rotation: anchor.rotation ?? 0,
+    flipped: false,
+    zIndex,
+  };
+}
+
+export interface DressUpStudioProps {
+  initialMode?: 'rack' | 'queue' | 'lookbook';
+  isFullscreen?: boolean;
+  onFullscreenChange?: (fullscreen: boolean) => void;
+  onAdvertiseBrand?: () => void;
+}
+
+export function DressUpStudio({
+  initialMode,
+  isFullscreen: controlledFullscreen,
+  onFullscreenChange,
+  onAdvertiseBrand,
+}: DressUpStudioProps = {}) {
+  const initialSharedFit = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    return decodeFitFromSearch(window.location.search);
+  }, []);
+
+  const [localFullscreen, setLocalFullscreen] = useState(false);
+  const isFullscreen =
+    controlledFullscreen !== undefined ? controlledFullscreen : localFullscreen;
+  const setIsFullscreen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved =
+        typeof next === 'function' ? next(isFullscreen) : next;
+      if (onFullscreenChange) {
+        onFullscreenChange(resolved);
+      } else {
+        setLocalFullscreen(resolved);
+      }
+    },
+    [isFullscreen, onFullscreenChange]
+  );
+  const [studioMode, setStudioMode] = useState<'rack' | 'queue' | 'lookbook'>(
+    () => (initialSharedFit ? 'queue' : initialMode ?? 'queue')
+  );
+  const [sharedFitBanner, setSharedFitBanner] = useState<string | null>(() =>
+    initialSharedFit
+      ? initialSharedFit.name || 'Shared Fit Link Loaded'
+      : null
+  );
+  const [isWardrobeOpen, setIsWardrobeOpen] = useState(true);
+  const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
+  const [turntableStep, setTurntableStep] = useState(0);
+  const [activePoseId, setActivePoseId] = useState<ModelPoseId>('default');
+  const [resetOutfitSignal, setResetOutfitSignal] = useState(0);
+  const [viewMode] = useState<StageViewMode>('spin360');
+  const [activeCategory, setActiveCategory] = useState<CategoryId>('fits');
+  const [colorwayId, setColorwayId] = useState<SuitColorwayId>(
+    () => initialSharedFit?.colorwayId ?? 'chocolate'
+  );
+  const [backdropId, setBackdropId] = useState<BackdropId>(
+    () => initialSharedFit?.backdropId ?? 'studio'
+  );
+  const [equippedItems, setEquippedItems] = useState<EquippedItem[]>(() => {
+    if (!initialSharedFit) return [];
+    return initialSharedFit.itemIds
+      .map((id, idx) => {
+        const meta = getItemById(id);
+        return meta ? buildEquippedItem(meta, 'spin360', idx + 1) : null;
+      })
+      .filter((x): x is EquippedItem => x !== null);
+  });
+  const [history, setHistory] = useState<HistorySnapshot[]>([]);
+  const [muted, setMuted] = useState(false);
+  const [isPresentOpen, setIsPresentOpen] = useState(false);
+  const [isSaveLookOpen, setIsSaveLookOpen] = useState(false);
+  const [isSocialShareOpen, setIsSocialShareOpen] = useState(false);
+  const [socialSharePiece, setSocialSharePiece] = useState<WardrobeItem | null>(
+    null
+  );
+  const [digitalTwin, setDigitalTwin] = useState<DigitalTwinConfig | null>(null);
+  const [isDigitalTwinOpen, setIsDigitalTwinOpen] = useState(false);
+  const [isNavTipsOpen, setIsNavTipsOpen] = useState(false);
+  const [showNavTipBar, setShowNavTipBar] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('webstepper_show_nav_tips_v1');
+      if (saved === '0') return false;
+    } catch {
+      // Ignore storage access errors
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'webstepper_show_nav_tips_v1',
+        showNavTipBar ? '1' : '0'
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [showNavTipBar]);
+
+  // Global keyboard shortcuts: 1 / 2 / 3 switch studio modes, ? toggles Navigation & Tips guide, Esc exits fullscreen
+  useEffect(() => {
+    const hasSubModalOpen =
+      isPresentOpen ||
+      isSaveLookOpen ||
+      isSocialShareOpen ||
+      isDigitalTwinOpen ||
+      isNavTipsOpen;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isNavTipsOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsNavTipsOpen(false);
+          return;
+        }
+        if (isDigitalTwinOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsDigitalTwinOpen(false);
+          return;
+        }
+        if (isSocialShareOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsSocialShareOpen(false);
+          return;
+        }
+        if (isSaveLookOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsSaveLookOpen(false);
+          return;
+        }
+        if (isPresentOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsPresentOpen(false);
+          return;
+        }
+        if (isFullscreen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsFullscreen(false);
+          return;
+        }
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === '?') {
+        if (isNavTipsOpen) {
+          e.preventDefault();
+          soundEngine.playTick();
+          setIsNavTipsOpen(false);
+          return;
+        }
+        if (!hasSubModalOpen) {
+          e.preventDefault();
+          soundEngine.playTick();
+          setIsNavTipsOpen(true);
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey || hasSubModalOpen) {
+        return;
+      }
+
+      if (e.key === '1') {
+        e.preventDefault();
+        soundEngine.playTick();
+        setStudioMode('rack');
+      } else if (e.key === '2') {
+        e.preventDefault();
+        soundEngine.playTick();
+        setStudioMode('queue');
+        setStageFormation('queue');
+        setIsWardrobeOpen(true);
+      } else if (e.key === '3') {
+        e.preventDefault();
+        soundEngine.playTick();
+        setStudioMode('lookbook');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [
+    isFullscreen,
+    isNavTipsOpen,
+    isPresentOpen,
+    isSaveLookOpen,
+    isSocialShareOpen,
+    isDigitalTwinOpen,
+  ]);
+
+  // Saved Closet Custom Looks (persisted locally)
+  const [savedLooks, setSavedLooks] = useState<SavedCustomLook[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('webstepper_saved_looks_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed as SavedCustomLook[];
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'webstepper_saved_looks_v1',
+        JSON.stringify(savedLooks)
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [savedLooks]);
+
+  // Lookbook Community Voting IDs (persisted locally)
+  const [votedLookIds, setVotedLookIds] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('webstepper_lookbook_votes_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is string => typeof id === 'string');
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'webstepper_lookbook_votes_v1',
+        JSON.stringify(votedLookIds)
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [votedLookIds]);
+
+  const [rackOrders, setRackOrders] = useState<RackOrderCard[]>(() => {
+    try {
+      const savedV8 = window.localStorage.getItem('webstepper_rack_ledger_v8');
+      if (savedV8) {
+        const parsed = JSON.parse(savedV8);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const normalized = parsed.map(
+            (o: Partial<RackOrderCard>, idx: number) => {
+              const fallback =
+                INITIAL_RACK_ORDERS[idx % INITIAL_RACK_ORDERS.length];
+              return {
+                ...fallback,
+                ...o,
+                logisticsStage: normalizeLogisticsStage(
+                  o.logisticsStage || fallback.logisticsStage
+                ),
+                customerName: o.customerName || fallback.customerName,
+                orderDate: o.orderDate || fallback.orderDate,
+                sizeSpec: o.sizeSpec || fallback.sizeSpec,
+                shippingDestination:
+                  o.shippingDestination || fallback.shippingDestination,
+                shippingCarrier: o.shippingCarrier || fallback.shippingCarrier,
+                trackingCode: o.trackingCode || fallback.trackingCode,
+                shippingStatus: o.shippingStatus || fallback.shippingStatus,
+                eta: o.eta || fallback.eta,
+              } as RackOrderCard;
+            }
+          );
+          return sortOrdersByLogisticsStage(normalized);
+        }
+      }
+      // Preserve any custom user-placed site orders from v7 alongside upgraded clothing orders
+      const savedV7 = window.localStorage.getItem('webstepper_rack_ledger_v7');
+      if (savedV7) {
+        const parsed = JSON.parse(savedV7);
+        if (Array.isArray(parsed)) {
+          const customUserOrders = parsed.filter(
+            (o: Partial<RackOrderCard>) =>
+              typeof o?.id === 'string' && o.id.startsWith('ord-site-')
+          ) as RackOrderCard[];
+          if (customUserOrders.length > 0) {
+            return sortOrdersByLogisticsStage([
+              ...customUserOrders,
+              ...INITIAL_RACK_ORDERS,
+            ]);
+          }
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return INITIAL_RACK_ORDERS;
+  });
+  const [activeRackOrderId, setActiveRackOrderId] = useState<string>(
+    () => rackOrders[0]?.id ?? INITIAL_RACK_ORDERS[0].id
+  );
+  const [rackRoarSignal, setRackRoarSignal] = useState(0);
+  const [rackFocusTargetId, setRackFocusTargetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'webstepper_rack_ledger_v8',
+        JSON.stringify(rackOrders)
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [rackOrders]);
+
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('webstepper_favorite_ids');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is string => typeof id === 'string');
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('webstepper_favorite_ids', JSON.stringify(favoriteIds));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [favoriteIds]);
+
+  const haptics = useHaptics();
+
+  const handleToggleFavorite = useCallback((itemId: string) => {
+    setFavoriteIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+    soundEngine.playTick();
+    haptics.triggerTap();
+  }, [haptics]);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const mediaRef = useRef<HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null>(null);
+
+  const colorway = useMemo(() => getColorwayById(colorwayId), [colorwayId]);
+  const backdrop = useMemo(() => getBackdropById(backdropId), [backdropId]);
+
+  const totalPrice = useMemo(() => {
+    const itemsSum = equippedItems.reduce((sum, eq) => {
+      const meta = getItemById(eq.itemId);
+      return sum + (meta?.price ?? 0);
+    }, 0);
+    if (equippedItems.length > 0) {
+      return itemsSum + colorway.price + backdrop.price;
+    }
+    return BASE_FIGURE_PRICE + colorway.price + backdrop.price;
+  }, [equippedItems, colorway.price, backdrop.price]);
+
+  const dripStats = useMemo(
+    () => calculateDripStats(equippedItems, colorwayId, backdropId, totalPrice),
+    [equippedItems, colorwayId, backdropId, totalPrice]
+  );
+
+  const prevTierRef = useRef(dripStats.tierIndex);
+  useEffect(() => {
+    if (dripStats.tierIndex > prevTierRef.current) {
+      soundEngine.playBling();
+    }
+    prevTierRef.current = dripStats.tierIndex;
+  }, [dripStats.tierIndex]);
+
+  const pushHistory = useCallback(() => {
+    setHistory((prev) => [
+      ...prev.slice(-19),
+      { equippedItems, colorwayId, backdropId, poseId: activePoseId },
+    ]);
+  }, [equippedItems, colorwayId, backdropId, activePoseId]);
+
+  const handleUndo = () => {
+    if (history.length === 0) return;
+    const last = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setEquippedItems(last.equippedItems);
+    setColorwayId(last.colorwayId);
+    setBackdropId(last.backdropId);
+    setActivePoseId(last.poseId);
+    soundEngine.playTick();
+    haptics.triggerTap();
+  };
+
+  const canResetOutfit =
+    equippedItems.length > 0 ||
+    colorwayId !== 'chocolate' ||
+    backdropId !== 'studio' ||
+    activePoseId !== 'default';
+
+  const handleResetOutfit = () => {
+    if (!canResetOutfit) return;
+    pushHistory();
+    setEquippedItems([]);
+    setColorwayId('chocolate');
+    setBackdropId('studio');
+    setTurntableStep(0);
+    setActivePoseId('default');
+    setResetOutfitSignal((n) => n + 1);
+    soundEngine.playRemove();
+    haptics.triggerRemove();
+  };
+
+  const handleSelectPose = useCallback(
+    (nextPoseId: ModelPoseId) => {
+      if (nextPoseId === activePoseId) return;
+      pushHistory();
+      setActivePoseId(nextPoseId);
+      soundEngine.playTick();
+      haptics.triggerTap();
+    },
+    [activePoseId, pushHistory, haptics]
+  );
+
+  const handleToggleMute = () => {
+    haptics.triggerTap();
+    setMuted((prev) => {
+      const next = !prev;
+      soundEngine.muted = next;
+      if (!next) soundEngine.playTick();
+      return next;
+    });
+  };
+
+  const handleEquipItem = (
+    item: WardrobeItem,
+    overridePos?: { x: number; y: number },
+    basePreset?: PresetLook
+  ) => {
+    pushHistory();
+
+    // If styling directly on top of a viewed preset look, seed the live outfit atomically first
+    let workingItems = equippedItems;
+    if (basePreset) {
+      setColorwayId(basePreset.colorway);
+      setBackdropId(basePreset.backdrop);
+      workingItems = basePreset.itemIds
+        .map((id, idx) => {
+          const meta = getItemById(id);
+          return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+        })
+        .filter((x): x is EquippedItem => x !== null);
+    }
+
+    const maxZ = workingItems.reduce((m, i) => Math.max(m, i.zIndex), 0);
+
+    if (item.slot !== 'free' && !overridePos) {
+      const existingExact = workingItems.find((eq) => eq.itemId === item.id);
+      if (existingExact) {
+        setEquippedItems(
+          workingItems.filter((eq) => eq.instanceId !== existingExact.instanceId)
+        );
+        soundEngine.playRemove();
+        haptics.triggerEquip();
+        return;
+      }
+
+      const filtered = workingItems.filter((eq) => {
+        const meta = getItemById(eq.itemId);
+        return meta?.slot !== item.slot;
+      });
+      const added = buildEquippedItem(item, viewMode, maxZ + 1);
+      setEquippedItems([...filtered, added]);
+    } else {
+      const sameCount = workingItems.filter((eq) => eq.itemId === item.id).length;
+      const baseAnchor = getAnchorForMode(item, viewMode);
+      const offsetPos = overridePos
+        ? overridePos
+        : sameCount > 0
+        ? {
+            x: Math.min(88, baseAnchor.x + sameCount * 4),
+            y: Math.min(88, baseAnchor.y + sameCount * 4),
+          }
+        : undefined;
+      const added = buildEquippedItem(item, viewMode, maxZ + 1, offsetPos);
+      setEquippedItems([...workingItems, added]);
+    }
+
+    haptics.triggerEquip();
+    if (item.category === 'bling' || item.id === 'iced-crown' || item.id === 'vvs-grillz') {
+      soundEngine.playBling();
+    } else {
+      soundEngine.playEquip();
+    }
+  };
+
+  const handleApplyPreset = (preset: PresetLook) => {
+    pushHistory();
+    setColorwayId(preset.colorway);
+    setBackdropId(preset.backdrop);
+    const built = preset.itemIds
+      .map((id, idx) => {
+        const meta = getItemById(id);
+        return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+      })
+      .filter((x): x is EquippedItem => x !== null);
+    setEquippedItems(built);
+    haptics.triggerEquip();
+    soundEngine.playShuffle();
+  };
+
+  const handleShuffleFit = () => {
+    pushHistory();
+    const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+    const shirts = WARDROBE_ITEMS.filter((i) => i.slot === 'shirt');
+    const bottoms = WARDROBE_ITEMS.filter((i) => i.slot === 'bottoms');
+    const shoes = WARDROBE_ITEMS.filter((i) => i.slot === 'shoes');
+    const outers = WARDROBE_ITEMS.filter((i) => i.slot === 'outer');
+    const hats = WARDROBE_ITEMS.filter((i) => i.slot === 'hat');
+    const shades = WARDROBE_ITEMS.filter((i) => i.slot === 'eyewear');
+    const chains = WARDROBE_ITEMS.filter((i) => i.slot === 'chain');
+    const wrists = WARDROBE_ITEMS.filter((i) => i.slot === 'wrist');
+    const rings = WARDROBE_ITEMS.filter((i) => i.slot === 'ring');
+
+    const chosen: WardrobeItem[] = [
+      ...(shoes.length ? [pick(shoes)] : []),
+      ...(bottoms.length ? [pick(bottoms)] : []),
+      ...(shirts.length ? [pick(shirts)] : []),
+      ...(outers.length ? [pick(outers)] : []),
+      ...(chains.length ? [pick(chains)] : []),
+      ...(wrists.length ? [pick(wrists)] : []),
+      ...(rings.length && Math.random() > 0.35 ? [pick(rings)] : []),
+      ...(shades.length ? [pick(shades)] : []),
+      ...(hats.length ? [pick(hats)] : []),
+    ];
+
+    setColorwayId(pick(SUIT_COLORWAYS).id);
+    setBackdropId(pick(BACKDROPS).id);
+    setEquippedItems(
+      chosen.map((item, idx) => buildEquippedItem(item, viewMode, idx + 1))
+    );
+    haptics.triggerEquip();
+    soundEngine.playShuffle();
+  };
+
+  const handleOpenPresent = () => {
+    setIsPresentOpen(true);
+    haptics.triggerBuy();
+    soundEngine.playPresentFanfare();
+  };
+
+  const handleLoadOrderToDressUp = useCallback(
+    (order: RackOrderCard) => {
+      pushHistory();
+      setColorwayId(order.colorwayId);
+      setBackdropId(order.backdropId);
+      const built = order.itemIds
+        .map((id, idx) => {
+          const meta = getItemById(id);
+          return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+        })
+        .filter((x): x is EquippedItem => x !== null);
+      setEquippedItems(built);
+      setStudioMode('queue');
+      setIsWardrobeOpen(true);
+      soundEngine.playShuffle();
+    },
+    [pushHistory, viewMode]
+  );
+
+  /**
+   * Automatically posts any purchased site order (single piece or paired outfit)
+   * onto the 3D Order Rack at the initial Order Placed logistics stage.
+   */
+  const handleOrderPlaced = useCallback(
+    (payload: CompletedReceiptPayload): string => {
+      const nextTicketNum = payload.receiptNo.slice(-4);
+      const newOrderId = `ord-site-${Date.now().toString(36)}`;
+      const isSinglePiece = payload.purchasedItemNames.length === 1;
+
+      const newCard: RackOrderCard = {
+        id: newOrderId,
+        ticketNo: nextTicketNum,
+        receiptNo: payload.receiptNo,
+        title: isSinglePiece
+          ? payload.purchasedItemNames[0]
+          : `${colorway.name} Outfit`,
+        subtitle:
+          payload.purchasedItemNames.slice(0, 2).join(' + ') ||
+          `${colorway.name} Site Order`,
+        lotCode: 'STAGE 01',
+        price: payload.totalAmount,
+        logisticsStage: 'placed_processed',
+        customerName: payload.customerName,
+        orderDate: payload.orderDate,
+        sizeSpec: isSinglePiece
+          ? '1 Piece · Site Order'
+          : `${payload.purchasedItemNames.length} Pcs · Outfit Order`,
+        shippingDestination: payload.shippingDestination,
+        shippingCarrier: payload.shippingCarrier,
+        trackingCode: payload.trackingCode,
+        shippingStatus: 'Placed & processing',
+        eta: 'Est. 2–3 Days',
+        stampTilt: rackOrders.length % 2 === 0 ? -0.07 : 0.06,
+        itemIds: payload.purchasedItemIds,
+        colorwayId,
+        backdropId,
+        careNote: `Receipt #${payload.receiptNo} · Signed`,
+        signatureText: payload.signatureText,
+        signatureDataUrl: payload.signatureDataUrl,
+      };
+
+      setRackOrders((prev) =>
+        sortOrdersByLogisticsStage([newCard, ...prev.slice(0, 15)])
+      );
+      setActiveRackOrderId(newOrderId);
+      setRackFocusTargetId(newOrderId);
+      setRackRoarSignal((n) => n + 1);
+      return newOrderId;
+    },
+    [rackOrders.length, colorway.name, colorwayId, backdropId]
+  );
+
+  const handleViewOrderOnRack = useCallback((orderId: string) => {
+    setActiveRackOrderId(orderId);
+    setRackFocusTargetId(orderId);
+    setRackRoarSignal((n) => n + 1);
+    setIsPresentOpen(false);
+    setStudioMode('rack');
+    soundEngine.playRackRoar();
+  }, []);
+
+  const handleUpdateOrderStage = useCallback(
+    (orderId: string, nextStage: LogisticsStage) => {
+      const stageUpdates: Record<
+        LogisticsStage,
+        { lotCode: string; shippingStatus: string; eta: string }
+      > = {
+        placed_processed: {
+          lotCode: 'STAGE 01',
+          shippingStatus: 'Placed & processing',
+          eta: 'Est. 2–3 Days',
+        },
+        shipped_transit: {
+          lotCode: 'STAGE 02',
+          shippingStatus: 'In air transit',
+          eta: 'Arrives Tomorrow',
+        },
+        delivery_delivered: {
+          lotCode: 'STAGE 03',
+          shippingStatus: 'Delivered & signed',
+          eta: 'Delivered',
+        },
+      };
+
+      const patch = stageUpdates[nextStage];
+      setRackOrders((prev) =>
+        sortOrdersByLogisticsStage(
+          prev.map((o) =>
+            o.id === orderId
+              ? {
+                  ...o,
+                  logisticsStage: nextStage,
+                  lotCode: patch.lotCode,
+                  shippingStatus: patch.shippingStatus,
+                  eta: patch.eta,
+                }
+              : o
+          )
+        )
+      );
+      setActiveRackOrderId(orderId);
+      setRackFocusTargetId(orderId);
+      soundEngine.playEquip();
+    },
+    []
+  );
+
+  const applyLookToStudio = useCallback(
+    (
+      look: {
+        colorwayId: SuitColorwayId;
+        backdropId: BackdropId;
+        itemIds: string[];
+        poseId?: ModelPoseId;
+      },
+      options?: { openPresent?: boolean; openSocial?: boolean }
+    ) => {
+      pushHistory();
+      setColorwayId(look.colorwayId);
+      setBackdropId(look.backdropId);
+      setActivePoseId(look.poseId ?? 'default');
+      const built = look.itemIds
+        .map((id, idx) => {
+          const meta = getItemById(id);
+          return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+        })
+        .filter((x): x is EquippedItem => x !== null);
+      setEquippedItems(built);
+      setResetOutfitSignal((n) => n + 1);
+      setStudioMode('queue');
+      setStageFormation('queue');
+      setIsWardrobeOpen(true);
+      if (options?.openPresent) {
+        setIsPresentOpen(true);
+        soundEngine.playPresentFanfare();
+      } else if (options?.openSocial) {
+        setSocialSharePiece(null);
+        setIsSocialShareOpen(true);
+        soundEngine.playTick();
+      } else {
+        soundEngine.playShuffle();
+      }
+    },
+    [pushHistory, viewMode]
+  );
+
+  const handleSaveCurrentLook = useCallback(
+    (name: string, publishToVoting: boolean) => {
+      const todayLabel = new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+      });
+      const newLook: SavedCustomLook = {
+        id: `look-${Date.now().toString(36)}`,
+        name: name.trim() || `${colorway.name} Custom Fit`,
+        colorwayId,
+        backdropId,
+        itemIds: equippedItems.map((eq) => eq.itemId),
+        createdAt: todayLabel,
+        publishedToVoting: publishToVoting,
+      };
+      setSavedLooks((prev) => [newLook, ...prev.slice(0, 23)]);
+      soundEngine.playBling();
+    },
+    [colorway.name, colorwayId, backdropId, equippedItems]
+  );
+
+  const handleDeleteSavedLook = useCallback((lookId: string) => {
+    setSavedLooks((prev) => prev.filter((l) => l.id !== lookId));
+    soundEngine.playRemove();
+  }, []);
+
+  const handleTogglePublishLook = useCallback((lookId: string) => {
+    setSavedLooks((prev) =>
+      prev.map((l) =>
+        l.id === lookId ? { ...l, publishedToVoting: !l.publishedToVoting } : l
+      )
+    );
+    soundEngine.playTick();
+  }, []);
+
+  const handleToggleVote = useCallback((entryId: string) => {
+    setVotedLookIds((prev) =>
+      prev.includes(entryId)
+        ? prev.filter((id) => id !== entryId)
+        : [...prev, entryId]
+    );
+    soundEngine.playBling();
+  }, []);
+
+  const editionTitle =
+    equippedItems.length === 0
+      ? 'The Signature TheWclubbiggs'
+      : totalPrice >= 25000
+      ? 'The Platinum Edition Mrbiggs717o'
+      : 'The all new TheWclubbiggs';
+
+  const currentFitShareUrl = useMemo(
+    () =>
+      encodeFitToUrl({
+        colorwayId,
+        backdropId,
+        itemIds: equippedItems.map((i) => i.itemId),
+        name: editionTitle,
+      }),
+    [colorwayId, backdropId, equippedItems, editionTitle]
+  );
+
+  const handleOpenSocialShare = useCallback((piece?: WardrobeItem | null) => {
+    soundEngine.playTick();
+    setSocialSharePiece(piece ?? null);
+    setIsSocialShareOpen(true);
+  }, []);
+
+  const hasAnySubModalOpen =
+    isPresentOpen ||
+    isSaveLookOpen ||
+    isSocialShareOpen ||
+    isDigitalTwinOpen ||
+    isNavTipsOpen;
+
+  const subModals = hasAnySubModalOpen ? (
+    <div
+      data-dressup-submodal="true"
+      className="dressup-studio-root relative z-[90] text-[#1B1815]"
+    >
+      <Suspense fallback={null}>
+        {isPresentOpen && (
+          <PresentModal
+            isOpen={isPresentOpen}
+            onClose={() => setIsPresentOpen(false)}
+            viewMode={viewMode}
+            colorway={colorway}
+            backdrop={backdrop}
+            equippedItems={equippedItems}
+            totalPrice={totalPrice}
+            dripStats={dripStats}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onOpenSocialShare={() => handleOpenSocialShare(null)}
+            onOrderPlaced={handleOrderPlaced}
+            onViewOnRack={handleViewOrderOnRack}
+            digitalTwin={digitalTwin}
+            initialAngle={
+              MODEL_TURNTABLE_ANGLES[
+                turntableStep % MODEL_TURNTABLE_ANGLES.length
+              ]
+            }
+            activePoseId={activePoseId}
+            onSelectPose={handleSelectPose}
+          />
+        )}
+
+        {isSaveLookOpen && (
+          <SaveLookModal
+            isOpen={isSaveLookOpen}
+            onClose={() => setIsSaveLookOpen(false)}
+            colorway={colorway}
+            equippedItems={equippedItems}
+            totalPrice={totalPrice}
+            fitShareUrl={currentFitShareUrl}
+            onSaveLook={handleSaveCurrentLook}
+            onOpenLookbook={() => setStudioMode('lookbook')}
+          />
+        )}
+
+        {isSocialShareOpen && (
+          <SocialShareModal
+            isOpen={isSocialShareOpen}
+            onClose={() => setIsSocialShareOpen(false)}
+            initialPiece={socialSharePiece}
+            characterMedia={mediaRef.current}
+            colorway={colorway}
+            backdrop={backdrop}
+            equippedItems={equippedItems}
+            totalPrice={totalPrice}
+            editionTitle={editionTitle}
+            dripScore={dripStats.score}
+            dripTier={dripStats.tierLabel}
+            fitShareUrl={currentFitShareUrl}
+            digitalTwin={digitalTwin}
+            angle={
+              MODEL_TURNTABLE_ANGLES[
+                turntableStep % MODEL_TURNTABLE_ANGLES.length
+              ]
+            }
+            poseId={activePoseId}
+          />
+        )}
+
+        {isDigitalTwinOpen && (
+          <DigitalTwinModal
+            isOpen={isDigitalTwinOpen}
+            onClose={() => setIsDigitalTwinOpen(false)}
+            activeTwin={digitalTwin}
+            onApplyTwin={(twin) => {
+              setDigitalTwin(twin);
+              setStudioMode('queue');
+            }}
+            equippedItems={equippedItems}
+            colorwayId={colorwayId}
+          />
+        )}
+
+        {isNavTipsOpen && (
+          <SiteNavTipsModal
+            isOpen={isNavTipsOpen}
+            onClose={() => setIsNavTipsOpen(false)}
+            currentMode={studioMode}
+            onNavigateMode={setStudioMode}
+            showTipBar={showNavTipBar}
+            onToggleTipBar={() => setShowNavTipBar((prev) => !prev)}
+          />
+        )}
+      </Suspense>
+    </div>
+  ) : null;
+
+  return (
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
+    >
+      <div
+        className={`dressup-studio-root ${
+          isFullscreen
+            ? 'w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb'
+            : 'relative w-full h-[calc(100dvh-116px)] sm:h-[78dvh] min-h-[460px] sm:min-h-[560px] max-h-[840px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)]'
+        } ${
+          studioMode === 'queue'
+            ? 'overflow-hidden'
+            : 'overflow-x-hidden overflow-y-auto lg:overflow-hidden'
+        } flex flex-col transition-colors duration-500 topographic-paper-bg text-[#1B1815]`}
+      >
+      {/* Root SVG wax-crayon edge filters + Continuous 3D Orbiting $100 Cash Brick Cursor in Desktop Fullscreen */}
+      <CrayonSvgDefs />
+      {isFullscreen && !isMobileOrLowMemDevice() && (
+        <Suspense fallback={null}>
+          <CashBrickCursor3D enabled={isFullscreen} />
+        </Suspense>
+      )}
+
+      {/* Main Studio Canvas */}
+      <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-2 sm:px-5 lg:px-6 pt-2 pb-2 sm:pt-4 sm:pb-4 flex flex-col justify-between gap-1.5 sm:gap-2 lg:gap-3">
+        {/* Top Bar: Brand Mascot Logo + Wordmark | Unified Landing Page Crayon Mode Switcher | Tips + Audio */}
+        <header className="flex items-center justify-between gap-1.5 sm:gap-4 shrink-0 z-30 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
+            <img
+              src="/assets/aistudio/thewclubbiggs_logo.png"
+              alt="TheWclubbiggs mascot logo"
+              draggable={false}
+              className="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 select-none drop-shadow-[0_1px_1px_rgba(27,24,21,0.18)]"
+            />
+            <h1 className="font-display font-extrabold text-base sm:text-2xl tracking-tight whitespace-nowrap truncate hidden sm:block text-[#1B1815]">
+              TheWclubbiggs
+            </h1>
+          </div>
+
+          {/* Center Studio Mode Switcher (Unified Landing Page Crayon Tiles across all modes) */}
+          <nav
+            aria-label="Studio mode"
+            className="flex-1 min-w-0 flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar touch-pan-x py-1 px-0.5"
+          >
+            <StudioTooltip
+              label="3D Order Rack"
+              hint="Inspect garment sleeves, hang-tags & live shipping"
+              shortcut="1"
+              placement="bottom"
+            >
+              <CrayonTileButton
+                tileColor="yellow"
+                wobbleIndex={0}
+                compact
+                active={studioMode === 'rack'}
+                onClick={() => {
+                  soundEngine.playTick();
+                  haptics.triggerTap();
+                  setStudioMode('rack');
+                }}
+              >
+                <Tag className="w-3.5 h-3.5" />
+                <span className="sm:hidden">Rack</span>
+                <span className="hidden sm:inline">Order Rack</span>
+              </CrayonTileButton>
+            </StudioTooltip>
+            <StudioTooltip
+              label="Dress Up Fit Check"
+              hint="Style your digital twin & preview 360° fits"
+              shortcut="2"
+              placement="bottom"
+            >
+              <CrayonTileButton
+                tileColor="mint"
+                wobbleIndex={1}
+                compact
+                active={studioMode === 'queue'}
+                onClick={() => {
+                  soundEngine.playTick();
+                  haptics.triggerTap();
+                  setStudioMode('queue');
+                  setStageFormation('queue');
+                  setIsWardrobeOpen(true);
+                }}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="sm:hidden">Fit Check</span>
+                <span className="hidden sm:inline">Dress Up Fit Check</span>
+              </CrayonTileButton>
+            </StudioTooltip>
+            <StudioTooltip
+              label="Editorial Lookbook"
+              hint="Browse AW26 spreads & your saved closet"
+              shortcut="3"
+              placement="bottom"
+            >
+              <CrayonTileButton
+                tileColor="cobalt"
+                wobbleIndex={2}
+                compact
+                active={studioMode === 'lookbook'}
+                onClick={() => {
+                  soundEngine.playTick();
+                  haptics.triggerTap();
+                  setStudioMode('lookbook');
+                }}
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                <span>Lookbook</span>
+              </CrayonTileButton>
+            </StudioTooltip>
+          </nav>
+
+          {/* Site Nav Tips + Audio Toggle (Unified Landing Page Cream Tiles) */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 py-1">
+            <StudioTooltip
+              label="Site Navigation & Tips"
+              hint="Gestures, shortcuts & mode walkthrough"
+              shortcut="?"
+              placement="bottom"
+            >
+              <CrayonTileButton
+                tileColor="cream"
+                wobbleIndex={2}
+                compact
+                active={isNavTipsOpen}
+                onClick={() => {
+                  soundEngine.playTick();
+                  haptics.triggerTap();
+                  setIsNavTipsOpen(true);
+                }}
+                aria-label="Open site navigation and tips guide"
+              >
+                <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </CrayonTileButton>
+            </StudioTooltip>
+            <StudioTooltip
+              label={muted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
+              placement="bottom"
+            >
+              <CrayonTileButton
+                tileColor="cream"
+                wobbleIndex={3}
+                compact
+                onClick={handleToggleMute}
+                aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+              >
+                {muted ? (
+                  <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                )}
+              </CrayonTileButton>
+            </StudioTooltip>
+            <StudioTooltip
+              label={isFullscreen ? 'Exit Fullscreen Studio' : 'Expand Fullscreen Studio'}
+              hint={isFullscreen ? 'Return to Merch modal' : 'Full-bleed 3D studio & Cash Brick cursor'}
+              placement="bottom"
+            >
+              <CrayonTileButton
+                tileColor="cream"
+                wobbleIndex={0}
+                compact
+                active={isFullscreen}
+                onClick={() => {
+                  soundEngine.playTick();
+                  haptics.triggerTap();
+                  setIsFullscreen((prev) => !prev);
+                }}
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Expand fullscreen'}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                )}
+              </CrayonTileButton>
+            </StudioTooltip>
+          </div>
+        </header>
+
+        {/* Whisper-Quiet Dismissible Contextual Navigation Tip Bar (Hidden on compact mobile so stage+wardrobe fill the screen) */}
+        {showNavTipBar && (
+          <div className="hidden sm:block shrink-0">
+            <ContextNavTip
+              studioMode={studioMode}
+              stageFormation={stageFormation}
+              isWardrobeOpen={isWardrobeOpen}
+              onOpenGuide={() => {
+                soundEngine.playTick();
+                haptics.triggerTap();
+                setIsNavTipsOpen(true);
+              }}
+              onDismiss={() => {
+                soundEngine.playTick();
+                haptics.triggerTap();
+                setShowNavTipBar(false);
+              }}
+            />
+          </div>
+        )}
+
+        {/* Quiet Dismissible Banner when Arriving from a Direct Shareable Fit Link */}
+        {sharedFitBanner && studioMode === 'queue' && (
+          <div className="shrink-0 mx-auto inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#E6FFF1] border border-[#07226B]/35 text-xs font-bold text-[#051A52]">
+            <span>Loaded shared fit: {sharedFitBanner} — remix or buy!</span>
+            <button
+              type="button"
+              onClick={() => setSharedFitBanner(null)}
+              aria-label="Dismiss shared fit notice"
+              className="w-5 h-5 rounded-full bg-white/80 hover:bg-white text-[#07226B] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
+        {/* Main Interactive Workspace: 3D Order Rack | Dress Up Fit Check | Lookbook & Saved Closet */}
+        <AnimatePresence mode="wait" initial={false}>
+          {studioMode === 'rack' ? (
+            <motion.main
+              key="workspace-rack"
+              initial={{ opacity: 0, y: 8, scale: 0.992 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.992 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="flex-1 min-h-0 flex flex-col"
+            >
+              <DryCleaningRackStudio
+                orders={rackOrders}
+                activeOrderId={activeRackOrderId}
+                onSelectOrder={setActiveRackOrderId}
+                onUpdateOrderStage={handleUpdateOrderStage}
+                onLoadOrderToDressUp={handleLoadOrderToDressUp}
+                roarSignal={rackRoarSignal}
+                focusTargetId={rackFocusTargetId}
+                onFocusSettled={() => setRackFocusTargetId(null)}
+                onTickSound={() => soundEngine.playTick()}
+              />
+            </motion.main>
+          ) : studioMode === 'lookbook' ? (
+            <motion.main
+              key="workspace-lookbook"
+              initial={{ opacity: 0, y: 10, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.992 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="flex-1 min-h-0 flex flex-col"
+            >
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
+                    Loading Lookbook…
+                  </div>
+                }
+              >
+                <LookbookStudio
+                  savedLooks={savedLooks}
+                  votedIds={votedLookIds}
+                  currentColorwayId={colorwayId}
+                  currentBackdropId={backdropId}
+                  currentEquippedItems={equippedItems}
+                  onSaveCurrentLook={handleSaveCurrentLook}
+                  onDeleteSavedLook={handleDeleteSavedLook}
+                  onTogglePublishLook={handleTogglePublishLook}
+                  onToggleVote={handleToggleVote}
+                  onLoadLookToDressUp={(look) => applyLookToStudio(look)}
+                  onBuyLook={(look) =>
+                    applyLookToStudio(look, { openPresent: true })
+                  }
+                  onShareLookToSocial={(look) =>
+                    applyLookToStudio(look, { openSocial: true })
+                  }
+                  onTickSound={() => soundEngine.playTick()}
+                />
+              </Suspense>
+            </motion.main>
+          ) : (
+            <motion.main
+              key="workspace-queue"
+              initial={{ opacity: 0, y: 8, scale: 0.992 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.992 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="flex-1 min-h-0 flex flex-col"
+            >
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
+                    Loading Fit Check Stage…
+                  </div>
+                }
+              >
+                <FitQueueStage
+                  stageRef={stageRef}
+                  mediaRef={mediaRef}
+                  formation={stageFormation}
+                  onFormationChange={setStageFormation}
+                  turntableStep={turntableStep}
+                  onChangeTurntableStep={setTurntableStep}
+                  activePoseId={activePoseId}
+                  onSelectPose={handleSelectPose}
+                  liveEquippedItems={equippedItems}
+                  liveColorwayId={colorwayId}
+                  liveBackdropId={backdropId}
+                  activeCategory={activeCategory}
+                  onSelectCategory={setActiveCategory}
+                  onSelectColorway={(id) => {
+                    pushHistory();
+                    setColorwayId(id);
+                    haptics.triggerEquip();
+                    soundEngine.playTick();
+                  }}
+                  onSelectBackdrop={(id) => {
+                    pushHistory();
+                    setBackdropId(id);
+                    haptics.triggerTap();
+                    soundEngine.playTick();
+                  }}
+                  favoriteIds={favoriteIds}
+                  onToggleFavorite={handleToggleFavorite}
+                  onEquipItemOnLive={(item, overridePos, basePreset) =>
+                    handleEquipItem(item, overridePos, basePreset)
+                  }
+                  onLoadPresetToStudio={(preset, openDressUp) => {
+                    handleApplyPreset(preset);
+                    if (openDressUp) setIsWardrobeOpen(true);
+                  }}
+                  onTickSound={() => soundEngine.playTick()}
+                  isWardrobeOpen={isWardrobeOpen}
+                  resetSignal={resetOutfitSignal}
+                  onSharePiece={(item) => handleOpenSocialShare(item)}
+                  digitalTwin={digitalTwin}
+                  dripStats={dripStats}
+                  totalPrice={totalPrice}
+                  onAdvertiseBrand={onAdvertiseBrand}
+                />
+              </Suspense>
+            </motion.main>
+          )}
+        </AnimatePresence>
+
+        {/* Minimal Icon-First Bottom Bar (Single-Row Thumb-Friendly on Mobile + Desktop) */}
+        {studioMode === 'queue' && (
+          <footer className="flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0 min-w-0">
+            {/* Bottom-Left: Scrollable Icon Controls (Lineup Mode, Rotate Model Base, Wardrobe, Digital Twin, Undo, Reset, Shuffle) */}
+            <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x py-0.5">
+              <div className="sims4-panel rounded-full p-0.5 inline-flex items-center gap-0.5 shrink-0">
+                <StudioTooltip
+                  label="Runway Focus"
+                  hint="Center 360° turntable view"
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTick();
+                      haptics.triggerTap();
+                      setStageFormation('queue');
+                    }}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                      stageFormation === 'queue'
+                        ? 'bg-[#0D2F8A] text-[#8CF7BE]'
+                        : 'text-[#1B1815]/70 hover:text-[#1B1815]'
+                    }`}
+                    aria-label="Runway focus view"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </StudioTooltip>
+                <StudioTooltip
+                  label="Roll Call Lineup"
+                  hint="Editorial multi-look comparison"
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTick();
+                      haptics.triggerTap();
+                      setIsWardrobeOpen(false);
+                      setStageFormation('rollcall');
+                    }}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                      stageFormation === 'rollcall'
+                        ? 'bg-[#0D2F8A] text-[#8CF7BE]'
+                        : 'text-[#1B1815]/70 hover:text-[#1B1815]'
+                    }`}
+                    aria-label="Roll call lineup view"
+                  >
+                    <Users className="w-4 h-4" />
+                  </button>
+                </StudioTooltip>
+              </div>
+
+              {!digitalTwin && (
+                <StudioTooltip
+                  label="Rotate 360°"
+                  hint="Step through 6 turnaround angles"
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTick();
+                      haptics.triggerTap();
+                      if (activePoseId !== 'default') {
+                        setActivePoseId('default');
+                      }
+                      setTurntableStep(
+                        (s) => (s + 1) % MODEL_TURNTABLE_ANGLES.length
+                      );
+                    }}
+                    className={`sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                      turntableStep !== 0 && activePoseId === 'default'
+                        ? 'sims4-active-cyan text-[#0D2F8A]'
+                        : 'text-[#1B1815]'
+                    }`}
+                    aria-label="Rotate model base angle"
+                  >
+                    <RotateCw className="w-4 h-4" />
+                  </button>
+                </StudioTooltip>
+              )}
+
+              <StudioTooltip
+                label={isWardrobeOpen ? 'Hide Wardrobe' : 'Open Wardrobe & Poses'}
+                hint="Filter brands, Drip, Aura & Y2K poses"
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTick();
+                    haptics.triggerTap();
+                    setIsWardrobeOpen((prev) => {
+                      const next = !prev;
+                      if (next) setStageFormation('queue');
+                      return next;
+                    });
+                  }}
+                  className={`sims4-btn h-10 px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-bold shrink-0 transition-all cursor-pointer ${
+                    isWardrobeOpen
+                      ? 'sims4-active-cyan text-[#0D2F8A]'
+                      : 'text-[#1B1815]'
+                  }`}
+                  aria-label={isWardrobeOpen ? 'Hide wardrobe' : 'Open wardrobe'}
+                  aria-pressed={isWardrobeOpen}
+                >
+                  {isWardrobeOpen ? (
+                    <X className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>Wardrobe</span>
+                </button>
+              </StudioTooltip>
+
+              <StudioTooltip
+                label={
+                  digitalTwin
+                    ? `Digital Twin: ${digitalTwin.name}`
+                    : 'Digital Twin Try-On'
+                }
+                hint="Upload your own photo to model fits"
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTick();
+                    haptics.triggerTap();
+                    setIsDigitalTwinOpen(true);
+                  }}
+                  className={`sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                    digitalTwin
+                      ? 'sims4-active-cyan text-[#0D2F8A]'
+                      : 'text-[#1B1815]'
+                  }`}
+                  aria-label="Open Digital Twin Try-On"
+                >
+                  <UserCheck className="w-4 h-4 text-[#0D2F8A]" />
+                </button>
+              </StudioTooltip>
+
+              <StudioTooltip
+                label="Undo Last Change"
+                disabled={history.length === 0}
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={history.length === 0}
+                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                  aria-label="Undo"
+                >
+                  <Undo2 className="w-4 h-4" />
+                </button>
+              </StudioTooltip>
+
+              <StudioTooltip
+                label="Reset Outfit"
+                hint="Clear pieces back to base model"
+                disabled={!canResetOutfit}
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={handleResetOutfit}
+                  disabled={!canResetOutfit}
+                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                  aria-label="Reset outfit"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </StudioTooltip>
+
+              <StudioTooltip
+                label="Shuffle Random Fit"
+                hint="Auto-style a full Y2K look"
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={handleShuffleFit}
+                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Randomize outfit"
+                >
+                  <Dices className="w-4 h-4 text-[#1B1815]" />
+                </button>
+              </StudioTooltip>
+            </div>
+
+            {/* Bottom-Right: Save Icon + Share Icon + Clear Shop/Buy CTA */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <StudioTooltip
+                label="Save to Closet"
+                hint="Archive outfit or publish to Lookbook"
+                placement="top"
+                className="hidden sm:inline-flex"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTick();
+                    haptics.triggerTap();
+                    setIsSaveLookOpen(true);
+                  }}
+                  className="sims4-btn flex w-10 h-10 rounded-xl items-center justify-center text-[#1B1815] cursor-pointer"
+                  aria-label="Save fit to closet"
+                >
+                  <BookmarkPlus className="w-4 h-4" />
+                </button>
+              </StudioTooltip>
+
+              <StudioTooltip
+                label="Export to Social"
+                hint="Download 9:16, 4:5, or 1:1 cards & remix link"
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.triggerTap();
+                    handleOpenSocialShare(null);
+                  }}
+                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#0D2F8A] cursor-pointer"
+                  aria-label="Export to social"
+                >
+                  <Share2 className="w-4 h-4" />
+                </button>
+              </StudioTooltip>
+
+              <StudioTooltip
+                label="Shop This Fit IRL"
+                hint="Partner brand links or signed thermal receipt"
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={handleOpenPresent}
+                  className="sims4-btn-confirm h-10 px-3.5 sm:px-5 rounded-full inline-flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap"
+                >
+                  <ShoppingBag className="w-4 h-4 shrink-0 stroke-[2.5]" />
+                  <span className="sm:hidden">Shop Fit</span>
+                  <span className="hidden sm:inline">
+                    {equippedItems.length <= 1
+                      ? 'Shop This Piece'
+                      : 'Shop This Outfit'}
+                  </span>
+                </button>
+              </StudioTooltip>
+            </div>
+          </footer>
+        )}
+      </div>
+
+      {typeof document !== 'undefined'
+        ? createPortal(subModals, document.body)
+        : subModals}
+      </div>
+    </MotionConfig>
+  );
+}
+
+export default DressUpStudio;

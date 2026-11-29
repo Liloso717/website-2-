@@ -1,0 +1,84 @@
+import { BackdropId, SuitColorwayId } from '../types/wardrobe';
+import { BACKDROPS, SUIT_COLORWAYS, WARDROBE_ITEMS } from '../data/wardrobe';
+
+export interface ShareableFitData {
+  colorwayId: SuitColorwayId;
+  backdropId: BackdropId;
+  itemIds: string[];
+  name?: string;
+}
+
+const VALID_COLORWAYS = new Set<string>(SUIT_COLORWAYS.map((c) => c.id));
+const VALID_BACKDROPS = new Set<string>(BACKDROPS.map((b) => b.id));
+const VALID_ITEMS = new Set<string>(WARDROBE_ITEMS.map((i) => i.id));
+
+/**
+ * Encodes an exact styled outfit (suit colorway, studio backdrop, equipped pieces,
+ * and optional look name) into a clean shareable URL query parameter (?fit=...).
+ */
+export function encodeFitToUrl(data: ShareableFitData): string {
+  const payload: Record<string, string> = {
+    c: data.colorwayId,
+    b: data.backdropId,
+  };
+  if (data.itemIds.length > 0) {
+    payload.i = data.itemIds.slice(0, 12).join('.');
+  }
+  if (data.name && data.name.trim()) {
+    payload.n = data.name.trim().slice(0, 32);
+  }
+
+  const encoded = Object.entries(payload)
+    .map(([k, v]) => `${k}:${encodeURIComponent(v)}`)
+    .join(',');
+
+  if (typeof window === 'undefined') {
+    return `?view=shop&fit=${encoded}`;
+  }
+
+  const url = new URL(window.location.href);
+  url.searchParams.set('view', 'shop');
+  url.searchParams.set('fit', encoded);
+  return url.toString();
+}
+
+/**
+ * Safely parses a ?fit=... query string into validated wardrobe state.
+ * Returns null if no fit parameter exists or if payload is malformed.
+ */
+export function decodeFitFromSearch(search: string): ShareableFitData | null {
+  try {
+    const params = new URLSearchParams(search);
+    const raw = params.get('fit');
+    if (!raw) return null;
+
+    let colorwayId: SuitColorwayId = 'chocolate';
+    let backdropId: BackdropId = 'studio';
+    let itemIds: string[] = [];
+    let name: string | undefined;
+
+    for (const part of raw.split(',')) {
+      const sepIdx = part.indexOf(':');
+      if (sepIdx <= 0) continue;
+      const key = part.slice(0, sepIdx);
+      const val = decodeURIComponent(part.slice(sepIdx + 1));
+
+      if (key === 'c' && VALID_COLORWAYS.has(val)) {
+        colorwayId = val as SuitColorwayId;
+      } else if (key === 'b' && VALID_BACKDROPS.has(val)) {
+        backdropId = val as BackdropId;
+      } else if (key === 'i' && val) {
+        itemIds = val
+          .split('.')
+          .filter((id) => VALID_ITEMS.has(id))
+          .slice(0, 12);
+      } else if (key === 'n' && val.trim()) {
+        name = val.trim().slice(0, 32);
+      }
+    }
+
+    return { colorwayId, backdropId, itemIds, name };
+  } catch {
+    return null;
+  }
+}
