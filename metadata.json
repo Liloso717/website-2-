@@ -1,0 +1,6 @@
+{
+  "name": "Thewclubbiggs",
+  "description": "mrbiggs717o (Thewclubbiggs®) — Rap & Pop artist from Nashville. Stream the catalog, shop the lookbook, book a show.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

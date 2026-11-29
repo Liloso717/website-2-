@@ -1,0 +1,2146 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import 'dotenv/config';
+import express from 'express';
+import http from 'http';
+import path from 'path';
+import zlib from 'zlib';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI, Type } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const REFRESH_COOLDOWN_MS = 15 * 1000;
+
+export interface YouTubeChannelStats {
+  ok: boolean;
+  handle: string;
+  channelName: string;
+  url: string;
+  subscribers: string | null;
+  videos: string | null;
+  views: string | null;
+  joined: string | null;
+}
+
+export interface TwitchLiveStream {
+  id: string;
+  title: string;
+  createdAt: string;
+  viewersCount: number;
+  game: string | null;
+  url: string;
+}
+
+export interface TwitchRecentStream {
+  id: string;
+  title: string;
+  url: string;
+  createdAt: string;
+  lengthSeconds: number;
+  viewCount: number;
+  game: string | null;
+}
+
+export interface TwitchChannelStats {
+  ok: boolean;
+  handle: string;
+  url: string;
+  followers: string | null;
+  isLive: boolean;
+  uptime: string | null;
+  game: string | null;
+  viewers: string | null;
+  liveStream: TwitchLiveStream | null;
+  recentStreams: TwitchRecentStream[];
+}
+
+export interface TikTokChannelStats {
+  ok: boolean;
+  liveStatsAvailable: boolean;
+  handle: string;
+  url: string;
+  embedUrl: string;
+  followers: string | null;
+  following: string | null;
+  likes: string | null;
+  videos: string | null;
+}
+
+export interface InstagramChannelStats {
+  ok: boolean;
+  liveStatsAvailable: boolean;
+  handle: string;
+  url: string;
+  embedUrl: string;
+  followers: string | null;
+  following: string | null;
+  posts: string | null;
+}
+
+export interface TwitterChannelStats {
+  ok: boolean;
+  liveStatsAvailable: boolean;
+  handle: string;
+  name?: string | null;
+  url: string;
+  followers: string | null;
+  following: string | null;
+  posts: string | null;
+  likes?: string | null;
+}
+
+export interface SocialStatsPayload {
+  fetchedAt: string;
+  cached: boolean;
+  youtube: YouTubeChannelStats;
+  twitch: TwitchChannelStats;
+  instagram: InstagramChannelStats;
+  twitter: TwitterChannelStats;
+  tiktok: TikTokChannelStats;
+}
+
+export interface YouTubeVideoItem {
+  id: string;
+  title: string;
+  url: string;
+  embedUrl: string;
+  thumbnail: string;
+  publishedAt: string;
+  publishedLabel?: string;
+  views: number | null;
+  isShort: boolean;
+  sourceTab?: 'rss' | 'videos' | 'shorts';
+  description: string;
+}
+
+export interface InstagramPhotoItem {
+  id: string;
+  shortcode: string;
+  caption: string;
+  imageUrl: string;
+  permalink: string;
+  timestamp: string;
+  likes: number | null;
+  comments: number | null;
+}
+
+export interface MediaFeedPayload {
+  fetchedAt: string;
+  cached: boolean;
+  youtube: {
+    ok: boolean;
+    handle: string;
+    channelId: string;
+    channelUrl: string;
+    videos: YouTubeVideoItem[];
+  };
+  instagram: {
+    ok: boolean;
+    handle: string;
+    profileUrl: string;
+    embedUrl: string;
+    source: 'graph_api' | 'public_api' | 'embed';
+    photos: InstagramPhotoItem[];
+  };
+}
+
+export interface TweetFeedItem {
+  id: string;
+  author: string;
+  handle: string;
+  text: string;
+  createdAt: string;
+  url: string;
+  likes: string;
+  replies: string;
+  reposts: string;
+  mediaUrl?: string;
+  avatarUrl?: string;
+}
+
+export interface TwitterFeedPayload {
+  fetchedAt: string;
+  cached: boolean;
+  live: boolean;
+  chronological: boolean;
+  startDate: string;
+  requiresApiToken?: boolean;
+  handle: string;
+  profileUrl: string;
+  tweets: TweetFeedItem[];
+}
+
+let cachedPayload: SocialStatsPayload | null = null;
+let cachedAtMs = 0;
+let socialStatsInFlight: Promise<SocialStatsPayload> | null = null;
+let cachedMediaFeed: MediaFeedPayload | null = null;
+let cachedMediaFeedAtMs = 0;
+let mediaFeedInFlight: Promise<MediaFeedPayload> | null = null;
+let cachedTwitterFeed: TwitterFeedPayload | null = null;
+let cachedTwitterFeedAtMs = 0;
+let twitterFeedInFlight: Promise<TwitterFeedPayload> | null = null;
+let resolvedYouTubeChannelId = 'UCXZiK_pvp47d0wWDnv2uWCA';
+
+function formatCompactCount(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2).replace(/\.00$/, '')}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(2).replace(/\.00$/, '')}K`;
+  return value.toLocaleString('en-US');
+}
+
+function formatUptimeFromIso(iso: string): string | null {
+  const startMs = Date.parse(iso);
+  if (!Number.isFinite(startMs)) return null;
+  const elapsedMinutes = Math.max(1, Math.floor((Date.now() - startMs) / 60_000));
+  const hours = Math.floor(elapsedMinutes / 60);
+  const minutes = elapsedMinutes % 60;
+  if (hours > 0 && minutes > 0) return `${hours}h ${minutes}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${minutes}m`;
+}
+
+async function fetchTextWithTimeout(url: string, headers: Record<string, string> = {}, timeoutMs = 7000): Promise<string> {
+  const response = await fetch(url, {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-US,en;q=0.9',
+      ...headers,
+    },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} for ${url}`);
+  }
+  return response.text();
+}
+
+async function fetchYouTubeStats(): Promise<YouTubeChannelStats> {
+  const base: YouTubeChannelStats = {
+    ok: false,
+    handle: '@thewclubbiggs',
+    channelName: 'Mr Biggs717o',
+    url: 'https://www.youtube.com/@thewclubbiggs',
+    subscribers: null,
+    videos: null,
+    views: null,
+    joined: null,
+  };
+
+  try {
+    const html = await fetchTextWithTimeout('https://www.youtube.com/@thewclubbiggs/about', {
+      Cookie: 'CONSENT=YES+cb.20210328-17-p0.en+FX+667',
+    });
+
+    const ogTitleMatch = html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i);
+    const subMatch = html.match(/"subscriberCountText"\s*:\s*"([^"]+)"/);
+    const videoMatch = html.match(/"videoCountText"\s*:\s*"([^"]+)"/);
+    const viewMatch = html.match(/"viewCountText"\s*:\s*"([^"]+)"/);
+    const joinedMatch = html.match(/"joinedDateText"\s*:\s*\{\s*"content"\s*:\s*"([^"]+)"/);
+
+    const subscribers = subMatch?.[1]?.replace(/\s*subscribers?/i, '').trim() || null;
+    const videos = videoMatch?.[1]?.replace(/\s*videos?/i, '').trim() || null;
+    const views = viewMatch?.[1]?.replace(/\s*views?/i, '').trim() || null;
+    const joined = joinedMatch?.[1]?.trim() || null;
+    const channelName = ogTitleMatch?.[1]?.trim() || base.channelName;
+
+    return {
+      ...base,
+      ok: Boolean(subscribers || videos || views),
+      channelName,
+      subscribers,
+      videos,
+      views,
+      joined,
+    };
+  } catch {
+    return base;
+  }
+}
+
+interface TwitchGqlStreamNode {
+  id?: string;
+  title?: string;
+  createdAt?: string;
+  viewersCount?: number;
+  game?: { name?: string | null } | null;
+}
+
+interface TwitchGqlVideoNode {
+  id?: string;
+  title?: string;
+  createdAt?: string;
+  lengthSeconds?: number;
+  viewCount?: number;
+  game?: { name?: string | null } | null;
+}
+
+interface TwitchGqlPayload {
+  data?: {
+    user?: {
+      stream?: TwitchGqlStreamNode | null;
+      videos?: {
+        edges?: Array<{ node?: TwitchGqlVideoNode | null }>;
+      } | null;
+    } | null;
+  };
+}
+
+async function fetchTwitchGql(handle: string): Promise<TwitchGqlPayload | null> {
+  try {
+    const query = `query { user(login: "${handle}") { stream { id title createdAt viewersCount game { name } } videos(first: 20, type: ARCHIVE) { edges { node { id title createdAt lengthSeconds viewCount game { name } } } } } }`;
+    const response = await fetch('https://gql.twitch.tv/gql', {
+      method: 'POST',
+      headers: {
+        'Client-ID': 'kimne78kx3ncx6brgo4mv6wki5h1ko',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ query }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as TwitchGqlPayload;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchTwitchStats(): Promise<TwitchChannelStats> {
+  const handle = 'biggs717o';
+  const channelUrl = `https://www.twitch.tv/${handle}`;
+  const base: TwitchChannelStats = {
+    ok: false,
+    handle,
+    url: channelUrl,
+    followers: null,
+    isLive: false,
+    uptime: null,
+    game: null,
+    viewers: null,
+    liveStream: null,
+    recentStreams: [],
+  };
+
+  try {
+    const fetchDecapi = async (endpoint: string) => {
+      try {
+        return await fetchTextWithTimeout(`https://decapi.me/twitch/${endpoint}/${handle}`, {}, 10000);
+      } catch {
+        return await fetchTextWithTimeout(`https://decapi.me/twitch/${endpoint}/${handle}`, {}, 10000).catch(() => '');
+      }
+    };
+
+    const [gqlData, followRaw, uptimeRaw, gameRaw, viewerRaw] = await Promise.all([
+      fetchTwitchGql(handle),
+      fetchDecapi('followcount'),
+      fetchDecapi('uptime'),
+      fetchDecapi('game'),
+      fetchDecapi('viewercount'),
+    ]);
+
+    const followTrim = followRaw.trim();
+    const followNum = Number(followTrim.replace(/,/g, ''));
+    const followers =
+      Number.isFinite(followNum) && followTrim.length > 0
+        ? followNum.toLocaleString('en-US')
+        : cachedPayload?.twitch.followers ?? null;
+
+    const uptimeTrim = uptimeRaw.trim();
+    const decapiIsLive =
+      Boolean(uptimeTrim) &&
+      !/offline/i.test(uptimeTrim) &&
+      !/error/i.test(uptimeTrim) &&
+      !/not found/i.test(uptimeTrim);
+
+    const gameTrim = gameRaw.trim();
+    const decapiGame =
+      gameTrim && !/error/i.test(gameTrim) && !/not found/i.test(gameTrim)
+        ? gameTrim
+        : cachedPayload?.twitch.game ?? null;
+
+    const viewerTrim = viewerRaw.trim();
+    const viewerNum = Number(viewerTrim.replace(/,/g, ''));
+    const decapiViewers =
+      decapiIsLive && Number.isFinite(viewerNum) && viewerTrim.length > 0
+        ? viewerNum.toLocaleString('en-US')
+        : null;
+
+    const gqlUser = gqlData?.data?.user ?? null;
+    const gqlResolved = Boolean(gqlUser);
+
+    let liveStream: TwitchLiveStream | null = null;
+    let isLive = false;
+    let uptime: string | null = null;
+    let game: string | null = decapiGame;
+    let viewers: string | null = null;
+
+    if (gqlResolved) {
+      if (gqlUser?.stream && gqlUser.stream.id && gqlUser.stream.createdAt) {
+        isLive = true;
+        const viewersCount =
+          typeof gqlUser.stream.viewersCount === 'number' && Number.isFinite(gqlUser.stream.viewersCount)
+            ? gqlUser.stream.viewersCount
+            : 0;
+        const liveGame = gqlUser.stream.game?.name?.trim() || decapiGame || null;
+        liveStream = {
+          id: gqlUser.stream.id,
+          title: gqlUser.stream.title?.trim() || `${handle} Live Stream`,
+          createdAt: gqlUser.stream.createdAt,
+          viewersCount,
+          game: liveGame,
+          url: channelUrl,
+        };
+        game = liveGame;
+        viewers = viewersCount.toLocaleString('en-US');
+        uptime = decapiIsLive ? uptimeTrim : formatUptimeFromIso(gqlUser.stream.createdAt);
+      } else {
+        isLive = false;
+        liveStream = null;
+        uptime = null;
+        viewers = null;
+      }
+    } else if (decapiIsLive) {
+      isLive = true;
+      uptime = uptimeTrim;
+      viewers = decapiViewers;
+      liveStream = {
+        id: `live-${Date.now()}`,
+        title: decapiGame ? `Live Now · ${decapiGame}` : `${handle} Live Stream`,
+        createdAt: new Date().toISOString(),
+        viewersCount: Number.isFinite(viewerNum) ? viewerNum : 0,
+        game: decapiGame,
+        url: channelUrl,
+      };
+    }
+
+    const liveStartMs = liveStream ? Date.parse(liveStream.createdAt) : NaN;
+    let recentStreams: TwitchRecentStream[] = cachedPayload?.twitch.recentStreams ?? [];
+
+    if (gqlResolved && Array.isArray(gqlUser?.videos?.edges)) {
+      recentStreams = gqlUser.videos.edges
+        .map((edge) => edge?.node)
+        .filter((node): node is TwitchGqlVideoNode => Boolean(node?.id && node?.createdAt))
+        .filter((node) => {
+          // Skip the in-progress VOD duplicate of the currently live stream
+          if (Number.isFinite(liveStartMs) && node.createdAt) {
+            const vodStartMs = Date.parse(node.createdAt);
+            if (Number.isFinite(vodStartMs) && Math.abs(vodStartMs - liveStartMs) <= 180_000) {
+              return false;
+            }
+          }
+          return true;
+        })
+        .map((node) => ({
+          id: String(node.id),
+          title: node.title?.trim() || 'Twitch Past Broadcast',
+          url: `https://www.twitch.tv/videos/${node.id}`,
+          createdAt: String(node.createdAt),
+          lengthSeconds:
+            typeof node.lengthSeconds === 'number' && Number.isFinite(node.lengthSeconds)
+              ? Math.max(0, Math.round(node.lengthSeconds))
+              : 0,
+          viewCount:
+            typeof node.viewCount === 'number' && Number.isFinite(node.viewCount)
+              ? Math.max(0, Math.round(node.viewCount))
+              : 0,
+          game: node.game?.name?.trim() || null,
+        }));
+    }
+
+    return {
+      ...base,
+      ok: Boolean(followers || game || isLive || recentStreams.length > 0),
+      followers,
+      isLive,
+      uptime,
+      game,
+      viewers,
+      liveStream,
+      recentStreams,
+    };
+  } catch {
+    return cachedPayload?.twitch ?? base;
+  }
+}
+
+async function fetchTikTokStats(): Promise<TikTokChannelStats> {
+  const base: TikTokChannelStats = {
+    ok: true,
+    liveStatsAvailable: false,
+    handle: '@thewclubbiggs',
+    url: 'https://www.tiktok.com/@thewclubbiggs',
+    embedUrl: 'https://www.tiktok.com/embed/@thewclubbiggs',
+    followers: null,
+    following: null,
+    likes: null,
+    videos: null,
+  };
+
+  try {
+    const html = await fetchTextWithTimeout('https://www.tiktok.com/@thewclubbiggs');
+    const scriptMatch = html.match(
+      /<script\s+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/i
+    );
+    if (!scriptMatch?.[1]) {
+      return base;
+    }
+
+    const parsed = JSON.parse(scriptMatch[1]);
+    const userDetail = parsed?.__DEFAULT_SCOPE__?.['webapp.user-detail'];
+    const stats = userDetail?.userInfo?.stats;
+    if (!stats || typeof stats.followerCount !== 'number') {
+      return base;
+    }
+
+    return {
+      ...base,
+      liveStatsAvailable: true,
+      followers: formatCompactCount(stats.followerCount),
+      following:
+        typeof stats.followingCount === 'number' ? formatCompactCount(stats.followingCount) : null,
+      likes: typeof stats.heartCount === 'number' ? formatCompactCount(stats.heartCount) : null,
+      videos: typeof stats.videoCount === 'number' ? stats.videoCount.toLocaleString('en-US') : null,
+    };
+  } catch {
+    return base;
+  }
+}
+
+async function fetchInstagramStats(): Promise<InstagramChannelStats> {
+  const username = 'biggs717og';
+  const base: InstagramChannelStats = {
+    ok: true,
+    liveStatsAvailable: false,
+    handle: `@${username}`,
+    url: `https://www.instagram.com/${username}/`,
+    embedUrl: `https://www.instagram.com/${username}/embed`,
+    followers: null,
+    following: null,
+    posts: null,
+  };
+
+  // 1. Official Instagram Graph API if token configured
+  const igToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
+  if (igToken) {
+    try {
+      const apiRes = await fetch(
+        `https://graph.instagram.com/me?fields=username,followers_count,follows_count,media_count&access_token=${encodeURIComponent(igToken)}`,
+        { signal: AbortSignal.timeout(6000) }
+      );
+      if (apiRes.ok) {
+        const json = (await apiRes.json()) as {
+          followers_count?: number;
+          follows_count?: number;
+          media_count?: number;
+        };
+        if (typeof json.followers_count === 'number') {
+          return {
+            ...base,
+            liveStatsAvailable: true,
+            followers: formatCompactCount(json.followers_count),
+            following:
+              typeof json.follows_count === 'number' ? formatCompactCount(json.follows_count) : null,
+            posts:
+              typeof json.media_count === 'number'
+                ? json.media_count.toLocaleString('en-US')
+                : null,
+          };
+        }
+      }
+    } catch {
+      // Fall through to public web profile attempt
+    }
+  }
+
+  // 2. Public Instagram web profile API
+  try {
+    const res = await fetch(
+      `https://www.instagram.com/api/v1/users/web_profile_info/?username=${username}`,
+      {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'x-ig-app-id': '936619743392459',
+          Accept: '*/*',
+        },
+        signal: AbortSignal.timeout(5500),
+      }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: {
+          user?: {
+            edge_followed_by?: { count?: number };
+            edge_follow?: { count?: number };
+            edge_owner_to_timeline_media?: { count?: number };
+          };
+        };
+      };
+      const user = json?.data?.user;
+      if (typeof user?.edge_followed_by?.count === 'number') {
+        return {
+          ...base,
+          liveStatsAvailable: true,
+          followers: formatCompactCount(user.edge_followed_by.count),
+          following:
+            typeof user.edge_follow?.count === 'number'
+              ? formatCompactCount(user.edge_follow.count)
+              : null,
+          posts:
+            typeof user.edge_owner_to_timeline_media?.count === 'number'
+              ? user.edge_owner_to_timeline_media.count.toLocaleString('en-US')
+              : null,
+        };
+      }
+    }
+  } catch {
+    // Fall through to public profile HTML meta check
+  }
+
+  // 3. Public Instagram HTML meta description ("X Followers, Y Following, Z Posts")
+  try {
+    const html = await fetchTextWithTimeout(`https://www.instagram.com/${username}/`, {}, 5500);
+    const metaMatch = html.match(
+      /content="([0-9.,KMBkmb]+)\s+Followers,\s+([0-9.,KMBkmb]+)\s+Following,\s+([0-9.,KMBkmb]+)\s+Posts/i
+    );
+    if (metaMatch) {
+      return {
+        ...base,
+        liveStatsAvailable: true,
+        followers: metaMatch[1],
+        following: metaMatch[2],
+        posts: metaMatch[3],
+      };
+    }
+  } catch {
+    // Keep liveStatsAvailable = false
+  }
+
+  return cachedPayload?.instagram ?? base;
+}
+
+async function fetchTwitterStats(): Promise<TwitterChannelStats> {
+  const screenName = 'biggs717o';
+  const base: TwitterChannelStats = {
+    ok: true,
+    liveStatsAvailable: false,
+    handle: `@${screenName}`,
+    name: 'Mrbiggs717o',
+    url: `https://x.com/${screenName}`,
+    followers: null,
+    following: null,
+    posts: null,
+    likes: null,
+  };
+
+  // 1. Live public X profile metadata (followers, following, posts, likes)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fxRes = await fetch(`https://api.fxtwitter.com/${screenName}`, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (fxRes.ok) {
+        const fxJson = (await fxRes.json()) as {
+          user?: {
+            name?: string;
+            followers?: number;
+            following?: number;
+            tweets?: number;
+            likes?: number;
+          };
+        };
+        const user = fxJson?.user;
+        if (user && typeof user.followers === 'number') {
+          return {
+            ...base,
+            liveStatsAvailable: true,
+            name: user.name?.trim() || base.name,
+            followers: formatCompactCount(user.followers),
+            following: typeof user.following === 'number' ? formatCompactCount(user.following) : null,
+            posts: typeof user.tweets === 'number' ? formatCompactCount(user.tweets) : null,
+            likes: typeof user.likes === 'number' ? formatCompactCount(user.likes) : null,
+          };
+        }
+      }
+    } catch {
+      // Retry once, then fall through to syndication endpoint
+    }
+  }
+
+  // 2. Fallback: Twitter syndication followbutton info
+  try {
+    const res = await fetch(
+      `https://cdn.syndication.twimg.com/widgets/followbutton/info.json?screen_names=${screenName}`,
+      {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(5500),
+      }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as Array<{
+        followers_count?: number;
+        formatted_followers_count?: string;
+      }>;
+      const entry = Array.isArray(json) ? json[0] : null;
+      if (entry && typeof entry.followers_count === 'number') {
+        return {
+          ...base,
+          liveStatsAvailable: true,
+          followers: formatCompactCount(entry.followers_count),
+        };
+      }
+    }
+  } catch {
+    // Fall through to cached or base
+  }
+
+  return cachedPayload?.twitter ?? base;
+}
+
+async function fetchLatestTweets(forceRefresh = false): Promise<TwitterFeedPayload> {
+  const screenName = 'biggs717o';
+  const knownUserId = '29606992'; // Verified @biggs717o X account ID
+  const feedStartIso = '2026-11-24T00:00:00Z';
+  const feedStartDate = '2026-11-24';
+  const feedStartMs = Date.parse(feedStartIso);
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    cachedTwitterFeed &&
+    now - cachedTwitterFeedAtMs < CACHE_TTL_MS
+  ) {
+    return { ...cachedTwitterFeed, cached: true };
+  }
+
+  if (twitterFeedInFlight) {
+    return twitterFeedInFlight;
+  }
+
+  twitterFeedInFlight = (async (): Promise<TwitterFeedPayload> => {
+    const rawBearer = (process.env.X_BEARER_TOKEN || '')
+      .replace(/^Bearer\s+/i, '')
+      .trim();
+    const bearerToken =
+      rawBearer && !/^your[_-]/i.test(rawBearer) && !/^<.*>$/.test(rawBearer)
+        ? rawBearer
+        : '';
+    let apiAuthSucceeded = false;
+
+    const fallbackPayload: TwitterFeedPayload = {
+      fetchedAt: new Date().toISOString(),
+      cached: false,
+      live: false,
+      chronological: false,
+      startDate: feedStartDate,
+      requiresApiToken: true,
+      handle: `@${screenName}`,
+      profileUrl: `https://x.com/${screenName}?s=11`,
+      tweets: [],
+    };
+
+    try {
+      // 1. Official X API v2 (true chronological timeline starting 2026-11-24T00:00:00Z)
+      if (bearerToken) {
+        const baseUrl = `https://api.x.com/2/users/${knownUserId}/tweets?exclude=retweets&max_results=20&tweet.fields=created_at,public_metrics,attachments&expansions=attachments.media_keys,author_id&user.fields=name,username,profile_image_url&media.fields=url,preview_image_url`;
+        let tweetsRes = await fetch(
+          `${baseUrl}&start_time=${encodeURIComponent(feedStartIso)}`,
+          {
+            headers: { Authorization: `Bearer ${bearerToken}` },
+            signal: AbortSignal.timeout(7000),
+          }
+        );
+        if (tweetsRes.status === 400) {
+          tweetsRes = await fetch(baseUrl, {
+            headers: { Authorization: `Bearer ${bearerToken}` },
+            signal: AbortSignal.timeout(7000),
+          });
+        }
+        if (tweetsRes.ok) {
+          apiAuthSucceeded = true;
+          const tweetsJson = (await tweetsRes.json()) as {
+            data?: Array<{
+              id: string;
+              text: string;
+              created_at?: string;
+              public_metrics?: {
+                like_count?: number;
+                reply_count?: number;
+                retweet_count?: number;
+              };
+              attachments?: { media_keys?: string[] };
+            }>;
+            includes?: {
+              users?: Array<{
+                id?: string;
+                name?: string;
+                username?: string;
+                profile_image_url?: string;
+              }>;
+              media?: Array<{
+                media_key: string;
+                url?: string;
+                preview_image_url?: string;
+              }>;
+            };
+          };
+          const mediaMap = new Map<string, string>();
+          for (const m of tweetsJson?.includes?.media ?? []) {
+            const img = m.url || m.preview_image_url;
+            if (m.media_key && img && img.startsWith('https://')) {
+              mediaMap.set(m.media_key, img);
+            }
+          }
+          const authorUser = tweetsJson?.includes?.users?.[0];
+          const authorHandle = authorUser?.username || screenName;
+          const authorName = authorUser?.name || 'biggs717o';
+          const rawAvatar = authorUser?.profile_image_url;
+          const avatarUrl =
+            rawAvatar && rawAvatar.startsWith('https://')
+              ? rawAvatar.replace('_normal.', '_bigger.')
+              : undefined;
+
+          const apiTweets = (tweetsJson?.data ?? [])
+            .filter((tw) => {
+              const ts = Date.parse(tw.created_at || '');
+              return Number.isFinite(ts) && ts >= feedStartMs;
+            })
+            .sort(
+              (a, b) =>
+                Date.parse(b.created_at || '') - Date.parse(a.created_at || '')
+            )
+            .slice(0, 12)
+            .map((tw): TweetFeedItem => {
+              const firstKey = tw.attachments?.media_keys?.[0];
+              const mediaUrl = firstKey ? mediaMap.get(firstKey) : undefined;
+              return {
+                id: tw.id,
+                author: authorName,
+                handle: `@${authorHandle}`,
+                text: tw.text.replace(/https:\/\/t\.co\/\S+$/g, '').trim(),
+                createdAt: tw.created_at || new Date().toISOString(),
+                url: `https://x.com/${authorHandle}/status/${tw.id}`,
+                likes: formatCompactCount(Number(tw.public_metrics?.like_count || 0)),
+                replies: formatCompactCount(Number(tw.public_metrics?.reply_count || 0)),
+                reposts: formatCompactCount(Number(tw.public_metrics?.retweet_count || 0)),
+                ...(mediaUrl ? { mediaUrl } : {}),
+                ...(avatarUrl ? { avatarUrl } : {}),
+              };
+            });
+
+          const apiPayload: TwitterFeedPayload = {
+            fetchedAt: new Date().toISOString(),
+            cached: false,
+            live: true,
+            chronological: true,
+            startDate: feedStartDate,
+            requiresApiToken: false,
+            handle: `@${authorHandle}`,
+            profileUrl: `https://x.com/${authorHandle}?s=11`,
+            tweets: apiTweets,
+          };
+          cachedTwitterFeed = apiPayload;
+          cachedTwitterFeedAtMs = Date.now();
+          return apiPayload;
+        }
+      }
+
+      // 2. Public X syndication timeline by numeric user-id (strictly filtered >= 2026-11-24)
+      let html = '';
+      for (const endpoint of [
+        `https://syndication.twitter.com/srv/timeline-profile/user-id/${knownUserId}`,
+        `https://syndication.twitter.com/srv/timeline-profile/screen-name/${screenName}`,
+      ]) {
+        try {
+          const candidate = await fetchTextWithTimeout(
+            endpoint,
+            {
+              Accept: 'text/html,application/xhtml+xml',
+              'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+            },
+            7000
+          );
+          if (candidate.includes('__NEXT_DATA__')) {
+            html = candidate;
+            break;
+          }
+        } catch {
+          // Try next endpoint
+        }
+      }
+
+      const nextDataMatch = html.match(
+        /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/
+      );
+      if (!nextDataMatch?.[1]) {
+        return cachedTwitterFeed ? { ...cachedTwitterFeed, cached: true } : fallbackPayload;
+      }
+
+      const parsed = JSON.parse(nextDataMatch[1]) as {
+        props?: {
+          pageProps?: {
+            timeline?: {
+              entries?: Array<{
+                type?: string;
+                content?: {
+                  tweet?: {
+                    id_str?: string;
+                    full_text?: string;
+                    text?: string;
+                    created_at?: string;
+                    favorite_count?: number;
+                    reply_count?: number;
+                    retweet_count?: number;
+                    retweeted_status?: unknown;
+                    user?: {
+                      name?: string;
+                      screen_name?: string;
+                      profile_image_url_https?: string;
+                    };
+                    entities?: {
+                      media?: Array<{ media_url_https?: string }>;
+                    };
+                    extended_entities?: {
+                      media?: Array<{ media_url_https?: string }>;
+                    };
+                  };
+                };
+              }>;
+            };
+          };
+        };
+      };
+
+      const decodeTweetEntities = (str: string) =>
+        str
+          .replace(/&amp;/g, '&')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&apos;/g, "'");
+
+      const entries = parsed?.props?.pageProps?.timeline?.entries ?? [];
+      const collected: Array<{ item: TweetFeedItem; ts: number }> = [];
+
+      for (const entry of entries) {
+        if (entry?.type !== 'tweet') continue;
+        const tw = entry?.content?.tweet;
+        if (!tw || tw.retweeted_status) continue;
+        const id = tw.id_str?.trim();
+        const createdAt = tw.created_at || '';
+        const ts = Date.parse(createdAt);
+        // Only include posts starting from 11/24/2026 onward
+        if (!Number.isFinite(ts) || ts < feedStartMs) continue;
+
+        const rawText = decodeTweetEntities(
+          (tw.full_text || tw.text || '')
+            .replace(/https:\/\/t\.co\/\S+$/g, '')
+            .trim()
+        );
+        if (!id || !rawText) continue;
+
+        const mediaUrl =
+          tw.extended_entities?.media?.[0]?.media_url_https ||
+          tw.entities?.media?.[0]?.media_url_https;
+
+        const rawAvatar = tw.user?.profile_image_url_https;
+        const avatarUrl =
+          rawAvatar && rawAvatar.startsWith('https://')
+            ? rawAvatar.replace('_normal.', '_bigger.')
+            : undefined;
+
+        const authorHandle = tw.user?.screen_name || screenName;
+
+        collected.push({
+          ts,
+          item: {
+            id,
+            author: tw.user?.name || 'biggs717o',
+            handle: `@${authorHandle}`,
+            text: rawText.slice(0, 420),
+            createdAt,
+            url: `https://x.com/${authorHandle}/status/${id}`,
+            likes: formatCompactCount(Number(tw.favorite_count || 0)),
+            replies: formatCompactCount(Number(tw.reply_count || 0)),
+            reposts: formatCompactCount(Number(tw.retweet_count || 0)),
+            ...(mediaUrl && mediaUrl.startsWith('https://') ? { mediaUrl } : {}),
+            ...(avatarUrl ? { avatarUrl } : {}),
+          },
+        });
+      }
+
+      // Strictly chronological (newest first, >= 11/24/2026)
+      collected.sort((a, b) => b.ts - a.ts);
+      const tweets = collected.slice(0, 12).map((entry) => entry.item);
+
+      const payload: TwitterFeedPayload = {
+        fetchedAt: new Date().toISOString(),
+        cached: false,
+        live: tweets.length > 0,
+        chronological: tweets.length > 0,
+        startDate: feedStartDate,
+        requiresApiToken: !apiAuthSucceeded && tweets.length === 0,
+        handle: `@${screenName}`,
+        profileUrl: `https://x.com/${screenName}?s=11`,
+        tweets,
+      };
+
+      if (tweets.length > 0) {
+        cachedTwitterFeed = payload;
+        cachedTwitterFeedAtMs = Date.now();
+      }
+      return payload;
+    } catch {
+      return cachedTwitterFeed ? { ...cachedTwitterFeed, cached: true } : fallbackPayload;
+    } finally {
+      twitterFeedInFlight = null;
+    }
+  })();
+
+  return twitterFeedInFlight;
+}
+
+async function refreshSocialStatsInBackground(): Promise<SocialStatsPayload> {
+  if (socialStatsInFlight) return socialStatsInFlight;
+  socialStatsInFlight = (async () => {
+    const [youtube, twitch, instagram, twitter, tiktok] = await Promise.all([
+      fetchYouTubeStats(),
+      fetchTwitchStats(),
+      fetchInstagramStats(),
+      fetchTwitterStats(),
+      fetchTikTokStats(),
+    ]);
+
+    const payload: SocialStatsPayload = {
+      fetchedAt: new Date().toISOString(),
+      cached: false,
+      youtube,
+      twitch,
+      instagram,
+      twitter,
+      tiktok,
+    };
+
+    cachedPayload = payload;
+    cachedAtMs = Date.now();
+    return payload;
+  })().finally(() => {
+    socialStatsInFlight = null;
+  });
+  return socialStatsInFlight;
+}
+
+async function getSocialStats(forceRefresh = false): Promise<SocialStatsPayload> {
+  const now = Date.now();
+  const withinTtl = cachedPayload && now - cachedAtMs < CACHE_TTL_MS;
+  const withinCooldown = cachedPayload && now - cachedAtMs < REFRESH_COOLDOWN_MS;
+
+  if (withinTtl && (!forceRefresh || withinCooldown)) {
+    return { ...cachedPayload!, cached: true };
+  }
+
+  // Stale-while-revalidate: serve warm cache immediately (< 2ms) while refreshing silently in background
+  if (cachedPayload && !forceRefresh) {
+    refreshSocialStatsInBackground().catch(() => {});
+    return { ...cachedPayload, cached: true };
+  }
+
+  return refreshSocialStatsInBackground();
+}
+
+function decodeXmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/&#x2F;/g, '/');
+}
+
+function parseCompactYouTubeViews(raw?: string | null): number | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/views?/i, '').replace(/,/g, '').trim();
+  const match = cleaned.match(/^(\d+(?:\.\d+)?)\s*([KMB])?$/i);
+  if (!match) return null;
+  const base = Number(match[1]);
+  if (!Number.isFinite(base)) return null;
+  const unit = (match[2] || '').toUpperCase();
+  const mult = unit === 'B' ? 1_000_000_000 : unit === 'M' ? 1_000_000 : unit === 'K' ? 1_000 : 1;
+  return Math.round(base * mult);
+}
+
+function extractYtInitialData(html: string): Record<string, unknown> | null {
+  const match = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+  if (!match?.[1]) return null;
+  try {
+    return JSON.parse(match[1]) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function parseYouTubeVideosTabHtml(html: string): YouTubeVideoItem[] {
+  const data = extractYtInitialData(html);
+  if (!data) return [];
+  const results: YouTubeVideoItem[] = [];
+  const seen = new Set<string>();
+
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+
+    // Modern YouTube /videos lockupViewModel
+    const lockup = obj.lockupViewModel as Record<string, unknown> | undefined;
+    if (lockup && typeof lockup.contentId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(lockup.contentId)) {
+      const id = lockup.contentId;
+      if (!seen.has(id)) {
+        seen.add(id);
+        const meta = (lockup.metadata as Record<string, unknown> | undefined)
+          ?.lockupMetadataViewModel as Record<string, unknown> | undefined;
+        const title = String(
+          ((meta?.title as Record<string, unknown> | undefined)?.content as string | undefined) || 'YouTube Video'
+        ).trim();
+        const rows = (
+          ((meta?.metadata as Record<string, unknown> | undefined)
+            ?.contentMetadataViewModel as Record<string, unknown> | undefined)
+            ?.metadataRows as Array<Record<string, unknown>> | undefined
+        ) || [];
+        const parts = rows
+          .flatMap((r) => ((r.metadataParts as Array<Record<string, unknown>> | undefined) || []))
+          .map((p) => String(((p.text as Record<string, unknown> | undefined)?.content as string) || '').trim())
+          .filter(Boolean);
+        const viewsPart = parts.find((p) => /^\d[\d.,]*\s*[KMB]?(\s*views?)?$/i.test(p));
+        const timePart = parts.find((p) => /\b(ago|streamed|premiered)\b/i.test(p));
+        const sources = (
+          ((lockup.contentImage as Record<string, unknown> | undefined)
+            ?.thumbnailViewModel as Record<string, unknown> | undefined)
+            ?.image as Record<string, unknown> | undefined
+        )?.sources as Array<{ url?: string }> | undefined;
+        const thumb = sources?.[sources.length - 1]?.url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+
+        results.push({
+          id,
+          title,
+          url: `https://www.youtube.com/watch?v=${id}`,
+          embedUrl: `https://www.youtube.com/embed/${id}?rel=0`,
+          thumbnail: thumb,
+          publishedAt: '',
+          publishedLabel: timePart || undefined,
+          views: parseCompactYouTubeViews(viewsPart),
+          isShort: false,
+          sourceTab: 'videos',
+          description: '',
+        });
+      }
+    }
+
+    // Legacy YouTube videoRenderer fallback
+    const vr = obj.videoRenderer as Record<string, unknown> | undefined;
+    if (vr && typeof vr.videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(vr.videoId)) {
+      const id = vr.videoId;
+      if (!seen.has(id)) {
+        seen.add(id);
+        const titleObj = vr.title as { runs?: Array<{ text?: string }>; simpleText?: string } | undefined;
+        const title = String(titleObj?.runs?.[0]?.text || titleObj?.simpleText || 'YouTube Video').trim();
+        const publishedLabel = String(
+          (vr.publishedTimeText as { simpleText?: string } | undefined)?.simpleText || ''
+        ).trim();
+        const viewsText = String(
+          (vr.viewCountText as { simpleText?: string } | undefined)?.simpleText ||
+            (vr.shortViewCountText as { simpleText?: string } | undefined)?.simpleText ||
+            ''
+        ).trim();
+        results.push({
+          id,
+          title,
+          url: `https://www.youtube.com/watch?v=${id}`,
+          embedUrl: `https://www.youtube.com/embed/${id}?rel=0`,
+          thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          publishedAt: '',
+          publishedLabel: publishedLabel || undefined,
+          views: parseCompactYouTubeViews(viewsText),
+          isShort: false,
+          sourceTab: 'videos',
+          description: '',
+        });
+      }
+    }
+
+    for (const val of Object.values(obj)) walk(val);
+  };
+
+  walk(data);
+  return results;
+}
+
+function parseYouTubeShortsTabHtml(html: string): YouTubeVideoItem[] {
+  const data = extractYtInitialData(html);
+  if (!data) return [];
+  const results: YouTubeVideoItem[] = [];
+  const seen = new Set<string>();
+
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    const shortVm = obj.shortsLockupViewModel as Record<string, unknown> | undefined;
+    if (shortVm) {
+      const id = (
+        ((shortVm.onTap as Record<string, unknown> | undefined)
+          ?.innertubeCommand as Record<string, unknown> | undefined)
+          ?.reelWatchEndpoint as Record<string, unknown> | undefined
+      )?.videoId;
+      if (typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id) && !seen.has(id)) {
+        seen.add(id);
+        const overlayMeta = shortVm.overlayMetadata as Record<string, unknown> | undefined;
+        const title = String(
+          ((overlayMeta?.primaryText as Record<string, unknown> | undefined)?.content as string) ||
+            (shortVm.accessibilityText as string) ||
+            'YouTube Short'
+        )
+          .replace(/,\s*[\d.,KMB]+\s*views?\s*-\s*play\s*Short$/i, '')
+          .trim();
+        const viewsText = String(
+          ((overlayMeta?.secondaryText as Record<string, unknown> | undefined)?.content as string) || ''
+        ).trim();
+        results.push({
+          id,
+          title,
+          url: `https://www.youtube.com/shorts/${id}`,
+          embedUrl: `https://www.youtube.com/embed/${id}?rel=0`,
+          thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          publishedAt: '',
+          views: parseCompactYouTubeViews(viewsText),
+          isShort: true,
+          sourceTab: 'shorts',
+          description: '',
+        });
+      }
+    }
+
+    for (const val of Object.values(obj)) walk(val);
+  };
+
+  walk(data);
+  return results;
+}
+
+async function fetchYouTubeChannelVideos(): Promise<MediaFeedPayload['youtube']> {
+  const handle = '@thewclubbiggs';
+  const channelUrl = 'https://www.youtube.com/@thewclubbiggs';
+  let channelId = resolvedYouTubeChannelId;
+  const ytHeaders = { Cookie: 'CONSENT=YES+cb.20210328-17-p0.en+FX+667' };
+
+  let videosTabItems: YouTubeVideoItem[] = [];
+  let shortsTabItems: YouTubeVideoItem[] = [];
+
+  // Fetch /videos and /shorts in parallel (also resolves channelId from /videos HTML)
+  const [videosHtmlRes, shortsHtmlRes] = await Promise.allSettled([
+    fetchTextWithTimeout('https://www.youtube.com/@thewclubbiggs/videos', ytHeaders, 7500),
+    fetchTextWithTimeout('https://www.youtube.com/@thewclubbiggs/shorts', ytHeaders, 7500),
+  ]);
+
+  if (videosHtmlRes.status === 'fulfilled') {
+    const channelHtml = videosHtmlRes.value;
+    const idMatch =
+      channelHtml.match(/"externalId"\s*:\s*"(UC[a-zA-Z0-9_-]+)"/) ||
+      channelHtml.match(/channel_id=(UC[a-zA-Z0-9_-]+)/);
+    if (idMatch?.[1]) {
+      channelId = idMatch[1];
+      resolvedYouTubeChannelId = channelId;
+    }
+    videosTabItems = parseYouTubeVideosTabHtml(channelHtml).slice(0, 20);
+  }
+
+  if (shortsHtmlRes.status === 'fulfilled') {
+    shortsTabItems = parseYouTubeShortsTabHtml(shortsHtmlRes.value).slice(0, 36);
+  }
+
+  let rssVideos: YouTubeVideoItem[] = [];
+  try {
+    const rssXml = await fetchTextWithTimeout(
+      `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`,
+      {},
+      8000
+    );
+    const entryMatches = [...rssXml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)];
+    rssVideos = entryMatches
+      .map((match): YouTubeVideoItem | null => {
+        const block = match[1];
+        const id = block.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1]?.trim() || '';
+        if (!id) return null;
+        const rawTitle = block.match(/<title>([\s\S]*?)<\/title>/)?.[1]?.trim() || 'YouTube Video';
+        const publishedAt = block.match(/<published>([^<]+)<\/published>/)?.[1]?.trim() || '';
+        const link =
+          block.match(/<link[^>]*href="([^"]+)"/)?.[1]?.trim() ||
+          `https://www.youtube.com/watch?v=${id}`;
+        const viewsRaw = block.match(/<media:statistics[^>]*views="(\d+)"/)?.[1];
+        const viewsNum = viewsRaw ? Number(viewsRaw) : null;
+        const rawDesc =
+          block.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1]?.trim() || '';
+        const thumbUrl =
+          block.match(/<media:thumbnail[^>]*url="([^"]+)"/)?.[1]?.trim() ||
+          `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+
+        return {
+          id,
+          title: decodeXmlEntities(rawTitle),
+          url: link,
+          embedUrl: `https://www.youtube.com/embed/${id}?rel=0`,
+          thumbnail: thumbUrl,
+          publishedAt,
+          views: viewsNum !== null && Number.isFinite(viewsNum) ? viewsNum : null,
+          isShort: link.includes('/shorts/'),
+          sourceTab: 'rss',
+          description: decodeXmlEntities(rawDesc).slice(0, 260),
+        };
+      })
+      .filter((v): v is YouTubeVideoItem => v !== null);
+  } catch {
+    // Fall back to /videos and /shorts tab extractions if RSS temporarily fails
+  }
+
+  // Merge newest RSS uploads first, then additional /shorts and /videos items without duplicates
+  const merged: YouTubeVideoItem[] = [];
+  const seenIds = new Set<string>();
+  const pushUnique = (list: YouTubeVideoItem[]) => {
+    for (const item of list) {
+      if (!item.id || seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      merged.push(item);
+    }
+  };
+
+  pushUnique(rssVideos);
+  pushUnique(shortsTabItems);
+  pushUnique(videosTabItems);
+
+  if (merged.length > 0) {
+    return {
+      ok: true,
+      handle,
+      channelId,
+      channelUrl,
+      videos: merged,
+    };
+  }
+
+  return (
+    cachedMediaFeed?.youtube ?? {
+      ok: false,
+      handle,
+      channelId,
+      channelUrl,
+      videos: [],
+    }
+  );
+}
+
+async function fetchInstagramFeedPhotos(): Promise<MediaFeedPayload['instagram']> {
+  const handle = '@biggs717og';
+  const username = 'biggs717og';
+  const profileUrl = 'https://www.instagram.com/biggs717og/';
+  const embedUrl = 'https://www.instagram.com/biggs717og/embed';
+
+  // 1. Official Instagram Graph / Basic Display API (if token configured in environment)
+  const igToken = process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
+  if (igToken) {
+    try {
+      const apiRes = await fetch(
+        `https://graph.instagram.com/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=24&access_token=${encodeURIComponent(igToken)}`,
+        { signal: AbortSignal.timeout(8000) }
+      );
+      if (apiRes.ok) {
+        const json = (await apiRes.json()) as {
+          data?: Array<{
+            id?: string;
+            caption?: string;
+            media_type?: string;
+            media_url?: string;
+            thumbnail_url?: string;
+            permalink?: string;
+            timestamp?: string;
+          }>;
+        };
+        const photos: InstagramPhotoItem[] = (json.data || [])
+          .filter((item) => item.media_type === 'IMAGE' || item.media_type === 'CAROUSEL_ALBUM')
+          .filter((item) => Boolean(item.id && (item.media_url || item.thumbnail_url)))
+          .map((item) => {
+            const rawImg = item.media_url || item.thumbnail_url || '';
+            return {
+              id: String(item.id),
+              shortcode: String(item.id),
+              caption: (item.caption || '').trim().slice(0, 280),
+              imageUrl: `/api/ig-image?url=${encodeURIComponent(rawImg)}`,
+              permalink: item.permalink || profileUrl,
+              timestamp: item.timestamp || '',
+              likes: null,
+              comments: null,
+            };
+          });
+        if (photos.length > 0) {
+          return {
+            ok: true,
+            handle,
+            profileUrl,
+            embedUrl,
+            source: 'graph_api',
+            photos,
+          };
+        }
+      }
+    } catch {
+      // Fall through to public profile fetch / official embed
+    }
+  }
+
+  // 2. Public Instagram web profile timeline attempt (non-video photo posts)
+  try {
+    const res = await fetch(
+      `https://www.instagram.com/api/v1/users/web_profile_info/?username=${username}`,
+      {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          'x-ig-app-id': '936619743392459',
+          Accept: '*/*',
+        },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: {
+          user?: {
+            edge_owner_to_timeline_media?: {
+              edges?: Array<{
+                node?: {
+                  id?: string;
+                  shortcode?: string;
+                  is_video?: boolean;
+                  display_url?: string;
+                  taken_at_timestamp?: number;
+                  edge_media_to_caption?: { edges?: Array<{ node?: { text?: string } }> };
+                  edge_liked_by?: { count?: number };
+                  edge_media_to_comment?: { count?: number };
+                };
+              }>;
+            };
+          };
+        };
+      };
+      const edges = json?.data?.user?.edge_owner_to_timeline_media?.edges || [];
+      const photos: InstagramPhotoItem[] = edges
+        .map((e) => e.node)
+        .filter((node): node is NonNullable<typeof node> => Boolean(node?.shortcode && node?.display_url && !node.is_video))
+        .slice(0, 18)
+        .map((node) => ({
+          id: String(node.id || node.shortcode),
+          shortcode: String(node.shortcode),
+          caption: (node.edge_media_to_caption?.edges?.[0]?.node?.text || '').trim().slice(0, 280),
+          imageUrl: `/api/ig-image?url=${encodeURIComponent(String(node.display_url))}`,
+          permalink: `https://www.instagram.com/p/${node.shortcode}/`,
+          timestamp: node.taken_at_timestamp
+            ? new Date(node.taken_at_timestamp * 1000).toISOString()
+            : '',
+          likes: typeof node.edge_liked_by?.count === 'number' ? node.edge_liked_by.count : null,
+          comments:
+            typeof node.edge_media_to_comment?.count === 'number'
+              ? node.edge_media_to_comment.count
+              : null,
+        }));
+
+      if (photos.length > 0) {
+        return {
+          ok: true,
+          handle,
+          profileUrl,
+          embedUrl,
+          source: 'public_api',
+          photos,
+        };
+      }
+    }
+  } catch {
+    // Fall back to live official Instagram embed
+  }
+
+  return {
+    ok: true,
+    handle,
+    profileUrl,
+    embedUrl,
+    source: 'embed',
+    photos: cachedMediaFeed?.instagram.photos ?? [],
+  };
+}
+
+async function refreshMediaFeedInBackground(): Promise<MediaFeedPayload> {
+  if (mediaFeedInFlight) return mediaFeedInFlight;
+  mediaFeedInFlight = (async () => {
+    const [youtube, instagram] = await Promise.all([
+      fetchYouTubeChannelVideos(),
+      fetchInstagramFeedPhotos(),
+    ]);
+
+    const payload: MediaFeedPayload = {
+      fetchedAt: new Date().toISOString(),
+      cached: false,
+      youtube,
+      instagram,
+    };
+
+    cachedMediaFeed = payload;
+    cachedMediaFeedAtMs = Date.now();
+    return payload;
+  })().finally(() => {
+    mediaFeedInFlight = null;
+  });
+  return mediaFeedInFlight;
+}
+
+async function getMediaFeed(forceRefresh = false): Promise<MediaFeedPayload> {
+  const now = Date.now();
+  const withinTtl = cachedMediaFeed && now - cachedMediaFeedAtMs < CACHE_TTL_MS;
+  const withinCooldown = cachedMediaFeed && now - cachedMediaFeedAtMs < REFRESH_COOLDOWN_MS;
+
+  if (withinTtl && (!forceRefresh || withinCooldown)) {
+    return { ...cachedMediaFeed!, cached: true };
+  }
+
+  // Stale-while-revalidate: serve warm cache immediately (< 2ms) while refreshing silently in background
+  if (cachedMediaFeed && !forceRefresh) {
+    refreshMediaFeedInBackground().catch(() => {});
+    return { ...cachedMediaFeed, cached: true };
+  }
+
+  return refreshMediaFeedInBackground();
+}
+
+let cachedGenAIClient: GoogleGenAI | null = null;
+let cachedGenAIApiKey = '';
+
+function getServerGenAI(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
+  if (!cachedGenAIClient || cachedGenAIApiKey !== apiKey) {
+    cachedGenAIClient = new GoogleGenAI({ apiKey });
+    cachedGenAIApiKey = apiKey;
+  }
+  return cachedGenAIClient;
+}
+
+const CHAT_RATE_WINDOW_MS = 5 * 60 * 1000;
+const CHAT_RATE_MAX_REQUESTS = 25;
+const chatRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkChatRateLimit(ipKey: string): boolean {
+  const now = Date.now();
+  if (chatRateBuckets.size > 500) {
+    for (const [key, bucket] of chatRateBuckets.entries()) {
+      if (bucket.resetAt <= now) chatRateBuckets.delete(key);
+    }
+  }
+  const existing = chatRateBuckets.get(ipKey);
+  if (!existing || existing.resetAt <= now) {
+    chatRateBuckets.set(ipKey, { count: 1, resetAt: now + CHAT_RATE_WINDOW_MS });
+    return true;
+  }
+  if (existing.count >= CHAT_RATE_MAX_REQUESTS) {
+    return false;
+  }
+  existing.count += 1;
+  return true;
+}
+
+const VALID_BOOKING_TYPES = [
+  'Music Feature',
+  'Music Collabs',
+  'Brand Collabs',
+  'Billboards',
+  'Commercial',
+  'Consultations',
+  'Endorsements',
+  'Model',
+  'Pay Me to Post',
+  'Promo / Advertising',
+  'Guest Speaker (Talk Shows / Podcasts)',
+  'Actor Roles',
+  'Walk Through',
+  'Stream Cameo',
+  'Appearance in Commercial',
+  'Reels / Shorts',
+  'Video / Music Video',
+  'Host IRL Meetup',
+] as const;
+
+const VALID_BOOKING_SUBVIEWS = ['book-me', 'tickets', 'billboard', 'commercial', 'collab'] as const;
+const VALID_SUGGESTED_ACTIONS = [
+  'open_music',
+  'search_song',
+  'open_booking',
+  'open_calendar',
+  'open_vip',
+  'open_merch',
+  'open_lookbook',
+  'open_contact',
+] as const;
+
+interface ChatHistoryTurn {
+  role: 'user' | 'model';
+  text: string;
+}
+
+const FAN_CHAT_SESSIONS = new Map<string, { updatedAt: number; turns: ChatHistoryTurn[] }>();
+const MAX_CHAT_SESSIONS = 300;
+const CHAT_SESSION_TTL_MS = 30 * 60 * 1000;
+
+function getOrPruneChatHistory(sessionId?: string): ChatHistoryTurn[] {
+  const now = Date.now();
+  if (FAN_CHAT_SESSIONS.size > MAX_CHAT_SESSIONS) {
+    for (const [k, v] of FAN_CHAT_SESSIONS.entries()) {
+      if (now - v.updatedAt > CHAT_SESSION_TTL_MS) FAN_CHAT_SESSIONS.delete(k);
+    }
+  }
+  if (!sessionId) return [];
+  const entry = FAN_CHAT_SESSIONS.get(sessionId);
+  if (!entry || now - entry.updatedAt > CHAT_SESSION_TTL_MS) return [];
+  return entry.turns;
+}
+
+function appendChatHistory(sessionId: string, userMsg: string, modelReply: string) {
+  const prev = getOrPruneChatHistory(sessionId);
+  const next = [
+    ...prev,
+    { role: 'user' as const, text: userMsg.slice(0, 400) },
+    { role: 'model' as const, text: modelReply.slice(0, 400) },
+  ].slice(-8);
+  FAN_CHAT_SESSIONS.set(sessionId, { updatedAt: Date.now(), turns: next });
+}
+
+function buildFanBookingSystemInstruction(context: {
+  mode: 'all' | 'fan' | 'booking';
+  currentTrackTitle?: string;
+  totalTracks?: number;
+}): string {
+  const trackContext = context.currentTrackTitle
+    ? `Now playing: "${context.currentTrackTitle}".`
+    : '';
+  const catalogContext =
+    typeof context.totalTracks === 'number' && context.totalTracks > 0
+      ? `Catalog: ${context.totalTracks} tracks (SoundCloud & Apple Music, including "Just Heat").`
+      : 'Catalog: SoundCloud & Apple Music mixtapes including "Just Heat".';
+
+  return [
+    'You are the fast, friendly AI concierge for mrbiggs717o (Thewclubbiggs® / The W Club Biggs LLC), Nashville Rap & Pop artist.',
+    catalogContext,
+    trackContext,
+    'Facts: Email biggs717o@gmail.com | Links: IG @biggs717og, TikTok/YT @thewclubbiggs, X @mrbiggs717o.',
+    'Sections: Music (Latest + Mixtapes + All Songs with live persistent floating iPod Classic Widget), Live Calendar (upcoming events, experiences, past Twitch livestreams on calendar dates & Tour Dates button to request city, song & country), Book Me (grouped In-Person, Social Media, Music & Products/Brand bookings), Photo & Visuals (3D Carousel of Recent Social Photos & Vids, Photos, Music Videos, YT Shorts, Health & Fitness), Profile (includes optional Paid Member Sign Up for Courses, 4K Music Videos & Exclusive Behind-the-Scenes Vids), Merch (with top-right Bag cart button), VIP Club, and Menu at the bottom of the floating totem under AI Chat.',
+    `Book Me categories: ${VALID_BOOKING_TYPES.join(', ')}.`,
+    'Rules: Reply in 2-3 punchy sentences. Never invent tour dates (say there are no tour dates right now and invite them to request their city & song). For bookings, populate bookingDraft quickly. Always return 2-3 short followUps (<36 chars).',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+const FAN_CHAT_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    reply: {
+      type: Type.STRING,
+      description: 'Short, friendly reply (2-3 sentences).',
+    },
+    intent: {
+      type: Type.STRING,
+      description: '"fan" or "booking".',
+    },
+    bookingDraft: {
+      type: Type.OBJECT,
+      description: 'Populate only for booking/collab/promo/endorsement/consultation inquiries.',
+      properties: {
+        bookingType: {
+          type: Type.STRING,
+          description: `Closest match from: ${VALID_BOOKING_TYPES.join(', ')}.`,
+        },
+        subView: {
+          type: Type.STRING,
+          description: 'One of: book-me, tickets, billboard, commercial, collab.',
+        },
+        city: {
+          type: Type.STRING,
+          description: 'City/state or "Remote" if mentioned, otherwise empty string.',
+        },
+        venue: {
+          type: Type.STRING,
+          description: 'Venue, show, podcast, or brand name if mentioned, otherwise empty string.',
+        },
+        date: {
+          type: Type.STRING,
+          description: 'Target date in YYYY-MM-DD format if clearly given, otherwise empty string.',
+        },
+        notes: {
+          type: Type.STRING,
+          description: 'Short 1-sentence summary of the inquiry details.',
+        },
+      },
+      required: ['bookingType', 'subView', 'notes'],
+    },
+    suggestedAction: {
+      type: Type.OBJECT,
+      description: 'Optional one-click site navigation action relevant to the reply.',
+      properties: {
+        type: {
+          type: Type.STRING,
+          description:
+            'One of: open_music, search_song, open_booking, open_calendar, open_vip, open_merch, open_lookbook, open_contact.',
+        },
+        label: {
+          type: Type.STRING,
+          description: 'Short button label (2-4 words).',
+        },
+        query: {
+          type: Type.STRING,
+          description: 'Optional song search keyword when type is search_song.',
+        },
+      },
+      required: ['type', 'label'],
+    },
+    followUps: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: '2 to 3 short follow-up suggestions under 42 characters.',
+    },
+  },
+  required: ['reply', 'intent', 'followUps'],
+};
+
+function sanitizeBookingDraft(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const rawType = typeof obj.bookingType === 'string' ? obj.bookingType.trim() : '';
+  const bookingType = (VALID_BOOKING_TYPES as readonly string[]).includes(rawType)
+    ? rawType
+    : 'Music Feature';
+  const rawSubView = typeof obj.subView === 'string' ? obj.subView.trim() : 'book-me';
+  const subView = (VALID_BOOKING_SUBVIEWS as readonly string[]).includes(rawSubView)
+    ? rawSubView
+    : 'book-me';
+  const city = typeof obj.city === 'string' ? obj.city.trim().slice(0, 80) : '';
+  const venue = typeof obj.venue === 'string' ? obj.venue.trim().slice(0, 100) : '';
+  const rawDate = typeof obj.date === 'string' ? obj.date.trim() : '';
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+  const notes = typeof obj.notes === 'string' ? obj.notes.trim().slice(0, 320) : '';
+  if (!notes && !city && !venue) return null;
+  return { bookingType, subView, city, venue, date, notes };
+}
+
+function sanitizeSuggestedAction(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const type = typeof obj.type === 'string' ? obj.type.trim() : '';
+  if (!(VALID_SUGGESTED_ACTIONS as readonly string[]).includes(type)) return null;
+  const label = typeof obj.label === 'string' ? obj.label.trim().slice(0, 40) : '';
+  if (!label) return null;
+  const query = typeof obj.query === 'string' ? obj.query.trim().slice(0, 60) : undefined;
+  return query ? { type, label, query } : { type, label };
+}
+
+function classifyGeminiApiError(error: unknown): { status: number; message: string } {
+  const errObj = error as { status?: number; code?: number; message?: string } | null;
+  const rawStatus = Number(errObj?.status || errObj?.code || 0);
+  const rawMessage = typeof errObj?.message === 'string' ? errObj.message : '';
+
+  if (
+    rawStatus === 400 ||
+    rawStatus === 403 ||
+    /API_KEY_INVALID|PERMISSION_DENIED|API key not valid/i.test(rawMessage)
+  ) {
+    return {
+      status: 403,
+      message:
+        'Chat requires a valid Gemini API key configured in Settings > Secrets. Please verify the key and try again.',
+    };
+  }
+  if (rawStatus === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(rawMessage)) {
+    return {
+      status: 429,
+      message:
+        'The chat concierge is temporarily busy due to API rate limits. Please wait a moment and try again.',
+    };
+  }
+  if (rawStatus === 404 || /NOT_FOUND/i.test(rawMessage)) {
+    return {
+      status: 404,
+      message: 'The conversation session expired or the configured model was unavailable. Starting a fresh chat may resolve this.',
+    };
+  }
+  return {
+    status: 502,
+    message: 'Unable to reach the chat service right now. Please try again in a moment.',
+  };
+}
+
+async function startServer() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '1mb' }));
+
+  // Long-lived browser caching for hero videos & media assets in both dev & production
+  app.use('/assets/aistudio', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    res.setHeader('Accept-Ranges', 'bytes');
+    next();
+  });
+
+  // Zero-dependency Gzip compression for JSON API & production text/JS/CSS payloads (> 1KB)
+  app.use((req, res, next) => {
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    if (!/\bgzip\b/i.test(acceptEncoding)) {
+      next();
+      return;
+    }
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      const serialized = JSON.stringify(body);
+      if (serialized.length < 1024) {
+        return origJson(body);
+      }
+      const compressed = zlib.gzipSync(serialized, { level: 6 });
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(compressed.length));
+      return res.send(compressed);
+    }) as typeof res.json;
+    next();
+  });
+
+  app.get('/healthz', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ ok: true, uptimeSec: Math.round(process.uptime()) });
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+    const host = req.get('host') || 'localhost:3000';
+    const baseUrl = `${proto}://${host}/`;
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.status(200).send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${baseUrl}</loc>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`
+    );
+  });
+
+  app.get('/api/social-stats', async (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+      const data = await getSocialStats(forceRefresh);
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json(data);
+    } catch (error) {
+      res.status(500).json({
+        error: 'Unable to fetch social stats',
+        message: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  });
+
+  app.get('/api/media-feed', async (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+      const data = await getMediaFeed(forceRefresh);
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json(data);
+    } catch (error) {
+      res.status(500).json({
+        error: 'Unable to fetch media feed',
+        message: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  });
+
+  app.get('/api/twitter-feed', async (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+      const data = await fetchLatestTweets(forceRefresh);
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json(data);
+    } catch (error) {
+      res.status(500).json({
+        error: 'Unable to fetch latest tweets',
+        message: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  });
+
+  app.get('/api/ig-image', async (req, res) => {
+    try {
+      const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+      const parsed = new URL(rawUrl);
+      const allowedHost =
+        parsed.protocol === 'https:' &&
+        (/(^|\.)cdninstagram\.com$/i.test(parsed.hostname) ||
+          /(^|\.)fbcdn\.net$/i.test(parsed.hostname));
+      if (!allowedHost) {
+        res.status(400).send('Invalid image host');
+        return;
+      }
+      const upstream = await fetch(parsed.toString(), {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status).send('Upstream error');
+        return;
+      }
+      const contentType = upstream.headers.get('content-type') || '';
+      if (!contentType.toLowerCase().startsWith('image/')) {
+        res.status(415).send('Unsupported upstream media type');
+        return;
+      }
+      const contentLengthHeader = Number(upstream.headers.get('content-length') || 0);
+      if (Number.isFinite(contentLengthHeader) && contentLengthHeader > 6 * 1024 * 1024) {
+        res.status(413).send('Image too large');
+        return;
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (buf.byteLength > 6 * 1024 * 1024) {
+        res.status(413).send('Image too large');
+        return;
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      res.send(buf);
+    } catch {
+      res.status(502).send('Failed to load image');
+    }
+  });
+
+  app.post('/api/fan-chat', async (req, res) => {
+    const clientIp =
+      ((req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown')
+        .split(',')[0]
+        ?.trim() || 'unknown';
+
+    if (!checkChatRateLimit(clientIp)) {
+      res.status(429).json({
+        error: 'Too many chat messages in a short time. Please wait a minute and try again.',
+      });
+      return;
+    }
+
+    const ai = getServerGenAI();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          'Chat is not configured yet. Please add a valid GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const rawMessage = typeof body.message === 'string' ? body.message.trim() : '';
+    if (rawMessage.length < 1 || rawMessage.length > 800) {
+      res.status(400).json({ error: 'Please enter a message between 1 and 800 characters.' });
+      return;
+    }
+
+    const mode: 'all' | 'fan' | 'booking' =
+      body.mode === 'booking' ? 'booking' : body.mode === 'fan' ? 'fan' : 'all';
+    const rawPrevId =
+      typeof body.previousInteractionId === 'string' ? body.previousInteractionId.trim() : '';
+    const previousInteractionId =
+      rawPrevId && /^[a-zA-Z0-9_.:/-]{4,180}$/.test(rawPrevId) ? rawPrevId : undefined;
+    const currentTrackTitle =
+      typeof body.currentTrackTitle === 'string'
+        ? body.currentTrackTitle.replace(/[\r\n]+/g, ' ').trim().slice(0, 120)
+        : undefined;
+    const totalTracksRaw = Number(body.totalTracks);
+    const totalTracks =
+      Number.isFinite(totalTracksRaw) && totalTracksRaw > 0
+        ? Math.min(2000, Math.round(totalTracksRaw))
+        : undefined;
+
+    const systemInstruction = buildFanBookingSystemInstruction({
+      mode,
+      currentTrackTitle,
+      totalTracks,
+    });
+
+    const sessionId =
+      previousInteractionId ||
+      `chat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const historyTurns = getOrPruneChatHistory(previousInteractionId);
+    const contents = [
+      ...historyTurns.map((turn) => ({
+        role: turn.role,
+        parts: [{ text: turn.text }],
+      })),
+      {
+        role: 'user',
+        parts: [{ text: rawMessage }],
+      },
+    ];
+
+    try {
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+      const timeoutPromise = new Promise<never>((_resolve, reject) => {
+        timeoutHandle = setTimeout(() => {
+          reject(new Error('Request timed out'));
+        }, 18000);
+      });
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: FAN_CHAT_RESPONSE_SCHEMA,
+            maxOutputTokens: 340,
+          },
+        }),
+        timeoutPromise,
+      ]).finally(() => {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      });
+
+      const rawText = (response.text || '').trim();
+      if (!rawText) {
+        res.status(502).json({ error: 'The chat service returned an empty response. Please try again.' });
+        return;
+      }
+
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        const jsonMatch =
+          rawText.match(/```json\s*([\s\S]*?)\s*```/) || rawText.match(/(\{[\s\S]*\})/);
+        if (jsonMatch?.[1]) {
+          try {
+            parsed = JSON.parse(jsonMatch[1]) as Record<string, unknown>;
+          } catch {
+            parsed = null;
+          }
+        }
+      }
+
+      const replyText =
+        parsed && typeof parsed.reply === 'string' && parsed.reply.trim()
+          ? parsed.reply.trim()
+          : rawText;
+      const intent: 'fan' | 'booking' =
+        parsed?.intent === 'booking' ? 'booking' : mode === 'booking' ? 'booking' : 'fan';
+      const bookingDraft = sanitizeBookingDraft(parsed?.bookingDraft);
+      const suggestedAction = sanitizeSuggestedAction(parsed?.suggestedAction);
+      const followUps = Array.isArray(parsed?.followUps)
+        ? parsed.followUps
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim().slice(0, 60))
+            .slice(0, 3)
+        : [];
+
+      appendChatHistory(sessionId, rawMessage, replyText);
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        interactionId: sessionId,
+        reply: replyText,
+        intent,
+        bookingDraft,
+        suggestedAction,
+        followUps,
+        activityTrace: [],
+      });
+    } catch (error) {
+      const classified = classifyGeminiApiError(error);
+      res.status(classified.status).json({ error: classified.message });
+    }
+  });
+
+  const server = http.createServer(app);
+
+  let mountedViteDev = false;
+  if (process.env.NODE_ENV !== 'production') {
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: process.env.DISABLE_HMR === 'true' ? false : true,
+          ws: { server },
+        },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+      mountedViteDev = true;
+    } catch {
+      mountedViteDev = false;
+    }
+  }
+
+  if (!mountedViteDev) {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(
+      express.static(distDir, {
+        index: 'index.html',
+        etag: true,
+        lastModified: true,
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+    app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.status(200).sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on http://0.0.0.0:${PORT}`);
+    // Silently pre-warm social & media feeds right after startup so Live Calendar & Visuals respond in < 5ms
+    setTimeout(() => {
+      refreshSocialStatsInBackground().catch(() => {});
+      refreshMediaFeedInBackground().catch(() => {});
+    }, 1200);
+  });
+}
+
+startServer();

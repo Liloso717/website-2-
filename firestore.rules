@@ -1,0 +1,983 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true && (
+          request.auth.token.email == 'Vtro6tv@gmail.com' ||
+          request.auth.token.email == 'vtro6tv@gmail.com' ||
+          request.auth.token.email == 'biggs717o@gmail.com'
+        );
+    }
+
+    function isValidToyTone(val) {
+      return val in ['brown', 'tan', 'orange', 'black', 'teal', 'navy', 'copper', 'sand'];
+    }
+
+    function isValidForumCategory(val) {
+      return val in ['Music & Stems', 'Lookbook & Fit', 'Tour Meetups', 'General'];
+    }
+
+    function isValidSuggestionCategory(val) {
+      return val in ['Music & Beats', 'Website & 3D', 'Merch & Lookbook', 'Tour & Events'];
+    }
+
+    function isValidSuggestionStatus(val) {
+      return val in ['Open', 'Under Review', 'Planned', 'Shipped'];
+    }
+
+    function isValidMentionSource(val) {
+      return val in ['chat', 'note', 'forum_thread', 'forum_reply'];
+    }
+
+    // Entity Validation: User
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'createdAt']) &&
+             data.keys().hasOnly(['email', 'displayName', 'photoURL', 'createdAt']) &&
+             data.email is string && data.email.size() <= 150 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+             data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: FanMessage
+    function isValidFanMessage(data) {
+      return data.keys().hasAll(['userId', 'userName', 'content', 'createdAt']) &&
+             data.keys().hasOnly(['userId', 'userName', 'userPhoto', 'content', 'createdAt']) &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() <= 100 &&
+             (!('userPhoto' in data) || (data.userPhoto is string && data.userPhoto.size() <= 500)) &&
+             data.content is string && data.content.size() > 0 && data.content.size() <= 500 &&
+             data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: CollabInquiry
+    function isValidCollabInquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'message', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'email', 'company', 'projectType', 'message', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
+             (!('company' in data) || (data.company is string && data.company.size() <= 100)) &&
+             (!('projectType' in data) || (data.projectType is string && data.projectType.size() <= 50)) &&
+             data.message is string && data.message.size() > 0 && data.message.size() <= 1000 &&
+             data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: NewsletterSubscriber
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+             data.keys().hasOnly(['email', 'name', 'interests', 'createdAt']) &&
+             data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
+             (!('name' in data) || (data.name is string && data.name.size() <= 100)) &&
+             (!('interests' in data) || (data.interests is string && data.interests.size() <= 100)) &&
+             data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: ListenerProfile (Zero PII, public Wrapped stats, city, wheel spins, battles, top10 & leaderboard)
+    function isValidListenerProfile(data) {
+      return data.keys().hasAll([
+               'profileId', 'handle', 'displayName', 'avatarTone',
+               'totalListenSeconds', 'tracksPlayed', 'streakDays', 'lastActiveDay',
+               'winsCount', 'completedTaskIds', 'xpScore', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'handle', 'displayName', 'avatarTone', 'avatarDataUrl', 'tagline',
+               'city', 'socialHandle',
+               'totalListenSeconds', 'tracksPlayed', 'topTrackTitle', 'topArtist', 'topGenre',
+               'streakDays', 'lastActiveDay', 'winsCount', 'completedTaskIds',
+               'unlockedAchievementIds', 'quizPoints', 'reviewsCount', 'suggestionsCount',
+               'clubPoints', 'pointsSpent', 'completedQuestIds', 'redeemedRewardIds',
+               'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
+               'dailyActivityMap',
+               'xpScore', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
+             isValidToyTone(data.avatarTone) &&
+             (!('avatarDataUrl' in data) || (data.avatarDataUrl is string && data.avatarDataUrl.size() <= 100000)) &&
+             (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 120)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 60)) &&
+             (!('socialHandle' in data) || (data.socialHandle is string && data.socialHandle.size() <= 32)) &&
+             data.totalListenSeconds is number && data.totalListenSeconds >= 0 && data.totalListenSeconds <= 50000000 &&
+             data.tracksPlayed is number && data.tracksPlayed >= 0 && data.tracksPlayed <= 1000000 &&
+             (!('topTrackTitle' in data) || (data.topTrackTitle is string && data.topTrackTitle.size() <= 140)) &&
+             (!('topArtist' in data) || (data.topArtist is string && data.topArtist.size() <= 100)) &&
+             (!('topGenre' in data) || (data.topGenre is string && data.topGenre.size() <= 60)) &&
+             data.streakDays is number && data.streakDays >= 1 && data.streakDays <= 3650 &&
+             data.lastActiveDay is string && data.lastActiveDay.size() >= 8 && data.lastActiveDay.size() <= 12 &&
+             data.winsCount is number && data.winsCount >= 0 &&
+             data.completedTaskIds is list && data.completedTaskIds.size() <= 25 &&
+             (data.completedTaskIds.size() == 0 || (data.completedTaskIds[0] is string && data.completedTaskIds[0].size() <= 40)) &&
+             (!('unlockedAchievementIds' in data) || (
+               data.unlockedAchievementIds is list && data.unlockedAchievementIds.size() <= 25 &&
+               (data.unlockedAchievementIds.size() == 0 || (data.unlockedAchievementIds[0] is string && data.unlockedAchievementIds[0].size() <= 40))
+             )) &&
+             (!('quizPoints' in data) || (data.quizPoints is number && data.quizPoints >= 0)) &&
+             (!('reviewsCount' in data) || (data.reviewsCount is number && data.reviewsCount >= 0 && data.reviewsCount <= 100000)) &&
+             (!('suggestionsCount' in data) || (data.suggestionsCount is number && data.suggestionsCount >= 0 && data.suggestionsCount <= 100000)) &&
+             (!('clubPoints' in data) || (data.clubPoints is number && data.clubPoints >= 0)) &&
+             (!('pointsSpent' in data) || (data.pointsSpent is number && data.pointsSpent >= 0)) &&
+             (!('completedQuestIds' in data) || (
+               data.completedQuestIds is list && data.completedQuestIds.size() <= 25 &&
+               (data.completedQuestIds.size() == 0 || (data.completedQuestIds[0] is string && data.completedQuestIds[0].size() <= 40))
+             )) &&
+             (!('redeemedRewardIds' in data) || (
+               data.redeemedRewardIds is list && data.redeemedRewardIds.size() <= 30 &&
+               (data.redeemedRewardIds.size() == 0 || (data.redeemedRewardIds[0] is string && data.redeemedRewardIds[0].size() <= 48))
+             )) &&
+             (!('wheelSpins' in data) || (data.wheelSpins is number && data.wheelSpins >= 0 && data.wheelSpins <= 100000)) &&
+             (!('battlesVoted' in data) || (data.battlesVoted is number && data.battlesVoted >= 0 && data.battlesVoted <= 100000)) &&
+             (!('top10SharedCount' in data) || (data.top10SharedCount is number && data.top10SharedCount >= 0 && data.top10SharedCount <= 100000)) &&
+             (!('top10TrackIds' in data) || (
+               data.top10TrackIds is list && data.top10TrackIds.size() <= 10 &&
+               (data.top10TrackIds.size() == 0 || (data.top10TrackIds[0] is string && data.top10TrackIds[0].size() <= 48))
+             )) &&
+             (!('dailyActivityMap' in data) || (
+               data.dailyActivityMap is map && data.dailyActivityMap.size() <= 35
+             )) &&
+             data.xpScore is number && data.xpScore >= 0 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: CommunityChatMessage
+    function isValidCommunityChatMessage(data) {
+      return data.keys().hasAll([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'streakDays', 'winsCount', 'content', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'streakDays', 'winsCount', 'content', 'replyToName', 'createdAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.avatarTone) &&
+             data.streakDays is number && data.streakDays >= 1 && data.streakDays <= 3650 &&
+             data.winsCount is number && data.winsCount >= 0 &&
+             data.content is string && data.content.size() > 0 && data.content.size() <= 500 &&
+             (!('replyToName' in data) || (data.replyToName is string && data.replyToName.size() <= 50)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: WallNote
+    function isValidWallNote(data) {
+      return data.keys().hasAll([
+               'profileId', 'authorName', 'authorHandle', 'noteTone', 'note', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'authorName', 'authorHandle', 'noteTone', 'note',
+               'trackTag', 'pinType', 'mediaUrl', 'createdAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.noteTone) &&
+             data.note is string && data.note.size() > 0 && data.note.size() <= 280 &&
+             (!('trackTag' in data) || (data.trackTag is string && data.trackTag.size() <= 120)) &&
+             (!('pinType' in data) || (data.pinType in ['note', 'clip', 'battle', 'fan_art'])) &&
+             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 300)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: ForumThread
+    function isValidForumThread(data) {
+      return data.keys().hasAll([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'category', 'title', 'body', 'upvotes', 'replyCount', 'createdAt', 'lastActivityAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'category', 'title', 'body', 'upvotes', 'replyCount', 'createdAt', 'lastActivityAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.avatarTone) &&
+             isValidForumCategory(data.category) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 1200 &&
+             data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 1000000 &&
+             data.replyCount is number && data.replyCount >= 0 && data.replyCount <= 100000 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
+             data.lastActivityAt is string && data.lastActivityAt.size() > 0 && data.lastActivityAt.size() <= 40;
+    }
+
+    // Entity Validation: ForumReply
+    function isValidForumReply(data) {
+      return data.keys().hasAll([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone', 'body', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone', 'body', 'createdAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.avatarTone) &&
+             data.body is string && data.body.size() > 0 && data.body.size() <= 600 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: CommunitySuggestion
+    function isValidCommunitySuggestion(data) {
+      return data.keys().hasAll([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'category', 'title', 'details', 'status', 'upvotes', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'category', 'title', 'details', 'status', 'upvotes', 'createdAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.avatarTone) &&
+             isValidSuggestionCategory(data.category) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.details is string && data.details.size() >= 2 && data.details.size() <= 800 &&
+             isValidSuggestionStatus(data.status) &&
+             data.upvotes is number && data.upvotes >= 1 && data.upvotes <= 1000000 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: ListenerReview
+    function isValidListenerReview(data) {
+      return data.keys().hasAll([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'targetLabel', 'rating', 'headline', 'comment', 'helpfulCount', 'rewardXp', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone',
+               'targetLabel', 'rating', 'headline', 'comment', 'helpfulCount', 'rewardXp', 'createdAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.avatarTone) &&
+             data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 140 &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.headline is string && data.headline.size() >= 2 && data.headline.size() <= 100 &&
+             data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 600 &&
+             data.helpfulCount is number && data.helpfulCount >= 0 && data.helpfulCount <= 1000000 &&
+             data.rewardXp is number && data.rewardXp >= 0 && data.rewardXp <= 500 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Test connection doc
+    match /test/connection {
+      allow read: if true;
+    }
+
+    // Entity Validation: MentionNotification
+    function isValidMentionNotification(data) {
+      return data.keys().hasAll([
+               'targetHandle', 'fromProfileId', 'fromName', 'fromHandle',
+               'fromAvatarTone', 'sourceType', 'snippet', 'isRead', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'targetHandle', 'fromProfileId', 'fromName', 'fromHandle',
+               'fromAvatarTone', 'sourceType', 'snippet', 'isRead', 'createdAt'
+             ]) &&
+             data.targetHandle is string && data.targetHandle.size() >= 2 && data.targetHandle.size() <= 32 &&
+             isValidId(data.fromProfileId) &&
+             data.fromName is string && data.fromName.size() > 0 && data.fromName.size() <= 50 &&
+             data.fromHandle is string && data.fromHandle.size() > 0 && data.fromHandle.size() <= 32 &&
+             isValidToyTone(data.fromAvatarTone) &&
+             isValidMentionSource(data.sourceType) &&
+             data.snippet is string && data.snippet.size() > 0 && data.snippet.size() <= 180 &&
+             data.isRead is bool &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: SiteStats
+    function isValidSiteStats(data) {
+      return data.keys().hasAll(['totalVisits', 'updatedAt']) &&
+             data.keys().hasOnly(['totalVisits', 'updatedAt']) &&
+             data.totalVisits is number && data.totalVisits >= 1 && data.totalVisits <= 1000000000 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: DailySiteStats
+    function isValidDailySiteStats(data) {
+      return data.keys().hasAll(['dateKey', 'totalVisits', 'newVisits', 'returningVisits', 'clubExplorers', 'updatedAt']) &&
+             data.keys().hasOnly(['dateKey', 'totalVisits', 'newVisits', 'returningVisits', 'clubExplorers', 'updatedAt']) &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 12 &&
+             data.totalVisits is number && data.totalVisits >= 0 && data.totalVisits <= 1000000000 &&
+             data.newVisits is number && data.newVisits >= 0 && data.newVisits <= 1000000000 &&
+             data.returningVisits is number && data.returningVisits >= 0 && data.returningVisits <= 1000000000 &&
+             data.clubExplorers is number && data.clubExplorers >= 0 && data.clubExplorers <= 1000000000 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: ActivePresence
+    function isValidActivePresence(data) {
+      return data.keys().hasAll(['sessionId', 'lastSeenMs', 'updatedAt']) &&
+             data.keys().hasOnly(['sessionId', 'handle', 'activeView', 'lastSeenMs', 'updatedAt']) &&
+             isValidId(data.sessionId) &&
+             (!('handle' in data) || (data.handle is string && data.handle.size() <= 32)) &&
+             (!('activeView' in data) || (data.activeView is string && data.activeView.size() <= 40)) &&
+             data.lastSeenMs is number && data.lastSeenMs > 0 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: RewardRedemption
+    function isValidRewardRedemption(data) {
+      return data.keys().hasAll([
+               'profileId', 'holderName', 'holderHandle', 'rewardId',
+               'rewardTitle', 'pointsCost', 'voucherCode', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'holderName', 'holderHandle', 'rewardId',
+               'rewardTitle', 'pointsCost', 'voucherCode', 'note', 'createdAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.holderName is string && data.holderName.size() > 0 && data.holderName.size() <= 50 &&
+             data.holderHandle is string && data.holderHandle.size() > 0 && data.holderHandle.size() <= 32 &&
+             data.rewardId is string && data.rewardId.size() > 0 && data.rewardId.size() <= 48 &&
+             data.rewardTitle is string && data.rewardTitle.size() > 0 && data.rewardTitle.size() <= 120 &&
+             data.pointsCost is number && data.pointsCost >= 50 && data.pointsCost <= 100000 &&
+             data.voucherCode is string && data.voucherCode.size() >= 4 && data.voucherCode.size() <= 32 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: MusicBattle
+    function isValidMusicBattle(data) {
+      return data.keys().hasAll([
+               'battleId', 'title', 'trackAId', 'trackATitle', 'trackBId', 'trackBTitle',
+               'votesA', 'votesB', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'battleId', 'title', 'trackAId', 'trackATitle', 'trackBId', 'trackBTitle',
+               'votesA', 'votesB', 'updatedAt'
+             ]) &&
+             isValidId(data.battleId) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+             data.trackAId is string && data.trackAId.size() > 0 && data.trackAId.size() <= 48 &&
+             data.trackATitle is string && data.trackATitle.size() > 0 && data.trackATitle.size() <= 120 &&
+             data.trackBId is string && data.trackBId.size() > 0 && data.trackBId.size() <= 48 &&
+             data.trackBTitle is string && data.trackBTitle.size() > 0 && data.trackBTitle.size() <= 120 &&
+             data.votesA is number && data.votesA >= 0 && data.votesA <= 10000000 &&
+             data.votesB is number && data.votesB >= 0 && data.votesB <= 10000000 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: UserTop10List
+    function isValidUserTop10List(data) {
+      return data.keys().hasAll([
+               'listId', 'profileId', 'authorName', 'authorHandle', 'title',
+               'trackIds', 'likes', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'listId', 'profileId', 'authorName', 'authorHandle', 'city',
+               'title', 'trackIds', 'avgRating', 'likes', 'createdAt'
+             ]) &&
+             isValidId(data.listId) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 60)) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.trackIds is list && data.trackIds.size() >= 1 && data.trackIds.size() <= 10 &&
+             (data.trackIds[0] is string && data.trackIds[0].size() <= 48) &&
+             (!('avgRating' in data) || (data.avgRating is number && data.avgRating >= 0 && data.avgRating <= 5)) &&
+             data.likes is number && data.likes >= 0 && data.likes <= 1000000 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: EventTicketRequest
+    function isValidEventBooking(data) {
+      return data.keys().hasAll(['tourId', 'eventTitle', 'fullName', 'email', 'ticketTier', 'quantity', 'createdAt']) &&
+             data.keys().hasOnly(['tourId', 'eventTitle', 'city', 'fullName', 'email', 'phone', 'ticketTier', 'quantity', 'notes', 'createdAt']) &&
+             data.tourId is string && data.tourId.size() > 0 && data.tourId.size() <= 48 &&
+             data.eventTitle is string && data.eventTitle.size() > 0 && data.eventTitle.size() <= 140 &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 100 &&
+             data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+             data.ticketTier is string && data.ticketTier.size() > 0 && data.ticketTier.size() <= 50 &&
+             data.quantity is number && data.quantity >= 1 && data.quantity <= 20 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: Top10ReportCard
+    function isValidTop10ReportCard(data) {
+      return data.keys().hasAll([
+               'cardId', 'listId', 'targetAuthorName', 'graderProfileId', 'graderName',
+               'graderHandle', 'overallGrade', 'vibeScore', 'sequencingScore', 'replayScore', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'cardId', 'listId', 'targetAuthorName', 'graderProfileId', 'graderName',
+               'graderHandle', 'overallGrade', 'vibeScore', 'sequencingScore', 'replayScore', 'note', 'createdAt'
+             ]) &&
+             isValidId(data.cardId) &&
+             isValidId(data.listId) &&
+             data.targetAuthorName is string && data.targetAuthorName.size() > 0 && data.targetAuthorName.size() <= 60 &&
+             isValidId(data.graderProfileId) &&
+             data.graderName is string && data.graderName.size() > 0 && data.graderName.size() <= 60 &&
+             data.graderHandle is string && data.graderHandle.size() > 0 && data.graderHandle.size() <= 32 &&
+             data.overallGrade in ['S', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'D'] &&
+             data.vibeScore is number && data.vibeScore >= 1 && data.vibeScore <= 10 &&
+             data.sequencingScore is number && data.sequencingScore >= 1 && data.sequencingScore <= 10 &&
+             data.replayScore is number && data.replayScore >= 1 && data.replayScore <= 10 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: TourCityRequest
+    function isValidTourCityRequest(data) {
+      return data.keys().hasAll(['requestId', 'city', 'songTitle', 'createdAt']) &&
+             data.keys().hasOnly(['requestId', 'city', 'stateOrCountry', 'songTitle', 'fanName', 'fanHandle', 'createdAt']) &&
+             isValidId(data.requestId) &&
+             data.city is string && data.city.size() > 0 && data.city.size() <= 80 &&
+             (!('stateOrCountry' in data) || (data.stateOrCountry is string && data.stateOrCountry.size() <= 60)) &&
+             data.songTitle is string && data.songTitle.size() > 0 && data.songTitle.size() <= 140 &&
+             (!('fanName' in data) || (data.fanName is string && data.fanName.size() <= 60)) &&
+             (!('fanHandle' in data) || (data.fanHandle is string && data.fanHandle.size() <= 32)) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: MemberEnrollment
+    function isValidMembership(data) {
+      return data.keys().hasAll(['memberId', 'fullName', 'email', 'handle', 'tier', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['memberId', 'uid', 'fullName', 'email', 'handle', 'tier', 'status', 'createdAt']) &&
+             isValidId(data.memberId) &&
+             (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
+             data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 100 &&
+             data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
+             data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
+             data.tier in ['All-Access Member', 'VIP Studio Member'] &&
+             data.status in ['active', 'pending'] &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: SiteSponsor (Public main-page frame showcase — zero PII)
+    function isValidSiteSponsor(data) {
+      return data.keys().hasAll([
+               'sponsorId', 'brandName', 'tagline', 'accentTone', 'slotTier', 'active', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'sponsorId', 'brandName', 'tagline', 'websiteUrl', 'badgeText',
+               'accentTone', 'logoDataUrl', 'slotTier', 'active', 'createdAt'
+             ]) &&
+             isValidId(data.sponsorId) &&
+             data.brandName is string && data.brandName.size() > 0 && data.brandName.size() <= 60 &&
+             data.tagline is string && data.tagline.size() > 0 && data.tagline.size() <= 110 &&
+             (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 240 && data.websiteUrl.matches('^https?://.*'))) &&
+             (!('badgeText' in data) || (data.badgeText is string && data.badgeText.size() > 0 && data.badgeText.size() <= 18)) &&
+             data.accentTone in ['gold', 'cobalt', 'orange', 'emerald', 'rose', 'obsidian'] &&
+             (!('logoDataUrl' in data) || (data.logoDataUrl is string && data.logoDataUrl.size() <= 90000)) &&
+             data.slotTier in ['1-Day Frame', '7-Day Frame', '30-Day Frame', 'Season Partner'] &&
+             data.active is bool &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    function isValidVoiceRoomParticipant(data) {
+      return data.keys().hasAll([
+               'participantId', 'displayName', 'handle', 'avatarTone',
+               'role', 'muted', 'handRaised', 'joinedAt', 'lastSeenMs'
+             ]) &&
+             data.keys().hasOnly([
+               'participantId', 'profileId', 'displayName', 'handle', 'avatarDataUrl',
+               'avatarTone', 'role', 'muted', 'isSpeaking', 'speakingLevel',
+               'speakingUpdatedAtMs', 'handRaised', 'handRaisedAtMs', 'reaction',
+               'reactionAtMs', 'joinedAt', 'lastSeenMs'
+             ]) &&
+             isValidId(data.participantId) &&
+             (!('profileId' in data) || (data.profileId is string && data.profileId.size() > 0 && data.profileId.size() <= 64)) &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
+             data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
+             (!('avatarDataUrl' in data) || (data.avatarDataUrl is string && data.avatarDataUrl.size() <= 95000)) &&
+             data.avatarTone in ['orange', 'teal', 'navy', 'copper', 'tan', 'sand', 'brown', 'black'] &&
+             data.role in ['speaker', 'listener'] &&
+             data.muted is bool &&
+             (!('isSpeaking' in data) || data.isSpeaking is bool) &&
+             (!('speakingLevel' in data) || (data.speakingLevel is number && data.speakingLevel >= 0 && data.speakingLevel <= 1)) &&
+             (!('speakingUpdatedAtMs' in data) || (data.speakingUpdatedAtMs is number && data.speakingUpdatedAtMs >= 0)) &&
+             data.handRaised is bool &&
+             (!('handRaisedAtMs' in data) || (data.handRaisedAtMs is number && data.handRaisedAtMs >= 0)) &&
+             (!('reaction' in data) || (data.reaction is string && data.reaction.size() > 0 && data.reaction.size() <= 16)) &&
+             (!('reactionAtMs' in data) || (data.reactionAtMs is number && data.reactionAtMs >= 0)) &&
+             data.joinedAt is string && data.joinedAt.size() > 0 && data.joinedAt.size() <= 40 &&
+             data.lastSeenMs is number && data.lastSeenMs >= 0;
+    }
+
+    // Entity Validation: RadioAdSlot (Public on-air radio ad slot — zero PII)
+    function isValidRadioAdSlot(data) {
+      return data.keys().hasAll([
+               'slotId', 'stationOrBrand', 'adCopy', 'slotPlan', 'durationUnits',
+               'rateUsd', 'startsAt', 'expiresAt', 'accentTone', 'active', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'slotId', 'stationOrBrand', 'adCopy', 'websiteUrl', 'slotPlan',
+               'durationUnits', 'rateUsd', 'startsAt', 'expiresAt', 'accentTone', 'active', 'createdAt'
+             ]) &&
+             isValidId(data.slotId) &&
+             data.stationOrBrand is string && data.stationOrBrand.size() > 0 && data.stationOrBrand.size() <= 60 &&
+             data.adCopy is string && data.adCopy.size() > 0 && data.adCopy.size() <= 140 &&
+             (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 240 && data.websiteUrl.matches('^https?://.*'))) &&
+             data.slotPlan in ['Hourly', 'Daily', 'Weekly'] &&
+             data.durationUnits is number && data.durationUnits >= 1 && data.durationUnits <= 24 &&
+             data.rateUsd is number && data.rateUsd >= 1 && data.rateUsd <= 50000 &&
+             data.startsAt is string && data.startsAt.size() > 0 && data.startsAt.size() <= 40 &&
+             data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40 &&
+             data.accentTone in ['orange', 'cobalt', 'gold', 'emerald', 'rose'] &&
+             data.active is bool &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: ArtistTip (Public supporter shoutout — zero PII)
+    function isValidArtistTip(data) {
+      return data.keys().hasAll([
+               'tipId', 'supporterName', 'amountUsd', 'paymentMethod', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'tipId', 'supporterName', 'supporterHandle', 'amountUsd', 'note', 'paymentMethod', 'createdAt'
+             ]) &&
+             isValidId(data.tipId) &&
+             data.supporterName is string && data.supporterName.size() > 0 && data.supporterName.size() <= 50 &&
+             (!('supporterHandle' in data) || (data.supporterHandle is string && data.supporterHandle.size() > 0 && data.supporterHandle.size() <= 32)) &&
+             data.amountUsd is number && data.amountUsd >= 1 && data.amountUsd <= 10000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 140)) &&
+             data.paymentMethod in ['Apple Pay', 'Cash App', 'Card', 'Venmo', 'PayPal'] &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: BookingAvailabilitySlot (Public booking calendar availability — zero PII)
+    function isValidBookingAvailability(data) {
+      return data.keys().hasAll(['dateKey', 'status', 'requestCount', 'updatedAt']) &&
+             data.keys().hasOnly(['dateKey', 'status', 'requestCount', 'cityLabel', 'publicNote', 'updatedAt']) &&
+             isValidDateKey(data.dateKey) &&
+             data.status in ['open', 'pending', 'booked', 'blocked'] &&
+             data.requestCount is number && data.requestCount >= 0 && data.requestCount <= 1000 &&
+             (!('cityLabel' in data) || (data.cityLabel is string && data.cityLabel.size() <= 80)) &&
+             (!('publicNote' in data) || (data.publicNote is string && data.publicNote.size() <= 120)) &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // User profiles (PII protected: only owner or admin can read)
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUser(incoming());
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUser(incoming()) &&
+                    incoming().email == existing().email &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Fan guestbook messages
+    match /fan_messages/{messageId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidId(messageId) && isValidFanMessage(incoming());
+      allow delete: if isValidId(messageId) && ((isSignedIn() && existing().userId == request.auth.uid) || isAdmin());
+    }
+
+    // Inquiries (PII protected: only admin can read)
+    match /inquiries/{inquiryId} {
+      allow create: if isValidId(inquiryId) && isValidCollabInquiry(incoming());
+      allow read: if isAdmin();
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // Newsletter Subscribers (PII protected: public can subscribe, only admin can read/delete)
+    match /newsletter_subscribers/{subscriberId} {
+      allow create: if isValidId(subscriberId) && isValidNewsletterSubscriber(incoming());
+      allow read: if isAdmin();
+      allow delete: if isValidId(subscriberId) && isAdmin();
+    }
+
+    // Public Listener Profiles, Wrapped Stats, Wins, Streaks, Tasks, Trivia, Reviews, Achievements & Multi-Category Leaderboard
+    match /listener_profiles/{profileId} {
+      allow read: if true;
+      allow create: if isValidId(profileId) &&
+                    incoming().profileId == profileId &&
+                    isValidListenerProfile(incoming());
+      allow update: if isValidId(profileId) &&
+                    isValidListenerProfile(incoming()) &&
+                    incoming().profileId == existing().profileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().diff(existing()).affectedKeys().hasOnly([
+                      'handle', 'displayName', 'avatarTone', 'avatarDataUrl', 'tagline',
+                      'city', 'socialHandle',
+                      'totalListenSeconds', 'tracksPlayed', 'topTrackTitle', 'topArtist', 'topGenre',
+                      'streakDays', 'lastActiveDay', 'winsCount', 'completedTaskIds',
+                      'unlockedAchievementIds', 'quizPoints', 'reviewsCount', 'suggestionsCount',
+                      'clubPoints', 'pointsSpent', 'completedQuestIds', 'redeemedRewardIds',
+                      'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
+                      'dailyActivityMap',
+                      'xpScore', 'updatedAt'
+                    ]);
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    // Live Community Chat on Social Wall
+    match /community_chat/{messageId} {
+      allow read: if true;
+      allow create: if isValidId(messageId) && isValidCommunityChatMessage(incoming());
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Pinned Fan Notes on Social Wall
+    match /wall_notes/{noteId} {
+      allow read: if true;
+      allow create: if isValidId(noteId) && isValidWallNote(incoming());
+      allow delete: if isValidId(noteId) && isAdmin();
+    }
+
+    // Public Forum Threads & Replies on Social Wall
+    match /forum_threads/{threadId} {
+      allow read: if true;
+      allow create: if isValidId(threadId) &&
+                    incoming().upvotes == 1 &&
+                    incoming().replyCount == 0 &&
+                    isValidForumThread(incoming());
+      allow update: if isValidId(threadId) &&
+                    isValidForumThread(incoming()) &&
+                    incoming().profileId == existing().profileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().title == existing().title &&
+                    incoming().body == existing().body &&
+                    incoming().category == existing().category &&
+                    (
+                      isAdmin() ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['upvotes']) &&
+                       incoming().upvotes == existing().upvotes + 1) ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'lastActivityAt']) &&
+                       incoming().replyCount == existing().replyCount + 1)
+                    );
+      allow delete: if isValidId(threadId) && isAdmin();
+
+      match /replies/{replyId} {
+        allow read: if true;
+        allow create: if isValidId(threadId) &&
+                      isValidId(replyId) &&
+                      exists(/databases/$(database)/documents/forum_threads/$(threadId)) &&
+                      isValidForumReply(incoming());
+        allow delete: if isValidId(threadId) && isValidId(replyId) && isAdmin();
+      }
+    }
+
+    // Community Suggestions Feedback & Upvotes
+    match /community_suggestions/{suggestionId} {
+      allow read: if true;
+      allow create: if isValidId(suggestionId) &&
+                    incoming().upvotes == 1 &&
+                    incoming().status == 'Open' &&
+                    isValidCommunitySuggestion(incoming());
+      allow update: if isValidId(suggestionId) &&
+                    isValidCommunitySuggestion(incoming()) &&
+                    incoming().profileId == existing().profileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().title == existing().title &&
+                    incoming().details == existing().details &&
+                    incoming().category == existing().category &&
+                    (
+                      isAdmin() ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['upvotes']) &&
+                       incoming().status == existing().status &&
+                       incoming().upvotes == existing().upvotes + 1)
+                    );
+      allow delete: if isValidId(suggestionId) && isAdmin();
+    }
+
+    // Listener Reviews & Rewards
+    match /listener_reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isValidId(reviewId) &&
+                    incoming().helpfulCount == 0 &&
+                    isValidListenerReview(incoming());
+      allow update: if isValidId(reviewId) &&
+                    isValidListenerReview(incoming()) &&
+                    incoming().profileId == existing().profileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().headline == existing().headline &&
+                    incoming().comment == existing().comment &&
+                    incoming().targetLabel == existing().targetLabel &&
+                    incoming().rating == existing().rating &&
+                    incoming().rewardXp == existing().rewardXp &&
+                    (
+                      isAdmin() ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount']) &&
+                       incoming().helpfulCount == existing().helpfulCount + 1)
+                    );
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // Real-time @-Mention Notifications
+    match /mention_notifications/{notificationId} {
+      allow read: if true;
+      allow create: if isValidId(notificationId) &&
+                    incoming().isRead == false &&
+                    isValidMentionNotification(incoming());
+      allow update: if isValidId(notificationId) &&
+                    isValidMentionNotification(incoming()) &&
+                    incoming().targetHandle == existing().targetHandle &&
+                    incoming().fromProfileId == existing().fromProfileId &&
+                    incoming().fromHandle == existing().fromHandle &&
+                    incoming().sourceType == existing().sourceType &&
+                    incoming().snippet == existing().snippet &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) &&
+                       incoming().isRead == true)
+                    );
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // HUD Global Site Visitor Counter & Daily Stacked Visit Breakdown
+    match /site_stats/{statId} {
+      allow read: if statId == 'global' || statId.matches('^daily_[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      allow create: if (
+                      statId == 'global' &&
+                      isValidSiteStats(incoming()) &&
+                      incoming().totalVisits == 1
+                    ) || (
+                      statId.matches('^daily_[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+                      isValidDailySiteStats(incoming()) &&
+                      incoming().totalVisits <= 1 &&
+                      incoming().newVisits <= 1 &&
+                      incoming().returningVisits <= 1 &&
+                      incoming().clubExplorers <= 1
+                    );
+      allow update: if (
+                      statId == 'global' &&
+                      isValidSiteStats(incoming()) &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['totalVisits', 'updatedAt']) &&
+                      incoming().totalVisits == existing().totalVisits + 1
+                    ) || (
+                      statId.matches('^daily_[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+                      isValidDailySiteStats(incoming()) &&
+                      incoming().dateKey == existing().dateKey &&
+                      incoming().totalVisits >= existing().totalVisits &&
+                      incoming().totalVisits <= existing().totalVisits + 1 &&
+                      incoming().newVisits >= existing().newVisits &&
+                      incoming().newVisits <= existing().newVisits + 1 &&
+                      incoming().returningVisits >= existing().returningVisits &&
+                      incoming().returningVisits <= existing().returningVisits + 1 &&
+                      incoming().clubExplorers >= existing().clubExplorers &&
+                      incoming().clubExplorers <= existing().clubExplorers + 1
+                    );
+    }
+
+    // Live Active Visitors Presence ('here right now')
+    match /active_presence/{sessionId} {
+      allow read: if true;
+      allow create, update: if isValidId(sessionId) &&
+                            isValidActivePresence(incoming()) &&
+                            incoming().sessionId == sessionId;
+      allow delete: if isValidId(sessionId);
+    }
+
+    // Cashed-in Club Point Reward Vouchers
+    match /reward_redemptions/{redemptionId} {
+      allow read: if true;
+      allow create: if isValidId(redemptionId) && isValidRewardRedemption(incoming());
+      allow delete: if isValidId(redemptionId) && isAdmin();
+    }
+
+    // Live Track Competition Battles
+    match /music_battles/{battleId} {
+      allow read: if true;
+      allow create: if isValidId(battleId) &&
+                    incoming().battleId == battleId &&
+                    isValidMusicBattle(incoming());
+      allow update: if isValidId(battleId) &&
+                    isValidMusicBattle(incoming()) &&
+                    incoming().battleId == existing().battleId &&
+                    incoming().trackAId == existing().trackAId &&
+                    incoming().trackBId == existing().trackBId &&
+                    (
+                      isAdmin() ||
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['votesA', 'updatedAt']) &&
+                        incoming().votesA == existing().votesA + 1 &&
+                        incoming().votesB == existing().votesB
+                      ) ||
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['votesB', 'updatedAt']) &&
+                        incoming().votesB == existing().votesB + 1 &&
+                        incoming().votesA == existing().votesA
+                      )
+                    );
+      allow delete: if isValidId(battleId) && isAdmin();
+    }
+
+    // Shareable User Top 10 Track Lists
+    match /top10_lists/{listId} {
+      allow read: if true;
+      allow create: if isValidId(listId) &&
+                    incoming().listId == listId &&
+                    incoming().likes == 0 &&
+                    isValidUserTop10List(incoming());
+      allow update: if isValidId(listId) &&
+                    isValidUserTop10List(incoming()) &&
+                    incoming().listId == existing().listId &&
+                    incoming().profileId == existing().profileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['likes']) &&
+                        incoming().likes == existing().likes + 1
+                      )
+                    );
+      allow delete: if isValidId(listId) && isAdmin();
+    }
+
+    // Tour Tickets & Event Bookings (PII protected)
+    match /event_bookings/{bookingId} {
+      allow create: if isValidId(bookingId) && isValidEventBooking(incoming());
+      allow read, delete: if isAdmin();
+    }
+
+    // Fan Report Cards grading community Top 10 builds
+    match /top10_report_cards/{cardId} {
+      allow read: if true;
+      allow create: if isValidId(cardId) &&
+                    incoming().cardId == cardId &&
+                    isValidTop10ReportCard(incoming());
+      allow delete: if isValidId(cardId) && isAdmin();
+    }
+
+    // Fan Tour City & Song Requests (when no tour dates are live)
+    match /tour_city_requests/{requestId} {
+      allow read: if true;
+      allow create: if isValidId(requestId) &&
+                    incoming().requestId == requestId &&
+                    isValidTourCityRequest(incoming());
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Official Member Sign Ups (PII protected: owner or admin read only)
+    match /memberships/{memberId} {
+      allow create: if isValidId(memberId) &&
+                    incoming().memberId == memberId &&
+                    isValidMembership(incoming());
+      allow read: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow delete: if isValidId(memberId) && isAdmin();
+    }
+
+    // Site Sponsors featured in the Main Page Top Frame Slot (Public display, zero PII)
+    match /site_sponsors/{sponsorId} {
+      allow read: if true;
+      allow create: if isValidId(sponsorId) &&
+                    incoming().sponsorId == sponsorId &&
+                    incoming().active == true &&
+                    isValidSiteSponsor(incoming());
+      allow update: if isValidId(sponsorId) &&
+                    isAdmin() &&
+                    isValidSiteSponsor(incoming()) &&
+                    incoming().sponsorId == existing().sponsorId &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(sponsorId) && isAdmin();
+    }
+
+    // Live Clubhouse / Spaces Voice Room Participants (Public live presence, zero PII)
+    match /voice_room_participants/{participantId} {
+      allow read: if true;
+      allow create: if isValidId(participantId) &&
+                    incoming().participantId == participantId &&
+                    isValidVoiceRoomParticipant(incoming());
+      allow update: if isValidId(participantId) &&
+                    isValidVoiceRoomParticipant(incoming()) &&
+                    incoming().participantId == existing().participantId &&
+                    incoming().diff(existing()).affectedKeys().hasOnly([
+                      'profileId', 'displayName', 'handle', 'avatarDataUrl',
+                      'avatarTone', 'role', 'muted', 'isSpeaking', 'speakingLevel',
+                      'speakingUpdatedAtMs', 'handRaised', 'handRaisedAtMs',
+                      'reaction', 'reactionAtMs', 'joinedAt', 'lastSeenMs'
+                    ]);
+      allow delete: if isValidId(participantId);
+    }
+
+    // Paid Radio On-Air Ad Slots (Hourly, Daily, Weekly — Public display, zero PII)
+    match /radio_ad_slots/{slotId} {
+      allow read: if true;
+      allow create: if isValidId(slotId) &&
+                    incoming().slotId == slotId &&
+                    incoming().active == true &&
+                    isValidRadioAdSlot(incoming());
+      allow update: if isValidId(slotId) &&
+                    isAdmin() &&
+                    isValidRadioAdSlot(incoming()) &&
+                    incoming().slotId == existing().slotId &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(slotId) && isAdmin();
+    }
+
+    // Artist Tip Jar Shoutouts (Public display, zero PII)
+    match /artist_tips/{tipId} {
+      allow read: if true;
+      allow create: if isValidId(tipId) &&
+                    incoming().tipId == tipId &&
+                    isValidArtistTip(incoming());
+      allow update: if false;
+      allow delete: if isValidId(tipId) && isAdmin();
+    }
+
+    // Real-Time Booking Availability Calendar Slots (Public display, zero PII; private bookings stay in event_bookings)
+    match /booking_availability/{dateKey} {
+      allow read: if true;
+      allow create: if isValidDateKey(dateKey) &&
+                    incoming().dateKey == dateKey &&
+                    isValidBookingAvailability(incoming()) &&
+                    (
+                      isAdmin() ||
+                      (
+                        incoming().status == 'pending' &&
+                        incoming().requestCount == 1 &&
+                        !('publicNote' in incoming())
+                      )
+                    );
+      allow update: if isValidDateKey(dateKey) &&
+                    isValidBookingAvailability(incoming()) &&
+                    incoming().dateKey == existing().dateKey &&
+                    (
+                      isAdmin() ||
+                      (
+                        existing().status in ['open', 'pending'] &&
+                        incoming().status == 'pending' &&
+                        incoming().requestCount == existing().requestCount + 1 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'requestCount', 'cityLabel', 'updatedAt'])
+                      )
+                    );
+      allow delete: if isValidDateKey(dateKey) && isAdmin();
+    }
+  }
+}

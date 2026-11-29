@@ -1,0 +1,1282 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered fan or member profile via Google Sign-In",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["email", "displayName", "createdAt"]
+    },
+    "FanMessage": {
+      "title": "FanMessage",
+      "description": "Legacy signed-in guestbook shoutout",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "userPhoto": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 1
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["userId", "userName", "content", "createdAt"]
+    },
+    "CollabInquiry": {
+      "title": "CollabInquiry",
+      "description": "Brand partnership, media, or booking request",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "company": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "projectType": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["name", "email", "message", "createdAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Fan email subscription for future updates, drops, and tour announcements",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "interests": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "ListenerProfile": {
+      "title": "ListenerProfile",
+      "description": "Public listener profile without Google login showing Wrapped listening stats, wins, streaks, tasks, trivia points, review rewards, achievements, and multi-category leaderboard rank",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "totalListenSeconds": {
+          "type": "number"
+        },
+        "tracksPlayed": {
+          "type": "number"
+        },
+        "topTrackTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "topArtist": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "topGenre": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "lastActiveDay": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "winsCount": {
+          "type": "number"
+        },
+        "completedTaskIds": {
+          "type": "array"
+        },
+        "unlockedAchievementIds": {
+          "type": "array"
+        },
+        "quizPoints": {
+          "type": "number"
+        },
+        "reviewsCount": {
+          "type": "number"
+        },
+        "suggestionsCount": {
+          "type": "number"
+        },
+        "clubPoints": {
+          "type": "number"
+        },
+        "pointsSpent": {
+          "type": "number"
+        },
+        "completedQuestIds": {
+          "type": "array"
+        },
+        "redeemedRewardIds": {
+          "type": "array"
+        },
+        "xpScore": {
+          "type": "number"
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "socialHandle": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "wheelSpins": {
+          "type": "number"
+        },
+        "battlesVoted": {
+          "type": "number"
+        },
+        "top10SharedCount": {
+          "type": "number"
+        },
+        "top10TrackIds": {
+          "type": "array"
+        },
+        "dailyActivityMap": {
+          "type": "object",
+          "description": "Last 30 days of per-day listening seconds, tracks played, and streak day synced across devices"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "handle",
+        "displayName",
+        "avatarTone",
+        "totalListenSeconds",
+        "tracksPlayed",
+        "streakDays",
+        "lastActiveDay",
+        "winsCount",
+        "completedTaskIds",
+        "xpScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityChatMessage": {
+      "title": "CommunityChatMessage",
+      "description": "Live community chat message on the Social Wall",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "winsCount": {
+          "type": "number"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "replyToName": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "authorName",
+        "authorHandle",
+        "avatarTone",
+        "streakDays",
+        "winsCount",
+        "content",
+        "createdAt"
+      ]
+    },
+    "WallNote": {
+      "title": "WallNote",
+      "description": "Pinned fan note left on the Social Wall",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "noteTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "trackTag": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pinType": {
+          "type": "string",
+          "enum": ["note", "clip", "battle", "fan_art"]
+        },
+        "mediaUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "authorName",
+        "authorHandle",
+        "noteTone",
+        "note",
+        "createdAt"
+      ]
+    },
+    "ForumThread": {
+      "title": "ForumThread",
+      "description": "Public forum discussion thread in Social Wall",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Music & Stems", "Lookbook & Fit", "Tour Meetups", "General"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1200
+        },
+        "upvotes": {
+          "type": "number"
+        },
+        "replyCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "authorName",
+        "authorHandle",
+        "avatarTone",
+        "category",
+        "title",
+        "body",
+        "upvotes",
+        "replyCount",
+        "createdAt",
+        "lastActivityAt"
+      ]
+    },
+    "ForumReply": {
+      "title": "ForumReply",
+      "description": "Reply to a public forum thread",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "authorName",
+        "authorHandle",
+        "avatarTone",
+        "body",
+        "createdAt"
+      ]
+    },
+    "CommunitySuggestion": {
+      "title": "CommunitySuggestion",
+      "description": "Community feedback & feature/music suggestion with upvotes",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Music & Beats", "Website & 3D", "Merch & Lookbook", "Tour & Events"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "details": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 800
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "Under Review", "Planned", "Shipped"]
+        },
+        "upvotes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "authorName",
+        "authorHandle",
+        "avatarTone",
+        "category",
+        "title",
+        "details",
+        "status",
+        "upvotes",
+        "createdAt"
+      ]
+    },
+    "ListenerReview": {
+      "title": "ListenerReview",
+      "description": "Track, catalog, or experience review earning listener reward XP and wins",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "targetLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "rating": {
+          "type": "number"
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "helpfulCount": {
+          "type": "number"
+        },
+        "rewardXp": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "authorName",
+        "authorHandle",
+        "avatarTone",
+        "targetLabel",
+        "rating",
+        "headline",
+        "comment",
+        "helpfulCount",
+        "rewardXp",
+        "createdAt"
+      ]
+    },
+    "MentionNotification": {
+      "title": "MentionNotification",
+      "description": "Real-time notification triggered when a listener @-mentions another user in Social Wall chat, wall notes, or public forum posts",
+      "type": "object",
+      "properties": {
+        "targetHandle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "fromProfileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "fromHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "fromAvatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["chat", "note", "forum_thread", "forum_reply"]
+        },
+        "snippet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "targetHandle",
+        "fromProfileId",
+        "fromName",
+        "fromHandle",
+        "fromAvatarTone",
+        "sourceType",
+        "snippet",
+        "isRead",
+        "createdAt"
+      ]
+    },
+    "SiteStats": {
+      "title": "SiteStats",
+      "description": "Global site visitor counter and daily stacked visit breakdown",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "totalVisits": {
+          "type": "number"
+        },
+        "newVisits": {
+          "type": "number"
+        },
+        "returningVisits": {
+          "type": "number"
+        },
+        "clubExplorers": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["totalVisits", "updatedAt"]
+    },
+    "ActivePresence": {
+      "title": "ActivePresence",
+      "description": "Real-time active site visitor heartbeat for live 'here right now' HUD counter",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "activeView": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastSeenMs": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["sessionId", "lastSeenMs", "updatedAt"]
+    },
+    "RewardRedemption": {
+      "title": "RewardRedemption",
+      "description": "Verified voucher created when a listener cashes in Club Points for a reward or VIP perk",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "holderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "holderHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "rewardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "rewardTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "pointsCost": {
+          "type": "number"
+        },
+        "voucherCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "profileId",
+        "holderName",
+        "holderHandle",
+        "rewardId",
+        "rewardTitle",
+        "pointsCost",
+        "voucherCode",
+        "createdAt"
+      ]
+    },
+    "MusicBattle": {
+      "title": "MusicBattle",
+      "description": "Live fan track battle scoreboard and vote counts",
+      "type": "object",
+      "properties": {
+        "battleId": { "type": "string", "maxLength": 48 },
+        "title": { "type": "string", "maxLength": 120 },
+        "trackAId": { "type": "string", "maxLength": 48 },
+        "trackATitle": { "type": "string", "maxLength": 120 },
+        "trackBId": { "type": "string", "maxLength": 48 },
+        "trackBTitle": { "type": "string", "maxLength": 120 },
+        "votesA": { "type": "number" },
+        "votesB": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["battleId", "title", "trackAId", "trackATitle", "trackBId", "trackBTitle", "votesA", "votesB", "updatedAt"]
+    },
+    "UserTop10List": {
+      "title": "UserTop10List",
+      "description": "Shareable listener Top 10 track list with ratings",
+      "type": "object",
+      "properties": {
+        "listId": { "type": "string", "maxLength": 64 },
+        "profileId": { "type": "string", "maxLength": 64 },
+        "authorName": { "type": "string", "maxLength": 50 },
+        "authorHandle": { "type": "string", "maxLength": 32 },
+        "city": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 100 },
+        "trackIds": { "type": "array" },
+        "avgRating": { "type": "number" },
+        "likes": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["listId", "profileId", "authorName", "authorHandle", "title", "trackIds", "likes", "createdAt"]
+    },
+    "EventTicketRequest": {
+      "title": "EventTicketRequest",
+      "description": "Tour ticket & VIP event reservation inquiry",
+      "type": "object",
+      "properties": {
+        "tourId": { "type": "string", "maxLength": 48 },
+        "eventTitle": { "type": "string", "maxLength": 140 },
+        "city": { "type": "string", "maxLength": 80 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "ticketTier": { "type": "string", "maxLength": 50 },
+        "quantity": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["tourId", "eventTitle", "fullName", "email", "ticketTier", "quantity", "createdAt"]
+    },
+    "Top10ReportCard": {
+      "title": "Top10ReportCard",
+      "description": "Fan report card grading another user's Top 10 build with letter grade, sub-scores, and critique note",
+      "type": "object",
+      "properties": {
+        "cardId": { "type": "string", "maxLength": 64 },
+        "listId": { "type": "string", "maxLength": 64 },
+        "targetProfileId": { "type": "string", "maxLength": 64 },
+        "graderProfileId": { "type": "string", "maxLength": 64 },
+        "graderName": { "type": "string", "maxLength": 50 },
+        "graderHandle": { "type": "string", "maxLength": 32 },
+        "letterGrade": {
+          "type": "string",
+          "enum": ["S", "A+", "A", "B+", "B", "C+", "C", "D"]
+        },
+        "vibeScore": { "type": "number" },
+        "sequencingScore": { "type": "number" },
+        "replayScore": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "cardId",
+        "listId",
+        "targetProfileId",
+        "graderProfileId",
+        "graderName",
+        "graderHandle",
+        "letterGrade",
+        "vibeScore",
+        "sequencingScore",
+        "replayScore",
+        "createdAt"
+      ]
+    },
+    "TourCityRequest": {
+      "title": "TourCityRequest",
+      "description": "Fan request for a future tour city stop and the song they want to hear live",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "maxLength": 64 },
+        "city": { "type": "string", "maxLength": 80 },
+        "songTitle": { "type": "string", "maxLength": 140 },
+        "fanName": { "type": "string", "maxLength": 60 },
+        "fanHandle": { "type": "string", "maxLength": 32 },
+        "note": { "type": "string", "maxLength": 220 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["requestId", "city", "songTitle", "fanName", "createdAt"]
+    },
+    "MemberEnrollment": {
+      "title": "MemberEnrollment",
+      "description": "Official Member sign-up unlocking Courses, Music Videos, and Exclusive IRL Vids (distinct from Free Profile)",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 64 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "handle": { "type": "string", "maxLength": 32 },
+        "tier": { "type": "string", "enum": ["member", "vip_all_access"] },
+        "status": { "type": "string", "enum": ["active"] },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["memberId", "fullName", "email", "tier", "status", "createdAt"]
+    },
+    "SiteSponsor": {
+      "title": "SiteSponsor",
+      "description": "Public brand sponsor card featured in the main page top frame slot (zero PII; private contact stored separately in event_bookings)",
+      "type": "object",
+      "properties": {
+        "sponsorId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110
+        },
+        "websiteUrl": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "badgeText": {
+          "type": "string",
+          "maxLength": 18
+        },
+        "accentTone": {
+          "type": "string",
+          "enum": ["gold", "cobalt", "orange", "emerald", "rose", "obsidian"]
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "maxLength": 90000
+        },
+        "slotTier": {
+          "type": "string",
+          "enum": ["1-Day Frame", "7-Day Frame", "30-Day Frame", "Season Partner"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "sponsorId",
+        "brandName",
+        "tagline",
+        "accentTone",
+        "slotTier",
+        "active",
+        "createdAt"
+      ]
+    },
+    "VoiceRoomParticipant": {
+      "title": "VoiceRoomParticipant",
+      "description": "Live participant currently inside the Clubhouse / Spaces voice room with their own profile picture and speaking/listening state",
+      "type": "object",
+      "properties": {
+        "participantId": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarDataUrl": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "avatarTone": {
+          "type": "string",
+          "enum": ["orange", "teal", "navy", "copper", "tan", "sand", "brown", "black"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["speaker", "listener"]
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "isSpeaking": {
+          "type": "boolean"
+        },
+        "speakingLevel": {
+          "type": "number"
+        },
+        "speakingUpdatedAtMs": {
+          "type": "number"
+        },
+        "handRaised": {
+          "type": "boolean"
+        },
+        "handRaisedAtMs": {
+          "type": "number"
+        },
+        "reaction": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "reactionAtMs": {
+          "type": "number"
+        },
+        "joinedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastSeenMs": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "participantId",
+        "displayName",
+        "handle",
+        "avatarTone",
+        "role",
+        "muted",
+        "handRaised",
+        "joinedAt",
+        "lastSeenMs"
+      ]
+    },
+    "RadioAdSlot": {
+      "title": "RadioAdSlot",
+      "description": "Paid radio on-air ad slot (Hourly, Daily, or Weekly) displayed live in the Music & Radio player (zero PII; private billing contact stored separately in event_bookings)",
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stationOrBrand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "adCopy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "websiteUrl": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "slotPlan": {
+          "type": "string",
+          "enum": ["Hourly", "Daily", "Weekly"]
+        },
+        "durationUnits": {
+          "type": "number"
+        },
+        "rateUsd": {
+          "type": "number"
+        },
+        "startsAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accentTone": {
+          "type": "string",
+          "enum": ["orange", "cobalt", "gold", "emerald", "rose"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "slotId",
+        "stationOrBrand",
+        "adCopy",
+        "slotPlan",
+        "durationUnits",
+        "rateUsd",
+        "startsAt",
+        "expiresAt",
+        "accentTone",
+        "active",
+        "createdAt"
+      ]
+    },
+    "ArtistTip": {
+      "title": "ArtistTip",
+      "description": "Public supporter tip shoutout record (zero PII; optional private receipt email stored separately in event_bookings)",
+      "type": "object",
+      "properties": {
+        "tipId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "supporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "supporterHandle": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "amountUsd": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Apple Pay", "Cash App", "Card", "Venmo", "PayPal"]
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "tipId",
+        "supporterName",
+        "amountUsd",
+        "paymentMethod",
+        "createdAt"
+      ]
+    },
+    "BookingAvailabilitySlot": {
+      "title": "BookingAvailabilitySlot",
+      "description": "Public zero-PII booking calendar availability state for a specific YYYY-MM-DD date synced with event_bookings",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "pending", "booked", "blocked"]
+        },
+        "requestCount": {
+          "type": "number"
+        },
+        "cityLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "publicNote": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["dateKey", "status", "requestCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User member documents"
+    },
+    "/fan_messages/{messageId}": {
+      "schema": "FanMessage",
+      "description": "Public fan guestbook shoutouts"
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": "CollabInquiry",
+      "description": "Inquiries for brand collabs, media, bookings"
+    },
+    "/newsletter_subscribers/{subscriberId}": {
+      "schema": "NewsletterSubscriber",
+      "description": "Fan newsletter email subscriptions for future updates"
+    },
+    "/listener_profiles/{profileId}": {
+      "schema": "ListenerProfile",
+      "description": "Public listener profiles with Wrapped stats, wins, streaks, tasks, trivia points, review rewards, achievements, city, wheel spins, and live leaderboard ranking"
+    },
+    "/community_chat/{messageId}": {
+      "schema": "CommunityChatMessage",
+      "description": "Real-time community chat messages on Social Wall"
+    },
+    "/wall_notes/{noteId}": {
+      "schema": "WallNote",
+      "description": "Fan notes & visitor-pinned clips/moments on the Social Wall"
+    },
+    "/forum_threads/{threadId}": {
+      "schema": "ForumThread",
+      "description": "Public forum discussion threads on Social Wall"
+    },
+    "/forum_threads/{threadId}/replies/{replyId}": {
+      "schema": "ForumReply",
+      "description": "Replies within a public forum discussion thread"
+    },
+    "/community_suggestions/{suggestionId}": {
+      "schema": "CommunitySuggestion",
+      "description": "Community suggestions, feedback & upvotes"
+    },
+    "/listener_reviews/{reviewId}": {
+      "schema": "ListenerReview",
+      "description": "Track & experience reviews with listener XP rewards"
+    },
+    "/mention_notifications/{notificationId}": {
+      "schema": "MentionNotification",
+      "description": "Real-time @-mention notifications for Social Wall chat, wall notes, and forum threads/replies"
+    },
+    "/site_stats/{statId}": {
+      "schema": "SiteStats",
+      "description": "Global HUD site visitor ticker counter and daily traffic breakdown"
+    },
+    "/active_presence/{sessionId}": {
+      "schema": "ActivePresence",
+      "description": "Live visitor heartbeat presence records for 'here right now' count"
+    },
+    "/reward_redemptions/{redemptionId}": {
+      "schema": "RewardRedemption",
+      "description": "Cashed-in Club Point reward vouchers and perk redemptions"
+    },
+    "/music_battles/{battleId}": {
+      "schema": "MusicBattle",
+      "description": "Live track competition battles & fan votes"
+    },
+    "/top10_lists/{listId}": {
+      "schema": "UserTop10List",
+      "description": "Shareable listener Top 10 track lists"
+    },
+    "/event_bookings/{bookingId}": {
+      "schema": "EventTicketRequest",
+      "description": "Tour tickets & VIP event reservation requests"
+    },
+    "/top10_report_cards/{cardId}": {
+      "schema": "Top10ReportCard",
+      "description": "Fan report card grades and feedback on other users' Top 10 builds"
+    },
+    "/tour_city_requests/{requestId}": {
+      "schema": "TourCityRequest",
+      "description": "Fan city & song requests for upcoming live tour routing"
+    },
+    "/memberships/{memberId}": {
+      "schema": "MemberEnrollment",
+      "description": "Official Member sign-up records (PII protected to owner/admin)"
+    },
+    "/site_sponsors/{sponsorId}": {
+      "schema": "SiteSponsor",
+      "description": "Public brand sponsor cards featured in the main page top frame slot"
+    },
+    "/voice_room_participants/{participantId}": {
+      "schema": "VoiceRoomParticipant",
+      "description": "Live Clubhouse / Spaces voice room participants currently in the room"
+    },
+    "/radio_ad_slots/{slotId}": {
+      "schema": "RadioAdSlot",
+      "description": "Paid Hourly, Daily, and Weekly radio on-air ad slots displayed in the Music & Radio player"
+    },
+    "/artist_tips/{tipId}": {
+      "schema": "ArtistTip",
+      "description": "Public supporter tip shoutouts (zero PII)"
+    },
+    "/booking_availability/{dateKey}": {
+      "schema": "BookingAvailabilitySlot",
+      "description": "Public real-time date availability statuses for the TourModal booking calendar (zero PII)"
+    }
+  }
+}
