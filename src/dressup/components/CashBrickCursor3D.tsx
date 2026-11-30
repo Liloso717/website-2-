@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { releaseCanvas, safeAddMediaQueryListener } from '../utils/mobilePerf';
+import { createAfterDraw } from '../../utils/glFrameSync';
 
 interface CashBrickCursor3DProps {
   enabled?: boolean;
@@ -461,37 +462,13 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
     let lastTs = performance.now();
     let orbitAngle = 0.55;
 
-    const glCtx = renderer.getContext();
-    const isWebGL2 =
-      typeof WebGL2RenderingContext !== 'undefined' &&
-      glCtx instanceof WebGL2RenderingContext;
-
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      if (isWebGL2) {
-        const gl2 = glCtx as WebGL2RenderingContext;
-        const sync = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        if (sync) {
-          gl2.flush();
-          const poll = () => {
-            if (disposed) {
-              gl2.deleteSync(sync);
-              return;
-            }
-            const state = gl2.getSyncParameter(sync, gl2.SYNC_STATUS);
-            if (state === gl2.UNSIGNALED) {
-              timerId = window.setTimeout(poll, 5);
-            } else {
-              gl2.deleteSync(sync);
-              timerId = window.setTimeout(cb, 80);
-            }
-          };
-          timerId = window.setTimeout(poll, 5);
-          return;
-        }
+    const afterDraw = createAfterDraw(
+      renderer.getContext(),
+      () => disposed,
+      (id) => {
+        timerId = id;
       }
-      timerId = window.setTimeout(cb, 80);
-    }
+    );
 
     const tick = () => {
       if (disposed) return;

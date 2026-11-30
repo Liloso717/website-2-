@@ -135,6 +135,34 @@ function formatTimestamp(iso?: string): string {
   });
 }
 
+function AdminDeleteButton({
+  deleting,
+  confirming,
+  onClick,
+  className = '',
+}: {
+  deleting: boolean;
+  confirming: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={deleting}
+      onClick={onClick}
+      className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${className} ${
+        confirming
+          ? 'bg-rose-500 text-white'
+          : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
+      }`}
+    >
+      <Trash2 className="w-3 h-3 shrink-0" />
+      <span>{deleting ? 'Removing...' : confirming ? 'Confirm Delete' : 'Delete'}</span>
+    </button>
+  );
+}
+
 export function AdminInboxModal({
   currentUser,
   isOwnerAdmin,
@@ -718,25 +746,12 @@ export function AdminInboxModal({
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={deletingKey === deleteKey}
+                      <AdminDeleteButton
+                        deleting={deletingKey === deleteKey}
+                        confirming={isConfirming}
                         onClick={() => handleDelete('event_bookings', item.id)}
-                        className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-                          isConfirming
-                            ? 'bg-rose-500 text-white'
-                            : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
-                        }`}
-                      >
-                        <Trash2 className="w-3 h-3 shrink-0" />
-                        <span>
-                          {deletingKey === deleteKey
-                            ? 'Removing...'
-                            : isConfirming
-                            ? 'Confirm Delete'
-                            : 'Delete'}
-                        </span>
-                      </button>
+                        className="whitespace-nowrap"
+                      />
                     </div>
                   </article>
                 );
@@ -850,25 +865,11 @@ export function AdminInboxModal({
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={deletingKey === deleteKey}
+                      <AdminDeleteButton
+                        deleting={deletingKey === deleteKey}
+                        confirming={isConfirming}
                         onClick={() => handleDelete('inquiries', inq.id)}
-                        className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                          isConfirming
-                            ? 'bg-rose-500 text-white'
-                            : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
-                        }`}
-                      >
-                        <Trash2 className="w-3 h-3 shrink-0" />
-                        <span>
-                          {deletingKey === deleteKey
-                            ? 'Removing...'
-                            : isConfirming
-                            ? 'Confirm Delete'
-                            : 'Delete'}
-                        </span>
-                      </button>
+                      />
                     </div>
                   </article>
                 );
@@ -959,25 +960,11 @@ export function AdminInboxModal({
                         )}
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={deletingKey === deleteKey}
+                      <AdminDeleteButton
+                        deleting={deletingKey === deleteKey}
+                        confirming={isConfirming}
                         onClick={() => handleDelete('community_suggestions', fb.id)}
-                        className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                          isConfirming
-                            ? 'bg-rose-500 text-white'
-                            : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
-                        }`}
-                      >
-                        <Trash2 className="w-3 h-3 shrink-0" />
-                        <span>
-                          {deletingKey === deleteKey
-                            ? 'Removing...'
-                            : isConfirming
-                            ? 'Confirm Delete'
-                            : 'Delete'}
-                        </span>
-                      </button>
+                      />
                     </div>
                   </article>
                 );
@@ -1068,25 +1055,11 @@ export function AdminInboxModal({
                         )}
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={deletingKey === deleteKey}
+                      <AdminDeleteButton
+                        deleting={deletingKey === deleteKey}
+                        confirming={isConfirming}
                         onClick={() => handleDelete('tour_city_requests', req.requestId)}
-                        className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                          isConfirming
-                            ? 'bg-rose-500 text-white'
-                            : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
-                        }`}
-                      >
-                        <Trash2 className="w-3 h-3 shrink-0" />
-                        <span>
-                          {deletingKey === deleteKey
-                            ? 'Removing...'
-                            : isConfirming
-                            ? 'Confirm Delete'
-                            : 'Delete'}
-                        </span>
-                      </button>
+                      />
                     </div>
                   </article>
                 );

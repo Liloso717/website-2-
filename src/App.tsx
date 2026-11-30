@@ -44,6 +44,7 @@ import {
   signInWithGoogleCalendar,
   signInWithGoogleCommunity,
   signOutUser,
+  ensureGuestAuth,
 } from './firebase';
 import {
   createGoogleCalendarEvent,
@@ -1501,7 +1502,6 @@ export default function App() {
   const [sharedProfileLoading, setSharedProfileLoading] = useState<boolean>(false);
 
   const [totalSiteVisits, setTotalSiteVisits] = useState<number>(1);
-  const [siteVisitsLoaded, setSiteVisitsLoaded] = useState<boolean>(false);
   const [dailyVisitHistory, setDailyVisitHistory] = useState<DailySiteVisitPoint[]>([]);
   const [activePresenceRecords, setActivePresenceRecords] = useState<ActivePresenceRecord[]>([]);
   const [mentionNotifications, setMentionNotifications] = useState<MentionNotification[]>([]);
@@ -1679,11 +1679,8 @@ export default function App() {
       unsubVisits = subscribeSiteVisitStats(
         (total) => {
           setTotalSiteVisits(total);
-          setSiteVisitsLoaded(true);
         },
-        () => {
-          setSiteVisitsLoaded(true);
-        }
+        () => {}
       );
       unsubPresence = subscribeActivePresenceRecords((recs) =>
         setActivePresenceRecords(recs)
@@ -3659,8 +3656,12 @@ export default function App() {
       testConnection();
     }, 1800);
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
+      // Guest (anonymous) accounts are only for database ownership checks;
+      // to the rest of the app they still count as "not signed in".
+      const user = authUser && !authUser.isAnonymous ? authUser : null;
       setCurrentUser(user);
+      if (!authUser) void ensureGuestAuth();
 
       if (user) {
         setMeetingForm((prev) => ({

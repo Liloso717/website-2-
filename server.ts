@@ -1563,8 +1563,18 @@ const CHAT_RATE_WINDOW_MS = 5 * 60 * 1000;
 const CHAT_RATE_MAX_REQUESTS = 25;
 const chatRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
+// Site-wide backstop so rotating IPs can't run up the Gemini bill.
+const CHAT_GLOBAL_MAX_REQUESTS = 400;
+let chatGlobalBucket = { count: 0, resetAt: 0 };
+
 function checkChatRateLimit(ipKey: string): boolean {
   const now = Date.now();
+  if (chatGlobalBucket.resetAt <= now) {
+    chatGlobalBucket = { count: 0, resetAt: now + CHAT_RATE_WINDOW_MS };
+  }
+  if (chatGlobalBucket.count >= CHAT_GLOBAL_MAX_REQUESTS) {
+    return false;
+  }
   if (chatRateBuckets.size > 500) {
     for (const [key, bucket] of chatRateBuckets.entries()) {
       if (bucket.resetAt <= now) chatRateBuckets.delete(key);
@@ -1573,12 +1583,14 @@ function checkChatRateLimit(ipKey: string): boolean {
   const existing = chatRateBuckets.get(ipKey);
   if (!existing || existing.resetAt <= now) {
     chatRateBuckets.set(ipKey, { count: 1, resetAt: now + CHAT_RATE_WINDOW_MS });
+    chatGlobalBucket.count += 1;
     return true;
   }
   if (existing.count >= CHAT_RATE_MAX_REQUESTS) {
     return false;
   }
   existing.count += 1;
+  chatGlobalBucket.count += 1;
   return true;
 }
 
@@ -1813,6 +1825,9 @@ function classifyGeminiApiError(error: unknown): { status: number; message: stri
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  // Trust exactly one proxy hop (the hosting load balancer). req.ip then uses the
+  // address that hop saw, not a client-supplied X-Forwarded-For value.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
   app.use(express.json({ limit: '1mb' }));
 
   // Long-lived browser caching for hero videos & media assets in both dev & production
@@ -1949,10 +1964,7 @@ async function startServer() {
   });
 
   app.post('/api/fan-chat', async (req, res) => {
-    const clientIp =
-      ((req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown')
-        .split(',')[0]
-        ?.trim() || 'unknown';
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
 
     if (!checkChatRateLimit(clientIp)) {
       res.status(429).json({

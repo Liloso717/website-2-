@@ -4,7 +4,17 @@
  */
 
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInAnonymously,
+  signInWithCredential,
+  linkWithPopup,
+  signOut,
+  type AuthProvider,
+  type UserCredential,
+} from 'firebase/auth';
 import {
   initializeFirestore,
   getFirestore,
@@ -54,13 +64,58 @@ auth.onAuthStateChanged((user) => {
   }
 });
 
+// Every visitor gets a quiet guest (anonymous) Firebase account so the
+// database rules can tell one visitor's profile / presence apart from another's.
+// Requires "Anonymous" to be enabled under Firebase Console > Authentication > Sign-in method.
+let guestAuthPromise: Promise<string | null> | null = null;
+
+export function ensureGuestAuth(): Promise<string | null> {
+  if (auth.currentUser) return Promise.resolve(auth.currentUser.uid);
+  if (!guestAuthPromise) {
+    guestAuthPromise = (async () => {
+      try {
+        await auth.authStateReady();
+        if (auth.currentUser) return auth.currentUser.uid;
+        const cred = await signInAnonymously(auth);
+        return cred.user.uid;
+      } catch (error) {
+        console.warn('Guest sign-in unavailable:', error);
+        return null;
+      } finally {
+        guestAuthPromise = null;
+      }
+    })();
+  }
+  return guestAuthPromise;
+}
+
+// When a guest signs in with Google, upgrade the guest account instead of
+// replacing it, so the profile they already built stays theirs.
+async function signInOrUpgrade(provider: AuthProvider): Promise<UserCredential> {
+  const current = auth.currentUser;
+  if (current?.isAnonymous) {
+    try {
+      return await linkWithPopup(current, provider);
+    } catch (error: any) {
+      const code = error?.code;
+      if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
+        const existingCred = GoogleAuthProvider.credentialFromError(error);
+        if (existingCred) return signInWithCredential(auth, existingCred);
+      } else {
+        throw error;
+      }
+    }
+  }
+  return signInWithPopup(auth, provider);
+}
+
 export const getCachedAccessToken = (): string | null => {
   return cachedAccessToken;
 };
 
 export const signInWithGoogleCalendar = async () => {
   try {
-    const result = await signInWithPopup(auth, googleProvider);
+    const result = await signInOrUpgrade(googleProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (credential?.accessToken) {
       cachedAccessToken = credential.accessToken;
@@ -84,7 +139,7 @@ communityGoogleProvider.setCustomParameters({
 
 export const signInWithGoogleCommunity = async () => {
   try {
-    const result = await signInWithPopup(auth, communityGoogleProvider);
+    const result = await signInOrUpgrade(communityGoogleProvider);
     return result.user;
   } catch (error: any) {
     console.warn('Google community sign-in notice:', error);

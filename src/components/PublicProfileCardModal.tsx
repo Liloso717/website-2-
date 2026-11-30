@@ -20,11 +20,11 @@ import {
   ListenerProfile,
   ProfileReview,
   TalentPortfolioItem,
-  TalentSocialPlatform,
 } from '../types';
 import { computeClubScoreProgress } from '../services/community';
 import { computeProfileRatingStats } from '../services/profileReviews';
-import { buildSocialProfileUrl, isSafeHttpUrl } from '../services/talent';
+import { buildSocialLinkRows, isSafeHttpUrl } from '../services/talent';
+import { TONE_ACCENT_BARS, TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import {
   BRAND_PROFILE_LABEL,
   buildBrandedProfileDisplay,
@@ -32,7 +32,6 @@ import {
   formatAtHandle,
 } from '../services/profileLinks';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
-import { ToyTone } from './ToyIconPlate';
 
 interface PublicProfileCardModalProps {
   targetProfile: ListenerProfile | null;
@@ -47,36 +46,6 @@ interface PublicProfileCardModalProps {
   onShowToast?: (title: string, subtitle?: string) => void;
 }
 
-const TONE_SWATCH_GRADIENTS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(145deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(145deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(145deg, #60A5FA 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(145deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(145deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(145deg, #FCD34D 0%, #D97706 100%)',
-  sand: 'linear-gradient(145deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(145deg, #475569 0%, #0F172A 100%)',
-};
-
-const TONE_ACCENT_BARS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(90deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(90deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(90deg, #3B82F6 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(90deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(90deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(90deg, #F59E0B 0%, #D97706 100%)',
-  sand: 'linear-gradient(90deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(90deg, #334155 0%, #0F172A 100%)',
-};
-
-const SOCIAL_PLATFORM_LABELS: Record<TalentSocialPlatform, string> = {
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  x: 'X',
-  youtube: 'YouTube',
-  soundcloud: 'SoundCloud',
-  website: 'Portfolio',
-};
 
 export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   targetProfile,
@@ -109,26 +78,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
 
   const socialRows = useMemo(() => {
     if (!targetProfile) return [];
-    const links = targetProfile.socialLinks || {};
-    const rows: { key: TalentSocialPlatform; label: string; handle: string; url: string }[] = [];
-    const push = (key: TalentSocialPlatform, raw?: string) => {
-      const val = (raw || '').trim();
-      if (!val) return;
-      const url = buildSocialProfileUrl(key, val);
-      if (!url) return;
-      rows.push({
-        key,
-        label: SOCIAL_PLATFORM_LABELS[key],
-        handle: key === 'website' ? val.replace(/^https?:\/\//i, '').slice(0, 28) : val,
-        url,
-      });
-    };
-    push('instagram', links.instagram || targetProfile.socialHandle);
-    push('tiktok', links.tiktok);
-    push('x', links.x);
-    push('youtube', links.youtube);
-    push('website', links.website);
-    return rows;
+    return buildSocialLinkRows(targetProfile.socialLinks || {}, targetProfile.socialHandle);
   }, [targetProfile]);
 
   const atHandle = targetProfile

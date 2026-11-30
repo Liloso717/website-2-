@@ -21,7 +21,7 @@ export const MEDIA_ASSETS = {
   profileRightImage: '/assets/aistudio/IMG_3775_a63b110b.jpeg',
   spinVideo:
     '/assets/aistudio/_users_74cadc5a-0834-4fff-b631-b631cc4eafed_generated_cccc162c-fb7d-4e5b-adbb-dfdc559ca424_generated_video_7dd39dfb.mp4',
-  revealVideo: '/assets/aistudio/export_1795838287344_b9490bad.mov',
+  revealVideo: '/assets/aistudio/reveal_video.mp4',
 };
 
 export const BASE_FIGURE_PRICE = 1450;
@@ -744,29 +744,6 @@ export const PRESET_LOOKS: PresetLook[] = [
     colorway: 'onyx',
     backdrop: 'spotlight',
     itemIds: ['bling-fitted', 'vvs-grillz', 'knuckle-rings', 'vip-sash', 'pink-flip'],
-  },
-];
-
-export const HYPE_QUOTES = [
-  {
-    speaker: 'Drip Director',
-    quote: "This isn't just an outfit. It's a certified 2002 breakthrough.",
-  },
-  {
-    speaker: 'Vibe Editor',
-    quote: 'Every single jewel passed the studio flash test.',
-  },
-  {
-    speaker: 'Runway Judge',
-    quote: 'Unprecedented levels of Y2K bling engineering.',
-  },
-  {
-    speaker: 'Jeweler on Speed Dial',
-    quote: 'We had to turn down the studio lights for that grillz glint.',
-  },
-  {
-    speaker: 'Mall Airbrush Legend',
-    quote: 'Put this fit straight onto an airbrushed tee.',
   },
 ];
 

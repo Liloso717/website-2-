@@ -105,8 +105,6 @@ export const TALENT_CATEGORIES = [
   'Other Creative',
 ] as const;
 
-export type TalentCategory = (typeof TALENT_CATEGORIES)[number];
-
 export type TalentSocialPlatform =
   | 'instagram'
   | 'tiktok'

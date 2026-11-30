@@ -26,15 +26,15 @@ import {
   ProfileReview,
   ProfileSocialLinks,
   TALENT_CATEGORIES,
-  TalentSocialPlatform,
 } from '../types';
 import { TOY_TONE_OPTIONS, sanitizeHandle } from '../services/community';
 import {
-  buildSocialProfileUrl,
+  buildSocialLinkRows,
   formatProfileSocialLinksInput,
   normalizeTalentCategory,
   parseProfileSocialLinksInput,
 } from '../services/talent';
+import { TONE_ACCENT_BARS, TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import {
   BRAND_PROFILE_LABEL,
   buildBrandedProfileDisplay,
@@ -43,6 +43,7 @@ import {
   normalizeProfileSlug,
 } from '../services/profileLinks';
 import { ToyTone } from './ToyIconPlate';
+import { formatRelativeTime as formatReviewTime } from '../utils/formatTime';
 
 interface InteractiveProfileCardProps {
   profile: ListenerProfile | null;
@@ -70,48 +71,6 @@ interface InteractiveProfileCardProps {
   onTriggerHaptic: (pattern?: number | number[]) => void;
 }
 
-function formatReviewTime(iso: string): string {
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return 'just now';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'just now';
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return new Date(ts).toLocaleDateString();
-}
-
-const TONE_SWATCH_GRADIENTS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(145deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(145deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(145deg, #60A5FA 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(145deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(145deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(145deg, #FCD34D 0%, #D97706 100%)',
-  sand: 'linear-gradient(145deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(145deg, #475569 0%, #0F172A 100%)',
-};
-
-const TONE_ACCENT_BARS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(90deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(90deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(90deg, #3B82F6 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(90deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(90deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(90deg, #F59E0B 0%, #D97706 100%)',
-  sand: 'linear-gradient(90deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(90deg, #334155 0%, #0F172A 100%)',
-};
-
-const SOCIAL_PLATFORM_LABELS: Record<TalentSocialPlatform, string> = {
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  x: 'X',
-  youtube: 'YouTube',
-  soundcloud: 'SoundCloud',
-  website: 'Portfolio',
-};
 
 function resizeAvatarFileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -268,26 +227,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
 
   const parsedLinksPreview = useMemo(() => {
     const parsed = parseProfileSocialLinksInput(portfolioSocialInput);
-    const links = parsed.socialLinks;
-    const rows: { key: TalentSocialPlatform; label: string; handle: string; url: string }[] = [];
-    const push = (key: TalentSocialPlatform, raw?: string) => {
-      const val = (raw || '').trim();
-      if (!val) return;
-      const url = buildSocialProfileUrl(key, val);
-      if (!url) return;
-      rows.push({
-        key,
-        label: SOCIAL_PLATFORM_LABELS[key],
-        handle: key === 'website' ? val.replace(/^https?:\/\//i, '').slice(0, 28) : val,
-        url,
-      });
-    };
-    push('instagram', links.instagram || parsed.socialHandle);
-    push('tiktok', links.tiktok);
-    push('x', links.x);
-    push('youtube', links.youtube);
-    push('website', links.website);
-    return rows;
+    return buildSocialLinkRows(parsed.socialLinks, parsed.socialHandle);
   }, [portfolioSocialInput]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
