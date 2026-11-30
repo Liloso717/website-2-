@@ -81,7 +81,6 @@ export const DAILY_ACTIVITY_STORAGE_KEY = 'biggs_daily_activity_v1';
 export const MENTIONS_SENT_STORAGE_KEY = 'biggs_mentions_sent_count_v1';
 export const UPVOTED_THREADS_STORAGE_KEY = 'biggs_upvoted_threads_v1';
 export const UPVOTED_SUGGESTIONS_STORAGE_KEY = 'biggs_upvoted_suggestions_v1';
-export const HELPFUL_REVIEWS_STORAGE_KEY = 'biggs_helpful_reviews_v1';
 export const ANSWERED_TRIVIA_STORAGE_KEY = 'biggs_answered_trivia_v1';
 export const SONG_RATINGS_STORAGE_KEY = 'biggs_song_ratings_v1';
 export const VOTED_BATTLES_STORAGE_KEY = 'biggs_voted_battles_v1';
@@ -826,10 +825,6 @@ export const loadUpvotedSuggestionIds = () => loadStringArray(UPVOTED_SUGGESTION
 export const saveUpvotedSuggestionIds = (ids: string[]) =>
   saveStringArray(UPVOTED_SUGGESTIONS_STORAGE_KEY, ids);
 
-export const loadHelpfulReviewIds = () => loadStringArray(HELPFUL_REVIEWS_STORAGE_KEY);
-export const saveHelpfulReviewIds = (ids: string[]) =>
-  saveStringArray(HELPFUL_REVIEWS_STORAGE_KEY, ids);
-
 export const loadAnsweredTriviaIds = () => loadStringArray(ANSWERED_TRIVIA_STORAGE_KEY);
 export const saveAnsweredTriviaIds = (ids: string[]) =>
   saveStringArray(ANSWERED_TRIVIA_STORAGE_KEY, ids);
@@ -1371,45 +1366,6 @@ export function subscribeListenerReviews(
       } catch {}
     }
   );
-}
-
-export async function createListenerReview(params: {
-  profile: ListenerProfile;
-  targetLabel: string;
-  rating: number;
-  headline: string;
-  comment: string;
-  rewardXp: number;
-}): Promise<void> {
-  const reviewId = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const nowIso = new Date().toISOString().slice(0, 40);
-  try {
-    await setDoc(doc(db, 'listener_reviews', reviewId), {
-      profileId: params.profile.profileId.slice(0, 64),
-      authorName: params.profile.displayName.slice(0, 50),
-      authorHandle: params.profile.handle.slice(0, 32),
-      avatarTone: params.profile.avatarTone,
-      targetLabel: params.targetLabel.trim().slice(0, 140),
-      rating: Math.max(1, Math.min(5, Math.round(params.rating))),
-      headline: params.headline.trim().slice(0, 100),
-      comment: params.comment.trim().slice(0, 600),
-      helpfulCount: 0,
-      rewardXp: Math.max(0, Math.min(500, Math.round(params.rewardXp))),
-      createdAt: nowIso,
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `listener_reviews/${reviewId}`);
-  }
-}
-
-export async function markReviewHelpful(reviewId: string): Promise<void> {
-  try {
-    await updateDoc(doc(db, 'listener_reviews', reviewId), {
-      helpfulCount: increment(1),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `listener_reviews/${reviewId}`);
-  }
 }
 
 /* ==========================================================================

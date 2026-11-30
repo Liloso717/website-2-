@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { TourCityRequest } from '../types';
+import { createAfterDraw } from '../utils/glFrameSync';
 
 export interface GlobeScheduledStop {
   id: string;
@@ -2384,30 +2385,13 @@ export function Live3DTourGlobe({
     // Animation loop with GPU fenceSync pacing + zero-GC 3D→2D projected pin label sync
     let frameId = 0;
     let disposed = false;
-    const gl2 = gl instanceof WebGL2RenderingContext ? gl : null;
-
-    const afterDraw = (cb: () => void) => {
-      if (!gl2) {
-        frameId = window.setTimeout(cb, 80);
-        return;
+    const afterDraw = createAfterDraw(
+      gl,
+      () => disposed,
+      (id) => {
+        frameId = id;
       }
-      const sync = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl2.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl2.deleteSync(sync);
-          return;
-        }
-        const status = sync ? gl2.getSyncParameter(sync, gl2.SYNC_STATUS) : gl2.SIGNALED;
-        if (status === gl2.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl2.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    };
+    );
 
     let lastTime = performance.now();
     const animate = () => {

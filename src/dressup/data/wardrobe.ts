@@ -747,29 +747,6 @@ export const PRESET_LOOKS: PresetLook[] = [
   },
 ];
 
-export const HYPE_QUOTES = [
-  {
-    speaker: 'Drip Director',
-    quote: "This isn't just an outfit. It's a certified 2002 breakthrough.",
-  },
-  {
-    speaker: 'Vibe Editor',
-    quote: 'Every single jewel passed the studio flash test.',
-  },
-  {
-    speaker: 'Runway Judge',
-    quote: 'Unprecedented levels of Y2K bling engineering.',
-  },
-  {
-    speaker: 'Jeweler on Speed Dial',
-    quote: 'We had to turn down the studio lights for that grillz glint.',
-  },
-  {
-    speaker: 'Mall Airbrush Legend',
-    quote: 'Put this fit straight onto an airbrushed tee.',
-  },
-];
-
 export function getItemById(id: string): WardrobeItem | undefined {
   return WARDROBE_ITEMS.find((item) => item.id === id);
 }

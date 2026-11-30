@@ -852,6 +852,23 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
 
   const activeRowRef = useRef<HTMLButtonElement | null>(null);
 
+  // Shared props for every highlightable song row (Songs, Saved, Top, Recent lists)
+  const songRowProps = (listIdx: number, originalIndex: number, isHighlighted: boolean) => ({
+    ref: isHighlighted ? activeRowRef : null,
+    type: 'button' as const,
+    onClick: () => {
+      playSfx('confirm');
+      onSelectTrack(originalIndex);
+    },
+    onMouseEnter: () => setSongCursor(listIdx),
+    className: `w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
+      isHighlighted ? 'text-white font-semibold' : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
+    }`,
+    style: isHighlighted
+      ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
+      : undefined,
+  });
+
   const isScrolledDown = heroScrollOpacity < 0.4;
   // On Hero: open at top, collapses on scroll unless pinned.
   // In Music tab: stays open right beside the tracklist unless minimized!
@@ -2006,23 +2023,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                   return (
                     <button
                       key={`top-${topPlatformFilter}-${track.id || originalIndex}`}
-                      ref={isHighlighted ? activeRowRef : null}
-                      type="button"
-                      onClick={() => {
-                        playSfx('confirm');
-                        onSelectTrack(originalIndex);
-                      }}
-                      onMouseEnter={() => setSongCursor(listIdx)}
-                      className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                        isHighlighted
-                          ? 'text-white font-semibold'
-                          : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                      }`}
-                      style={
-                        isHighlighted
-                          ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
-                          : undefined
-                      }
+                      {...songRowProps(listIdx, originalIndex, isHighlighted)}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-[10px] leading-tight truncate flex items-center gap-1">
@@ -2151,23 +2152,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     return (
                       <button
                         key={`recent-${recentMode}-${track.id || originalIndex}`}
-                        ref={isHighlighted ? activeRowRef : null}
-                        type="button"
-                        onClick={() => {
-                          playSfx('confirm');
-                          onSelectTrack(originalIndex);
-                        }}
-                        onMouseEnter={() => setSongCursor(listIdx)}
-                        className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                          isHighlighted
-                            ? 'text-white font-semibold'
-                            : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                        }`}
-                        style={
-                          isHighlighted
-                            ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
-                            : undefined
-                        }
+                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] leading-tight truncate flex items-center gap-1">
@@ -2291,25 +2276,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     return (
                       <button
                         key={track.id || `${track.index}-${originalIndex}`}
-                        ref={isHighlighted ? activeRowRef : null}
-                        type="button"
-                        onClick={() => {
-                          playSfx('confirm');
-                          onSelectTrack(originalIndex);
-                        }}
-                        onMouseEnter={() => setSongCursor(listIdx)}
-                        className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                          isHighlighted
-                            ? 'text-white font-semibold'
-                            : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                        }`}
-                        style={
-                          isHighlighted
-                            ? {
-                                background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)',
-                              }
-                            : undefined
-                        }
+                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] leading-tight truncate">
@@ -2406,23 +2373,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     return (
                       <button
                         key={`saved-${track.id || originalIndex}`}
-                        ref={isHighlighted ? activeRowRef : null}
-                        type="button"
-                        onClick={() => {
-                          playSfx('confirm');
-                          onSelectTrack(originalIndex);
-                        }}
-                        onMouseEnter={() => setSongCursor(listIdx)}
-                        className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                          isHighlighted
-                            ? 'text-white font-semibold'
-                            : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                        }`}
-                        style={
-                          isHighlighted
-                            ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
-                            : undefined
-                        }
+                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] leading-tight truncate flex items-center gap-1">

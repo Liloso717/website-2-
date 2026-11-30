@@ -3,7 +3,6 @@ import {
   EquippedItem,
   ModelPoseId,
   SlotKey,
-  StageViewMode,
   SuitColorway,
   WardrobeItem,
 } from '../types/wardrobe';
@@ -384,7 +383,6 @@ export async function renderSocialCard(
     const heroBoxSize = Math.min(width * 0.92, stageHeight * 0.96);
     const heroBoxW = heroBoxSize;
     const heroBoxH = heroBoxSize;
-    const heroBoxX = (width - heroBoxW) / 2;
     const heroBoxY = stageTop + (stageHeight - heroBoxH) / 2;
     const spineBoxW = heroBoxH * (3 / 5);
     const spineBoxX = (width - spineBoxW) / 2;
@@ -559,38 +557,3 @@ export async function renderSocialCard(
   return { dataUrl, blob, filename, caption, width, height };
 }
 
-interface LegacyExportOptions {
-  stageElement: HTMLElement | null;
-  characterMedia: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null;
-  viewMode: StageViewMode;
-  colorway: SuitColorway;
-  backdrop: BackdropOption;
-  equippedItems: EquippedItem[];
-  totalPrice: number;
-  editionTitle: string;
-  dripScore?: number;
-  dripTier?: string;
-}
-
-export async function exportFitPoster(
-  options: LegacyExportOptions
-): Promise<boolean> {
-  const rendered = await renderSocialCard({
-    format: 'feed',
-    mode: 'outfit',
-    characterMedia: options.characterMedia,
-    colorway: options.colorway,
-    backdrop: options.backdrop,
-    equippedItems: options.equippedItems,
-    totalPrice: options.totalPrice,
-    editionTitle: options.editionTitle,
-    dripScore: options.dripScore,
-    dripTier: options.dripTier,
-  });
-  if (!rendered) return false;
-  const link = document.createElement('a');
-  link.download = rendered.filename;
-  link.href = rendered.dataUrl;
-  link.click();
-  return true;
-}

@@ -1502,7 +1502,6 @@ export default function App() {
   const [sharedProfileLoading, setSharedProfileLoading] = useState<boolean>(false);
 
   const [totalSiteVisits, setTotalSiteVisits] = useState<number>(1);
-  const [siteVisitsLoaded, setSiteVisitsLoaded] = useState<boolean>(false);
   const [dailyVisitHistory, setDailyVisitHistory] = useState<DailySiteVisitPoint[]>([]);
   const [activePresenceRecords, setActivePresenceRecords] = useState<ActivePresenceRecord[]>([]);
   const [mentionNotifications, setMentionNotifications] = useState<MentionNotification[]>([]);
@@ -1680,11 +1679,8 @@ export default function App() {
       unsubVisits = subscribeSiteVisitStats(
         (total) => {
           setTotalSiteVisits(total);
-          setSiteVisitsLoaded(true);
         },
-        () => {
-          setSiteVisitsLoaded(true);
-        }
+        () => {}
       );
       unsubPresence = subscribeActivePresenceRecords((recs) =>
         setActivePresenceRecords(recs)

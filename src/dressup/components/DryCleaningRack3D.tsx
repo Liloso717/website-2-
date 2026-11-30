@@ -17,6 +17,7 @@ import {
   paintPolySleeveFrontCanvas,
 } from '../utils/garmentSleeveCanvas';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { createAfterDraw } from '../../utils/glFrameSync';
 
 export type RackZoomFocus = 'sleeve' | 'tag';
 
@@ -1390,37 +1391,13 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
     let prevRackSpeed = 0;
     let lastReportedFrontId = activeIdRef.current;
 
-    const glCtx = renderer.getContext();
-    const isWebGL2 =
-      typeof WebGL2RenderingContext !== 'undefined' &&
-      glCtx instanceof WebGL2RenderingContext;
-
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      if (isWebGL2) {
-        const gl2 = glCtx as WebGL2RenderingContext;
-        const sync = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        if (sync) {
-          gl2.flush();
-          const poll = () => {
-            if (disposed) {
-              gl2.deleteSync(sync);
-              return;
-            }
-            const state = gl2.getSyncParameter(sync, gl2.SYNC_STATUS);
-            if (state === gl2.UNSIGNALED) {
-              timerId = window.setTimeout(poll, 5);
-            } else {
-              gl2.deleteSync(sync);
-              timerId = window.setTimeout(cb, 80);
-            }
-          };
-          timerId = window.setTimeout(poll, 5);
-          return;
-        }
+    const afterDraw = createAfterDraw(
+      renderer.getContext(),
+      () => disposed,
+      (id) => {
+        timerId = id;
       }
-      timerId = window.setTimeout(cb, 80);
-    }
+    );
 
     const tick = () => {
       if (disposed) return;
