@@ -2140,3 +2140,63 @@ button, a, [role="button"], input[type="range"] {
     animation: none !important;
   }
 }
+
+/* ── Dress-up stage motion ─────────────────────────────────────────── */
+.dressup-idle-sway {
+  transform-origin: 50% 100%;
+  animation: dressupIdleSway 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes dressupIdleSway {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0) scaleY(1);
+  }
+  25% {
+    transform: rotate(0.55deg) translateY(-0.35%) scaleY(1.004);
+  }
+  50% {
+    transform: rotate(0deg) translateY(-0.6%) scaleY(1.007);
+  }
+  75% {
+    transform: rotate(-0.55deg) translateY(-0.35%) scaleY(1.004);
+  }
+}
+
+.dressup-sparkle {
+  position: absolute;
+  width: var(--sparkle-size, 12px);
+  height: var(--sparkle-size, 12px);
+  margin: calc(var(--sparkle-size, 12px) / -2) 0 0 calc(var(--sparkle-size, 12px) / -2);
+  background: radial-gradient(circle, #fff 0 18%, rgba(255, 236, 170, 0.95) 30%, transparent 70%);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: 0;
+  animation: dressupSparkle 720ms cubic-bezier(0.22, 1, 0.36, 1) var(--sparkle-delay, 0ms) forwards;
+  filter: drop-shadow(0 0 4px rgba(255, 220, 120, 0.85));
+}
+
+@keyframes dressupSparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(0deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.25) rotate(45deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6) translateY(-14px) rotate(110deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dressup-idle-sway,
+  .dressup-sparkle {
+    animation: none;
+  }
+  .dressup-sparkle {
+    display: none;
+  }
+}
