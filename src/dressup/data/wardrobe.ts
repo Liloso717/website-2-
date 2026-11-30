@@ -21,7 +21,7 @@ export const MEDIA_ASSETS = {
   profileRightImage: '/assets/aistudio/IMG_3775_a63b110b.jpeg',
   spinVideo:
     '/assets/aistudio/_users_74cadc5a-0834-4fff-b631-b631cc4eafed_generated_cccc162c-fb7d-4e5b-adbb-dfdc559ca424_generated_video_7dd39dfb.mp4',
-  revealVideo: '/assets/aistudio/export_1795838287344_b9490bad.mov',
+  revealVideo: '/assets/aistudio/reveal_video.mp4',
 };
 
 export const BASE_FIGURE_PRICE = 1450;

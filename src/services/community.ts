@@ -19,7 +19,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, ensureGuestAuth } from '../firebase';
 import { SOUNDCLOUD_ALL_109_TRACKS } from '../data/soundcloudPlaylist';
 import {
   AchievementDefinition,
@@ -995,8 +995,15 @@ export async function upsertListenerProfileInFirestore(profile: ListenerProfile)
     updatedAt: new Date().toISOString().slice(0, 40),
   };
 
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) return; // can't prove ownership; skip cloud sync (local profile still works)
+
   try {
-    await setDoc(doc(db, 'listener_profiles', payload.profileId), payload, { merge: true });
+    await setDoc(
+      doc(db, 'listener_profiles', payload.profileId),
+      { ...payload, ownerUid },
+      { merge: true }
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `listener_profiles/${payload.profileId}`);
   }
@@ -1939,6 +1946,9 @@ export async function upsertActivePresence(params: {
   if (params.activeView) {
     payload.activeView = params.activeView.slice(0, 40);
   }
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) return;
+  payload.ownerUid = ownerUid;
   try {
     await setDoc(doc(db, 'active_presence', cleanId), payload, { merge: true });
   } catch (error) {
@@ -2708,6 +2718,9 @@ export async function upsertVoiceRoomParticipant(
       : Date.now();
   }
 
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) return;
+  payload.ownerUid = ownerUid;
   try {
     await setDoc(doc(db, 'voice_room_participants', cleanId), payload, { merge: true });
   } catch (error) {
