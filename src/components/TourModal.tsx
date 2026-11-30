@@ -57,6 +57,7 @@ import { ModalStaggerGroup, ModalStaggerItem } from './ModalStagger';
 import { playIpodSound } from '../utils/ipodSounds';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { SPONSOR_ACCENT_PALETTES, SponsorFrameCard } from './SiteSponsorFrameSlot';
+import { EventsProfileTicketsCard } from './EventsProfileTicketsCard';
 
 const Live3DTourGlobe = lazy(() =>
   import('./Live3DTourGlobe').then((m) => ({ default: m.Live3DTourGlobe }))
@@ -267,9 +268,15 @@ const BOOK_ME_PRESETS: BookMePresetItem[] = [
     group: 'book-me',
   },
   {
+    label: 'Pop-Up Shops',
+    value: 'Pop-Up Shops',
+    detail: 'Book a branded pop-up shop appearance, merch activation & live shopping event',
+    group: 'book-me',
+  },
+  {
     label: 'Host IRL Meetup',
     value: 'Host IRL Meetup',
-    detail: 'In-person fan meetup, pop-up hangout, Q&A & photos',
+    detail: 'In-person fan meetup, Q&A & photos',
     group: 'book-me',
   },
   {
@@ -680,6 +687,10 @@ interface TourModalProps {
   initialSubView?: BookingSubView;
   renderCollabsStudio?: (tab: StudioTab) => React.ReactNode;
   isOwnerAdmin?: boolean;
+  hasProfile?: boolean;
+  isVipMember?: boolean;
+  onOpenProfile?: () => void;
+  onOpenVipUpgrade?: () => void;
 }
 
 const SPONSOR_TIERS: { id: SiteSponsorTier; priceHint: string; note: string }[] = [
@@ -728,6 +739,40 @@ const RADIO_AD_ACCENTS: Record<
 
 const RADIO_PAYMENT_METHODS = ['Card', 'Apple Pay', 'Cash App', 'Invoice'] as const;
 
+// Toggles a placement zone on/off, always keeping at least one selected
+function toggleZone<T extends string>(prev: T[], zone: T): T[] {
+  if (!prev.includes(zone)) return [...prev, zone];
+  return prev.length > 1 ? prev.filter((item) => item !== zone) : prev;
+}
+
+function ZoneToggleButton({
+  zone,
+  selected,
+  onToggle,
+}: {
+  zone: string;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        playIpodSound('click');
+        onToggle();
+      }}
+      className={`px-3 py-2 min-h-[44px] rounded-lg border text-xs font-bold text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+        selected
+          ? 'bg-[#C84B1C] border-[#C84B1C] text-white'
+          : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+      }`}
+    >
+      <span>{zone}</span>
+      {selected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />}
+    </button>
+  );
+}
+
 export function TourModal({
   currentUser,
   calendarSuccessEvent,
@@ -745,6 +790,10 @@ export function TourModal({
   initialSubView = 'menu',
   renderCollabsStudio,
   isOwnerAdmin = false,
+  hasProfile = false,
+  isVipMember = false,
+  onOpenProfile,
+  onOpenVipUpgrade,
 }: TourModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [subView, setSubView] = useState<BookingSubView>(initialSubView);
@@ -2002,7 +2051,16 @@ export function TourModal({
       {/* STEP 2B: CITY STOP FOR TOUR — SAME CRINKLED BLUE-RULED TORN PAPER    */}
       {/* ==================================================================== */}
       {subView === 'tickets' && (
-        <WoodWritingDesk>
+        <div className="space-y-5">
+          <EventsProfileTicketsCard
+            hasProfile={hasProfile}
+            isVipMember={isVipMember}
+            defaultName={currentUser?.displayName || ''}
+            defaultEmail={currentUser?.email || ''}
+            onOpenProfile={onOpenProfile}
+            onOpenVipUpgrade={onOpenVipUpgrade}
+          />
+          <WoodWritingDesk>
           <CrinkledNotebookScrap
             variant={1}
             tiltDeg={-0.95}
@@ -2232,6 +2290,7 @@ export function TourModal({
             )}
           </CrinkledNotebookScrap>
         </WoodWritingDesk>
+        </div>
       )}
 
       {/* ==================================================================== */}
@@ -2429,28 +2488,12 @@ export function TourModal({
                   ].map((zone) => {
                     const selected = sponsorPlacementZones.includes(zone);
                     return (
-                      <button
+                      <ZoneToggleButton
                         key={zone}
-                        type="button"
-                        onClick={() => {
-                          playIpodSound('click');
-                          setSponsorPlacementZones((prev) =>
-                            prev.includes(zone)
-                              ? prev.length > 1
-                                ? prev.filter((item) => item !== zone)
-                                : prev
-                              : [...prev, zone]
-                          );
-                        }}
-                        className={`px-3 py-2 min-h-[44px] rounded-lg border text-xs font-bold text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
-                          selected
-                            ? 'bg-[#C84B1C] border-[#C84B1C] text-white'
-                            : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
-                        }`}
-                      >
-                        <span>{zone}</span>
-                        {selected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />}
-                      </button>
+                        zone={zone}
+                        selected={selected}
+                        onToggle={() => setSponsorPlacementZones((prev) => toggleZone(prev, zone))}
+                      />
                     );
                   })}
                 </div>
@@ -2993,28 +3036,12 @@ export function TourModal({
                   ].map((zone) => {
                     const selected = radioPlacementZones.includes(zone);
                     return (
-                      <button
+                      <ZoneToggleButton
                         key={zone}
-                        type="button"
-                        onClick={() => {
-                          playIpodSound('click');
-                          setRadioPlacementZones((prev) =>
-                            prev.includes(zone)
-                              ? prev.length > 1
-                                ? prev.filter((item) => item !== zone)
-                                : prev
-                              : [...prev, zone]
-                          );
-                        }}
-                        className={`px-3 py-2 min-h-[44px] rounded-lg border text-xs font-bold text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
-                          selected
-                            ? 'bg-[#C84B1C] border-[#C84B1C] text-white'
-                            : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
-                        }`}
-                      >
-                        <span>{zone}</span>
-                        {selected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />}
-                      </button>
+                        zone={zone}
+                        selected={selected}
+                        onToggle={() => setRadioPlacementZones((prev) => toggleZone(prev, zone))}
+                      />
                     );
                   })}
                 </div>

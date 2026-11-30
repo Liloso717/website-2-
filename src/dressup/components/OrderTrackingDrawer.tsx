@@ -87,7 +87,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="dressup-studio-root fixed inset-0 z-[90] bg-[#051A52]/40 backdrop-blur-[2px] flex justify-end text-[#1B1815]"
+      className="dressup-studio-root fixed inset-0 z-[110] bg-[#051A52]/40 backdrop-blur-[2px] flex justify-end text-[#1B1815]"
     >
       <aside className="w-full max-w-[440px] h-full bg-white border-l-2 border-[#07226B] shadow-[-16px_0_48px_rgba(7,34,107,0.22)] flex flex-col overflow-hidden">
         {/* Top Green & Royal Blue Order Ticket Header */}

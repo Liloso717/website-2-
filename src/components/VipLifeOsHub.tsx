@@ -49,7 +49,7 @@ interface VipLifeOsHubProps {
   dailyActivityData: DailyActivityEntry[];
   onDailyCheckIn?: () => Promise<void>;
   onOpenVipSubView: (view: VipHubSubView) => void;
-  onOpenLeaderboardCategory?: (category: 'xp' | 'wins' | 'score') => void;
+  onOpenLeaderboardCategory?: (category: 'score' | 'xp' | 'wins') => void;
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
 }
@@ -65,7 +65,7 @@ export function VipLifeOsHub({
   onNavigateModal,
   onTriggerHaptic,
 }: VipLifeOsHubProps) {
-  const openLeaderboard = (cat: 'xp' | 'wins' | 'score') => {
+  const openLeaderboard = (cat: 'score' | 'xp' | 'wins') => {
     onTriggerHaptic(8);
     if (onOpenLeaderboardCategory) {
       onOpenLeaderboardCategory(cat);
@@ -109,7 +109,7 @@ export function VipLifeOsHub({
         {[
           {
             title: 'Leaderboards',
-            desc: 'Global Club Score, Points & W rankings',
+            desc: 'Score, Points, W rankings & Talent Marketplace deals',
             sub: `${leaderboardCount} ranked`,
             iconBg: 'linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)',
             Icon: Trophy,

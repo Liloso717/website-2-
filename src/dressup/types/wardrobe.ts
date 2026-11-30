@@ -59,11 +59,33 @@ export interface AnchorPoint {
   rotation?: number;
 }
 
+export type MerchFilterCategory =
+  | 'all'
+  | 'cologne'
+  | 'watches'
+  | 'glasses'
+  | 'shoes'
+  | 'socks'
+  | 'underwear'
+  | 'scarves'
+  | 'hats'
+  | 'jackets'
+  | 'long-sleeve-shirts'
+  | 'tee-shirts'
+  | 'shorts'
+  | 'pants'
+  | 'bundles'
+  | 'basketball-shoes';
+
+export type WardrobeAvailability = 'in_stock' | 'pre_order' | 'sold_out';
+
 export interface WardrobeItem {
   id: string;
   name: string;
   category: Exclude<CategoryId, 'stage' | 'favorites' | 'poses'>;
   slot: SlotKey;
+  merchCategory?: Exclude<MerchFilterCategory, 'all' | 'bundles'>;
+  availability?: WardrobeAvailability;
   price: number;
   zLayer: 'behind' | 'front';
   /** Default coordinates for the full-body front-facing hero model */

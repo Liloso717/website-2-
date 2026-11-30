@@ -20,7 +20,6 @@ export interface SoundCloudTrackItem {
   source?: 'soundcloud' | 'apple_music';
 }
 
-export const SOUNDCLOUD_PLAYLIST_URL = 'https://soundcloud.com/mike-morris-735443767/sets/copy-of-mrbiggs717o-greatest';
 export const AGENTMDG007_APPLE_MUSIC_URL = 'https://music.apple.com/us/artist/agentmdg007/1436720043';
 
 export const SOUNDCLOUD_ALL_109_TRACKS: SoundCloudTrackItem[] = [
@@ -2170,4 +2169,3 @@ export const SOUNDCLOUD_ALL_109_TRACKS: SoundCloudTrackItem[] = [
   }
 ];
 
-export const CATALOG_TRACKS = SOUNDCLOUD_ALL_109_TRACKS;

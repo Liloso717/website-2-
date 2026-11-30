@@ -68,7 +68,7 @@ export function CalendarConfirmDialog({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/85 overflow-y-auto"
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/85 overflow-y-auto"
       onClick={() => {
         if (!calendarLoading) {
           onClose();

@@ -35,6 +35,7 @@ import {
   TalentMediaType,
   TalentPortfolioItem,
   TalentSocialPlatform,
+  UgcBooking,
 } from '../types';
 import {
   buildSocialProfileUrl,
@@ -56,6 +57,11 @@ import {
   formatAtHandle,
 } from '../services/profileLinks';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
+import {
+  BookingCreatorTarget,
+  UgcBookingModal,
+  UgcProjectDashboard,
+} from './UgcBookingPlannerSection';
 import { ToyTone } from './ToyIconPlate';
 
 interface TalentMarketplaceModalProps {
@@ -63,6 +69,9 @@ interface TalentMarketplaceModalProps {
   profiles: ListenerProfile[];
   portfolioItems: TalentPortfolioItem[];
   profileReviews?: ProfileReview[];
+  ugcBookings?: UgcBooking[];
+  isVipMember?: boolean;
+  onBookingCompleted?: (booking: UgcBooking) => Promise<void> | void;
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
   onShowToast?: (title: string, subtitle?: string) => void;
@@ -112,11 +121,15 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
   profiles,
   portfolioItems,
   profileReviews = [],
+  ugcBookings = [],
+  isVipMember = false,
+  onBookingCompleted,
   onNavigateModal,
   onTriggerHaptic,
   onShowToast,
 }) => {
-  const [viewMode, setViewMode] = useState<'creators' | 'showcase'>('creators');
+  const [viewMode, setViewMode] = useState<'creators' | 'showcase' | 'planner'>('creators');
+  const [bookingTarget, setBookingTarget] = useState<BookingCreatorTarget | null>(null);
   const [selectedCity, setSelectedCity] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -773,7 +786,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search talents, names, cities..."
+              placeholder="Search @handles, talents, names, cities..."
               aria-label="Search talent marketplace"
               className="w-full h-10 pl-9 pr-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
@@ -802,7 +815,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               onTriggerHaptic(4);
               setViewMode('creators');
             }}
-            className={`px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
+            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
               viewMode === 'creators'
                 ? 'bg-white text-[#0F172A] shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -816,7 +829,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               onTriggerHaptic(4);
               setViewMode('showcase');
             }}
-            className={`px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
+            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
               viewMode === 'showcase'
                 ? 'bg-white text-[#0F172A] shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -824,8 +837,32 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
           >
             Work Proof ({filteredWorks.length})
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic(4);
+              setViewMode('planner');
+            }}
+            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
+              viewMode === 'planner'
+                ? 'bg-white text-[#0F172A] shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Bookings &amp; Planner ({ugcBookings.length})
+          </button>
         </div>
       </div>
+
+      {/* VIEW 3: POST-BOOKING EVENT PLANNER & PROJECT DASHBOARD */}
+      {viewMode === 'planner' && (
+        <UgcProjectDashboard
+          bookings={ugcBookings}
+          onBookingCompleted={onBookingCompleted}
+          onTriggerHaptic={onTriggerHaptic}
+          onShowToast={onShowToast}
+        />
+      )}
 
       {/* VIEW 1: CREATORS BY CITY (3-Column Editorial Profile Directory) */}
       {viewMode === 'creators' && (
@@ -1037,18 +1074,36 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                         </span>
                       );
                     })()}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onTriggerHaptic(6);
-                        setSelectedCreatorId(creator.profileId);
-                        setInquiryOpen(false);
-                        setInqSent(false);
-                      }}
-                      className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                    >
-                      View &amp; Review
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onTriggerHaptic(8);
+                          setBookingTarget({
+                            profileId: creator.profileId,
+                            displayName: creator.displayName,
+                            handle: creator.handle,
+                            city: creator.city,
+                            primaryTalent: creator.primaryTalent,
+                          });
+                        }}
+                        className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer whitespace-nowrap transition-colors"
+                      >
+                        Book
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onTriggerHaptic(6);
+                          setSelectedCreatorId(creator.profileId);
+                          setInquiryOpen(false);
+                          setInqSent(false);
+                        }}
+                        className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap transition-colors"
+                      >
+                        View
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>
@@ -1626,6 +1681,22 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             />
           </div>
         </div>
+      )}
+
+      {/* Platform-Mediated Booking Modal (Firm Price or Percentage Split) */}
+      {bookingTarget && (
+        <UgcBookingModal
+          creator={bookingTarget}
+          currentProfile={currentProfile}
+          isVipMember={isVipMember}
+          onClose={() => setBookingTarget(null)}
+          onBookingCreated={() => {
+            setBookingTarget(null);
+            setViewMode('planner');
+          }}
+          onTriggerHaptic={onTriggerHaptic}
+          onShowToast={onShowToast}
+        />
       )}
     </div>
   );

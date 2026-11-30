@@ -26,10 +26,9 @@ import {
   TALENT_CATEGORIES,
   TalentMediaType,
   TalentPortfolioItem,
-  TalentSocialPlatform,
 } from '../types';
 import {
-  buildSocialProfileUrl,
+  buildSocialLinkRows,
   compressPortfolioImageToDataUrl,
   createTalentPortfolioItem,
   isSafeHttpUrl,
@@ -45,15 +44,6 @@ interface ProfileTalentPortfolioSectionProps {
   onPortfolioCreated?: (item: TalentPortfolioItem) => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
 }
-
-const SOCIAL_PLATFORM_LABELS: Record<TalentSocialPlatform, string> = {
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  x: 'X',
-  youtube: 'YouTube',
-  soundcloud: 'SoundCloud',
-  website: 'Website',
-};
 
 export function ProfileTalentPortfolioSection({
   profile,
@@ -87,26 +77,10 @@ export function ProfileTalentPortfolioSection({
   }, [portfolioItems, profile]);
 
   const socialEntries = useMemo(() => {
-    const links = profile?.socialLinks || {};
-    const rows: { key: TalentSocialPlatform; label: string; handle: string; url: string }[] = [];
-    const addRow = (key: TalentSocialPlatform, raw?: string) => {
-      const val = (raw || '').trim();
-      if (!val) return;
-      const url = buildSocialProfileUrl(key, val);
-      if (!url) return;
-      rows.push({
-        key,
-        label: SOCIAL_PLATFORM_LABELS[key],
-        handle: key === 'website' ? val.replace(/^https?:\/\//i, '').slice(0, 32) : val,
-        url,
-      });
-    };
-    addRow('instagram', links.instagram || profile?.socialHandle);
-    addRow('tiktok', links.tiktok);
-    addRow('x', links.x);
-    addRow('youtube', links.youtube);
-    addRow('website', links.website);
-    return rows;
+    return buildSocialLinkRows(profile?.socialLinks || {}, profile?.socialHandle, {
+      websiteLabel: 'Website',
+      websiteMaxLen: 32,
+    });
   }, [profile]);
 
   const openComposer = () => {

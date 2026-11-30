@@ -16,7 +16,6 @@ import {
   Link2,
   Lock,
   RotateCcw,
-  Trophy,
   Unlock,
   Zap,
   Volume2,
@@ -54,6 +53,7 @@ import {
   SongRatingMap,
   TalentPortfolioItem,
   Top10Ranking,
+  UgcBooking,
   formatListenDuration,
 } from '../types';
 import {
@@ -82,12 +82,18 @@ import { ToyIconPlate, ToyTone } from './ToyIconPlate';
 import { SegmentedControl } from './dissolve/segmented-control';
 import { UserProfileTwoStep } from './UserProfileTwoStep';
 import { VipLifeOsHub } from './VipLifeOsHub';
-import { VipLeaderboardStudio } from './VipLeaderboardStudio';
+import { VipLeaderboardStudio, VipLeaderboardSort } from './VipLeaderboardStudio';
+import {
+  MarketplaceProfileStats,
+  computeMarketplaceProfileStats,
+  computeProfileCoreMetrics,
+} from '../utils/coreMetrics';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
 import {
   buildBrandedProfileDisplay,
   buildShareableProfileUrl,
 } from '../services/profileLinks';
+import { formatRelativeTime } from '../utils/formatTime';
 
 interface ListenerClubModalProps {
   profile: ListenerProfile | null;
@@ -145,6 +151,8 @@ interface ListenerClubModalProps {
   memberTier?: string;
   portfolioItems?: TalentPortfolioItem[];
   profileReviews?: ProfileReview[];
+  ugcBookings?: UgcBooking[];
+  onClaimReferralCode?: (code: string) => Promise<boolean>;
   onShowToast?: (title: string, subtitle?: string) => void;
   onPreviewPublicProfile?: (profile: ListenerProfile) => void;
 }
@@ -180,27 +188,7 @@ type GamesSectionKey =
   | 'race'
   | 'trivia'
   | 'top10';
-type LeaderboardSort = 'score' | 'xp' | 'wins' | 'time' | 'streak';
-
-function computeEntryClubScore(entry: {
-  xpScore?: number;
-  winsCount?: number;
-  streakDays?: number;
-}): number {
-  return computeClubScoreProgress(entry.xpScore || 0).score;
-}
-
-function formatRelativeTime(iso: string): string {
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return 'just now';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'just now';
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return new Date(ts).toLocaleDateString();
-}
+type LeaderboardSort = VipLeaderboardSort;
 
 export function ListenerClubModal({
   profile,
@@ -245,6 +233,8 @@ export function ListenerClubModal({
   memberTier,
   portfolioItems = [],
   profileReviews = [],
+  ugcBookings = [],
+  onClaimReferralCode,
   onShowToast,
   onPreviewPublicProfile,
 }: ListenerClubModalProps) {
@@ -586,23 +576,87 @@ export function ListenerClubModal({
     return Array.from(map.values()).sort((a, b) => b.totalXp - a.totalXp);
   }, [leaderboard]);
 
+  const marketplaceStatsByProfile = useMemo(() => {
+    const map: Record<string, MarketplaceProfileStats> = {};
+    for (const p of leaderboard) {
+      map[p.profileId] = computeMarketplaceProfileStats(p, ugcBookings);
+    }
+    return map;
+  }, [leaderboard, ugcBookings]);
+
+  const scoreByProfile = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const p of leaderboard) {
+      map[p.profileId] = computeProfileCoreMetrics({
+        profile: p,
+        bookings: ugcBookings,
+        profileReviews,
+      }).score;
+    }
+    return map;
+  }, [leaderboard, ugcBookings, profileReviews]);
+
   const sortedLeaderboard = useMemo(() => {
     const copy = [...leaderboard];
     copy.sort((a, b) => {
+      const aMp = marketplaceStatsByProfile[a.profileId];
+      const bMp = marketplaceStatsByProfile[b.profileId];
+
+      if (sortBy === 'score') {
+        return (
+          (scoreByProfile[b.profileId] || 0) - (scoreByProfile[a.profileId] || 0) ||
+          (bMp?.marketplaceVolumeUsd || 0) - (aMp?.marketplaceVolumeUsd || 0) ||
+          (b.winsCount || 0) - (a.winsCount || 0) ||
+          (b.xpScore || 0) - (a.xpScore || 0)
+        );
+      }
+      if (sortBy === 'volume') {
+        return (
+          (bMp?.marketplaceVolumeUsd || 0) - (aMp?.marketplaceVolumeUsd || 0) ||
+          (bMp?.highestDealUsd || 0) - (aMp?.highestDealUsd || 0) ||
+          (b.winsCount || 0) - (a.winsCount || 0) ||
+          (b.xpScore || 0) - (a.xpScore || 0)
+        );
+      }
+      if (sortBy === 'highest_deal') {
+        return (
+          (bMp?.highestDealUsd || 0) - (aMp?.highestDealUsd || 0) ||
+          (bMp?.marketplaceVolumeUsd || 0) - (aMp?.marketplaceVolumeUsd || 0) ||
+          (b.winsCount || 0) - (a.winsCount || 0) ||
+          (b.xpScore || 0) - (a.xpScore || 0)
+        );
+      }
+      if (sortBy === 'most_deals') {
+        const aDeals = Math.max(aMp?.totalCollabsCount || 0, aMp?.completedCollabsCount || 0);
+        const bDeals = Math.max(bMp?.totalCollabsCount || 0, bMp?.completedCollabsCount || 0);
+        return (
+          bDeals - aDeals ||
+          (bMp?.marketplaceVolumeUsd || 0) - (aMp?.marketplaceVolumeUsd || 0) ||
+          (bMp?.highestDealUsd || 0) - (aMp?.highestDealUsd || 0) ||
+          (b.xpScore || 0) - (a.xpScore || 0)
+        );
+      }
+      if (sortBy === 'creator_collabs') {
+        return (
+          (bMp?.creatorCollabsCount || 0) - (aMp?.creatorCollabsCount || 0) ||
+          (bMp?.totalCollabsCount || 0) - (aMp?.totalCollabsCount || 0) ||
+          (bMp?.marketplaceVolumeUsd || 0) - (aMp?.marketplaceVolumeUsd || 0) ||
+          (b.xpScore || 0) - (a.xpScore || 0)
+        );
+      }
+      if (sortBy === 'brand_collabs') {
+        return (
+          (bMp?.brandCollabsCount || 0) - (aMp?.brandCollabsCount || 0) ||
+          (bMp?.marketplaceVolumeUsd || 0) - (aMp?.marketplaceVolumeUsd || 0) ||
+          (bMp?.totalCollabsCount || 0) - (aMp?.totalCollabsCount || 0) ||
+          (b.xpScore || 0) - (a.xpScore || 0)
+        );
+      }
       if (sortBy === 'wins') {
         return (
           (b.winsCount || 0) - (a.winsCount || 0) ||
           b.xpScore - a.xpScore ||
           b.streakDays - a.streakDays
-        );
-      }
-      if (sortBy === 'score') {
-        const aClubScore = computeEntryClubScore(a);
-        const bClubScore = computeEntryClubScore(b);
-        return (
-          bClubScore - aClubScore ||
-          (b.xpScore || 0) - (a.xpScore || 0) ||
-          (b.winsCount || 0) - (a.winsCount || 0)
         );
       }
       if (sortBy === 'time') {
@@ -614,7 +668,7 @@ export function ListenerClubModal({
       return b.xpScore - a.xpScore;
     });
     return copy;
-  }, [leaderboard, sortBy]);
+  }, [leaderboard, sortBy, marketplaceStatsByProfile, scoreByProfile]);
 
   const userRank = useMemo(() => {
     if (!profile) return null;
@@ -794,6 +848,9 @@ export function ListenerClubModal({
             memberTier={memberTier}
             portfolioItems={portfolioItems}
             profileReviews={profileReviews}
+            allProfiles={leaderboard}
+            ugcBookings={ugcBookings}
+            onClaimReferralCode={onClaimReferralCode}
             onSaveProfile={onSaveProfile}
             onOpenSection={(section) => navigateProfileSubView(section)}
             onNavigateModal={onNavigateModal}
@@ -2192,13 +2249,62 @@ export function ListenerClubModal({
             <div>
               <h3 className="text-base font-extrabold leading-tight">Tasks &amp; W&apos;s</h3>
               <p className="text-xs text-white/80 tabular-nums">
-                {LISTENER_TASKS.filter((task) => completedTaskIds.includes(task.id)).length} of{' '}
-                {LISTENER_TASKS.length} completed
+                {LISTENER_TASKS.filter((task) => completedTaskIds.includes(task.id)).length +
+                  (checkedInToday ? 1 : 0)}{' '}
+                of {LISTENER_TASKS.length + 1} completed
               </p>
             </div>
           </div>
 
           <div className="rounded-[24px] bg-white border border-slate-200/80 divide-y divide-slate-100 shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden">
+            {/* Daily Check-In Task Row */}
+            <div className="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/45 hover:bg-emerald-50/75 transition-colors">
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                    checkedInToday
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-emerald-500 text-white shadow-xs'
+                  }`}
+                >
+                  {checkedInToday ? (
+                    <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
+                  ) : (
+                    <Flame className="w-3.5 h-3.5" strokeWidth={2.4} />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <div
+                    className={`text-xs sm:text-sm font-bold truncate ${
+                      checkedInToday ? 'text-slate-400 line-through' : 'text-slate-900'
+                    }`}
+                  >
+                    Daily Check-In
+                  </div>
+                  <div className="text-[11px] text-slate-500 tabular-nums">
+                    {checkedInToday
+                      ? `Checked in today · Day ${Math.max(1, profile?.streakDays || 1)} streak`
+                      : '+100 Pts bonus · Build your daily streak'}
+                  </div>
+                </div>
+              </div>
+
+              {checkedInToday ? (
+                <span className="text-xs font-bold text-emerald-600 shrink-0">Done</span>
+              ) : onDailyCheckIn ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(8);
+                    void onDailyCheckIn();
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap transition-colors shadow-xs"
+                >
+                  Check In
+                </button>
+              ) : null}
+            </div>
+
             {LISTENER_TASKS.map((task) => {
               const isDone = completedTaskIds.includes(task.id);
               return (
@@ -2263,9 +2369,12 @@ export function ListenerClubModal({
           leaderboardLoading={leaderboardLoading}
           sortBy={sortBy}
           userRank={userRank}
-          computeClubScore={computeEntryClubScore}
+          ugcBookings={ugcBookings}
+          marketplaceStatsByProfile={marketplaceStatsByProfile}
+          scoreByProfile={scoreByProfile}
           onSelectSort={setSortBy}
           onInspectProfile={setInspectedProfileId}
+          onOpenMarketplace={() => onNavigateModal('talent')}
           onTriggerHaptic={onTriggerHaptic}
         />
       )}

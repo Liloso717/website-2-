@@ -4,6 +4,7 @@
  */
 
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUp,
   ArrowUpDown,
@@ -369,6 +370,7 @@ export interface ClassicIpodPlayerProps {
   onToggleAutoAdvanceQueue?: () => void;
   onRateSong?: (trackId: string, rating: number) => void;
   onWheelDiscover?: (trackIndex: number, result: WheelSpinResult) => void;
+  dockInFooter?: boolean;
 }
 
 export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
@@ -413,7 +415,9 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
   onToggleAutoAdvanceQueue,
   onRateSong,
   onWheelDiscover,
+  dockInFooter = false,
 }: ClassicIpodPlayerProps) {
+  const [footerExpanded, setFooterExpanded] = useState<boolean>(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
@@ -611,8 +615,8 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
     startClientY: 0,
     originX: 0,
     originY: 0,
-    width: 260,
-    height: 44,
+    width: 190,
+    height: 34,
     latestPos: null,
   });
 
@@ -629,7 +633,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
       setMiniPos((prev) => {
         if (!prev) return prev;
         const rect = miniBarRef.current?.getBoundingClientRect();
-        return clampWidgetPos(prev.x, prev.y, rect?.width || 260, rect?.height || 46);
+        return clampWidgetPos(prev.x, prev.y, rect?.width || 190, rect?.height || 34);
       });
     };
     window.addEventListener('resize', handleResize);
@@ -814,21 +818,26 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
   // keeps desktop widget expanded & live beside the Music tab without covering mobile browse list
   useEffect(() => {
     if (bringUpTrigger <= 0) return;
+    setScreen('nowPlaying');
+    if (dockInFooter) return;
     setDesktopMinimized(false);
     setPinnedOpen(true);
-    setScreen('nowPlaying');
-  }, [bringUpTrigger]);
+  }, [bringUpTrigger, dockInFooter]);
 
   // Explicit "Open iPod Widget" click: opens full interactive iPod on both desktop & mobile
   useEffect(() => {
     if (expandWidgetTrigger <= 0) return;
+    setScreen('nowPlaying');
+    if (dockInFooter) {
+      setMobileOpen(true);
+      return;
+    }
     setDesktopMinimized(false);
     setPinnedOpen(true);
-    setScreen('nowPlaying');
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       setMobileOpen(true);
     }
-  }, [expandWidgetTrigger]);
+  }, [expandWidgetTrigger, dockInFooter]);
 
   const [showVolumeHud, setShowVolumeHud] = useState<boolean>(false);
   const volumeHudTimerRef = useRef<number | null>(null);
@@ -851,6 +860,23 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
   const [wheelSpinGlow, setWheelSpinGlow] = useState<boolean>(false);
 
   const activeRowRef = useRef<HTMLButtonElement | null>(null);
+
+  // Shared props for every highlightable song row (Songs, Saved, Top, Recent lists)
+  const songRowProps = (listIdx: number, originalIndex: number, isHighlighted: boolean) => ({
+    ref: isHighlighted ? activeRowRef : null,
+    type: 'button' as const,
+    onClick: () => {
+      playSfx('confirm');
+      onSelectTrack(originalIndex);
+    },
+    onMouseEnter: () => setSongCursor(listIdx),
+    className: `w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
+      isHighlighted ? 'text-white font-semibold' : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
+    }`,
+    style: isHighlighted
+      ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
+      : undefined,
+  });
 
   const isScrolledDown = heroScrollOpacity < 0.4;
   // On Hero: open at top, collapses on scroll unless pinned.
@@ -2006,23 +2032,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                   return (
                     <button
                       key={`top-${topPlatformFilter}-${track.id || originalIndex}`}
-                      ref={isHighlighted ? activeRowRef : null}
-                      type="button"
-                      onClick={() => {
-                        playSfx('confirm');
-                        onSelectTrack(originalIndex);
-                      }}
-                      onMouseEnter={() => setSongCursor(listIdx)}
-                      className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                        isHighlighted
-                          ? 'text-white font-semibold'
-                          : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                      }`}
-                      style={
-                        isHighlighted
-                          ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
-                          : undefined
-                      }
+                      {...songRowProps(listIdx, originalIndex, isHighlighted)}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-[10px] leading-tight truncate flex items-center gap-1">
@@ -2151,23 +2161,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     return (
                       <button
                         key={`recent-${recentMode}-${track.id || originalIndex}`}
-                        ref={isHighlighted ? activeRowRef : null}
-                        type="button"
-                        onClick={() => {
-                          playSfx('confirm');
-                          onSelectTrack(originalIndex);
-                        }}
-                        onMouseEnter={() => setSongCursor(listIdx)}
-                        className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                          isHighlighted
-                            ? 'text-white font-semibold'
-                            : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                        }`}
-                        style={
-                          isHighlighted
-                            ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
-                            : undefined
-                        }
+                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] leading-tight truncate flex items-center gap-1">
@@ -2291,25 +2285,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     return (
                       <button
                         key={track.id || `${track.index}-${originalIndex}`}
-                        ref={isHighlighted ? activeRowRef : null}
-                        type="button"
-                        onClick={() => {
-                          playSfx('confirm');
-                          onSelectTrack(originalIndex);
-                        }}
-                        onMouseEnter={() => setSongCursor(listIdx)}
-                        className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                          isHighlighted
-                            ? 'text-white font-semibold'
-                            : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                        }`}
-                        style={
-                          isHighlighted
-                            ? {
-                                background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)',
-                              }
-                            : undefined
-                        }
+                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] leading-tight truncate">
@@ -2406,23 +2382,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     return (
                       <button
                         key={`saved-${track.id || originalIndex}`}
-                        ref={isHighlighted ? activeRowRef : null}
-                        type="button"
-                        onClick={() => {
-                          playSfx('confirm');
-                          onSelectTrack(originalIndex);
-                        }}
-                        onMouseEnter={() => setSongCursor(listIdx)}
-                        className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 text-left cursor-pointer border-0 ${
-                          isHighlighted
-                            ? 'text-white font-semibold'
-                            : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                        }`}
-                        style={
-                          isHighlighted
-                            ? { background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)' }
-                            : undefined
-                        }
+                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] leading-tight truncate flex items-center gap-1">
@@ -2998,35 +2958,41 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
             <span>Mixtapes</span>
           </button>
 
-          {/* Tactile Drag Handle — grab to move & place iPod anywhere (double-click to reset) */}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Drag to move iPod widget. Double click to reset position."
-            title={deckPos ? 'Drag to move · Double-click to reset' : 'Drag to move iPod anywhere'}
-            onPointerDown={(e) =>
-              handleDeckPointerDown(
-                e,
-                isMobileOverlay ? mobileDeckRef.current : desktopDeckRef.current,
-                true
-              )
-            }
-            onPointerMove={handleDeckPointerMove}
-            onPointerUp={handleDeckPointerEnd}
-            onPointerCancel={handleDeckPointerEnd}
-            onDoubleClick={handleResetDeckPos}
-            className={`flex-1 ${isMobileOverlay ? 'h-8' : 'h-5'} rounded-md border flex items-center justify-center gap-1 touch-none select-none transition-colors ${
-              isDraggingDeck
-                ? 'bg-[#E5C158]/25 border-[#E5C158]/60 text-[#F7DF94] cursor-grabbing'
-                : 'bg-white/[0.06] hover:bg-white/14 border-white/12 text-white/65 hover:text-white cursor-grab'
-            }`}
-          >
-            <GripHorizontal className="w-3.5 h-3.5" strokeWidth={2.2} />
-            <span className={`${isMobileOverlay ? 'text-[9.5px]' : 'text-[8.5px]'} font-mono uppercase tracking-wider`}>Move</span>
-          </div>
+          {/* Tactile Drag Handle — shown only when floating, hidden when docked cleanly in footer */}
+          {!dockInFooter ? (
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Drag to move iPod widget. Double click to reset position."
+              title={deckPos ? 'Drag to move · Double-click to reset' : 'Drag to move iPod anywhere'}
+              onPointerDown={(e) =>
+                handleDeckPointerDown(
+                  e,
+                  isMobileOverlay ? mobileDeckRef.current : desktopDeckRef.current,
+                  true
+                )
+              }
+              onPointerMove={handleDeckPointerMove}
+              onPointerUp={handleDeckPointerEnd}
+              onPointerCancel={handleDeckPointerEnd}
+              onDoubleClick={handleResetDeckPos}
+              className={`flex-1 ${isMobileOverlay ? 'h-8' : 'h-5'} rounded-md border flex items-center justify-center gap-1 touch-none select-none transition-colors ${
+                isDraggingDeck
+                  ? 'bg-[#E5C158]/25 border-[#E5C158]/60 text-[#F7DF94] cursor-grabbing'
+                  : 'bg-white/[0.06] hover:bg-white/14 border-white/12 text-white/65 hover:text-white cursor-grab'
+              }`}
+            >
+              <GripHorizontal className="w-3.5 h-3.5" strokeWidth={2.2} />
+              <span className={`${isMobileOverlay ? 'text-[9.5px]' : 'text-[8.5px]'} font-mono uppercase tracking-wider`}>Move</span>
+            </div>
+          ) : (
+            <div className="flex-1 text-center text-[9px] font-mono uppercase tracking-wider text-white/45 truncate px-1">
+              {widgetMode === 'radio' ? 'AM/FM Tuner' : 'iPod Classic'}
+            </div>
+          )}
 
           <div className="flex items-center gap-1">
-            {deckPos && (
+            {!dockInFooter && deckPos && (
               <button
                 type="button"
                 onClick={handleResetDeckPos}
@@ -3052,8 +3018,12 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               <button
                 type="button"
                 onClick={() => {
-                  setDesktopMinimized(true);
-                  setPinnedOpen(false);
+                  if (dockInFooter) {
+                    setFooterExpanded(false);
+                  } else {
+                    setDesktopMinimized(true);
+                    setPinnedOpen(false);
+                  }
                 }}
                 aria-label="Minimize player"
                 title="Minimize player"
@@ -3262,6 +3232,139 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
     );
   };
 
+  if (dockInFooter) {
+    const returnToTopPortal =
+      !hidden && !isModalOpen && heroScrollOpacity < 0.25 && !mobileMenuOpen && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              data-no-scrub
+              className="fixed top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto animate-fadeIn"
+            >
+              <button
+                type="button"
+                onClick={onScrollToTop}
+                className="crystal-btn-glass h-9 px-4 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                title="Return to top"
+              >
+                <ArrowUp className="w-3.5 h-3.5 text-[#1F7BF5]" strokeWidth={2.4} />
+                <span>Top</span>
+              </button>
+            </div>,
+            document.body
+          )
+        : null;
+
+    const onDemandOverlayPortal =
+      mobileOpen && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              data-no-scrub
+              role="dialog"
+              aria-modal="true"
+              aria-label="Player Widget"
+              onClick={() => setMobileOpen(false)}
+              className="fixed inset-0 z-[75] bg-black/82 overflow-y-auto overscroll-contain animate-fadeIn flex items-end sm:items-center justify-center pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-3"
+            >
+              <div className="my-auto">{renderHardwarePlayerDeck(true)}</div>
+            </div>,
+            document.body
+          )
+        : null;
+
+    return (
+      <>
+        <div
+          data-no-scrub
+          className="w-full flex flex-col items-center justify-center gap-3 pt-6 mt-6 border-t border-white/10"
+        >
+          {footerExpanded ? (
+            <div className="animate-fadeIn">{renderHardwarePlayerDeck(false)}</div>
+          ) : (
+            <nav
+              aria-label="Footer iPod Player"
+              className="crystal-mini-bar rounded-full px-1.5 py-0.5 flex items-center gap-1 max-w-full"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx(widgetMode === 'radio' ? 'radioStatic' : 'transport', { dir: -1 });
+                  onPrevTrack();
+                }}
+                aria-label="Previous track"
+                className="crystal-keycap w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <SkipBack className="w-2.5 h-2.5 fill-current" strokeWidth={2.2} />
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  playSfx('transport');
+                  onTogglePlay(e);
+                }}
+                aria-label={isPlaying ? 'Pause music' : 'Play music'}
+                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+                  isPlaying ? 'crystal-btn-orange' : 'crystal-btn-blue'
+                }`}
+              >
+                {isPlaying ? (
+                  <Pause className="w-3 h-3 fill-current" strokeWidth={2.5} />
+                ) : (
+                  <Play className="w-3 h-3 fill-current ml-0.5" strokeWidth={2.5} />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx(widgetMode === 'radio' ? 'radioStatic' : 'transport', { dir: 1 });
+                  onNextTrack();
+                }}
+                aria-label="Next track"
+                className="crystal-keycap w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <SkipForward className="w-2.5 h-2.5 fill-current" strokeWidth={2.2} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('wake');
+                  setFooterExpanded(true);
+                }}
+                aria-label="Expand iPod Classic or AM/FM Radio Widget"
+                className="flex items-center gap-1.5 px-1.5 py-0.5 text-left cursor-pointer min-w-0 bg-transparent border-0"
+              >
+                <span className="scale-[0.74] origin-center shrink-0 flex items-center -mx-0.5">
+                  {renderMiniHardwareIcon()}
+                </span>
+                <div className="min-w-0 flex flex-col">
+                  <span className="text-[10px] font-semibold text-[#141B27] truncate max-w-[96px] sm:max-w-[140px] leading-tight">
+                    {trackTitle}
+                  </span>
+                  <div className="h-[2px] w-full bg-slate-900/10 rounded-full overflow-hidden mt-0.5">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.max(4, clampedPercent)}%`,
+                        background:
+                          'linear-gradient(90deg, #F14C1A 0%, #FF8E24 50%, #1F7BF5 100%)',
+                      }}
+                    />
+                  </div>
+                </div>
+                <ChevronUp className="w-3.5 h-3.5 text-[#1F7BF5] shrink-0" strokeWidth={2.5} />
+              </button>
+            </nav>
+          )}
+        </div>
+
+        {onDemandOverlayPortal}
+        {returnToTopPortal}
+      </>
+    );
+  }
+
   if (hidden) return null;
 
   return (
@@ -3329,12 +3432,12 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
           miniPos
             ? ''
             : isModalOpen
-            ? 'bottom-3 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-4 md:bottom-4'
-            : 'bottom-3 left-1/2 -translate-x-1/2'
+            ? 'bottom-2 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-3 md:bottom-3'
+            : 'bottom-2 left-1/2 -translate-x-1/2'
         } ${isDesktopCollapsed ? 'block' : 'block md:hidden'}`}
       >
         <div
-          className={`crystal-mini-bar rounded-full px-1.5 py-1 flex items-center gap-1 max-w-[88vw] ${
+          className={`crystal-mini-bar rounded-full px-1 py-0.5 flex items-center gap-0.5 max-w-[78vw] ${
             isDraggingMini ? 'ring-2 ring-[#F14C1A]/50' : ''
           }`}
         >
@@ -3349,13 +3452,13 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
             onPointerUp={handleMiniPointerEnd}
             onPointerCancel={handleMiniPointerEnd}
             onDoubleClick={handleResetMiniPos}
-            className={`w-5 h-6 -ml-0.5 rounded-full flex items-center justify-center shrink-0 touch-none select-none ${
+            className={`w-3.5 h-5 rounded-full flex items-center justify-center shrink-0 touch-none select-none ${
               isDraggingMini
                 ? 'text-[#F14C1A] bg-slate-900/10 cursor-grabbing'
                 : 'text-slate-400 hover:text-slate-700 hover:bg-slate-900/5 cursor-grab'
             }`}
           >
-            <GripVertical className="w-3 h-3" strokeWidth={2.2} />
+            <GripVertical className="w-2.5 h-2.5" strokeWidth={2.2} />
           </div>
 
           <button
@@ -3365,9 +3468,9 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               onPrevTrack();
             }}
             aria-label="Previous track"
-            className="crystal-keycap w-8 h-8 md:w-6 md:h-6 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
+            className="crystal-keycap w-6 h-6 md:w-5 md:h-5 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <SkipBack className="w-3 h-3 md:w-2.5 md:h-2.5 fill-current" strokeWidth={2.2} />
+            <SkipBack className="w-2.5 h-2.5 fill-current" strokeWidth={2.2} />
           </button>
 
           <button
@@ -3377,14 +3480,14 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               onTogglePlay(e);
             }}
             aria-label={isPlaying ? 'Pause music' : 'Play music'}
-            className={`w-9 h-9 md:w-7 md:h-7 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+            className={`w-7 h-7 md:w-6 md:h-6 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
               isPlaying ? 'crystal-btn-orange' : 'crystal-btn-blue'
             }`}
           >
             {isPlaying ? (
-              <Pause className="w-3.5 h-3.5 md:w-3 md:h-3 fill-current" strokeWidth={2.5} />
+              <Pause className="w-3 h-3 md:w-2.5 md:h-2.5 fill-current" strokeWidth={2.5} />
             ) : (
-              <Play className="w-3.5 h-3.5 md:w-3 md:h-3 fill-current ml-0.5" strokeWidth={2.5} />
+              <Play className="w-3 h-3 md:w-2.5 md:h-2.5 fill-current ml-0.5" strokeWidth={2.5} />
             )}
           </button>
 
@@ -3395,9 +3498,9 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               onNextTrack();
             }}
             aria-label="Next track"
-            className="crystal-keycap w-8 h-8 md:w-6 md:h-6 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
+            className="crystal-keycap w-6 h-6 md:w-5 md:h-5 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <SkipForward className="w-3 h-3 md:w-2.5 md:h-2.5 fill-current" strokeWidth={2.2} />
+            <SkipForward className="w-2.5 h-2.5 fill-current" strokeWidth={2.2} />
           </button>
 
           <button
@@ -3412,16 +3515,16 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               }
             }}
             aria-label="Expand iPod Classic or AM/FM Radio Widget"
-            className="flex items-center gap-1.5 px-1.5 py-1 md:px-1 md:py-0.5 text-left cursor-pointer min-w-0 bg-transparent border-0"
+            className="flex items-center gap-1 px-1 py-0.5 text-left cursor-pointer min-w-0 bg-transparent border-0"
           >
-            <span className="scale-[0.88] md:scale-[0.84] origin-center shrink-0 flex items-center">
+            <span className="scale-[0.72] origin-center shrink-0 flex items-center -mx-0.5">
               {renderMiniHardwareIcon()}
             </span>
             <div className="min-w-0 flex flex-col">
-              <span className="text-[11px] md:text-[10px] font-semibold text-[#141B27] truncate max-w-[96px] sm:max-w-[124px] leading-tight">
+              <span className="text-[10px] md:text-[9.5px] font-semibold text-[#141B27] truncate max-w-[66px] sm:max-w-[82px] leading-tight">
                 {trackTitle}
               </span>
-              <div className="h-[2.5px] w-full bg-slate-900/10 rounded-full overflow-hidden mt-0.5">
+              <div className="h-[2px] w-full bg-slate-900/10 rounded-full overflow-hidden mt-0.5">
                 <div
                   className="h-full rounded-full"
                   style={{
@@ -3431,7 +3534,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 />
               </div>
             </div>
-            <ChevronUp className="w-4 h-4 md:w-3.5 md:h-3.5 text-[#1F7BF5] shrink-0" strokeWidth={2.4} />
+            <ChevronUp className="w-3 h-3 text-[#1F7BF5] shrink-0" strokeWidth={2.5} />
           </button>
         </div>
       </nav>

@@ -8,16 +8,15 @@ import {
   HelpCircle,
   Maximize2,
   Minimize2,
+  MoreHorizontal,
   RotateCcw,
   RotateCw,
   Share2,
-  ShoppingBag,
   SlidersHorizontal,
   Sparkles,
   Tag,
   Trophy,
   Undo2,
-  UserCheck,
   Users,
   Volume2,
   VolumeX,
@@ -54,13 +53,12 @@ import type { CompletedReceiptPayload } from './components/OutfitReceiptPrinter'
 import type { StageFormation } from './components/FitQueueStage';
 import { DryCleaningRackStudio } from './components/DryCleaningRackStudio';
 import { CrayonSvgDefs, CrayonTileButton } from './components/CrayonTileButton';
-import { StudioTooltip } from './components/StudioTooltip';
+import { StudioTooltip, dismissAllStudioTooltips } from './components/StudioTooltip';
 import { ContextNavTip } from './components/SiteNavTipsModal';
 import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
 import { calculateDripStats } from './utils/dripMeter';
 import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
-import { DigitalTwinConfig } from './utils/virtualTryOnEngine';
 import { MODEL_TURNTABLE_ANGLES } from './utils/modelBaseExtractor';
 import { isMobileOrLowMemDevice } from './utils/mobilePerf';
 
@@ -78,9 +76,6 @@ const SocialShareModal = lazy(() =>
 );
 const SaveLookModal = lazy(() =>
   import('./components/SaveLookModal').then((m) => ({ default: m.SaveLookModal }))
-);
-const DigitalTwinModal = lazy(() =>
-  import('./components/DigitalTwinModal').then((m) => ({ default: m.DigitalTwinModal }))
 );
 const SiteNavTipsModal = lazy(() =>
   import('./components/SiteNavTipsModal').then((m) => ({ default: m.SiteNavTipsModal }))
@@ -195,9 +190,9 @@ export function DressUpStudio({
   const [socialSharePiece, setSocialSharePiece] = useState<WardrobeItem | null>(
     null
   );
-  const [digitalTwin, setDigitalTwin] = useState<DigitalTwinConfig | null>(null);
-  const [isDigitalTwinOpen, setIsDigitalTwinOpen] = useState(false);
   const [isNavTipsOpen, setIsNavTipsOpen] = useState(false);
+  const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement>(null);
   const [showNavTipBar, setShowNavTipBar] = useState<boolean>(() => {
     try {
       const saved = window.localStorage.getItem('webstepper_show_nav_tips_v1');
@@ -225,21 +220,20 @@ export function DressUpStudio({
       isPresentOpen ||
       isSaveLookOpen ||
       isSocialShareOpen ||
-      isDigitalTwinOpen ||
       isNavTipsOpen;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (isToolsMenuOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsToolsMenuOpen(false);
+          return;
+        }
         if (isNavTipsOpen) {
           e.preventDefault();
           e.stopPropagation();
           setIsNavTipsOpen(false);
-          return;
-        }
-        if (isDigitalTwinOpen) {
-          e.preventDefault();
-          e.stopPropagation();
-          setIsDigitalTwinOpen(false);
           return;
         }
         if (isSocialShareOpen) {
@@ -323,8 +317,23 @@ export function DressUpStudio({
     isPresentOpen,
     isSaveLookOpen,
     isSocialShareOpen,
-    isDigitalTwinOpen,
+    isToolsMenuOpen,
   ]);
+
+  useEffect(() => {
+    if (!isToolsMenuOpen) return;
+    dismissAllStudioTooltips();
+    const handlePointerDown = (e: PointerEvent) => {
+      if (
+        toolsMenuRef.current &&
+        !toolsMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsToolsMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isToolsMenuOpen]);
 
   // Saved Closet Custom Looks (persisted locally)
   const [savedLooks, setSavedLooks] = useState<SavedCustomLook[]>(() => {
@@ -926,13 +935,22 @@ export function DressUpStudio({
     isPresentOpen ||
     isSaveLookOpen ||
     isSocialShareOpen ||
-    isDigitalTwinOpen ||
     isNavTipsOpen;
+
+  useEffect(() => {
+    if (hasAnySubModalOpen) {
+      dismissAllStudioTooltips();
+    }
+  }, [hasAnySubModalOpen]);
+
+  useEffect(() => {
+    dismissAllStudioTooltips();
+  }, [studioMode]);
 
   const subModals = hasAnySubModalOpen ? (
     <div
       data-dressup-submodal="true"
-      className="dressup-studio-root relative z-[90] text-[#1B1815]"
+      className="dressup-studio-root relative z-[110] text-[#1B1815]"
     >
       <Suspense fallback={null}>
         {isPresentOpen && (
@@ -950,7 +968,6 @@ export function DressUpStudio({
             onOpenSocialShare={() => handleOpenSocialShare(null)}
             onOrderPlaced={handleOrderPlaced}
             onViewOnRack={handleViewOrderOnRack}
-            digitalTwin={digitalTwin}
             initialAngle={
               MODEL_TURNTABLE_ANGLES[
                 turntableStep % MODEL_TURNTABLE_ANGLES.length
@@ -988,27 +1005,12 @@ export function DressUpStudio({
             dripScore={dripStats.score}
             dripTier={dripStats.tierLabel}
             fitShareUrl={currentFitShareUrl}
-            digitalTwin={digitalTwin}
             angle={
               MODEL_TURNTABLE_ANGLES[
                 turntableStep % MODEL_TURNTABLE_ANGLES.length
               ]
             }
             poseId={activePoseId}
-          />
-        )}
-
-        {isDigitalTwinOpen && (
-          <DigitalTwinModal
-            isOpen={isDigitalTwinOpen}
-            onClose={() => setIsDigitalTwinOpen(false)}
-            activeTwin={digitalTwin}
-            onApplyTwin={(twin) => {
-              setDigitalTwin(twin);
-              setStudioMode('queue');
-            }}
-            equippedItems={equippedItems}
-            colorwayId={colorwayId}
           />
         )}
 
@@ -1034,12 +1036,8 @@ export function DressUpStudio({
       <div
         className={`dressup-studio-root ${
           isFullscreen
-            ? 'w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb'
-            : 'relative w-full h-[calc(100dvh-116px)] sm:h-[78dvh] min-h-[460px] sm:min-h-[560px] max-h-[840px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)]'
-        } ${
-          studioMode === 'queue'
-            ? 'overflow-hidden'
-            : 'overflow-x-hidden overflow-y-auto lg:overflow-hidden'
+            ? 'w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-x-hidden overflow-y-auto md:overflow-hidden sims4-scroll'
+            : 'relative w-full h-auto min-h-[480px] md:h-[82dvh] md:min-h-[580px] md:max-h-[860px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-x-hidden md:overflow-hidden'
         } flex flex-col transition-colors duration-500 topographic-paper-bg text-[#1B1815]`}
       >
       {/* Root SVG wax-crayon edge filters + Continuous 3D Orbiting $100 Cash Brick Cursor in Desktop Fullscreen */}
@@ -1359,10 +1357,13 @@ export function DressUpStudio({
                   isWardrobeOpen={isWardrobeOpen}
                   resetSignal={resetOutfitSignal}
                   onSharePiece={(item) => handleOpenSocialShare(item)}
-                  digitalTwin={digitalTwin}
                   dripStats={dripStats}
                   totalPrice={totalPrice}
                   onAdvertiseBrand={onAdvertiseBrand}
+                  onOpenShopFit={() => {
+                    setIsToolsMenuOpen(false);
+                    handleOpenPresent();
+                  }}
                 />
               </Suspense>
             </motion.main>
@@ -1371,87 +1372,9 @@ export function DressUpStudio({
 
         {/* Minimal Icon-First Bottom Bar (Single-Row Thumb-Friendly on Mobile + Desktop) */}
         {studioMode === 'queue' && (
-          <footer className="flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0 min-w-0">
-            {/* Bottom-Left: Scrollable Icon Controls (Lineup Mode, Rotate Model Base, Wardrobe, Digital Twin, Undo, Reset, Shuffle) */}
-            <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x py-0.5">
-              <div className="sims4-panel rounded-full p-0.5 inline-flex items-center gap-0.5 shrink-0">
-                <StudioTooltip
-                  label="Runway Focus"
-                  hint="Center 360° turntable view"
-                  placement="top"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playTick();
-                      haptics.triggerTap();
-                      setStageFormation('queue');
-                    }}
-                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                      stageFormation === 'queue'
-                        ? 'bg-[#0D2F8A] text-[#8CF7BE]'
-                        : 'text-[#1B1815]/70 hover:text-[#1B1815]'
-                    }`}
-                    aria-label="Runway focus view"
-                  >
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </StudioTooltip>
-                <StudioTooltip
-                  label="Roll Call Lineup"
-                  hint="Editorial multi-look comparison"
-                  placement="top"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playTick();
-                      haptics.triggerTap();
-                      setIsWardrobeOpen(false);
-                      setStageFormation('rollcall');
-                    }}
-                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                      stageFormation === 'rollcall'
-                        ? 'bg-[#0D2F8A] text-[#8CF7BE]'
-                        : 'text-[#1B1815]/70 hover:text-[#1B1815]'
-                    }`}
-                    aria-label="Roll call lineup view"
-                  >
-                    <Users className="w-4 h-4" />
-                  </button>
-                </StudioTooltip>
-              </div>
-
-              {!digitalTwin && (
-                <StudioTooltip
-                  label="Rotate 360°"
-                  hint="Step through 6 turnaround angles"
-                  placement="top"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playTick();
-                      haptics.triggerTap();
-                      if (activePoseId !== 'default') {
-                        setActivePoseId('default');
-                      }
-                      setTurntableStep(
-                        (s) => (s + 1) % MODEL_TURNTABLE_ANGLES.length
-                      );
-                    }}
-                    className={`sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer ${
-                      turntableStep !== 0 && activePoseId === 'default'
-                        ? 'sims4-active-cyan text-[#0D2F8A]'
-                        : 'text-[#1B1815]'
-                    }`}
-                    aria-label="Rotate model base angle"
-                  >
-                    <RotateCw className="w-4 h-4" />
-                  </button>
-                </StudioTooltip>
-              )}
-
+          <footer className="relative flex items-center justify-between gap-2 pt-1 shrink-0 min-w-0">
+            {/* Bottom-Left: Wardrobe Toggle + Clean Studio Tools Popover (Zero Clutter, Zero Clipping) */}
+            <div className="flex items-center gap-2 shrink-0">
               <StudioTooltip
                 label={isWardrobeOpen ? 'Hide Wardrobe' : 'Open Wardrobe & Poses'}
                 hint="Filter brands, Drip, Aura & Y2K poses"
@@ -1462,13 +1385,14 @@ export function DressUpStudio({
                   onClick={() => {
                     soundEngine.playTick();
                     haptics.triggerTap();
+                    setIsToolsMenuOpen(false);
                     setIsWardrobeOpen((prev) => {
                       const next = !prev;
                       if (next) setStageFormation('queue');
                       return next;
                     });
                   }}
-                  className={`sims4-btn h-10 px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-bold shrink-0 transition-all cursor-pointer ${
+                  className={`sims4-btn h-10 px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
                     isWardrobeOpen
                       ? 'sims4-active-cyan text-[#0D2F8A]'
                       : 'text-[#1B1815]'
@@ -1485,84 +1409,176 @@ export function DressUpStudio({
                 </button>
               </StudioTooltip>
 
-              <StudioTooltip
-                label={
-                  digitalTwin
-                    ? `Digital Twin: ${digitalTwin.name}`
-                    : 'Digital Twin Try-On'
-                }
-                hint="Upload your own photo to model fits"
-                placement="top"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playTick();
-                    haptics.triggerTap();
-                    setIsDigitalTwinOpen(true);
-                  }}
-                  className={`sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer ${
-                    digitalTwin
-                      ? 'sims4-active-cyan text-[#0D2F8A]'
-                      : 'text-[#1B1815]'
-                  }`}
-                  aria-label="Open Digital Twin Try-On"
+              <div ref={toolsMenuRef} className="relative shrink-0">
+                <StudioTooltip
+                  label="Studio Tools"
+                  hint="View mode, 360° rotate, shuffle & reset"
+                  placement="top"
+                  disabled={isToolsMenuOpen}
                 >
-                  <UserCheck className="w-4 h-4 text-[#0D2F8A]" />
-                </button>
-              </StudioTooltip>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTick();
+                      haptics.triggerTap();
+                      setIsToolsMenuOpen((prev) => !prev);
+                    }}
+                    className={`sims4-btn relative h-10 px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
+                      isToolsMenuOpen
+                        ? 'sims4-active-cyan text-[#0D2F8A]'
+                        : 'text-[#1B1815]'
+                    }`}
+                    aria-label="Studio tools"
+                    aria-expanded={isToolsMenuOpen}
+                    aria-haspopup="menu"
+                  >
+                    <MoreHorizontal className="w-4 h-4 shrink-0" />
+                    <span className="hidden sm:inline">Tools</span>
+                    {stageFormation === 'rollcall' && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#0D2F8A] ring-2 ring-[#FAF3E1]"
+                      />
+                    )}
+                  </button>
+                </StudioTooltip>
 
-              <StudioTooltip
-                label="Undo Last Change"
-                disabled={history.length === 0}
-                placement="top"
-              >
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={history.length === 0}
-                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-[#1B1815] disabled:opacity-35 cursor-pointer"
-                  aria-label="Undo"
-                >
-                  <Undo2 className="w-4 h-4" />
-                </button>
-              </StudioTooltip>
+                <AnimatePresence>
+                  {isToolsMenuOpen && (
+                    <motion.div
+                      role="menu"
+                      aria-label="Studio tools"
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                      transition={{ duration: 0.14 }}
+                      className="absolute left-0 bottom-full mb-2.5 z-[65] w-60 rounded-2xl border-2 border-[#1B1815] bg-[#FAF3E1] text-[#1B1815] shadow-[0_14px_34px_rgba(27,24,21,0.26)] p-2.5 space-y-2"
+                    >
+                      {/* Stage View Switcher */}
+                      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EFE5CB] border border-[#1B1815]/15">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTick();
+                            haptics.triggerTap();
+                            setStageFormation('queue');
+                            setIsToolsMenuOpen(false);
+                          }}
+                          className={`h-8 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                            stageFormation === 'queue'
+                              ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
+                              : 'text-[#1B1815]/75 hover:text-[#1B1815]'
+                          }`}
+                        >
+                          <ArrowRight className="w-3.5 h-3.5" />
+                          <span>Runway</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTick();
+                            haptics.triggerTap();
+                            setIsWardrobeOpen(false);
+                            setStageFormation('rollcall');
+                            setIsToolsMenuOpen(false);
+                          }}
+                          className={`h-8 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                            stageFormation === 'rollcall'
+                              ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
+                              : 'text-[#1B1815]/75 hover:text-[#1B1815]'
+                          }`}
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span>Lineup</span>
+                        </button>
+                      </div>
 
-              <StudioTooltip
-                label="Reset Outfit"
-                hint="Clear pieces back to base model"
-                disabled={!canResetOutfit}
-                placement="top"
-              >
-                <button
-                  type="button"
-                  onClick={handleResetOutfit}
-                  disabled={!canResetOutfit}
-                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-[#1B1815] disabled:opacity-35 cursor-pointer"
-                  aria-label="Reset outfit"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              </StudioTooltip>
+                      {/* Primary Styling Actions */}
+                      <div className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTick();
+                            haptics.triggerTap();
+                            if (activePoseId !== 'default') {
+                              setActivePoseId('default');
+                            }
+                            setTurntableStep(
+                              (s) => (s + 1) % MODEL_TURNTABLE_ANGLES.length
+                            );
+                          }}
+                          className="w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center justify-between text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <RotateCw className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                            <span>Rotate 360°</span>
+                          </span>
+                          <span className="text-[10px] font-extrabold text-[#6D5F4D] tabular-nums">
+                            {MODEL_TURNTABLE_ANGLES[turntableStep]}°
+                          </span>
+                        </button>
 
-              <StudioTooltip
-                label="Shuffle Random Fit"
-                hint="Auto-style a full Y2K look"
-                placement="top"
-              >
-                <button
-                  type="button"
-                  onClick={handleShuffleFit}
-                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer"
-                  aria-label="Randomize outfit"
-                >
-                  <Dices className="w-4 h-4 text-[#1B1815]" />
-                </button>
-              </StudioTooltip>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleShuffleFit();
+                            setIsToolsMenuOpen(false);
+                          }}
+                          className="w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          <Dices className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                          <span>Shuffle Random Fit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTick();
+                            haptics.triggerTap();
+                            setIsToolsMenuOpen(false);
+                            setIsSaveLookOpen(true);
+                          }}
+                          className="sm:hidden w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          <BookmarkPlus className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                          <span>Save to Closet</span>
+                        </button>
+                      </div>
+
+                      {/* Undo & Reset Row */}
+                      <div className="pt-1.5 border-t border-[#1B1815]/12 grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleUndo();
+                          }}
+                          disabled={history.length === 0}
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                        >
+                          <Undo2 className="w-3.5 h-3.5" />
+                          <span>Undo</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleResetOutfit();
+                            setIsToolsMenuOpen(false);
+                          }}
+                          disabled={!canResetOutfit}
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
 
-            {/* Bottom-Right: Save Icon + Share Icon + Clear Shop/Buy CTA */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            {/* Bottom-Right: Save (Desktop) + Share + Clear Shop Fit CTA */}
+            <div className="flex items-center gap-2 shrink-0">
               <StudioTooltip
                 label="Save to Closet"
                 hint="Archive outfit or publish to Lookbook"
@@ -1574,9 +1590,10 @@ export function DressUpStudio({
                   onClick={() => {
                     soundEngine.playTick();
                     haptics.triggerTap();
+                    setIsToolsMenuOpen(false);
                     setIsSaveLookOpen(true);
                   }}
-                  className="sims4-btn flex w-10 h-10 rounded-xl items-center justify-center text-[#1B1815] cursor-pointer"
+                  className="sims4-btn flex w-10 h-10 rounded-full items-center justify-center text-[#1B1815] cursor-pointer"
                   aria-label="Save fit to closet"
                 >
                   <BookmarkPlus className="w-4 h-4" />
@@ -1592,32 +1609,13 @@ export function DressUpStudio({
                   type="button"
                   onClick={() => {
                     haptics.triggerTap();
+                    setIsToolsMenuOpen(false);
                     handleOpenSocialShare(null);
                   }}
-                  className="sims4-btn w-10 h-10 rounded-xl flex items-center justify-center text-[#0D2F8A] cursor-pointer"
+                  className="sims4-btn w-10 h-10 rounded-full flex items-center justify-center text-[#0D2F8A] cursor-pointer"
                   aria-label="Export to social"
                 >
                   <Share2 className="w-4 h-4" />
-                </button>
-              </StudioTooltip>
-
-              <StudioTooltip
-                label="Shop This Fit IRL"
-                hint="Partner brand links or signed thermal receipt"
-                placement="top"
-              >
-                <button
-                  type="button"
-                  onClick={handleOpenPresent}
-                  className="sims4-btn-confirm h-10 px-3.5 sm:px-5 rounded-full inline-flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap"
-                >
-                  <ShoppingBag className="w-4 h-4 shrink-0 stroke-[2.5]" />
-                  <span className="sm:hidden">Shop Fit</span>
-                  <span className="hidden sm:inline">
-                    {equippedItems.length <= 1
-                      ? 'Shop This Piece'
-                      : 'Shop This Outfit'}
-                  </span>
                 </button>
               </StudioTooltip>
             </div>

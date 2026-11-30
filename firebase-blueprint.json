@@ -249,6 +249,26 @@
           "type": "object",
           "description": "Tagged public social media handles/URLs for proof of portfolio (instagram, tiktok, x, youtube, website)"
         },
+        "completedBookingsCount": {
+          "type": "number"
+        },
+        "marketplaceValueGenerated": {
+          "type": "number"
+        },
+        "referralCode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "referredBy": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "referralCount": {
+          "type": "number"
+        },
+        "profileCouponClaimed": {
+          "type": "boolean"
+        },
         "createdAt": {
           "type": "string",
           "maxLength": 40
@@ -909,11 +929,25 @@
         "fullName": { "type": "string", "maxLength": 80 },
         "email": { "type": "string", "format": "email", "maxLength": 150 },
         "handle": { "type": "string", "maxLength": 32 },
-        "tier": { "type": "string", "enum": ["member", "vip_all_access"] },
-        "status": { "type": "string", "enum": ["active"] },
+        "tier": {
+          "type": "string",
+          "enum": ["All-Access Member", "VIP Studio Member", "Creator VIP", "Brand VIP Club"]
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["creator", "brand"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "yearly"]
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "status": { "type": "string", "enum": ["active", "pending"] },
         "createdAt": { "type": "string", "maxLength": 40 }
       },
-      "required": ["memberId", "fullName", "email", "tier", "status", "createdAt"]
+      "required": ["memberId", "fullName", "email", "handle", "tier", "status", "createdAt"]
     },
     "SiteSponsor": {
       "title": "SiteSponsor",
@@ -1406,6 +1440,155 @@
         "helpfulCount",
         "createdAt"
       ]
+    },
+    "CreatorGroupChat": {
+      "title": "CreatorGroupChat",
+      "description": "Creator-formed public or private live group chat room (zero PII)",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Music & Beats", "Collabs", "Visuals & Style", "VIP Circle", "General"]
+        },
+        "creatorProfileId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "creatorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "creatorAvatarTone": {
+          "type": "string",
+          "enum": ["brown", "tan", "orange", "black", "teal", "navy", "copper", "sand"]
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "memberHandles": {
+          "type": "array",
+          "description": "Normalized @handles belonging to the group (max 50)"
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "roomId",
+        "name",
+        "visibility",
+        "category",
+        "creatorProfileId",
+        "creatorName",
+        "creatorHandle",
+        "creatorAvatarTone",
+        "memberHandles",
+        "memberCount",
+        "lastMessageAt",
+        "createdAt"
+      ]
+    },
+    "UgcBooking": {
+      "title": "UgcBooking",
+      "description": "Platform-mediated UGC marketplace booking with firm price or percentage split, platform/agency fees, and post-booking event planner status",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingRole": { "type": "string", "enum": ["brand_to_creator", "creator_to_creator"] },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ownerHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "ownerProfileId": { "type": "string", "maxLength": 64 },
+        "creatorProfileId": { "type": "string", "maxLength": 64 },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "creatorHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "participants": { "type": "array" },
+        "campaignTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "campaignDetails": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "deliverables": { "type": "string", "maxLength": 240 },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "pricingModel": { "type": "string", "enum": ["firm", "percentage_split"] },
+        "firmPriceUsd": { "type": "number" },
+        "splitPercentage": { "type": "number" },
+        "estimatedValueUsd": { "type": "number" },
+        "platformFeeUsd": { "type": "number" },
+        "agencyFeeUsd": { "type": "number" },
+        "creatorNetUsd": { "type": "number" },
+        "isVipBrand": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["in_the_works", "completed"] },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 },
+        "completedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "bookingId",
+        "bookingRole",
+        "ownerName",
+        "ownerHandle",
+        "creatorProfileId",
+        "creatorName",
+        "creatorHandle",
+        "participants",
+        "campaignTitle",
+        "campaignDetails",
+        "deliverables",
+        "eventDate",
+        "pricingModel",
+        "firmPriceUsd",
+        "splitPercentage",
+        "estimatedValueUsd",
+        "platformFeeUsd",
+        "agencyFeeUsd",
+        "creatorNetUsd",
+        "isVipBrand",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1520,6 +1703,18 @@
     "/profile_reviews/{reviewId}": {
       "schema": "ProfileReview",
       "description": "Public peer star ratings and written reviews left on other users' profiles (zero PII)"
+    },
+    "/creator_group_chats/{roomId}": {
+      "schema": "CreatorGroupChat",
+      "description": "Creator-formed public and private live group chat rooms (zero PII)"
+    },
+    "/creator_group_chats/{roomId}/messages/{messageId}": {
+      "schema": "CommunityChatMessage",
+      "description": "Real-time live chat messages inside a creator public or private group chat room"
+    },
+    "/ugc_bookings/{bookingId}": {
+      "schema": "UgcBooking",
+      "description": "Platform-mediated UGC marketplace bookings with firm price or percentage splits, fee breakdowns, and project dashboard status"
     }
   }
 }

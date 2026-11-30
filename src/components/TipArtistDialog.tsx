@@ -125,7 +125,7 @@ export function TipArtistDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-md animate-fadeIn"
       role="dialog"
       aria-modal="true"
       aria-label="Tip Thewclubbiggs"

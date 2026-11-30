@@ -65,7 +65,7 @@ const MODE_TIPS: Record<
   queue: {
     title: 'Dress Up Fit Check',
     subtitle:
-      'Interactive phygital styling studio where your digital twin models partner brands on demand.',
+      'Interactive phygital styling studio where Mrbiggs717o models partner brands on demand.',
     tips: [
       {
         title: '360° Turntable Rotation',
@@ -185,7 +185,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-[70] bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-[120] bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
         >
           <motion.div
             initial={{ opacity: 0, y: 12, scale: 0.97 }}

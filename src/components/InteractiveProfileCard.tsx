@@ -5,9 +5,12 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
+  Briefcase,
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   ExternalLink,
   Globe,
@@ -16,8 +19,12 @@ import {
   Palette,
   RotateCcw,
   Share2,
+  ShieldCheck,
+  Sparkles,
   Star,
   Trash2,
+  TrendingUp,
+  Trophy,
   User,
 } from 'lucide-react';
 import {
@@ -26,15 +33,17 @@ import {
   ProfileReview,
   ProfileSocialLinks,
   TALENT_CATEGORIES,
-  TalentSocialPlatform,
+  TalentPortfolioItem,
+  UgcBooking,
 } from '../types';
 import { TOY_TONE_OPTIONS, sanitizeHandle } from '../services/community';
 import {
-  buildSocialProfileUrl,
+  buildSocialLinkRows,
   formatProfileSocialLinksInput,
   normalizeTalentCategory,
   parseProfileSocialLinksInput,
 } from '../services/talent';
+import { TONE_ACCENT_BARS, TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import {
   BRAND_PROFILE_LABEL,
   buildBrandedProfileDisplay,
@@ -43,6 +52,8 @@ import {
   normalizeProfileSlug,
 } from '../services/profileLinks';
 import { ToyTone } from './ToyIconPlate';
+import { formatRelativeTime as formatReviewTime } from '../utils/formatTime';
+import { CoreMetricsReport, formatUsd } from '../utils/coreMetrics';
 
 interface InteractiveProfileCardProps {
   profile: ListenerProfile | null;
@@ -51,8 +62,13 @@ interface InteractiveProfileCardProps {
   averageRating: number;
   reviewCount: number;
   profileReviews?: ProfileReview[];
+  coreMetrics?: CoreMetricsReport;
+  totalPoints?: number;
+  ugcBookings?: UgcBooking[];
+  portfolioItems?: TalentPortfolioItem[];
   onPreviewPublicProfile?: (profile: ListenerProfile) => void;
   onReviewOtherProfiles?: () => void;
+  onOpenMarketplace?: () => void;
   onShowToast?: (title: string, subtitle?: string) => void;
   onSaveProfile: (input: {
     displayName: string;
@@ -70,48 +86,6 @@ interface InteractiveProfileCardProps {
   onTriggerHaptic: (pattern?: number | number[]) => void;
 }
 
-function formatReviewTime(iso: string): string {
-  const ts = Date.parse(iso);
-  if (Number.isNaN(ts)) return 'just now';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'just now';
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return new Date(ts).toLocaleDateString();
-}
-
-const TONE_SWATCH_GRADIENTS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(145deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(145deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(145deg, #60A5FA 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(145deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(145deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(145deg, #FCD34D 0%, #D97706 100%)',
-  sand: 'linear-gradient(145deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(145deg, #475569 0%, #0F172A 100%)',
-};
-
-const TONE_ACCENT_BARS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(90deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(90deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(90deg, #3B82F6 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(90deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(90deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(90deg, #F59E0B 0%, #D97706 100%)',
-  sand: 'linear-gradient(90deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(90deg, #334155 0%, #0F172A 100%)',
-};
-
-const SOCIAL_PLATFORM_LABELS: Record<TalentSocialPlatform, string> = {
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  x: 'X',
-  youtube: 'YouTube',
-  soundcloud: 'SoundCloud',
-  website: 'Portfolio',
-};
 
 function resizeAvatarFileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -152,8 +126,13 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
   averageRating,
   reviewCount,
   profileReviews = [],
+  coreMetrics,
+  totalPoints,
+  ugcBookings = [],
+  portfolioItems = [],
   onPreviewPublicProfile,
   onReviewOtherProfiles,
+  onOpenMarketplace,
   onShowToast,
   onSaveProfile,
   onTriggerHaptic,
@@ -186,6 +165,8 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
   const [justSaved, setJustSaved] = useState(false);
   const [copiedProfileLink, setCopiedProfileLink] = useState(false);
   const [showAllCardReviews, setShowAllCardReviews] = useState(false);
+  const [showAllMilestones, setShowAllMilestones] = useState(false);
+  const [showScoreBreakdown, setShowScoreBreakdown] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Sync external profile changes when user isn't mid-edit
@@ -230,6 +211,44 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
     return profileReviews.filter((r) => r.targetProfileId === profile.profileId);
   }, [profileReviews, profile]);
 
+  const cardHighlights = useMemo(() => {
+    const milestones = coreMetrics?.milestones ?? [];
+    const unlocked = milestones.filter((m) => m.unlocked);
+    const highestUnlocked = unlocked.length > 0 ? unlocked[unlocked.length - 1] : null;
+    const nextLocked = milestones.find((m) => !m.unlocked) ?? null;
+
+    const latestBooking = ugcBookings[0];
+    const latestWork = profile
+      ? portfolioItems.find((w) => w.profileId === profile.profileId) ?? portfolioItems[0]
+      : portfolioItems[0];
+
+    const latestCollab = latestBooking
+      ? {
+          title: latestBooking.campaignTitle,
+          meta: `${latestBooking.status === 'completed' ? 'Completed' : 'In the Works'} · ${
+            latestBooking.pricingModel === 'firm'
+              ? formatUsd(latestBooking.firmPriceUsd, false)
+              : `${latestBooking.splitPercentage}% split`
+          }`,
+          isCompleted: latestBooking.status === 'completed',
+        }
+      : latestWork
+      ? {
+          title: latestWork.title,
+          meta: `${latestWork.talentCategory} · Work Proof`,
+          isCompleted: true,
+        }
+      : null;
+
+    return {
+      unlockedCount: unlocked.length,
+      totalMilestones: milestones.length,
+      highestUnlocked,
+      nextLocked,
+      latestCollab,
+    };
+  }, [coreMetrics, ugcBookings, portfolioItems, profile]);
+
   const isDirty = useMemo(() => {
     if (!profile) {
       return Boolean(displayName.trim());
@@ -268,26 +287,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
 
   const parsedLinksPreview = useMemo(() => {
     const parsed = parseProfileSocialLinksInput(portfolioSocialInput);
-    const links = parsed.socialLinks;
-    const rows: { key: TalentSocialPlatform; label: string; handle: string; url: string }[] = [];
-    const push = (key: TalentSocialPlatform, raw?: string) => {
-      const val = (raw || '').trim();
-      if (!val) return;
-      const url = buildSocialProfileUrl(key, val);
-      if (!url) return;
-      rows.push({
-        key,
-        label: SOCIAL_PLATFORM_LABELS[key],
-        handle: key === 'website' ? val.replace(/^https?:\/\//i, '').slice(0, 28) : val,
-        url,
-      });
-    };
-    push('instagram', links.instagram || parsed.socialHandle);
-    push('tiktok', links.tiktok);
-    push('x', links.x);
-    push('youtube', links.youtube);
-    push('website', links.website);
-    return rows;
+    return buildSocialLinkRows(parsed.socialLinks, parsed.socialHandle);
   }, [portfolioSocialInput]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -533,30 +533,11 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
             </div>
           </div>
 
-          {/* Right Side Unboxed Card Stats Summary */}
-          <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1.5 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-            <div className="flex items-baseline gap-1 tabular-nums">
-              <span
-                className="text-2xl font-black tracking-tight text-[#0F172A] leading-none"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {clubScore}
-              </span>
-              <span className="text-xs font-bold text-slate-400">/100 Score</span>
-            </div>
-            {reviewCount > 0 ? (
-              <div className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 tabular-nums">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span>{averageRating.toFixed(1)}</span>
-                <span className="text-slate-500 font-semibold">
-                  ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
-                </span>
-              </div>
-            ) : (
-              <span className="text-[11px] font-medium text-slate-400">
-                Tap any line to edit card
-              </span>
-            )}
+          {/* Right Side Edit Hint (Metrics & Rating live in the dedicated card strip below) */}
+          <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            <span className="text-[11px] font-medium text-slate-400">
+              Tap any line to edit card
+            </span>
           </div>
         </div>
 
@@ -669,6 +650,288 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Core Profile Stats on Card: Score · W's · Points + Badge/Milestone, Marketplace Volume & Rating, Latest Collab */}
+        {coreMetrics && (
+          <div className="space-y-2.5">
+            {/* Score · W's · Points Row */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(4);
+                  setShowScoreBreakdown((v) => !v);
+                }}
+                aria-expanded={showScoreBreakdown}
+                title="Score is evaluated by Points, Wins, Streak, Most Volume, Highest Deal, Most Deals, Creator Collabs & Brand Collabs"
+                className="rounded-2xl bg-[#F8FAFF] hover:bg-[#F1F6FF] border border-[#DCE8FC] p-3 text-left transition-colors cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span>Score</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-700 truncate">
+                    {coreMetrics.scoreTierLabel}
+                  </span>
+                </div>
+                <div className="text-lg sm:text-xl font-black text-[#0F172A] tabular-nums leading-none">
+                  {clubScore}
+                  <span className="text-[11px] font-bold text-slate-400">/100</span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white overflow-hidden border border-slate-200/60">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                    style={{ width: `${Math.max(4, clubScore)}%` }}
+                  />
+                </div>
+                <div className="text-[9.5px] font-semibold text-slate-500 truncate">
+                  Tap for 8-factor score
+                </div>
+              </button>
+
+              <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <Trophy className="w-3 h-3 text-amber-500 shrink-0" />
+                    <span>W&apos;s</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-700 truncate">
+                    {coreMetrics.wsTierLabel}
+                  </span>
+                </div>
+                <div className="text-lg sm:text-xl font-black text-[#0F172A] tabular-nums leading-none">
+                  {coreMetrics.ws.toLocaleString()}
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white overflow-hidden border border-slate-200/60">
+                  <div
+                    className="h-full rounded-full bg-amber-500 transition-all duration-500"
+                    style={{ width: `${Math.max(4, coreMetrics.wsProgressPercent)}%` }}
+                  />
+                </div>
+                <div className="text-[9.5px] font-semibold text-slate-500 truncate">
+                  Bookings completed
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <Sparkles className="w-3 h-3 text-[#2563EB] shrink-0" />
+                    <span>Points</span>
+                  </span>
+                  <span className="text-[10px] font-bold text-[#1D4ED8] truncate">
+                    {coreMetrics.pointsTierLabel}
+                  </span>
+                </div>
+                <div className="text-lg sm:text-xl font-black text-[#007AFF] tabular-nums leading-none">
+                  {(totalPoints ?? coreMetrics.points).toLocaleString()}
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-white overflow-hidden border border-slate-200/60">
+                  <div
+                    className="h-full rounded-full bg-[#2563EB] transition-all duration-500"
+                    style={{ width: `${Math.max(4, coreMetrics.pointsProgressPercent)}%` }}
+                  />
+                </div>
+                <div className="text-[9.5px] font-semibold text-slate-500 truncate">
+                  Activity &amp; market pts
+                </div>
+              </div>
+            </div>
+
+            {/* Expandable 8-Factor Score Breakdown */}
+            {showScoreBreakdown && (
+              <div className="rounded-2xl bg-[#F4F8FF] border border-[#BFDBFE] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
+                    Score Evaluation Breakdown
+                  </span>
+                  <span className="text-[11px] font-black text-[#0F172A] tabular-nums">
+                    {clubScore}/100
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {coreMetrics.scoreFactors.map((factor) => {
+                    const pct = Math.max(4, Math.round((factor.earned / factor.max) * 100));
+                    return (
+                      <div
+                        key={factor.id}
+                        className="rounded-xl bg-white border border-[#DCE8FC] px-2.5 py-2 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-extrabold text-[#0F172A] truncate">
+                            {factor.label}
+                          </span>
+                          <span className="text-[10px] font-black text-[#1D4ED8] tabular-nums shrink-0">
+                            {factor.earned}/{factor.max}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#2563EB]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <div className="text-[9.5px] font-semibold text-slate-500 tabular-nums truncate">
+                          {factor.valueLabel}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Badge & Highest/Latest Milestone · Marketplace Volume & Rating · Latest Collab */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {/* Badge + Highest / Latest Milestone */}
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(4);
+                  setShowAllMilestones((v) => !v);
+                }}
+                aria-expanded={showAllMilestones}
+                className="rounded-2xl bg-[#F8FAFF] hover:bg-[#F1F6FF] border border-[#DCE8FC] p-3 text-left transition-colors cursor-pointer space-y-1"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                    <Award className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Badges {cardHighlights.unlockedCount}/{cardHighlights.totalMilestones}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                      showAllMilestones ? 'rotate-180 text-[#2563EB]' : ''
+                    }`}
+                  />
+                </div>
+                {cardHighlights.highestUnlocked ? (
+                  <>
+                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                      {cardHighlights.highestUnlocked.title}
+                    </div>
+                    <div className="text-[10.5px] font-semibold text-emerald-700 truncate">
+                      Highest milestone unlocked
+                    </div>
+                  </>
+                ) : cardHighlights.nextLocked ? (
+                  <>
+                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                      Next: {cardHighlights.nextLocked.title}
+                    </div>
+                    <div className="text-[10.5px] font-medium text-slate-500 tabular-nums truncate">
+                      {cardHighlights.nextLocked.current}/{cardHighlights.nextLocked.target} ·{' '}
+                      {coreMetrics.wsTierLabel}
+                    </div>
+                  </>
+                ) : null}
+              </button>
+
+              {/* Marketplace Volume & Rating */}
+              <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                  <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                  <span>Marketplace</span>
+                </div>
+                <div className="text-xs font-extrabold text-[#0F172A] tabular-nums truncate">
+                  {formatUsd(coreMetrics.marketplaceVolumeUsd, false)} volume
+                </div>
+                <div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-600 tabular-nums">
+                  {reviewCount > 0 ? (
+                    <>
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                      <span className="font-bold text-amber-700">{averageRating.toFixed(1)}</span>
+                      <span>
+                        ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-slate-500">Awaiting 1st review</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Latest Collab */}
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(6);
+                  onOpenMarketplace?.();
+                }}
+                className="rounded-2xl bg-[#F8FAFF] hover:bg-[#F1F6FF] border border-[#DCE8FC] p-3 text-left transition-colors cursor-pointer space-y-1"
+              >
+                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                  <span>Latest Collab</span>
+                </div>
+                {cardHighlights.latestCollab ? (
+                  <>
+                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                      {cardHighlights.latestCollab.title}
+                    </div>
+                    <div
+                      className={`text-[10.5px] font-semibold truncate ${
+                        cardHighlights.latestCollab.isCompleted
+                          ? 'text-emerald-700'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      {cardHighlights.latestCollab.meta}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                      No collabs yet
+                    </div>
+                    <div className="text-[10.5px] font-bold text-[#2563EB] truncate">
+                      Open UGC Marketplace →
+                    </div>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Expandable Full Milestones Checklist right on the Profile Card */}
+            {showAllMilestones && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {coreMetrics.milestones.map((ms) => (
+                  <div
+                    key={ms.id}
+                    className={`rounded-xl border px-3 py-2 space-y-1 ${
+                      ms.unlocked
+                        ? 'bg-[#F4F8FF] border-[#BFDBFE]'
+                        : 'bg-slate-50/80 border-slate-200/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11.5px] font-extrabold text-[#0F172A] truncate">
+                        {ms.title}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold tabular-nums shrink-0 ${
+                          ms.unlocked ? 'text-emerald-700' : 'text-slate-500'
+                        }`}
+                      >
+                        {ms.unlocked ? 'Unlocked' : `${ms.current}/${ms.target}`}
+                      </span>
+                    </div>
+                    <div className="h-1 w-full rounded-full bg-white overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          ms.unlocked ? 'bg-emerald-500' : 'bg-[#2563EB]'
+                        }`}
+                        style={{ width: `${ms.percent}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Direct On-Card Bio / Talent Headline */}
         <div className="pt-3 border-t border-slate-100">

@@ -19,7 +19,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, ensureGuestAuth } from '../firebase';
 import { SOUNDCLOUD_ALL_109_TRACKS } from '../data/soundcloudPlaylist';
 import {
   AchievementDefinition,
@@ -33,7 +33,10 @@ import {
   ClubQuestDefinition,
   CommunityChatMessage,
   CommunitySuggestion,
+  CreatorGroupChat,
   DailyActivityEntry,
+  GroupChatCategory,
+  GroupChatVisibility,
   DailySiteVisitPoint,
   EventTicketRequest,
   FlashCardItem,
@@ -81,10 +84,10 @@ export const DAILY_ACTIVITY_STORAGE_KEY = 'biggs_daily_activity_v1';
 export const MENTIONS_SENT_STORAGE_KEY = 'biggs_mentions_sent_count_v1';
 export const UPVOTED_THREADS_STORAGE_KEY = 'biggs_upvoted_threads_v1';
 export const UPVOTED_SUGGESTIONS_STORAGE_KEY = 'biggs_upvoted_suggestions_v1';
-export const HELPFUL_REVIEWS_STORAGE_KEY = 'biggs_helpful_reviews_v1';
 export const ANSWERED_TRIVIA_STORAGE_KEY = 'biggs_answered_trivia_v1';
 export const SONG_RATINGS_STORAGE_KEY = 'biggs_song_ratings_v1';
 export const VOTED_BATTLES_STORAGE_KEY = 'biggs_voted_battles_v1';
+export const UNLOCKED_PRIVATE_GROUPS_KEY = 'biggs_unlocked_private_groups_v1';
 export const LIKED_TOP10_STORAGE_KEY = 'biggs_liked_top10_v1';
 export const VISITOR_SESSION_ID_KEY = 'biggs_visitor_session_id_v1';
 export const VISIT_COUNTED_KEY = 'biggs_visit_counted_v1';
@@ -826,10 +829,6 @@ export const loadUpvotedSuggestionIds = () => loadStringArray(UPVOTED_SUGGESTION
 export const saveUpvotedSuggestionIds = (ids: string[]) =>
   saveStringArray(UPVOTED_SUGGESTIONS_STORAGE_KEY, ids);
 
-export const loadHelpfulReviewIds = () => loadStringArray(HELPFUL_REVIEWS_STORAGE_KEY);
-export const saveHelpfulReviewIds = (ids: string[]) =>
-  saveStringArray(HELPFUL_REVIEWS_STORAGE_KEY, ids);
-
 export const loadAnsweredTriviaIds = () => loadStringArray(ANSWERED_TRIVIA_STORAGE_KEY);
 export const saveAnsweredTriviaIds = (ids: string[]) =>
   saveStringArray(ANSWERED_TRIVIA_STORAGE_KEY, ids);
@@ -990,13 +989,26 @@ export async function upsertListenerProfileInFirestore(profile: ListenerProfile)
     availableForHire: Boolean(profile.availableForHire),
     rateLabel: (profile.rateLabel || '').trim().slice(0, 50),
     socialLinks: sanitizeSocialLinks(profile.socialLinks),
+    completedBookingsCount: Math.max(0, Math.min(100000, Math.round(profile.completedBookingsCount || 0))),
+    marketplaceValueGenerated: Math.max(0, Math.min(100000000, Math.round(profile.marketplaceValueGenerated || 0))),
+    referralCode: (profile.referralCode || '').trim().slice(0, 24),
+    referredBy: (profile.referredBy || '').trim().slice(0, 32),
+    referralCount: Math.max(0, Math.min(100000, Math.round(profile.referralCount || 0))),
+    profileCouponClaimed: Boolean(profile.profileCouponClaimed),
     xpScore: Number.isFinite(profile.xpScore) ? Math.max(0, Math.round(profile.xpScore)) : 0,
     createdAt: profile.createdAt.slice(0, 40),
     updatedAt: new Date().toISOString().slice(0, 40),
   };
 
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) return; // can't prove ownership; skip cloud sync (local profile still works)
+
   try {
-    await setDoc(doc(db, 'listener_profiles', payload.profileId), payload, { merge: true });
+    await setDoc(
+      doc(db, 'listener_profiles', payload.profileId),
+      { ...payload, ownerUid },
+      { merge: true }
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `listener_profiles/${payload.profileId}`);
   }
@@ -1037,6 +1049,12 @@ export function subscribeLeaderboard(
           availableForHire: Boolean(data.availableForHire),
           rateLabel: data.rateLabel ?? '',
           socialLinks: sanitizeSocialLinks(data.socialLinks),
+          completedBookingsCount: data.completedBookingsCount ?? 0,
+          marketplaceValueGenerated: data.marketplaceValueGenerated ?? 0,
+          referralCode: data.referralCode ?? '',
+          referredBy: data.referredBy ?? '',
+          referralCount: data.referralCount ?? 0,
+          profileCouponClaimed: Boolean(data.profileCouponClaimed),
         };
       });
       onData(list);
@@ -1098,6 +1116,216 @@ export async function postCommunityChatMessage(params: {
     await setDoc(doc(db, 'community_chat', msgId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `community_chat/${msgId}`);
+  }
+}
+
+export const loadUnlockedPrivateGroupIds = (): string[] =>
+  loadStringArray(UNLOCKED_PRIVATE_GROUPS_KEY);
+
+export const saveUnlockedPrivateGroupIds = (ids: string[]) =>
+  saveStringArray(UNLOCKED_PRIVATE_GROUPS_KEY, ids);
+
+export function normalizeGroupHandle(raw: string): string {
+  const cleaned = raw.trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase();
+  return cleaned ? `@${cleaned.slice(0, 30)}` : '';
+}
+
+function generateGroupInviteCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i += 1) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return out;
+}
+
+export function subscribeCreatorGroupChats(
+  onData: (rooms: CreatorGroupChat[]) => void,
+  onError?: (err: unknown) => void
+) {
+  const q = query(
+    collection(db, 'creator_group_chats'),
+    orderBy('lastMessageAt', 'desc'),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: CreatorGroupChat[] = snapshot.docs.map((d) => ({
+        roomId: d.id,
+        ...(d.data() as Omit<CreatorGroupChat, 'roomId'>),
+      }));
+      onData(list);
+    },
+    (error) => {
+      if (onError) onError(error);
+      try {
+        handleFirestoreError(error, OperationType.LIST, 'creator_group_chats');
+      } catch {}
+    }
+  );
+}
+
+export async function createCreatorGroupChat(params: {
+  profile: ListenerProfile;
+  name: string;
+  description?: string;
+  visibility: GroupChatVisibility;
+  category: GroupChatCategory;
+  invitedHandles?: string[];
+}): Promise<CreatorGroupChat> {
+  const roomId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const nowIso = new Date().toISOString().slice(0, 40);
+  const creatorHandle =
+    normalizeGroupHandle(params.profile.handle) ||
+    `@${params.profile.displayName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'creator'}`;
+
+  const memberSet = new Set<string>([creatorHandle]);
+  for (const h of params.invitedHandles || []) {
+    const normalized = normalizeGroupHandle(h);
+    if (normalized && memberSet.size < 50) {
+      memberSet.add(normalized);
+    }
+  }
+  const memberHandles = Array.from(memberSet);
+
+  const ownerUid = await ensureGuestAuth();
+  const inviteCode = params.visibility === 'private' ? generateGroupInviteCode() : undefined;
+
+  const payload: Record<string, unknown> = {
+    roomId,
+    name: params.name.trim().slice(0, 60),
+    visibility: params.visibility,
+    category: params.category,
+    creatorProfileId: params.profile.profileId.slice(0, 64),
+    creatorName: params.profile.displayName.slice(0, 50),
+    creatorHandle,
+    creatorAvatarTone: params.profile.avatarTone,
+    memberHandles,
+    memberCount: memberHandles.length,
+    lastMessageAt: nowIso,
+    createdAt: nowIso,
+  };
+  if (params.description && params.description.trim()) {
+    payload.description = params.description.trim().slice(0, 200);
+  }
+  if (inviteCode) {
+    payload.inviteCode = inviteCode;
+  }
+  if (ownerUid) {
+    payload.ownerUid = ownerUid;
+  }
+
+  try {
+    await setDoc(doc(db, 'creator_group_chats', roomId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `creator_group_chats/${roomId}`);
+  }
+
+  return payload as unknown as CreatorGroupChat;
+}
+
+export async function addMembersToCreatorGroupChat(
+  room: CreatorGroupChat,
+  handlesToAdd: string[]
+): Promise<string[]> {
+  const existing = (room.memberHandles || []).map(normalizeGroupHandle).filter(Boolean);
+  const set = new Set<string>(existing);
+  let added = 0;
+  for (const raw of handlesToAdd) {
+    const norm = normalizeGroupHandle(raw);
+    if (norm && !set.has(norm) && set.size < 50 && added < 10) {
+      set.add(norm);
+      added += 1;
+    }
+  }
+  const nextHandles = Array.from(set);
+  if (nextHandles.length === existing.length) return nextHandles;
+
+  try {
+    await updateDoc(doc(db, 'creator_group_chats', room.roomId), {
+      memberHandles: nextHandles,
+      memberCount: nextHandles.length,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `creator_group_chats/${room.roomId}`);
+  }
+  return nextHandles;
+}
+
+export function subscribeGroupChatMessages(
+  roomId: string,
+  onData: (messages: CommunityChatMessage[]) => void,
+  onError?: (err: unknown) => void
+) {
+  const q = query(
+    collection(db, 'creator_group_chats', roomId, 'messages'),
+    orderBy('createdAt', 'desc'),
+    limit(80)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: CommunityChatMessage[] = snapshot.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CommunityChatMessage, 'id'>),
+        }))
+        .reverse();
+      onData(list);
+    },
+    (error) => {
+      if (onError) onError(error);
+      try {
+        handleFirestoreError(
+          error,
+          OperationType.LIST,
+          `creator_group_chats/${roomId}/messages`
+        );
+      } catch {}
+    }
+  );
+}
+
+export async function postGroupChatMessage(params: {
+  roomId: string;
+  profile: ListenerProfile;
+  content: string;
+  replyToName?: string;
+}): Promise<void> {
+  const msgId = `gmsg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const nowIso = new Date().toISOString().slice(0, 40);
+  const cleanContent = params.content.trim().slice(0, 500);
+  const payload: Record<string, unknown> = {
+    profileId: params.profile.profileId.slice(0, 64),
+    authorName: params.profile.displayName.slice(0, 50),
+    authorHandle: params.profile.handle.slice(0, 32),
+    avatarTone: params.profile.avatarTone,
+    streakDays: Math.max(1, Math.round(params.profile.streakDays)),
+    winsCount: Math.max(0, Math.round(params.profile.winsCount)),
+    content: cleanContent,
+    createdAt: nowIso,
+  };
+  if (params.replyToName && params.replyToName.trim()) {
+    payload.replyToName = params.replyToName.trim().slice(0, 50);
+  }
+  try {
+    await setDoc(doc(db, 'creator_group_chats', params.roomId, 'messages', msgId), payload);
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.CREATE,
+      `creator_group_chats/${params.roomId}/messages/${msgId}`
+    );
+  }
+  try {
+    const preview = `${params.profile.displayName.slice(0, 24)}: ${cleanContent}`.slice(0, 140);
+    await updateDoc(doc(db, 'creator_group_chats', params.roomId), {
+      lastMessagePreview: preview,
+      lastMessageAt: nowIso,
+    });
+  } catch {
+    // Non-blocking preview update
   }
 }
 
@@ -1364,45 +1592,6 @@ export function subscribeListenerReviews(
       } catch {}
     }
   );
-}
-
-export async function createListenerReview(params: {
-  profile: ListenerProfile;
-  targetLabel: string;
-  rating: number;
-  headline: string;
-  comment: string;
-  rewardXp: number;
-}): Promise<void> {
-  const reviewId = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const nowIso = new Date().toISOString().slice(0, 40);
-  try {
-    await setDoc(doc(db, 'listener_reviews', reviewId), {
-      profileId: params.profile.profileId.slice(0, 64),
-      authorName: params.profile.displayName.slice(0, 50),
-      authorHandle: params.profile.handle.slice(0, 32),
-      avatarTone: params.profile.avatarTone,
-      targetLabel: params.targetLabel.trim().slice(0, 140),
-      rating: Math.max(1, Math.min(5, Math.round(params.rating))),
-      headline: params.headline.trim().slice(0, 100),
-      comment: params.comment.trim().slice(0, 600),
-      helpfulCount: 0,
-      rewardXp: Math.max(0, Math.min(500, Math.round(params.rewardXp))),
-      createdAt: nowIso,
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `listener_reviews/${reviewId}`);
-  }
-}
-
-export async function markReviewHelpful(reviewId: string): Promise<void> {
-  try {
-    await updateDoc(doc(db, 'listener_reviews', reviewId), {
-      helpfulCount: increment(1),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `listener_reviews/${reviewId}`);
-  }
 }
 
 /* ==========================================================================
@@ -1939,6 +2128,9 @@ export async function upsertActivePresence(params: {
   if (params.activeView) {
     payload.activeView = params.activeView.slice(0, 40);
   }
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) return;
+  payload.ownerUid = ownerUid;
   try {
     await setDoc(doc(db, 'active_presence', cleanId), payload, { merge: true });
   } catch (error) {
@@ -2399,7 +2591,10 @@ export async function enrollOfficialMember(params: {
   fullName: string;
   email: string;
   handle: string;
-  tier: 'All-Access Member' | 'VIP Studio Member';
+  tier: 'All-Access Member' | 'VIP Studio Member' | 'Creator VIP' | 'Brand VIP Club';
+  accountType?: 'creator' | 'brand';
+  billingCycle?: 'monthly' | 'yearly';
+  priceUsd?: number;
   uid?: string;
 }): Promise<MemberEnrollment> {
   const memberId = `mem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -2423,6 +2618,15 @@ export async function enrollOfficialMember(params: {
   if (params.uid && params.uid.trim()) {
     record.uid = params.uid.trim().slice(0, 128);
   }
+  if (params.accountType) {
+    record.accountType = params.accountType;
+  }
+  if (params.billingCycle) {
+    record.billingCycle = params.billingCycle;
+  }
+  if (typeof params.priceUsd === 'number' && Number.isFinite(params.priceUsd) && params.priceUsd >= 0) {
+    record.priceUsd = Math.round(params.priceUsd * 100) / 100;
+  }
 
   try {
     await setDoc(doc(db, 'memberships', memberId), record);
@@ -2433,6 +2637,9 @@ export async function enrollOfficialMember(params: {
       email: record.email as string,
       handle: cleanHandle,
       tier: params.tier,
+      accountType: params.accountType,
+      billingCycle: params.billingCycle,
+      priceUsd: record.priceUsd as number | undefined,
       status: 'active',
       createdAt: nowIso,
     };
@@ -2708,6 +2915,9 @@ export async function upsertVoiceRoomParticipant(
       : Date.now();
   }
 
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) return;
+  payload.ownerUid = ownerUid;
   try {
     await setDoc(doc(db, 'voice_room_participants', cleanId), payload, { merge: true });
   } catch (error) {

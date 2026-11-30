@@ -5,6 +5,8 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+  Award,
+  Briefcase,
   Check,
   CheckCircle2,
   Copy,
@@ -12,7 +14,9 @@ import {
   Link2,
   MapPin,
   Share2,
+  ShieldCheck,
   Star,
+  TrendingUp,
   User,
   X,
 } from 'lucide-react';
@@ -20,11 +24,12 @@ import {
   ListenerProfile,
   ProfileReview,
   TalentPortfolioItem,
-  TalentSocialPlatform,
+  UgcBooking,
 } from '../types';
-import { computeClubScoreProgress } from '../services/community';
 import { computeProfileRatingStats } from '../services/profileReviews';
-import { buildSocialProfileUrl, isSafeHttpUrl } from '../services/talent';
+import { computeProfileCoreMetrics, formatUsd } from '../utils/coreMetrics';
+import { buildSocialLinkRows, isSafeHttpUrl } from '../services/talent';
+import { TONE_ACCENT_BARS, TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import {
   BRAND_PROFILE_LABEL,
   buildBrandedProfileDisplay,
@@ -32,7 +37,6 @@ import {
   formatAtHandle,
 } from '../services/profileLinks';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
-import { ToyTone } from './ToyIconPlate';
 
 interface PublicProfileCardModalProps {
   targetProfile: ListenerProfile | null;
@@ -41,42 +45,13 @@ interface PublicProfileCardModalProps {
   currentProfile: ListenerProfile | null;
   portfolioItems: TalentPortfolioItem[];
   profileReviews: ProfileReview[];
+  ugcBookings?: UgcBooking[];
   onClose: () => void;
   onRequestCreateProfile: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
   onShowToast?: (title: string, subtitle?: string) => void;
 }
 
-const TONE_SWATCH_GRADIENTS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(145deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(145deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(145deg, #60A5FA 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(145deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(145deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(145deg, #FCD34D 0%, #D97706 100%)',
-  sand: 'linear-gradient(145deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(145deg, #475569 0%, #0F172A 100%)',
-};
-
-const TONE_ACCENT_BARS: Record<ToyTone, string> = {
-  orange: 'linear-gradient(90deg, #FB923C 0%, #EA580C 100%)',
-  teal: 'linear-gradient(90deg, #2DD4BF 0%, #0D9488 100%)',
-  navy: 'linear-gradient(90deg, #3B82F6 0%, #1D4ED8 100%)',
-  copper: 'linear-gradient(90deg, #F472B6 0%, #DB2777 100%)',
-  brown: 'linear-gradient(90deg, #A78BFA 0%, #6D28D9 100%)',
-  tan: 'linear-gradient(90deg, #F59E0B 0%, #D97706 100%)',
-  sand: 'linear-gradient(90deg, #34D399 0%, #059669 100%)',
-  black: 'linear-gradient(90deg, #334155 0%, #0F172A 100%)',
-};
-
-const SOCIAL_PLATFORM_LABELS: Record<TalentSocialPlatform, string> = {
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  x: 'X',
-  youtube: 'YouTube',
-  soundcloud: 'SoundCloud',
-  website: 'Portfolio',
-};
 
 export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   targetProfile,
@@ -85,6 +60,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   currentProfile,
   portfolioItems,
   profileReviews,
+  ugcBookings = [],
   onClose,
   onRequestCreateProfile,
   onTriggerHaptic,
@@ -102,33 +78,21 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
     return computeProfileRatingStats(profileReviews, targetProfile.profileId);
   }, [profileReviews, targetProfile]);
 
-  const clubScore = useMemo(() => {
-    if (!targetProfile) return 0;
-    return computeClubScoreProgress(targetProfile.xpScore || 0).score;
-  }, [targetProfile]);
+  const coreMetrics = useMemo(
+    () =>
+      computeProfileCoreMetrics({
+        profile: targetProfile,
+        profileReviews,
+        bookings: ugcBookings,
+      }),
+    [targetProfile, profileReviews, ugcBookings]
+  );
+
+  const clubScore = coreMetrics.score;
 
   const socialRows = useMemo(() => {
     if (!targetProfile) return [];
-    const links = targetProfile.socialLinks || {};
-    const rows: { key: TalentSocialPlatform; label: string; handle: string; url: string }[] = [];
-    const push = (key: TalentSocialPlatform, raw?: string) => {
-      const val = (raw || '').trim();
-      if (!val) return;
-      const url = buildSocialProfileUrl(key, val);
-      if (!url) return;
-      rows.push({
-        key,
-        label: SOCIAL_PLATFORM_LABELS[key],
-        handle: key === 'website' ? val.replace(/^https?:\/\//i, '').slice(0, 28) : val,
-        url,
-      });
-    };
-    push('instagram', links.instagram || targetProfile.socialHandle);
-    push('tiktok', links.tiktok);
-    push('x', links.x);
-    push('youtube', links.youtube);
-    push('website', links.website);
-    return rows;
+    return buildSocialLinkRows(targetProfile.socialLinks || {}, targetProfile.socialHandle);
   }, [targetProfile]);
 
   const atHandle = targetProfile
@@ -371,6 +335,197 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Core Metrics Progress Strip: W's · Points · Score + Milestones */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    W&apos;s
+                  </div>
+                  <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
+                    {coreMetrics.ws}
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-amber-500"
+                      style={{ width: `${coreMetrics.wsProgressPercent}%` }}
+                    />
+                  </div>
+                  <div className="text-[10px] font-semibold text-slate-500 truncate">
+                    {coreMetrics.wsTierLabel}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Points
+                  </div>
+                  <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
+                    {coreMetrics.points.toLocaleString()}
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#2563EB]"
+                      style={{ width: `${coreMetrics.pointsProgressPercent}%` }}
+                    />
+                  </div>
+                  <div className="text-[10px] font-semibold text-slate-500 truncate">
+                    {coreMetrics.pointsTierLabel}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
+                  <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <span>Score</span>
+                  </div>
+                  <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
+                    {coreMetrics.score}
+                    <span className="text-[11px] font-bold text-slate-400">/100</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-500"
+                      style={{ width: `${Math.max(4, coreMetrics.score)}%` }}
+                    />
+                  </div>
+                  <div className="text-[10px] font-semibold text-slate-500 truncate">
+                    {coreMetrics.scoreTierLabel}
+                  </div>
+                </div>
+              </div>
+
+              {/* 8-Factor Score Breakdown Grid */}
+              <div className="rounded-2xl bg-[#F4F8FF] border border-[#DCE8FC] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>Score Evaluation</span>
+                  </span>
+                  <span className="text-[#0F172A] tabular-nums">{coreMetrics.score}/100</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {coreMetrics.scoreFactors.map((factor) => (
+                    <div
+                      key={factor.id}
+                      className="rounded-xl bg-white border border-[#DCE8FC] px-2.5 py-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[10px]">
+                        <span className="font-bold text-slate-600 truncate">{factor.label}</span>
+                        <span className="font-black text-[#1D4ED8] tabular-nums shrink-0">
+                          {factor.earned}/{factor.max}
+                        </span>
+                      </div>
+                      <div className="text-[10.5px] font-extrabold text-[#0F172A] tabular-nums truncate mt-0.5">
+                        {factor.valueLabel}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Badge & Highest/Latest Milestone · Marketplace Volume & Rating · Latest Collab */}
+              {(() => {
+                const unlockedMilestones = coreMetrics.milestones.filter((m) => m.unlocked);
+                const highestMilestone =
+                  unlockedMilestones.length > 0
+                    ? unlockedMilestones[unlockedMilestones.length - 1]
+                    : null;
+                const nextMilestone = coreMetrics.milestones.find((m) => !m.unlocked) ?? null;
+                const relatedBooking = ugcBookings.find(
+                  (b) =>
+                    b.creatorProfileId === targetProfile.profileId ||
+                    b.ownerProfileId === targetProfile.profileId
+                );
+                const latestWork = memberWorks[0];
+
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
+                      <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                        <Award className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Badges {coreMetrics.unlockedBadgesCount}/{coreMetrics.milestones.length}
+                        </span>
+                      </div>
+                      <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                        {highestMilestone
+                          ? highestMilestone.title
+                          : nextMilestone
+                          ? `Next: ${nextMilestone.title}`
+                          : coreMetrics.wsTierLabel}
+                      </div>
+                      <div className="text-[10.5px] font-semibold text-slate-500 truncate">
+                        {highestMilestone
+                          ? 'Highest milestone unlocked'
+                          : nextMilestone
+                          ? `${nextMilestone.current}/${nextMilestone.target} · ${coreMetrics.wsTierLabel}`
+                          : coreMetrics.wsTierLabel}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
+                      <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                        <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                        <span>Marketplace</span>
+                      </div>
+                      <div className="text-xs font-extrabold text-[#0F172A] tabular-nums truncate">
+                        {formatUsd(coreMetrics.marketplaceVolumeUsd, false)} volume
+                      </div>
+                      <div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-600 tabular-nums">
+                        {ratingStats.count > 0 ? (
+                          <>
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                            <span className="font-bold text-amber-700">
+                              {ratingStats.average.toFixed(1)}
+                            </span>
+                            <span>
+                              ({ratingStats.count} {ratingStats.count === 1 ? 'review' : 'reviews'})
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-slate-500">Awaiting 1st review</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
+                      <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                        <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                        <span>Latest Collab</span>
+                      </div>
+                      {relatedBooking ? (
+                        <>
+                          <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                            {relatedBooking.campaignTitle}
+                          </div>
+                          <div className="text-[10.5px] font-semibold text-emerald-700 truncate">
+                            {relatedBooking.status === 'completed' ? 'Completed' : 'In the Works'}
+                          </div>
+                        </>
+                      ) : latestWork ? (
+                        <>
+                          <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                            {latestWork.title}
+                          </div>
+                          <div className="text-[10.5px] font-semibold text-slate-500 truncate">
+                            {latestWork.talentCategory}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                            Ready to Collab
+                          </div>
+                          <div className="text-[10.5px] font-medium text-slate-500 truncate">
+                            {coreMetrics.wsTierLabel}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Bio / Talent Headline */}
               {(targetProfile.tagline || targetProfile.talentHeadline) && (

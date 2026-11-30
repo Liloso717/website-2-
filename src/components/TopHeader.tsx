@@ -26,6 +26,7 @@ import {
 import { ModalType } from '../types';
 import { SOUNDCLOUD_ALL_109_TRACKS } from '../data/soundcloudPlaylist';
 import { ToyIconPlate, ToyTone } from './ToyIconPlate';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopHeaderProps {
   mobileMenuOpen: boolean;
@@ -227,6 +228,10 @@ export const TopHeader = React.memo(function TopHeader({
             </button>
           )}
 
+          <div className="hidden md:flex items-center">
+            <PWAInstallButton variant="header" />
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -404,6 +409,9 @@ export const TopHeader = React.memo(function TopHeader({
               </div>
             </div>
           ))}
+          <div className="pt-2 border-t border-white/10">
+            <PWAInstallButton variant="menu" />
+          </div>
         </div>
 
         {/* Compact Dropdown Footer — Contact, Feedback & Owner Sign-In */}

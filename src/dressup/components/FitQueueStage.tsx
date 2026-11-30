@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -84,6 +84,7 @@ interface FitQueueStageProps {
   dripStats?: DripStats;
   totalPrice?: number;
   onAdvertiseBrand?: () => void;
+  onOpenShopFit?: () => void;
 }
 
 function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
@@ -104,6 +105,19 @@ function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
     })
     .filter((x): x is EquippedItem => x !== null);
 }
+
+/** Sparkle positions (in % of the figure box) for the equip burst */
+const SPARKLE_POINTS: { x: number; y: number; delay: number; size: number }[] = [
+  { x: 22, y: 18, delay: 0, size: 14 },
+  { x: 78, y: 22, delay: 60, size: 11 },
+  { x: 50, y: 8, delay: 120, size: 16 },
+  { x: 15, y: 48, delay: 90, size: 10 },
+  { x: 86, y: 52, delay: 30, size: 13 },
+  { x: 38, y: 36, delay: 180, size: 9 },
+  { x: 64, y: 40, delay: 150, size: 12 },
+  { x: 28, y: 78, delay: 210, size: 10 },
+  { x: 72, y: 80, delay: 240, size: 11 },
+];
 
 export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   stageRef,
@@ -133,6 +147,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   dripStats,
   totalPrice,
   onAdvertiseBrand,
+  onOpenShopFit,
 }) => {
   const [queuePos, setQueuePos] = useState(0);
   const [isDraggingLine, setIsDraggingLine] = useState(false);
@@ -389,11 +404,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     if (drag.axisLocked === null) {
       const totalDx = Math.abs(e.clientX - drag.startX);
       const totalDy = Math.abs(e.clientY - drag.startY);
-      if (totalDy > 7 && totalDy > totalDx) {
+      if (totalDy > 6 && totalDy >= totalDx * 0.85) {
         dragRef.current = null;
         return;
       }
-      if (totalDx > 7 && totalDx >= totalDy) {
+      if (totalDx > 12 && totalDx > totalDy * 1.4) {
         drag.axisLocked = 'x';
         drag.moved = true;
         drag.lastX = e.clientX;
@@ -489,8 +504,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   }, [stepActiveLook]);
 
   const handleStageWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const rawDelta =
-      Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    // Never hijack vertical page/modal scrolling — only scrub the look carousel on horizontal or Shift+wheel gestures
+    const isHorizontalGesture = Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey;
+    if (!isHorizontalGesture) return;
+
+    const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (Math.abs(rawDelta) < 2) return;
 
     if (formation === 'rollcall') {
@@ -563,10 +581,76 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     .filter((eq) => getItemById(eq.itemId)?.zLayer !== 'behind')
     .sort((a, b) => a.zIndex - b.zIndex);
 
+  // ── Motion: re-trigger the equip "pop" + sparkle burst whenever the served
+  // look's outfit changes, and a soft settle when the pose changes.
+  const equipSignature = activeLook.equippedItems
+    .map((eq) => eq.instanceId)
+    .join('|');
+  const [equipPulse, setEquipPulse] = useState(0);
+  const [posePulse, setPosePulse] = useState(0);
+  const lastEquipSigRef = useRef(equipSignature);
+  const lastEquipLookRef = useRef(activeLook.id);
+  const lastPoseRef = useRef(activePoseId);
+
+  useEffect(() => {
+    const sameLook = lastEquipLookRef.current === activeLook.id;
+    const changed = lastEquipSigRef.current !== equipSignature;
+    lastEquipSigRef.current = equipSignature;
+    lastEquipLookRef.current = activeLook.id;
+    // Only celebrate edits to the current look, not swiping between looks
+    if (sameLook && changed) setEquipPulse((n) => n + 1);
+  }, [equipSignature, activeLook.id]);
+
+  useEffect(() => {
+    if (lastPoseRef.current !== activePoseId) {
+      lastPoseRef.current = activePoseId;
+      setPosePulse((n) => n + 1);
+    }
+  }, [activePoseId]);
+
+  // Play the squash-and-stretch with the Web Animations API on a wrapper so the
+  // hero canvas never remounts (keeps mobile smooth).
+  const servedFigureRef = useRef<HTMLDivElement | null>(null);
+  const prefersReducedMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    []
+  );
+
+  useEffect(() => {
+    const el = servedFigureRef.current;
+    if (!el || equipPulse === 0 || prefersReducedMotion || !el.animate) return;
+    const anim = el.animate(
+      [
+        { transform: 'translateY(0) scale(1, 1)' },
+        { transform: 'translateY(0.8%) scale(1.035, 0.955)', offset: 0.18 },
+        { transform: 'translateY(-2.2%) scale(0.975, 1.03)', offset: 0.45 },
+        { transform: 'translateY(0.4%) scale(1.012, 0.99)', offset: 0.72 },
+        { transform: 'translateY(0) scale(1, 1)' },
+      ],
+      { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+    return () => anim.cancel();
+  }, [equipPulse, prefersReducedMotion]);
+
+  useEffect(() => {
+    const el = servedFigureRef.current;
+    if (!el || posePulse === 0 || prefersReducedMotion || !el.animate) return;
+    const anim = el.animate(
+      [
+        { opacity: 0.55, filter: 'blur(3px)', transform: 'translateY(1.5%) rotate(-1.2deg)' },
+        { opacity: 1, filter: 'blur(0px)', transform: 'translateY(0) rotate(0deg)' },
+      ],
+      { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+    );
+    return () => anim.cancel();
+  }, [posePulse, prefersReducedMotion]);
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col justify-between gap-2">
-      {/* Pure Hero-First Stage (ZERO HUD buttons, ZERO words blocking hero) + Non-Overlapping Wardrobe */}
-      <div className="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2 md:gap-2.5 overflow-hidden">
+    <div className="flex-1 md:min-h-0 flex flex-col justify-between gap-2">
+      {/* Pure Hero-First Stage (ZERO HUD buttons, ZERO words blocking hero) + Seamless Non-Overlapping Wardrobe */}
+      <div className="relative flex-1 md:min-h-0 flex flex-col md:flex-row gap-2.5 md:overflow-hidden">
         <div
           ref={stageContainerRef}
           onPointerDown={handleStagePointerDown}
@@ -582,8 +666,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           onDrop={handleDropPiece}
           className={`relative ${
             isWardrobeOpen
-              ? 'flex-[46_1_0%] min-h-[185px] md:flex-1'
-              : 'flex-1 min-h-[240px] sm:min-h-[320px]'
+              ? 'h-[300px] sm:h-[360px] shrink-0 md:h-auto md:flex-1'
+              : 'h-[360px] sm:h-[420px] shrink-0 md:h-auto md:flex-1'
           } md:min-h-[420px] min-w-0 w-full rounded-2xl sm:rounded-3xl overflow-hidden select-none ${
             formation === 'rollcall'
               ? 'touch-pan-x bg-white shadow-[0_18px_48px_rgba(15,23,42,0.1)]'
@@ -717,7 +801,12 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                       />
                     )}
 
-                    <div className="relative h-full w-full flex items-end justify-center pointer-events-none">
+                    <div
+                      ref={isServed ? servedFigureRef : undefined}
+                      className={`relative h-full w-full flex items-end justify-center pointer-events-none ${
+                        isServed ? 'dressup-idle-sway' : ''
+                      }`}
+                    >
                       {isServed && activeBehindItems.length > 0 && (
                         <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
                           <Stage3DItemsOverlay
@@ -725,6 +814,29 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                             heroAngleDeg={pedestalDeg}
                             layer="behind"
                           />
+                        </div>
+                      )}
+
+                      {isServed && equipPulse > 0 && !prefersReducedMotion && (
+                        <div
+                          key={`sparkle-${equipPulse}`}
+                          aria-hidden="true"
+                          className="dressup-sparkle-burst pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[40]"
+                        >
+                          {SPARKLE_POINTS.map((pt, i) => (
+                            <span
+                              key={i}
+                              className="dressup-sparkle"
+                              style={
+                                {
+                                  left: `${pt.x}%`,
+                                  top: `${pt.y}%`,
+                                  '--sparkle-delay': `${pt.delay}ms`,
+                                  '--sparkle-size': `${pt.size}px`,
+                                } as React.CSSProperties
+                              }
+                            />
+                          ))}
                         </div>
                       )}
 
@@ -991,6 +1103,34 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               </div>
             );
           })()}
+
+          {/* Shop Fit CTA Positioned Right Beside the Dress-Up Model */}
+          {onOpenShopFit && (
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className={`absolute z-[36] ${
+                formation === 'rollcall'
+                  ? 'top-2.5 right-2.5 sm:top-4 sm:right-4'
+                  : 'bottom-2.5 right-2.5 sm:bottom-4 sm:right-4'
+              }`}
+            >
+              <StudioTooltip
+                label="Shop This Fit IRL"
+                hint="Partner brand links or signed thermal receipt"
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={onOpenShopFit}
+                  className="sims4-btn-confirm h-9 sm:h-10 px-3.5 sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shadow-[0_6px_18px_rgba(27,24,21,0.22)]"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 stroke-[2.5]" />
+                  <span>Shop Fit</span>
+                </button>
+              </StudioTooltip>
+            </div>
+          )}
         </div>
 
         {/* Non-Overlapping Wardrobe Drawer (Beside Hero on Desktop, Spacious Scrollable Bottom Sheet on Mobile) */}
@@ -1003,7 +1143,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               exit={{ opacity: 0, x: 20, y: 10 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               aria-label="Wardrobe"
-              className="w-full md:w-[328px] lg:w-[368px] flex-[54_1_0%] min-h-[210px] md:flex-none md:min-h-0 md:h-full flex flex-col"
+              className="w-full md:w-[336px] lg:w-[376px] shrink-0 md:flex-none md:min-h-0 md:h-full flex flex-col"
             >
               <WardrobeTray
                 activeCategory={activeCategory}

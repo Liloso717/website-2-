@@ -285,10 +285,6 @@ export function formatRadioFreq(freq: number, band: RadioBand): string {
   return band === 'am' ? `${Math.round(freq)}` : freq.toFixed(1);
 }
 
-export function fmChannelToFreq(channelIndex: number): number {
-  return radioChannelToFreq(channelIndex, 'fm');
-}
-
 export function getBandTrackEntries(
   band: RadioBand,
   tracks: SoundCloudTrackItem[]
@@ -318,12 +314,6 @@ export function radioTrackIndexToChannel(
       ? posInBand
       : ((trackIndex % bandEntries.length) + bandEntries.length) % bandEntries.length;
   return Math.round((normalized / Math.max(1, bandEntries.length - 1)) * (count - 1));
-}
-
-export function fmTrackIndexToChannel(trackIndex: number, totalTracks: number): number {
-  if (totalTracks <= 1) return FM_PRESET_STATIONS[1].channelIndex;
-  const normalized = ((trackIndex % totalTracks) + totalTracks) % totalTracks;
-  return Math.round((normalized / Math.max(1, totalTracks - 1)) * (FM_CHANNEL_COUNT - 1));
 }
 
 export function getPresetForChannel(

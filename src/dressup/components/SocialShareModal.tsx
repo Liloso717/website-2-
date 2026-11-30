@@ -283,7 +283,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[60] bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[115] bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
     >
       <div className="sims4-panel w-full max-w-[820px] max-h-[92dvh] rounded-3xl overflow-hidden flex flex-col shadow-[0_24px_60px_rgba(15,23,42,0.28)]">
         {/* Header */}

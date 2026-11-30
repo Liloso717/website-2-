@@ -19,14 +19,20 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ModalType } from '../types';
+import { ListenerProfile, ModalType, ProfileReview, UgcBooking } from '../types';
 import { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
+import { computeProfileCoreMetrics } from '../utils/coreMetrics';
+import { TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 
 export interface SiteSearchModalProps {
   open: boolean;
   tracks: SoundCloudTrackItem[];
+  profiles?: ListenerProfile[];
+  profileReviews?: ProfileReview[];
+  ugcBookings?: UgcBooking[];
   onClose: () => void;
   onNavigateModal: (modal: ModalType) => void;
+  onSelectProfile?: (profile: ListenerProfile) => void;
   onOpenBookingPreset: (preset: string) => void;
   onPlayTrackAndOpenIpod: (trackIndex: number) => void;
 }
@@ -44,8 +50,12 @@ interface SearchEntry {
 export function SiteSearchModal({
   open,
   tracks,
+  profiles = [],
+  profileReviews = [],
+  ugcBookings = [],
   onClose,
   onNavigateModal,
+  onSelectProfile,
   onOpenBookingPreset,
   onPlayTrackAndOpenIpod,
 }: SiteSearchModalProps) {
@@ -170,6 +180,7 @@ export function SiteSearchModal({
       },
       // Unified Book Me categories
       ...[
+        'Pop-Up Shops',
         'Meet & Greet',
         'Work Out With Me',
         'Consultations',
@@ -227,8 +238,37 @@ export function SiteSearchModal({
   );
 
   const normalizedQuery = query.trim().toLowerCase();
+  const isHandleQuery = normalizedQuery.startsWith('@');
+  const handleNeedle = normalizedQuery.replace(/^@+/, '');
+
+  const matchedProfiles = useMemo(() => {
+    if (profiles.length === 0) return [];
+    if (!normalizedQuery) return [];
+    if (isHandleQuery && !handleNeedle) {
+      return profiles.slice(0, 8);
+    }
+    const needle = isHandleQuery ? handleNeedle : normalizedQuery;
+    if (needle === 'handles' || needle === 'profiles') {
+      return profiles.slice(0, 8);
+    }
+    return profiles
+      .filter((member) => {
+        const cleanHandle = (member.handle || '').toLowerCase().replace(/^@+/, '');
+        const fullHandle = `@${cleanHandle}`;
+        const displayName = (member.displayName || '').toLowerCase();
+        const talent = `${member.primaryTalent || ''} ${member.secondaryTalent || ''} ${member.city || ''}`.toLowerCase();
+        return (
+          cleanHandle.includes(needle) ||
+          fullHandle.includes(normalizedQuery) ||
+          displayName.includes(needle) ||
+          talent.includes(needle)
+        );
+      })
+      .slice(0, 8);
+  }, [profiles, normalizedQuery, isHandleQuery, handleNeedle]);
 
   const matchedStatic = useMemo(() => {
+    if (isHandleQuery) return [];
     if (!normalizedQuery) return staticEntries.slice(0, 9);
     return staticEntries
       .filter(
@@ -239,9 +279,10 @@ export function SiteSearchModal({
           item.category.toLowerCase().includes(normalizedQuery)
       )
       .slice(0, 12);
-  }, [normalizedQuery, staticEntries]);
+  }, [isHandleQuery, normalizedQuery, staticEntries]);
 
   const matchedTracks = useMemo(() => {
+    if (isHandleQuery) return [];
     const list = tracks.map((track, idx) => ({ track, idx }));
     if (!normalizedQuery) return list.slice(0, 6);
     return list
@@ -252,7 +293,7 @@ export function SiteSearchModal({
           String(idx + 1) === normalizedQuery.replace(/^#/, '')
       )
       .slice(0, 10);
-  }, [normalizedQuery, tracks]);
+  }, [isHandleQuery, normalizedQuery, tracks]);
 
   if (!open) return null;
 
@@ -277,7 +318,7 @@ export function SiteSearchModal({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search songs, Book Me, Live Calendar, Photo & Visuals, Merch..."
+            placeholder="Search @handles, songs, Book Me, Live Calendar, Photo & Visuals, Merch..."
             className="flex-1 bg-transparent text-[15px] font-medium text-black placeholder:text-black/55 focus:outline-none"
           />
           {query && (
@@ -302,22 +343,105 @@ export function SiteSearchModal({
 
         {/* Quick Filter Chips */}
         <div className="px-4 sm:px-5 py-2.5 bg-[#F8F9FB] border-b border-black/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {['Music', 'Live Calendar', 'Photo & Visuals', 'Book Me', 'Merch', 'Member', 'Report Card'].map(
-            (chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => setQuery(chip)}
-                className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-black/15 hover:border-black/40 text-[11px] font-bold text-black cursor-pointer transition-colors"
-              >
-                {chip}
-              </button>
-            )
-          )}
+          {[
+            { label: '@handles', value: '@' },
+            { label: 'Music', value: 'Music' },
+            { label: 'Live Calendar', value: 'Live Calendar' },
+            { label: 'Photo & Visuals', value: 'Photo & Visuals' },
+            { label: 'Book Me', value: 'Book Me' },
+            { label: 'Merch', value: 'Merch' },
+            { label: 'Member', value: 'Member' },
+          ].map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => setQuery(chip.value)}
+              className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-black/15 hover:border-black/40 text-[11px] font-bold text-black cursor-pointer transition-colors whitespace-nowrap"
+            >
+              {chip.label}
+            </button>
+          ))}
         </div>
 
         {/* Results */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 text-black">
+          {/* Matching @Handles & User Profiles */}
+          {matchedProfiles.length > 0 && (
+            <div>
+              <div className="px-2 pb-1.5 flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-black/65">
+                  Profiles · @handles ({matchedProfiles.length})
+                </span>
+              </div>
+              <div className="space-y-1">
+                {matchedProfiles.map((member) => {
+                  const formattedHandle = member.handle.startsWith('@')
+                    ? member.handle
+                    : `@${member.handle}`;
+                  const stats = computeProfileCoreMetrics({
+                    profile: member,
+                    profileReviews,
+                    bookings: ugcBookings,
+                  });
+                  return (
+                    <button
+                      key={member.profileId}
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        if (onSelectProfile) {
+                          onSelectProfile(member);
+                        } else {
+                          onNavigateModal('talent');
+                        }
+                      }}
+                      className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F1F3F6] transition-colors cursor-pointer border-0 bg-transparent text-black group"
+                    >
+                      <div
+                        className="w-9 h-9 rounded-xl overflow-hidden shrink-0 flex items-center justify-center text-white text-xs font-black uppercase"
+                        style={
+                          member.avatarDataUrl
+                            ? undefined
+                            : {
+                                background:
+                                  TONE_SWATCH_GRADIENTS[member.avatarTone] ||
+                                  TONE_SWATCH_GRADIENTS.navy,
+                              }
+                        }
+                      >
+                        {member.avatarDataUrl ? (
+                          <img
+                            src={member.avatarDataUrl}
+                            alt={member.displayName}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          member.displayName.slice(0, 2)
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[13px] font-bold text-black truncate">
+                            {member.displayName}
+                          </span>
+                          <span className="text-[11.5px] font-mono font-bold text-[#0071E3] truncate">
+                            {formattedHandle}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-black/65 tabular-nums truncate">
+                          {stats.ws} W&apos;s · {stats.points.toLocaleString()} Pts · {stats.score}/100 Score
+                          {member.primaryTalent ? ` · ${member.primaryTalent}` : ''}
+                        </div>
+                      </div>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-black/55 group-hover:text-black shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Pages, Bookings & Features */}
           {matchedStatic.length > 0 && (
             <div>
@@ -385,13 +509,13 @@ export function SiteSearchModal({
             </div>
           )}
 
-          {matchedStatic.length === 0 && matchedTracks.length === 0 && (
+          {matchedProfiles.length === 0 && matchedStatic.length === 0 && matchedTracks.length === 0 && (
             <div className="py-12 text-center">
               <p className="text-[14px] font-bold text-black">
                 No results for &ldquo;{query}&rdquo;
               </p>
               <p className="text-[12px] text-black/70 mt-1">
-                Try searching a song title, &ldquo;Book Me&rdquo;, &ldquo;Photo &amp; Visuals&rdquo;, &ldquo;Events&rdquo;, &ldquo;Member&rdquo;, or &ldquo;Merch&rdquo;.
+                Try searching an @handle, song title, &ldquo;Book Me&rdquo;, &ldquo;Photo &amp; Visuals&rdquo;, &ldquo;Events&rdquo;, &ldquo;Member&rdquo;, or &ldquo;Merch&rdquo;.
               </p>
             </div>
           )}

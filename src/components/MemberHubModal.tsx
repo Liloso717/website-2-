@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
+  Building2,
   CheckCircle2,
   Crown,
   Film,
@@ -14,15 +15,17 @@ import {
   Play,
   ShieldCheck,
   Sparkles,
+  Tag,
   UserCheck,
   Video,
 } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
-import { MemberEnrollment } from '../types';
+import { MemberEnrollment, VipAccountType, VipBillingCycle } from '../types';
 import {
   clearLocalMemberProfile,
   enrollOfficialMember,
 } from '../services/community';
+import { formatUsd } from '../utils/coreMetrics';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 
 export interface MemberHubModalProps {
@@ -35,6 +38,50 @@ export interface MemberHubModalProps {
   onOpenFreeProfile: () => void;
   onOpenVisuals: () => void;
 }
+
+const VIP_PLANS: Record<
+  VipAccountType,
+  {
+    tierName: 'Creator VIP' | 'Brand VIP Club';
+    headline: string;
+    subtitle: string;
+    monthlyUsd: number;
+    yearlyUsd: number;
+    benefits: string[];
+    taskReward: string;
+  }
+> = {
+  creator: {
+    tierName: 'Creator VIP',
+    headline: 'Creators VIP Membership',
+    subtitle: 'Collab, sell, and get booked under the W Club umbrella.',
+    monthlyUsd: 19,
+    yearlyUsd: 168, // $14/mo — saves $60/yr (26%)
+    benefits: [
+      'Collab, sell & get booked under the W Club umbrella',
+      'Task Reward: 25% off all Merch (code WCLUBVIP25)',
+      '30% off Event Tickets + priority backstage RSVP',
+      'Lower 5% Platform Service Fee on UGC bookings',
+      'Full Courses, Uncut 4K Music Videos & Exclusive IRL Vault',
+    ],
+    taskReward: 'Task Unlocked: Become VIP → 25% Merch Discount + 30% Event Discount',
+  },
+  brand: {
+    tierName: 'Brand VIP Club',
+    headline: 'Brands & Clubs VIP Membership',
+    subtitle: 'Cheaper ad promo, collab discounts, and reduced agency fees.',
+    monthlyUsd: 79,
+    yearlyUsd: 696, // $58/mo — saves $252/yr (27%)
+    benefits: [
+      'Cheaper Radio & Main-Page Ad Promo slots',
+      'Preferred discounts on Creator UGC collabs & shoots',
+      '50% lower W Club Agency Fee (2.5% instead of 5%)',
+      'Dedicated Event Planner & multi-creator Project Dashboard',
+      'Full VIP Vault access + VIP event tickets (30% off)',
+    ],
+    taskReward: 'VIP Club Perk: Reduced Ad Promo + 2.5% Agency Fee + 25% Merch Off',
+  },
+};
 
 const MEMBER_COURSES = [
   {
@@ -116,21 +163,41 @@ export function MemberHubModal({
   onOpenVisuals,
 }: MemberHubModalProps) {
   const [activeVaultTab, setActiveVaultTab] = useState<'courses' | 'music_videos' | 'irl_vids'>('courses');
+  const [accountType, setAccountType] = useState<VipAccountType>('creator');
+  const [billingCycle, setBillingCycle] = useState<VipBillingCycle>('yearly');
   const [fullName, setFullName] = useState(firebaseUser?.displayName || '');
   const [email, setEmail] = useState(firebaseUser?.email || '');
   const [handle, setHandle] = useState(freeProfileHandle ? `@${freeProfileHandle}` : '');
-  const [tier, setTier] = useState<'All-Access Member' | 'VIP Studio Member'>('All-Access Member');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [memberReceipt, setMemberReceipt] = useState<CrumpleReceiptData | null>(null);
 
   const isMember = Boolean(memberProfile && memberProfile.status === 'active');
 
+  const selectedPlan = VIP_PLANS[accountType];
+  const billingSummary = useMemo(() => {
+    const annualAtMonthly = selectedPlan.monthlyUsd * 12;
+    const annualSavingsUsd = Math.max(0, annualAtMonthly - selectedPlan.yearlyUsd);
+    const annualSavingsPct = Math.round((annualSavingsUsd / annualAtMonthly) * 100);
+    const effectiveMonthly =
+      billingCycle === 'yearly'
+        ? Math.round((selectedPlan.yearlyUsd / 12) * 100) / 100
+        : selectedPlan.monthlyUsd;
+    const billedTodayUsd =
+      billingCycle === 'yearly' ? selectedPlan.yearlyUsd : selectedPlan.monthlyUsd;
+    return {
+      annualSavingsUsd,
+      annualSavingsPct,
+      effectiveMonthly,
+      billedTodayUsd,
+    };
+  }, [selectedPlan, billingCycle]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     if (!fullName.trim() || !email.trim() || !email.includes('@')) {
-      setErrorMsg('Please enter your name and a valid email address to activate membership.');
+      setErrorMsg('Please enter your name and a valid email address to activate VIP membership.');
       return;
     }
     setSubmitting(true);
@@ -139,14 +206,17 @@ export function MemberHubModal({
         fullName: fullName.trim(),
         email: email.trim(),
         handle: handle.trim() || fullName.trim().toLowerCase().replace(/[^a-z0-9]+/g, ''),
-        tier,
+        tier: selectedPlan.tierName,
+        accountType,
+        billingCycle,
+        priceUsd: billingSummary.billedTodayUsd,
         uid: firebaseUser?.uid,
       });
       onMemberEnrolled(enrolled);
       setMemberReceipt({
-        receiptNumber: `MEM-${Date.now().toString().slice(-6)}`,
-        category: 'MEMBER PASS INVOICE',
-        title: tier,
+        receiptNumber: `VIP-${Date.now().toString().slice(-6)}`,
+        category: 'W CLUB VIP MEMBERSHIP',
+        title: `${selectedPlan.tierName} (${billingCycle === 'yearly' ? 'Annual' : 'Monthly'})`,
         customerName: enrolled.fullName,
         customerEmail: enrolled.email,
         dateLabel: new Date().toLocaleDateString('en-US', {
@@ -154,25 +224,28 @@ export function MemberHubModal({
           day: 'numeric',
           year: 'numeric',
         }),
-        statusLabel: 'MEMBERSHIP ACTIVE',
+        statusLabel: 'VIP MEMBERSHIP ACTIVE',
         items: [
           {
-            label: tier,
-            detail: 'Courses · 4K Videos · Exclusive IRL Vids',
-            amount: tier === 'VIP Studio Member' ? 'VIP Tier' : 'All-Access',
+            label: selectedPlan.tierName,
+            detail:
+              billingCycle === 'yearly'
+                ? `Billed annually · Saved ${formatUsd(billingSummary.annualSavingsUsd, false)}/yr`
+                : 'Billed monthly · Cancel anytime',
+            amount: formatUsd(billingSummary.billedTodayUsd),
           },
           {
-            label: 'Member Handle',
-            detail: `@${enrolled.handle}`,
-            amount: 'VERIFIED',
+            label: 'VIP Perks Unlocked',
+            detail: 'Code WCLUBVIP25 (25% Merch) · 30% Off Events',
+            amount: 'INCLUDED',
           },
         ],
-        totalLabel: 'Pass Status',
-        totalAmount: 'UNLOCKED',
-        notes: 'Welcome to the Official Member Pass Vault. Click receipt to crumple & toss.',
+        totalLabel: billingCycle === 'yearly' ? 'Annual Total' : 'Monthly Total',
+        totalAmount: formatUsd(billingSummary.billedTodayUsd),
+        notes: 'Welcome to W Club VIP. Click receipt to crumple & toss.',
       });
     } catch {
-      setErrorMsg('Could not complete member sign up right now. Please try again.');
+      setErrorMsg('Could not complete VIP sign up right now. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -180,78 +253,178 @@ export function MemberHubModal({
 
   return (
     <div className="space-y-5">
-      {/* Clear Comparison: Free Profile vs Official Member */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-[#F5F5F7] border border-black/[0.08] p-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-black/45">
-                Free Account
-              </span>
-              <span className="text-[11px] font-bold text-[#34C759]">Free</span>
+      {/* Polished VIP Header & Clear Monthly <-> Yearly Toggle */}
+      <div className="rounded-[24px] bg-[#0F172A] text-white border border-slate-800 p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1 max-w-xl">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-300">
+              <Crown className="w-3.5 h-3.5" />
+              <span>W Club VIP Membership</span>
             </div>
-            <h4 className="text-[16px] font-black text-[#111318] mt-1">Free Profile</h4>
-            <ul className="mt-2.5 space-y-1.5 text-[12px] text-black/70">
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#34C759] shrink-0" />
-                <span>Stream music & customize iPod</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#34C759] shrink-0" />
-                <span>Build Top 10 & give Report Cards</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#34C759] shrink-0" />
-                <span>Community chat & Top 100 leaderboard</span>
-              </li>
-            </ul>
+            <h3
+              className="text-xl sm:text-2xl font-black tracking-tight leading-tight"
+              style={{ fontFamily: 'var(--font-heading)' }}
+            >
+              Upgrade Your Account Under the W Club Umbrella
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Choose Creator VIP to collab, sell &amp; get booked with merch discounts — or Brand VIP
+              Club for cheaper ad promo &amp; reduced agency fees.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenFreeProfile}
-            className="mt-3.5 w-full h-9 rounded-xl bg-white hover:bg-black/5 border border-black/10 text-[12px] font-bold text-[#111318] cursor-pointer transition-colors"
-          >
-            {freeProfileHandle ? `Open Free Profile (@${freeProfileHandle})` : 'Set Up Free Profile'}
-          </button>
+
+          {/* Monthly <-> Yearly Billing Switch with Clear Annual Savings */}
+          <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
+            <div
+              role="group"
+              aria-label="Billing cycle"
+              className="inline-flex items-center p-1 rounded-xl bg-white/10 border border-white/15"
+            >
+              <button
+                type="button"
+                onClick={() => setBillingCycle('monthly')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                  billingCycle === 'monthly'
+                    ? 'bg-white text-[#0F172A]'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingCycle('yearly')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+                  billingCycle === 'yearly'
+                    ? 'bg-amber-400 text-[#0F172A]'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                <span>Yearly</span>
+                <span className="text-[10px] font-black">Save up to 27%</span>
+              </button>
+            </div>
+            <span className="text-[11px] font-semibold text-emerald-300 tabular-nums">
+              {billingCycle === 'yearly'
+                ? `Saving ${formatUsd(billingSummary.annualSavingsUsd, false)}/yr (${billingSummary.annualSavingsPct}% off monthly rate)`
+                : `Switch to Yearly to save ${formatUsd(billingSummary.annualSavingsUsd, false)}/yr`}
+            </span>
+          </div>
         </div>
 
-        <div className="rounded-2xl bg-[#111318] text-white border border-amber-400/40 p-4 flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-amber-400/20 blur-2xl pointer-events-none" />
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-amber-300">
-                <Crown className="w-3.5 h-3.5" />
-                <span>Official Membership</span>
-              </span>
-              {isMember ? (
-                <span className="text-[11px] font-extrabold text-[#34C759]">ACTIVE</span>
-              ) : (
-                <span className="text-[11px] font-bold text-amber-300">All-Access</span>
-              )}
-            </div>
-            <h4 className="text-[16px] font-black mt-1">Member Pass Vault</h4>
-            <ul className="mt-2.5 space-y-1.5 text-[12px] text-white/85">
-              <li className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Full access to Artist & Creator Courses</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <Film className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Uncut Official Music Videos & Early Premieres</span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <Video className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Membership to Exclusive Behind-the-Scenes Vids</span>
-              </li>
-            </ul>
-          </div>
-          {isMember && memberProfile && (
-            <div className="relative z-10 mt-3.5 pt-3 border-t border-white/15 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-[12px] font-extrabold text-white truncate">
-                  {memberProfile.fullName} (@{memberProfile.handle})
+        {/* Side-by-Side Creator VIP vs Brand VIP Club Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          {(['creator', 'brand'] as const).map((typeKey) => {
+            const plan = VIP_PLANS[typeKey];
+            const isSelected = accountType === typeKey;
+            const annualSave = plan.monthlyUsd * 12 - plan.yearlyUsd;
+            const monthlyDisplay =
+              billingCycle === 'yearly' ? Math.round(plan.yearlyUsd / 12) : plan.monthlyUsd;
+
+            return (
+              <button
+                key={typeKey}
+                type="button"
+                onClick={() => setAccountType(typeKey)}
+                className={`rounded-2xl p-4 text-left border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                  isSelected
+                    ? 'bg-white text-[#0F172A] border-amber-400 shadow-lg'
+                    : 'bg-white/[0.06] text-white border-white/15 hover:bg-white/[0.1]'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider ${
+                        isSelected ? 'text-[#2563EB]' : 'text-amber-300'
+                      }`}
+                    >
+                      {typeKey === 'creator' ? (
+                        <Sparkles className="w-3.5 h-3.5" />
+                      ) : (
+                        <Building2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>{plan.tierName}</span>
+                    </span>
+                    <span
+                      className={`text-[11px] font-extrabold ${
+                        isSelected ? 'text-emerald-700' : 'text-emerald-300'
+                      }`}
+                    >
+                      {billingCycle === 'yearly' ? `Save $${annualSave}/yr` : 'Flexible Monthly'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div className="flex items-baseline gap-1.5 tabular-nums">
+                      <span
+                        className="text-3xl font-black leading-none"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        ${monthlyDisplay}
+                      </span>
+                      <span
+                        className={`text-xs font-bold ${
+                          isSelected ? 'text-slate-500' : 'text-slate-300'
+                        }`}
+                      >
+                        /mo {billingCycle === 'yearly' ? `(billed $${plan.yearlyUsd}/yr)` : ''}
+                      </span>
+                    </div>
+                    <p
+                      className={`text-xs mt-1 ${
+                        isSelected ? 'text-slate-600' : 'text-slate-300'
+                      }`}
+                    >
+                      {plan.subtitle}
+                    </p>
+                  </div>
+
+                  <ul className="space-y-1.5 text-xs">
+                    {plan.benefits.map((b) => (
+                      <li key={b} className="flex items-start gap-2">
+                        <CheckCircle2
+                          className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
+                            isSelected ? 'text-emerald-600' : 'text-amber-300'
+                          }`}
+                        />
+                        <span className={isSelected ? 'text-slate-700 font-medium' : 'text-slate-200'}>
+                          {b}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <div className="text-[10.5px] text-amber-300 font-semibold">{memberProfile.tier}</div>
+
+                <div
+                  className={`pt-2.5 border-t text-[11px] font-bold flex items-center justify-between gap-2 ${
+                    isSelected
+                      ? 'border-slate-200 text-[#1D4ED8]'
+                      : 'border-white/10 text-amber-200'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <Tag className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{plan.taskReward}</span>
+                  </span>
+                  <span className="shrink-0">{isSelected ? 'Selected ✓' : 'Select'}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Membership Status Bar OR Free Profile Quick Jump */}
+        <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+          {isMember && memberProfile ? (
+            <>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-white">
+                  Active VIP: {memberProfile.fullName} (@{memberProfile.handle}) · {memberProfile.tier}
+                </div>
+                <div className="text-[11px] text-emerald-300 font-semibold">
+                  Merch Coupon WCLUBVIP25 (25% off) &amp; Event Tickets (30% off) automatically active.
+                </div>
               </div>
               <button
                 type="button"
@@ -259,17 +432,31 @@ export function MemberHubModal({
                   clearLocalMemberProfile();
                   onMemberSignOut();
                 }}
-                className="h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer border-0"
+                className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <LogOut className="w-3 h-3" />
-                <span>Sign Out</span>
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out VIP</span>
               </button>
-            </div>
+            </>
+          ) : (
+            <>
+              <span className="text-xs text-slate-300">
+                Already have a Free Profile? You get 15% off events &amp; merch (`WCLUB15`). Upgrade
+                below for VIP rates.
+              </span>
+              <button
+                type="button"
+                onClick={onOpenFreeProfile}
+                className="h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                {freeProfileHandle ? `Free Profile (@${freeProfileHandle})` : 'Create Free Profile'}
+              </button>
+            </>
           )}
         </div>
       </div>
 
-      {/* Interactive 3D Crumple Receipt after activating Member Pass */}
+      {/* Interactive 3D Crumple Receipt after activating VIP */}
       {memberReceipt && (
         <CrumpleReceipt
           receipt={memberReceipt}
@@ -278,19 +465,22 @@ export function MemberHubModal({
         />
       )}
 
-      {/* Enrollment Form (when not yet an Official Member) */}
+      {/* Enrollment Form (when not yet an Official VIP Member) */}
       {!isMember && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl bg-white border border-black/10 p-4 sm:p-5 space-y-3.5 shadow-sm"
+          className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h4 className="text-[16px] font-black text-[#111318]">
-                Member Sign Up
+                Activate {selectedPlan.tierName} — {formatUsd(billingSummary.billedTodayUsd)}/
+                {billingCycle === 'yearly' ? 'yr' : 'mo'}
               </h4>
-              <p className="text-[12px] text-black/55">
-                Separate from Free Profile — unlock Courses, Music Videos & Exclusive IRL Vids instantly.
+              <p className="text-[12px] text-slate-500">
+                {billingCycle === 'yearly'
+                  ? `Annual plan saves ${formatUsd(billingSummary.annualSavingsUsd, false)} (${billingSummary.annualSavingsPct}% off).`
+                  : 'Monthly flexible billing. Switch to Yearly anytime to save up to 27%.'}
               </p>
             </div>
             {!firebaseUser && (
@@ -305,52 +495,44 @@ export function MemberHubModal({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-black/60 mb-1">Full Name</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                {accountType === 'brand' ? 'Brand / Contact Name' : 'Full Name'}
+              </label>
               <input
                 type="text"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your name"
-                className="w-full h-10 px-3 rounded-xl bg-[#F8F9FB] border border-black/10 text-[13px] font-medium text-[#111318] focus:outline-none focus:border-[#0071E3]"
+                placeholder={accountType === 'brand' ? 'Brand or Manager Name' : 'Your name'}
+                className="w-full h-10 px-3 rounded-xl bg-[#F8F9FB] border border-slate-200 text-[13px] font-medium text-[#111318] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-black/60 mb-1">Email Address</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                Email Address
+              </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full h-10 px-3 rounded-xl bg-[#F8F9FB] border border-black/10 text-[13px] font-medium text-[#111318] focus:outline-none focus:border-[#0071E3]"
+                className="w-full h-10 px-3 rounded-xl bg-[#F8F9FB] border border-slate-200 text-[13px] font-medium text-[#111318] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-black/60 mb-1">Member Handle</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                Member @handle
+              </label>
               <input
                 type="text"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 placeholder="@yourhandle"
-                className="w-full h-10 px-3 rounded-xl bg-[#F8F9FB] border border-black/10 text-[13px] font-medium text-[#111318] focus:outline-none focus:border-[#0071E3]"
+                className="w-full h-10 px-3 rounded-xl bg-[#F8F9FB] border border-slate-200 text-[13px] font-mono font-medium text-[#111318] focus:outline-none focus:border-[#2563EB]"
               />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-black/60 mb-1">Membership Tier</label>
-              <select
-                value={tier}
-                onChange={(e) => setTier(e.target.value as 'All-Access Member' | 'VIP Studio Member')}
-                className="w-full h-10 px-3 rounded-xl bg-[#F8F9FB] border border-black/10 text-[13px] font-semibold text-[#111318] focus:outline-none focus:border-[#0071E3]"
-              >
-                <option value="All-Access Member">All-Access Member (Courses + Videos + IRL)</option>
-                <option value="VIP Studio Member">VIP Studio Member (All-Access + Priority Drops)</option>
-              </select>
             </div>
           </div>
 
@@ -363,10 +545,16 @@ export function MemberHubModal({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-11 rounded-xl bg-[#111318] hover:bg-black disabled:opacity-60 text-white text-[13px] font-extrabold tracking-tight inline-flex items-center justify-center gap-2 cursor-pointer border-0 transition-colors"
+            className="w-full h-11 rounded-xl bg-[#0F172A] hover:bg-black disabled:opacity-60 text-white text-[13px] font-extrabold tracking-tight inline-flex items-center justify-center gap-2 cursor-pointer border-0 transition-colors tabular-nums"
           >
             <ShieldCheck className="w-4 h-4 text-amber-300" />
-            <span>{submitting ? 'Activating Membership...' : 'Complete Member Sign Up & Unlock Vault'}</span>
+            <span>
+              {submitting
+                ? 'Activating VIP Membership...'
+                : `Join ${selectedPlan.tierName} · ${formatUsd(billingSummary.billedTodayUsd)}/${
+                    billingCycle === 'yearly' ? 'yr' : 'mo'
+                  }`}
+            </span>
           </button>
         </form>
       )}
@@ -441,7 +629,7 @@ export function MemberHubModal({
                 ) : (
                   <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[11.5px] font-bold inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Members Only</span>
+                    <span>VIP Members Only</span>
                   </span>
                 )}
               </div>
@@ -466,7 +654,7 @@ export function MemberHubModal({
                     href={vid.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 h-9 px-3.5 rounded-xl bg-[#111318] text-white text-[12px] font-bold inline-flex items-center gap-1.5 no-underline"
+                    className="shrink-0 h-9 px-3.5 rounded-xl bg-[#111318] text-white text-[12px] font-bold inline-flex items-center justify-center gap-1.5 no-underline"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Watch</span>
@@ -474,7 +662,7 @@ export function MemberHubModal({
                 ) : (
                   <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[11.5px] font-bold inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Members Only</span>
+                    <span>VIP Members Only</span>
                   </span>
                 )}
               </div>
@@ -499,7 +687,7 @@ export function MemberHubModal({
                     href={vid.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 h-9 px-3.5 rounded-xl bg-[#111318] text-white text-[12px] font-bold inline-flex items-center gap-1.5 no-underline"
+                    className="shrink-0 h-9 px-3.5 rounded-xl bg-[#111318] text-white text-[12px] font-bold inline-flex items-center justify-center gap-1.5 no-underline"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Watch IRL</span>
@@ -507,7 +695,7 @@ export function MemberHubModal({
                 ) : (
                   <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[11.5px] font-bold inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Members Only</span>
+                    <span>VIP Members Only</span>
                   </span>
                 )}
               </div>

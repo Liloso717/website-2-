@@ -80,7 +80,7 @@ export const SaveLookModal: React.FC<SaveLookModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[60] bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[115] bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <div className="sims4-panel w-full max-w-[420px] rounded-3xl p-5 shadow-[0_24px_60px_rgba(15,23,42,0.28)]">
         <div className="flex items-center justify-between gap-2 mb-3">

@@ -1,20 +1,33 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Thewclubbiggs®
 
-# Run and deploy your AI Studio app
+The official site for **mrbiggs717o** — rap & pop artist from Nashville.
+Stream the catalog, shop the lookbook and merch, join the listener club, and book a show.
 
-This contains everything you need to run your app locally.
+## What's inside
 
-View your app in AI Studio: https://ai.studio/apps/59f216ec-82e0-4a00-bbd1-d7982c150102
+- **Music** — iPod-style player, album crate, SoundCloud / Apple Music catalog
+- **Listener Club** — profiles, streaks, XP leaderboard, spin wheel, Top 10 builder, Wrapped
+- **Community** — fan wall, forum, live voice room, suggestions
+- **Shop & Lookbook** — merch, 3D dress-up studio
+- **Tour** — 3D tour globe, live calendar, booking chat (Gemini)
+- **Talent marketplace** — creator profiles and portfolios
 
-## Run Locally
+## Tech
 
-**Prerequisites:**  Node.js
+React 19 + Vite + Tailwind, Three.js, Firebase (Auth + Firestore), and an Express
+server (`server.ts`) for the Gemini chat and social feeds. Built and hosted with Google AI Studio.
 
+## Run locally
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Requires Node.js.
+
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY`
+3. `npm run dev`
+
+## Firebase setup notes
+
+- **Anonymous sign-in must be enabled** (Firebase Console → Authentication → Sign-in method → Anonymous).
+  Every visitor gets a silent guest account so the database can tell whose profile is whose.
+- After changing `firestore.rules`, deploy them (`firebase deploy --only firestore:rules`,
+  or paste them into Firebase Console → Firestore → Rules).

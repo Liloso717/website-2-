@@ -106,6 +106,53 @@ export function buildSocialProfileUrl(
   }
 }
 
+export const SOCIAL_PLATFORM_LABELS: Record<TalentSocialPlatform, string> = {
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  x: 'X',
+  youtube: 'YouTube',
+  soundcloud: 'SoundCloud',
+  website: 'Portfolio',
+};
+
+export interface SocialLinkRow {
+  key: TalentSocialPlatform;
+  label: string;
+  handle: string;
+  url: string;
+}
+
+/** Turns a profile's social links into display rows (skips empty / invalid ones). */
+export function buildSocialLinkRows(
+  links: ProfileSocialLinks,
+  fallbackInstagram?: string,
+  options: { websiteLabel?: string; websiteMaxLen?: number } = {}
+): SocialLinkRow[] {
+  const rows: SocialLinkRow[] = [];
+  const push = (key: TalentSocialPlatform, raw?: string) => {
+    const val = (raw || '').trim();
+    if (!val) return;
+    const url = buildSocialProfileUrl(key, val);
+    if (!url) return;
+    rows.push({
+      key,
+      label:
+        key === 'website' && options.websiteLabel ? options.websiteLabel : SOCIAL_PLATFORM_LABELS[key],
+      handle:
+        key === 'website'
+          ? val.replace(/^https?:\/\//i, '').slice(0, options.websiteMaxLen ?? 28)
+          : val,
+      url,
+    });
+  };
+  push('instagram', links.instagram || fallbackInstagram);
+  push('tiktok', links.tiktok);
+  push('x', links.x);
+  push('youtube', links.youtube);
+  push('website', links.website);
+  return rows;
+}
+
 export function sanitizeSocialLinks(raw?: ProfileSocialLinks): ProfileSocialLinks {
   if (!raw || typeof raw !== 'object') return {};
   const out: ProfileSocialLinks = {};

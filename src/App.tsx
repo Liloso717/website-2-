@@ -44,6 +44,7 @@ import {
   signInWithGoogleCalendar,
   signInWithGoogleCommunity,
   signOutUser,
+  ensureGuestAuth,
 } from './firebase';
 import {
   createGoogleCalendarEvent,
@@ -132,6 +133,8 @@ import {
 import { loadFullCatalogTracks } from './data/catalogLoader';
 import { subscribeTalentPortfolioItems } from './services/talent';
 import { subscribeProfileReviews } from './services/profileReviews';
+import { subscribeUgcBookings } from './services/ugcMarketplace';
+import { buildReferralCode } from './utils/coreMetrics';
 import {
   ActivePresenceRecord,
   AdminBookingRecord,
@@ -154,14 +157,17 @@ import {
   TalentPortfolioItem,
   Top10Ranking,
   TourCityRequest,
+  UgcBooking,
   WheelSpinResult,
 } from './types';
 import { TopHeader } from './components/TopHeader';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { SiteSponsorFrameSlot } from './components/SiteSponsorFrameSlot';
 import { ClassicIpodPlayer } from './components/ClassicIpodPlayer';
 import { GlassStarLoader } from './components/GlassStarLoader';
 import { FeedbackFloatingDialog } from './components/FeedbackFloatingDialog';
 import { PublicProfileCardModal } from './components/PublicProfileCardModal';
+import { dismissAllStudioTooltips } from './dressup/components/StudioTooltip';
 import type {
   ChatBookingDraft,
   ChatSuggestedAction,
@@ -891,6 +897,10 @@ export default function App() {
       setShopFullscreen(false);
     }
   }, [activeModal]);
+  useEffect(() => {
+    dismissAllStudioTooltips();
+  }, [activeModal]);
+
   const [clubInitialTab, setClubInitialTab] = useState<ClubSubTab>(() => {
     if (typeof window === 'undefined') return 'profile';
     return parseModalFromUrl(window.location.search, window.location.hash).tab || 'profile';
@@ -899,6 +909,7 @@ export default function App() {
   const [wallInitialTab, setWallInitialTab] = useState<
     'chat' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions' | 'feed'
   >('chat');
+  const [wallTabNavNonce, setWallTabNavNonce] = useState<number>(0);
 
   // Shareable Deep Links (?view=...&tab=...) + Native Browser / Mobile Back-Button Support
   const isPopStateNavRef = useRef<boolean>(false);
@@ -1472,6 +1483,7 @@ export default function App() {
 
   const [leaderboard, setLeaderboard] = useState<ListenerProfile[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(true);
+  const [ugcBookings, setUgcBookings] = useState<UgcBooking[]>([]);
   const trackListenMapRef = useRef(loadTrackListenMap());
   const [liveListenSeconds, setLiveListenSeconds] = useState<number>(() => {
     const saved = loadLocalListenerProfile();
@@ -1501,7 +1513,6 @@ export default function App() {
   const [sharedProfileLoading, setSharedProfileLoading] = useState<boolean>(false);
 
   const [totalSiteVisits, setTotalSiteVisits] = useState<number>(1);
-  const [siteVisitsLoaded, setSiteVisitsLoaded] = useState<boolean>(false);
   const [dailyVisitHistory, setDailyVisitHistory] = useState<DailySiteVisitPoint[]>([]);
   const [activePresenceRecords, setActivePresenceRecords] = useState<ActivePresenceRecord[]>([]);
   const [mentionNotifications, setMentionNotifications] = useState<MentionNotification[]>([]);
@@ -1535,12 +1546,14 @@ export default function App() {
     activeModal === 'games' ||
     activeModal === 'media' ||
     activeModal === 'analytics' ||
-    activeModal === 'talent';
+    activeModal === 'talent' ||
+    siteSearchOpen;
 
   const needsTalentPortfolioSync =
     activeModal === 'profile' ||
     activeModal === 'talent' ||
     activeModal === 'club' ||
+    siteSearchOpen ||
     Boolean(sharedProfileSlug) ||
     Boolean(sharedPublicProfile);
 
@@ -1566,9 +1579,13 @@ export default function App() {
     const unsubReviews = subscribeProfileReviews((items) => {
       setProfileReviews(items);
     });
+    const unsubBookings = subscribeUgcBookings((items) => {
+      setUgcBookings(items);
+    });
     return () => {
       unsubWorks();
       unsubReviews();
+      unsubBookings();
     };
   }, [needsTalentPortfolioSync]);
 
@@ -1679,11 +1696,8 @@ export default function App() {
       unsubVisits = subscribeSiteVisitStats(
         (total) => {
           setTotalSiteVisits(total);
-          setSiteVisitsLoaded(true);
         },
-        () => {
-          setSiteVisitsLoaded(true);
-        }
+        () => {}
       );
       unsubPresence = subscribeActivePresenceRecords((recs) =>
         setActivePresenceRecords(recs)
@@ -1918,6 +1932,18 @@ export default function App() {
         availableForHire: draft.availableForHire ?? prev?.availableForHire ?? false,
         rateLabel: draft.rateLabel ?? prev?.rateLabel ?? '',
         socialLinks: draft.socialLinks ?? prev?.socialLinks ?? {},
+        completedBookingsCount:
+          draft.completedBookingsCount ?? prev?.completedBookingsCount ?? 0,
+        marketplaceValueGenerated:
+          draft.marketplaceValueGenerated ?? prev?.marketplaceValueGenerated ?? 0,
+        referralCode:
+          draft.referralCode ||
+          prev?.referralCode ||
+          buildReferralCode(draft.handle, draft.profileId),
+        referredBy: draft.referredBy ?? prev?.referredBy ?? '',
+        referralCount: draft.referralCount ?? prev?.referralCount ?? 0,
+        profileCouponClaimed:
+          draft.profileCouponClaimed ?? prev?.profileCouponClaimed ?? true,
         quizPoints: qp,
         reviewsCount: rc,
         suggestionsCount: sc,
@@ -2284,13 +2310,83 @@ export default function App() {
           battlesVoted: existing?.battlesVoted || 0,
           top10SharedCount: existing?.top10SharedCount || 0,
           top10TrackIds: existing?.top10TrackIds || [],
+          completedBookingsCount: existing?.completedBookingsCount || 0,
+          marketplaceValueGenerated: existing?.marketplaceValueGenerated || 0,
+          referralCode:
+            existing?.referralCode ||
+            buildReferralCode(input.handle, existing?.profileId || 'wcb'),
+          referredBy: existing?.referredBy || '',
+          referralCount: existing?.referralCount || 0,
+          profileCouponClaimed: true,
           xpScore: existing?.xpScore || 0,
           createdAt: existing?.createdAt || nowIso,
           updatedAt: nowIso,
         },
         {
-          title: existing ? 'Listener Profile Updated' : 'Listener Profile Active (+250 Club Pts)',
+          title: existing
+            ? 'Listener Profile Updated'
+            : 'Profile Active (+250 Pts · Coupon WCLUB15)',
           subtitle: `${input.displayName} (${input.handle})`,
+        }
+      );
+    },
+    [finalizeAndSyncProfile]
+  );
+
+  const handleClaimReferralCode = useCallback(
+    async (rawCode: string): Promise<boolean> => {
+      const current = listenerProfileRef.current;
+      const cleaned = rawCode.trim().toUpperCase();
+      if (!current || !cleaned) return false;
+      const ownCode = (
+        current.referralCode || buildReferralCode(current.handle, current.profileId)
+      ).toUpperCase();
+      if (cleaned === ownCode || current.referredBy) return false;
+
+      await finalizeAndSyncProfile(
+        {
+          ...current,
+          referredBy: cleaned,
+          referralCount: (current.referralCount || 0) + 1,
+          clubPoints: (current.clubPoints ?? 0) + 250,
+          xpScore: (current.xpScore ?? 0) + 250,
+        },
+        {
+          title: 'Referral Applied (+250 Points)',
+          subtitle: `Code ${cleaned} credited to ${current.handle}`,
+        }
+      );
+      return true;
+    },
+    [finalizeAndSyncProfile]
+  );
+
+  const handleUgcBookingCompleted = useCallback(
+    async (booking: UgcBooking) => {
+      const current = listenerProfileRef.current;
+      if (!current) return;
+      const handleLower = current.handle.toLowerCase();
+      const isParticipant =
+        current.profileId === booking.creatorProfileId ||
+        current.profileId === booking.ownerProfileId ||
+        handleLower === booking.creatorHandle.toLowerCase() ||
+        (booking.ownerHandle && handleLower === booking.ownerHandle.toLowerCase());
+      if (!isParticipant) return;
+
+      const addedValue = Math.max(0, Number(booking.estimatedValueUsd || 0));
+      await finalizeAndSyncProfile(
+        {
+          ...current,
+          completedBookingsCount: (current.completedBookingsCount || 0) + 1,
+          winsCount: (current.winsCount || 0) + 1,
+          marketplaceValueGenerated:
+            Math.round(((current.marketplaceValueGenerated || 0) + addedValue) * 100) / 100,
+          clubPoints: (current.clubPoints ?? 0) + 200,
+          xpScore: (current.xpScore ?? 0) + 200,
+        },
+        {
+          title: 'Booking Completed (+1 W · +200 Pts)',
+          subtitle: `${booking.campaignTitle} added to your W's & Marketplace Volume`,
         }
       );
     },
@@ -3659,8 +3755,12 @@ export default function App() {
       testConnection();
     }, 1800);
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
+      // Guest (anonymous) accounts are only for database ownership checks;
+      // to the rest of the app they still count as "not signed in".
+      const user = authUser && !authUser.isAnonymous ? authUser : null;
       setCurrentUser(user);
+      if (!authUser) void ensureGuestAuth();
 
       if (user) {
         setMeetingForm((prev) => ({
@@ -4917,6 +5017,13 @@ export default function App() {
 
   const handleNavClick = openModalView;
 
+  const openFeedbackVotesBoard = useCallback(() => {
+    setFeedbackDialogOpen(false);
+    setWallInitialTab('suggestions');
+    setWallTabNavNonce((n) => n + 1);
+    openModalView('media');
+  }, [openModalView]);
+
   const handleCollabSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!collabForm.name || !collabForm.email || !collabForm.message || submittingCollab) return;
@@ -5148,7 +5255,7 @@ export default function App() {
           setOpenBagDrawerOnShop(true);
           handleNavClick('shop');
         }}
-        onOpenFeedback={() => setFeedbackDialogOpen(true)}
+        onOpenFeedback={openFeedbackVotesBoard}
         onOpenOwnerInbox={() => openModalView('inbox')}
         onTriggerHaptic={triggerHaptic}
       />
@@ -5277,73 +5384,6 @@ export default function App() {
           )}
         </div>
       )}
-
-      {/* BOTTOM-FIT CLASSIC IPOD PLAYER WITH STUDIO CONTROLS, COLOR PICKER & BRING-UP SUPPORT */}
-      <ClassicIpodPlayer
-        tracks={catalogTracks}
-        currentTrackIndex={currentTrackIndex}
-        trackTitle={trackInfo.title}
-        trackArtist={trackInfo.artist}
-        trackArtwork={trackInfo.artwork}
-        isPlaying={isPlaying}
-        playbackPercent={playbackProgress.percent}
-        currentMs={playbackProgress.currentMs}
-        durationMs={playbackProgress.durationMs}
-        isMuted={isMuted}
-        playerVolume={playerVolume}
-        heroScrollOpacity={heroScrollOpacity}
-        mobileMenuOpen={mobileMenuOpen}
-        hidden={Boolean(pendingBooking || mobileMenuOpen || siteSearchOpen)}
-        isModalOpen={Boolean(activeModal)}
-        isMusicModalOpen={activeModal === 'music'}
-        bringUpTrigger={ipodBringUpSeq}
-        expandWidgetTrigger={ipodExpandSeq}
-        savedTrackIds={savedTrackIds}
-        copiedKey={copiedKey}
-        shuffleMode={shuffleMode}
-        autoAdvanceQueue={autoAdvanceQueue}
-        songRatings={songRatings}
-        onToggleSaveTrack={toggleSaveTrack}
-        onShareTrack={handleShareTrack}
-        onToggleShuffleMode={toggleShuffleMode}
-        onToggleAutoAdvanceQueue={toggleAutoAdvanceQueue}
-        onRateSong={handleRateSong}
-        onWheelDiscover={handleWheelDiscover}
-        onScrollToTop={() => {
-          triggerHaptic(8);
-          mainContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onPrevTrack={() => {
-          prevTrack();
-          triggerHaptic(8);
-        }}
-        onNextTrack={() => {
-          nextTrack();
-          triggerHaptic(10);
-        }}
-        onTogglePlay={(e) => {
-          togglePlayMusic(e);
-          triggerHaptic(10);
-        }}
-        onSelectTrack={(idx) => {
-          selectSoundCloudTrack(idx, true);
-          triggerHaptic(10);
-        }}
-        onSeekBarClick={handleSeekBarClick}
-        onToggleMute={() => {
-          toggleMuteVolume();
-          triggerHaptic(8);
-        }}
-        onVolumeChange={handleVolumeChange}
-        onTriggerHaptic={triggerHaptic}
-        onOpenFullPlayer={() => {
-          setActiveModal('music');
-          triggerHaptic(8);
-        }}
-        onMusicTouchStart={handleMusicTouchStart}
-        onMusicTouchEnd={handleMusicTouchEnd}
-      />
 
       {/* Floating Tap-To-Play & Booking Confirmation Feedback Toast (Prismatic Crystal Toast) */}
       <AnimatePresence>
@@ -5574,7 +5614,7 @@ export default function App() {
       {/* QUIET, SPACIOUS OFFICIAL BUSINESS FOOTER */}
       <footer
         data-no-scrub
-        className="perf-content-auto relative z-10 w-full border-t border-white/10 bg-[#0D0A08]/98 text-white px-5 sm:px-10 pt-12 pb-28"
+        className="perf-content-auto relative z-10 w-full border-t border-white/10 bg-[#0D0A08]/98 text-white px-5 sm:px-10 pt-12 pb-10"
       >
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-start justify-between gap-8">
           <div className="space-y-4 min-w-0">
@@ -5749,7 +5789,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   triggerHaptic(8);
-                  setFeedbackDialogOpen(true);
+                  openFeedbackVotesBoard();
                 }}
                 className="toy-btn toy-teal h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
@@ -5770,6 +5810,76 @@ export default function App() {
           >
             lnkely.com/me/thewclubbiggs
           </a>
+        </div>
+
+        {/* DOCKED CLASSIC IPOD PLAYER AT BOTTOM OF FOOTER */}
+        <div className="max-w-5xl mx-auto">
+          <ClassicIpodPlayer
+            dockInFooter
+            tracks={catalogTracks}
+            currentTrackIndex={currentTrackIndex}
+            trackTitle={trackInfo.title}
+            trackArtist={trackInfo.artist}
+            trackArtwork={trackInfo.artwork}
+            isPlaying={isPlaying}
+            playbackPercent={playbackProgress.percent}
+            currentMs={playbackProgress.currentMs}
+            durationMs={playbackProgress.durationMs}
+            isMuted={isMuted}
+            playerVolume={playerVolume}
+            heroScrollOpacity={heroScrollOpacity}
+            mobileMenuOpen={mobileMenuOpen}
+            hidden={Boolean(pendingBooking || mobileMenuOpen || siteSearchOpen)}
+            isModalOpen={Boolean(activeModal)}
+            isMusicModalOpen={activeModal === 'music'}
+            bringUpTrigger={ipodBringUpSeq}
+            expandWidgetTrigger={ipodExpandSeq}
+            savedTrackIds={savedTrackIds}
+            copiedKey={copiedKey}
+            shuffleMode={shuffleMode}
+            autoAdvanceQueue={autoAdvanceQueue}
+            songRatings={songRatings}
+            onToggleSaveTrack={toggleSaveTrack}
+            onShareTrack={handleShareTrack}
+            onToggleShuffleMode={toggleShuffleMode}
+            onToggleAutoAdvanceQueue={toggleAutoAdvanceQueue}
+            onRateSong={handleRateSong}
+            onWheelDiscover={handleWheelDiscover}
+            onScrollToTop={() => {
+              triggerHaptic(8);
+              mainContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onPrevTrack={() => {
+              prevTrack();
+              triggerHaptic(8);
+            }}
+            onNextTrack={() => {
+              nextTrack();
+              triggerHaptic(10);
+            }}
+            onTogglePlay={(e) => {
+              togglePlayMusic(e);
+              triggerHaptic(10);
+            }}
+            onSelectTrack={(idx) => {
+              selectSoundCloudTrack(idx, true);
+              triggerHaptic(10);
+            }}
+            onSeekBarClick={handleSeekBarClick}
+            onToggleMute={() => {
+              toggleMuteVolume();
+              triggerHaptic(8);
+            }}
+            onVolumeChange={handleVolumeChange}
+            onTriggerHaptic={triggerHaptic}
+            onOpenFullPlayer={() => {
+              setActiveModal('music');
+              triggerHaptic(8);
+            }}
+            onMusicTouchStart={handleMusicTouchStart}
+            onMusicTouchEnd={handleMusicTouchEnd}
+          />
         </div>
       </footer>
 
@@ -5828,7 +5938,7 @@ export default function App() {
                   ? 'max-w-none h-[100dvh] max-h-[100dvh] rounded-none border-0 p-0 overflow-hidden'
                   : `${
                       activeModal === 'shop'
-                        ? 'max-w-6xl p-2 sm:p-5 rounded-[22px] sm:rounded-[28px] max-h-[97dvh] sm:max-h-[92dvh]'
+                        ? 'max-w-6xl p-2 sm:p-4 rounded-[22px] sm:rounded-[28px] max-h-[97dvh] sm:max-h-[94dvh] [-webkit-overflow-scrolling:touch] touch-pan-y md:overflow-hidden'
                         : activeModal === 'Lookbook' || activeModal === 'talent'
                         ? 'max-w-5xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
                         : activeModal === 'profile' ||
@@ -6149,6 +6259,9 @@ export default function App() {
                   profiles={leaderboard}
                   portfolioItems={talentPortfolioItems}
                   profileReviews={profileReviews}
+                  ugcBookings={ugcBookings}
+                  isVipMember={Boolean(memberProfile)}
+                  onBookingCompleted={handleUgcBookingCompleted}
                   onNavigateModal={openModalView}
                   onTriggerHaptic={triggerHaptic}
                   onShowToast={showMusicToast}
@@ -6165,6 +6278,10 @@ export default function App() {
                   initialBagOpen={openBagDrawerOnShop}
                   isStudioFullscreen={shopFullscreen}
                   onToggleStudioFullscreen={setShopFullscreen}
+                  hasProfile={Boolean(listenerProfile)}
+                  isVipMember={Boolean(memberProfile)}
+                  defaultCustomerName={listenerProfile?.displayName || currentUser?.displayName || ''}
+                  defaultCustomerEmail={memberProfile?.email || currentUser?.email || ''}
                   onAdvertiseBrand={() => {
                     setShopFullscreen(false);
                     setTourBookingForm((prev) => ({
@@ -6235,6 +6352,8 @@ export default function App() {
                   memberTier={memberProfile?.tier}
                   portfolioItems={talentPortfolioItems}
                   profileReviews={profileReviews}
+                  ugcBookings={ugcBookings}
+                  onClaimReferralCode={handleClaimReferralCode}
                   onShowToast={showMusicToast}
                   onPreviewPublicProfile={handlePreviewPublicProfile}
                   socialWallSlot={
@@ -6266,6 +6385,7 @@ export default function App() {
                         onMarkAllMentionsRead={markAllMentionsRead}
                         onMentionDispatched={handleMentionDispatched}
                         initialSectionTab={wallInitialTab}
+                        initialSectionTabKey={wallTabNavNonce}
                       />
                     ) : undefined
                   }
@@ -6487,6 +6607,10 @@ export default function App() {
                   }
                   initialSubView={bookingInitialSubView}
                   isOwnerAdmin={isOwnerAdmin}
+                  hasProfile={Boolean(listenerProfile)}
+                  isVipMember={Boolean(memberProfile)}
+                  onOpenProfile={() => openModalView('profile')}
+                  onOpenVipUpgrade={() => openModalView('member')}
                   renderCollabsStudio={(tab) => (
                     <CollabsModal
                       collabForm={collabForm}
@@ -6621,6 +6745,7 @@ export default function App() {
           currentProfile={listenerProfile}
           portfolioItems={talentPortfolioItems}
           profileReviews={profileReviews}
+          ugcBookings={ugcBookings}
           onClose={handleCloseSharedPublicProfile}
           onRequestCreateProfile={() => {
             handleCloseSharedPublicProfile();
@@ -6640,10 +6765,7 @@ export default function App() {
         externalOpen={feedbackDialogOpen}
         onExternalOpenChange={setFeedbackDialogOpen}
         onRecordSuggestionCreated={handleRecordSuggestionCreated}
-        onOpenFeedbackBoard={() => {
-          setWallInitialTab('suggestions');
-          openModalView('media');
-        }}
+        onOpenFeedbackBoard={openFeedbackVotesBoard}
         onTriggerHaptic={triggerHaptic}
       />
       {/* FAN CHAT & BOOKING HYBRID WIDGET (Lazy-loaded on open from GooeyMenu) */}
@@ -6711,7 +6833,14 @@ export default function App() {
           <SiteSearchModal
             open={siteSearchOpen}
             tracks={catalogTracks}
+            profiles={leaderboard}
+            profileReviews={profileReviews}
+            ugcBookings={ugcBookings}
             onClose={() => setSiteSearchOpen(false)}
+            onSelectProfile={(target) => {
+              setSiteSearchOpen(false);
+              handlePreviewPublicProfile(target);
+            }}
             onNavigateModal={(target) => {
               if (target) openModalView(target);
             }}
@@ -6792,6 +6921,7 @@ export default function App() {
           },
         ]}
       />
+      <OfflineIndicator />
     </div>
     </MotionConfig>
   );

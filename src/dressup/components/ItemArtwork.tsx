@@ -865,6 +865,96 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
         </svg>
       );
 
+    case 'wcb-oud-cologne':
+      return (
+        <svg viewBox="0 0 120 140" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="44" y="14" width="32" height="22" rx="4" fill="#1B1815" stroke="#D4AF37" strokeWidth="3" />
+          <rect x="50" y="36" width="20" height="10" fill="#B8864B" />
+          <rect x="24" y="46" width="72" height="80" rx="14" fill="#3B2314" stroke="#181412" strokeWidth="4" />
+          <rect x="34" y="64" width="52" height="40" rx="6" fill="#FAF3E1" stroke="#D4AF37" strokeWidth="2.5" />
+          <text x="60" y="83" textAnchor="middle" fill="#181412" fontSize="11" fontWeight="800">NO. 717</text>
+          <text x="60" y="96" textAnchor="middle" fill="#7C5630" fontSize="8" fontWeight="700">EXTRAIT</text>
+        </svg>
+      );
+
+    case 'wcb-ribbed-socks':
+      return (
+        <svg viewBox="0 0 140 140" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M38 22H68V78L88 94C96 100 94 114 82 118L60 122C46 124 38 114 38 100V22Z" fill="#FAF3E1" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M38 36H68M38 45H68" stroke="#0D2F8A" strokeWidth="4" />
+          <path d="M74 28H102V80L118 94C124 99 122 112 112 115L92 119C82 121 74 113 74 102V28Z" fill="#EFE4CC" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M74 42H102M74 51H102" stroke="#C84B1C" strokeWidth="4" />
+        </svg>
+      );
+
+    case 'wcb-modal-briefs':
+      return (
+        <svg viewBox="0 0 160 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="24" y="20" width="112" height="18" rx="4" fill="#181412" />
+          <text x="80" y="33" textAnchor="middle" fill="#F3D98B" fontSize="10" fontWeight="800" letterSpacing="2">W CLUB 717</text>
+          <path d="M24 38H136L142 98H98L84 74H76L62 98H18L24 38Z" fill="#2A2623" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M62 38C62 56 70 68 80 68C90 68 98 56 98 38" stroke="#574E45" strokeWidth="3" />
+        </svg>
+      );
+
+    case 'wcb-cashmere-scarf':
+      return (
+        <svg viewBox="0 0 160 140" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M40 24C40 16 120 16 120 24V52C120 62 40 62 40 52V24Z" fill="#6B3E26" stroke="#181412" strokeWidth="4" />
+          <path d="M48 48H82V118H48V48Z" fill="#8A5434" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M84 44H116V102H84V44Z" fill="#542E1B" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M52 118V130M62 118V130M72 118V130M90 102V114M102 102V114M112 102V114" stroke="#D4AF37" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'wcb-heavy-tee':
+      return (
+        <svg viewBox="0 0 160 150" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M54 20L20 40L32 72L48 64V132H112V64L128 72L140 40L106 20C98 32 62 32 54 20Z" fill="#1F1D1B" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <text x="80" y="78" textAnchor="middle" fill="#FAF3E1" fontSize="14" fontWeight="900">W CLUB</text>
+          <text x="80" y="93" textAnchor="middle" fill="#FF9C59" fontSize="9" fontWeight="800">EST. 717</text>
+        </svg>
+      );
+
+    case 'wcb-long-sleeve':
+      return (
+        <svg viewBox="0 0 180 150" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M64 20L24 38L10 112L30 116L48 64V132H132V64L150 116L170 112L156 38L116 20C108 32 72 32 64 20Z" fill="#E8DFCE" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <text x="90" y="76" textAnchor="middle" fill="#181412" fontSize="12" fontWeight="900">IMPRINT</text>
+          <path d="M66 88H114" stroke="#0D2F8A" strokeWidth="3.5" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'wcb-mesh-shorts':
+      return (
+        <svg viewBox="0 0 160 130" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="30" y="18" width="100" height="16" rx="4" fill="#0D2F8A" stroke="#181412" strokeWidth="3.5" />
+          <path d="M30 34H130L140 112H88L80 76L72 112H20L30 34Z" fill="#1E3A8A" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M74 28V48M86 28V48" stroke="#FAF3E1" strokeWidth="3" strokeLinecap="round" />
+          <path d="M26 104H72M88 104H134" stroke="#F3D98B" strokeWidth="4" />
+        </svg>
+      );
+
+    case 'wcb-hoop-shoes':
+      return (
+        <svg viewBox="0 0 170 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M26 24H70L88 58L134 64C146 66 154 76 154 88V96H22V34C22 28 24 24 26 24Z" fill="#C84B1C" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M22 86H154V100C154 104 150 108 144 108H28C24 108 22 105 22 100V86Z" fill="#FAF3E1" stroke="#181412" strokeWidth="4" />
+          <path d="M72 44H86M78 54H94M86 64H102" stroke="#FAF3E1" strokeWidth="3.5" strokeLinecap="round" />
+          <text x="50" y="72" textAnchor="middle" fill="#FAF3E1" fontSize="13" fontWeight="900">717</text>
+        </svg>
+      );
+
+    case 'wcb-archive-bomber':
+      return (
+        <svg viewBox="0 0 180 150" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M62 22L24 40L14 112L36 116L50 68V130H130V68L144 116L166 112L156 40L118 22H62Z" fill="#2A1C15" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M90 22V130" stroke="#D4AF37" strokeWidth="3.5" />
+          <rect x="50" y="122" width="80" height="10" rx="2" fill="#181412" />
+          <rect x="64" y="54" width="18" height="18" rx="4" fill="#D4AF37" />
+        </svg>
+      );
+
     case 'glint-burst':
     default:
       return (

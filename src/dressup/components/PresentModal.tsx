@@ -272,10 +272,16 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     .sort((a, b) => a.zIndex - b.zIndex);
 
   const issueNumber = String(Math.max(1, equippedItems.length || 7)).padStart(2, '0');
-  const displayTotal =
-    storefrontLines.length > 0
-      ? totalPrice
-      : rawDisplayedLines.reduce((sum, l) => sum + l.item.price * l.qty, 0);
+  const displayedLinesCents = displayedLines.reduce(
+    (sum, l) => sum + Math.round(l.item.price * 100) * Math.max(1, l.qty),
+    0
+  );
+  const addonsCents =
+    storefrontLines.length > 0 && effectiveStorefrontBrand === 'all'
+      ? Math.round(colorway.price * 100) + Math.round(backdrop.price * 100)
+      : 0;
+  const addonsTotal = addonsCents / 100;
+  const displayTotal = (displayedLinesCents + addonsCents) / 100;
 
   return (
     <motion.div
@@ -285,7 +291,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="TheWclubbiggs Magazine Catalogue Storefront"
-      className="fixed inset-0 z-50 bg-[#F8F7F4] text-[#111111] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[110] bg-[#F8F7F4] text-[#111111] flex flex-col overflow-hidden"
     >
       {/* Editorial Top Bar: Minimalist Magazine Folio Navigation */}
       <header className="shrink-0 bg-[#F8F7F4] border-b border-[#111111]/15 safe-area-pt">
@@ -386,11 +392,18 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 </div>
                 <div>
                   <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
-                    Est. Issue Total
+                    {effectiveStorefrontBrand !== 'all'
+                      ? `${effectiveStorefrontBrand} Subtotal`
+                      : 'Exact Issue Total'}
                   </div>
                   <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#111111] leading-none mt-1">
-                    ${displayTotal.toLocaleString()}
+                    ${displayTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
+                  {addonsTotal > 0 && (
+                    <div className="text-[10px] font-mono text-[#666159] mt-0.5 tabular-nums">
+                      Incl. +${addonsTotal.toLocaleString()} finish/set
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

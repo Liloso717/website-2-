@@ -150,7 +150,7 @@ export function FeedbackFloatingDialog({
           role="dialog"
           aria-modal="true"
           aria-labelledby="suggest-improvements-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-5 bg-black/78 animate-fadeIn"
+          className="fixed inset-0 z-[80] flex items-center justify-center p-3.5 sm:p-5 bg-black/78 animate-fadeIn"
           onClick={handleClose}
         >
           <div

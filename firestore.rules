@@ -7,8 +7,33 @@ service cloud.firestore {
     }
 
     // Helper Functions
+    // A real (Google) sign-in. Silent guest accounts don't count here.
     function isSignedIn() {
+      return request.auth != null &&
+             request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Any Firebase account, including the silent guest account every visitor gets.
+    function hasAnyAuth() {
       return request.auth != null;
+    }
+
+    // The new document is stamped with the caller's own account id.
+    function stampsOwnUid() {
+      return hasAnyAuth() && request.resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Caller owns the existing document. Older documents created before
+    // ownerUid existed can be claimed once by whoever writes them next.
+    function ownsExisting() {
+      return hasAnyAuth() && (
+        ('ownerUid' in resource.data && resource.data.ownerUid == request.auth.uid) ||
+        !('ownerUid' in resource.data)
+      );
+    }
+
+    function isValidOwnerUid(data) {
+      return !('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128);
     }
 
     function isOwner(userId) {
@@ -156,8 +181,10 @@ service cloud.firestore {
                'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
                'dailyActivityMap',
                'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'socialLinks',
-               'xpScore', 'createdAt', 'updatedAt'
+               'completedBookingsCount', 'marketplaceValueGenerated', 'referralCode', 'referredBy', 'referralCount', 'profileCouponClaimed',
+               'xpScore', 'createdAt', 'updatedAt', 'ownerUid'
              ]) &&
+             isValidOwnerUid(data) &&
              isValidId(data.profileId) &&
              data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
              data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
@@ -213,6 +240,12 @@ service cloud.firestore {
              (!('availableForHire' in data) || data.availableForHire is bool) &&
              (!('rateLabel' in data) || (data.rateLabel is string && data.rateLabel.size() <= 50)) &&
              (!('socialLinks' in data) || isValidSocialLinksMap(data.socialLinks)) &&
+             (!('completedBookingsCount' in data) || (data.completedBookingsCount is number && data.completedBookingsCount >= 0 && data.completedBookingsCount <= 100000)) &&
+             (!('marketplaceValueGenerated' in data) || (data.marketplaceValueGenerated is number && data.marketplaceValueGenerated >= 0 && data.marketplaceValueGenerated <= 100000000)) &&
+             (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 24)) &&
+             (!('referredBy' in data) || (data.referredBy is string && data.referredBy.size() <= 32)) &&
+             (!('referralCount' in data) || (data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 100000)) &&
+             (!('profileCouponClaimed' in data) || data.profileCouponClaimed is bool) &&
              data.xpScore is number && data.xpScore >= 0 &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
@@ -392,7 +425,8 @@ service cloud.firestore {
     // Entity Validation: ActivePresence
     function isValidActivePresence(data) {
       return data.keys().hasAll(['sessionId', 'lastSeenMs', 'updatedAt']) &&
-             data.keys().hasOnly(['sessionId', 'handle', 'activeView', 'lastSeenMs', 'updatedAt']) &&
+             data.keys().hasOnly(['sessionId', 'handle', 'activeView', 'lastSeenMs', 'updatedAt', 'ownerUid']) &&
+             isValidOwnerUid(data) &&
              isValidId(data.sessionId) &&
              (!('handle' in data) || (data.handle is string && data.handle.size() <= 32)) &&
              (!('activeView' in data) || (data.activeView is string && data.activeView.size() <= 40)) &&
@@ -521,13 +555,19 @@ service cloud.firestore {
     // Entity Validation: MemberEnrollment
     function isValidMembership(data) {
       return data.keys().hasAll(['memberId', 'fullName', 'email', 'handle', 'tier', 'status', 'createdAt']) &&
-             data.keys().hasOnly(['memberId', 'uid', 'fullName', 'email', 'handle', 'tier', 'status', 'createdAt']) &&
+             data.keys().hasOnly([
+               'memberId', 'uid', 'fullName', 'email', 'handle', 'tier',
+               'accountType', 'billingCycle', 'priceUsd', 'status', 'createdAt'
+             ]) &&
              isValidId(data.memberId) &&
              (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
              data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 100 &&
              data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
              data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
-             data.tier in ['All-Access Member', 'VIP Studio Member'] &&
+             data.tier in ['All-Access Member', 'VIP Studio Member', 'Creator VIP', 'Brand VIP Club'] &&
+             (!('accountType' in data) || data.accountType in ['creator', 'brand']) &&
+             (!('billingCycle' in data) || data.billingCycle in ['monthly', 'yearly']) &&
+             (!('priceUsd' in data) || (data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 100000)) &&
              data.status in ['active', 'pending'] &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
@@ -562,8 +602,9 @@ service cloud.firestore {
                'participantId', 'profileId', 'displayName', 'handle', 'avatarDataUrl',
                'avatarTone', 'role', 'muted', 'isSpeaking', 'speakingLevel',
                'speakingUpdatedAtMs', 'handRaised', 'handRaisedAtMs', 'reaction',
-               'reactionAtMs', 'joinedAt', 'lastSeenMs'
+               'reactionAtMs', 'joinedAt', 'lastSeenMs', 'ownerUid'
              ]) &&
+             isValidOwnerUid(data) &&
              isValidId(data.participantId) &&
              (!('profileId' in data) || (data.profileId is string && data.profileId.size() > 0 && data.profileId.size() <= 64)) &&
              data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
@@ -703,6 +744,91 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
 
+    // Entity Validation: CreatorGroupChat (Public & Private creator live group chat rooms — zero PII)
+    function isValidCreatorGroupChat(data) {
+      return data.keys().hasAll([
+               'roomId', 'name', 'visibility', 'category',
+               'creatorProfileId', 'creatorName', 'creatorHandle', 'creatorAvatarTone',
+               'memberHandles', 'memberCount', 'lastMessageAt', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'roomId', 'name', 'description', 'visibility', 'category',
+               'creatorProfileId', 'creatorName', 'creatorHandle', 'creatorAvatarTone',
+               'ownerUid', 'memberHandles', 'memberCount', 'inviteCode',
+               'lastMessagePreview', 'lastMessageAt', 'createdAt'
+             ]) &&
+             isValidId(data.roomId) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 200)) &&
+             data.visibility in ['public', 'private'] &&
+             data.category in ['Music & Beats', 'Collabs', 'Visuals & Style', 'VIP Circle', 'General'] &&
+             isValidId(data.creatorProfileId) &&
+             data.creatorName is string && data.creatorName.size() > 0 && data.creatorName.size() <= 50 &&
+             data.creatorHandle is string && data.creatorHandle.size() > 0 && data.creatorHandle.size() <= 32 &&
+             isValidToyTone(data.creatorAvatarTone) &&
+             isValidOwnerUid(data) &&
+             data.memberHandles is list &&
+             data.memberHandles.size() >= 1 &&
+             data.memberHandles.size() <= 50 &&
+             data.memberHandles[0] is string &&
+             data.memberHandles[0].size() > 0 &&
+             data.memberHandles[0].size() <= 32 &&
+             data.memberCount is int &&
+             data.memberCount >= 1 &&
+             data.memberCount <= 500 &&
+             (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 && data.inviteCode.matches('^[A-Z0-9]+$'))) &&
+             (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 140)) &&
+             data.lastMessageAt is string && data.lastMessageAt.size() > 0 && data.lastMessageAt.size() <= 40 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: UgcBooking (Platform-mediated UGC marketplace booking — zero PII)
+    function isValidUgcBooking(data) {
+      return data.keys().hasAll([
+               'bookingId', 'bookingRole', 'ownerName', 'ownerHandle',
+               'creatorProfileId', 'creatorName', 'creatorHandle', 'participants',
+               'campaignTitle', 'campaignDetails', 'deliverables', 'eventDate',
+               'pricingModel', 'firmPriceUsd', 'splitPercentage', 'estimatedValueUsd',
+               'platformFeeUsd', 'agencyFeeUsd', 'creatorNetUsd', 'isVipBrand',
+               'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'bookingId', 'bookingRole', 'ownerName', 'ownerHandle', 'ownerProfileId',
+               'creatorProfileId', 'creatorName', 'creatorHandle', 'participants',
+               'campaignTitle', 'campaignDetails', 'deliverables', 'eventDate',
+               'pricingModel', 'firmPriceUsd', 'splitPercentage', 'estimatedValueUsd',
+               'platformFeeUsd', 'agencyFeeUsd', 'creatorNetUsd', 'isVipBrand',
+               'status', 'ownerUid', 'createdAt', 'updatedAt', 'completedAt'
+             ]) &&
+             isValidId(data.bookingId) &&
+             data.bookingRole in ['brand_to_creator', 'creator_to_creator'] &&
+             data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 60 &&
+             data.ownerHandle is string && data.ownerHandle.size() > 0 && data.ownerHandle.size() <= 32 &&
+             (!('ownerProfileId' in data) || isValidId(data.ownerProfileId)) &&
+             isValidId(data.creatorProfileId) &&
+             data.creatorName is string && data.creatorName.size() > 0 && data.creatorName.size() <= 60 &&
+             data.creatorHandle is string && data.creatorHandle.size() > 0 && data.creatorHandle.size() <= 32 &&
+             data.participants is list && data.participants.size() >= 1 && data.participants.size() <= 12 &&
+             data.participants[0] is string && data.participants[0].size() > 0 && data.participants[0].size() <= 32 &&
+             data.campaignTitle is string && data.campaignTitle.size() >= 2 && data.campaignTitle.size() <= 100 &&
+             data.campaignDetails is string && data.campaignDetails.size() >= 2 && data.campaignDetails.size() <= 600 &&
+             data.deliverables is string && data.deliverables.size() <= 240 &&
+             data.eventDate is string && data.eventDate.size() <= 20 &&
+             data.pricingModel in ['firm', 'percentage_split'] &&
+             data.firmPriceUsd is number && data.firmPriceUsd >= 0 && data.firmPriceUsd <= 10000000 &&
+             data.splitPercentage is number && data.splitPercentage >= 0 && data.splitPercentage <= 95 &&
+             data.estimatedValueUsd is number && data.estimatedValueUsd >= 0 && data.estimatedValueUsd <= 10000000 &&
+             data.platformFeeUsd is number && data.platformFeeUsd >= 0 && data.platformFeeUsd <= 5000000 &&
+             data.agencyFeeUsd is number && data.agencyFeeUsd >= 0 && data.agencyFeeUsd <= 5000000 &&
+             data.creatorNetUsd is number && data.creatorNetUsd >= 0 && data.creatorNetUsd <= 10000000 &&
+             data.isVipBrand is bool &&
+             data.status in ['in_the_works', 'completed'] &&
+             isValidOwnerUid(data) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40 &&
+             (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() > 0 && data.completedAt.size() <= 40));
+    }
+
     // User profiles (PII protected: only owner or admin can read)
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
@@ -738,9 +864,11 @@ service cloud.firestore {
     match /listener_profiles/{profileId} {
       allow read: if true;
       allow create: if isValidId(profileId) &&
+                    stampsOwnUid() &&
                     incoming().profileId == profileId &&
                     isValidListenerProfile(incoming());
       allow update: if isValidId(profileId) &&
+                    ownsExisting() && stampsOwnUid() &&
                     isValidListenerProfile(incoming()) &&
                     incoming().profileId == existing().profileId &&
                     incoming().createdAt == existing().createdAt &&
@@ -754,7 +882,8 @@ service cloud.firestore {
                       'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
                       'dailyActivityMap',
                       'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'socialLinks',
-                      'xpScore', 'updatedAt'
+                      'completedBookingsCount', 'marketplaceValueGenerated', 'referralCode', 'referredBy', 'referralCount', 'profileCouponClaimed',
+                      'xpScore', 'updatedAt', 'ownerUid'
                     ]);
       allow delete: if isValidId(profileId) && isAdmin();
     }
@@ -912,10 +1041,15 @@ service cloud.firestore {
     // Live Active Visitors Presence ('here right now')
     match /active_presence/{sessionId} {
       allow read: if true;
-      allow create, update: if isValidId(sessionId) &&
-                            isValidActivePresence(incoming()) &&
-                            incoming().sessionId == sessionId;
-      allow delete: if isValidId(sessionId);
+      allow create: if isValidId(sessionId) &&
+                    stampsOwnUid() &&
+                    isValidActivePresence(incoming()) &&
+                    incoming().sessionId == sessionId;
+      allow update: if isValidId(sessionId) &&
+                    ownsExisting() && stampsOwnUid() &&
+                    isValidActivePresence(incoming()) &&
+                    incoming().sessionId == sessionId;
+      allow delete: if isValidId(sessionId) && (ownsExisting() || isAdmin());
     }
 
     // Cashed-in Club Point Reward Vouchers
@@ -1026,18 +1160,30 @@ service cloud.firestore {
     match /voice_room_participants/{participantId} {
       allow read: if true;
       allow create: if isValidId(participantId) &&
+                    stampsOwnUid() &&
                     incoming().participantId == participantId &&
                     isValidVoiceRoomParticipant(incoming());
       allow update: if isValidId(participantId) &&
+                    ((ownsExisting() && stampsOwnUid()) ||
+                     (isAdmin() && incoming().get('ownerUid', null) == existing().get('ownerUid', null)) ||
+                     // A speaker bringing a raised hand up to the stage (muted)
+                     (hasAnyAuth() &&
+                      existing().handRaised == true &&
+                      incoming().diff(existing()).affectedKeys().hasOnly([
+                        'role', 'muted', 'isSpeaking', 'speakingLevel', 'handRaised', 'lastSeenMs'
+                      ]) &&
+                      incoming().role == 'speaker' &&
+                      incoming().muted == true &&
+                      incoming().handRaised == false)) &&
                     isValidVoiceRoomParticipant(incoming()) &&
                     incoming().participantId == existing().participantId &&
                     incoming().diff(existing()).affectedKeys().hasOnly([
                       'profileId', 'displayName', 'handle', 'avatarDataUrl',
                       'avatarTone', 'role', 'muted', 'isSpeaking', 'speakingLevel',
                       'speakingUpdatedAtMs', 'handRaised', 'handRaisedAtMs',
-                      'reaction', 'reactionAtMs', 'joinedAt', 'lastSeenMs'
+                      'reaction', 'reactionAtMs', 'joinedAt', 'lastSeenMs', 'ownerUid'
                     ]);
-      allow delete: if isValidId(participantId);
+      allow delete: if isValidId(participantId) && (ownsExisting() || isAdmin());
     }
 
     // Paid Radio On-Air Ad Slots (Hourly, Daily, Weekly — Public display, zero PII)
@@ -1139,6 +1285,72 @@ service cloud.firestore {
                       )
                     );
       allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // Creator Public & Private Group Chats (Live Chat Modal — zero PII)
+    match /creator_group_chats/{roomId} {
+      allow read: if true;
+      allow create: if isValidId(roomId) &&
+                    incoming().roomId == roomId &&
+                    isValidCreatorGroupChat(incoming()) &&
+                    incoming().memberCount == incoming().memberHandles.size();
+      allow update: if isValidId(roomId) &&
+                    isValidCreatorGroupChat(incoming()) &&
+                    incoming().roomId == existing().roomId &&
+                    incoming().creatorProfileId == existing().creatorProfileId &&
+                    incoming().creatorHandle == existing().creatorHandle &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      // Action: Creator managing room details or member roster
+                      (ownsExisting() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'description', 'visibility', 'category',
+                         'memberHandles', 'memberCount', 'inviteCode',
+                         'lastMessagePreview', 'lastMessageAt'
+                       ])) ||
+                      // Action: Member joining room or creator inviting handles
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['memberHandles', 'memberCount']) &&
+                       incoming().memberHandles.size() >= existing().memberHandles.size() &&
+                       incoming().memberHandles.size() <= existing().memberHandles.size() + 10 &&
+                       incoming().memberCount == incoming().memberHandles.size()) ||
+                      // Action: Updating latest message preview on message post
+                      incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'lastMessageAt'])
+                    );
+      allow delete: if isValidId(roomId) && (isAdmin() || ownsExisting());
+
+      match /messages/{messageId} {
+        allow read: if true;
+        allow create: if isValidId(roomId) &&
+                      isValidId(messageId) &&
+                      exists(/databases/$(database)/documents/creator_group_chats/$(roomId)) &&
+                      isValidCommunityChatMessage(incoming());
+        allow delete: if isValidId(roomId) && isValidId(messageId) && isAdmin();
+      }
+    }
+
+    // Platform-Mediated UGC Marketplace Bookings & Post-Booking Project Dashboard (zero PII)
+    match /ugc_bookings/{bookingId} {
+      allow read: if true;
+      allow create: if isValidId(bookingId) &&
+                    stampsOwnUid() &&
+                    incoming().bookingId == bookingId &&
+                    incoming().status == 'in_the_works' &&
+                    isValidUgcBooking(incoming());
+      allow update: if isValidId(bookingId) &&
+                    isValidUgcBooking(incoming()) &&
+                    incoming().bookingId == existing().bookingId &&
+                    incoming().creatorProfileId == existing().creatorProfileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (ownsExisting() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'completedAt'])) ||
+                      (hasAnyAuth() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'completedAt']) &&
+                       incoming().status in ['in_the_works', 'completed'])
+                    );
+      allow delete: if isValidId(bookingId) && isAdmin();
     }
   }
 }

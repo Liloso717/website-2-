@@ -85,6 +85,12 @@ export interface ListenerProfile {
   availableForHire?: boolean;
   rateLabel?: string;
   socialLinks?: ProfileSocialLinks;
+  completedBookingsCount?: number;
+  marketplaceValueGenerated?: number;
+  referralCode?: string;
+  referredBy?: string;
+  referralCount?: number;
+  profileCouponClaimed?: boolean;
   xpScore: number;
   createdAt: string;
   updatedAt: string;
@@ -104,8 +110,6 @@ export const TALENT_CATEGORIES = [
   'Dancer / Choreographer',
   'Other Creative',
 ] as const;
-
-export type TalentCategory = (typeof TALENT_CATEGORIES)[number];
 
 export type TalentSocialPlatform =
   | 'instagram'
@@ -305,6 +309,34 @@ export interface CommunityChatMessage {
   createdAt: string;
 }
 
+export type GroupChatVisibility = 'public' | 'private';
+
+export type GroupChatCategory =
+  | 'Music & Beats'
+  | 'Collabs'
+  | 'Visuals & Style'
+  | 'VIP Circle'
+  | 'General';
+
+export interface CreatorGroupChat {
+  roomId: string;
+  name: string;
+  description?: string;
+  visibility: GroupChatVisibility;
+  category: GroupChatCategory;
+  creatorProfileId: string;
+  creatorName: string;
+  creatorHandle: string;
+  creatorAvatarTone: ToyTone;
+  ownerUid?: string;
+  memberHandles: string[];
+  memberCount: number;
+  inviteCode?: string;
+  lastMessagePreview?: string;
+  lastMessageAt: string;
+  createdAt: string;
+}
+
 export interface WheelSpinResult {
   mode: 'random' | 'artist' | 'genre' | 'exclusive';
   trackId: string;
@@ -410,13 +442,19 @@ export interface ArtistTip {
   createdAt: string;
 }
 
+export type VipAccountType = 'creator' | 'brand';
+export type VipBillingCycle = 'monthly' | 'yearly';
+
 export interface MemberEnrollment {
   memberId: string;
   uid?: string;
   fullName: string;
   email: string;
   handle: string;
-  tier: 'All-Access Member' | 'VIP Studio Member';
+  tier: 'All-Access Member' | 'VIP Studio Member' | 'Creator VIP' | 'Brand VIP Club';
+  accountType?: VipAccountType;
+  billingCycle?: VipBillingCycle;
+  priceUsd?: number;
   status: 'active' | 'pending';
   createdAt: string;
 }
@@ -809,5 +847,74 @@ export interface BookingAvailabilitySlot {
   publicNote?: string;
   updatedAt: string;
 }
+
+export type UgcBookingRole = 'brand_to_creator' | 'creator_to_creator';
+export type UgcPricingModel = 'firm' | 'percentage_split';
+export type UgcBookingStatus = 'in_the_works' | 'completed';
+
+export interface UgcBooking {
+  bookingId: string;
+  bookingRole: UgcBookingRole;
+  ownerName: string;
+  ownerHandle: string;
+  ownerProfileId?: string;
+  creatorProfileId: string;
+  creatorName: string;
+  creatorHandle: string;
+  participants: string[];
+  campaignTitle: string;
+  campaignDetails: string;
+  deliverables: string;
+  eventDate: string;
+  pricingModel: UgcPricingModel;
+  firmPriceUsd: number;
+  splitPercentage: number;
+  estimatedValueUsd: number;
+  platformFeeUsd: number;
+  agencyFeeUsd: number;
+  creatorNetUsd: number;
+  isVipBrand: boolean;
+  status: UgcBookingStatus;
+  ownerUid?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+export const MERCH_FILTER_CATEGORIES = [
+  'Cologne',
+  'Watches',
+  'Glasses',
+  'Shoes',
+  'Socks',
+  'Underwear',
+  'Scarves',
+  'Hats',
+  'Jackets',
+  'Long Sleeve Shirts',
+  'Tee Shirts',
+  'Shorts',
+  'Pants',
+  'Bundles / Outfits / Sets',
+  'Basketball Shoes',
+] as const;
+
+export type MerchCatalogCategory = (typeof MERCH_FILTER_CATEGORIES)[number];
+export type MerchProductStatus = 'available' | 'in_stock' | 'pre_order' | 'sold_out';
+
+export interface MerchCatalogProduct {
+  id: string;
+  name: string;
+  category: MerchCatalogCategory;
+  priceUsd: number;
+  status: MerchProductStatus;
+  popUpShop?: 'Book Me' | 'X' | 'Main' | 'core';
+  description?: string;
+  editionNote?: string;
+  imageUrl: string;
+  sizes: string[];
+  shopCollection?: 'main' | 'book_me' | 'x_popup';
+}
+
 
 

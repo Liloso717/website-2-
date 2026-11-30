@@ -9,7 +9,6 @@ import heroLeft8k from '../assets/images/hero_left_8k_1795429894359.jpg';
 import heroRight8k from '../assets/images/hero_right_8k_1795429895482.jpg';
 import heroBack8k from '../assets/images/hero_back_8k_1795429895366.jpg';
 
-export const HERO_VIDEO_START_TIME = 0.0;
 export const HERO_VIDEO_DURATION = 12.23;
 export const HERO_VIDEO_FRONT_TIME = 0.0;
 export const HERO_START_ANGLE_DEG = 0;
@@ -482,65 +481,34 @@ export const HeroTurntableStage = React.memo(
             {/* Secondary Turnaround Plates — Deferred until front plate finishes painting so initial load is instant */}
             {secondaryMediaReady && (
               <>
-                {/* 8K Left Profile Master Plate */}
-                <img
-                  ref={leftRef}
-                  src={HERO_TURNAROUND_ASSETS.leftProfile}
-                  alt="Mrbiggs717o 8K Left Profile View"
-                  fetchPriority="low"
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                  style={{
-                    objectPosition: isMobileScreen ? '50% 6%' : '50% 10%',
-                    opacity: 0,
-                    visibility: 'hidden',
-                    zIndex: 1,
-                    transform: 'none',
-                    imageRendering: 'auto',
-                  }}
-                />
-
-                {/* 8K Back Master Plate */}
-                <img
-                  ref={backRef}
-                  src={HERO_TURNAROUND_ASSETS.backView}
-                  alt="Mrbiggs717o 8K Back View"
-                  fetchPriority="low"
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                  style={{
-                    objectPosition: isMobileScreen ? '50% 6%' : '50% 10%',
-                    opacity: 0,
-                    visibility: 'hidden',
-                    zIndex: 1,
-                    transform: 'none',
-                    imageRendering: 'auto',
-                  }}
-                />
-
-                {/* 8K Right Profile Master Plate */}
-                <img
-                  ref={rightRef}
-                  src={HERO_TURNAROUND_ASSETS.rightProfile}
-                  alt="Mrbiggs717o 8K Right Profile View"
-                  fetchPriority="low"
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover pointer-events-none"
-                  style={{
-                    objectPosition: isMobileScreen ? '50% 6%' : '50% 10%',
-                    opacity: 0,
-                    visibility: 'hidden',
-                    zIndex: 1,
-                    transform: 'none',
-                    imageRendering: 'auto',
-                  }}
-                />
+                {/* 8K Left Profile, Back and Right Profile Master Plates */}
+                {(
+                  [
+                    [leftRef, HERO_TURNAROUND_ASSETS.leftProfile, 'Mrbiggs717o 8K Left Profile View'],
+                    [backRef, HERO_TURNAROUND_ASSETS.backView, 'Mrbiggs717o 8K Back View'],
+                    [rightRef, HERO_TURNAROUND_ASSETS.rightProfile, 'Mrbiggs717o 8K Right Profile View'],
+                  ] as const
+                ).map(([plateRef, src, alt]) => (
+                  <img
+                    key={alt}
+                    ref={plateRef}
+                    src={src}
+                    alt={alt}
+                    fetchPriority="low"
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    style={{
+                      objectPosition: isMobileScreen ? '50% 6%' : '50% 10%',
+                      opacity: 0,
+                      visibility: 'hidden',
+                      zIndex: 1,
+                      transform: 'none',
+                      imageRendering: 'auto',
+                    }}
+                  />
+                ))}
               </>
             )}
 

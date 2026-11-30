@@ -1491,7 +1491,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
           aria-modal="true"
           aria-label={lightboxPhoto.caption}
           onClick={() => setLightboxIndex(null)}
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn"
+          className="fixed inset-0 z-[80] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn"
         >
           <div
             onClick={(e) => e.stopPropagation()}

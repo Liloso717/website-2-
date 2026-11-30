@@ -209,10 +209,13 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     [allLineItems, selectedKeys]
   );
 
-  const invoiceTotal = useMemo(
-    () => selectedItems.reduce((sum, item) => sum + item.price, 0),
-    [selectedItems]
-  );
+  const invoiceTotal = useMemo(() => {
+    const totalCents = selectedItems.reduce(
+      (sum, item) => sum + Math.round((Number(item.price) || 0) * 100),
+      0
+    );
+    return totalCents / 100;
+  }, [selectedItems]);
 
   const barcodeBars = useMemo(() => buildBarcodeBars(receiptNo), [receiptNo]);
 

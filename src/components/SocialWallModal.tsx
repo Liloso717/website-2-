@@ -14,12 +14,16 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Crown,
   Disc3,
   Flame,
+  Globe,
   Heart,
+  KeyRound,
   Lightbulb,
   Link2,
+  Lock,
   Megaphone,
   MessageCircle,
   MessageSquare,
@@ -34,13 +38,19 @@ import {
   Swords,
   ThumbsUp,
   Trophy,
+  UserPlus,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   CommunityChatMessage,
   CommunitySuggestion,
+  CreatorGroupChat,
   ForumCategory,
   ForumReply,
   ForumThread,
+  GroupChatCategory,
+  GroupChatVisibility,
   ListenerProfile,
   MentionNotification,
   MentionSourceType,
@@ -55,21 +65,29 @@ import {
 } from '../types';
 import {
   TOY_TONE_OPTIONS,
+  addMembersToCreatorGroupChat,
   createCommunitySuggestion,
+  createCreatorGroupChat,
   createForumThread,
   dispatchMentionNotifications,
   extractMentionHandles,
+  loadUnlockedPrivateGroupIds,
   loadUpvotedSuggestionIds,
   loadUpvotedThreadIds,
+  normalizeGroupHandle,
   postCommunityChatMessage,
   postForumReply,
+  postGroupChatMessage,
   postWallNote,
+  saveUnlockedPrivateGroupIds,
   saveUpvotedSuggestionIds,
   saveUpvotedThreadIds,
   subscribeCommunityChat,
   subscribeCommunitySuggestions,
+  subscribeCreatorGroupChats,
   subscribeForumReplies,
   subscribeForumThreads,
+  subscribeGroupChatMessages,
   subscribeWallNotes,
   upvoteCommunitySuggestion,
   upvoteForumThread,
@@ -113,6 +131,7 @@ interface SocialWallModalProps {
   onMarkAllMentionsRead?: (ids: string[]) => Promise<void>;
   onMentionDispatched?: (count: number) => void;
   initialSectionTab?: WallSectionTab;
+  initialSectionTabKey?: number;
   embeddedInVip?: boolean;
 }
 
@@ -184,6 +203,14 @@ const SUGGESTION_CATEGORIES: SuggestionCategory[] = [
   'Website & 3D',
   'Merch & Lookbook',
   'Tour & Events',
+];
+
+const GROUP_CHAT_CATEGORIES: GroupChatCategory[] = [
+  'Music & Beats',
+  'Collabs',
+  'Visuals & Style',
+  'VIP Circle',
+  'General',
 ];
 
 const REACTION_OPTIONS: {
@@ -382,6 +409,7 @@ export function SocialWallModal({
   onMarkAllMentionsRead,
   onMentionDispatched,
   initialSectionTab,
+  initialSectionTabKey,
   embeddedInVip = false,
 }: SocialWallModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -411,10 +439,31 @@ export function SocialWallModal({
     } else if (initialSectionTab) {
       setSectionTab(initialSectionTab);
     }
-  }, [initialSectionTab]);
+  }, [initialSectionTab, initialSectionTabKey]);
 
-  // Live Community Chat state
+  // Live Community Chat & Creator Group Chats state
   const [chatMessages, setChatMessages] = useState<CommunityChatMessage[]>([]);
+  const [creatorGroups, setCreatorGroups] = useState<CreatorGroupChat[]>([]);
+  const [activeGroupId, setActiveGroupId] = useState<string>('main');
+  const [customGroupMessages, setCustomGroupMessages] = useState<CommunityChatMessage[]>([]);
+  const [unlockedPrivateIds, setUnlockedPrivateIds] = useState<string[]>(() =>
+    loadUnlockedPrivateGroupIds()
+  );
+  const [showCreateGroupForm, setShowCreateGroupForm] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupDescription, setNewGroupDescription] = useState('');
+  const [newGroupVisibility, setNewGroupVisibility] = useState<GroupChatVisibility>('public');
+  const [newGroupCategory, setNewGroupCategory] = useState<GroupChatCategory>('Music & Beats');
+  const [newGroupInvitesDraft, setNewGroupInvitesDraft] = useState('');
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupFormError, setGroupFormError] = useState<string | null>(null);
+  const [showJoinCodeBox, setShowJoinCodeBox] = useState(false);
+  const [joinCodeDraft, setJoinCodeDraft] = useState('');
+  const [joinCodeStatus, setJoinCodeStatus] = useState<string | null>(null);
+  const [showInviteInput, setShowInviteInput] = useState(false);
+  const [inviteHandleDraft, setInviteHandleDraft] = useState('');
+  const [invitingMember, setInvitingMember] = useState(false);
+  const [copiedInviteCode, setCopiedInviteCode] = useState(false);
   const [chatDraft, setChatDraft] = useState('');
   const [replyToAuthor, setReplyToAuthor] = useState<string>('');
   const [sendingChat, setSendingChat] = useState(false);
@@ -461,16 +510,27 @@ export function SocialWallModal({
 
   useEffect(() => {
     const unsubChat = subscribeCommunityChat(setChatMessages);
+    const unsubGroups = subscribeCreatorGroupChats(setCreatorGroups);
     const unsubNotes = subscribeWallNotes(setWallNotes);
     const unsubForum = subscribeForumThreads(setForumThreads);
     const unsubSuggestions = subscribeCommunitySuggestions(setSuggestions);
     return () => {
       unsubChat();
+      unsubGroups();
       unsubNotes();
       unsubForum();
       unsubSuggestions();
     };
   }, []);
+
+  useEffect(() => {
+    if (activeGroupId === 'main') {
+      setCustomGroupMessages([]);
+      return;
+    }
+    const unsubRoom = subscribeGroupChatMessages(activeGroupId, setCustomGroupMessages);
+    return () => unsubRoom();
+  }, [activeGroupId]);
 
   useEffect(() => {
     if (!selectedThreadId) {
@@ -481,11 +541,45 @@ export function SocialWallModal({
     return () => unsubReplies();
   }, [selectedThreadId]);
 
+  const myNormalizedHandle = useMemo(
+    () => (listenerProfile?.handle ? normalizeGroupHandle(listenerProfile.handle) : ''),
+    [listenerProfile?.handle]
+  );
+
+  const visibleCreatorGroups = useMemo(() => {
+    return creatorGroups.filter((room) => {
+      if (room.visibility === 'public') return true;
+      if (listenerProfile && room.creatorProfileId === listenerProfile.profileId) return true;
+      if (myNormalizedHandle && (room.memberHandles || []).includes(myNormalizedHandle)) return true;
+      if (unlockedPrivateIds.includes(room.roomId)) return true;
+      return false;
+    });
+  }, [creatorGroups, listenerProfile, myNormalizedHandle, unlockedPrivateIds]);
+
+  const publicGroupCount = useMemo(
+    () => visibleCreatorGroups.filter((g) => g.visibility === 'public').length,
+    [visibleCreatorGroups]
+  );
+  const privateGroupCount = useMemo(
+    () => visibleCreatorGroups.filter((g) => g.visibility === 'private').length,
+    [visibleCreatorGroups]
+  );
+
+  const activeCustomGroup = useMemo(
+    () =>
+      activeGroupId === 'main'
+        ? null
+        : visibleCreatorGroups.find((g) => g.roomId === activeGroupId) || null,
+    [activeGroupId, visibleCreatorGroups]
+  );
+
+  const displayedMessages = activeCustomGroup ? customGroupMessages : chatMessages;
+
   useEffect(() => {
-    if (sectionTab === 'chat' && chatSubView === 'room' && chatMessages.length > 0) {
+    if (sectionTab === 'chat' && chatSubView === 'room' && displayedMessages.length > 0) {
       chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  }, [chatMessages.length, sectionTab, chatSubView]);
+  }, [displayedMessages.length, sectionTab, chatSubView, activeGroupId]);
 
   // Fast avatar lookup across leaderboardProfiles + current listenerProfile
   const avatarLookup = useMemo(() => {
@@ -557,13 +651,13 @@ export function SocialWallModal({
   const latestChatMsg = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1] : null;
   const lastMyMessageId = useMemo(() => {
     if (!listenerProfile) return null;
-    for (let i = chatMessages.length - 1; i >= 0; i -= 1) {
-      if (chatMessages[i].profileId === listenerProfile.profileId) {
-        return chatMessages[i].id;
+    for (let i = displayedMessages.length - 1; i >= 0; i -= 1) {
+      if (displayedMessages[i].profileId === listenerProfile.profileId) {
+        return displayedMessages[i].id;
       }
     }
     return null;
-  }, [chatMessages, listenerProfile]);
+  }, [displayedMessages, listenerProfile]);
 
   const filteredPosts = useMemo(() => {
     return SOCIAL_WALL_POSTS.filter((post) => post.platform === 'x');
@@ -637,11 +731,23 @@ export function SocialWallModal({
     const text = chatDraft;
     setSendingChat(true);
     try {
-      await postCommunityChatMessage({
-        profile: listenerProfile,
-        content: text,
-        replyToName: replyToAuthor || undefined,
-      });
+      if (activeCustomGroup) {
+        if (myNormalizedHandle && !(activeCustomGroup.memberHandles || []).includes(myNormalizedHandle)) {
+          addMembersToCreatorGroupChat(activeCustomGroup, [myNormalizedHandle]).catch(() => {});
+        }
+        await postGroupChatMessage({
+          roomId: activeCustomGroup.roomId,
+          profile: listenerProfile,
+          content: text,
+          replyToName: replyToAuthor || undefined,
+        });
+      } else {
+        await postCommunityChatMessage({
+          profile: listenerProfile,
+          content: text,
+          replyToName: replyToAuthor || undefined,
+        });
+      }
       setChatDraft('');
       setReplyToAuthor('');
       await dispatchMentionsForText('chat', text);
@@ -651,6 +757,116 @@ export function SocialWallModal({
     } finally {
       setSendingChat(false);
     }
+  };
+
+  const handleCreateCreatorGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!listenerProfile || creatingGroup) return;
+    const cleanName = newGroupName.trim();
+    if (cleanName.length < 2) {
+      setGroupFormError('Enter a group name (at least 2 characters).');
+      return;
+    }
+    setGroupFormError(null);
+    setCreatingGroup(true);
+    try {
+      const invited = newGroupInvitesDraft
+        .split(/[\s,]+/)
+        .map((t) => normalizeGroupHandle(t))
+        .filter(Boolean);
+      const created = await createCreatorGroupChat({
+        profile: listenerProfile,
+        name: cleanName,
+        description: newGroupDescription.trim() || undefined,
+        visibility: newGroupVisibility,
+        category: newGroupCategory,
+        invitedHandles: invited,
+      });
+      if (created.visibility === 'private') {
+        const nextUnlocked = Array.from(new Set([...unlockedPrivateIds, created.roomId]));
+        setUnlockedPrivateIds(nextUnlocked);
+        saveUnlockedPrivateGroupIds(nextUnlocked);
+      }
+      if (invited.length > 0) {
+        await dispatchMentionsForText(
+          'chat',
+          `${invited.join(' ')} invited you to ${created.visibility === 'private' ? 'private' : 'public'} group "${created.name}"`
+        );
+      }
+      setNewGroupName('');
+      setNewGroupDescription('');
+      setNewGroupInvitesDraft('');
+      setShowCreateGroupForm(false);
+      setActiveGroupId(created.roomId);
+      setChatSubView('room');
+      onTriggerHaptic([10, 22, 12]);
+      await onAwardEngagementPoints?.('create_group_chat', 'Created Creator Group Chat', 50);
+    } catch {
+      setGroupFormError('Could not create group right now. Try again in a moment.');
+    } finally {
+      setCreatingGroup(false);
+    }
+  };
+
+  const handleJoinByInviteCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedCode = joinCodeDraft.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleanedCode.length < 4) {
+      setJoinCodeStatus('Enter a valid invite code.');
+      return;
+    }
+    const matched = creatorGroups.find(
+      (g) => g.visibility === 'private' && g.inviteCode?.toUpperCase() === cleanedCode
+    );
+    if (!matched) {
+      setJoinCodeStatus('No private group found with that code.');
+      onTriggerHaptic([8, 20, 8]);
+      return;
+    }
+    const nextUnlocked = Array.from(new Set([...unlockedPrivateIds, matched.roomId]));
+    setUnlockedPrivateIds(nextUnlocked);
+    saveUnlockedPrivateGroupIds(nextUnlocked);
+    if (myNormalizedHandle && !(matched.memberHandles || []).includes(myNormalizedHandle)) {
+      await addMembersToCreatorGroupChat(matched, [myNormalizedHandle]).catch(() => {});
+    }
+    setJoinCodeDraft('');
+    setJoinCodeStatus(null);
+    setShowJoinCodeBox(false);
+    setActiveGroupId(matched.roomId);
+    setChatSubView('room');
+    onTriggerHaptic([10, 22, 12]);
+  };
+
+  const handleInviteMemberToActiveGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeCustomGroup || !listenerProfile || invitingMember) return;
+    const handles = inviteHandleDraft
+      .split(/[\s,]+/)
+      .map((h) => normalizeGroupHandle(h))
+      .filter(Boolean);
+    if (handles.length === 0) return;
+    setInvitingMember(true);
+    try {
+      await addMembersToCreatorGroupChat(activeCustomGroup, handles);
+      await dispatchMentionsForText(
+        'chat',
+        `${handles.join(' ')} invited to group "${activeCustomGroup.name}"`
+      );
+      setInviteHandleDraft('');
+      setShowInviteInput(false);
+      onTriggerHaptic([8, 18]);
+    } finally {
+      setInvitingMember(false);
+    }
+  };
+
+  const handleCopyGroupInviteCode = (code: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(code).catch(() => {});
+    }
+    setCopiedInviteCode(true);
+    onTriggerHaptic(8);
+    window.setTimeout(() => setCopiedInviteCode(false), 1800);
   };
 
   const handlePinNote = async (e: React.FormEvent) => {
@@ -782,7 +998,9 @@ export function SocialWallModal({
   const sectionTitle =
     sectionTab === 'chat'
       ? chatSubView === 'room'
-        ? 'The W Club Group'
+        ? activeCustomGroup
+          ? activeCustomGroup.name
+          : 'The W Club Group'
         : chatSubView === 'announcements'
         ? 'Announcements'
         : '@Mentions'
@@ -798,7 +1016,9 @@ export function SocialWallModal({
 
   const sectionSubtitle =
     sectionTab === 'chat'
-      ? `${chatMessages.length} messages · ${Math.max(groupStackMembers.length, 4)} in group`
+      ? activeCustomGroup && chatSubView === 'room'
+        ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} · ${activeCustomGroup.memberCount} member${activeCustomGroup.memberCount === 1 ? '' : 's'} · by ${activeCustomGroup.creatorHandle}`
+        : `${chatMessages.length} messages · ${visibleCreatorGroups.length} creator group${visibleCreatorGroups.length === 1 ? '' : 's'}`
       : sectionTab === 'notes'
       ? `${wallNotes.length} pinned community notes`
       : sectionTab === 'forum'
@@ -915,6 +1135,62 @@ export function SocialWallModal({
               <span>Open Chat</span>
             </span>
             <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 sm:hidden" />
+          </div>
+
+          {/* Creator Public & Private Group Chats Strip */}
+          <div className="rounded-[24px] bg-white/88 border border-white p-3.5 sm:p-4 shadow-[0_8px_24px_-10px_rgba(15,23,42,0.1)] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                  <Users className="w-4 h-4 text-[#007AFF] shrink-0" strokeWidth={2.3} />
+                  <span>Creator Group Chats</span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                  {publicGroupCount} public · {privateGroupCount} private unlocked · Form your own room
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setChatSubView('room');
+                  setShowCreateGroupForm(true);
+                  setShowJoinCodeBox(false);
+                  navigateWallSubView('chat');
+                }}
+                className="lg-pill lg-obsidian pl-2.5 pr-3.5 py-1.5 min-h-[36px] text-xs font-semibold cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5 text-cyan-300" strokeWidth={2.5} />
+                <span>New Group</span>
+              </button>
+            </div>
+
+            {visibleCreatorGroups.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                {visibleCreatorGroups.slice(0, 8).map((group) => (
+                  <button
+                    key={group.roomId}
+                    type="button"
+                    onClick={() => {
+                      setActiveGroupId(group.roomId);
+                      setChatSubView('room');
+                      setShowCreateGroupForm(false);
+                      navigateWallSubView('chat');
+                    }}
+                    className="px-3 py-1.5 min-h-[36px] rounded-2xl bg-[#F2F5FB] hover:bg-[#E7EFFD] border border-slate-200/80 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    {group.visibility === 'private' ? (
+                      <Lock className="w-3 h-3 text-violet-600 shrink-0" strokeWidth={2.4} />
+                    ) : (
+                      <Globe className="w-3 h-3 text-[#007AFF] shrink-0" strokeWidth={2.4} />
+                    )}
+                    <span className="max-w-[140px] truncate">{group.name}</span>
+                    <span className="text-[10px] text-slate-400 tabular-nums">
+                      {group.memberCount}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Liquid Glass UI Kit Room Buttons (2-Column Showcase Grid) */}
@@ -1309,42 +1585,564 @@ export function SocialWallModal({
             </div>
           ) : (
             <>
-              {/* Shared-Surface Voice Chat Morph Stage (unclipped) */}
-              <div className="overflow-visible relative z-20">
-                <VoiceChatMorphCard
-                  listenerProfile={listenerProfile}
-                  leaderboardProfiles={leaderboardProfiles}
-                  chatMessages={chatMessages}
-                  currentTrackTitle={currentTrackTitle}
-                  onTriggerHaptic={onTriggerHaptic}
-                />
+              {/* Creator Group Chats Switcher Rail (Main Room + Public & Private Creator Groups) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveGroupId('main');
+                      setShowInviteInput(false);
+                      onTriggerHaptic(6);
+                    }}
+                    className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all border ${
+                      activeGroupId === 'main'
+                        ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
+                        : 'bg-[#F2F5FB] text-slate-700 border-slate-200/80 hover:bg-slate-200/70'
+                    }`}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" strokeWidth={2.2} />
+                    <span>The W Club</span>
+                  </button>
+
+                  {visibleCreatorGroups.map((group) => {
+                    const isSelected = activeGroupId === group.roomId;
+                    const isPriv = group.visibility === 'private';
+                    return (
+                      <button
+                        key={group.roomId}
+                        type="button"
+                        onClick={() => {
+                          setActiveGroupId(group.roomId);
+                          setShowInviteInput(false);
+                          setShowCreateGroupForm(false);
+                          onTriggerHaptic(6);
+                        }}
+                        className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all border ${
+                          isSelected
+                            ? isPriv
+                              ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                              : 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        {isPriv ? (
+                          <Lock className="w-3 h-3 shrink-0" strokeWidth={2.4} />
+                        ) : (
+                          <Globe className="w-3 h-3 shrink-0" strokeWidth={2.4} />
+                        )}
+                        <span className="max-w-[140px] truncate">{group.name}</span>
+                        <span
+                          className={`text-[10px] tabular-nums ${
+                            isSelected ? 'text-white/75' : 'text-slate-400'
+                          }`}
+                        >
+                          {group.memberCount}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCreateGroupForm((prev) => !prev);
+                      setShowJoinCodeBox(false);
+                      setGroupFormError(null);
+                      onTriggerHaptic(8);
+                    }}
+                    className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all border ${
+                      showCreateGroupForm
+                        ? 'bg-[#007AFF] text-white border-[#007AFF]'
+                        : 'bg-[#EEF6FF] text-[#0066DD] border-[#007AFF]/25 hover:bg-[#E0EFFF]'
+                    }`}
+                  >
+                    <Plus className="w-3.5 h-3.5" strokeWidth={2.6} />
+                    <span>New Group</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowJoinCodeBox((prev) => !prev);
+                      setShowCreateGroupForm(false);
+                      setJoinCodeStatus(null);
+                      onTriggerHaptic(6);
+                    }}
+                    className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all border ${
+                      showJoinCodeBox
+                        ? 'bg-violet-600 text-white border-violet-600'
+                        : 'bg-[#F5F3FF] text-violet-700 border-violet-200 hover:bg-violet-100'
+                    }`}
+                  >
+                    <KeyRound className="w-3 h-3" strokeWidth={2.4} />
+                    <span>Join Code</span>
+                  </button>
+                </div>
+
+                {/* Join Private Group by Invite Code Bar */}
+                {showJoinCodeBox && (
+                  <form
+                    onSubmit={handleJoinByInviteCode}
+                    className="rounded-[20px] bg-[#F7F5FF] border border-violet-200/80 p-3 space-y-2 animate-fadeIn"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-violet-950 inline-flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-violet-600" />
+                        <span>Unlock a Private Creator Group</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowJoinCodeBox(false)}
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                        aria-label="Close join code bar"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={16}
+                        value={joinCodeDraft}
+                        onChange={(e) => {
+                          setJoinCodeDraft(e.target.value.toUpperCase());
+                          setJoinCodeStatus(null);
+                        }}
+                        placeholder="Enter 6-letter code (e.g. WCL717)"
+                        className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-white border border-violet-200 text-xs font-mono tracking-widest uppercase text-slate-900 placeholder:text-slate-400 placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:border-violet-500"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3.5 h-9 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        Unlock
+                      </button>
+                    </div>
+                    {joinCodeStatus && (
+                      <p className="text-[11px] font-medium text-rose-600">{joinCodeStatus}</p>
+                    )}
+                  </form>
+                )}
+
+                {/* Create Public or Private Creator Group Chat Form */}
+                {showCreateGroupForm && (
+                  <form
+                    onSubmit={handleCreateCreatorGroup}
+                    className="rounded-[22px] bg-[#F5F7FC] border border-slate-200/90 p-3.5 sm:p-4 space-y-3 animate-fadeIn"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-slate-900">
+                          Form a Creator Group Chat
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Launch an open public room or an invite-only private circle.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowCreateGroupForm(false)}
+                        className="w-7 h-7 rounded-full bg-white border border-slate-200 inline-flex items-center justify-center text-slate-500 hover:text-slate-900 cursor-pointer shrink-0"
+                        aria-label="Close create group form"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {!listenerProfile ? (
+                      <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                        <span>Create your User Profile first to host a group chat.</span>
+                        <button
+                          type="button"
+                          onClick={() => onNavigateModal('profile')}
+                          className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                        >
+                          Open User Profile
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Public vs Private Toggle */}
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewGroupVisibility('public');
+                              onTriggerHaptic(6);
+                            }}
+                            className={`rounded-2xl p-2.5 text-left border transition-all cursor-pointer ${
+                              newGroupVisibility === 'public'
+                                ? 'bg-white border-[#007AFF] ring-2 ring-[#007AFF]/15'
+                                : 'bg-white/60 border-slate-200/80 hover:bg-white'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                              <Globe className="w-3.5 h-3.5 text-[#007AFF]" />
+                              <span>Public Group</span>
+                            </div>
+                            <p className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
+                              Anyone in The W Club can discover &amp; join live.
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewGroupVisibility('private');
+                              onTriggerHaptic(6);
+                            }}
+                            className={`rounded-2xl p-2.5 text-left border transition-all cursor-pointer ${
+                              newGroupVisibility === 'private'
+                                ? 'bg-white border-violet-600 ring-2 ring-violet-600/15'
+                                : 'bg-white/60 border-slate-200/80 hover:bg-white'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                              <Lock className="w-3.5 h-3.5 text-violet-600" />
+                              <span>Private Group</span>
+                            </div>
+                            <p className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
+                              Only invited @handles &amp; secret code holders can enter.
+                            </p>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            maxLength={60}
+                            required
+                            value={newGroupName}
+                            onChange={(e) => {
+                              setNewGroupName(e.target.value);
+                              setGroupFormError(null);
+                            }}
+                            placeholder="Group name (e.g. Nashville Producers)"
+                            className="h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF]"
+                          />
+                          <input
+                            type="text"
+                            maxLength={200}
+                            value={newGroupDescription}
+                            onChange={(e) => setNewGroupDescription(e.target.value)}
+                            placeholder="Short topic or vibe (optional)"
+                            className="h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF]"
+                          />
+                        </div>
+
+                        {/* Category Selector */}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {GROUP_CHAT_CATEGORIES.map((cat) => (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => {
+                                setNewGroupCategory(cat);
+                                onTriggerHaptic(5);
+                              }}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors border ${
+                                newGroupCategory === cat
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Optional @handles Invite Field */}
+                        <div className="space-y-1.5">
+                          <input
+                            type="text"
+                            value={newGroupInvitesDraft}
+                            onChange={(e) => setNewGroupInvitesDraft(e.target.value)}
+                            placeholder={
+                              newGroupVisibility === 'private'
+                                ? 'Invite creators by @handle (e.g. @mrbiggs717o, @producer)'
+                                : 'Tag starting members by @handle (optional)'
+                            }
+                            className="w-full h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF]"
+                          />
+                          {allKnownHandles.length > 0 && (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <span className="text-[10px] font-medium text-slate-400">
+                                Quick add:
+                              </span>
+                              {allKnownHandles
+                                .filter((h) => normalizeGroupHandle(h) !== myNormalizedHandle)
+                                .slice(0, 5)
+                                .map((h) => {
+                                  const norm = normalizeGroupHandle(h);
+                                  const alreadyAdded = newGroupInvitesDraft
+                                    .toLowerCase()
+                                    .includes(norm);
+                                  return (
+                                    <button
+                                      key={h}
+                                      type="button"
+                                      onClick={() => {
+                                        if (!alreadyAdded) {
+                                          setNewGroupInvitesDraft((prev) =>
+                                            prev.trim() ? `${prev.trim()}, ${norm}` : norm
+                                          );
+                                          onTriggerHaptic(5);
+                                        }
+                                      }}
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer border ${
+                                        alreadyAdded
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                      }`}
+                                    >
+                                      {alreadyAdded ? `✓ ${norm}` : `+ ${norm}`}
+                                    </button>
+                                  );
+                                })}
+                            </div>
+                          )}
+                        </div>
+
+                        {groupFormError && (
+                          <p className="text-[11px] font-medium text-rose-600">{groupFormError}</p>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="text-[11px] text-slate-500">
+                            {newGroupVisibility === 'private'
+                              ? 'Generates a 6-letter private invite code automatically.'
+                              : 'Visible immediately to all club creators.'}
+                          </span>
+                          <button
+                            type="submit"
+                            disabled={creatingGroup || newGroupName.trim().length < 2}
+                            className={`px-4 py-2 min-h-[38px] rounded-full text-xs font-bold text-white cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 transition-all ${
+                              newGroupVisibility === 'private'
+                                ? 'bg-violet-600 hover:bg-violet-700'
+                                : 'bg-[#007AFF] hover:bg-[#0066DD]'
+                            }`}
+                          >
+                            {creatingGroup
+                              ? 'Creating...'
+                              : newGroupVisibility === 'private'
+                              ? 'Create Private Group'
+                              : 'Create Public Group'}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </form>
+                )}
               </div>
+
+              {/* Active Room Stage Header: Voice Chat Morph for Main Room OR Creator Group Banner */}
+              {activeCustomGroup ? (
+                <div
+                  className={`rounded-[20px] p-3.5 border space-y-2.5 ${
+                    activeCustomGroup.visibility === 'private'
+                      ? 'bg-[#F8F5FF] border-violet-200/80'
+                      : 'bg-[#F3F8FF] border-blue-200/80'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                            activeCustomGroup.visibility === 'private'
+                              ? 'bg-violet-600 text-white'
+                              : 'bg-[#007AFF] text-white'
+                          }`}
+                        >
+                          {activeCustomGroup.visibility === 'private' ? (
+                            <Lock className="w-2.5 h-2.5" />
+                          ) : (
+                            <Globe className="w-2.5 h-2.5" />
+                          )}
+                          <span>{activeCustomGroup.visibility}</span>
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          {activeCustomGroup.category}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300">
+                          ·
+                        </span>
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          {activeCustomGroup.memberCount}{' '}
+                          {activeCustomGroup.memberCount === 1 ? 'member' : 'members'}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-extrabold text-slate-900 mt-1 truncate">
+                        {activeCustomGroup.name}
+                      </h4>
+                      {activeCustomGroup.description && (
+                        <p className="text-xs text-slate-600 mt-0.5 leading-snug">
+                          {activeCustomGroup.description}
+                        </p>
+                      )}
+                      <div className="text-[11px] text-slate-500 mt-1">
+                        Hosted by{' '}
+                        <strong className="text-slate-700">
+                          {activeCustomGroup.creatorName}
+                        </strong>{' '}
+                        ({activeCustomGroup.creatorHandle})
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {activeCustomGroup.visibility === 'private' &&
+                        activeCustomGroup.inviteCode && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyGroupInviteCode(activeCustomGroup.inviteCode!)
+                            }
+                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-[11px] font-mono font-bold text-violet-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            title="Copy private group invite code"
+                          >
+                            {copiedInviteCode ? (
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3 text-violet-600" />
+                                <span>Code: {activeCustomGroup.inviteCode}</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+
+                      {listenerProfile &&
+                        (activeCustomGroup.creatorProfileId === listenerProfile.profileId ||
+                          activeCustomGroup.visibility === 'public') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowInviteInput((prev) => !prev);
+                              onTriggerHaptic(6);
+                            }}
+                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <UserPlus className="w-3.5 h-3.5 text-[#007AFF]" />
+                            <span>Invite</span>
+                          </button>
+                        )}
+
+                      {listenerProfile &&
+                        activeCustomGroup.visibility === 'public' &&
+                        myNormalizedHandle &&
+                        !(activeCustomGroup.memberHandles || []).includes(myNormalizedHandle) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              addMembersToCreatorGroupChat(activeCustomGroup, [
+                                myNormalizedHandle,
+                              ]).catch(() => {});
+                              onTriggerHaptic([8, 16]);
+                            }}
+                            className="px-3 py-1.5 min-h-[34px] rounded-xl bg-[#007AFF] hover:bg-[#0066DD] text-white text-[11px] font-bold cursor-pointer transition-colors"
+                          >
+                            Join Group
+                          </button>
+                        )}
+                    </div>
+                  </div>
+
+                  {/* Quick Invite @handle Bar */}
+                  {showInviteInput && (
+                    <form
+                      onSubmit={handleInviteMemberToActiveGroup}
+                      className="flex items-center gap-2 pt-2 border-t border-slate-200/70 animate-fadeIn"
+                    >
+                      <input
+                        type="text"
+                        value={inviteHandleDraft}
+                        onChange={(e) => setInviteHandleDraft(e.target.value)}
+                        placeholder="Add @handle(s) to this group..."
+                        className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={invitingMember || !inviteHandleDraft.trim()}
+                        className="px-3 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
+                      >
+                        {invitingMember ? 'Adding...' : 'Add Member'}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Member Handles Preview */}
+                  {activeCustomGroup.memberHandles && activeCustomGroup.memberHandles.length > 0 && (
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-[10.5px] text-slate-500">
+                      <span className="font-semibold text-slate-600">Members:</span>
+                      {activeCustomGroup.memberHandles.slice(0, 8).map((h) => (
+                        <span
+                          key={h}
+                          className="px-2 py-0.5 rounded-full bg-white/85 border border-slate-200/70 text-slate-700 font-medium"
+                        >
+                          {h}
+                        </span>
+                      ))}
+                      {activeCustomGroup.memberHandles.length > 8 && (
+                        <span className="text-slate-400">
+                          +{activeCustomGroup.memberHandles.length - 8} more
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* Shared-Surface Voice Chat Morph Stage (unclipped) */
+                <div className="overflow-visible relative z-20">
+                  <VoiceChatMorphCard
+                    listenerProfile={listenerProfile}
+                    leaderboardProfiles={leaderboardProfiles}
+                    chatMessages={chatMessages}
+                    currentTrackTitle={currentTrackTitle}
+                    onTriggerHaptic={onTriggerHaptic}
+                  />
+                </div>
+              )}
 
               {/* iMessage Group Chat Stream */}
               <div className="h-[320px] sm:h-[370px] overflow-y-auto rounded-[24px] bg-white border border-slate-200/80 px-3 sm:px-4 py-3.5 space-y-2 shadow-inner">
                 <div className="text-center pb-1.5">
                   <span className="text-[11px] font-medium text-slate-400">
-                    iMessage · Today
+                    {activeCustomGroup
+                      ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} Group · ${activeCustomGroup.name}`
+                      : 'iMessage · Today'}
                   </span>
                 </div>
 
-                {chatMessages.length === 0 ? (
+                {displayedMessages.length === 0 ? (
                   <div className="h-[230px] flex flex-col items-center justify-center text-center px-4 text-slate-500 space-y-2.5">
                     <span className="w-11 h-11 rounded-full bg-[#007AFF]/10 text-[#007AFF] inline-flex items-center justify-center">
-                      <MessageSquare className="w-5 h-5" strokeWidth={2.2} />
+                      {activeCustomGroup?.visibility === 'private' ? (
+                        <Lock className="w-5 h-5 text-violet-600" strokeWidth={2.2} />
+                      ) : (
+                        <MessageSquare className="w-5 h-5" strokeWidth={2.2} />
+                      )}
                     </span>
                     <div className="text-sm font-semibold text-slate-900">
-                      Start the group chat
+                      {activeCustomGroup
+                        ? `Welcome to ${activeCustomGroup.name}`
+                        : 'Start the group chat'}
                     </div>
                     <p className="text-xs max-w-xs text-slate-500">
-                      Send a message below to talk live with listeners or drop a track request for
-                      mrbiggs717o.
+                      {activeCustomGroup
+                        ? activeCustomGroup.visibility === 'private'
+                          ? 'Drop the first message or share the private invite code above to bring creators in.'
+                          : 'Kick off the conversation in this public creator group chat.'
+                        : 'Send a message below to talk live with listeners or drop a track request for mrbiggs717o.'}
                     </p>
                   </div>
                 ) : (
-                  chatMessages.map((msg, idx) => {
+                  displayedMessages.map((msg, idx) => {
                     const isMine = listenerProfile?.profileId === msg.profileId;
-                    const prevMsg = idx > 0 ? chatMessages[idx - 1] : null;
+                    const prevMsg = idx > 0 ? displayedMessages[idx - 1] : null;
                     const isSameSenderAsPrev =
                       prevMsg !== null &&
                       prevMsg.profileId === msg.profileId &&
@@ -1557,7 +2355,11 @@ export function SocialWallModal({
                       maxLength={500}
                       value={chatDraft}
                       onChange={(e) => setChatDraft(e.target.value)}
-                      placeholder={`iMessage as ${listenerProfile.displayName}...`}
+                      placeholder={
+                        activeCustomGroup
+                          ? `Message ${activeCustomGroup.name}...`
+                          : `iMessage as ${listenerProfile.displayName}...`
+                      }
                       className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none min-w-0"
                     />
                     <button

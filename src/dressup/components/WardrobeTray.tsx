@@ -16,6 +16,7 @@ import {
   BackdropId,
   CategoryId,
   EquippedItem,
+  MerchFilterCategory,
   ModelPoseId,
   PresetLook,
   SuitColorwayId,
@@ -37,30 +38,28 @@ import { ItemArtwork } from './ItemArtwork';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 
-type ClothingTypeFilter =
-  | 'all'
-  | 'outer'
-  | 'shirt'
-  | 'bottoms'
-  | 'shoes'
-  | 'hat'
-  | 'eyewear'
-  | 'bling'
-  | 'props';
+type ClothingTypeFilter = MerchFilterCategory;
 
 type PriceRangeFilter = 'all' | 'under-500' | '500-2k' | '2k-10k' | '10k-plus';
 type SortOption = 'featured' | 'drip-desc' | 'aura-desc' | 'price-asc' | 'price-desc';
 
 const CLOTHING_TYPE_OPTIONS: { id: ClothingTypeFilter; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'outer', label: 'Outer' },
-  { id: 'shirt', label: 'Shirts' },
-  { id: 'bottoms', label: 'Pants' },
+  { id: 'cologne', label: 'Cologne' },
+  { id: 'watches', label: 'Watches' },
+  { id: 'glasses', label: 'Glasses' },
   { id: 'shoes', label: 'Shoes' },
-  { id: 'hat', label: 'Hats' },
-  { id: 'eyewear', label: 'Shades' },
-  { id: 'bling', label: 'Bling' },
-  { id: 'props', label: 'Props' },
+  { id: 'socks', label: 'Socks' },
+  { id: 'underwear', label: 'Underwear' },
+  { id: 'scarves', label: 'Scarves' },
+  { id: 'hats', label: 'Hats' },
+  { id: 'jackets', label: 'Jackets' },
+  { id: 'long-sleeve-shirts', label: 'Long Sleeve Shirts' },
+  { id: 'tee-shirts', label: 'Tee Shirts' },
+  { id: 'shorts', label: 'Shorts' },
+  { id: 'pants', label: 'Pants' },
+  { id: 'bundles', label: 'Bundles / Outfits / Sets' },
+  { id: 'basketball-shoes', label: 'Basketball Shoes' },
 ];
 
 const PRICE_RANGE_OPTIONS: { id: PriceRangeFilter; label: string }[] = [
@@ -73,11 +72,45 @@ const PRICE_RANGE_OPTIONS: { id: PriceRangeFilter; label: string }[] = [
 
 function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): boolean {
   if (filter === 'all') return true;
-  if (filter === 'bling') return item.category === 'bling';
-  if (filter === 'props') return item.category === 'props';
-  if (filter === 'eyewear') return item.category === 'shades';
-  if (filter === 'hat') return item.slot === 'hat';
-  return item.slot === filter;
+  if (item.merchCategory) {
+    if (filter === 'shoes' && item.merchCategory === 'basketball-shoes') return true;
+    return item.merchCategory === filter;
+  }
+  const lowerName = item.name.toLowerCase();
+  switch (filter) {
+    case 'cologne':
+      return lowerName.includes('cologne') || lowerName.includes('fragrance');
+    case 'watches':
+      return item.slot === 'wrist' && lowerName.includes('watch');
+    case 'glasses':
+      return item.category === 'shades' && item.slot === 'eyewear';
+    case 'shoes':
+      return item.slot === 'shoes';
+    case 'basketball-shoes':
+      return item.slot === 'shoes' && (lowerName.includes('basketball') || lowerName.includes('hoop'));
+    case 'socks':
+      return lowerName.includes('sock');
+    case 'underwear':
+      return lowerName.includes('underwear') || lowerName.includes('brief');
+    case 'scarves':
+      return lowerName.includes('scarf') || lowerName.includes('stole');
+    case 'hats':
+      return item.slot === 'hat' || item.category === 'headwear';
+    case 'jackets':
+      return item.slot === 'outer' && (lowerName.includes('blazer') || lowerName.includes('jacket') || lowerName.includes('bomber') || lowerName.includes('stole'));
+    case 'long-sleeve-shirts':
+      return item.slot === 'shirt' && !lowerName.includes('tee');
+    case 'tee-shirts':
+      return item.slot === 'shirt' && lowerName.includes('tee');
+    case 'shorts':
+      return item.slot === 'bottoms' && lowerName.includes('short');
+    case 'pants':
+      return item.slot === 'bottoms' && !lowerName.includes('short') && !lowerName.includes('underwear');
+    case 'bundles':
+      return false;
+    default:
+      return true;
+  }
 }
 
 function matchesPriceRange(price: number, filter: PriceRangeFilter): boolean {
@@ -478,10 +511,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
     <section
       aria-label="Mrbiggs717o Wardrobe"
       onClickCapture={handleTrayButtonCapture}
-      className="w-full sims4-panel rounded-2xl sm:rounded-3xl flex flex-col h-full min-h-0 overflow-hidden"
+      className="w-full sims4-panel rounded-2xl sm:rounded-3xl flex flex-col md:h-full md:min-h-0 md:overflow-hidden"
     >
-      {/* Header: Ultra-compact on mobile so clothing pieces fill the drawer immediately */}
-      <div className="px-2.5 sm:px-3.5 pt-2 sm:pt-3 pb-1.5 sm:pb-2 shrink-0">
+      {/* Header: Sticky on mobile single-scroll flow so categories stay accessible with zero nested scroll friction */}
+      <div className="sticky top-0 z-20 rounded-t-2xl sm:rounded-t-3xl bg-[#FAF3E1]/95 backdrop-blur-sm md:static md:bg-transparent md:backdrop-blur-none px-2.5 sm:px-3.5 pt-2 sm:pt-3 pb-1.5 sm:pb-2 shrink-0">
         <div className="flex items-center justify-between gap-1.5 mb-1.5">
           <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
             <h2 className="font-display text-sm sm:text-lg tracking-tight text-[#1B1815] truncate">
@@ -490,12 +523,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 Wardrobe
               </span>
             </h2>
-            {dripStats ? (
-              <span className="md:hidden text-[10px] font-mono-tabular font-bold text-[#0D2F8A] whitespace-nowrap shrink-0">
-                · D{dripStats.score >= 95 ? 'MAX' : dripStats.score} · A{dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
-                {typeof totalPrice === 'number' ? ` · $${totalPrice.toLocaleString()}` : ''}
-              </span>
-            ) : (
+            {!dripStats && (
               <span className="md:hidden text-[11px] font-bold text-[#0D2F8A] truncate">
                 {isCatalogFilteredView ? 'Filtered' : activeCategoryLabel}
               </span>
@@ -558,9 +586,9 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           </div>
         </div>
 
-        {/* Full Live Fit Drip Score · Aura · Total Price Strip (Pinned on md+ desktop; inline header summary above on mobile) */}
+        {/* Full Live Fit Drip Score · Aura · Total Price Strip */}
         {dripStats && (
-          <div className="hidden md:block mb-2 px-2.5 py-1.5 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/20 shadow-[inset_0_1px_0_#ffffff]">
+          <div className="mb-1.5 sm:mb-2 px-2.5 py-1.5 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/20 shadow-[inset_0_1px_0_#ffffff]">
             <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono-tabular font-bold">
               <span className="inline-flex items-center gap-1 text-[#1B1815]">
                 <Flame className="w-3 h-3 text-[#FF6B57] shrink-0" />
@@ -726,10 +754,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         </div>
       </div>
 
-      {/* Unified Smoothly Scrollable Content Region (Swatches on mobile Fits, Presets, Filters & Active Tab Grid) */}
+      {/* Unified Smoothly Scrollable Content Region (Natural single-flow on mobile, dedicated full-height scroll on desktop) */}
       <div
         ref={scrollAreaRef}
-        className="px-2.5 sm:px-3 pb-3 pt-1 flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y sims4-scroll"
+        className="px-2.5 sm:px-3 pb-3 pt-1 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-y-contain sims4-scroll"
       >
         {/* Mobile Color Swatch Strip shown cleanly on Fits tab so other categories open directly to their pieces */}
         {!isCatalogFilteredView && activeCategory === 'fits' && (
@@ -806,11 +834,11 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
               className="mb-2.5 p-2.5 rounded-2xl bg-[#FFFDF7] border border-[#1E1B18]/20 space-y-2 shadow-[0_4px_14px_rgba(30,27,24,0.06)]"
             >
-            {/* Clothing Type Row */}
+            {/* Filter by Category (15 Merch Categories) */}
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#6D5F4D]">
-                  Clothing Type
+                  Filter by Category (15)
                 </span>
                 {hasActiveClothingFilters && (
                   <button
@@ -822,7 +850,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+              <div className="flex flex-wrap items-center gap-1 pb-0.5">
                 {CLOTHING_TYPE_OPTIONS.map((opt) => {
                   const active = clothingTypeFilter === opt.id;
                   return (
@@ -843,80 +871,80 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               </div>
             </div>
 
-            {/* Brand & Sort Selectors */}
+            {/* Advanced Brand, Sort, Price & Drip/Aura Filters */}
             <div className="grid grid-cols-2 gap-1.5">
-              <label className="block">
-                <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
-                  Brand
-                </span>
-                <select
-                  value={brandFilter}
-                  onChange={(e) => setBrandFilter(e.target.value)}
-                  className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
-                >
-                  <option value="all">All Brands ({availableBrands.length})</option>
-                  {availableBrands.map((brand) => (
-                    <option key={brand} value={brand}>
-                      {brand}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
-                  Sort By
-                </span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="drip-desc">Highest Drip Score</option>
-                  <option value="aura-desc">Highest Aura</option>
-                  <option value="price-asc">Price: Low to High</option>
-                  <option value="price-desc">Price: High to Low</option>
-                </select>
-              </label>
-            </div>
-
-            {/* Price Tier & Min Drip/Aura Row */}
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                {PRICE_RANGE_OPTIONS.map((opt) => {
-                  const active = priceFilter === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setPriceFilter(opt.id)}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#34C786] text-[#061D5C] border border-[#0D2F8A]'
-                          : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
-                      }`}
+                  <label className="block">
+                    <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
+                      Brand
+                    </span>
+                    <select
+                      value={brandFilter}
+                      onChange={(e) => setBrandFilter(e.target.value)}
+                      className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
                     >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
+                      <option value="all">All Brands ({availableBrands.length})</option>
+                      {availableBrands.map((brand) => (
+                        <option key={brand} value={brand}>
+                          {brand}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setMinDripFilter((prev) => (prev === 0 ? 80 : prev === 80 ? 90 : 0))
-                }
-                className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                  minDripFilter > 0
-                    ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18]'
-                    : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
-                }`}
-              >
-                {minDripFilter > 0 ? `Drip/Aura ${minDripFilter}+` : 'Any Aura'}
-              </button>
-            </div>
+                  <label className="block">
+                    <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
+                      Sort By
+                    </span>
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as SortOption)}
+                      className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
+                    >
+                      <option value="featured">Featured</option>
+                      <option value="drip-desc">Highest Drip Score</option>
+                      <option value="aura-desc">Highest Aura</option>
+                      <option value="price-asc">Price: Low to High</option>
+                      <option value="price-desc">Price: High to Low</option>
+                    </select>
+                  </label>
+                </div>
+
+                {/* Price Tier & Min Drip/Aura Row */}
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                    {PRICE_RANGE_OPTIONS.map((opt) => {
+                      const active = priceFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setPriceFilter(opt.id)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#34C786] text-[#061D5C] border border-[#0D2F8A]'
+                              : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMinDripFilter((prev) => (prev === 0 ? 80 : prev === 80 ? 90 : 0))
+                    }
+                    className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      minDripFilter > 0
+                        ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18]'
+                        : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
+                    }`}
+                  >
+                    {minDripFilter > 0 ? `Drip/Aura ${minDripFilter}+` : 'Any Aura'}
+                  </button>
+                </div>
           </motion.div>
         )}
         </AnimatePresence>
@@ -1011,8 +1039,8 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         <div className="text-xs font-bold text-[#0F172A] truncate">
                           {bp.name}
                         </div>
-                        <div className="text-[11px] font-mono-tabular text-slate-500">
-                          {bp.price === 0 ? 'Included' : `+$${bp.price.toLocaleString()}`}
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {bp.editionLabel}
                         </div>
                       </div>
                     </button>
@@ -1024,7 +1052,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         ) : (
           /* Modern Sims 4 Frosted White Partner-Brand Item Grid */
           <div>
-            {/* Native Brand Placement Callout directly above Fits & Pieces */}
+            {/* Native Brand Placement Callout */}
             <button
               type="button"
               onClick={() => onAdvertiseBrand?.()}
@@ -1042,7 +1070,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               <ArrowUpRight className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </button>
 
-            {isCatalogFilteredView && (
+            {isCatalogFilteredView && clothingTypeFilter !== 'bundles' && (
               <div className="flex items-center justify-between mb-1.5 px-0.5 text-[11px] font-semibold text-slate-500">
                 <span>
                   {itemsInCategory.length}{' '}
@@ -1072,7 +1100,45 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               </div>
             )}
 
-            {isCatalogFilteredView && itemsInCategory.length === 0 ? (
+            {clothingTypeFilter === 'bundles' ? (
+              <div className="space-y-2 pb-2">
+                <div className="flex items-center justify-between px-0.5 text-[11px] font-semibold text-slate-600">
+                  <span>Bundles / Outfits / Sets ({PRESET_LOOKS.length})</span>
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="text-[#0D2F8A] font-bold hover:underline cursor-pointer"
+                  >
+                    Clear filter
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {PRESET_LOOKS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        onApplyPreset(preset);
+                        setShowFilters(false);
+                      }}
+                      className="sims4-btn px-3 py-2.5 rounded-2xl text-left cursor-pointer flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[#1B1815] truncate">
+                          {preset.name}
+                        </div>
+                        <div className="text-[10.5px] text-[#5E5242] truncate">
+                          {preset.subtitle} · {preset.itemIds.length} pieces
+                        </div>
+                      </div>
+                      <span className="text-[10.5px] font-extrabold text-[#0D2F8A] shrink-0 whitespace-nowrap">
+                        Try Set
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : isCatalogFilteredView && itemsInCategory.length === 0 ? (
               <div className="min-h-[140px] flex flex-col items-center justify-center text-center px-4 py-5 rounded-2xl bg-[#FFFDF7] border border-[#1E1B18]/15">
                 <TailorHangerIllustration className="w-16 h-16 text-[#1B1815] mb-1" />
                 <p className="text-xs font-bold text-[#1B1815]">
@@ -1103,6 +1169,8 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   const qty = countEquipped(item.id);
                   const isEquipped = qty > 0;
                   const isFavorite = favoriteSet.has(item.id);
+                  const isSoldOut = item.availability === 'sold_out';
+                  const isPreOrder = item.availability === 'pre_order';
                   const partner = getItemPartnerListing(item);
                   const { dripScore, auraScore } = getItemDripAura(item);
 
@@ -1110,23 +1178,32 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     <div
                       key={item.id}
                       role="button"
-                      tabIndex={0}
+                      tabIndex={isSoldOut ? -1 : 0}
+                      aria-disabled={isSoldOut}
                       data-haptic-equip="true"
-                      draggable={!isTouchDevice}
+                      draggable={!isTouchDevice && !isSoldOut}
                       onDragStart={(e) => {
+                        if (isSoldOut) return;
                         e.dataTransfer.setData('text/plain', item.id);
                         e.dataTransfer.effectAllowed = 'copy';
                       }}
-                      onClick={() => onEquipItem(item)}
+                      onClick={() => {
+                        if (isSoldOut) return;
+                        onEquipItem(item);
+                      }}
                       onKeyDown={(e) => {
-                        if (e.target !== e.currentTarget) return;
+                        if (isSoldOut || e.target !== e.currentTarget) return;
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           onEquipItem(item);
                         }
                       }}
-                      className={`group relative flex flex-col items-center justify-between aspect-[1/1.16] sm:aspect-[1/1.2] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-center transition-all duration-150 cursor-pointer ${
-                        isEquipped ? 'sims4-active-cyan' : 'sims4-btn'
+                      className={`group relative flex flex-col items-center justify-between aspect-[1/1.24] sm:aspect-[1/1.28] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-center transition-all duration-150 ${
+                        isSoldOut
+                          ? 'sims4-btn opacity-75 cursor-not-allowed'
+                          : isEquipped
+                          ? 'sims4-active-cyan cursor-pointer'
+                          : 'sims4-btn cursor-pointer'
                       }`}
                     >
                       {/* Favorite Heart Toggle Button */}
@@ -1158,7 +1235,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       </button>
 
                       {/* Quick Export-to-Social Piece Button */}
-                      {onSharePiece && (
+                      {onSharePiece && !isSoldOut && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1182,26 +1259,48 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         </span>
                       )}
 
-                      <div className="flex-1 w-full flex items-center justify-center p-1 transition-transform duration-150 group-hover:scale-105 min-h-0">
-                        <ItemArtwork itemId={item.id} className="max-w-full max-h-full object-contain" />
+                      <div className="relative flex-1 w-full flex items-center justify-center p-1 transition-transform duration-150 group-hover:scale-105 min-h-0">
+                        <ItemArtwork
+                          itemId={item.id}
+                          className={`max-w-full max-h-full object-contain ${
+                            isSoldOut ? 'grayscale opacity-50' : ''
+                          }`}
+                        />
+                        {isSoldOut && (
+                          <span className="absolute inset-x-1 top-1/2 -translate-y-1/2 py-0.5 rounded bg-red-600 text-white text-[9px] font-black uppercase tracking-wider shadow">
+                            Sold Out
+                          </span>
+                        )}
                       </div>
 
                       <div className="w-full pt-0.5 space-y-0.5">
                         <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#0D2F8A] truncate leading-tight">
+                          {isPreOrder ? 'Pre-Order · ' : ''}
                           {partner.brand}
                         </div>
                         <div className="text-[10.5px] font-bold text-[#1B1815] truncate leading-tight">
                           {item.name}
                         </div>
+                        {item.tagline && (
+                          <div className="text-[8.5px] text-[#6D5F4D] truncate leading-tight">
+                            {item.tagline}
+                          </div>
+                        )}
                         <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
                           <span className="font-bold text-[#1B1815]">
                             ${item.price.toLocaleString()}
                           </span>
                           <span
-                            className="text-[#6D5F4D] truncate"
+                            className={`truncate ${
+                              isSoldOut
+                                ? 'text-red-600 font-bold'
+                                : isPreOrder
+                                ? 'text-amber-700 font-bold'
+                                : 'text-[#6D5F4D]'
+                            }`}
                             title={`Drip Score ${dripScore} · Aura ${auraScore}`}
                           >
-                            D{dripScore}·A{auraScore}
+                            {isSoldOut ? 'Sold Out' : isPreOrder ? 'Pre-Order' : `D${dripScore}·A${auraScore}`}
                           </span>
                         </div>
                       </div>
