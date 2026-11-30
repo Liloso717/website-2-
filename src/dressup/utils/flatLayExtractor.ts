@@ -33,6 +33,29 @@ export function isFlatLayPiece(itemId: string): boolean {
   return Object.prototype.hasOwnProperty.call(FLAT_LAY_REGIONS, itemId);
 }
 
+/**
+ * Optional high-detail renders (Higgsfield) that replace the flat-lay crop for
+ * a piece. Drop a white-background PNG at the path to upgrade that item; if the
+ * file is missing the original flat-lay crop is used automatically.
+ */
+export const HD_PIECE_OVERRIDES: Record<string, string> = {
+  'croc-blazer': '/assets/dressup-hd/croc-blazer.png',
+  'mrbiggs-bust-chain': '/assets/dressup-hd/mrbiggs-bust-chain.png',
+  'croc-fedora': '/assets/dressup-hd/croc-fedora.png',
+  'croc-loafers': '/assets/dressup-hd/croc-loafers.png',
+};
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => resolve(img.naturalWidth ? img : null);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 const pieceCache = new Map<string, string>();
 let sheetPromise: Promise<HTMLImageElement | null> | null = null;
 const pendingPiecePromises = new Map<string, Promise<string | null>>();
@@ -212,16 +235,26 @@ export async function getFlatLayPieceDataUrl(
 
   const task = (async (): Promise<string | null> => {
     try {
-      const sheet = await loadFlatLaySheet();
+      // Prefer the high-detail render when it has been uploaded
+      const hdSrc = HD_PIECE_OVERRIDES[itemId];
+      const hdImg = hdSrc ? await loadImage(hdSrc) : null;
+
+      const sheet = hdImg ?? (await loadFlatLaySheet());
       if (!sheet || !sheet.naturalWidth) return null;
 
-      const sx = Math.round(region.x * sheet.naturalWidth);
-      const sy = Math.round(region.y * sheet.naturalHeight);
-      const sw = Math.max(2, Math.round(region.w * sheet.naturalWidth));
-      const sh = Math.max(2, Math.round(region.h * sheet.naturalHeight));
+      const sx = hdImg ? 0 : Math.round(region.x * sheet.naturalWidth);
+      const sy = hdImg ? 0 : Math.round(region.y * sheet.naturalHeight);
+      const sw = hdImg
+        ? sheet.naturalWidth
+        : Math.max(2, Math.round(region.w * sheet.naturalWidth));
+      const sh = hdImg
+        ? sheet.naturalHeight
+        : Math.max(2, Math.round(region.h * sheet.naturalHeight));
 
       const mobileScale = isMobileOrLowMemDevice() ? 0.62 : 1;
-      const maxDim = Math.round((region.maxDim ?? 560) * mobileScale);
+      // HD renders get ~35% more pixels so the extra detail survives on retina screens
+      const hdBoost = hdImg ? 1.35 : 1;
+      const maxDim = Math.round((region.maxDim ?? 560) * mobileScale * hdBoost);
       const scale = Math.min(1, maxDim / Math.max(sw, sh));
       const w = Math.max(2, Math.round(sw * scale));
       const h = Math.max(2, Math.round(sh * scale));
