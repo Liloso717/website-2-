@@ -46,8 +46,19 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           skipWaiting: true,
           clientsClaim: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          // Precache ONLY the lightweight initial app shell (~500 KB) instead of all 67 lazy chunks (5.5 MB),
+          // preventing Service Worker install from saturating mobile cellular bandwidth on first visit.
+          globPatterns: [
+            'index.html',
+            'favicon.ico',
+            'apple-touch-icon.png',
+            'pwa-*.png',
+            'assets/index-*.{js,css}',
+            'assets/vendor-react-*.js',
+            'assets/rolldown-runtime-*.js',
+            'assets/hero_front_*.webp',
+          ],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [
             /^\/api\//,
@@ -57,6 +68,24 @@ export default defineConfig(() => {
             /\.(?:js|mjs|css|map|wasm|json|png|jpe?g|webp|svg|ico|woff2?)$/i,
           ],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/.*\.(?:js|css)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'hashed-app-chunks',
+                expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              urlPattern: /\/assets\/.*\.(?:webp|png|jpe?g|svg)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'studio-media-images',
+                expiration: { maxEntries: 48, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'StaleWhileRevalidate',

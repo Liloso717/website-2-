@@ -268,7 +268,8 @@ export const HeroTurntableStage = React.memo(
     const [secondaryMediaReady, setSecondaryMediaReady] = useState<boolean>(false);
     const [pageAppeared, setPageAppeared] = useState<boolean>(false);
 
-    // Show the lightweight 1600px WebP poster first; only allow video/side plates to attach after the first screen appears
+    // Show the lightweight WebP front plate first; on mobile keep secondary angles/video completely unloaded
+    // until user interacts or after a gentle idle delay so initial mobile paint and TTI stay instant.
     useEffect(() => {
       if (typeof window === 'undefined') return;
       let idleId: number | null = null;
@@ -277,11 +278,23 @@ export const HeroTurntableStage = React.memo(
         requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
         cancelIdleCallback?: (id: number) => void;
       };
+      const conn = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } })
+        .connection;
+      const isConstrainedMobile =
+        isMobileScreen &&
+        Boolean(conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '3g');
+
+      // On slow/saveData mobile connections, keep secondary media strictly interaction-driven
+      if (isConstrainedMobile) return;
+
+      const delayMs = isMobileScreen ? 2800 : 650;
+      const idleTimeout = isMobileScreen ? 3600 : 1400;
+
       const rafId = window.requestAnimationFrame(() => {
         if (typeof win.requestIdleCallback === 'function') {
-          idleId = win.requestIdleCallback(() => setPageAppeared(true), { timeout: 1400 });
+          idleId = win.requestIdleCallback(() => setPageAppeared(true), { timeout: idleTimeout });
         } else {
-          timerId = window.setTimeout(() => setPageAppeared(true), 650);
+          timerId = window.setTimeout(() => setPageAppeared(true), delayMs);
         }
       });
       return () => {
@@ -289,15 +302,15 @@ export const HeroTurntableStage = React.memo(
         if (idleId !== null) win.cancelIdleCallback?.(idleId);
         if (timerId !== null) window.clearTimeout(timerId);
       };
-    }, []);
+    }, [isMobileScreen]);
 
     // Unlock secondary angles + streaming hero video ONLY after first screen appears or user scrubs/rotates
     useEffect(() => {
       if (secondaryMediaReady) return;
-      if (videoActive || pageAppeared) {
+      if (videoActive || (!isMobileScreen && pageAppeared) || (isMobileScreen && pageAppeared && mobileVideoReady)) {
         setSecondaryMediaReady(true);
       }
-    }, [secondaryMediaReady, videoActive, pageAppeared]);
+    }, [secondaryMediaReady, videoActive, pageAppeared, isMobileScreen, mobileVideoReady]);
 
     const applyVisuals = (rawDeg: number, useVideo: boolean) => {
       lastAngleRef.current = rawDeg;
@@ -331,7 +344,7 @@ export const HeroTurntableStage = React.memo(
       }
     };
 
-    // Decode front plate immediately, then gently pre-decode side/back 8K plates once secondaryMediaReady activates
+    // Decode front plate immediately, then gently pre-decode side/back plates on desktop (on mobile let browser decode lazily on demand)
     useEffect(() => {
       if (frontRef.current && typeof frontRef.current.decode === 'function') {
         frontRef.current.decode().catch(() => {});
@@ -339,7 +352,7 @@ export const HeroTurntableStage = React.memo(
     }, []);
 
     useEffect(() => {
-      if (!secondaryMediaReady) return;
+      if (!secondaryMediaReady || isMobileScreen) return;
       const timer = window.setTimeout(() => {
         for (const img of [leftRef.current, rightRef.current, backRef.current]) {
           if (img && typeof img.decode === 'function') {
@@ -348,7 +361,7 @@ export const HeroTurntableStage = React.memo(
         }
       }, 220);
       return () => window.clearTimeout(timer);
-    }, [secondaryMediaReady]);
+    }, [secondaryMediaReady, isMobileScreen]);
 
     useEffect(() => {
       applyVisuals(lastAngleRef.current, allowVideoArc);

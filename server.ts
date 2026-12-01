@@ -5,6 +5,7 @@
 
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import zlib from 'zlib';
@@ -2140,6 +2141,111 @@ async function startServer() {
 
   if (!mountedViteDev) {
     const distDir = path.resolve(__dirname, 'dist');
+    const MIME_TYPES: Record<string, string> = {
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.html': 'text/html; charset=utf-8',
+      '.svg': 'image/svg+xml; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.webmanifest': 'application/manifest+json; charset=utf-8',
+    };
+    const compressedAssetCache = new Map<string, { buf: Buffer; mtimeMs: number }>();
+    const MAX_COMPRESSED_CACHE_ENTRIES = 96;
+
+    // Fast Brotli/Gzip middleware for production text/JS/CSS/HTML payloads (cuts mobile transfer by ~75%)
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      const cleanPath = req.path === '/' ? '/index.html' : req.path;
+      const ext = path.extname(cleanPath).toLowerCase();
+      const contentType = MIME_TYPES[ext];
+      if (!contentType) {
+        next();
+        return;
+      }
+      const acceptEncoding = String(req.headers['accept-encoding'] || '');
+      const encoding = /\bbr\b/i.test(acceptEncoding)
+        ? 'br'
+        : /\bgzip\b/i.test(acceptEncoding)
+        ? 'gzip'
+        : null;
+      if (!encoding) {
+        next();
+        return;
+      }
+
+      const resolved = path.resolve(distDir, `.${cleanPath}`);
+      if (!resolved.startsWith(distDir + path.sep) && resolved !== path.join(distDir, 'index.html')) {
+        next();
+        return;
+      }
+
+      fs.stat(resolved, (statErr, stats) => {
+        if (statErr || !stats.isFile() || stats.size < 1024) {
+          next();
+          return;
+        }
+        const cacheKey = `${encoding}:${resolved}`;
+        const cached = compressedAssetCache.get(cacheKey);
+        const sendCompressed = (buf: Buffer) => {
+          res.setHeader('Content-Type', contentType);
+          res.setHeader('Content-Encoding', encoding);
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.setHeader('Content-Length', String(buf.length));
+          if (ext === '.html') {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (resolved.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+          } else if (resolved.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+          res.status(200);
+          if (req.method === 'HEAD') {
+            res.end();
+          } else {
+            res.end(buf);
+          }
+        };
+
+        if (cached && cached.mtimeMs === stats.mtimeMs) {
+          sendCompressed(cached.buf);
+          return;
+        }
+
+        fs.readFile(resolved, (readErr, raw) => {
+          if (readErr) {
+            next();
+            return;
+          }
+          const done = (compErr: Error | null, compressed: Buffer) => {
+            if (compErr || !compressed) {
+              next();
+              return;
+            }
+            if (compressedAssetCache.size >= MAX_COMPRESSED_CACHE_ENTRIES) {
+              const oldestKey = compressedAssetCache.keys().next().value;
+              if (oldestKey) compressedAssetCache.delete(oldestKey);
+            }
+            compressedAssetCache.set(cacheKey, { buf: compressed, mtimeMs: stats.mtimeMs });
+            sendCompressed(compressed);
+          };
+
+          if (encoding === 'br') {
+            zlib.brotliCompress(
+              raw,
+              { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } },
+              done
+            );
+          } else {
+            zlib.gzip(raw, { level: 6 }, done);
+          }
+        });
+      });
+    });
+
     app.use(
       express.static(distDir, {
         index: 'index.html',

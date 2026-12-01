@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
@@ -50,36 +50,41 @@ import {
 import { SavedCustomLook } from './data/lookbook';
 import type { CompletedReceiptPayload } from './components/OutfitReceiptPrinter';
 import type { StageFormation } from './components/FitQueueStage';
-import { DryCleaningRackStudio } from './components/DryCleaningRackStudio';
 import { CrayonSvgDefs, CrayonTileButton } from './components/CrayonTileButton';
 import { StudioTooltip, dismissAllStudioTooltips } from './components/StudioTooltip';
-import { ContextNavTip } from './components/SiteNavTipsModal';
+import { ContextNavTip } from './components/ContextNavTip';
 import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
 import { calculateDripStats } from './utils/dripMeter';
 import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
 import { MODEL_TURNTABLE_ANGLES } from './utils/modelBaseExtractor';
 import { isMobileOrLowMemDevice } from './utils/mobilePerf';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-const FitQueueStage = lazy(() =>
+const DryCleaningRackStudio = lazyWithRetry(() =>
+  import('./components/DryCleaningRackStudio').then((m) => ({
+    default: m.DryCleaningRackStudio,
+  }))
+);
+const FitQueueStage = lazyWithRetry(() =>
   import('./components/FitQueueStage').then((m) => ({ default: m.FitQueueStage }))
 );
-const LookbookStudio = lazy(() =>
+const LookbookStudio = lazyWithRetry(() =>
   import('./components/LookbookStudio').then((m) => ({ default: m.LookbookStudio }))
 );
-const PresentModal = lazy(() =>
+const PresentModal = lazyWithRetry(() =>
   import('./components/PresentModal').then((m) => ({ default: m.PresentModal }))
 );
-const SocialShareModal = lazy(() =>
+const SocialShareModal = lazyWithRetry(() =>
   import('./components/SocialShareModal').then((m) => ({ default: m.SocialShareModal }))
 );
-const SaveLookModal = lazy(() =>
+const SaveLookModal = lazyWithRetry(() =>
   import('./components/SaveLookModal').then((m) => ({ default: m.SaveLookModal }))
 );
-const SiteNavTipsModal = lazy(() =>
+const SiteNavTipsModal = lazyWithRetry(() =>
   import('./components/SiteNavTipsModal').then((m) => ({ default: m.SiteNavTipsModal }))
 );
-const CashBrickCursor3D = lazy(() =>
+const CashBrickCursor3D = lazyWithRetry(() =>
   import('./components/CashBrickCursor3D').then((m) => ({ default: m.CashBrickCursor3D }))
 );
 
@@ -1252,17 +1257,25 @@ export function DressUpStudio({
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               className="flex-1 min-h-0 flex flex-col"
             >
-              <DryCleaningRackStudio
-                orders={rackOrders}
-                activeOrderId={activeRackOrderId}
-                onSelectOrder={setActiveRackOrderId}
-                onUpdateOrderStage={handleUpdateOrderStage}
-                onLoadOrderToDressUp={handleLoadOrderToDressUp}
-                roarSignal={rackRoarSignal}
-                focusTargetId={rackFocusTargetId}
-                onFocusSettled={() => setRackFocusTargetId(null)}
-                onTickSound={() => soundEngine.playTick()}
-              />
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
+                    Loading 3D Order Rack…
+                  </div>
+                }
+              >
+                <DryCleaningRackStudio
+                  orders={rackOrders}
+                  activeOrderId={activeRackOrderId}
+                  onSelectOrder={setActiveRackOrderId}
+                  onUpdateOrderStage={handleUpdateOrderStage}
+                  onLoadOrderToDressUp={handleLoadOrderToDressUp}
+                  roarSignal={rackRoarSignal}
+                  focusTargetId={rackFocusTargetId}
+                  onFocusSettled={() => setRackFocusTargetId(null)}
+                  onTickSound={() => soundEngine.playTick()}
+                />
+              </Suspense>
             </motion.main>
           ) : studioMode === 'lookbook' ? (
             <motion.main

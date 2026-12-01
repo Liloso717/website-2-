@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -33,7 +33,12 @@ import { HangTagRail } from './HangTagRail';
 import { WardrobeTray } from './WardrobeTray';
 import { StudioTooltip } from './StudioTooltip';
 import { DripStats } from '../utils/dripMeter';
-import { RunwayLineupStage, RunwayQueueLook } from './RunwayLineupStage';
+import type { RunwayQueueLook } from './RunwayLineupStage';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const RunwayLineupStage = lazyWithRetry(() =>
+  import('./RunwayLineupStage').then((m) => ({ default: m.RunwayLineupStage }))
+);
 
 export type StageFormation = 'queue' | 'rollcall';
 
@@ -876,42 +881,50 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
 
           {/* LIVE RUNWAY LINEUP MODE: Watch Models Walk the Catwalk & Shop Outfits Directly */}
           {formation === 'rollcall' && (
-            <RunwayLineupStage
-              looks={queueLooks}
-              activeIndex={activeIndex}
-              onSelectLookIndex={(idx) => serveLookAt(idx)}
-              onStepLook={(delta) => stepActiveLook(delta)}
-              servedHeroCanvasRef={servedHeroCanvasRef}
-              digitalTwin={digitalTwin}
-              favoriteIds={favoriteIds}
-              onToggleFavorite={onToggleFavorite}
-              onShopLook={(look) => {
-                onTickSound();
-                if (onShopRunwayLook) {
-                  onShopRunwayLook(look);
-                } else {
-                  if (look.preset) {
-                    onLoadPresetToStudio(look.preset, false);
+            <Suspense
+              fallback={
+                <div className="w-full h-full flex items-center justify-center bg-[#0B0C10] text-xs font-bold text-[#F5E4BC]/85">
+                  Opening Live Runway…
+                </div>
+              }
+            >
+              <RunwayLineupStage
+                looks={queueLooks}
+                activeIndex={activeIndex}
+                onSelectLookIndex={(idx) => serveLookAt(idx)}
+                onStepLook={(delta) => stepActiveLook(delta)}
+                servedHeroCanvasRef={servedHeroCanvasRef}
+                digitalTwin={digitalTwin}
+                favoriteIds={favoriteIds}
+                onToggleFavorite={onToggleFavorite}
+                onShopLook={(look) => {
+                  onTickSound();
+                  if (onShopRunwayLook) {
+                    onShopRunwayLook(look);
+                  } else {
+                    if (look.preset) {
+                      onLoadPresetToStudio(look.preset, false);
+                    }
+                    onOpenShopFit?.();
                   }
-                  onOpenShopFit?.();
-                }
-              }}
-              onStyleLookOnTurntable={(look) => {
-                onTickSound();
-                if (look.preset) {
-                  onLoadPresetToStudio(look.preset, true);
+                }}
+                onStyleLookOnTurntable={(look) => {
+                  onTickSound();
+                  if (look.preset) {
+                    onLoadPresetToStudio(look.preset, true);
+                    serveLookAt(0);
+                  }
+                  onFormationChange('queue');
+                }}
+                onTryPieceOnTurntable={(item, baseLook) => {
+                  onTickSound();
+                  onEquipItemOnLive(item, undefined, baseLook.preset);
                   serveLookAt(0);
-                }
-                onFormationChange('queue');
-              }}
-              onTryPieceOnTurntable={(item, baseLook) => {
-                onTickSound();
-                onEquipItemOnLive(item, undefined, baseLook.preset);
-                serveLookAt(0);
-                onFormationChange('queue');
-              }}
-              onTickSound={onTickSound}
-            />
+                  onFormationChange('queue');
+                }}
+                onTickSound={onTickSound}
+              />
+            </Suspense>
           )}
 
           {/* Shop Fit CTA Positioned Right Beside the Turntable Model (Runway Lineup has its own dedicated Shop Panel) */}

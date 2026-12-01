@@ -170,8 +170,16 @@ const ClassicIpodPlayer = lazyWithRetry(() =>
   }))
 );
 import { GlassStarLoader } from './components/GlassStarLoader';
-import { FeedbackFloatingDialog } from './components/FeedbackFloatingDialog';
-import { PublicProfileCardModal } from './components/PublicProfileCardModal';
+const FeedbackFloatingDialog = lazyWithRetry(() =>
+  import('./components/FeedbackFloatingDialog').then((m) => ({
+    default: m.FeedbackFloatingDialog,
+  }))
+);
+const PublicProfileCardModal = lazyWithRetry(() =>
+  import('./components/PublicProfileCardModal').then((m) => ({
+    default: m.PublicProfileCardModal,
+  }))
+);
 import { dismissAllStudioTooltips } from './dressup/components/StudioTooltip';
 import type {
   ChatBookingDraft,
@@ -869,19 +877,20 @@ export default function App() {
         () => {}
       );
     };
+    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
     if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(attach, { timeout: 600 });
+      const id = w.requestIdleCallback(attach, { timeout: isNarrowMobile ? 1600 : 600 });
       return () => {
         w.cancelIdleCallback?.(id);
         unsubSponsors?.();
         unsubRadioAds?.();
       };
     }
-    const timer = window.setTimeout(attach, 250);
+    const timer = window.setTimeout(attach, isNarrowMobile ? 1100 : 250);
     return () => {
       window.clearTimeout(timer);
       unsubSponsors?.();
@@ -1040,20 +1049,28 @@ export default function App() {
       });
   }, []);
 
-  // Lazy-load full Apple Music catalog on demand or during idle
+  // Lazy-load full Apple Music catalog on demand (and on desktop idle only; on mobile keep strictly on-demand to save 165KB)
   useEffect(() => {
     if (
       activeModal === 'music' ||
       activeModal === 'analytics' ||
       activeModal === 'club' ||
       activeModal === 'games' ||
-      activeModal === 'profile'
+      activeModal === 'profile' ||
+      siteSearchOpen
     ) {
       ensureFullCatalogLoaded();
     }
-  }, [activeModal, ensureFullCatalogLoaded]);
+  }, [activeModal, siteSearchOpen, ensureFullCatalogLoaded]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isMobileViewport = window.innerWidth < 768;
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } })
+      .connection;
+    if (isMobileViewport || conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === '3g') {
+      return;
+    }
     const schedule = () => {
       const win = window as Window & {
         requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
@@ -1083,7 +1100,11 @@ export default function App() {
   const musicQueueLoading = false;
   const tourDatesLoading = false;
 
-  const [mobileVideoReady, setMobileVideoReady] = useState<boolean>(true);
+  // Keep mobile hero video unloaded until user scrolls/drags/rotates to save ~900KB on initial mobile load
+  const [mobileVideoReady, setMobileVideoReady] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth >= 768;
+  });
   const activateVideoOnce = useCallback(() => {
     setMobileVideoReady(true);
     if (!videoActiveRef.current) {
@@ -1208,15 +1229,21 @@ export default function App() {
       return;
     }
     if (typeof window === 'undefined') return;
+    const isNarrowMobile = window.innerWidth < 768;
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
     if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => setIpodDeferredReady(true), { timeout: 1800 });
+      const id = w.requestIdleCallback(() => setIpodDeferredReady(true), {
+        timeout: isNarrowMobile ? 3200 : 1800,
+      });
       return () => w.cancelIdleCallback?.(id);
     }
-    const timer = window.setTimeout(() => setIpodDeferredReady(true), 900);
+    const timer = window.setTimeout(
+      () => setIpodDeferredReady(true),
+      isNarrowMobile ? 2400 : 900
+    );
     return () => window.clearTimeout(timer);
   }, [ipodDeferredReady, ipodExpandSeq, ipodBringUpSeq, isPlaying, activeModal]);
   const userPausedMusicRef = useRef(false);
@@ -1737,17 +1764,19 @@ export default function App() {
     setSharedProfileLoading(false);
   }, []);
 
-  // Defer one-time site visit ping slightly after hero first paint
+  // Defer one-time site visit ping after hero first paint (gentler delay on mobile)
   useEffect(() => {
+    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     const timer = window.setTimeout(() => {
       recordSiteVisitOnce().catch(() => {});
-    }, 1200);
+    }, isNarrowMobile ? 2400 : 1200);
     return () => window.clearTimeout(timer);
   }, []);
 
   // Lightweight live visitor & total site visits subscriptions for the top-of-page strip
   useEffect(() => {
     if (!isTabVisible) return;
+    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     let unsubVisits: (() => void) | null = null;
     let unsubPresence: (() => void) | null = null;
     const attachTimer = window.setTimeout(() => {
@@ -1760,7 +1789,7 @@ export default function App() {
       unsubPresence = subscribeActivePresenceRecords((recs) =>
         setActivePresenceRecords(recs)
       );
-    }, 350);
+    }, isNarrowMobile ? 1400 : 350);
 
     return () => {
       window.clearTimeout(attachTimer);
@@ -1811,7 +1840,8 @@ export default function App() {
         activeView: activeModalRef.current || 'hero',
       }).catch(() => {});
     };
-    const initialBeatTimer = window.setTimeout(() => beat(true), 1400);
+    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    const initialBeatTimer = window.setTimeout(() => beat(true), isNarrowMobile ? 2800 : 1400);
     const timer = setInterval(() => beat(false), 90000);
     const onVisibilityChange = () => {
       if (!document.hidden) beat(false);
@@ -6754,37 +6784,43 @@ export default function App() {
 
       {/* BRANDED THEWCLUBBIGGS PUBLIC PROFILE CARD MODAL (?profile=handle or /@handle) */}
       {(sharedProfileSlug || sharedPublicProfile) && (
-        <PublicProfileCardModal
-          targetProfile={sharedPublicProfile}
-          loading={sharedProfileLoading}
-          notFoundSlug={sharedProfileSlug}
-          currentProfile={listenerProfile}
-          portfolioItems={talentPortfolioItems}
-          profileReviews={profileReviews}
-          ugcBookings={ugcBookings}
-          isVipMember={Boolean(memberProfile)}
-          onClose={handleCloseSharedPublicProfile}
-          onRequestCreateProfile={() => {
-            handleCloseSharedPublicProfile();
-            openModalView('profile');
-          }}
-          onTriggerHaptic={triggerHaptic}
-          onShowToast={showMusicToast}
-        />
+        <Suspense fallback={null}>
+          <PublicProfileCardModal
+            targetProfile={sharedPublicProfile}
+            loading={sharedProfileLoading}
+            notFoundSlug={sharedProfileSlug}
+            currentProfile={listenerProfile}
+            portfolioItems={talentPortfolioItems}
+            profileReviews={profileReviews}
+            ugcBookings={ugcBookings}
+            isVipMember={Boolean(memberProfile)}
+            onClose={handleCloseSharedPublicProfile}
+            onRequestCreateProfile={() => {
+              handleCloseSharedPublicProfile();
+              openModalView('profile');
+            }}
+            onTriggerHaptic={triggerHaptic}
+            onShowToast={showMusicToast}
+          />
+        </Suspense>
       )}
 
-      {/* FEEDBACK BUTTON (DESKTOP BOTTOM-LEFT) & SUGGEST IMPROVEMENTS DIALOG (ACCESSIBLE ON MOBILE VIA MENU & FOOTER) */}
-      <FeedbackFloatingDialog
-        listenerProfile={listenerProfile}
-        heroScrollOpacity={heroScrollOpacity}
-        isModalOpen={Boolean(activeModal || pendingBooking || sharedProfileSlug || sharedPublicProfile)}
-        mobileMenuOpen={mobileMenuOpen}
-        externalOpen={feedbackDialogOpen}
-        onExternalOpenChange={setFeedbackDialogOpen}
-        onRecordSuggestionCreated={handleRecordSuggestionCreated}
-        onOpenFeedbackBoard={openFeedbackVotesBoard}
-        onTriggerHaptic={triggerHaptic}
-      />
+      {/* SUGGEST IMPROVEMENTS DIALOG (Lazy-loaded strictly when opened via Menu Drawer & Footer) */}
+      {feedbackDialogOpen && (
+        <Suspense fallback={null}>
+          <FeedbackFloatingDialog
+            listenerProfile={listenerProfile}
+            heroScrollOpacity={heroScrollOpacity}
+            isModalOpen={Boolean(activeModal || pendingBooking || sharedProfileSlug || sharedPublicProfile)}
+            mobileMenuOpen={mobileMenuOpen}
+            externalOpen={feedbackDialogOpen}
+            onExternalOpenChange={setFeedbackDialogOpen}
+            onRecordSuggestionCreated={handleRecordSuggestionCreated}
+            onOpenFeedbackBoard={openFeedbackVotesBoard}
+            onTriggerHaptic={triggerHaptic}
+          />
+        </Suspense>
+      )}
       {/* FAN CHAT & BOOKING HYBRID WIDGET (Lazy-loaded on open from GooeyMenu) */}
       {fanChatOpen && (
         <Suspense fallback={null}>
