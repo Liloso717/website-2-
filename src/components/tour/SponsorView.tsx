@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction, MutableRefObject } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowUpRight,
@@ -48,7 +48,7 @@ export interface SponsorViewProps {
   sponsorDateSpanLabel: string;
   sponsorEndDate: string;
   sponsorLogoDataUrl: string;
-  sponsorLogoInputRef: MutableRefObject<HTMLInputElement | null>;
+  sponsorLogoInputRef: RefObject<HTMLInputElement | null>;
   sponsorPlacementSummary: string;
   sponsorPlacementZones: string[];
   sponsorRangeDays: number;

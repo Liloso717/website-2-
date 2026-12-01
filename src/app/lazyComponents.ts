@@ -1,0 +1,105 @@
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+export const ClassicIpodPlayer = lazyWithRetry(() =>
+  import('../components/ClassicIpodPlayer').then((m) => ({
+    default: m.ClassicIpodPlayer,
+  }))
+);
+
+export const FeedbackFloatingDialog = lazyWithRetry(() =>
+  import('../components/FeedbackFloatingDialog').then((m) => ({
+    default: m.FeedbackFloatingDialog,
+  }))
+);
+
+export const PublicProfileCardModal = lazyWithRetry(() =>
+  import('../components/PublicProfileCardModal').then((m) => ({
+    default: m.PublicProfileCardModal,
+  }))
+);
+
+export const SocialWallModal = lazyWithRetry(() =>
+  import('../components/SocialWallModal').then((m) => ({ default: m.SocialWallModal }))
+);
+
+export const ListenerClubModal = lazyWithRetry(() =>
+  import('../components/ListenerClubModal').then((m) => ({ default: m.ListenerClubModal }))
+);
+
+export const LookbookModal = lazyWithRetry(() =>
+  import('../components/LookbookModal').then((m) => ({ default: m.LookbookModal }))
+);
+
+export const MusicPlayerModal = lazyWithRetry(() =>
+  import('../components/MusicPlayerModal').then((m) => ({ default: m.MusicPlayerModal }))
+);
+
+export const TourModal = lazyWithRetry(() =>
+  import('../components/TourModal').then((m) => ({ default: m.TourModal }))
+);
+
+export const CollabsModal = lazyWithRetry(() =>
+  import('../components/CollabsModal').then((m) => ({ default: m.CollabsModal }))
+);
+
+export const ContactModal = lazyWithRetry(() =>
+  import('../components/ContactModal').then((m) => ({ default: m.ContactModal }))
+);
+
+export const AdminInboxModal = lazyWithRetry(() =>
+  import('../components/AdminInboxModal').then((m) => ({ default: m.AdminInboxModal }))
+);
+
+export const CalendarConfirmDialog = lazyWithRetry(() =>
+  import('../components/CalendarConfirmDialog').then((m) => ({
+    default: m.CalendarConfirmDialog,
+  }))
+);
+
+export const MerchShopModal = lazyWithRetry(() =>
+  import('../components/MerchShopModal').then((m) => ({
+    default: m.MerchShopModal,
+  }))
+);
+
+export const SiteAnalyticsModal = lazyWithRetry(() =>
+  import('../components/SiteAnalyticsModal').then((m) => ({
+    default: m.SiteAnalyticsModal,
+  }))
+);
+
+export const TalentMarketplaceModal = lazyWithRetry(() =>
+  import('../components/TalentMarketplaceModal').then((m) => ({
+    default: m.TalentMarketplaceModal,
+  }))
+);
+
+export const LiveCalendarModal = lazyWithRetry(() =>
+  import('../components/LiveCalendarModal').then((m) => ({
+    default: m.LiveCalendarModal,
+  }))
+);
+
+export const MemberHubModal = lazyWithRetry(() =>
+  import('../components/MemberHubModal').then((m) => ({
+    default: m.MemberHubModal,
+  }))
+);
+
+export const SiteSearchModal = lazyWithRetry(() =>
+  import('../components/SiteSearchModal').then((m) => ({
+    default: m.SiteSearchModal,
+  }))
+);
+
+export const FanBookingChatWidget = lazyWithRetry(() =>
+  import('../components/FanBookingChatWidget').then((m) => ({
+    default: m.FanBookingChatWidget,
+  }))
+);
+
+export const TipArtistDialog = lazyWithRetry(() =>
+  import('../components/TipArtistDialog').then((m) => ({
+    default: m.TipArtistDialog,
+  }))
+);
