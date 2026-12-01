@@ -988,6 +988,9 @@ export async function upsertListenerProfileInFirestore(profile: ListenerProfile)
     skills: sanitizeSkillsList(profile.skills),
     availableForHire: Boolean(profile.availableForHire),
     rateLabel: (profile.rateLabel || '').trim().slice(0, 50),
+    preferredSplitPct: Number.isFinite(profile.preferredSplitPct || 0)
+      ? Math.max(0, Math.min(95, Math.round(profile.preferredSplitPct || 0)))
+      : 0,
     socialLinks: sanitizeSocialLinks(profile.socialLinks),
     completedBookingsCount: Math.max(0, Math.min(100000, Math.round(profile.completedBookingsCount || 0))),
     marketplaceValueGenerated: Math.max(0, Math.min(100000000, Math.round(profile.marketplaceValueGenerated || 0))),
@@ -1048,6 +1051,10 @@ export function subscribeLeaderboard(
           skills: Array.isArray(data.skills) ? data.skills : [],
           availableForHire: Boolean(data.availableForHire),
           rateLabel: data.rateLabel ?? '',
+          preferredSplitPct:
+            typeof data.preferredSplitPct === 'number' && Number.isFinite(data.preferredSplitPct)
+              ? Math.max(0, Math.min(95, Math.round(data.preferredSplitPct)))
+              : 0,
           socialLinks: sanitizeSocialLinks(data.socialLinks),
           completedBookingsCount: data.completedBookingsCount ?? 0,
           marketplaceValueGenerated: data.marketplaceValueGenerated ?? 0,
@@ -2707,6 +2714,8 @@ export async function submitSiteSponsorBooking(params: {
   placementZones?: string[];
   customPlacement?: string;
   startDate?: string;
+  endDate?: string;
+  dateRangeLabel?: string;
   contactName: string;
   contactEmail: string;
   contactPhone?: string;
@@ -2789,18 +2798,22 @@ export async function submitSiteSponsorBooking(params: {
   try {
     bookingRef = await submitEventTicketBooking({
       tourId: `sponsor-${sponsorId}`,
-      eventTitle: `Sponsor Placement: ${cleanBrandName} (${params.slotTier})`,
+      eventTitle: `Sponsor Placement: ${cleanBrandName} (${params.dateRangeLabel || params.slotTier})`.slice(0, 120),
       city: placementSummary.slice(0, 80),
       fullName: params.contactName.trim() || cleanBrandName,
       email: params.contactEmail.trim() || BIZ_CONTACT.email,
       phone: params.contactPhone?.trim() || undefined,
-      ticketTier: `${params.slotTier}${params.budget?.trim() ? ` · ${params.budget.trim()}` : ''}`.slice(0, 50),
+      ticketTier: `${params.dateRangeLabel || params.slotTier}${params.budget?.trim() ? ` · ${params.budget.trim()}` : ''}`.slice(0, 50),
       quantity: Math.max(1, allPlacements.length || 1),
       notes: [
         `Brand: ${cleanBrandName}`,
         `Tagline: ${cleanTagline}`,
         `Placements: ${placementSummary}`,
-        params.startDate?.trim() ? `Start Date: ${params.startDate.trim()}` : '',
+        params.dateRangeLabel?.trim()
+          ? `Dates: ${params.dateRangeLabel.trim()}`
+          : params.startDate?.trim()
+          ? `Start Date: ${params.startDate.trim()}${params.endDate?.trim() ? ` → ${params.endDate.trim()}` : ''}`
+          : '',
         cleanUrl ? `URL: ${cleanUrl}` : '',
         params.notes?.trim() ? `Notes: ${params.notes.trim()}` : '',
       ]
@@ -3076,13 +3089,15 @@ export async function submitRadioAdSlotBooking(params: {
   placementZones?: string[];
   customPlacement?: string;
   startDate?: string;
+  endDate?: string;
+  dateRangeLabel?: string;
   contactName: string;
   contactEmail: string;
   paymentMethod?: string;
 }): Promise<{ slot: RadioAdSlot; bookingRef: string }> {
   const planMeta =
     RADIO_AD_PLANS.find((p) => p.id === params.slotPlan) || RADIO_AD_PLANS[0];
-  const safeUnits = Math.max(1, Math.min(planMeta.maxUnits, Math.round(params.durationUnits || 1)));
+  const safeUnits = Math.max(1, Math.min(24, Math.min(planMeta.maxUnits, Math.round(params.durationUnits || 1))));
   const rawBudget = Number(params.budgetUsd);
   const safeBudgetUsd = Number.isFinite(rawBudget)
     ? Math.max(1, Math.min(50000, Math.round(rawBudget * 100) / 100))
@@ -3090,8 +3105,22 @@ export async function submitRadioAdSlotBooking(params: {
 
   const slotId = `rad_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const nowMs = Date.now();
-  const startsAt = new Date(nowMs).toISOString();
-  const expiresAt = new Date(nowMs + safeUnits * planMeta.unitMs).toISOString();
+  const parsedStartMs =
+    params.startDate && /^\d{4}-\d{2}-\d{2}$/.test(params.startDate)
+      ? Date.parse(`${params.startDate}T00:00:00`)
+      : NaN;
+  const parsedEndMs =
+    params.endDate && /^\d{4}-\d{2}-\d{2}$/.test(params.endDate)
+      ? Date.parse(`${params.endDate}T23:59:59`)
+      : NaN;
+  const startsAtMs =
+    Number.isFinite(parsedStartMs) && parsedStartMs > nowMs ? parsedStartMs : nowMs;
+  const expiresAtMs =
+    Number.isFinite(parsedEndMs) && parsedEndMs > startsAtMs
+      ? parsedEndMs
+      : startsAtMs + safeUnits * planMeta.unitMs;
+  const startsAt = new Date(startsAtMs).toISOString();
+  const expiresAt = new Date(expiresAtMs).toISOString();
   const cleanBrand = params.stationOrBrand.trim().slice(0, 60) || 'Ad Sponsor';
   const cleanCopy = params.adCopy.trim().slice(0, 140) || 'Live Ad Placement';
 
@@ -3148,17 +3177,21 @@ export async function submitRadioAdSlotBooking(params: {
   try {
     bookingRef = await submitEventTicketBooking({
       tourId: `ad-slot-${slotId}`,
-      eventTitle: `Ad Placement (${planMeta.id} x${safeUnits}): ${cleanBrand}`,
+      eventTitle: `Ad Placement (${params.dateRangeLabel || `${planMeta.id} x${safeUnits}`}): ${cleanBrand}`.slice(0, 120),
       city: placementSummary.slice(0, 80),
       fullName: params.contactName.trim() || cleanBrand,
       email: params.contactEmail.trim() || BIZ_CONTACT.email,
-      ticketTier: `${planMeta.id} · ${safeUnits} ${safeUnits === 1 ? planMeta.unitLabel : planMeta.unitPlural} · $${safeBudgetUsd}`.slice(0, 50),
+      ticketTier: `${params.dateRangeLabel || `${planMeta.id} · ${safeUnits} ${safeUnits === 1 ? planMeta.unitLabel : planMeta.unitPlural}`} · $${safeBudgetUsd}`.slice(0, 50),
       quantity: safeUnits,
       notes: [
         `Brand: ${cleanBrand}`,
         `Copy: ${cleanCopy}`,
         `Placements: ${placementSummary}`,
-        params.startDate?.trim() ? `Start Date: ${params.startDate.trim()}` : '',
+        params.dateRangeLabel?.trim()
+          ? `Dates: ${params.dateRangeLabel.trim()}`
+          : params.startDate?.trim()
+          ? `Start Date: ${params.startDate.trim()}${params.endDate?.trim() ? ` → ${params.endDate.trim()}` : ''}`
+          : '',
         `Budget: $${safeBudgetUsd}`,
         `Payment: ${params.paymentMethod || 'Card / Invoice'}`,
         cleanUrl ? `URL: ${cleanUrl}` : '',

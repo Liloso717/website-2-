@@ -58,7 +58,6 @@ import {
   MusicBattle,
   PlatformFilter,
   ReactionKey,
-  SOCIAL_WALL_POSTS,
   SuggestionCategory,
   WallNote,
   WallPinType,
@@ -189,7 +188,7 @@ const OFFICIAL_ANNOUNCEMENTS: OfficialAnnouncement[] = [
   },
 ];
 
-type WallSectionTab = 'chat' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions' | 'feed';
+type WallSectionTab = 'chat' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions';
 
 const FORUM_CATEGORIES: ForumCategory[] = [
   'Music & Stems',
@@ -659,10 +658,6 @@ export function SocialWallModal({
     return null;
   }, [displayedMessages, listenerProfile]);
 
-  const filteredPosts = useMemo(() => {
-    return SOCIAL_WALL_POSTS.filter((post) => post.platform === 'x');
-  }, []);
-
   const filteredForumThreads = useMemo(() => {
     if (forumFilter === 'All') return forumThreads;
     return forumThreads.filter((t) => t.category === forumFilter);
@@ -1010,9 +1005,7 @@ export function SocialWallModal({
       ? 'Public Forum'
       : sectionTab === 'battles'
       ? 'Music Battles'
-      : sectionTab === 'suggestions'
-      ? 'Feedback & Votes'
-      : 'Tweets';
+      : 'Feedback & Votes';
 
   const sectionSubtitle =
     sectionTab === 'chat'
@@ -1025,9 +1018,7 @@ export function SocialWallModal({
       ? `${forumThreads.length} discussion threads`
       : sectionTab === 'battles'
       ? `${musicBattles.length} active track matchups`
-      : sectionTab === 'suggestions'
-      ? `${suggestions.length} listener ideas`
-      : `${filteredPosts.length} tweets · @biggs717o`;
+      : `${suggestions.length} listener ideas`;
 
   return (
     <div
@@ -1047,7 +1038,7 @@ export function SocialWallModal({
                 Messages &amp; Social Wall
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Group chat · Notes · Forum · Battles · Tweets
+                Group chat · Notes · Forum · Battles
               </p>
             </div>
 
@@ -1232,15 +1223,6 @@ export function SocialWallModal({
                   isLight: false,
                   Icon: Lightbulb,
                   iconColor: 'text-violet-200',
-                },
-                {
-                  id: 'feed' as WallSectionTab,
-                  title: 'Tweets',
-                  subtitle: '@biggs717o · Latest tweets on X',
-                  glassClass: 'lg-silver',
-                  isLight: true,
-                  Icon: Sparkles,
-                  iconColor: 'text-[#007AFF]',
                 },
               ] as const
             ).map(({ id, title, subtitle, glassClass, isLight, Icon, iconColor }, idx, arr) => (
@@ -3394,256 +3376,6 @@ export function SocialWallModal({
               })}
             </div>
           )}
-        </div>
-      )}
-
-      {/* SECTION 6: TWEETS FEED (X / @biggs717o) */}
-      {sectionTab === 'feed' && (
-        <div className="space-y-4">
-          <div className="rounded-[24px] bg-white/92 border border-white p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img
-                src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
-                alt="@biggs717o Tweets"
-                className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-sm shrink-0"
-              />
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-[#007AFF]">
-                  Tweets on X
-                </div>
-                <h3
-                  className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  @biggs717o
-                </h3>
-              </div>
-            </div>
-
-            <a
-              href="https://x.com/biggs717o?s=21"
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => onTriggerHaptic(8)}
-              className="lg-pill lg-obsidian !justify-between px-3.5 py-2 min-h-[42px] gap-2 shrink-0"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="lg-icon-lens w-6 h-6 text-[10px] font-bold">X</span>
-                <span className="text-xs font-semibold whitespace-nowrap">Follow @biggs717o</span>
-              </div>
-              <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
-            </a>
-          </div>
-
-          {/* TWEETS GRID */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {filteredPosts.map((post) => {
-              const activeReactionKey = reactions[post.id];
-              const ActiveReactionIcon = REACTION_OPTIONS.find(
-                (r) => r.key === activeReactionKey
-              )?.Icon;
-
-              const bubbleBgClass =
-                post.bubbleStyle === 'blue'
-                  ? 'bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white'
-                  : post.bubbleStyle === 'green'
-                  ? 'bg-gradient-to-b from-[#34C759] to-[#24B24B] text-white'
-                  : 'bg-[#E9E9EB] text-[#111318]';
-
-              const followGlassClass =
-                post.platform === 'x'
-                  ? 'lg-obsidian'
-                  : post.platform === 'instagram'
-                  ? 'lg-sunset'
-                  : post.platform === 'tiktok'
-                  ? 'lg-cyan'
-                  : 'lg-emerald';
-
-              return (
-                <article
-                  key={post.id}
-                  className="group relative rounded-[24px] bg-white/92 border border-white p-4 flex flex-col justify-between gap-3 shadow-xs transition-transform duration-200 hover:-translate-y-0.5 text-slate-900"
-                >
-                  {/* Sender Row + Liquid Glass Follow Button */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="relative shrink-0">
-                        <img
-                          src={post.avatar}
-                          alt={post.author}
-                          loading="lazy"
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          className="w-9 h-9 rounded-full object-cover ring-2 ring-white shadow-xs"
-                        />
-                        <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900 text-white text-[8px] font-bold flex items-center justify-center ring-2 ring-white">
-                          {post.platformCode}
-                        </span>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 text-xs font-bold text-slate-900 truncate">
-                          <span className="truncate">{post.author}</span>
-                          <span className="w-3.5 h-3.5 rounded-full bg-[#007AFF] inline-flex items-center justify-center shrink-0">
-                            <Check className="w-2.5 h-2.5 text-white" strokeWidth={2.8} />
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 truncate">
-                          {post.handle} · {post.timestamp}
-                        </div>
-                      </div>
-                    </div>
-
-                    <a
-                      href={post.followUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={() => onTriggerHaptic(8)}
-                      className={`lg-pill ${followGlassClass} pl-3 pr-2.5 py-1.5 min-h-[36px] text-[11px] font-semibold shrink-0 gap-1 whitespace-nowrap`}
-                    >
-                      <span>{post.followLabel}</span>
-                      <ArrowUpRight className="w-3 h-3" strokeWidth={2.4} />
-                    </a>
-                  </div>
-
-                  {/* Clean Unboxed Metadata */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 px-0.5">
-                    <span className="font-medium text-slate-700">{post.editionTag}</span>
-                    <span>{post.platformName}</span>
-                  </div>
-
-                  {/* Authentic iMessage Bubble with Corner Tapback */}
-                  <div
-                    className={`relative rounded-[20px] rounded-bl-[5px] px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${bubbleBgClass}`}
-                  >
-                    <p>{post.caption}</p>
-                    {ActiveReactionIcon && (
-                      <span className="absolute -top-2.5 -right-2 w-6 h-6 rounded-full bg-white text-[#007AFF] border border-slate-200 flex items-center justify-center shadow animate-fadeIn">
-                        <ActiveReactionIcon className="w-3.5 h-3.5" />
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Media Preview */}
-                  {post.mediaUrl && (
-                    <a
-                      href={post.postUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="relative aspect-video w-full rounded-2xl bg-slate-100 overflow-hidden block group/media"
-                    >
-                      <img
-                        src={post.mediaUrl}
-                        alt={post.caption}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover group-hover/media:scale-105 transition-transform duration-500"
-                      />
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                      {post.mediaOverlayTag && (
-                        <div className="pointer-events-none absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-black/65 text-white text-[10px] font-semibold">
-                          {post.mediaOverlayTag}
-                        </div>
-                      )}
-                      <div className="pointer-events-none absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[10px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow flex items-center gap-1">
-                        <span>Open {post.platformName}</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </div>
-                    </a>
-                  )}
-
-                  {/* Footer: Metrics, Tapback Bar & Liquid Glass Actions */}
-                  <div className="pt-2.5 border-t border-slate-100 space-y-2.5">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex items-center gap-1">
-                          <Heart className="w-3 h-3 text-rose-500" />
-                          {post.metrics.likes}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MessageCircle className="w-3 h-3 text-slate-400" />
-                          {post.metrics.comments}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Share2 className="w-3 h-3 text-slate-400" />
-                          {post.metrics.sharesOrViews}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-slate-400">{post.deliveryStatus}</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        {REACTION_OPTIONS.map(({ key, label, Icon }) => {
-                          const isActive = activeReactionKey === key;
-                          return (
-                            <button
-                              key={key}
-                              type="button"
-                              onClick={() => {
-                                onToggleReaction(post.id, key);
-                                onTriggerHaptic(8);
-                              }}
-                              title={label}
-                              aria-label={label}
-                              className={`lg-pill w-8 h-8 cursor-pointer ${
-                                isActive ? 'lg-blue-send scale-105' : 'lg-silver'
-                              }`}
-                            >
-                              <Icon
-                                className={`w-3.5 h-3.5 ${
-                                  isActive ? 'text-white' : 'text-slate-600'
-                                }`}
-                                strokeWidth={2.2}
-                              />
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSectionTab('notes');
-                            setNotePinType(
-                              post.platform === 'tiktok' || post.platform === 'youtube'
-                                ? 'clip'
-                                : 'note'
-                            );
-                            setNoteDraft(post.caption.slice(0, 200));
-                            setNoteMediaUrl(post.postUrl);
-                            onTriggerHaptic(8);
-                          }}
-                          className="lg-pill lg-silver px-3 py-1.5 min-h-[34px] text-[11px] font-semibold cursor-pointer gap-1 whitespace-nowrap"
-                          title="Pin this moment to the Visitor Wall"
-                        >
-                          <Pin className="w-3 h-3 text-[#007AFF]" />
-                          <span>Pin</span>
-                        </button>
-
-                        {post.inSiteAction && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onNavigateModal(post.inSiteAction!.modalTarget);
-                              onTriggerHaptic(8);
-                            }}
-                            className="lg-pill lg-obsidian pl-3 pr-2 py-1.5 min-h-[34px] text-[11px] font-semibold cursor-pointer gap-1.5 whitespace-nowrap"
-                          >
-                            <span>{post.inSiteAction.label}</span>
-                            <span className="lg-icon-lens w-5 h-5">
-                              <ChevronRight className="w-3 h-3 text-white" strokeWidth={2.4} />
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
         </div>
       )}
     </div>

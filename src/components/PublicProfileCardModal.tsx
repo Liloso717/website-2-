@@ -12,6 +12,7 @@ import {
   Copy,
   ExternalLink,
   Link2,
+  Lock,
   MapPin,
   Share2,
   ShieldCheck,
@@ -37,6 +38,7 @@ import {
   formatAtHandle,
 } from '../services/profileLinks';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
+import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
 
 interface PublicProfileCardModalProps {
   targetProfile: ListenerProfile | null;
@@ -46,6 +48,7 @@ interface PublicProfileCardModalProps {
   portfolioItems: TalentPortfolioItem[];
   profileReviews: ProfileReview[];
   ugcBookings?: UgcBooking[];
+  isVipMember?: boolean;
   onClose: () => void;
   onRequestCreateProfile: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
@@ -61,6 +64,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   portfolioItems,
   profileReviews,
   ugcBookings = [],
+  isVipMember = false,
   onClose,
   onRequestCreateProfile,
   onTriggerHaptic,
@@ -558,6 +562,20 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                 </div>
               )}
 
+              {targetProfile.preferredSplitPct && targetProfile.preferredSplitPct > 0 && (
+                <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Lock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                    <span className="font-extrabold text-[#0F172A]">
+                      Preferred Split Locked: {targetProfile.preferredSplitPct}%
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#1D4ED8] shrink-0">
+                    Non-Negotiable
+                  </span>
+                </div>
+              )}
+
               {/* Verified Portfolio & Social Links */}
               {socialRows.length > 0 && (
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -614,6 +632,16 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* Profile Quick Facts, Book Me Services (Bundles · Shoutouts · Paid Model · Fitting · Hair Model) & Monthly Subscriptions */}
+              <CreatorServicesAndSubsSection
+                targetProfile={targetProfile}
+                currentProfile={currentProfile}
+                isOwner={Boolean(currentProfile && currentProfile.profileId === targetProfile.profileId)}
+                isVipMember={isVipMember}
+                onTriggerHaptic={onTriggerHaptic}
+                onShowToast={onShowToast}
+              />
 
               {/* Profile Reviews directly on the Branded Profile Card */}
               <ProfileReviewsSection

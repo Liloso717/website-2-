@@ -150,14 +150,21 @@ export interface UgcFeeBreakdown {
   platformServiceFeeUsd: number;
   agencyFeeRate: number;
   agencyFeeUsd: number;
+  nonVipBookingFeeUsd: number;
   totalFeesUsd: number;
   creatorNetUsd: number;
+  depositRate: number;
+  nonRefundableDepositUsd: number;
+  dueAtBookingUsd: number;
+  remainingBalanceUsd: number;
+  feeTierLabel: string;
 }
 
 /**
- * Platform-mediated UGC booking fee calculator.
- * - Platform Service Fee: 8% (5% for VIP Creators/Brands)
- * - Agency Fee: 5% (2.5% for VIP Brand Club)
+ * Platform-mediated booking fee calculator:
+ * - Paid / VIP Members: ONLY ONE fee — Agency Fee ONLY (5%), $0 Platform Fee, $0 Non-VIP Booking Fee.
+ * - Non-Paid / Non-VIP Members: Platform Fee (8%) + Agency Fee (5%) + $15 Non-VIP Booking Fee.
+ * - Non-Refundable Booking Deposit: 25% of gross booking value collected upfront when booking.
  */
 export function computeUgcBookingFees(params: {
   pricingModel: 'firm' | 'percentage_split';
@@ -175,13 +182,20 @@ export function computeUgcBookingFees(params: {
         );
 
   const grossCents = Math.round(grossBase * 100);
-  const platformServiceFeeRate = params.isVipBrand ? 0.05 : 0.08;
-  const agencyFeeRate = params.isVipBrand ? 0.025 : 0.05;
+  const isVip = Boolean(params.isVipBrand);
+  const platformServiceFeeRate = isVip ? 0 : 0.08;
+  const agencyFeeRate = 0.05;
+  const nonVipBookingFeeCents = isVip || grossCents === 0 ? 0 : 1500;
 
   const platformCents = Math.round(grossCents * platformServiceFeeRate);
   const agencyCents = Math.round(grossCents * agencyFeeRate);
-  const totalFeesCents = platformCents + agencyCents;
-  const netCents = Math.max(0, grossCents - totalFeesCents);
+  const totalFeesCents = platformCents + agencyCents + nonVipBookingFeeCents;
+  const netCents = Math.max(0, grossCents - (platformCents + agencyCents));
+
+  const depositRate = 0.25;
+  const depositCents = Math.round(grossCents * depositRate);
+  const dueAtBookingCents = depositCents + nonVipBookingFeeCents;
+  const remainingBalanceCents = Math.max(0, grossCents - depositCents);
 
   return {
     grossValueUsd: grossCents / 100,
@@ -189,8 +203,79 @@ export function computeUgcBookingFees(params: {
     platformServiceFeeUsd: platformCents / 100,
     agencyFeeRate,
     agencyFeeUsd: agencyCents / 100,
+    nonVipBookingFeeUsd: nonVipBookingFeeCents / 100,
     totalFeesUsd: totalFeesCents / 100,
     creatorNetUsd: netCents / 100,
+    depositRate,
+    nonRefundableDepositUsd: depositCents / 100,
+    dueAtBookingUsd: dueAtBookingCents / 100,
+    remainingBalanceUsd: remainingBalanceCents / 100,
+    feeTierLabel: isVip
+      ? 'VIP Single Fee (Agency Fee Only · $0 Platform Fee)'
+      : 'Non-VIP (Platform Fee + Agency Fee + Booking Fee)',
+  };
+}
+
+export interface CreatorSubscriptionSplit {
+  monthlyPriceUsd: number;
+  platformCutRate: number;
+  platformCutUsd: number;
+  creatorNetUsd: number;
+}
+
+/**
+ * Creator monthly fan subscription revenue split (default 15% platform cut, 85% creator payout).
+ */
+export function computeCreatorSubscriptionSplit(
+  monthlyPriceUsd: number,
+  platformCutRate = 0.15
+): CreatorSubscriptionSplit {
+  const safeCents = Math.max(0, Math.round((monthlyPriceUsd || 0) * 100));
+  const clampedRate = Math.max(0.05, Math.min(0.4, platformCutRate));
+  const cutCents = Math.round(safeCents * clampedRate);
+  const netCents = Math.max(0, safeCents - cutCents);
+  return {
+    monthlyPriceUsd: safeCents / 100,
+    platformCutRate: clampedRate,
+    platformCutUsd: cutCents / 100,
+    creatorNetUsd: netCents / 100,
+  };
+}
+
+export interface FeaturedListingFeeBreakdown {
+  basePriceUsd: number;
+  platformFeeRate: number;
+  platformFeeUsd: number;
+  agencyFeeRate: number;
+  agencyFeeUsd: number;
+  totalDueUsd: number;
+  feeSummaryLabel: string;
+}
+
+/**
+ * Marketplace Featured Listing checkout fees:
+ * - VIP members pay Agency Fee ONLY (5%, $0 Platform Fee).
+ * - Non-VIP pay Platform Fee (8%) + Agency Fee (5%).
+ */
+export function computeFeaturedListingTotal(
+  basePriceUsd: number,
+  isVipMember: boolean
+): FeaturedListingFeeBreakdown {
+  const baseCents = Math.max(0, Math.round((basePriceUsd || 0) * 100));
+  const platformFeeRate = isVipMember ? 0 : 0.08;
+  const agencyFeeRate = 0.05;
+  const platformCents = Math.round(baseCents * platformFeeRate);
+  const agencyCents = Math.round(baseCents * agencyFeeRate);
+  return {
+    basePriceUsd: baseCents / 100,
+    platformFeeRate,
+    platformFeeUsd: platformCents / 100,
+    agencyFeeRate,
+    agencyFeeUsd: agencyCents / 100,
+    totalDueUsd: (baseCents + platformCents + agencyCents) / 100,
+    feeSummaryLabel: isVipMember
+      ? 'VIP Member · Agency Fee Only (5%)'
+      : 'Non-VIP · Platform (8%) + Agency (5%)',
   };
 }
 
@@ -201,14 +286,21 @@ export interface EventTicketPricing {
   unitPriceUsd: number;
   subtotalUsd: number;
   discountUsd: number;
+  afterDiscountSubtotalUsd: number;
+  platformFeeRate: number;
+  platformFeeUsd: number;
+  agencyFeeRate: number;
+  agencyFeeUsd: number;
+  totalFeesUsd: number;
   totalUsd: number;
 }
 
 /**
- * Event ticket pricing with Profile & VIP tier discounts:
- * - No Profile: 0% discount (Standard)
- * - Free Profile: 15% off + event access
- * - Paid / VIP Profile: 30% off + priority access
+ * Event ticket pricing with Profile & VIP tier discounts + transparent ticketing fees:
+ * - Discounts: No Profile 0%, Free Profile 15% off, Paid / VIP Profile 30% off.
+ * - Ticketing Fees:
+ *   - Paid / VIP Members: Single Agency Ticketing Fee ONLY (3.5%), $0 Platform Fee.
+ *   - Non-VIP Members: Platform Ticketing Fee (6%) + Agency Ticketing Fee (3.5%).
  */
 export function computeEventTicketTotals(params: {
   baseUnitUsd: number;
@@ -219,7 +311,7 @@ export function computeEventTicketTotals(params: {
   const qty = Math.max(1, Math.min(20, Math.floor(params.quantity || 1)));
   const discountPercent = params.isVipMember ? 30 : params.hasProfile ? 15 : 0;
   const tierBenefitLabel = params.isVipMember
-    ? 'VIP Profile (-30%)'
+    ? 'VIP Profile (-30% · Agency Fee Only)'
     : params.hasProfile
     ? 'Profile Member (-15%)'
     : 'Standard (Create Profile for 15% Off)';
@@ -229,6 +321,14 @@ export function computeEventTicketTotals(params: {
     discountPercent,
     platformFeePercent: 0,
   });
+
+  const afterDiscountCents = Math.round(math.totalUsd * 100);
+  const platformFeeRate = params.isVipMember ? 0 : 0.06;
+  const agencyFeeRate = 0.035;
+  const platformFeeCents = Math.round(afterDiscountCents * platformFeeRate);
+  const agencyFeeCents = Math.round(afterDiscountCents * agencyFeeRate);
+  const totalFeesCents = platformFeeCents + agencyFeeCents;
+  const finalTotalCents = afterDiscountCents + totalFeesCents;
 
   const unitCents = Math.round(
     Math.round(params.baseUnitUsd * 100) * ((100 - discountPercent) / 100)
@@ -241,7 +341,13 @@ export function computeEventTicketTotals(params: {
     unitPriceUsd: unitCents / 100,
     subtotalUsd: math.subtotalUsd,
     discountUsd: math.discountUsd,
-    totalUsd: math.totalUsd,
+    afterDiscountSubtotalUsd: afterDiscountCents / 100,
+    platformFeeRate,
+    platformFeeUsd: platformFeeCents / 100,
+    agencyFeeRate,
+    agencyFeeUsd: agencyFeeCents / 100,
+    totalFeesUsd: totalFeesCents / 100,
+    totalUsd: finalTotalCents / 100,
   };
 }
 

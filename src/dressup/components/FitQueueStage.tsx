@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
+import { ShoppingBag } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -29,13 +29,11 @@ import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
-import { ItemArtwork } from './ItemArtwork';
 import { HangTagRail } from './HangTagRail';
 import { WardrobeTray } from './WardrobeTray';
-import { LookbookFigureThumb } from './LookbookFigureThumb';
-import { RunwaySketchFlourish } from './AtelierIllustrations';
 import { StudioTooltip } from './StudioTooltip';
 import { DripStats } from '../utils/dripMeter';
+import { RunwayLineupStage, RunwayQueueLook } from './RunwayLineupStage';
 
 export type StageFormation = 'queue' | 'rollcall';
 
@@ -85,6 +83,7 @@ interface FitQueueStageProps {
   totalPrice?: number;
   onAdvertiseBrand?: () => void;
   onOpenShopFit?: () => void;
+  onShopRunwayLook?: (look: RunwayQueueLook) => void;
 }
 
 function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
@@ -148,6 +147,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   totalPrice,
   onAdvertiseBrand,
   onOpenShopFit,
+  onShopRunwayLook,
 }) => {
   const [queuePos, setQueuePos] = useState(0);
   const [isDraggingLine, setIsDraggingLine] = useState(false);
@@ -462,8 +462,6 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   };
 
   const rollCallWheelAtRef = useRef(0);
-  const rollCallTouchStartRef = useRef<{ x: number; y: number } | null>(null);
-
   const stepActiveLook = useCallback(
     (delta: -1 | 1) => {
       if (queueLooks.length <= 1) return;
@@ -665,12 +663,14 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           onDragLeave={() => setIsDropTarget(false)}
           onDrop={handleDropPiece}
           className={`relative ${
-            isWardrobeOpen
+            formation === 'rollcall'
+              ? 'h-[560px] sm:h-[620px] shrink-0 md:h-auto md:flex-1'
+              : isWardrobeOpen
               ? 'h-[300px] sm:h-[360px] shrink-0 md:h-auto md:flex-1'
               : 'h-[360px] sm:h-[420px] shrink-0 md:h-auto md:flex-1'
           } md:min-h-[420px] min-w-0 w-full rounded-2xl sm:rounded-3xl overflow-hidden select-none ${
             formation === 'rollcall'
-              ? 'touch-pan-x bg-white shadow-[0_18px_48px_rgba(15,23,42,0.1)]'
+              ? 'touch-pan-y bg-[#0B0C10] shadow-[0_18px_48px_rgba(15,23,42,0.28)]'
               : `touch-pan-y ${activeStageBackdropClass}`
           } ${isDropTarget ? 'ring-3 ring-[#34C786] bg-[#E8FFF3]/35' : ''} ${
             formation === 'rollcall'
@@ -874,246 +874,52 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             </>
           )}
 
-          {/* ROLL CALL LINEUP MODE: Editorial Pure-White Composition (Towering Hero + Bottom-Baseline Flanking Looks + Right Vertical Editorial Copy) */}
-          {formation === 'rollcall' && (() => {
-            const flankingLooks = queueLooks
-              .map((look, idx) => ({ look, idx }))
-              .filter(({ idx }) => idx !== activeIndex);
-            const leftFlank = flankingLooks[0] ?? null;
-            const rightFlanks = flankingLooks.slice(1);
-            const heroNumLabel = String(activeIndex + 1).padStart(2, '0');
-
-            return (
-              <div
-                onTouchStart={(e) => {
-                  const t = e.touches[0];
-                  if (t) rollCallTouchStartRef.current = { x: t.clientX, y: t.clientY };
-                }}
-                onTouchEnd={(e) => {
-                  const start = rollCallTouchStartRef.current;
-                  rollCallTouchStartRef.current = null;
-                  const t = e.changedTouches[0];
-                  if (!start || !t) return;
-                  const dx = t.clientX - start.x;
-                  const dy = t.clientY - start.y;
-                  if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-                    stepActiveLook(dx < 0 ? 1 : -1);
+          {/* LIVE RUNWAY LINEUP MODE: Watch Models Walk the Catwalk & Shop Outfits Directly */}
+          {formation === 'rollcall' && (
+            <RunwayLineupStage
+              looks={queueLooks}
+              activeIndex={activeIndex}
+              onSelectLookIndex={(idx) => serveLookAt(idx)}
+              onStepLook={(delta) => stepActiveLook(delta)}
+              servedHeroCanvasRef={servedHeroCanvasRef}
+              digitalTwin={digitalTwin}
+              favoriteIds={favoriteIds}
+              onToggleFavorite={onToggleFavorite}
+              onShopLook={(look) => {
+                onTickSound();
+                if (onShopRunwayLook) {
+                  onShopRunwayLook(look);
+                } else {
+                  if (look.preset) {
+                    onLoadPresetToStudio(look.preset, false);
                   }
-                }}
-                className="relative w-full h-full bg-white overflow-hidden"
-              >
-                {/* Top-Right Architectural Brand Header + Vertical Rotated Editorial Copy + Active Look Number & Clean Steppers */}
-                <div className="absolute top-4 sm:top-6 right-3 sm:right-6 z-30 flex flex-col items-end">
-                  <div className="pointer-events-none font-display font-bold text-xs sm:text-base tracking-[0.14em] text-[#111111] uppercase whitespace-nowrap">
-                    &lt;THEWCLUBBIGGS&gt;
-                  </div>
+                  onOpenShopFit?.();
+                }
+              }}
+              onStyleLookOnTurntable={(look) => {
+                onTickSound();
+                if (look.preset) {
+                  onLoadPresetToStudio(look.preset, true);
+                  serveLookAt(0);
+                }
+                onFormationChange('queue');
+              }}
+              onTryPieceOnTurntable={(item, baseLook) => {
+                onTickSound();
+                onEquipItemOnLive(item, undefined, baseLook.preset);
+                serveLookAt(0);
+                onFormationChange('queue');
+              }}
+              onTickSound={onTickSound}
+            />
+          )}
 
-                  <div className="mt-3 sm:mt-4 flex flex-col items-end gap-3 sm:gap-4">
-                    <p
-                      style={{ writingMode: 'vertical-rl' }}
-                      className="pointer-events-none hidden sm:block rotate-180 text-[9px] lg:text-[10px] leading-[1.45] tracking-[0.02em] text-neutral-500 max-h-[210px] lg:max-h-[250px] text-left font-normal"
-                    >
-                      TheWclubbiggs archive combines Y2K luxury tailoring with
-                      digital twin styling. {activeLook.name} — curated for
-                      clean silhouette presence, high-impact outerwear, and
-                      direct IRL storefront acquisition.
-                    </p>
-
-                    <div className="pointer-events-none flex items-center gap-2">
-                      <RunwaySketchFlourish className="hidden sm:block w-5 h-11 text-neutral-500" />
-                      <div className="overflow-hidden h-9 sm:h-11 flex items-center">
-                        <AnimatePresence mode="wait" initial={false}>
-                          <motion.div
-                            key={heroNumLabel}
-                            initial={{ y: 16, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            exit={{ y: -16, opacity: 0 }}
-                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                            className="font-sans font-light text-2xl sm:text-3xl lg:text-4xl tracking-tight text-neutral-500 leading-none"
-                          >
-                            {heroNumLabel}
-                          </motion.div>
-                        </AnimatePresence>
-                      </div>
-                    </div>
-
-                    {queueLooks.length > 1 && (
-                      <div className="flex items-center gap-1">
-                        <StudioTooltip
-                          label="Previous Look"
-                          shortcut="←"
-                          placement="bottom"
-                        >
-                          <motion.button
-                            whileHover={{ scale: 1.08 }}
-                            whileTap={{ scale: 0.9 }}
-                            type="button"
-                            onClick={() => stepActiveLook(-1)}
-                            aria-label="Previous look in roll call"
-                            className="w-8 h-8 sm:w-7 sm:h-7 rounded-full border border-neutral-200 hover:border-black bg-white/90 hover:bg-black text-neutral-700 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </motion.button>
-                        </StudioTooltip>
-                        <StudioTooltip
-                          label="Next Look"
-                          shortcut="→"
-                          placement="bottom"
-                        >
-                          <motion.button
-                            whileHover={{ scale: 1.08 }}
-                            whileTap={{ scale: 0.9 }}
-                            type="button"
-                            onClick={() => stepActiveLook(1)}
-                            aria-label="Next look in roll call"
-                            className="w-8 h-8 sm:w-7 sm:h-7 rounded-full border border-neutral-200 hover:border-black bg-white/90 hover:bg-black text-neutral-700 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                          >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </motion.button>
-                        </StudioTooltip>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Giant Towering Selected Hero Model (Left-of-Center, Grounded on Floor Baseline) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTickSound();
-                    onFormationChange('queue');
-                  }}
-                  title={`${activeLook.name} — Click to style on turntable`}
-                  aria-label={`Style ${activeLook.name} on turntable`}
-                  className="absolute bottom-4 sm:bottom-5 left-[42%] sm:left-[35%] -translate-x-1/2 h-[calc(100%-30px)] sm:h-[calc(100%-36px)] aspect-[3/5] max-w-[66%] z-20 flex items-end justify-center cursor-pointer group"
-                >
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                      key={activeLook.id}
-                      initial={{ opacity: 0, y: 12, scale: 0.975 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.985 }}
-                      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                      className="relative h-full w-full flex items-end justify-center pointer-events-none transition-transform duration-300 group-hover:scale-[1.015]"
-                    >
-                      <VirtualTryOnHeroCanvas
-                        canvasRef={servedHeroCanvasRef}
-                        equippedItems={activeLook.equippedItems}
-                        colorwayId={activeLook.colorwayId}
-                        digitalTwin={activeLook.isUserLive ? digitalTwin : null}
-                        angle={activeAngle}
-                        poseId={activePoseId}
-                        alt={activeLook.name}
-                        className="h-full w-full"
-                      />
-                      {activeLook.equippedItems
-                        .filter((eq) => !isFlatLayPiece(eq.itemId))
-                        .map((eq) => {
-                          const meta = getItemById(eq.itemId);
-                          if (!meta) return null;
-                          return (
-                            <div
-                              key={eq.instanceId}
-                              style={{
-                                left: `${eq.x}%`,
-                                top: `${eq.y}%`,
-                                width: `${meta.baseWidthPct}%`,
-                                zIndex:
-                                  meta.zLayer === 'behind' ? 5 : 22 + eq.zIndex,
-                                transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
-                                  eq.rotation
-                                }deg) scaleX(${eq.flipped ? -1 : 1})`,
-                              }}
-                              className="absolute pointer-events-none"
-                            >
-                              <ItemArtwork
-                                itemId={eq.itemId}
-                                className="w-full h-auto block"
-                              />
-                            </div>
-                          );
-                        })}
-                    </motion.div>
-                  </AnimatePresence>
-                </button>
-
-                {/* Bottom-Left Flanking Standing Model (Look 02) */}
-                {leftFlank && (
-                  <button
-                    key={leftFlank.look.id}
-                    type="button"
-                    onClick={() => {
-                      onTickSound();
-                      serveLookAt(leftFlank.idx);
-                    }}
-                    title={`Select ${leftFlank.look.name}`}
-                    className="absolute bottom-2 sm:bottom-3 left-1.5 sm:left-4 z-30 h-[36%] sm:h-[42%] w-[21%] sm:w-[15%] max-w-[140px] flex flex-col items-center justify-end cursor-pointer group"
-                  >
-                    <div className="relative flex-1 w-full min-h-0 flex items-end justify-center transition-transform duration-200 group-hover:scale-105">
-                      <LookbookFigureThumb
-                        equippedItems={leftFlank.look.equippedItems}
-                        colorwayId={leftFlank.look.colorwayId}
-                        digitalTwin={
-                          leftFlank.look.isUserLive ? digitalTwin : null
-                        }
-                        angle="front"
-                        poseId="relaxed-stand"
-                        alt={leftFlank.look.name}
-                      />
-                    </div>
-                    <span className="mt-1 text-[10px] sm:text-xs font-medium tracking-tight text-neutral-800 group-hover:text-black whitespace-nowrap">
-                      Look {String(leftFlank.idx + 1).padStart(2, '0')}
-                    </span>
-                  </button>
-                )}
-
-                {/* Bottom-Right Flanking Row of Standing Models (Scrollable if > 3 Looks) */}
-                <div className="absolute bottom-2 sm:bottom-3 right-1.5 sm:right-5 z-30 h-[36%] sm:h-[42%] w-[56%] sm:w-[48%] max-w-[480px] flex items-end justify-start sm:justify-end gap-1 sm:gap-2 overflow-x-auto no-scrollbar touch-pan-x px-0.5">
-                  {rightFlanks.map(({ look, idx }) => (
-                    <button
-                      key={look.id}
-                      type="button"
-                      onClick={() => {
-                        onTickSound();
-                        serveLookAt(idx);
-                      }}
-                      title={`Select ${look.name}`}
-                      className={`relative h-full ${
-                        rightFlanks.length <= 3
-                          ? 'flex-1 min-w-[66px]'
-                          : 'w-[32%] min-w-[74px] shrink-0'
-                      } flex flex-col items-center justify-end cursor-pointer group`}
-                    >
-                      <div className="relative flex-1 w-full min-h-0 flex items-end justify-center transition-transform duration-200 group-hover:scale-105">
-                        <LookbookFigureThumb
-                          equippedItems={look.equippedItems}
-                          colorwayId={look.colorwayId}
-                          digitalTwin={look.isUserLive ? digitalTwin : null}
-                          angle="front"
-                          poseId="relaxed-stand"
-                          alt={look.name}
-                        />
-                      </div>
-                      <span className="mt-1 text-[10px] sm:text-xs font-medium tracking-tight text-neutral-800 group-hover:text-black whitespace-nowrap">
-                        Look {String(idx + 1).padStart(2, '0')}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Shop Fit CTA Positioned Right Beside the Dress-Up Model */}
-          {onOpenShopFit && (
+          {/* Shop Fit CTA Positioned Right Beside the Turntable Model (Runway Lineup has its own dedicated Shop Panel) */}
+          {onOpenShopFit && formation !== 'rollcall' && (
             <div
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
-              className={`absolute z-[36] ${
-                formation === 'rollcall'
-                  ? 'top-2.5 right-2.5 sm:top-4 sm:right-4'
-                  : 'bottom-2.5 right-2.5 sm:bottom-4 sm:right-4'
-              }`}
+              className="absolute z-[36] bottom-2.5 right-2.5 sm:bottom-4 sm:right-4"
             >
               <StudioTooltip
                 label="Shop This Fit IRL"
@@ -1178,8 +984,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         </AnimatePresence>
       </div>
 
-      {/* Compact Garment Rail Strictly Below the Hero (Hidden when Wardrobe is Open) */}
-      {!isWardrobeOpen && (
+      {/* Compact Garment Rail Strictly Below the Turntable Hero (Hidden when Wardrobe is Open or in Live Runway Lineup) */}
+      {!isWardrobeOpen && formation !== 'rollcall' && (
         <div className="shrink-0">
           <HangTagRail
             items={railItems}

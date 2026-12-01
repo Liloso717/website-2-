@@ -117,6 +117,7 @@ interface ListenerClubModalProps {
     primaryTalent?: string;
     secondaryTalent?: string;
     availableForHire?: boolean;
+    preferredSplitPct?: number;
     socialLinks?: ProfileSocialLinks;
   }) => Promise<void>;
   onAddQuizPoints: (points: number, sourceLabel: string) => Promise<void>;

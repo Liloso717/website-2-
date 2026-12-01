@@ -2,7 +2,6 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
-  ArrowRight,
   BookmarkPlus,
   Dices,
   HelpCircle,
@@ -1054,7 +1053,7 @@ export function DressUpStudio({
         <header className="flex items-center justify-between gap-1.5 sm:gap-4 shrink-0 z-30 min-w-0">
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
             <img
-              src="/assets/aistudio/thewclubbiggs_logo.png"
+              src="/assets/aistudio/thewclubbiggs_logo.webp"
               alt="TheWclubbiggs mascot logo"
               draggable={false}
               className="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 select-none drop-shadow-[0_1px_1px_rgba(27,24,21,0.18)]"
@@ -1364,6 +1363,13 @@ export function DressUpStudio({
                     setIsToolsMenuOpen(false);
                     handleOpenPresent();
                   }}
+                  onShopRunwayLook={(look) => {
+                    setIsToolsMenuOpen(false);
+                    if (look.preset) {
+                      handleApplyPreset(look.preset);
+                    }
+                    handleOpenPresent();
+                  }}
                 />
               </Suspense>
             </motion.main>
@@ -1373,11 +1379,63 @@ export function DressUpStudio({
         {/* Minimal Icon-First Bottom Bar (Single-Row Thumb-Friendly on Mobile + Desktop) */}
         {studioMode === 'queue' && (
           <footer className="relative flex items-center justify-between gap-2 pt-1 shrink-0 min-w-0">
-            {/* Bottom-Left: Wardrobe Toggle + Clean Studio Tools Popover (Zero Clutter, Zero Clipping) */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* Bottom-Left: Unified Wardrobe | Stage Pill Switcher + Live Runway Lineup + Studio Tools */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <StudioTooltip
-                label={isWardrobeOpen ? 'Hide Wardrobe' : 'Open Wardrobe & Poses'}
-                hint="Filter brands, Drip, Aura & Y2K poses"
+                label="Wardrobe & Full Stage"
+                hint="Switch between the Wardrobe drawer and Full Stage garment rail in one tap"
+                placement="top"
+              >
+                <div
+                  role="group"
+                  aria-label="Switch between Wardrobe and Stage"
+                  className="sims4-btn h-10 p-1 rounded-full inline-flex items-center gap-0.5 shrink-0"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTick();
+                      haptics.triggerTap();
+                      setIsToolsMenuOpen(false);
+                      setStageFormation('queue');
+                      setIsWardrobeOpen(true);
+                    }}
+                    aria-pressed={stageFormation === 'queue' && isWardrobeOpen}
+                    className={`h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                      stageFormation === 'queue' && isWardrobeOpen
+                        ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
+                        : 'text-[#1B1815]/75 hover:text-[#1B1815]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                    <span>Wardrobe</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTick();
+                      haptics.triggerTap();
+                      setIsToolsMenuOpen(false);
+                      setStageFormation('queue');
+                      setIsWardrobeOpen(false);
+                    }}
+                    aria-pressed={stageFormation === 'queue' && !isWardrobeOpen}
+                    className={`h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                      stageFormation === 'queue' && !isWardrobeOpen
+                        ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
+                        : 'text-[#1B1815]/75 hover:text-[#1B1815]'
+                    }`}
+                  >
+                    <RotateCw className="w-3.5 h-3.5 shrink-0" />
+                    <span>Stage</span>
+                  </button>
+                </div>
+              </StudioTooltip>
+
+              {/* Direct Live Runway Lineup Toggle */}
+              <StudioTooltip
+                label="Live Runway Lineup"
+                hint="Watch models walk the runway & shop outfits"
                 placement="top"
               >
                 <button
@@ -1386,33 +1444,30 @@ export function DressUpStudio({
                     soundEngine.playTick();
                     haptics.triggerTap();
                     setIsToolsMenuOpen(false);
-                    setIsWardrobeOpen((prev) => {
-                      const next = !prev;
-                      if (next) setStageFormation('queue');
-                      return next;
-                    });
+                    if (stageFormation === 'rollcall') {
+                      setStageFormation('queue');
+                    } else {
+                      setIsWardrobeOpen(false);
+                      setStageFormation('rollcall');
+                    }
                   }}
-                  className={`sims4-btn h-10 px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
-                    isWardrobeOpen
+                  className={`sims4-btn h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
+                    stageFormation === 'rollcall'
                       ? 'sims4-active-cyan text-[#0D2F8A]'
                       : 'text-[#1B1815]'
                   }`}
-                  aria-label={isWardrobeOpen ? 'Hide wardrobe' : 'Open wardrobe'}
-                  aria-pressed={isWardrobeOpen}
+                  aria-label="Open live runway lineup"
+                  aria-pressed={stageFormation === 'rollcall'}
                 >
-                  {isWardrobeOpen ? (
-                    <X className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <span>Wardrobe</span>
+                  <Users className="w-3.5 h-3.5 shrink-0" />
+                  <span>Lineup</span>
                 </button>
               </StudioTooltip>
 
               <div ref={toolsMenuRef} className="relative shrink-0">
                 <StudioTooltip
                   label="Studio Tools"
-                  hint="View mode, 360° rotate, shuffle & reset"
+                  hint="Turntable, Runway Lineup, 360° rotate, shuffle & reset"
                   placement="top"
                   disabled={isToolsMenuOpen}
                 >
@@ -1434,12 +1489,6 @@ export function DressUpStudio({
                   >
                     <MoreHorizontal className="w-4 h-4 shrink-0" />
                     <span className="hidden sm:inline">Tools</span>
-                    {stageFormation === 'rollcall' && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#0D2F8A] ring-2 ring-[#FAF3E1]"
-                      />
-                    )}
                   </button>
                 </StudioTooltip>
 
@@ -1470,8 +1519,8 @@ export function DressUpStudio({
                               : 'text-[#1B1815]/75 hover:text-[#1B1815]'
                           }`}
                         >
-                          <ArrowRight className="w-3.5 h-3.5" />
-                          <span>Runway</span>
+                          <RotateCw className="w-3.5 h-3.5" />
+                          <span>Turntable</span>
                         </button>
                         <button
                           type="button"

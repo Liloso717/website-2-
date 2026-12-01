@@ -10,17 +10,15 @@ import {
 
 export const MEDIA_ASSETS = {
   shirtlessHeroImage: '/assets/aistudio/IMG_3789_717d5b6a.jpeg',
-  modelBaseTurnaroundSheet: '/assets/aistudio/model_turnaround_straight_arms.jpg',
+  modelBaseTurnaroundSheet: '/assets/aistudio/model_turnaround_straight_arms.webp',
   modelBaseTurnaroundSheetAlt: '/assets/aistudio/IMG_3797_df87e9f1.jpeg',
-  modelBaseThreeQuarterSheet: '/assets/aistudio/model_three_quarter_straight_arms.jpg',
+  modelBaseThreeQuarterSheet: '/assets/aistudio/model_three_quarter_straight_arms.webp',
   modelBaseTPoseSheet: '/assets/aistudio/IMG_3799_744622da.jpeg',
-  clothingFlatLay: '/assets/aistudio/IMG_3787_d65c0f84.jpeg',
+  clothingFlatLay: '/assets/aistudio/IMG_3787_d65c0f84.webp',
   heroImage: '/assets/aistudio/IMG_3771_edd67552.jpeg',
   profileImage: '/assets/aistudio/IMG_3035_df376adb.jpeg',
   profileLeftImage: '/assets/aistudio/IMG_3776_35683d74.jpeg',
   profileRightImage: '/assets/aistudio/IMG_3775_a63b110b.jpeg',
-  spinVideo:
-    '/assets/aistudio/_users_74cadc5a-0834-4fff-b631-b631cc4eafed_generated_cccc162c-fb7d-4e5b-adbb-dfdc559ca424_generated_video_7dd39dfb.mp4',
   revealVideo: '/assets/aistudio/reveal_video.mp4',
 };
 
@@ -842,8 +840,8 @@ export const PRESET_LOOKS: PresetLook[] = [
     itemIds: ['vvs-grillz', 'cash-sack', 'cash-band', 'tag-webstepper', 'glint-burst'],
   },
   {
-    id: 'video-shoot-03',
-    name: '2003 Video Shoot',
+    id: 'gold-rush-fit',
+    name: 'Gold Rush',
     subtitle: 'Gold rush suit, spinner & chalice',
     colorway: 'gold',
     backdrop: 'magazine',
@@ -880,6 +878,17 @@ export const PRESET_LOOKS: PresetLook[] = [
     colorway: 'onyx',
     backdrop: 'spotlight',
     itemIds: ['bling-fitted', 'vvs-grillz', 'knuckle-rings', 'vip-sash', 'pink-flip'],
+  },
+  {
+    id: 'sponsored-tom-ford',
+    name: 'Tom Ford',
+    subtitle: 'Espresso croc leather blazer & tailored suit',
+    colorway: 'chocolate',
+    backdrop: 'studio',
+    sponsored: true,
+    sponsorBrand: 'Tom Ford',
+    sponsorBadge: 'Exclusive Slot (1/1)',
+    itemIds: ['croc-blazer', 'croc-trousers', 'croc-loafers'],
   },
 ];
 

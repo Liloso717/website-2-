@@ -2156,7 +2156,14 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (
+        req.path.startsWith('/assets/') ||
+        /\.(?:js|mjs|css|map|wasm|png|jpe?g|webp|svg|ico|woff2?)$/i.test(req.path)
+      ) {
+        res.status(404).end();
+        return;
+      }
       res.setHeader('Cache-Control', 'no-cache');
       res.status(200).sendFile(path.join(distDir, 'index.html'));
     });

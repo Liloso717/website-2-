@@ -47,8 +47,9 @@ import {
   type IpodSoundType,
 } from '../utils/ipodSounds';
 import type { IpodFmRulerDialHandle, RadioBand } from './IpodFmRulerDial';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-const FmRadioWidgetBody = React.lazy(() =>
+const FmRadioWidgetBody = lazyWithRetry(() =>
   import('./IpodFmRulerDial').then((m) => ({ default: m.FmRadioWidgetBody }))
 );
 
@@ -3367,7 +3368,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
 
   if (hidden) return null;
 
-  return (
+  const floatingContent = (
     <>
       {/* 1. DESKTOP PERSISTENT FLOATING IPOD WIDGET (Mounted ONLY on desktop viewports to save mobile CPU/RAM!) */}
       {isDesktopViewport && (
@@ -3407,7 +3408,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
         </aside>
       )}
 
-      {/* 2. FLOATING IPOD MINI-WIDGET BAR (Draggable on mobile & minimized desktop!) */}
+      {/* 2. FLOATING IPOD MINI-WIDGET BAR (Fixed to bottom of screen viewport, draggable on mobile & minimized desktop!) */}
       <nav
         ref={miniBarRef}
         data-no-scrub
@@ -3424,7 +3425,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               }
             : undefined
         }
-        className={`fixed z-[60] mb-safe ${
+        className={`fixed z-[60] ${
           isDraggingMini
             ? 'transition-none scale-[1.02]'
             : 'transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
@@ -3432,8 +3433,8 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
           miniPos
             ? ''
             : isModalOpen
-            ? 'bottom-2 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-3 md:bottom-3'
-            : 'bottom-2 left-1/2 -translate-x-1/2'
+            ? 'bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-3 md:bottom-3'
+            : 'bottom-[max(0.625rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2'
         } ${isDesktopCollapsed ? 'block' : 'block md:hidden'}`}
       >
         <div
@@ -3594,4 +3595,6 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
       )}
     </>
   );
+
+  return typeof document !== 'undefined' ? createPortal(floatingContent, document.body) : floatingContent;
 });

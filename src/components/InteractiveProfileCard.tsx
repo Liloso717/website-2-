@@ -15,8 +15,10 @@ import {
   ExternalLink,
   Globe,
   Link2,
+  Lock,
   MapPin,
   Palette,
+  Percent,
   RotateCcw,
   Share2,
   ShieldCheck,
@@ -81,6 +83,7 @@ interface InteractiveProfileCardProps {
     talentHeadline?: string;
     primaryTalent?: string;
     secondaryTalent?: string;
+    preferredSplitPct?: number;
     socialLinks?: ProfileSocialLinks;
   }) => Promise<void>;
   onTriggerHaptic: (pattern?: number | number[]) => void;
@@ -153,6 +156,11 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
   const [secondaryTalent, setSecondaryTalent] = useState(
     normalizeTalentCategory(profile?.secondaryTalent)
   );
+  const [preferredSplitInput, setPreferredSplitInput] = useState<string>(
+    profile?.preferredSplitPct && profile.preferredSplitPct > 0
+      ? String(profile.preferredSplitPct)
+      : ''
+  );
   const [bioHeadline, setBioHeadline] = useState(
     profile?.tagline || profile?.talentHeadline || ''
   );
@@ -182,6 +190,11 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
       setCity(profile?.city || '');
       setPrimaryTalent(normalizeTalentCategory(profile?.primaryTalent));
       setSecondaryTalent(normalizeTalentCategory(profile?.secondaryTalent));
+      setPreferredSplitInput(
+        profile?.preferredSplitPct && profile.preferredSplitPct > 0
+          ? String(profile.preferredSplitPct)
+          : ''
+      );
       setBioHeadline(profile?.tagline || profile?.talentHeadline || '');
       setPortfolioSocialInput(
         formatProfileSocialLinksInput(profile?.socialLinks, profile?.socialHandle)
@@ -267,6 +280,10 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         normalizeTalentCategory(profile.primaryTalent) ||
       normalizeTalentCategory(secondaryTalent) !==
         normalizeTalentCategory(profile.secondaryTalent) ||
+      (preferredSplitInput.trim() === ''
+        ? 0
+        : Math.max(0, Math.min(95, Math.round(Number(preferredSplitInput) || 0)))) !==
+        (profile.preferredSplitPct || 0) ||
       bioHeadline.trim() !== (profile.tagline || profile.talentHeadline || '').trim() ||
       portfolioSocialInput.trim() !== baseSocial.trim() ||
       avatarTone !== (profile.avatarTone || 'navy') ||
@@ -279,6 +296,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
     city,
     primaryTalent,
     secondaryTalent,
+    preferredSplitInput,
     bioHeadline,
     portfolioSocialInput,
     avatarTone,
@@ -316,6 +334,11 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
     setCity(profile?.city || '');
     setPrimaryTalent(normalizeTalentCategory(profile?.primaryTalent));
     setSecondaryTalent(normalizeTalentCategory(profile?.secondaryTalent));
+    setPreferredSplitInput(
+      profile?.preferredSplitPct && profile.preferredSplitPct > 0
+        ? String(profile.preferredSplitPct)
+        : ''
+    );
     setBioHeadline(profile?.tagline || profile?.talentHeadline || '');
     setPortfolioSocialInput(
       formatProfileSocialLinksInput(profile?.socialLinks, profile?.socialHandle)
@@ -376,6 +399,10 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         socialHandle: parsedSocials.socialHandle,
         primaryTalent: normalizeTalentCategory(primaryTalent),
         secondaryTalent: normalizeTalentCategory(secondaryTalent),
+        preferredSplitPct:
+          preferredSplitInput.trim() === ''
+            ? 0
+            : Math.max(0, Math.min(95, Math.round(Number(preferredSplitInput) || 0))),
         talentHeadline: cleanBio.slice(0, 90),
         socialLinks: parsedSocials.socialLinks,
       });
@@ -975,6 +1002,71 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
               className={`${inlineFieldClass} w-full text-sm font-bold text-[#0F172A] placeholder:text-slate-400 placeholder:font-medium`}
             />
           </div>
+        </div>
+
+        {/* Locked Creator Preferred Split Setting (Non-Negotiable on Deals) */}
+        <div className="pt-3 border-t border-slate-100 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0F172A]">
+              <Lock className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+              <span>Preferred Deal Split (Non-Negotiable)</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex items-center h-8 px-2.5 rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] focus-within:border-[#2563EB]">
+                <input
+                  type="number"
+                  min={0}
+                  max={95}
+                  value={preferredSplitInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === '') {
+                      setPreferredSplitInput('');
+                      return;
+                    }
+                    const clamped = Math.max(0, Math.min(95, Math.round(Number(raw) || 0)));
+                    setPreferredSplitInput(clamped === 0 ? '' : String(clamped));
+                  }}
+                  placeholder="Not set"
+                  aria-label="Creator Preferred Split Percentage"
+                  className="w-14 bg-transparent text-xs font-extrabold tabular-nums text-[#0F172A] focus:outline-none text-right"
+                />
+                <Percent className="w-3 h-3 text-[#2563EB] ml-1 shrink-0" />
+              </div>
+              {[25, 40, 50, 60, 70].map((pct) => {
+                const active = Number(preferredSplitInput) === pct;
+                return (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic(4);
+                      setPreferredSplitInput(active ? '' : String(pct));
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold tabular-nums cursor-pointer border transition-colors ${
+                      active
+                        ? 'bg-[#0F172A] border-[#0F172A] text-white'
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {pct}%
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            {Number(preferredSplitInput) > 0 ? (
+              <>
+                <span className="font-bold text-[#1D4ED8]">
+                  Locked at {Math.min(95, Math.round(Number(preferredSplitInput)))}%:
+                </span>{' '}
+                Brands and other creators booking or teaming up with you on split deals cannot edit, lower, or disagree with your profile split.
+              </>
+            ) : (
+              'Set your preferred % split here so brands and other creators must honor it on every split deal and Collab Bundle.'
+            )}
+          </p>
         </div>
 
         {/* Direct On-Card Single Input for Work / Portfolio / Social Media */}

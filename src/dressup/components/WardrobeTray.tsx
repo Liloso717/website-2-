@@ -37,6 +37,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { ItemArtwork } from './ItemArtwork';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
+import { shareFeatureLink } from '../../utils/shareFeature';
 
 type ClothingTypeFilter = MerchFilterCategory;
 
@@ -363,6 +364,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   const isTouchDevice = isMobileOrLowMemDevice();
   const [showPresets, setShowPresets] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [showSponsorInfo, setShowSponsorInfo] = useState(false);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [clothingTypeFilter, setClothingTypeFilter] =
@@ -789,6 +791,69 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             })}
           </div>
         )}
+        {/* Exclusive Single-Brand Sponsored Slot (1/1) + Expandable Guide for Other Brands */}
+        {!isCatalogFilteredView && (() => {
+          const exclusiveSponsor = PRESET_LOOKS.find((p) => p.sponsored);
+          if (!exclusiveSponsor) return null;
+          return (
+            <div className="mb-1.5 space-y-1">
+              <div className="flex items-center justify-between gap-2 py-0.5 px-0.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
+                    Sponsored (1/1)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onApplyPreset(exclusiveSponsor)}
+                    title={`${exclusiveSponsor.sponsorBrand || exclusiveSponsor.name} — ${exclusiveSponsor.subtitle}`}
+                    className="px-2 py-1 rounded-lg bg-[#FFFDF7] hover:bg-white border border-[#1E1B18]/18 text-[10.5px] font-bold text-[#1B1815] transition-colors cursor-pointer truncate"
+                  >
+                    {exclusiveSponsor.sponsorBrand || exclusiveSponsor.name}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSponsorInfo((prev) => !prev)}
+                  aria-expanded={showSponsorInfo}
+                  className="shrink-0 text-[10px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                >
+                  <span>{showSponsorInfo ? 'Close' : 'Claim this slot?'}</span>
+                  <ChevronDown
+                    className={`w-3 h-3 transition-transform ${showSponsorInfo ? 'rotate-180' : ''}`}
+                  />
+                </button>
+              </div>
+
+              {showSponsorInfo && (
+                <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/15 p-2.5 text-[10.5px] text-[#3B332A] space-y-1.5 animate-fadeIn">
+                  <div className="font-extrabold text-[#1B1815]">
+                    Exclusive 1-Brand Outfit Placement
+                  </div>
+                  <p className="leading-snug text-[#5E5242]">
+                    Only one brand holds this featured dress-up slot at a time. To feature your
+                    brand&apos;s outfit or piece(s) next, submit your pieces and desired campaign
+                    dates through Virtual Brand Ambassador booking—approved partners rotate into
+                    the exclusive slot by priority bid.
+                  </p>
+                  {onAdvertiseBrand && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSponsorInfo(false);
+                        onAdvertiseBrand();
+                      }}
+                      className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#0D2F8A] hover:underline cursor-pointer"
+                    >
+                      <span>Apply for the next Sponsored Slot</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Collapsible Starter Fits Quick Drawer */}
         <AnimatePresence initial={false}>
           {showPresets && (
@@ -801,23 +866,48 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               className="mb-2.5 p-2 rounded-2xl bg-white/80 border border-white grid grid-cols-2 gap-1.5"
             >
               {PRESET_LOOKS.map((preset) => (
-                <motion.button
-                  whileTap={{ scale: 0.96 }}
+                <div
                   key={preset.id}
-                  type="button"
-                  onClick={() => {
-                    onApplyPreset(preset);
-                    setShowPresets(false);
-                  }}
-                  className="sims4-btn px-2.5 py-2 rounded-xl text-left cursor-pointer"
+                  className="sims4-btn px-2.5 py-2 rounded-xl text-left flex flex-col justify-between gap-1"
                 >
-                  <div className="text-xs font-bold text-[#0F172A] truncate">
-                    {preset.name}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onApplyPreset(preset);
+                      setShowPresets(false);
+                    }}
+                    className="text-left cursor-pointer w-full"
+                  >
+                    {preset.sponsored && (
+                      <div className="text-[9px] font-black uppercase tracking-wider text-[#0D2F8A] truncate">
+                        Sponsored
+                      </div>
+                    )}
+                    <div className="text-xs font-bold text-[#0F172A] truncate">
+                      {preset.name}
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      {preset.subtitle}
+                    </div>
+                  </button>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void shareFeatureLink({
+                          feature: 'sponsored-outfit',
+                          id: preset.id,
+                          title: `${preset.name} · Thewclubbiggs® Fitcheck`,
+                          text: `Check out the ${preset.name} outfit in Thewclubbiggs® Fitcheck!`,
+                        });
+                      }}
+                      className="text-[10px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <Share2 className="w-2.5 h-2.5" />
+                      <span>Share</span>
+                    </button>
                   </div>
-                  <div className="text-[10px] text-slate-500 truncate">
-                    {preset.subtitle}
-                  </div>
-                </motion.button>
+                </div>
               ))}
             </motion.div>
           )}
@@ -1052,24 +1142,6 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         ) : (
           /* Modern Sims 4 Frosted White Partner-Brand Item Grid */
           <div>
-            {/* Native Brand Placement Callout */}
-            <button
-              type="button"
-              onClick={() => onAdvertiseBrand?.()}
-              title="Feature your brand's clothing pieces & accessories in the Mrbiggs717o dress-up game"
-              className="w-full mb-2 px-2.5 py-1.5 rounded-xl bg-[#FAF3E1]/90 hover:bg-[#F3E8CE] border border-[#1E1B18]/15 text-[#1B1815] transition-colors flex items-center justify-between gap-2 text-left cursor-pointer group"
-            >
-              <span className="min-w-0 flex items-center gap-1.5 text-[10.5px] sm:text-[11px]">
-                <span className="font-extrabold text-[#0D2F8A] whitespace-nowrap">
-                  Advertise your brand here
-                </span>
-                <span className="text-[#5E5242] font-medium truncate">
-                  · Feature your clothes &amp; accessories
-                </span>
-              </span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </button>
-
             {isCatalogFilteredView && clothingTypeFilter !== 'bundles' && (
               <div className="flex items-center justify-between mb-1.5 px-0.5 text-[11px] font-semibold text-slate-500">
                 <span>

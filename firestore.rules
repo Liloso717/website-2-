@@ -180,7 +180,7 @@ service cloud.firestore {
                'clubPoints', 'pointsSpent', 'completedQuestIds', 'redeemedRewardIds',
                'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
                'dailyActivityMap',
-               'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'socialLinks',
+               'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'preferredSplitPct', 'socialLinks',
                'completedBookingsCount', 'marketplaceValueGenerated', 'referralCode', 'referredBy', 'referralCount', 'profileCouponClaimed',
                'xpScore', 'createdAt', 'updatedAt', 'ownerUid'
              ]) &&
@@ -239,6 +239,7 @@ service cloud.firestore {
              )) &&
              (!('availableForHire' in data) || data.availableForHire is bool) &&
              (!('rateLabel' in data) || (data.rateLabel is string && data.rateLabel.size() <= 50)) &&
+             (!('preferredSplitPct' in data) || (data.preferredSplitPct is number && data.preferredSplitPct >= 0 && data.preferredSplitPct <= 95)) &&
              (!('socialLinks' in data) || isValidSocialLinksMap(data.socialLinks)) &&
              (!('completedBookingsCount' in data) || (data.completedBookingsCount is number && data.completedBookingsCount >= 0 && data.completedBookingsCount <= 100000)) &&
              (!('marketplaceValueGenerated' in data) || (data.marketplaceValueGenerated is number && data.marketplaceValueGenerated >= 0 && data.marketplaceValueGenerated <= 100000000)) &&
@@ -829,6 +830,15 @@ service cloud.firestore {
              (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() > 0 && data.completedAt.size() <= 40));
     }
 
+    // Enforce creator's locked preferred split when booking on a percentage_split model
+    function matchesCreatorPreferredSplit(data) {
+      return data.pricingModel != 'percentage_split' ||
+             !exists(/databases/$(database)/documents/listener_profiles/$(data.creatorProfileId)) ||
+             !('preferredSplitPct' in get(/databases/$(database)/documents/listener_profiles/$(data.creatorProfileId)).data) ||
+             get(/databases/$(database)/documents/listener_profiles/$(data.creatorProfileId)).data.preferredSplitPct <= 0 ||
+             data.splitPercentage == get(/databases/$(database)/documents/listener_profiles/$(data.creatorProfileId)).data.preferredSplitPct;
+    }
+
     // User profiles (PII protected: only owner or admin can read)
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
@@ -881,7 +891,7 @@ service cloud.firestore {
                       'clubPoints', 'pointsSpent', 'completedQuestIds', 'redeemedRewardIds',
                       'wheelSpins', 'battlesVoted', 'top10SharedCount', 'top10TrackIds',
                       'dailyActivityMap',
-                      'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'socialLinks',
+                      'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'preferredSplitPct', 'socialLinks',
                       'completedBookingsCount', 'marketplaceValueGenerated', 'referralCode', 'referredBy', 'referralCount', 'profileCouponClaimed',
                       'xpScore', 'updatedAt', 'ownerUid'
                     ]);
@@ -1336,7 +1346,8 @@ service cloud.firestore {
                     stampsOwnUid() &&
                     incoming().bookingId == bookingId &&
                     incoming().status == 'in_the_works' &&
-                    isValidUgcBooking(incoming());
+                    isValidUgcBooking(incoming()) &&
+                    matchesCreatorPreferredSplit(incoming());
       allow update: if isValidId(bookingId) &&
                     isValidUgcBooking(incoming()) &&
                     incoming().bookingId == existing().bookingId &&

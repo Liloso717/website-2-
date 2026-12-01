@@ -78,9 +78,9 @@ const MODE_TIPS: Record<
           'Open the Wardrobe drawer to filter by Brand, Price, Drip Score, and Aura, switch static Y2K poses, or drag items directly onto the model.',
       },
       {
-        title: 'Runway Focus & Roll Call Views',
+        title: 'Turntable Studio & Live Runway Lineup',
         detail:
-          'Toggle Runway Focus vs. Roll Call in the bottom-left switcher. Swipe horizontally or press Left / Right Arrows to step through preset looks.',
+          'Switch between the 360° Turntable and the live Runway Lineup in the bottom bar. Watch models walk down the catwalk, pause or spin 360°, and shop full outfits or individual pieces directly from the show.',
         badge: '← / →',
       },
       {
@@ -119,7 +119,7 @@ const KEYBOARD_SHORTCUTS: { keys: string; action: string }[] = [
   { keys: '1', action: 'Switch to 3D Order Rack' },
   { keys: '2', action: 'Switch to Dress Up Fit Check' },
   { keys: '3', action: 'Switch to Editorial Lookbook' },
-  { keys: '← / →', action: 'Step orders, Roll Call fits, or Lookbook spreads' },
+  { keys: '← / →', action: 'Step orders, Runway Lineup looks, or Lookbook spreads' },
   { keys: '?', action: 'Open or close Navigation & Tips guide' },
   { keys: 'Esc', action: 'Zoom out of rack close-up or close any open modal' },
 ];
@@ -439,7 +439,7 @@ export const ContextNavTip: React.FC<ContextNavTipProps> = ({
   if (studioMode === 'queue') {
     if (stageFormation === 'rollcall') {
       tipText =
-        'Swipe or press ← / → to step Roll Call looks · Tap any bottom figure to preview, or tap the center model to style.';
+        'Watch models walk the runway & shop the full outfit · Tap any queued look to send them down the catwalk, or tap the model to spin 360°.';
     } else if (isWardrobeOpen) {
       tipText =
         'Filter pieces by brand, price, Drip, or Aura · Tap or drag items onto the model, or open Pose Library for static Y2K stances.';

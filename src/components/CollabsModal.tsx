@@ -12,7 +12,6 @@ import {
   Sparkles,
   MapPin,
   Clock,
-  Wand2,
 } from 'lucide-react';
 import { ToyIconPlate } from './ToyIconPlate';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
@@ -74,51 +73,16 @@ export function CollabsModal({
   const [billboardBudgetRun, setBillboardBudgetRun] = useState('');
   const [billboardHeadline, setBillboardHeadline] = useState('YOUR BRAND × MRBIGGS717O');
   const [billboardTagline, setBillboardTagline] = useState('STREAM THE CATALOG · THEWCLUBBIGGS®');
-  const [billboardPalette, setBillboardPalette] = useState<'gold' | 'teal' | 'orange'>('gold');
   const [commercialLength, setCommercialLength] = useState<(typeof COMMERCIAL_LENGTHS)[number]>('30s Broadcast Spot');
   const [commercialVoiceover, setCommercialVoiceover] = useState(
     'Custom mrbiggs717o beat + 3D vinyl hero cameo + TikTok/IG cutdowns'
   );
-  const [appliedToast, setAppliedToast] = useState(false);
   const [submittedReceipt, setSubmittedReceipt] = useState<CrumpleReceiptData | null>(null);
 
   const displayBillboardLocation =
     billboardLocation.trim() || 'Your Chosen Billboard Location';
   const displayBillboardFormat =
     billboardFormat.trim() || 'Digital LED / Custom Format';
-
-  const paletteClasses =
-    billboardPalette === 'teal'
-      ? 'from-[#072B2A] via-[#0B1D2C] to-[#120F0C] border-[#35C8C2]/60 text-[#35C8C2]'
-      : billboardPalette === 'orange'
-      ? 'from-[#3A1606] via-[#1C0E08] to-[#120F0C] border-[#FF9C59]/60 text-[#FF9C59]'
-      : 'from-[#2D1D0D] via-[#18120B] to-[#0B1D2C] border-[#D4AF37]/65 text-[#F3E5AB]';
-
-  const handleLoadBriefIntoForm = () => {
-    if (studioTab === 'billboard') {
-      const locationText = billboardLocation.trim() || 'TBD (Client will specify exact location)';
-      const formatText = billboardFormat.trim() || 'Digital LED / Standard Billboard';
-      const runText = billboardBudgetRun.trim() || 'Open / Negotiable';
-      setCollabForm((prev) => ({
-        ...prev,
-        projectType: 'Digital Billboard Placement',
-        message: `[BILLBOARD SPEC] Client-Chosen Location: ${locationText}\nBoard Format / Size: ${formatText}\nRun Length / Budget: ${runText}\nHeadline: "${billboardHeadline}"\nSubline: "${billboardTagline}"\nColor Direction: ${billboardPalette.toUpperCase()}\nPlease confirm creative specs and licensing.`,
-      }));
-    } else if (studioTab === 'commercial') {
-      setCollabForm((prev) => ({
-        ...prev,
-        projectType: 'Custom Commercial Production',
-        message: `[COMMERCIAL SPEC] Format: ${commercialLength}\nHook / Concept: "${billboardHeadline}"\nDeliverables: ${commercialVoiceover}\nLooking to produce an official mrbiggs717o commercial spot & social campaign.`,
-      }));
-    } else {
-      setCollabForm((prev) => ({
-        ...prev,
-        projectType: 'Brand Collab',
-      }));
-    }
-    setAppliedToast(true);
-    setTimeout(() => setAppliedToast(false), 2200);
-  };
 
   return (
     <div className="space-y-5">
@@ -193,9 +157,7 @@ export function CollabsModal({
       {(studioTab === 'billboard' || studioTab === 'commercial') && (
         <div className="rounded-2xl border border-white/15 bg-black/65 p-4 space-y-4">
           {/* Live Visual Preview Frame */}
-          <div
-            className={`relative rounded-2xl border-2 bg-gradient-to-br ${paletteClasses} p-5 sm:p-6 overflow-hidden shadow-2xl`}
-          >
+          <div className="relative rounded-2xl border-2 bg-gradient-to-br from-[#2D1D0D] via-[#18120B] to-[#0B1D2C] border-[#D4AF37]/65 text-[#F3E5AB] p-5 sm:p-6 overflow-hidden shadow-2xl">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-white/75 mb-3">
               <span className="inline-flex items-center gap-1.5">
                 {studioTab === 'billboard' ? (
@@ -339,34 +301,6 @@ export function CollabsModal({
                   }
                   className="w-full bg-black/75 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FF9C59]"
                 />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div className="flex items-center gap-1.5">
-                  {(['gold', 'orange', 'teal'] as const).map((pal) => (
-                    <button
-                      key={pal}
-                      type="button"
-                      onClick={() => setBillboardPalette(pal)}
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-mono uppercase font-bold cursor-pointer border ${
-                        billboardPalette === pal
-                          ? 'bg-white text-black border-white'
-                          : 'bg-white/10 text-white/75 border-white/20'
-                      }`}
-                    >
-                      {pal}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleLoadBriefIntoForm}
-                  className="toy-btn toy-teal pl-2 pr-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Wand2 className="w-3.5 h-3.5 text-white" />
-                  <span>{appliedToast ? 'Spec Added to Brief!' : 'Use This Spec Below'}</span>
-                </button>
               </div>
             </div>
           </div>

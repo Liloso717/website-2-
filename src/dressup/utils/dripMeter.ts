@@ -43,7 +43,7 @@ const TIERS = [
   },
   {
     min: 50,
-    label: '2003 Video Shoot',
+    label: 'Gold Certified',
     accentHex: '#15803D',
     barGradient: 'linear-gradient(90deg, #4ADE80 0%, #15803D 100%)',
   },

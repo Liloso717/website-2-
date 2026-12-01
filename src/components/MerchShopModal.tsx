@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { lazy, Suspense } from 'react';
+import React, { Suspense } from 'react';
 import { ModalType } from '../types';
 import { GlassStarLoader } from './GlassStarLoader';
 import { AppErrorBoundary } from './AppErrorBoundary';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-const DressUpStudio = lazy(() =>
+const DressUpStudio = lazyWithRetry(() =>
   import('../dressup/DressUpStudio').then((m) => ({
     default: m.DressUpStudio,
   }))

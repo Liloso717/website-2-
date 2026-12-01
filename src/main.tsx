@@ -1,15 +1,109 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
+import heroFrontWebp from './assets/images/hero_front_1600.webp';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { DissolveProvider } from './components/dissolve/DissolveProvider';
+import {
+  clearStaleServiceWorkersAndCaches,
+  lazyWithRetry,
+  triggerChunkRecoveryReload,
+} from './utils/lazyWithRetry';
 import './index.css';
 
-const WetInkButtonsOverlay = lazy(() =>
+// Unregister any leftover dev Service Worker that could intercept Vite ES modules on Safari
+if (import.meta.env.DEV) {
+  void clearStaleServiceWorkersAndCaches();
+}
+
+// Recover cleanly if Vite reports a stale chunk preload error after an update
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    triggerChunkRecoveryReload();
+  });
+}
+
+// Load the full application (including Firebase SDK & services) lazily AFTER the first screen shows,
+// just like modal popups already load on demand.
+const LazyApp = lazyWithRetry(() => import('./App.tsx'));
+
+const WetInkButtonsOverlay = lazyWithRetry(() =>
   import('./components/WetInkButtonsOverlay').then((m) => ({
     default: m.WetInkButtonsOverlay,
   }))
 );
+
+function FirstScreenHeroShell() {
+  const isMobile =
+    typeof window !== 'undefined' && typeof window.innerWidth === 'number'
+      ? window.innerWidth < 640
+      : true;
+
+  return (
+    <div className="relative w-screen h-[100dvh] bg-black text-white overflow-hidden select-none">
+      <div
+        className="fixed inset-0 pointer-events-none flex items-center justify-center bg-black"
+        style={{ zIndex: 0 }}
+      >
+        <div
+          className="relative overflow-hidden bg-white w-full h-full sm:w-auto sm:h-auto"
+          style={
+            isMobile
+              ? {
+                  width: '100vw',
+                  height: '100dvh',
+                  paddingTop: '46px',
+                }
+              : {
+                  width: 'min(100vw, calc((100dvh - 48px) * 1080 / 1608))',
+                  height: 'min(calc(100dvh - 48px), calc(100vw * 1608 / 1080))',
+                  marginTop: '48px',
+                }
+          }
+        >
+          <img
+            src={heroFrontWebp}
+            alt="Mrbiggs717o Studio Portrait"
+            fetchPriority="high"
+            loading="eager"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            style={{
+              objectPosition: isMobile ? '50% 6%' : '50% 10%',
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DeferredAppRoot() {
+  const [firstScreenPainted, setFirstScreenPainted] = useState(false);
+
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setFirstScreenPainted(true);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  if (!firstScreenPainted) {
+    return <FirstScreenHeroShell />;
+  }
+
+  return (
+    <Suspense fallback={<FirstScreenHeroShell />}>
+      <LazyApp />
+    </Suspense>
+  );
+}
 
 function DesktopWetInkOverlay() {
   const [shouldMount, setShouldMount] = useState(false);
@@ -46,7 +140,7 @@ function DesktopWetInkOverlay() {
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
     <DissolveProvider>
-      <App />
+      <DeferredAppRoot />
       <DesktopWetInkOverlay />
     </DissolveProvider>
   </AppErrorBoundary>

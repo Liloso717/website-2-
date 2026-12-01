@@ -1,7 +1,7 @@
 import { createKeyerBuffers } from './chromaKey';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
 
-export const CLOTHING_FLAT_LAY_SRC = '/assets/aistudio/IMG_3787_d65c0f84.jpeg';
+export const CLOTHING_FLAT_LAY_SRC = '/assets/aistudio/IMG_3787_d65c0f84.webp';
 
 export interface FlatLayRegion {
   /** Normalized crop bounds [0..1] on the 2400x1792 flat-lay photo */

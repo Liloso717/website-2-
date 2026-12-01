@@ -4,20 +4,20 @@
  */
 
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import heroFront8k from '../assets/images/hero_front_8k_1795429895371.jpg';
-import heroLeft8k from '../assets/images/hero_left_8k_1795429894359.jpg';
-import heroRight8k from '../assets/images/hero_right_8k_1795429895482.jpg';
-import heroBack8k from '../assets/images/hero_back_8k_1795429895366.jpg';
+import heroFrontWebp from '../assets/images/hero_front_1600.webp';
+import heroLeftWebp from '../assets/images/hero_left_1600.webp';
+import heroRightWebp from '../assets/images/hero_right_1600.webp';
+import heroBackWebp from '../assets/images/hero_back_1600.webp';
 
 export const HERO_VIDEO_DURATION = 12.23;
 export const HERO_VIDEO_FRONT_TIME = 0.0;
 export const HERO_START_ANGLE_DEG = 0;
 
 export const HERO_TURNAROUND_ASSETS = {
-  frontPoster: heroFront8k,
-  leftProfile: heroLeft8k,
-  backView: heroBack8k,
-  rightProfile: heroRight8k,
+  frontPoster: heroFrontWebp,
+  leftProfile: heroLeftWebp,
+  backView: heroBackWebp,
+  rightProfile: heroRightWebp,
 } as const;
 
 export function normalizeHeroAngle(deg: number): number {
@@ -266,72 +266,38 @@ export const HeroTurntableStage = React.memo(
     const lastAngleRef = useRef<number>(initialAngleDeg);
     const allowVideoArc = !effectivePosterOnly;
     const [secondaryMediaReady, setSecondaryMediaReady] = useState<boolean>(false);
-    const [mobileBlobUrl, setMobileBlobUrl] = useState<string | null>(null);
-    const [mobileBlobFailed, setMobileBlobFailed] = useState<boolean>(false);
+    const [pageAppeared, setPageAppeared] = useState<boolean>(false);
 
-    // Unlock secondary hidden angles + 360 video ONLY when user interacts/rotates (saves 2-3MB + GPU decode battery on idle load)
+    // Show the lightweight 1600px WebP poster first; only allow video/side plates to attach after the first screen appears
+    useEffect(() => {
+      if (typeof window === 'undefined') return;
+      let idleId: number | null = null;
+      let timerId: number | null = null;
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      const rafId = window.requestAnimationFrame(() => {
+        if (typeof win.requestIdleCallback === 'function') {
+          idleId = win.requestIdleCallback(() => setPageAppeared(true), { timeout: 1400 });
+        } else {
+          timerId = window.setTimeout(() => setPageAppeared(true), 650);
+        }
+      });
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        if (idleId !== null) win.cancelIdleCallback?.(idleId);
+        if (timerId !== null) window.clearTimeout(timerId);
+      };
+    }, []);
+
+    // Unlock secondary angles + streaming hero video ONLY after first screen appears or user scrubs/rotates
     useEffect(() => {
       if (secondaryMediaReady) return;
-      if (videoActive) {
+      if (videoActive || pageAppeared) {
         setSecondaryMediaReady(true);
       }
-    }, [secondaryMediaReady, videoActive]);
-
-    // Fetch lightweight mobile scrub MP4 into an in-memory Blob URL ONLY after hero front plate is ready
-    // so initial site load never competes with a multi-MB video download.
-    useEffect(() => {
-      if (!allowVideoArc || !isMobileScreen || !secondaryMediaReady) {
-        if (!allowVideoArc || !isMobileScreen) {
-          setMobileBlobUrl(null);
-          setMobileBlobFailed(false);
-        }
-        return;
-      }
-
-      let cancelled = false;
-      let createdUrl: string | null = null;
-      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const primaryUrl = '/assets/aistudio/hero_scrub_mobile.mp4';
-
-      const loadBlob = async () => {
-        try {
-          const res = await fetch(primaryUrl, {
-            signal: controller?.signal,
-            cache: 'force-cache',
-          } as RequestInit);
-          const blob = res.ok ? await res.blob() : null;
-          if (cancelled) return;
-          if (blob && blob.size >= 10000) {
-            createdUrl = URL.createObjectURL(blob);
-            setMobileBlobUrl(createdUrl);
-            return;
-          }
-          const fallbackRes = await fetch('/assets/aistudio/hero_scrub.mp4', {
-            signal: controller?.signal,
-            cache: 'force-cache',
-          });
-          const fallbackBlob = fallbackRes.ok ? await fallbackRes.blob() : null;
-          if (!cancelled && fallbackBlob && fallbackBlob.size >= 10000) {
-            createdUrl = URL.createObjectURL(fallbackBlob);
-            setMobileBlobUrl(createdUrl);
-            return;
-          }
-          if (!cancelled) setMobileBlobFailed(true);
-        } catch {
-          if (!cancelled) setMobileBlobFailed(true);
-        }
-      };
-
-      loadBlob();
-
-      return () => {
-        cancelled = true;
-        controller?.abort();
-        if (createdUrl) {
-          URL.revokeObjectURL(createdUrl);
-        }
-      };
-    }, [allowVideoArc, isMobileScreen, secondaryMediaReady]);
+    }, [secondaryMediaReady, videoActive, pageAppeared]);
 
     const applyVisuals = (rawDeg: number, useVideo: boolean) => {
       lastAngleRef.current = rawDeg;
@@ -401,11 +367,10 @@ export const HeroTurntableStage = React.memo(
       [allowVideoArc, secondaryMediaReady]
     );
 
-    const mobileSrcReady = !isMobileScreen || Boolean(mobileBlobUrl) || mobileBlobFailed;
     const showVideoElement =
-      secondaryMediaReady && allowVideoArc && (!isMobileScreen || mobileVideoReady) && mobileSrcReady;
+      pageAppeared && secondaryMediaReady && allowVideoArc && (!isMobileScreen || mobileVideoReady || videoActive);
     const videoSrc = isMobileScreen
-      ? mobileBlobUrl || '/assets/aistudio/hero_scrub_mobile.mp4'
+      ? '/assets/aistudio/hero_scrub_mobile.mp4'
       : '/assets/aistudio/hero_scrub.mp4';
 
     useEffect(() => {
@@ -533,7 +498,7 @@ export const HeroTurntableStage = React.memo(
                   controls={false}
                   aria-hidden="true"
                   tabIndex={-1}
-                  preload={videoActive ? 'auto' : 'metadata'}
+                  preload={videoActive ? 'auto' : 'none'}
                   disablePictureInPicture
                   disableRemotePlayback
                   onLoadedMetadata={onVideoMetadata}

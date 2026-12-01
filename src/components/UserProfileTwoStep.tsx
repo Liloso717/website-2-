@@ -41,6 +41,7 @@ import { InteractiveProfileCard } from './InteractiveProfileCard';
 import { ProfileTalentPortfolioSection } from './ProfileTalentPortfolioSection';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileProgressPhotoBox } from './ProfileProgressPhotoBox';
+import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
 import { ToyTone } from './ToyIconPlate';
 
 type ProfileDomain = 'ugc' | 'music';
@@ -104,6 +105,7 @@ interface UserProfileTwoStepProps {
     primaryTalent?: string;
     secondaryTalent?: string;
     availableForHire?: boolean;
+    preferredSplitPct?: number;
     socialLinks?: ProfileSocialLinks;
   }) => Promise<void>;
   onOpenSection: (section: ProfileDetailSubSection) => void;
@@ -668,6 +670,18 @@ export function UserProfileTwoStep({
                   <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.6} />
                 </button>
               </div>
+
+              {/* PROFILE QUICK FACTS, BOOK ME SERVICES (BUNDLES · SHOUTOUTS · MODEL/FITTING/HAIR) & CREATOR SUBSCRIPTIONS */}
+              {profile && (
+                <CreatorServicesAndSubsSection
+                  targetProfile={profile}
+                  currentProfile={profile}
+                  isOwner
+                  isVipMember={isOfficialMember}
+                  onTriggerHaptic={onTriggerHaptic}
+                  onShowToast={onShowToast}
+                />
+              )}
 
               {/* UGC BOOKING PLANNER & REFERRAL HUB */}
               <ProfileProgressPhotoBox

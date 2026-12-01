@@ -8,7 +8,7 @@ import {
 } from './flatLayExtractor';
 import { SuitColorwayId } from '../types/wardrobe';
 
-export const BRAND_MASCOT_LOGO_SRC = '/assets/aistudio/thewclubbiggs_logo.png';
+export const BRAND_MASCOT_LOGO_SRC = '/assets/aistudio/thewclubbiggs_logo.webp';
 
 const SUIT_PALETTES: Record<
   SuitColorwayId,

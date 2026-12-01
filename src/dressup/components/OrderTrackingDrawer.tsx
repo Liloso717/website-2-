@@ -264,7 +264,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
               {/* Screen-Printed Brand Logo Band on the Clear Sleeve */}
               <div className="relative z-10 flex items-center gap-2.5 bg-white/75 border border-emerald-700/25 rounded-xl px-2.5 py-1.5 mb-2.5 mr-20">
                 <img
-                  src="/assets/aistudio/thewclubbiggs_logo.png"
+                  src="/assets/aistudio/thewclubbiggs_logo.webp"
                   alt="TheWclubbiggs Sleeve Logo"
                   className="w-10 h-10 object-contain shrink-0 select-none"
                 />

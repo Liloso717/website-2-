@@ -84,6 +84,7 @@ export interface ListenerProfile {
   skills?: string[];
   availableForHire?: boolean;
   rateLabel?: string;
+  preferredSplitPct?: number;
   socialLinks?: ProfileSocialLinks;
   completedBookingsCount?: number;
   marketplaceValueGenerated?: number;
@@ -396,7 +397,7 @@ export interface TourCityRequest {
 
 export type SiteSponsorAccent = 'gold' | 'cobalt' | 'orange' | 'emerald' | 'rose' | 'obsidian';
 
-export type SiteSponsorTier = '1-Day Frame' | '30-Day Frame' | 'Season Partner';
+export type SiteSponsorTier = '1-Day Frame' | '7-Day Frame' | '30-Day Frame' | 'Season Partner';
 
 export interface SiteSponsor {
   sponsorId: string;

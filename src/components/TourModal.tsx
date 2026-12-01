@@ -693,11 +693,36 @@ interface TourModalProps {
   onOpenVipUpgrade?: () => void;
 }
 
-const SPONSOR_TIERS: { id: SiteSponsorTier; priceHint: string; note: string }[] = [
-  { id: '1-Day Frame', priceHint: 'Per Day', note: 'Daily top-of-page main frame brand showcase' },
-  { id: '30-Day Frame', priceHint: '30 Days', note: 'Full monthly main-page frame slot' },
-  { id: 'Season Partner', priceHint: 'Season', note: 'Official marquee partner & drop feature' },
-];
+const FLEX_AD_QUICK_DAYS = [1, 3, 5, 7, 14, 30] as const;
+
+function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+    ? new Date(`${dateKey}T12:00:00`)
+    : new Date();
+  base.setDate(base.getDate() + deltaDays);
+  return toLocalDateKey(base);
+}
+
+function countRangeDays(startKey: string, endKey: string): number {
+  const s = Date.parse(`${startKey}T00:00:00`);
+  const e = Date.parse(`${endKey}T00:00:00`);
+  if (!Number.isFinite(s) || !Number.isFinite(e) || e < s) return 1;
+  return Math.max(1, Math.min(365, Math.round((e - s) / 86_400_000) + 1));
+}
+
+function formatFlexibleDateSpan(startKey: string, endKey: string): string {
+  const days = countRangeDays(startKey, endKey);
+  if (!startKey) return `${days} ${days === 1 ? 'Day' : 'Days'}`;
+  if (days <= 1 || !endKey || startKey === endKey) return `${startKey} (1 Day)`;
+  return `${startKey} → ${endKey} (${days} Days)`;
+}
+
+function mapDaysToSponsorTier(days: number): SiteSponsorTier {
+  if (days <= 3) return '1-Day Frame';
+  if (days <= 14) return '7-Day Frame';
+  if (days <= 60) return '30-Day Frame';
+  return 'Season Partner';
+}
 
 const SPONSOR_BADGE_OPTIONS = ['SPONSOR', 'PARTNER', 'FEATURED', 'OFFICIAL'] as const;
 
@@ -797,6 +822,7 @@ export function TourModal({
 }: TourModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [subView, setSubView] = useState<BookingSubView>(initialSubView);
+  const [ticketSectionTab, setTicketSectionTab] = useState<'events' | 'city-request'>('events');
   const [availabilityByDate, setAvailabilityByDate] = useState<
     Record<string, BookingAvailabilitySlot>
   >({});
@@ -828,12 +854,14 @@ export function TourModal({
   ]);
   const [sponsorCustomPlacement, setSponsorCustomPlacement] = useState('');
   const [sponsorStartDate, setSponsorStartDate] = useState(() => toLocalDateKey(new Date()));
+  const [sponsorEndDate, setSponsorEndDate] = useState(() =>
+    shiftDateKey(toLocalDateKey(new Date()), 2)
+  );
   const [sponsorBrandName, setSponsorBrandName] = useState('');
   const [sponsorTagline, setSponsorTagline] = useState('');
   const [sponsorWebsiteUrl, setSponsorWebsiteUrl] = useState('');
   const [sponsorBadgeText, setSponsorBadgeText] = useState<string>('SPONSOR');
   const [sponsorAccentTone, setSponsorAccentTone] = useState<SiteSponsorAccent>('gold');
-  const [sponsorSlotTier, setSponsorSlotTier] = useState<SiteSponsorTier>('1-Day Frame');
   const [sponsorLogoDataUrl, setSponsorLogoDataUrl] = useState<string>('');
   const [sponsorContactName, setSponsorContactName] = useState('');
   const [sponsorContactEmail, setSponsorContactEmail] = useState('');
@@ -841,6 +869,10 @@ export function TourModal({
   const [sponsorSubmitting, setSponsorSubmitting] = useState(false);
   const [sponsorReceipt, setSponsorReceipt] = useState<CrumpleReceiptData | null>(null);
   const sponsorLogoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const sponsorRangeDays = countRangeDays(sponsorStartDate, sponsorEndDate);
+  const sponsorDateSpanLabel = formatFlexibleDateSpan(sponsorStartDate, sponsorEndDate);
+  const sponsorSlotTier: SiteSponsorTier = mapDaysToSponsorTier(sponsorRangeDays);
 
   const sponsorPlacementSummary = [
     ...sponsorPlacementZones.filter((z) => z !== 'Custom Placement'),
@@ -851,16 +883,19 @@ export function TourModal({
       : []),
   ].join(' · ');
 
-  // Flexible Ad Slots (Choose Placement · Hourly · Daily · Weekly) state
+  // Flexible Ad Slots (Choose Placement · Day-to-Day · Hourly · Weekly) state
   const [activeRadioAds, setActiveRadioAds] = useState<RadioAdSlot[]>([]);
   const [radioPlacementZones, setRadioPlacementZones] = useState<string[]>(['Live Radio On-Air']);
   const [radioCustomPlacement, setRadioCustomPlacement] = useState('');
   const [radioStartDate, setRadioStartDate] = useState(() => toLocalDateKey(new Date()));
+  const [radioEndDate, setRadioEndDate] = useState(() =>
+    shiftDateKey(toLocalDateKey(new Date()), 2)
+  );
   const [radioBrand, setRadioBrand] = useState('');
   const [radioCopy, setRadioCopy] = useState('');
   const [radioUrl, setRadioUrl] = useState('');
-  const [radioPlan, setRadioPlan] = useState<RadioAdSlotPlan>('Hourly');
-  const [radioUnits, setRadioUnits] = useState<number>(2);
+  const [radioPlan, setRadioPlan] = useState<RadioAdSlotPlan>('Daily');
+  const [radioUnits, setRadioUnits] = useState<number>(3);
   const [radioBudgetInput, setRadioBudgetInput] = useState<string>('');
   const [radioAccent, setRadioAccent] = useState<RadioAdSlotAccent>('orange');
   const [radioPayment, setRadioPayment] =
@@ -881,7 +916,19 @@ export function TourModal({
 
   const selectedRadioPlanMeta =
     RADIO_AD_PLANS.find((p) => p.id === radioPlan) || RADIO_AD_PLANS[0];
-  const clampedRadioUnits = Math.max(1, Math.min(selectedRadioPlanMeta.maxUnits, radioUnits));
+  const radioRangeDays = countRangeDays(radioStartDate, radioEndDate);
+  const radioDateSpanLabel =
+    radioPlan === 'Daily'
+      ? formatFlexibleDateSpan(radioStartDate, radioEndDate)
+      : `${radioStartDate || 'Today'} · ${Math.max(1, Math.min(selectedRadioPlanMeta.maxUnits, radioUnits))} ${
+          Math.max(1, Math.min(selectedRadioPlanMeta.maxUnits, radioUnits)) === 1
+            ? selectedRadioPlanMeta.unitLabel
+            : selectedRadioPlanMeta.unitPlural
+        }`;
+  const clampedRadioUnits =
+    radioPlan === 'Daily'
+      ? Math.max(1, Math.min(24, radioRangeDays))
+      : Math.max(1, Math.min(selectedRadioPlanMeta.maxUnits, radioUnits));
   const parsedRadioBudget = (() => {
     const cleaned = radioBudgetInput.replace(/[^0-9.]/g, '');
     const num = Number(cleaned);
@@ -889,34 +936,28 @@ export function TourModal({
     return Math.min(50000, Math.round(num * 100) / 100);
   })();
 
-  // 1. Virtual Brand Ambassador (Avatar Interactive Digital Closet Placement) state — Flexible Schedule
-  type VirtualPlacementCadence = 'Daily' | 'Weekly' | 'Monthly' | 'Custom Dates';
+  // 1. Virtual Brand Ambassador (Avatar Interactive Digital Closet Placement) state — Flexible Day-to-Day Schedule
+  type VirtualPlacementCadence = 'Custom Dates' | 'Daily' | 'Weekly' | 'Monthly';
   const VIRTUAL_CADENCE_META: Record<
     VirtualPlacementCadence,
     { unitLabel: string; unitPlural: string; maxUnits: number; hint: string }
   > = {
+    'Custom Dates': { unitLabel: 'Day', unitPlural: 'Days', maxUnits: 365, hint: 'Exact day-to-day dates' },
     Daily: { unitLabel: 'Day', unitPlural: 'Days', maxUnits: 60, hint: 'Drop days & pop-ups' },
     Weekly: { unitLabel: 'Week', unitPlural: 'Weeks', maxUnits: 16, hint: 'Short campaign bursts' },
     Monthly: { unitLabel: 'Month', unitPlural: 'Months', maxUnits: 12, hint: 'Ongoing closet run' },
-    'Custom Dates': { unitLabel: 'Day', unitPlural: 'Days', maxUnits: 365, hint: 'Exact start & end dates' },
   };
   const [virtualClosetSlots, setVirtualClosetSlots] = useState<string[]>(['Outerwear / Jacket']);
-  const [virtualCadence, setVirtualCadence] = useState<VirtualPlacementCadence>('Weekly');
-  const [virtualDurationUnits, setVirtualDurationUnits] = useState<number>(2);
+  const [virtualCadence, setVirtualCadence] = useState<VirtualPlacementCadence>('Custom Dates');
+  const [virtualDurationUnits, setVirtualDurationUnits] = useState<number>(3);
   const [virtualBrandName, setVirtualBrandName] = useState('');
   const [virtualProductName, setVirtualProductName] = useState('');
   const [virtualProductUrl, setVirtualProductUrl] = useState('');
   const [virtualFeeInput, setVirtualFeeInput] = useState('1500');
-  const [virtualLaunchDate, setVirtualLaunchDate] = useState(() => {
-    const dt = new Date();
-    dt.setDate(dt.getDate() + 7);
-    return toLocalDateKey(dt);
-  });
-  const [virtualEndDate, setVirtualEndDate] = useState(() => {
-    const dt = new Date();
-    dt.setDate(dt.getDate() + 21);
-    return toLocalDateKey(dt);
-  });
+  const [virtualLaunchDate, setVirtualLaunchDate] = useState(() => toLocalDateKey(new Date()));
+  const [virtualEndDate, setVirtualEndDate] = useState(() =>
+    shiftDateKey(toLocalDateKey(new Date()), 2)
+  );
   const [virtualContactName, setVirtualContactName] = useState('');
   const [virtualContactEmail, setVirtualContactEmail] = useState('');
   const [virtualNotes, setVirtualNotes] = useState('');
@@ -928,20 +969,10 @@ export function TourModal({
     1,
     Math.min(selectedVirtualCadenceMeta.maxUnits, virtualDurationUnits)
   );
-  const customVirtualRangeDays = (() => {
-    if (!virtualLaunchDate || !virtualEndDate) return 0;
-    const startMs = Date.parse(`${virtualLaunchDate}T00:00:00`);
-    const endMs = Date.parse(`${virtualEndDate}T00:00:00`);
-    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return 0;
-    return Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1);
-  })();
+  const customVirtualRangeDays = countRangeDays(virtualLaunchDate, virtualEndDate);
   const virtualDuration =
     virtualCadence === 'Custom Dates'
-      ? customVirtualRangeDays > 0
-        ? `${virtualLaunchDate} → ${virtualEndDate} (${customVirtualRangeDays} ${
-            customVirtualRangeDays === 1 ? 'Day' : 'Days'
-          })`
-        : `Custom Run starting ${virtualLaunchDate || 'TBD'}`
+      ? formatFlexibleDateSpan(virtualLaunchDate, virtualEndDate)
       : `${clampedVirtualUnits}-${
           clampedVirtualUnits === 1
             ? selectedVirtualCadenceMeta.unitLabel
@@ -955,25 +986,22 @@ export function TourModal({
     return Math.min(250000, Math.round(num * 100) / 100);
   })();
 
-  // 2. IRL Brand Ambassador (Real-World Styling, Shows & Appearances) state
+  // 2. IRL Brand Ambassador (Real-World Styling, Shows & Appearances) state — Flexible Day-to-Day Dates
   const [irlChannels, setIrlChannels] = useState<string[]>(['Live Shows & Tour']);
-  const [irlDuration, setIrlDuration] = useState<
-    '30-Day Campaign' | '90-Day Quarter' | 'Season Ambassador'
-  >('30-Day Campaign');
   const [irlBrandName, setIrlBrandName] = useState('');
   const [irlProductName, setIrlProductName] = useState('');
   const [irlProductUrl, setIrlProductUrl] = useState('');
   const [irlFeeInput, setIrlFeeInput] = useState('2500');
-  const [irlStartDate, setIrlStartDate] = useState(() => {
-    const dt = new Date();
-    dt.setDate(dt.getDate() + 14);
-    return toLocalDateKey(dt);
-  });
+  const [irlStartDate, setIrlStartDate] = useState(() => shiftDateKey(toLocalDateKey(new Date()), 3));
+  const [irlEndDate, setIrlEndDate] = useState(() => shiftDateKey(toLocalDateKey(new Date()), 5));
   const [irlContactName, setIrlContactName] = useState('');
   const [irlContactEmail, setIrlContactEmail] = useState('');
   const [irlNotes, setIrlNotes] = useState('');
   const [irlSubmitting, setIrlSubmitting] = useState(false);
   const [irlReceipt, setIrlReceipt] = useState<CrumpleReceiptData | null>(null);
+
+  const irlRangeDays = countRangeDays(irlStartDate, irlEndDate);
+  const irlDuration = formatFlexibleDateSpan(irlStartDate, irlEndDate);
 
   const parsedIrlFee = (() => {
     const cleaned = irlFeeInput.replace(/[^0-9.]/g, '');
@@ -2051,15 +2079,53 @@ export function TourModal({
       {/* STEP 2B: CITY STOP FOR TOUR — SAME CRINKLED BLUE-RULED TORN PAPER    */}
       {/* ==================================================================== */}
       {subView === 'tickets' && (
-        <div className="space-y-5">
-          <EventsProfileTicketsCard
-            hasProfile={hasProfile}
-            isVipMember={isVipMember}
-            defaultName={currentUser?.displayName || ''}
-            defaultEmail={currentUser?.email || ''}
-            onOpenProfile={onOpenProfile}
-            onOpenVipUpgrade={onOpenVipUpgrade}
-          />
+        <div className="space-y-4">
+          {/* Compact 2-Tab Switcher for Mobile Focus: Show Tickets vs. City Stop Requests */}
+          <div
+            role="tablist"
+            aria-label="Tour tickets and city requests"
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/10 border border-white/15"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={ticketSectionTab === 'events'}
+              onClick={() => setTicketSectionTab('events')}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
+                ticketSectionTab === 'events'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-white/80 hover:text-white'
+              }`}
+            >
+              Live Show Tickets
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={ticketSectionTab === 'city-request'}
+              onClick={() => setTicketSectionTab('city-request')}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
+                ticketSectionTab === 'city-request'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-white/80 hover:text-white'
+              }`}
+            >
+              Request a City Stop
+            </button>
+          </div>
+
+          {ticketSectionTab === 'events' && (
+            <EventsProfileTicketsCard
+              hasProfile={hasProfile}
+              isVipMember={isVipMember}
+              defaultName={currentUser?.displayName || ''}
+              defaultEmail={currentUser?.email || ''}
+              onOpenProfile={onOpenProfile}
+              onOpenVipUpgrade={onOpenVipUpgrade}
+            />
+          )}
+
+          {ticketSectionTab === 'city-request' && (
           <WoodWritingDesk>
           <CrinkledNotebookScrap
             variant={1}
@@ -2290,6 +2356,7 @@ export function TourModal({
             )}
           </CrinkledNotebookScrap>
         </WoodWritingDesk>
+          )}
         </div>
       )}
 
@@ -2403,6 +2470,8 @@ export function TourModal({
                       ? sponsorCustomPlacement.trim() || undefined
                       : undefined,
                     startDate: sponsorStartDate || undefined,
+                    endDate: sponsorEndDate || undefined,
+                    dateRangeLabel: sponsorDateSpanLabel,
                     contactName:
                       sponsorContactName.trim() ||
                       currentUser?.displayName ||
@@ -2423,20 +2492,14 @@ export function TourModal({
                     ? /^\d/.test(sponsorBudget.trim())
                       ? `$${sponsorBudget.trim()}`
                       : sponsorBudget.trim()
-                    : sponsorSlotTier;
+                    : `${sponsorRangeDays} ${sponsorRangeDays === 1 ? 'Day' : 'Days'}`;
                   setSponsorReceipt({
                     receiptNumber: bookingRef,
                     title: 'SPONSOR PLACEMENT RECEIPT',
-                    category: `${chosenLabel} · ${sponsorSlotTier}`,
+                    category: `${chosenLabel} · ${sponsorDateSpanLabel}`,
                     customerName: sponsorContactName.trim() || sponsor.brandName,
                     customerEmail: sponsorContactEmail.trim(),
-                    dateLabel:
-                      sponsorStartDate ||
-                      new Date().toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      }),
+                    dateLabel: sponsorDateSpanLabel,
                     items: [
                       {
                         label: sponsor.brandName,
@@ -2445,7 +2508,7 @@ export function TourModal({
                       },
                       {
                         label: 'Chosen Placement(s)',
-                        detail: `${chosenLabel} · ${sponsorSlotTier}`,
+                        detail: `${chosenLabel} · ${sponsorDateSpanLabel}`,
                         amount: formattedBudget,
                       },
                     ],
@@ -2655,45 +2718,67 @@ export function TourModal({
                 </div>
               </div>
 
-              {/* Slot Tier */}
-              <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
-                  Placement Duration Tier
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {SPONSOR_TIERS.map((tier) => {
-                    const active = sponsorSlotTier === tier.id;
+              {/* Flexible Day-to-Day Ad Dates */}
+              <div className="space-y-2.5 p-3 rounded-lg bg-white/75 border border-[#2B251F]/25">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-[#1E1B18]">
+                    Flexible Day-to-Day Ad Dates *
+                  </label>
+                  <span className="text-[11px] font-mono font-bold text-[#C84B1C] tabular-nums">
+                    {sponsorDateSpanLabel}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10.5px] font-semibold text-[#2C2823] mb-1">
+                      Start Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={sponsorStartDate}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setSponsorStartDate(next);
+                        if (sponsorEndDate && next > sponsorEndDate) {
+                          setSponsorEndDate(next);
+                        }
+                      }}
+                      className="w-full bg-white rounded-md px-2.5 py-1.5 border border-[#2B251F]/30 focus:border-[#C84B1C] text-xs font-semibold text-[#11100E] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10.5px] font-semibold text-[#2C2823] mb-1">
+                      End Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={sponsorStartDate || undefined}
+                      value={sponsorEndDate}
+                      onChange={(e) => setSponsorEndDate(e.target.value)}
+                      className="w-full bg-white rounded-md px-2.5 py-1.5 border border-[#2B251F]/30 focus:border-[#C84B1C] text-xs font-semibold text-[#11100E] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {FLEX_AD_QUICK_DAYS.map((days) => {
+                    const active = sponsorRangeDays === days;
                     return (
                       <button
-                        key={tier.id}
+                        key={days}
                         type="button"
                         onClick={() => {
                           playIpodSound('click');
-                          setSponsorSlotTier(tier.id);
+                          setSponsorEndDate(shiftDateKey(sponsorStartDate, days - 1));
                         }}
-                        className={`p-2.5 rounded-md border text-left cursor-pointer transition-colors ${
+                        className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer transition-colors ${
                           active
                             ? 'bg-[#191714] border-[#191714] text-[#F4F1E8]'
-                            : 'bg-white/55 border-[#C4BCB0] text-[#181613] hover:bg-white'
+                            : 'bg-white/75 border-[#C4BCB0] text-[#181613] hover:bg-white'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold">{tier.id}</span>
-                          <span
-                            className={`text-[10px] font-mono ${
-                              active ? 'text-[#F3D98B]' : 'text-[#C84B1C]'
-                            }`}
-                          >
-                            {tier.priceHint}
-                          </span>
-                        </div>
-                        <div
-                          className={`text-[10.5px] mt-0.5 leading-snug ${
-                            active ? 'text-white/75' : 'text-[#2C2823]'
-                          }`}
-                        >
-                          {tier.note}
-                        </div>
+                        {days === 1 ? '1 Day' : `${days} Days`}
                       </button>
                     );
                   })}
@@ -2852,7 +2937,9 @@ export function TourModal({
                       <span>{radioPlacementSummary || 'AD PLACEMENT'}</span>
                       <span>·</span>
                       <span className="text-[#F3D98B]">
-                        {radioPlan} × {clampedRadioUnits}
+                        {radioPlan === 'Daily'
+                          ? `${radioRangeDays} ${radioRangeDays === 1 ? 'Day' : 'Days'}`
+                          : `${radioPlan} × ${clampedRadioUnits}`}
                       </span>
                     </div>
                     <div className="text-sm sm:text-base font-bold text-white mt-0.5">
@@ -2869,10 +2956,13 @@ export function TourModal({
                     {parsedRadioBudget >= 1 ? `$${parsedRadioBudget.toLocaleString()}` : 'Your Budget'}
                   </div>
                   <div className="text-[10.5px] font-mono text-white/75 uppercase">
-                    {clampedRadioUnits}{' '}
-                    {clampedRadioUnits === 1
-                      ? selectedRadioPlanMeta.unitLabel
-                      : selectedRadioPlanMeta.unitPlural}
+                    {radioPlan === 'Daily'
+                      ? `${radioRangeDays} ${radioRangeDays === 1 ? 'day' : 'days'}`
+                      : `${clampedRadioUnits} ${
+                          clampedRadioUnits === 1
+                            ? selectedRadioPlanMeta.unitLabel
+                            : selectedRadioPlanMeta.unitPlural
+                        }`}
                   </div>
                 </div>
               </div>
@@ -2956,6 +3046,8 @@ export function TourModal({
                       ? radioCustomPlacement.trim() || undefined
                       : undefined,
                     startDate: radioStartDate || undefined,
+                    endDate: radioPlan === 'Daily' ? radioEndDate || undefined : undefined,
+                    dateRangeLabel: radioDateSpanLabel,
                     contactName:
                       radioContactName.trim() || currentUser?.displayName || radioBrand.trim(),
                     contactEmail:
@@ -2973,16 +3065,10 @@ export function TourModal({
                   setRadioReceipt({
                     receiptNumber: bookingRef,
                     title: 'AD PLACEMENT RECEIPT',
-                    category: `${chosenLabel} · ${slot.slotPlan}`,
+                    category: `${chosenLabel} · ${radioDateSpanLabel}`,
                     customerName: radioContactName.trim() || slot.stationOrBrand,
                     customerEmail: radioContactEmail.trim(),
-                    dateLabel:
-                      radioStartDate ||
-                      new Date().toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      }),
+                    dateLabel: radioDateSpanLabel,
                     items: [
                       {
                         label: slot.stationOrBrand,
@@ -2991,11 +3077,7 @@ export function TourModal({
                       },
                       {
                         label: 'Chosen Placement(s)',
-                        detail: `${chosenLabel} · ${slot.durationUnits} ${
-                          slot.durationUnits === 1
-                            ? selectedRadioPlanMeta.unitLabel
-                            : selectedRadioPlanMeta.unitPlural
-                        } · ${radioPayment}`,
+                        detail: `${chosenLabel} · ${radioDateSpanLabel} · ${radioPayment}`,
                         amount: `$${slot.rateUsd.toLocaleString()}`,
                       },
                     ],
@@ -3062,21 +3144,15 @@ export function TourModal({
                 )}
               </div>
 
-              {/* Plan Selection: Hourly / Daily / Weekly */}
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              {/* Plan Selection: Day-to-Day / Hourly / Weekly */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs font-bold text-[#1E1B18]">
-                    02. Select Slot Schedule (Hourly · Daily · Weekly)
+                    02. Select Ad Schedule (Day-to-Day · Hourly · Weekly)
                   </label>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-[#35302A]">Start:</span>
-                    <input
-                      type="date"
-                      value={radioStartDate}
-                      onChange={(e) => setRadioStartDate(e.target.value)}
-                      className="bg-white/75 border border-[#2B251F]/30 focus:border-[#C84B1C] rounded px-2 py-1 text-xs font-semibold text-[#11100E] focus:outline-none"
-                    />
-                  </div>
+                  <span className="text-[11px] font-mono font-bold text-[#C84B1C] tabular-nums">
+                    {radioDateSpanLabel}
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {RADIO_AD_PLANS.map((plan) => {
@@ -3097,13 +3173,15 @@ export function TourModal({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold">{plan.id}</span>
+                          <span className="text-xs font-bold">
+                            {plan.id === 'Daily' ? 'Day-to-Day' : plan.id}
+                          </span>
                           <span
                             className={`text-[10.5px] font-mono font-semibold ${
                               active ? 'text-[#FF9C59]' : 'text-[#C84B1C]'
                             }`}
                           >
-                            {plan.cadenceHint}
+                            {plan.id === 'Daily' ? 'Any Dates' : plan.cadenceHint}
                           </span>
                         </div>
                         <div
@@ -3111,7 +3189,9 @@ export function TourModal({
                             active ? 'text-white/75' : 'text-[#2C2823]'
                           }`}
                         >
-                          {plan.summary}
+                          {plan.id === 'Daily'
+                            ? 'Pick any exact start & end dates (1 day, 3 days, 11 days, etc.)'
+                            : plan.summary}
                         </div>
                       </button>
                     );
@@ -3119,48 +3199,109 @@ export function TourModal({
                 </div>
               </div>
 
-              {/* Duration Stepper + User-Typed Budget + Payment Method */}
+              {/* Flexible Date Range (Day-to-Day) OR Hourly/Weekly Stepper + User-Typed Budget + Payment Method */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
-                    Duration ({selectedRadioPlanMeta.unitPlural}, max {selectedRadioPlanMeta.maxUnits})
-                  </label>
-                  <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white/70 border border-[#C4BCB0]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playIpodSound('click');
-                        setRadioUnits((prev) => Math.max(1, prev - 1));
-                      }}
-                      aria-label="Decrease duration"
-                      className="w-8 h-8 rounded bg-[#191714] text-white inline-flex items-center justify-center cursor-pointer border-0"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <div className="text-center tabular-nums">
-                      <div className="text-sm font-bold text-[#181613]">
-                        {clampedRadioUnits}{' '}
-                        {clampedRadioUnits === 1
-                          ? selectedRadioPlanMeta.unitLabel
-                          : selectedRadioPlanMeta.unitPlural}
-                      </div>
-                      <div className="text-[10px] font-mono text-[#2C2823]">
-                        {radioPlan} Run
-                      </div>
+                {radioPlan === 'Daily' ? (
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                      Start → End Dates ({radioRangeDays} {radioRangeDays === 1 ? 'Day' : 'Days'})
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="date"
+                        required
+                        aria-label="Ad start date"
+                        value={radioStartDate}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setRadioStartDate(next);
+                          if (radioEndDate && next > radioEndDate) {
+                            setRadioEndDate(next);
+                          }
+                        }}
+                        className="w-full h-[46px] bg-white/80 border border-[#C4BCB0] focus:border-[#C84B1C] rounded-md px-2 text-xs font-semibold text-[#11100E] focus:outline-none"
+                      />
+                      <input
+                        type="date"
+                        required
+                        aria-label="Ad end date"
+                        min={radioStartDate || undefined}
+                        value={radioEndDate}
+                        onChange={(e) => setRadioEndDate(e.target.value)}
+                        className="w-full h-[46px] bg-white/80 border border-[#C4BCB0] focus:border-[#C84B1C] rounded-md px-2 text-xs font-semibold text-[#11100E] focus:outline-none"
+                      />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playIpodSound('click');
-                        setRadioUnits((prev) => Math.min(selectedRadioPlanMeta.maxUnits, prev + 1));
-                      }}
-                      aria-label="Increase duration"
-                      className="w-8 h-8 rounded bg-[#191714] text-white inline-flex items-center justify-center cursor-pointer border-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex flex-wrap gap-1">
+                      {[1, 3, 5, 7, 14].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            playIpodSound('click');
+                            setRadioEndDate(shiftDateKey(radioStartDate, d - 1));
+                          }}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                            radioRangeDays === d
+                              ? 'bg-[#191714] border-[#191714] text-white'
+                              : 'bg-white/75 border-[#C4BCB0] text-[#181613]'
+                          }`}
+                        >
+                          {d}d
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                        Duration ({selectedRadioPlanMeta.unitPlural})
+                      </label>
+                      <input
+                        type="date"
+                        aria-label="Ad start date"
+                        value={radioStartDate}
+                        onChange={(e) => setRadioStartDate(e.target.value)}
+                        className="bg-white/75 border border-[#2B251F]/30 rounded px-1.5 py-0.5 text-[10.5px] font-semibold text-[#11100E]"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white/70 border border-[#C4BCB0]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playIpodSound('click');
+                          setRadioUnits((prev) => Math.max(1, prev - 1));
+                        }}
+                        aria-label="Decrease duration"
+                        className="w-8 h-8 rounded bg-[#191714] text-white inline-flex items-center justify-center cursor-pointer border-0"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="text-center tabular-nums">
+                        <div className="text-sm font-bold text-[#181613]">
+                          {clampedRadioUnits}{' '}
+                          {clampedRadioUnits === 1
+                            ? selectedRadioPlanMeta.unitLabel
+                            : selectedRadioPlanMeta.unitPlural}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#2C2823]">
+                          {radioPlan} Run
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playIpodSound('click');
+                          setRadioUnits((prev) => Math.min(selectedRadioPlanMeta.maxUnits, prev + 1));
+                        }}
+                        aria-label="Increase duration"
+                        className="w-8 h-8 rounded bg-[#191714] text-white inline-flex items-center justify-center cursor-pointer border-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label
@@ -3607,7 +3748,7 @@ export function TourModal({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {(['Daily', 'Weekly', 'Monthly', 'Custom Dates'] as const).map((cadence) => {
+                  {(['Custom Dates', 'Daily', 'Weekly', 'Monthly'] as const).map((cadence) => {
                     const active = virtualCadence === cadence;
                     const meta = VIRTUAL_CADENCE_META[cadence];
                     return (
@@ -3629,7 +3770,9 @@ export function TourModal({
                             : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
                         }`}
                       >
-                        <div className="text-xs font-bold leading-tight">{cadence}</div>
+                        <div className="text-xs font-bold leading-tight">
+                          {cadence === 'Custom Dates' ? 'Day-to-Day' : cadence}
+                        </div>
                         <div
                           className={`text-[10px] mt-0.5 leading-snug ${
                             active ? 'text-white/75' : 'text-[#4A433A]'
@@ -3691,37 +3834,58 @@ export function TourModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
-                        Start Date *
-                      </label>
-                      <input
-                        required
-                        type="date"
-                        value={virtualLaunchDate}
-                        onChange={(e) => {
-                          const nextStart = e.target.value;
-                          setVirtualLaunchDate(nextStart);
-                          if (virtualEndDate && nextStart > virtualEndDate) {
-                            setVirtualEndDate(nextStart);
-                          }
-                        }}
-                        className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
-                      />
+                  <div className="space-y-2.5 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                          Start Date *
+                        </label>
+                        <input
+                          required
+                          type="date"
+                          value={virtualLaunchDate}
+                          onChange={(e) => {
+                            const nextStart = e.target.value;
+                            setVirtualLaunchDate(nextStart);
+                            if (virtualEndDate && nextStart > virtualEndDate) {
+                              setVirtualEndDate(nextStart);
+                            }
+                          }}
+                          className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                          End Date *
+                        </label>
+                        <input
+                          required
+                          type="date"
+                          min={virtualLaunchDate || undefined}
+                          value={virtualEndDate}
+                          onChange={(e) => setVirtualEndDate(e.target.value)}
+                          className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
-                        End Date *
-                      </label>
-                      <input
-                        required
-                        type="date"
-                        min={virtualLaunchDate || undefined}
-                        value={virtualEndDate}
-                        onChange={(e) => setVirtualEndDate(e.target.value)}
-                        className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
-                      />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {FLEX_AD_QUICK_DAYS.map((days) => (
+                        <button
+                          key={days}
+                          type="button"
+                          onClick={() => {
+                            playIpodSound('click');
+                            setVirtualEndDate(shiftDateKey(virtualLaunchDate, days - 1));
+                          }}
+                          className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer transition-colors ${
+                            customVirtualRangeDays === days
+                              ? 'bg-[#191714] border-[#191714] text-white'
+                              : 'bg-white border-[#C4BCB0] text-[#141210] hover:bg-[#FAF6EE]'
+                          }`}
+                        >
+                          {days === 1 ? '1 Day' : `${days} Days`}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -4138,34 +4302,65 @@ export function TourModal({
                 </div>
               </div>
 
-              {/* Campaign Term */}
-              <div className="space-y-2">
-                <div className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
-                  Ambassador Term
+              {/* Flexible Day-to-Day Campaign Dates */}
+              <div className="space-y-2.5 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
+                    Flexible Day-to-Day Dates *
+                  </span>
+                  <span className="text-xs font-mono font-bold text-[#C84B1C] tabular-nums">
+                    {irlDuration}
+                  </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['30-Day Campaign', '90-Day Quarter', 'Season Ambassador'] as const).map(
-                    (term) => {
-                      const active = irlDuration === term;
-                      return (
-                        <button
-                          key={term}
-                          type="button"
-                          onClick={() => {
-                            playIpodSound('click');
-                            setIrlDuration(term);
-                          }}
-                          className={`px-2.5 py-2.5 min-h-[44px] rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
-                            active
-                              ? 'bg-[#191714] border-[#191714] text-white'
-                              : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
-                          }`}
-                        >
-                          {term}
-                        </button>
-                      );
-                    }
-                  )}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                      Start Date
+                    </label>
+                    <input
+                      required
+                      type="date"
+                      value={irlStartDate}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setIrlStartDate(next);
+                        if (irlEndDate && next > irlEndDate) setIrlEndDate(next);
+                      }}
+                      className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                      End Date
+                    </label>
+                    <input
+                      required
+                      type="date"
+                      min={irlStartDate || undefined}
+                      value={irlEndDate}
+                      onChange={(e) => setIrlEndDate(e.target.value)}
+                      className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {([1, 3, 7, 14, 30, 90] as const).map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => {
+                        playIpodSound('click');
+                        setIrlEndDate(shiftDateKey(irlStartDate, days - 1));
+                      }}
+                      className={`px-2.5 py-1 rounded-md border text-xs font-bold cursor-pointer transition-colors ${
+                        irlRangeDays === days
+                          ? 'bg-[#191714] border-[#191714] text-white'
+                          : 'bg-white border-[#8AA7C4]/80 text-[#141210] hover:bg-[#FAF6EE]'
+                      }`}
+                    >
+                      {days === 1 ? '1 Day' : `${days} Days`}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -4204,32 +4399,18 @@ export function TourModal({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-[#1E1B18] mb-1">
-                      Brand / Lookbook URL (optional)
-                    </label>
-                    <input
-                      type="url"
-                      maxLength={220}
-                      value={irlProductUrl}
-                      onChange={(e) => setIrlProductUrl(e.target.value)}
-                      placeholder="https://yourbrand.com/lookbook"
-                      className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[#1E1B18] mb-1">
-                      Campaign Start Date *
-                    </label>
-                    <input
-                      required
-                      type="date"
-                      value={irlStartDate}
-                      onChange={(e) => setIrlStartDate(e.target.value)}
-                      className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                    Brand / Lookbook URL (optional)
+                  </label>
+                  <input
+                    type="url"
+                    maxLength={220}
+                    value={irlProductUrl}
+                    onChange={(e) => setIrlProductUrl(e.target.value)}
+                    placeholder="https://yourbrand.com/lookbook"
+                    className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  />
                 </div>
               </div>
 

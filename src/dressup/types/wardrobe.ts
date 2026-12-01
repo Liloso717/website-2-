@@ -141,4 +141,7 @@ export interface PresetLook {
   colorway: SuitColorwayId;
   backdrop: BackdropId;
   itemIds: string[];
+  sponsored?: boolean;
+  sponsorBrand?: string;
+  sponsorBadge?: string;
 }

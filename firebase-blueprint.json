@@ -245,6 +245,10 @@
           "type": "string",
           "maxLength": 50
         },
+        "preferredSplitPct": {
+          "type": "number",
+          "description": "Creator's non-negotiable preferred percentage split (0 = not set, 1-95 = locked split that brands and co-creators cannot disagree with)"
+        },
         "socialLinks": {
           "type": "object",
           "description": "Tagged public social media handles/URLs for proof of portfolio (instagram, tiktok, x, youtube, website)"

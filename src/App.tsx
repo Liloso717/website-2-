@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Copy,
@@ -163,7 +163,12 @@ import {
 import { TopHeader } from './components/TopHeader';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SiteSponsorFrameSlot } from './components/SiteSponsorFrameSlot';
-import { ClassicIpodPlayer } from './components/ClassicIpodPlayer';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+const ClassicIpodPlayer = lazyWithRetry(() =>
+  import('./components/ClassicIpodPlayer').then((m) => ({
+    default: m.ClassicIpodPlayer,
+  }))
+);
 import { GlassStarLoader } from './components/GlassStarLoader';
 import { FeedbackFloatingDialog } from './components/FeedbackFloatingDialog';
 import { PublicProfileCardModal } from './components/PublicProfileCardModal';
@@ -322,71 +327,71 @@ function parseModalFromUrl(
   }
 }
 
-const SocialWallModal = lazy(() =>
+const SocialWallModal = lazyWithRetry(() =>
   import('./components/SocialWallModal').then((m) => ({ default: m.SocialWallModal }))
 );
-const ListenerClubModal = lazy(() =>
+const ListenerClubModal = lazyWithRetry(() =>
   import('./components/ListenerClubModal').then((m) => ({ default: m.ListenerClubModal }))
 );
-const LookbookModal = lazy(() =>
+const LookbookModal = lazyWithRetry(() =>
   import('./components/LookbookModal').then((m) => ({ default: m.LookbookModal }))
 );
-const MusicPlayerModal = lazy(() =>
+const MusicPlayerModal = lazyWithRetry(() =>
   import('./components/MusicPlayerModal').then((m) => ({ default: m.MusicPlayerModal }))
 );
-const TourModal = lazy(() =>
+const TourModal = lazyWithRetry(() =>
   import('./components/TourModal').then((m) => ({ default: m.TourModal }))
 );
-const CollabsModal = lazy(() =>
+const CollabsModal = lazyWithRetry(() =>
   import('./components/CollabsModal').then((m) => ({ default: m.CollabsModal }))
 );
-const ContactModal = lazy(() =>
+const ContactModal = lazyWithRetry(() =>
   import('./components/ContactModal').then((m) => ({ default: m.ContactModal }))
 );
-const AdminInboxModal = lazy(() =>
+const AdminInboxModal = lazyWithRetry(() =>
   import('./components/AdminInboxModal').then((m) => ({ default: m.AdminInboxModal }))
 );
-const CalendarConfirmDialog = lazy(() =>
+const CalendarConfirmDialog = lazyWithRetry(() =>
   import('./components/CalendarConfirmDialog').then((m) => ({
     default: m.CalendarConfirmDialog,
   }))
 );
-const MerchShopModal = lazy(() =>
+const MerchShopModal = lazyWithRetry(() =>
   import('./components/MerchShopModal').then((m) => ({
     default: m.MerchShopModal,
   }))
 );
-const SiteAnalyticsModal = lazy(() =>
+const SiteAnalyticsModal = lazyWithRetry(() =>
   import('./components/SiteAnalyticsModal').then((m) => ({
     default: m.SiteAnalyticsModal,
   }))
 );
-const TalentMarketplaceModal = lazy(() =>
+const TalentMarketplaceModal = lazyWithRetry(() =>
   import('./components/TalentMarketplaceModal').then((m) => ({
     default: m.TalentMarketplaceModal,
   }))
 );
-const LiveCalendarModal = lazy(() =>
+const LiveCalendarModal = lazyWithRetry(() =>
   import('./components/LiveCalendarModal').then((m) => ({
     default: m.LiveCalendarModal,
   }))
 );
-const MemberHubModal = lazy(() =>
+const MemberHubModal = lazyWithRetry(() =>
   import('./components/MemberHubModal').then((m) => ({
     default: m.MemberHubModal,
   }))
 );
-const SiteSearchModal = lazy(() =>
+const SiteSearchModal = lazyWithRetry(() =>
   import('./components/SiteSearchModal').then((m) => ({
     default: m.SiteSearchModal,
   }))
 );
-const FanBookingChatWidget = lazy(() =>
+const FanBookingChatWidget = lazyWithRetry(() =>
   import('./components/FanBookingChatWidget').then((m) => ({
     default: m.FanBookingChatWidget,
   }))
 );
-const TipArtistDialog = lazy(() =>
+const TipArtistDialog = lazyWithRetry(() =>
   import('./components/TipArtistDialog').then((m) => ({
     default: m.TipArtistDialog,
   }))
@@ -848,6 +853,7 @@ export default function App() {
   const [radioAdSlots, setRadioAdSlots] = useState<RadioAdSlot[]>([]);
   const [tipDialogOpen, setTipDialogOpen] = useState<boolean>(false);
   const [activeOutfitId, setActiveOutfitId] = useState<string>('copper-royale');
+  const [ipodDeferredReady, setIpodDeferredReady] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isTabVisible) return;
@@ -907,7 +913,7 @@ export default function App() {
   });
   const [analyticsInitialTab, setAnalyticsInitialTab] = useState<AnalyticsSubTab>('growth');
   const [wallInitialTab, setWallInitialTab] = useState<
-    'chat' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions' | 'feed'
+    'chat' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions'
   >('chat');
   const [wallTabNavNonce, setWallTabNavNonce] = useState<number>(0);
 
@@ -1193,6 +1199,26 @@ export default function App() {
 
   const [isPlaying, setIsPlaying] = useState(false);
   const isPlayingRef = useRef(false);
+
+  // Load the docked Classic iPod player lazily after the first screen appears (or immediately if opened/playing)
+  useEffect(() => {
+    if (ipodDeferredReady) return;
+    if (ipodExpandSeq > 0 || ipodBringUpSeq > 0 || isPlaying || activeModal === 'music') {
+      setIpodDeferredReady(true);
+      return;
+    }
+    if (typeof window === 'undefined') return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(() => setIpodDeferredReady(true), { timeout: 1800 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setIpodDeferredReady(true), 900);
+    return () => window.clearTimeout(timer);
+  }, [ipodDeferredReady, ipodExpandSeq, ipodBringUpSeq, isPlaying, activeModal]);
   const userPausedMusicRef = useRef(false);
   const userTappedPlayRef = useRef(false);
   const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(
@@ -1589,7 +1615,7 @@ export default function App() {
     };
   }, [needsTalentPortfolioSync]);
 
-  // Load ?top10=<listId> shared ranking on mount
+  // Load ?top10=<listId> and ?share=<feature> shared deep links on mount
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
@@ -1606,6 +1632,38 @@ export default function App() {
             }
           })
           .catch(() => {});
+        return;
+      }
+
+      const sharedFeature = params.get('share');
+      if (sharedFeature) {
+        switch (sharedFeature) {
+          case 'sponsored-outfit':
+            setActiveModal('shop');
+            showMusicToast('Shared Fitcheck Outfit', 'Opened Sponsored Outfits in Fitcheck.');
+            break;
+          case 'event-ticket':
+            setActiveModal('tour');
+            showMusicToast('Shared Live Event', 'Opened W Club Events & Show Tickets.');
+            break;
+          case 'featured-listing':
+          case 'collab-bundle':
+          case 'marketplace':
+          case 'ugc-booking':
+            setActiveModal('talent');
+            showMusicToast('Shared Marketplace Feature', 'Opened Talent & Brand Marketplace.');
+            break;
+          case 'quick-facts':
+          case 'book-me':
+          case 'campaign-bundle':
+          case 'shoutout':
+          case 'creator-subscription':
+            setActiveModal('profile');
+            showMusicToast('Shared Creator Feature', 'Opened Book Me Services & Subscriptions.');
+            break;
+          default:
+            break;
+        }
       }
     } catch {}
   }, [showMusicToast]);
@@ -1931,6 +1989,10 @@ export default function App() {
         skills: draft.skills ?? prev?.skills ?? [],
         availableForHire: draft.availableForHire ?? prev?.availableForHire ?? false,
         rateLabel: draft.rateLabel ?? prev?.rateLabel ?? '',
+        preferredSplitPct:
+          draft.preferredSplitPct !== undefined
+            ? Math.max(0, Math.min(95, Math.round(draft.preferredSplitPct)))
+            : prev?.preferredSplitPct ?? 0,
         socialLinks: draft.socialLinks ?? prev?.socialLinks ?? {},
         completedBookingsCount:
           draft.completedBookingsCount ?? prev?.completedBookingsCount ?? 0,
@@ -2232,6 +2294,7 @@ export default function App() {
       primaryTalent?: string;
       secondaryTalent?: string;
       availableForHire?: boolean;
+      preferredSplitPct?: number;
       socialLinks?: ProfileSocialLinks;
     }) => {
       const existing = listenerProfileRef.current;
@@ -2285,6 +2348,10 @@ export default function App() {
               ? input.availableForHire
               : existing?.availableForHire || false,
           rateLabel: existing?.rateLabel || '',
+          preferredSplitPct:
+            input.preferredSplitPct !== undefined
+              ? Math.max(0, Math.min(95, Math.round(input.preferredSplitPct)))
+              : existing?.preferredSplitPct ?? 0,
           socialLinks:
             input.socialLinks !== undefined
               ? input.socialLinks
@@ -3663,17 +3730,17 @@ export default function App() {
     };
   }, []);
 
-  // Keep video properties primed on mount/mode change (actual lifecycle hooks are wired on <video> in HeroTurntableStage)
+  // Keep video properties primed on mount/mode change without eagerly downloading the entire video up front
   useEffect(() => {
     if (effectivePosterOnly) return;
-    if (isMobileScreen && !mobileVideoReady) return;
+    if (isMobileScreen && !mobileVideoReady && !videoActive) return;
     const video = videoRef.current;
     if (!video) return;
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
-    video.preload = 'auto';
-  }, [isMobileScreen, mobileVideoReady, effectivePosterOnly]);
+    video.preload = videoActive ? 'auto' : 'none';
+  }, [isMobileScreen, mobileVideoReady, effectivePosterOnly, videoActive]);
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -3751,54 +3818,73 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const connTimer = window.setTimeout(() => {
-      testConnection();
-    }, 1800);
+    let unsubscribe: (() => void) | null = null;
+    let connTimer: number | null = null;
+    let idleId: number | null = null;
+    let startTimer: number | null = null;
 
-    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
-      // Guest (anonymous) accounts are only for database ownership checks;
-      // to the rest of the app they still count as "not signed in".
-      const user = authUser && !authUser.isAnonymous ? authUser : null;
-      setCurrentUser(user);
-      if (!authUser) void ensureGuestAuth();
+    const startFirebaseSession = () => {
+      connTimer = window.setTimeout(() => {
+        testConnection();
+      }, 1800);
 
-      if (user) {
-        setMeetingForm((prev) => ({
-          ...prev,
-          name: prev.name || user.displayName || '',
-          email: prev.email || user.email || '',
-        }));
-        setNewsletterForm((prev) => ({
-          ...prev,
-          name: prev.name || user.displayName || '',
-          email: prev.email || user.email || '',
-        }));
+      unsubscribe = onAuthStateChanged(auth, async (authUser) => {
+        // Guest (anonymous) accounts are only for database ownership checks;
+        // to the rest of the app they still count as "not signed in".
+        const user = authUser && !authUser.isAnonymous ? authUser : null;
+        setCurrentUser(user);
+        if (!authUser) void ensureGuestAuth();
 
-        try {
-          const userRef = doc(db, 'users', user.uid);
-          const existingSnap = await getDoc(userRef);
-          const existingCreatedAt = existingSnap.exists()
-            ? existingSnap.data()?.createdAt
-            : undefined;
-          await setDoc(
-            userRef,
-            {
-              email: user.email || '',
-              displayName: user.displayName || 'Club Biggs Member',
-              photoURL: user.photoURL || '',
-              createdAt: existingCreatedAt || new Date().toISOString(),
-            },
-            { merge: true }
-          );
-        } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+        if (user) {
+          setMeetingForm((prev) => ({
+            ...prev,
+            name: prev.name || user.displayName || '',
+            email: prev.email || user.email || '',
+          }));
+          setNewsletterForm((prev) => ({
+            ...prev,
+            name: prev.name || user.displayName || '',
+            email: prev.email || user.email || '',
+          }));
+
+          try {
+            const userRef = doc(db, 'users', user.uid);
+            const existingSnap = await getDoc(userRef);
+            const existingCreatedAt = existingSnap.exists()
+              ? existingSnap.data()?.createdAt
+              : undefined;
+            await setDoc(
+              userRef,
+              {
+                email: user.email || '',
+                displayName: user.displayName || 'Club Biggs Member',
+                photoURL: user.photoURL || '',
+                createdAt: existingCreatedAt || new Date().toISOString(),
+              },
+              { merge: true }
+            );
+          } catch (err) {
+            handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+          }
         }
-      }
-    });
+      });
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(startFirebaseSession, { timeout: 1200 });
+    } else {
+      startTimer = window.setTimeout(startFirebaseSession, 350);
+    }
 
     return () => {
-      window.clearTimeout(connTimer);
-      unsubscribe();
+      if (idleId !== null) win.cancelIdleCallback?.(idleId);
+      if (startTimer !== null) window.clearTimeout(startTimer);
+      if (connTimer !== null) window.clearTimeout(connTimer);
+      unsubscribe?.();
     };
   }, []);
 
@@ -5811,76 +5897,6 @@ export default function App() {
             lnkely.com/me/thewclubbiggs
           </a>
         </div>
-
-        {/* DOCKED CLASSIC IPOD PLAYER AT BOTTOM OF FOOTER */}
-        <div className="max-w-5xl mx-auto">
-          <ClassicIpodPlayer
-            dockInFooter
-            tracks={catalogTracks}
-            currentTrackIndex={currentTrackIndex}
-            trackTitle={trackInfo.title}
-            trackArtist={trackInfo.artist}
-            trackArtwork={trackInfo.artwork}
-            isPlaying={isPlaying}
-            playbackPercent={playbackProgress.percent}
-            currentMs={playbackProgress.currentMs}
-            durationMs={playbackProgress.durationMs}
-            isMuted={isMuted}
-            playerVolume={playerVolume}
-            heroScrollOpacity={heroScrollOpacity}
-            mobileMenuOpen={mobileMenuOpen}
-            hidden={Boolean(pendingBooking || mobileMenuOpen || siteSearchOpen)}
-            isModalOpen={Boolean(activeModal)}
-            isMusicModalOpen={activeModal === 'music'}
-            bringUpTrigger={ipodBringUpSeq}
-            expandWidgetTrigger={ipodExpandSeq}
-            savedTrackIds={savedTrackIds}
-            copiedKey={copiedKey}
-            shuffleMode={shuffleMode}
-            autoAdvanceQueue={autoAdvanceQueue}
-            songRatings={songRatings}
-            onToggleSaveTrack={toggleSaveTrack}
-            onShareTrack={handleShareTrack}
-            onToggleShuffleMode={toggleShuffleMode}
-            onToggleAutoAdvanceQueue={toggleAutoAdvanceQueue}
-            onRateSong={handleRateSong}
-            onWheelDiscover={handleWheelDiscover}
-            onScrollToTop={() => {
-              triggerHaptic(8);
-              mainContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onPrevTrack={() => {
-              prevTrack();
-              triggerHaptic(8);
-            }}
-            onNextTrack={() => {
-              nextTrack();
-              triggerHaptic(10);
-            }}
-            onTogglePlay={(e) => {
-              togglePlayMusic(e);
-              triggerHaptic(10);
-            }}
-            onSelectTrack={(idx) => {
-              selectSoundCloudTrack(idx, true);
-              triggerHaptic(10);
-            }}
-            onSeekBarClick={handleSeekBarClick}
-            onToggleMute={() => {
-              toggleMuteVolume();
-              triggerHaptic(8);
-            }}
-            onVolumeChange={handleVolumeChange}
-            onTriggerHaptic={triggerHaptic}
-            onOpenFullPlayer={() => {
-              setActiveModal('music');
-              triggerHaptic(8);
-            }}
-            onMusicTouchStart={handleMusicTouchStart}
-            onMusicTouchEnd={handleMusicTouchEnd}
-          />
-        </div>
       </footer>
 
       {/* INTERACTIVE MODAL DIALOGS */}
@@ -6746,6 +6762,7 @@ export default function App() {
           portfolioItems={talentPortfolioItems}
           profileReviews={profileReviews}
           ugcBookings={ugcBookings}
+          isVipMember={Boolean(memberProfile)}
           onClose={handleCloseSharedPublicProfile}
           onRequestCreateProfile={() => {
             handleCloseSharedPublicProfile();
@@ -6921,6 +6938,76 @@ export default function App() {
           },
         ]}
       />
+      {/* FLOATING CLASSIC IPOD PLAYER PINNED TO BOTTOM OF SCREEN (LAZY-LOADED AFTER FIRST SCREEN) */}
+      {ipodDeferredReady && (
+        <React.Suspense fallback={null}>
+          <ClassicIpodPlayer
+            tracks={catalogTracks}
+            currentTrackIndex={currentTrackIndex}
+            trackTitle={trackInfo.title}
+            trackArtist={trackInfo.artist}
+            trackArtwork={trackInfo.artwork}
+            isPlaying={isPlaying}
+            playbackPercent={playbackProgress.percent}
+            currentMs={playbackProgress.currentMs}
+            durationMs={playbackProgress.durationMs}
+            isMuted={isMuted}
+            playerVolume={playerVolume}
+            heroScrollOpacity={heroScrollOpacity}
+            mobileMenuOpen={mobileMenuOpen}
+            hidden={Boolean(pendingBooking || mobileMenuOpen || siteSearchOpen)}
+            isModalOpen={Boolean(activeModal)}
+            isMusicModalOpen={activeModal === 'music'}
+            bringUpTrigger={ipodBringUpSeq}
+            expandWidgetTrigger={ipodExpandSeq}
+            savedTrackIds={savedTrackIds}
+            copiedKey={copiedKey}
+            shuffleMode={shuffleMode}
+            autoAdvanceQueue={autoAdvanceQueue}
+            songRatings={songRatings}
+            onToggleSaveTrack={toggleSaveTrack}
+            onShareTrack={handleShareTrack}
+            onToggleShuffleMode={toggleShuffleMode}
+            onToggleAutoAdvanceQueue={toggleAutoAdvanceQueue}
+            onRateSong={handleRateSong}
+            onWheelDiscover={handleWheelDiscover}
+            onScrollToTop={() => {
+              triggerHaptic(8);
+              mainContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onPrevTrack={() => {
+              prevTrack();
+              triggerHaptic(8);
+            }}
+            onNextTrack={() => {
+              nextTrack();
+              triggerHaptic(10);
+            }}
+            onTogglePlay={(e) => {
+              togglePlayMusic(e);
+              triggerHaptic(10);
+            }}
+            onSelectTrack={(idx) => {
+              selectSoundCloudTrack(idx, true);
+              triggerHaptic(10);
+            }}
+            onSeekBarClick={handleSeekBarClick}
+            onToggleMute={() => {
+              toggleMuteVolume();
+              triggerHaptic(8);
+            }}
+            onVolumeChange={handleVolumeChange}
+            onTriggerHaptic={triggerHaptic}
+            onOpenFullPlayer={() => {
+              setActiveModal('music');
+              triggerHaptic(8);
+            }}
+            onMusicTouchStart={handleMusicTouchStart}
+            onMusicTouchEnd={handleMusicTouchEnd}
+          />
+        </React.Suspense>
+      )}
       <OfflineIndicator />
     </div>
     </MotionConfig>
