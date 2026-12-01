@@ -6,27 +6,16 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  Copy,
   Check,
   X,
-  Disc3,
-  Aperture,
-  Calendar,
-  CalendarDays,
   Gamepad2,
   Mail,
   Menu,
   Search,
-  Trophy,
   Wifi,
-  UserCheck,
   ArrowLeft,
-  ArrowUpRight,
   Link2,
   MessageCircle,
-  MessageSquarePlus,
-  Music,
-  ShoppingBag,
   ZoomIn,
   ZoomOut,
   RotateCcw,
@@ -163,23 +152,8 @@ import {
 import { TopHeader } from './components/TopHeader';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SiteSponsorFrameSlot } from './components/SiteSponsorFrameSlot';
-import { lazyWithRetry } from './utils/lazyWithRetry';
-const ClassicIpodPlayer = lazyWithRetry(() =>
-  import('./components/ClassicIpodPlayer').then((m) => ({
-    default: m.ClassicIpodPlayer,
-  }))
-);
+
 import { GlassStarLoader } from './components/GlassStarLoader';
-const FeedbackFloatingDialog = lazyWithRetry(() =>
-  import('./components/FeedbackFloatingDialog').then((m) => ({
-    default: m.FeedbackFloatingDialog,
-  }))
-);
-const PublicProfileCardModal = lazyWithRetry(() =>
-  import('./components/PublicProfileCardModal').then((m) => ({
-    default: m.PublicProfileCardModal,
-  }))
-);
 import { dismissAllStudioTooltips } from './dressup/components/StudioTooltip';
 import type {
   ChatBookingDraft,
@@ -204,333 +178,39 @@ import { ModalContentReveal } from './components/ModalStagger';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import type { ClubSubTab } from './components/ListenerClubModal';
 import type { AnalyticsSubTab } from './components/SiteAnalyticsModal';
-
-const MODAL_TO_VIEW_SLUG: Record<Exclude<ModalType, null>, string> = {
-  music: 'music',
-  club: 'club',
-  media: 'social',
-  games: 'games',
-  profile: 'profile',
-  calendar: 'calendar',
-  tour: 'book',
-  'ad-slots': 'ad-slots',
-  sponsorships: 'sponsorships',
-  'brand collabs': 'collabs',
-  Lookbook: 'lookbook',
-  analytics: 'analytics',
-  shop: 'shop',
-  bio: 'bio',
-  'Get in touch': 'contact',
-  newsletter: 'newsletter',
-  member: 'member',
-  inbox: 'inbox',
-  talent: 'talent',
-};
-
-const VIEW_SLUG_TO_MODAL: Record<string, Exclude<ModalType, null>> = {
-  music: 'music',
-  stream: 'music',
-  club: 'club',
-  vip: 'club',
-  social: 'club',
-  wall: 'club',
-  games: 'games',
-  quests: 'games',
-  tasks: 'games',
-  trivia: 'games',
-  top10: 'games',
-  profile: 'profile',
-  activity: 'profile',
-  stats: 'profile',
-  talent: 'talent',
-  marketplace: 'talent',
-  portfolio: 'talent',
-  calendar: 'calendar',
-  events: 'calendar',
-  experiences: 'calendar',
-  book: 'tour',
-  tour: 'tour',
-  'ad-slots': 'ad-slots',
-  'radio-ads': 'ad-slots',
-  ads: 'ad-slots',
-  sponsorships: 'sponsorships',
-  sponsors: 'sponsorships',
-  sponsor: 'sponsorships',
-  collabs: 'brand collabs',
-  lookbook: 'Lookbook',
-  visuals: 'Lookbook',
-  photos: 'Lookbook',
-  analytics: 'club',
-  shop: 'shop',
-  bag: 'shop',
-  merch: 'shop',
-  bio: 'bio',
-  contact: 'Get in touch',
-  newsletter: 'newsletter',
-  member: 'member',
-  inbox: 'inbox',
-  admin: 'inbox',
-  owner: 'inbox',
-};
-
-const VALID_CLUB_TABS = new Set<string>([
-  'profile',
-  'dailyActivity',
-  'stats',
-  'top10',
-  'socialWall',
-  'artistryAnalytics',
-  'leaderboard',
-  'rewards',
-  'quests',
-  'race',
-  'cashin',
-  'wrapped',
-  'tasks',
-  'trivia',
-  'reviews',
-  'achievements',
-]);
-
-function parseModalFromUrl(
-  search: string,
-  hash: string
-): { modal: ModalType; tab?: ClubSubTab } {
-  try {
-    const params = new URLSearchParams(search);
-    const rawView = (params.get('view') || hash.replace(/^#/, '') || '').trim().toLowerCase();
-    const rawTab = (params.get('tab') || '').trim();
-    const modal = rawView ? VIEW_SLUG_TO_MODAL[rawView] || null : null;
-    if (rawView === 'activity') {
-      return { modal: 'profile', tab: 'dailyActivity' };
-    }
-    if (rawView === 'stats') {
-      return { modal: 'profile', tab: 'stats' };
-    }
-    if (rawView === 'tasks') {
-      return { modal: 'games', tab: 'tasks' };
-    }
-    if (rawView === 'quests') {
-      return { modal: 'games', tab: 'race' };
-    }
-    if (rawView === 'trivia') {
-      return { modal: 'games', tab: 'trivia' };
-    }
-    if (rawView === 'social' || rawView === 'wall') {
-      return { modal: 'club', tab: 'socialWall' };
-    }
-    if (rawView === 'analytics') {
-      return { modal: 'club', tab: 'artistryAnalytics' };
-    }
-    if (rawView === 'top10') {
-      return { modal: 'games', tab: 'top10' };
-    }
-    if (!modal && params.get('fit')) {
-      return { modal: 'shop' };
-    }
-    const tab = rawTab && VALID_CLUB_TABS.has(rawTab) ? (rawTab as ClubSubTab) : undefined;
-    return { modal, tab };
-  } catch {
-    return { modal: null };
-  }
-}
-
-const SocialWallModal = lazyWithRetry(() =>
-  import('./components/SocialWallModal').then((m) => ({ default: m.SocialWallModal }))
-);
-const ListenerClubModal = lazyWithRetry(() =>
-  import('./components/ListenerClubModal').then((m) => ({ default: m.ListenerClubModal }))
-);
-const LookbookModal = lazyWithRetry(() =>
-  import('./components/LookbookModal').then((m) => ({ default: m.LookbookModal }))
-);
-const MusicPlayerModal = lazyWithRetry(() =>
-  import('./components/MusicPlayerModal').then((m) => ({ default: m.MusicPlayerModal }))
-);
-const TourModal = lazyWithRetry(() =>
-  import('./components/TourModal').then((m) => ({ default: m.TourModal }))
-);
-const CollabsModal = lazyWithRetry(() =>
-  import('./components/CollabsModal').then((m) => ({ default: m.CollabsModal }))
-);
-const ContactModal = lazyWithRetry(() =>
-  import('./components/ContactModal').then((m) => ({ default: m.ContactModal }))
-);
-const AdminInboxModal = lazyWithRetry(() =>
-  import('./components/AdminInboxModal').then((m) => ({ default: m.AdminInboxModal }))
-);
-const CalendarConfirmDialog = lazyWithRetry(() =>
-  import('./components/CalendarConfirmDialog').then((m) => ({
-    default: m.CalendarConfirmDialog,
-  }))
-);
-const MerchShopModal = lazyWithRetry(() =>
-  import('./components/MerchShopModal').then((m) => ({
-    default: m.MerchShopModal,
-  }))
-);
-const SiteAnalyticsModal = lazyWithRetry(() =>
-  import('./components/SiteAnalyticsModal').then((m) => ({
-    default: m.SiteAnalyticsModal,
-  }))
-);
-const TalentMarketplaceModal = lazyWithRetry(() =>
-  import('./components/TalentMarketplaceModal').then((m) => ({
-    default: m.TalentMarketplaceModal,
-  }))
-);
-const LiveCalendarModal = lazyWithRetry(() =>
-  import('./components/LiveCalendarModal').then((m) => ({
-    default: m.LiveCalendarModal,
-  }))
-);
-const MemberHubModal = lazyWithRetry(() =>
-  import('./components/MemberHubModal').then((m) => ({
-    default: m.MemberHubModal,
-  }))
-);
-const SiteSearchModal = lazyWithRetry(() =>
-  import('./components/SiteSearchModal').then((m) => ({
-    default: m.SiteSearchModal,
-  }))
-);
-const FanBookingChatWidget = lazyWithRetry(() =>
-  import('./components/FanBookingChatWidget').then((m) => ({
-    default: m.FanBookingChatWidget,
-  }))
-);
-const TipArtistDialog = lazyWithRetry(() =>
-  import('./components/TipArtistDialog').then((m) => ({
-    default: m.TipArtistDialog,
-  }))
-);
-
-const HeroTypewriterText = React.memo(function HeroTypewriterText({
-  text,
-  speed = 38,
-  startDelay = 600,
-}: {
-  text: string;
-  speed?: number;
-  startDelay?: number;
-}) {
-  const [displayed, setDisplayed] = useState('');
-  const [done, setDone] = useState(false);
-
-  useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout>;
-    let intervalId: ReturnType<typeof setInterval>;
-    let currentIndex = 0;
-
-    timeoutId = setTimeout(() => {
-      intervalId = setInterval(() => {
-        if (currentIndex < text.length) {
-          currentIndex++;
-          setDisplayed(text.slice(0, currentIndex));
-        } else {
-          setDone(true);
-          clearInterval(intervalId);
-        }
-      }, speed);
-    }, startDelay);
-
-    return () => {
-      clearTimeout(timeoutId);
-      clearInterval(intervalId);
-    };
-  }, [text, speed, startDelay]);
-
-  return (
-    <>
-      <span>{displayed}</span>
-      {!done && (
-        <span
-          className="inline-block w-[2px] h-[1.05em] bg-[var(--scheme-accent)] align-middle ml-[2px] animate-cursor-blink"
-          aria-hidden="true"
-        />
-      )}
-    </>
-  );
-});
+import { MODAL_TO_VIEW_SLUG, parseModalFromUrl } from './app/urlRouting';
+import {
+  ClassicIpodPlayer,
+  FeedbackFloatingDialog,
+  PublicProfileCardModal,
+  SocialWallModal,
+  ListenerClubModal,
+  LookbookModal,
+  MusicPlayerModal,
+  TourModal,
+  CollabsModal,
+  ContactModal,
+  AdminInboxModal,
+  CalendarConfirmDialog,
+  MerchShopModal,
+  SiteAnalyticsModal,
+  TalentMarketplaceModal,
+  LiveCalendarModal,
+  MemberHubModal,
+  SiteSearchModal,
+  FanBookingChatWidget,
+  TipArtistDialog,
+} from './app/lazyComponents';
+import {
+  getSoundCloudTrackApiUrl,
+  getSoundCloudEmbedPlayerUrl,
+  ensureSoundCloudWidgetApi,
+  getInitialTrackIndexFromUrl,
+} from './app/soundcloud';
+import { HeroRunway } from './components/home/HeroRunway';
+import { SiteFooter } from './components/home/SiteFooter';
 
 const HERO_FRONT_OFFSET = HERO_VIDEO_FRONT_TIME;
-
-function getSoundCloudTrackApiUrl(track: SoundCloudTrackItem): string {
-  const target =
-    track.audioPreviewUrl || track.source === 'apple_music'
-      ? SOUNDCLOUD_ALL_109_TRACKS.find((t) => !t.audioPreviewUrl) || SOUNDCLOUD_ALL_109_TRACKS[0]
-      : track;
-  return target.scId ? `https://api.soundcloud.com/tracks/${target.scId}` : target.streamUrl;
-}
-
-function getSoundCloudEmbedPlayerUrl(track: SoundCloudTrackItem, autoPlay = false): string {
-  const apiUrl = getSoundCloudTrackApiUrl(track);
-  return `https://w.soundcloud.com/player/?url=${encodeURIComponent(
-    apiUrl
-  )}&color=%23ff5500&auto_play=${autoPlay ? 'true' : 'false'}&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false`;
-}
-
-let scApiLoadPromise: Promise<boolean> | null = null;
-function ensureSoundCloudWidgetApi(): Promise<boolean> {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-  if ((window as any).SC?.Widget) return Promise.resolve(true);
-  if (scApiLoadPromise) return scApiLoadPromise;
-
-  scApiLoadPromise = new Promise<boolean>((resolve) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src*="w.soundcloud.com/player/api.js"]'
-    );
-    if (existing) {
-      if ((window as any).SC?.Widget) {
-        resolve(true);
-        return;
-      }
-      const onDone = () => resolve(Boolean((window as any).SC?.Widget));
-      existing.addEventListener('load', onDone, { once: true });
-      existing.addEventListener('error', () => resolve(false), { once: true });
-      window.setTimeout(() => resolve(Boolean((window as any).SC?.Widget)), 3500);
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = 'https://w.soundcloud.com/player/api.js';
-    script.async = true;
-    script.onload = () => resolve(Boolean((window as any).SC?.Widget));
-    script.onerror = () => {
-      scApiLoadPromise = null;
-      resolve(false);
-    };
-    document.head.appendChild(script);
-  });
-
-  return scApiLoadPromise;
-}
-
-function getInitialTrackIndexFromUrl(): { index: number; fromShareLink: boolean } {
-  if (typeof window === 'undefined') {
-    const fallbackIdx = Math.floor(Math.random() * SOUNDCLOUD_ALL_109_TRACKS.length);
-    return { index: fallbackIdx, fromShareLink: false };
-  }
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const trackParam = params.get('track') || params.get('song');
-    if (trackParam) {
-      const cleaned = trackParam.trim().replace(/^#/, '');
-      const byId = SOUNDCLOUD_ALL_109_TRACKS.findIndex(
-        (t) =>
-          t.id.toLowerCase() === cleaned.toLowerCase() ||
-          t.title.toLowerCase() === cleaned.toLowerCase()
-      );
-      if (byId !== -1) return { index: byId, fromShareLink: true };
-      const num = parseInt(cleaned, 10);
-      if (!isNaN(num) && num >= 1 && num <= SOUNDCLOUD_ALL_109_TRACKS.length) {
-        return { index: num - 1, fromShareLink: true };
-      }
-    }
-  } catch {}
-  const randomIdx = Math.floor(Math.random() * SOUNDCLOUD_ALL_109_TRACKS.length);
-  return { index: randomIdx, fromShareLink: false };
-}
 
 export default function App() {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
@@ -5530,404 +5210,28 @@ export default function App() {
       </AnimatePresence>
 
       {/* HERO SECTION — INTERACTIVE 360° DRAG & SCROLL-DRIVEN TURNTABLE RUNWAY */}
-      <main
-        ref={heroSectionRef}
-        className={`relative min-h-[170dvh] sm:min-h-[180dvh] w-full ${
-          heroZoom > 1.05
-            ? 'cursor-move'
-            : 'cursor-grab active:cursor-grabbing'
-        }`}
-        style={{
-          zIndex: 1,
-          touchAction: heroZoom > 1.05 ? 'none' : undefined,
-        }}
-      >
-        <div className="sticky top-0 min-h-[100dvh] h-[100dvh] w-full flex flex-col justify-end pt-16 pb-[calc(92px+env(safe-area-inset-bottom))] sm:pb-[98px] lg:justify-center lg:pb-24 px-4 sm:px-8 lg:px-14 overflow-hidden">
-          {/* Soft Directional Readability Scrim — direct GPU opacity update on scroll */}
-          <div
-            ref={heroScrimRef}
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black/75 via-black/28 to-transparent lg:inset-y-0 lg:right-auto lg:w-[46%] lg:h-full lg:bg-gradient-to-r lg:from-black/70 lg:via-black/24 to-transparent"
-            style={{
-              opacity: isMobileScreen && isRotatingHeroMobile ? 0.06 : heroScrollOpacity,
-              willChange: 'opacity',
-            }}
-          />
-          <div className="hero-foreground-parallax relative z-10 w-full max-w-[calc(100%-74px)] sm:max-w-[calc(100%-118px)] md:max-w-[430px] lg:max-w-[385px] xl:max-w-[430px]">
-            <div
-              ref={heroForegroundRef}
-              className="w-full"
-              style={{
-                opacity: isMobileScreen && isRotatingHeroMobile ? 0.06 : heroScrollOpacity,
-                pointerEvents:
-                  (isMobileScreen && isRotatingHeroMobile ? 0.06 : heroScrollOpacity) < 0.15
-                    ? 'none'
-                    : 'auto',
-                willChange: 'opacity',
-              }}
-            >
-              {/* Quiet Kicker */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-                className="mb-1.5 sm:mb-2 pointer-events-none select-none text-[10.5px] sm:text-[11px] font-mono tracking-[0.16em] text-[var(--scheme-accent-hover)]/85"
-              >
-                Nashville · Rap &amp; Pop
-              </motion.div>
-
-              {/* Headline */}
-              <motion.h1
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.48, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-                className="pointer-events-none select-none mb-2 text-white font-medium tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
-                style={{
-                  fontSize: 'clamp(22px, 4vw, 40px)',
-                  lineHeight: 1.12,
-                  textWrap: 'balance',
-                }}
-              >
-                Welcome to{' '}
-                <span className="font-editorial italic font-semibold text-[var(--scheme-accent-hover)]">
-                  Thewclubbiggs
-                </span>
-              </motion.h1>
-
-              {/* Typewriter Subtitle */}
-              <motion.p
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.46, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                className="text-white/85 mb-3.5 sm:mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] max-w-[34ch]"
-                style={{
-                  fontSize: 'clamp(12px, 2.2vw, 15.5px)',
-                  lineHeight: 1.45,
-                  minHeight: '36px',
-                }}
-              >
-                <HeroTypewriterText text={heroPrompt} speed={38} startDelay={600} />
-              </motion.p>
-
-              {/* Hero Actions — cleanly spaced with fluid Motion spring press/hover */}
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{
-                  opacity: pillsVisible ? heroScrollOpacity : 0,
-                  y: pillsVisible ? (1 - heroScrollOpacity) * -8 : 10,
-                }}
-                transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <motion.button
-                    whileHover={{ y: -2, scale: 1.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                    onClick={() => handleNavClick('bio')}
-                    type="button"
-                    className="toy-btn toy-tan h-9 px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-                  >
-                    <UserCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
-                    <span>Artist Bio</span>
-                  </motion.button>
-
-                  <motion.button
-                    whileHover={{ y: -2, scale: 1.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                    onClick={() => handleNavClick('music')}
-                    type="button"
-                    className="toy-btn toy-orange h-9 px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-                  >
-                    <Disc3 className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
-                    <span>Stream Music</span>
-                  </motion.button>
-
-                  <motion.button
-                    whileHover={{ y: -2, scale: 1.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                    onClick={() => handleNavClick('calendar')}
-                    type="button"
-                    className="toy-btn toy-sand h-9 px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-                  >
-                    <CalendarDays className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
-                    <span>Live Calendar</span>
-                  </motion.button>
-
-                  <motion.button
-                    whileHover={{ y: -2, scale: 1.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                    onClick={() => handleNavClick('Lookbook')}
-                    type="button"
-                    className="toy-btn toy-copper h-9 px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-                  >
-                    <Aperture className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
-                    <span>Photo &amp; Visuals</span>
-                  </motion.button>
-
-                  <motion.button
-                    whileHover={{ y: -2, scale: 1.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                    onClick={() => {
-                      setOpenBagDrawerOnShop(false);
-                      handleNavClick('shop');
-                    }}
-                    type="button"
-                    className="toy-btn toy-brown h-9 px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-                  >
-                    <ShoppingBag className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
-                    <span>Merch</span>
-                  </motion.button>
-
-                  <motion.button
-                    whileHover={{ y: -2, scale: 1.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                    onClick={() => handleNavClick('club')}
-                    type="button"
-                    className="toy-btn toy-navy h-9 px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-                  >
-                    <Trophy className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
-                    <span>The WClub Biggs VIP</span>
-                  </motion.button>
-
-                  <motion.button
-                    whileHover={{ y: -2, scale: 1.03 }}
-                    whileTap={{ scale: 0.95 }}
-                    transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-                    onClick={() => handleNavClick('tour')}
-                    type="button"
-                    className="toy-btn toy-teal h-9 px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                  >
-                    <Calendar className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
-                    <span>Book Me</span>
-                  </motion.button>
-                </div>
-              </motion.div>
-
-              {/* Copied Notification Toast */}
-              <div
-                className={`mt-3 transition-all duration-300 text-xs tracking-wide text-white/90 flex items-center gap-1.5 ${
-                  copiedKey === 'email' || copiedKey === 'site-share'
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 -translate-y-1 pointer-events-none h-0 overflow-hidden'
-                }`}
-              >
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span>
-                  {copiedKey === 'site-share'
-                    ? 'Copied Thewclubbiggs® share link to clipboard'
-                    : `Copied ${BIZ_CONTACT.email} to clipboard`}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
+      <HeroRunway
+        copiedKey={copiedKey}
+        handleNavClick={handleNavClick}
+        heroForegroundRef={heroForegroundRef}
+        heroPrompt={heroPrompt}
+        heroScrimRef={heroScrimRef}
+        heroScrollOpacity={heroScrollOpacity}
+        heroSectionRef={heroSectionRef}
+        heroZoom={heroZoom}
+        isMobileScreen={isMobileScreen}
+        isRotatingHeroMobile={isRotatingHeroMobile}
+        pillsVisible={pillsVisible}
+        setOpenBagDrawerOnShop={setOpenBagDrawerOnShop}
+      />
 
       {/* QUIET, SPACIOUS OFFICIAL BUSINESS FOOTER */}
-      <footer
-        data-no-scrub
-        className="perf-content-auto relative z-10 w-full border-t border-white/10 bg-[#0D0A08]/98 text-white px-5 sm:px-10 pt-12 pb-10"
-      >
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-start justify-between gap-8">
-          <div className="space-y-4 min-w-0">
-            {/* Brand Identity */}
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full overflow-hidden border border-[#E5C158]/50 shrink-0">
-                <img
-                  src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
-                  alt="Thewclubbiggs Official Logo"
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="min-w-0">
-                <div
-                  className="text-base sm:text-lg font-semibold text-white leading-tight"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  {BIZ_CONTACT.legalName}
-                </div>
-                <div className="text-[11px] text-white/55">
-                  Thewclubbiggs® · Nashville, TN
-                </div>
-              </div>
-            </div>
-
-            <p className="text-xs text-white/60 max-w-md leading-relaxed">
-              Bookings, music features, guest speaking, acting roles, commercials, billboards, and licensing.
-            </p>
-
-            {/* Compact Glossy Multi-Color Social Icons Row */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <a
-                href="https://lnkely.com/me/thewclubbiggs"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(8)}
-                aria-label="Open Thewclubbiggs Official Link Hub on Lnkely"
-                className="toy-btn toy-tan h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Link2 className="w-3 h-3" strokeWidth={2.4} />
-                <span>Link Hub</span>
-                <ArrowUpRight className="w-3 h-3 opacity-80" strokeWidth={2.4} />
-              </a>
-
-              <a
-                href="https://www.instagram.com/biggs717og"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(6)}
-                aria-label="Instagram @biggs717og"
-                title="Instagram @biggs717og"
-                className="toy-btn toy-copper w-8 h-8 rounded-full flex items-center justify-center"
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                </svg>
-              </a>
-
-              <a
-                href="https://www.tiktok.com/@thewclubbiggs"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(6)}
-                aria-label="TikTok @thewclubbiggs"
-                title="TikTok @thewclubbiggs"
-                className="toy-btn toy-teal w-8 h-8 rounded-full flex items-center justify-center"
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.75a4.85 4.85 0 0 1-1.01-.06z" />
-                </svg>
-              </a>
-
-              <a
-                href="https://www.youtube.com/@thewclubbiggs/live"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(6)}
-                aria-label="YouTube @thewclubbiggs Live"
-                title="YouTube @thewclubbiggs Live"
-                className="toy-btn toy-orange w-8 h-8 rounded-full flex items-center justify-center"
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.38.55A3.02 3.02 0 0 0 .5 6.19 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.81 3.02 3.02 0 0 0 2.12 2.14c1.88.55 9.38.55 9.38.55s7.5 0 9.38-.55a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" />
-                </svg>
-              </a>
-
-              <a
-                href="https://www.twitch.tv/biggs717o"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(6)}
-                aria-label="Twitch biggs717o"
-                title="Twitch biggs717o"
-                className="toy-btn toy-navy w-8 h-8 rounded-full flex items-center justify-center"
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M4.265 3 3 6.236v13.223h4.502V21l2.531.001 2.39-2.388h3.658L21 13.694V3H4.265zm15.047 9.85-2.813 2.812h-4.502l-2.39 2.39v-2.39H5.812V4.688h13.5v8.162zM16.5 7.5h-1.688v4.5H16.5V7.5zm-4.5 0h-1.688v4.5H12V7.5z" />
-                </svg>
-              </a>
-
-              <a
-                href="https://x.com/mrbiggs717o"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(6)}
-                aria-label="X / Twitter @mrbiggs717o"
-                title="X / Twitter @mrbiggs717o"
-                className="toy-btn toy-black w-8 h-8 rounded-full flex items-center justify-center"
-              >
-                <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                </svg>
-              </a>
-
-              <a
-                href="https://soundcloud.com/mrbiggs717o"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(6)}
-                aria-label="SoundCloud mrbiggs717o"
-                title="SoundCloud mrbiggs717o"
-                className="toy-btn toy-brown w-8 h-8 rounded-full flex items-center justify-center"
-              >
-                <Disc3 className="w-3.5 h-3.5" strokeWidth={2.3} />
-              </a>
-
-              <a
-                href="https://music.apple.com/us/artist/agentmdg007/1436720043"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => triggerHaptic(6)}
-                aria-label="Listen on Apple Music"
-                title="Listen on Apple Music"
-                className="toy-btn toy-orange w-8 h-8 rounded-full flex items-center justify-center"
-              >
-                <Music className="w-3.5 h-3.5" strokeWidth={2.3} />
-              </a>
-            </div>
-          </div>
-
-          {/* Direct Contact Column */}
-          <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
-              Contact
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={`mailto:${BIZ_CONTACT.email}`}
-                className="toy-btn toy-sand h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Mail className="w-3 h-3" strokeWidth={2.4} />
-                <span>{BIZ_CONTACT.email}</span>
-              </a>
-              <button
-                type="button"
-                onClick={copyEmail}
-                aria-label="Copy business email"
-                title="Copy email"
-                className="toy-btn toy-brown h-8 w-8 rounded-full inline-flex items-center justify-center cursor-pointer"
-              >
-                {copiedKey === 'email' ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-300" strokeWidth={2.5} />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" strokeWidth={2.3} />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic(8);
-                  openFeedbackVotesBoard();
-                }}
-                className="toy-btn toy-teal h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <MessageSquarePlus className="w-3 h-3" strokeWidth={2.3} />
-                <span>Feedback</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div className="max-w-5xl mx-auto mt-8 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/45">
-          <span>© {new Date().getFullYear()} {BIZ_CONTACT.legalName}. All Rights Reserved.</span>
-          <a
-            href="https://lnkely.com/me/thewclubbiggs"
-            target="_blank"
-            rel="noreferrer"
-            className="text-white/65 hover:text-[#F7DF94] transition-colors underline underline-offset-4 decoration-white/20"
-          >
-            lnkely.com/me/thewclubbiggs
-          </a>
-        </div>
-      </footer>
+      <SiteFooter
+        copiedKey={copiedKey}
+        copyEmail={copyEmail}
+        openFeedbackVotesBoard={openFeedbackVotesBoard}
+        triggerHaptic={triggerHaptic}
+      />
 
       {/* INTERACTIVE MODAL DIALOGS */}
       <AnimatePresence>
