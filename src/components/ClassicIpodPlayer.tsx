@@ -7,15 +7,11 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowUp,
-  ArrowUpDown,
   Check,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   ChevronUp,
-  Clock,
   Disc3,
-  Flame,
   GripHorizontal,
   GripVertical,
   Heart,
@@ -26,12 +22,10 @@ import {
   Repeat,
   Repeat1,
   RotateCcw,
-  Search,
   Share2,
   Shuffle,
   SkipBack,
   SkipForward,
-  Sparkles,
   Star,
   Volume1,
   Volume2,
@@ -48,286 +42,47 @@ import {
 } from '../utils/ipodSounds';
 import type { IpodFmRulerDialHandle, RadioBand } from './IpodFmRulerDial';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { IPOD_COLOR_THEMES } from './ipod/ipodThemes';
+import {
+  quickFmTrackToFreq,
+  type IpodScreen,
+  type PlayerWidgetMode,
+  type IpodSpinMode,
+  IPOD_WHEEL_WEDGES,
+  getIpodWheelWedge,
+  type IpodPlatformFilter,
+  type IpodSortMode,
+  type IpodTopRankMode,
+  type IpodRecentMode,
+  IPOD_SORT_ORDER,
+  IPOD_SORT_LABELS,
+  IPOD_TOP_RANK_ORDER,
+  IPOD_TOP_RANK_LABELS,
+  IPOD_COLOR_STORAGE_KEY,
+  IPOD_WIDGET_MODE_STORAGE_KEY,
+  IPOD_DECK_POS_STORAGE_KEY,
+  IPOD_MINI_POS_STORAGE_KEY,
+  IPOD_RECENT_PLAYED_STORAGE_KEY,
+} from './ipod/ipodConfig';
+import {
+  type WidgetPosition,
+  loadSavedWidgetPos,
+  clampWidgetPos,
+  isInteractiveDragTarget,
+} from './ipod/widgetPosition';
+import { NowPlayingScreen } from './ipod/NowPlayingScreen';
+import { MainMenuScreen } from './ipod/MainMenuScreen';
+import { TopSongsScreen } from './ipod/TopSongsScreen';
+import { RecentScreen } from './ipod/RecentScreen';
+import { SongsScreen } from './ipod/SongsScreen';
+import { SavedScreen } from './ipod/SavedScreen';
+import { SpinWheelScreen } from './ipod/SpinWheelScreen';
+import { ColorsScreen } from './ipod/ColorsScreen';
+export { type IpodColorTheme, IPOD_COLOR_THEMES } from './ipod/ipodThemes';
 
 const FmRadioWidgetBody = lazyWithRetry(() =>
   import('./IpodFmRulerDial').then((m) => ({ default: m.FmRadioWidgetBody }))
 );
-
-function quickFmTrackToFreq(trackIndex: number, totalTracks: number): { ch: number; freq: number } {
-  const ch =
-    totalTracks > 1
-      ? Math.round((((trackIndex % totalTracks) + totalTracks) % totalTracks) / (totalTracks - 1) * 99)
-      : 0;
-  return { ch, freq: +(88.1 + Math.max(0, Math.min(99, ch)) * 0.2).toFixed(1) };
-}
-
-export interface IpodColorTheme {
-  id: string;
-  name: string;
-  swatchBg: string;
-  shellBg: string;
-  shellBorder: string;
-  shellTopHighlight: string;
-  wheelBg: string;
-  wheelBorder: string;
-  wheelIconColor: string;
-  centerBg: string;
-  centerBorder: string;
-  accentHex: string;
-}
-
-export const IPOD_COLOR_THEMES: IpodColorTheme[] = [
-  {
-    id: 'silver',
-    name: 'Classic Silver',
-    swatchBg: 'linear-gradient(145deg, #F3F5F8 0%, #C6CCD4 100%)',
-    shellBg: 'linear-gradient(168deg, #F2F4F7 0%, #D9DEE6 48%, #BCC3CE 100%)',
-    shellBorder: 'rgba(255, 255, 255, 0.72)',
-    shellTopHighlight: 'rgba(255, 255, 255, 0.85)',
-    wheelBg: 'linear-gradient(160deg, #FFFFFF 0%, #ECEFF4 100%)',
-    wheelBorder: 'rgba(148, 163, 184, 0.55)',
-    wheelIconColor: '#475569',
-    centerBg: 'linear-gradient(155deg, #E2E6EC 0%, #C4CBD6 100%)',
-    centerBorder: 'rgba(148, 163, 184, 0.65)',
-    accentHex: '#2563EB',
-  },
-  {
-    id: 'black',
-    name: 'Onyx Black',
-    swatchBg: 'linear-gradient(145deg, #3F434C 0%, #111216 100%)',
-    shellBg: 'linear-gradient(168deg, #32363E 0%, #1C1E24 48%, #101115 100%)',
-    shellBorder: 'rgba(255, 255, 255, 0.16)',
-    shellTopHighlight: 'rgba(255, 255, 255, 0.22)',
-    wheelBg: 'linear-gradient(160deg, #272A31 0%, #17191E 100%)',
-    wheelBorder: 'rgba(255, 255, 255, 0.12)',
-    wheelIconColor: '#E2E8F0',
-    centerBg: 'linear-gradient(155deg, #2D3139 0%, #16181D 100%)',
-    centerBorder: 'rgba(255, 255, 255, 0.14)',
-    accentHex: '#F59E0B',
-  },
-  {
-    id: 'gold',
-    name: 'Club Gold',
-    swatchBg: 'linear-gradient(145deg, #F7DF94 0%, #A97D22 100%)',
-    shellBg: 'linear-gradient(168deg, #F4DC96 0%, #D4AC4E 50%, #9E741E 100%)',
-    shellBorder: 'rgba(255, 244, 204, 0.58)',
-    shellTopHighlight: 'rgba(255, 248, 220, 0.72)',
-    wheelBg: 'linear-gradient(160deg, #FDF9EE 0%, #EEE3C6 100%)',
-    wheelBorder: 'rgba(146, 108, 32, 0.38)',
-    wheelIconColor: '#5B400E',
-    centerBg: 'linear-gradient(155deg, #E8C76A 0%, #B38728 100%)',
-    centerBorder: 'rgba(120, 86, 18, 0.45)',
-    accentHex: '#D97706',
-  },
-  {
-    id: 'lime',
-    name: 'Lime Green',
-    swatchBg: 'linear-gradient(145deg, #A3DF53 0%, #68AD21 100%)',
-    shellBg: 'linear-gradient(168deg, #98D748 0%, #7CC12F 52%, #64A420 100%)',
-    shellBorder: 'rgba(232, 255, 198, 0.52)',
-    shellTopHighlight: 'rgba(244, 255, 224, 0.7)',
-    wheelBg: 'linear-gradient(160deg, #FFFFFF 0%, #EDF3E7 100%)',
-    wheelBorder: 'rgba(83, 138, 22, 0.32)',
-    wheelIconColor: '#3F6A12',
-    centerBg: 'linear-gradient(155deg, #8ED03D 0%, #6EB124 100%)',
-    centerBorder: 'rgba(83, 138, 22, 0.4)',
-    accentHex: '#65A30D',
-  },
-  {
-    id: 'cobalt',
-    name: 'Cobalt Blue',
-    swatchBg: 'linear-gradient(145deg, #5CA0FF 0%, #1B48A8 100%)',
-    shellBg: 'linear-gradient(168deg, #4E90F5 0%, #255EC9 50%, #163B8C 100%)',
-    shellBorder: 'rgba(191, 219, 254, 0.48)',
-    shellTopHighlight: 'rgba(219, 234, 254, 0.55)',
-    wheelBg: 'linear-gradient(160deg, #F8FBFF 0%, #E2ECF9 100%)',
-    wheelBorder: 'rgba(30, 64, 175, 0.35)',
-    wheelIconColor: '#1E3A8A',
-    centerBg: 'linear-gradient(155deg, #3B7BE3 0%, #1C47A6 100%)',
-    centerBorder: 'rgba(191, 219, 254, 0.42)',
-    accentHex: '#3B82F6',
-  },
-  {
-    id: 'teal',
-    name: 'Nashville Teal',
-    swatchBg: 'linear-gradient(145deg, #3ED6CE 0%, #0D6B67 100%)',
-    shellBg: 'linear-gradient(168deg, #32C5BE 0%, #138F89 50%, #0A5E5B 100%)',
-    shellBorder: 'rgba(180, 245, 240, 0.44)',
-    shellTopHighlight: 'rgba(204, 251, 247, 0.55)',
-    wheelBg: 'linear-gradient(160deg, #F6FCFC 0%, #DFEFEF 100%)',
-    wheelBorder: 'rgba(13, 107, 103, 0.35)',
-    wheelIconColor: '#0E524F',
-    centerBg: 'linear-gradient(155deg, #25B0A9 0%, #0D6C68 100%)',
-    centerBorder: 'rgba(180, 245, 240, 0.38)',
-    accentHex: '#14B8A6',
-  },
-  {
-    id: 'orange',
-    name: 'Sunset Orange',
-    swatchBg: 'linear-gradient(145deg, #FF994D 0%, #B9430C 100%)',
-    shellBg: 'linear-gradient(168deg, #FA8B3C 0%, #DE5B18 50%, #A63A09 100%)',
-    shellBorder: 'rgba(255, 224, 194, 0.45)',
-    shellTopHighlight: 'rgba(255, 235, 214, 0.55)',
-    wheelBg: 'linear-gradient(160deg, #2A1D17 0%, #18100C 100%)',
-    wheelBorder: 'rgba(255, 224, 194, 0.16)',
-    wheelIconColor: '#FDE6D2',
-    centerBg: 'linear-gradient(155deg, #EC6D24 0%, #B2400B 100%)',
-    centerBorder: 'rgba(255, 214, 179, 0.32)',
-    accentHex: '#EE6B20',
-  },
-  {
-    id: 'crimson',
-    name: 'Studio Red',
-    swatchBg: 'linear-gradient(145deg, #F2525A 0%, #8C131A 100%)',
-    shellBg: 'linear-gradient(168deg, #E6454D 0%, #BA1E26 50%, #7F1017 100%)',
-    shellBorder: 'rgba(254, 202, 202, 0.42)',
-    shellTopHighlight: 'rgba(254, 226, 226, 0.52)',
-    wheelBg: 'linear-gradient(160deg, #221A1B 0%, #140F10 100%)',
-    wheelBorder: 'rgba(255, 255, 255, 0.14)',
-    wheelIconColor: '#F8FAFC',
-    centerBg: 'linear-gradient(155deg, #CF2B33 0%, #8B1319 100%)',
-    centerBorder: 'rgba(254, 202, 202, 0.34)',
-    accentHex: '#EF4444',
-  },
-  {
-    id: 'pink',
-    name: 'Rose Pink',
-    swatchBg: 'linear-gradient(145deg, #F9A2C2 0%, #AE3867 100%)',
-    shellBg: 'linear-gradient(168deg, #F493B7 0%, #D9598A 50%, #A3315E 100%)',
-    shellBorder: 'rgba(252, 231, 243, 0.5)',
-    shellTopHighlight: 'rgba(253, 242, 248, 0.6)',
-    wheelBg: 'linear-gradient(160deg, #FFF7FA 0%, #F2DFE8 100%)',
-    wheelBorder: 'rgba(157, 23, 77, 0.28)',
-    wheelIconColor: '#7A1B45',
-    centerBg: 'linear-gradient(155deg, #E46B9A 0%, #AE3766 100%)',
-    centerBorder: 'rgba(252, 231, 243, 0.45)',
-    accentHex: '#EC4899',
-  },
-];
-
-type IpodScreen =
-  | 'nowPlaying'
-  | 'mainMenu'
-  | 'topSongs'
-  | 'recent'
-  | 'saved'
-  | 'songs'
-  | 'spinWheel'
-  | 'colors';
-
-type PlayerWidgetMode = 'ipod' | 'radio';
-
-type IpodSpinMode = 'random' | 'artist' | 'hot' | 'vip';
-
-const IPOD_WHEEL_WEDGES = [
-  { label: 'RAP', color: '#E8531E' },
-  { label: '00', color: '#1F7BF5' },
-  { label: 'CLUB', color: '#14A383' },
-  { label: 'POP', color: '#7C3AED' },
-  { label: 'LATE', color: '#E59A0B' },
-  { label: 'VIP', color: '#0284C7' },
-  { label: 'HEAT', color: '#E11D48' },
-  { label: 'FAN', color: '#059669' },
-] as const;
-
-const IPOD_SLICE_DEG = 360 / IPOD_WHEEL_WEDGES.length;
-
-function getIpodWheelWedge(deg: number): number {
-  const normalized = ((deg % 360) + 360) % 360;
-  const pointerAngle = (360 - normalized) % 360;
-  return Math.floor(pointerAngle / IPOD_SLICE_DEG) % IPOD_WHEEL_WEDGES.length;
-}
-
-type IpodPlatformFilter = 'all' | 'sc' | 'am';
-type IpodSortMode = 'order' | 'popular' | 'recent' | 'alpha' | 'likes';
-type IpodTopRankMode = 'hot' | 'plays' | 'likes';
-type IpodRecentMode = 'drops' | 'played';
-
-const IPOD_SORT_ORDER: IpodSortMode[] = ['order', 'popular', 'recent', 'alpha', 'likes'];
-const IPOD_SORT_LABELS: Record<IpodSortMode, string> = {
-  order: '#',
-  popular: 'Top',
-  recent: 'Recent',
-  alpha: 'A–Z',
-  likes: 'Likes',
-};
-
-const IPOD_TOP_RANK_ORDER: IpodTopRankMode[] = ['hot', 'plays', 'likes'];
-const IPOD_TOP_RANK_LABELS: Record<IpodTopRankMode, string> = {
-  hot: 'Hot',
-  plays: 'Plays',
-  likes: 'Likes',
-};
-
-const IPOD_COLOR_STORAGE_KEY = 'thewclubbiggs_ipod_color_v1';
-const IPOD_WIDGET_MODE_STORAGE_KEY = 'thewclubbiggs_player_widget_mode_v1';
-const IPOD_DECK_POS_STORAGE_KEY = 'thewclubbiggs_ipod_deck_pos_v1';
-const IPOD_MINI_POS_STORAGE_KEY = 'thewclubbiggs_ipod_mini_pos_v1';
-const IPOD_RECENT_PLAYED_STORAGE_KEY = 'thewclubbiggs_ipod_recent_played_v1';
-
-interface WidgetPosition {
-  x: number;
-  y: number;
-}
-
-function loadSavedWidgetPos(storageKey: string): WidgetPosition | null {
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<WidgetPosition>;
-    if (
-      typeof parsed.x === 'number' &&
-      Number.isFinite(parsed.x) &&
-      typeof parsed.y === 'number' &&
-      Number.isFinite(parsed.y)
-    ) {
-      return { x: parsed.x, y: parsed.y };
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return null;
-}
-
-function clampWidgetPos(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  margin = 10
-): WidgetPosition {
-  if (typeof window === 'undefined') return { x, y };
-  const maxX = Math.max(margin, window.innerWidth - width - margin);
-  const maxY = Math.max(margin, window.innerHeight - height - margin);
-  return {
-    x: Math.round(Math.min(maxX, Math.max(margin, x))),
-    y: Math.round(Math.min(maxY, Math.max(margin, y))),
-  };
-}
-
-function isInteractiveDragTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return Boolean(
-    target.closest(
-      'button, a, input, textarea, select, [role="slider"], [data-ipod-wheel], [data-ipod-screen]'
-    )
-  );
-}
-
-function formatIpodTime(ms?: number): string {
-  if (!ms || !Number.isFinite(ms) || ms <= 0) return '0:00';
-  const totalSec = Math.floor(ms / 1000);
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
-function formatIpodPlays(plays?: number): string {
-  if (!plays || !Number.isFinite(plays) || plays <= 0) return '0';
-  if (plays >= 1_000_000) return `${(plays / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  if (plays >= 1_000) return `${(plays / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
-  return plays.toLocaleString('en-US');
-}
 
 export interface ClassicIpodPlayerProps {
   tracks: SoundCloudTrackItem[];
@@ -1680,8 +1435,6 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
     </div>
   );
 
-
-
   // =========================================================================
   // HARDWARE 1: CLASSIC IPOD (Bigger Interactive Screen + Live Search + Click Wheel)
   // =========================================================================
@@ -1835,818 +1588,135 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
 
           {/* SCREEN 1: NOW PLAYING */}
           {screen === 'nowPlaying' && (
-            <div className="flex-1 flex flex-col justify-between px-2.5 pt-2.5 pb-2.5 min-h-0">
-              <div className="flex items-center gap-2.5 min-h-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onOpenFullPlayer();
-                  }}
-                  title="Open Mixtapes Crate"
-                  className="relative w-[62px] h-[62px] rounded-[6px] overflow-hidden shrink-0 border border-black/20 shadow-md cursor-pointer bg-[#1E293B] p-0"
-                >
-                  {trackArtwork ? (
-                    <img
-                      src={trackArtwork}
-                      alt={trackTitle}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#334155] to-[#0F172A]">
-                      <Disc3 className="w-5 h-5 text-[#F5D273]" />
-                    </span>
-                  )}
-                </button>
-
-                <div className="min-w-0 flex-1 text-left">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      onOpenFullPlayer();
-                    }}
-                    title="Open full Music catalog"
-                    className="text-left bg-transparent border-0 p-0 cursor-pointer group w-full"
-                  >
-                    <div className="text-[11.5px] font-bold text-[#0F172A] group-hover:text-[#1D6FE3] leading-[1.2] line-clamp-2 transition-colors">
-                      {trackTitle}
-                    </div>
-                  </button>
-                  <div className="text-[9.5px] font-medium text-[#475569] truncate mt-0.5">
-                    {trackArtist || 'Thewclubbiggs'}
-                  </div>
-                  <div className="flex items-center gap-1 mt-1 flex-wrap">
-                    {currentTrackObj && renderPlatformBadge(currentTrackObj, false, true)}
-                    {currentTrackObj && currentTrackObj.plays > 0 && (
-                      <span className="text-[8.5px] font-mono font-bold tabular-nums text-[#334155]">
-                        {formatIpodPlays(currentTrackObj.plays)} plays
-                      </span>
-                    )}
-                    <span className="text-[8.5px] font-mono tabular-nums text-[#64748B]">
-                      · {currentTrackIndex + 1}/{tracks.length}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {showVolumeHud ? (
-                <div className="animate-fadeIn">
-                  <div className="flex items-center gap-1.5">
-                    <Volume1 className="w-3 h-3 text-[#475569] shrink-0" />
-                    <div className="relative h-[8px] flex-1 rounded-[3px] bg-[#CBD5E1] overflow-hidden border border-[#94A3B8]/60">
-                      <div
-                        className="h-full transition-all duration-75"
-                        style={{
-                          width: `${playerVolume}%`,
-                          background:
-                            'linear-gradient(180deg, #76B8FF 0%, #2678EB 52%, #1956BD 100%)',
-                        }}
-                      />
-                    </div>
-                    <span className="text-[9px] font-mono font-bold tabular-nums text-[#334155]">
-                      {Math.round(playerVolume)}%
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <div
-                    role="slider"
-                    aria-label="Scrub track playback position"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(clampedPercent)}
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSeekBarClick(e);
-                    }}
-                    title="Click to seek · Spin Click Wheel for volume"
-                    className="py-1 -my-0.5 cursor-pointer w-full flex items-center"
-                  >
-                    <div className="relative h-[7px] w-full rounded-[3px] bg-[#CBD5E1] shadow-[inset_0_1px_2px_rgba(15,23,42,0.3)] overflow-hidden border border-[#94A3B8]/60">
-                      <div
-                        className="h-full transition-all duration-150"
-                        style={{
-                          width: `${Math.max(2, clampedPercent)}%`,
-                          background:
-                            'linear-gradient(180deg, #76B8FF 0%, #2678EB 52%, #1956BD 100%)',
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-[9px] font-mono font-semibold tabular-nums text-[#334155] mt-0.5">
-                    <span>{formatIpodTime(currentMs)}</span>
-                    <span>{durationMs > 0 ? `-${formatIpodTime(remainingMs)}` : '0:00'}</span>
-                  </div>
-                </div>
-              )}
-            </div>
+            <NowPlayingScreen
+              clampedPercent={clampedPercent}
+              currentMs={currentMs}
+              currentTrackIndex={currentTrackIndex}
+              currentTrackObj={currentTrackObj}
+              durationMs={durationMs}
+              onOpenFullPlayer={onOpenFullPlayer}
+              onSeekBarClick={onSeekBarClick}
+              playerVolume={playerVolume}
+              remainingMs={remainingMs}
+              renderPlatformBadge={renderPlatformBadge}
+              setMobileOpen={setMobileOpen}
+              showVolumeHud={showVolumeHud}
+              trackArtist={trackArtist}
+              trackArtwork={trackArtwork}
+              trackTitle={trackTitle}
+              tracks={tracks}
+            />
           )}
 
           {/* SCREEN 2: MAIN MENU */}
           {screen === 'mainMenu' && (
-            <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#CBD5E1]/70 text-left">
-              {mainMenuItems.map((item, idx) => {
-                const isHighlighted = mainMenuCursor === idx;
-                return (
-                  <button
-                    key={item.id}
-                    ref={isHighlighted ? activeRowRef : null}
-                    type="button"
-                    onMouseEnter={() => setMainMenuCursor(idx)}
-                    onClick={() => {
-                      onTriggerHaptic(8);
-                      openMainMenuItem(item.id);
-                    }}
-                    className={`w-full px-2.5 py-[6.5px] flex items-center justify-between gap-1 text-[10px] font-semibold cursor-pointer border-0 ${
-                      isHighlighted
-                        ? 'text-white'
-                        : 'text-[#0F172A] bg-transparent hover:bg-[#DCE6F2]'
-                    }`}
-                    style={
-                      isHighlighted
-                        ? {
-                            background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)',
-                          }
-                        : undefined
-                    }
-                  >
-                    <span className="truncate flex items-center gap-1.5">
-                      <span>{item.label}</span>
-                    </span>
-                    <span className="flex items-center gap-1 shrink-0">
-                      {item.meta && (
-                        <span
-                          className={`text-[9px] font-mono tabular-nums ${
-                            isHighlighted ? 'text-white/85' : 'text-[#64748B]'
-                          }`}
-                        >
-                          {item.meta}
-                        </span>
-                      )}
-                      <ChevronRight className="w-3 h-3" strokeWidth={2.5} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <MainMenuScreen
+              activeRowRef={activeRowRef}
+              mainMenuCursor={mainMenuCursor}
+              mainMenuItems={mainMenuItems}
+              onTriggerHaptic={onTriggerHaptic}
+              openMainMenuItem={openMainMenuItem}
+              setMainMenuCursor={setMainMenuCursor}
+            />
           )}
 
           {/* SCREEN 3: UNIFIED TOP SONGS (ALL TOGETHER + SC / AM PLATFORM FILTERS & HEAT BARS) */}
           {screen === 'topSongs' && (
-            <div className="flex-1 flex flex-col min-h-0">
-              {/* Compact Platform Filter + Popularity Rank Mode Bar */}
-              <div className="px-1.5 h-[22px] bg-[#DCE5F0] border-b border-[#B4C0CF] flex items-center justify-between gap-1 shrink-0">
-                {renderPlatformFilterChips(topPlatformFilter, setTopPlatformFilter)}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    cycleTopRankMode();
-                  }}
-                  title="Switch Top ranking: Hot (SC+AM together) · Plays · Likes"
-                  className="h-[17px] px-1.5 rounded-[3px] bg-white/85 hover:bg-white border border-[#94A3B8]/80 text-[8px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-                >
-                  <Flame className="w-2.5 h-2.5 text-[#EA580C]" strokeWidth={2.4} />
-                  <span>{IPOD_TOP_RANK_LABELS[topRankMode]}</span>
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#CBD5E1]/70 text-left">
-                {topDisplayEntries.map(({ track, originalIndex }, listIdx) => {
-                  const isHighlighted = songCursor === listIdx;
-                  const isCurrent = currentTrackIndex === originalIndex;
-                  const insight = trackInsights.map.get(track.id);
-                  const isAM = insight?.platform === 'am' || track.source === 'apple_music';
-                  const barPercent =
-                    topRankMode === 'likes'
-                      ? insight?.likeHeatPercent || 8
-                      : insight?.heatPercent || 8;
-                  const metricText =
-                    topRankMode === 'likes'
-                      ? `${formatIpodPlays(track.likes)}♥`
-                      : formatIpodPlays(track.plays);
-
-                  return (
-                    <button
-                      key={`top-${topPlatformFilter}-${track.id || originalIndex}`}
-                      {...songRowProps(listIdx, originalIndex, isHighlighted)}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] leading-tight truncate flex items-center gap-1">
-                          <span
-                            className={`font-mono tabular-nums font-bold shrink-0 ${
-                              isHighlighted
-                                ? 'text-white/90'
-                                : listIdx < 3
-                                ? isAM
-                                  ? 'text-[#E11D48]'
-                                  : 'text-[#EA580C]'
-                                : 'text-[#64748B]'
-                            }`}
-                          >
-                            #{listIdx + 1}
-                          </span>
-                          <span className="truncate">{track.title}</span>
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1">
-                          {renderPlatformBadge(track, isHighlighted, true)}
-                          <span
-                            className={`text-[8px] font-mono tabular-nums shrink-0 ${
-                              isHighlighted ? 'text-white/90' : 'text-[#475569]'
-                            }`}
-                          >
-                            {metricText}
-                          </span>
-                          {/* Proportional platform popularity heat bar */}
-                          <span
-                            aria-hidden="true"
-                            className={`flex-1 h-[3px] rounded-full overflow-hidden max-w-[68px] ${
-                              isHighlighted ? 'bg-white/25' : 'bg-[#CBD5E1]'
-                            }`}
-                          >
-                            <span
-                              className="block h-full rounded-full"
-                              style={{
-                                width: `${barPercent}%`,
-                                backgroundColor: isHighlighted
-                                  ? '#FFFFFF'
-                                  : isAM
-                                  ? '#E11D48'
-                                  : '#EA580C',
-                              }}
-                            />
-                          </span>
-                        </div>
-                      </div>
-                      {isCurrent ? (
-                        <Volume2
-                          className={`w-3 h-3 shrink-0 ${
-                            isHighlighted ? 'text-white' : 'text-[#1E6CE0]'
-                          }`}
-                          strokeWidth={2.5}
-                        />
-                      ) : (
-                        <Play
-                          className={`w-2.5 h-2.5 shrink-0 ${
-                            isHighlighted
-                              ? 'text-white/90'
-                              : isAM
-                              ? 'text-[#E11D48]/80'
-                              : 'text-[#EA580C]/80'
-                          }`}
-                          strokeWidth={2.3}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <TopSongsScreen
+              currentTrackIndex={currentTrackIndex}
+              cycleTopRankMode={cycleTopRankMode}
+              renderPlatformBadge={renderPlatformBadge}
+              renderPlatformFilterChips={renderPlatformFilterChips}
+              setTopPlatformFilter={setTopPlatformFilter}
+              songCursor={songCursor}
+              songRowProps={songRowProps}
+              topDisplayEntries={topDisplayEntries}
+              topPlatformFilter={topPlatformFilter}
+              topRankMode={topRankMode}
+              trackInsights={trackInsights}
+            />
           )}
 
           {/* SCREEN 4: RECENT (NEWEST DROPS & RECENTLY PLAYED) */}
           {screen === 'recent' && (
-            <div className="flex-1 flex flex-col min-h-0">
-              <div className="px-1.5 h-[22px] bg-[#DCE5F0] border-b border-[#B4C0CF] flex items-center justify-between gap-1 shrink-0">
-                <div className="inline-flex items-center gap-0.5 bg-[#C5D2E2] p-[1.5px] rounded-[4px] shrink-0">
-                  {(
-                    [
-                      { id: 'drops' as const, label: 'Drops' },
-                      { id: 'played' as const, label: 'Played' },
-                    ]
-                  ).map((mode) => {
-                    const selected = recentMode === mode.id;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onTriggerHaptic(5);
-                          setRecentMode(mode.id);
-                          setSongCursor(0);
-                        }}
-                        className={`px-1.5 h-[16px] rounded-[3px] text-[8px] font-extrabold tracking-tight cursor-pointer border-0 transition-colors leading-none ${
-                          selected
-                            ? 'bg-[#1E6CE0] text-white'
-                            : 'bg-transparent text-[#334155] hover:bg-white/60'
-                        }`}
-                      >
-                        {mode.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {renderPlatformFilterChips(recentPlatformFilter, setRecentPlatformFilter)}
-              </div>
-
-              <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#CBD5E1]/70 text-left">
-                {recentDisplayEntries.length === 0 ? (
-                  <div className="px-3 py-6 text-center space-y-1">
-                    <Clock className="w-4 h-4 mx-auto text-[#94A3B8]" />
-                    <div className="text-[10px] font-semibold text-[#334155]">
-                      No Recently Played Yet
-                    </div>
-                    <div className="text-[8.5px] text-[#64748B]">
-                      Play any track or switch to Drops to see the newest releases.
-                    </div>
-                  </div>
-                ) : (
-                  recentDisplayEntries.map(({ track, originalIndex }, listIdx) => {
-                    const isHighlighted = songCursor === listIdx;
-                    const isCurrent = currentTrackIndex === originalIndex;
-                    return (
-                      <button
-                        key={`recent-${recentMode}-${track.id || originalIndex}`}
-                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10px] leading-tight truncate flex items-center gap-1">
-                            {recentMode === 'drops' && listIdx < 8 && (
-                              <span
-                                className={`text-[7px] font-extrabold uppercase px-1 rounded-[2px] shrink-0 ${
-                                  isHighlighted
-                                    ? 'bg-white/25 text-white'
-                                    : 'bg-[#0EA5E9]/15 text-[#0369A1]'
-                                }`}
-                              >
-                                NEW
-                              </span>
-                            )}
-                            <span className="truncate">{track.title}</span>
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1">
-                            {renderPlatformBadge(track, isHighlighted, true)}
-                            <span
-                              className={`text-[8px] truncate ${
-                                isHighlighted ? 'text-white/80' : 'text-[#64748B]'
-                              }`}
-                            >
-                              {track.album || track.artist || 'Mrbiggs717o'}
-                            </span>
-                            {track.plays > 0 && (
-                              <span
-                                className={`text-[8px] font-mono tabular-nums shrink-0 ${
-                                  isHighlighted ? 'text-white/90' : 'text-[#475569]'
-                                }`}
-                              >
-                                · {formatIpodPlays(track.plays)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {isCurrent ? (
-                          <Volume2
-                            className={`w-3 h-3 shrink-0 ${
-                              isHighlighted ? 'text-white' : 'text-[#1E6CE0]'
-                            }`}
-                            strokeWidth={2.5}
-                          />
-                        ) : (
-                          <Play
-                            className={`w-2.5 h-2.5 shrink-0 ${
-                              isHighlighted ? 'text-white/90' : 'text-[#64748B]/75'
-                            }`}
-                            strokeWidth={2.3}
-                          />
-                        )}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
+            <RecentScreen
+              currentTrackIndex={currentTrackIndex}
+              onTriggerHaptic={onTriggerHaptic}
+              recentDisplayEntries={recentDisplayEntries}
+              recentMode={recentMode}
+              recentPlatformFilter={recentPlatformFilter}
+              renderPlatformBadge={renderPlatformBadge}
+              renderPlatformFilterChips={renderPlatformFilterChips}
+              setRecentMode={setRecentMode}
+              setRecentPlatformFilter={setRecentPlatformFilter}
+              setSongCursor={setSongCursor}
+              songCursor={songCursor}
+              songRowProps={songRowProps}
+            />
           )}
 
           {/* SCREEN 5: ALL SONGS + LIVE SEARCH + PLATFORM FILTER + 1-TAP SORT */}
           {screen === 'songs' && (
-            <div className="flex-1 flex flex-col min-h-0">
-              <div className="px-1.5 pt-1 pb-1 bg-[#DCE5F0] border-b border-[#B4C0CF] shrink-0 space-y-1">
-                <div className="relative flex items-center">
-                  <Search className="w-2.5 h-2.5 text-[#475569] absolute left-1.5 pointer-events-none" />
-                  <input
-                    ref={songSearchInputRef}
-                    type="text"
-                    value={songQuery}
-                    onChange={(e) => {
-                      setSongQuery(e.target.value);
-                      setSongCursor(0);
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    placeholder={`Search ${tracks.length} songs, SC, AM...`}
-                    aria-label="Search songs on iPod"
-                    className="w-full h-[21px] rounded-[4px] bg-white border border-[#94A3B8] pl-5 pr-5 text-[10px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#1E6CE0]"
-                  />
-                  {songQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSongQuery('');
-                        setSongCursor(0);
-                      }}
-                      aria-label="Clear search"
-                      className="absolute right-1 text-[#475569] hover:text-[#0F172A] bg-transparent border-0 p-0 cursor-pointer"
-                    >
-                      <X className="w-2.5 h-2.5" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Compact Platform Filter + 1-Tap Sort Bar */}
-                <div className="flex items-center justify-between gap-1">
-                  {renderPlatformFilterChips(allPlatformFilter, setAllPlatformFilter)}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      cycleSongSortMode();
-                    }}
-                    title="Tap to sort: # Order · Top · Recent · A–Z · Likes"
-                    className="h-[17px] px-1.5 rounded-[3px] bg-white/90 hover:bg-white border border-[#94A3B8]/80 text-[8px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-                  >
-                    <ArrowUpDown className="w-2.5 h-2.5 text-[#1E6CE0]" strokeWidth={2.4} />
-                    <span>{IPOD_SORT_LABELS[songSortMode]}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#CBD5E1]/70 text-left">
-                {filteredSongEntries.length === 0 ? (
-                  <div className="px-2.5 py-6 text-center text-[10px] text-[#475569]">
-                    No matches for &ldquo;{songQuery}&rdquo;
-                  </div>
-                ) : (
-                  filteredSongEntries.map(({ track, originalIndex }, listIdx) => {
-                    const isHighlighted = songCursor === listIdx;
-                    const isCurrent = currentTrackIndex === originalIndex;
-                    return (
-                      <button
-                        key={track.id || `${track.index}-${originalIndex}`}
-                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10px] leading-tight truncate">
-                            <span
-                              className={`font-mono tabular-nums mr-1 ${
-                                isHighlighted ? 'text-white/80' : 'text-[#64748B]'
-                              }`}
-                            >
-                              {songSortMode === 'order' ? `${originalIndex + 1}.` : `${listIdx + 1}.`}
-                            </span>
-                            {track.title}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1">
-                            {renderPlatformBadge(track, isHighlighted, true)}
-                            {track.plays > 0 && (
-                              <span
-                                className={`text-[8px] font-mono tabular-nums shrink-0 ${
-                                  isHighlighted ? 'text-white/90' : 'text-[#475569]'
-                                }`}
-                              >
-                                {formatIpodPlays(track.plays)}
-                              </span>
-                            )}
-                            <span
-                              className={`text-[8px] truncate ${
-                                isHighlighted ? 'text-white/75' : 'text-[#64748B]'
-                              }`}
-                            >
-                              · {track.album || track.artist || 'Mrbiggs717o'}
-                            </span>
-                          </div>
-                        </div>
-                        {isCurrent ? (
-                          <Volume2
-                            className={`w-3 h-3 shrink-0 ${
-                              isHighlighted ? 'text-white' : 'text-[#1E6CE0]'
-                            }`}
-                            strokeWidth={2.5}
-                          />
-                        ) : (
-                          <Play
-                            className={`w-2.5 h-2.5 shrink-0 ${
-                              isHighlighted ? 'text-white/90' : 'text-[#64748B]/70'
-                            }`}
-                            strokeWidth={2.3}
-                          />
-                        )}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
+            <SongsScreen
+              allPlatformFilter={allPlatformFilter}
+              currentTrackIndex={currentTrackIndex}
+              cycleSongSortMode={cycleSongSortMode}
+              filteredSongEntries={filteredSongEntries}
+              renderPlatformBadge={renderPlatformBadge}
+              renderPlatformFilterChips={renderPlatformFilterChips}
+              setAllPlatformFilter={setAllPlatformFilter}
+              setSongCursor={setSongCursor}
+              setSongQuery={setSongQuery}
+              songCursor={songCursor}
+              songQuery={songQuery}
+              songRowProps={songRowProps}
+              songSearchInputRef={songSearchInputRef}
+              songSortMode={songSortMode}
+              tracks={tracks}
+            />
           )}
 
           {/* SCREEN 6: SAVED SONGS (WITH PLATFORM FILTER & SORT) */}
           {screen === 'saved' && (
-            <div className="flex-1 flex flex-col min-h-0">
-              {savedTrackIds.length > 0 && (
-                <div className="px-1.5 h-[22px] bg-[#DCE5F0] border-b border-[#B4C0CF] flex items-center justify-between gap-1 shrink-0">
-                  {renderPlatformFilterChips(savedPlatformFilter, setSavedPlatformFilter)}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      cycleSongSortMode();
-                    }}
-                    title="Sort saved songs"
-                    className="h-[17px] px-1.5 rounded-[3px] bg-white/90 hover:bg-white border border-[#94A3B8]/80 text-[8px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
-                  >
-                    <ArrowUpDown className="w-2.5 h-2.5 text-[#1E6CE0]" strokeWidth={2.4} />
-                    <span>{IPOD_SORT_LABELS[songSortMode]}</span>
-                  </button>
-                </div>
-              )}
-
-              <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#CBD5E1]/70 text-left">
-                {savedSongEntries.length === 0 ? (
-                  <div className="px-3 py-6 text-center space-y-1.5">
-                    <Heart className="w-4 h-4 mx-auto text-[#94A3B8]" />
-                    <div className="text-[10px] font-semibold text-[#334155]">
-                      {savedTrackIds.length > 0 ? 'No Saved Tracks on This Platform' : 'No Saved Songs Yet'}
-                    </div>
-                    <div className="text-[8.5px] text-[#64748B] leading-snug">
-                      {savedTrackIds.length > 0
-                        ? 'Switch to All to see your other saved tracks.'
-                        : 'Tap Save below the iPod while listening to pin your favorite tracks here.'}
-                    </div>
-                  </div>
-                ) : (
-                  savedSongEntries.map(({ track, originalIndex }, listIdx) => {
-                    const isHighlighted = songCursor === listIdx;
-                    const isCurrent = currentTrackIndex === originalIndex;
-                    return (
-                      <button
-                        key={`saved-${track.id || originalIndex}`}
-                        {...songRowProps(listIdx, originalIndex, isHighlighted)}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10px] leading-tight truncate flex items-center gap-1">
-                            <Heart
-                              className={`w-2.5 h-2.5 shrink-0 fill-current ${
-                                isHighlighted ? 'text-white' : 'text-[#EA580C]'
-                              }`}
-                            />
-                            <span className="truncate">{track.title}</span>
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1">
-                            {renderPlatformBadge(track, isHighlighted, true)}
-                            {track.plays > 0 && (
-                              <span
-                                className={`text-[8px] font-mono tabular-nums shrink-0 ${
-                                  isHighlighted ? 'text-white/90' : 'text-[#475569]'
-                                }`}
-                              >
-                                {formatIpodPlays(track.plays)}
-                              </span>
-                            )}
-                            <span
-                              className={`text-[8px] truncate ${
-                                isHighlighted ? 'text-white/75' : 'text-[#64748B]'
-                              }`}
-                            >
-                              · {track.artist || 'Mrbiggs717o'}
-                            </span>
-                          </div>
-                        </div>
-                        {isCurrent ? (
-                          <Volume2
-                            className={`w-3 h-3 shrink-0 ${
-                              isHighlighted ? 'text-white' : 'text-[#1E6CE0]'
-                            }`}
-                            strokeWidth={2.5}
-                          />
-                        ) : (
-                          <Play
-                            className={`w-2.5 h-2.5 shrink-0 ${
-                              isHighlighted ? 'text-white/90' : 'text-[#64748B]/70'
-                            }`}
-                            strokeWidth={2.3}
-                          />
-                        )}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
+            <SavedScreen
+              currentTrackIndex={currentTrackIndex}
+              cycleSongSortMode={cycleSongSortMode}
+              renderPlatformBadge={renderPlatformBadge}
+              renderPlatformFilterChips={renderPlatformFilterChips}
+              savedPlatformFilter={savedPlatformFilter}
+              savedSongEntries={savedSongEntries}
+              savedTrackIds={savedTrackIds}
+              setSavedPlatformFilter={setSavedPlatformFilter}
+              songCursor={songCursor}
+              songRowProps={songRowProps}
+              songSortMode={songSortMode}
+            />
           )}
 
           {/* SCREEN 5B: INTERACTIVE IPOD SPIN WHEEL */}
           {screen === 'spinWheel' && (
-            <div className="flex-1 flex flex-col justify-between px-2 py-1.5 min-h-0 bg-gradient-to-b from-[#0E131D] via-[#131926] to-[#0B0F18] text-white">
-              {/* Top Spin Mode Selector */}
-              <div className="flex items-center justify-between gap-1 shrink-0">
-                {(
-                  [
-                    { id: 'random' as const, label: 'All' },
-                    { id: 'artist' as const, label: 'Biggs' },
-                    { id: 'hot' as const, label: 'Top' },
-                    { id: 'vip' as const, label: 'VIP' },
-                  ]
-                ).map((m) => {
-                  const active = ipodSpinMode === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      disabled={ipodWheelSpinning}
-                      onClick={() => {
-                        onTriggerHaptic(5);
-                        playSfx('click', { dir: 1 });
-                        setIpodSpinMode(m.id);
-                      }}
-                      className={`flex-1 h-[16px] rounded-[3px] text-[7.5px] font-extrabold uppercase tracking-wider cursor-pointer border-0 transition-colors ${
-                        active
-                          ? 'bg-[#F0C24B] text-[#14110A]'
-                          : 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Center Interactive SVG Roulette Wheel + Top Pointer + Center SPIN Button */}
-              <div className="relative flex-1 flex items-center justify-center my-0.5 min-h-0">
-                <div className="relative w-[84px] h-[84px] sm:w-[92px] sm:h-[92px] flex items-center justify-center">
-                  {/* Top Metallic Needle Pointer */}
-                  <div
-                    aria-hidden="true"
-                    className="absolute -top-1.5 left-1/2 -translate-x-1/2 z-20 transition-transform duration-75 origin-top"
-                    style={{ transform: `translateX(-50%) rotate(${ipodPointerKick}deg)` }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path d="M7 13L2 2H12L7 13Z" fill="#F6D377" stroke="#111318" strokeWidth="1.4" />
-                    </svg>
-                  </div>
-
-                  {/* Rotating 8-Wedge Roulette Disc */}
-                  <svg
-                    viewBox="0 0 100 100"
-                    className="w-full h-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
-                    style={{
-                      transform: `rotate(${ipodWheelDeg}deg)`,
-                      willChange: 'transform',
-                    }}
-                  >
-                    {IPOD_WHEEL_WEDGES.map((wedge, idx) => {
-                      const startAngle = (idx * IPOD_SLICE_DEG - 90) * (Math.PI / 180);
-                      const endAngle = ((idx + 1) * IPOD_SLICE_DEG - 90) * (Math.PI / 180);
-                      const x1 = 50 + 47 * Math.cos(startAngle);
-                      const y1 = 50 + 47 * Math.sin(startAngle);
-                      const x2 = 50 + 47 * Math.cos(endAngle);
-                      const y2 = 50 + 47 * Math.sin(endAngle);
-                      const midAngle = (startAngle + endAngle) / 2;
-                      const tx = 50 + 31 * Math.cos(midAngle);
-                      const ty = 50 + 31 * Math.sin(midAngle);
-                      const textRot = idx * IPOD_SLICE_DEG + IPOD_SLICE_DEG / 2;
-                      return (
-                        <g key={wedge.label}>
-                          <path
-                            d={`M 50 50 L ${x1} ${y1} A 47 47 0 0 1 ${x2} ${y2} Z`}
-                            fill={wedge.color}
-                            stroke="#0D111A"
-                            strokeWidth="1.2"
-                          />
-                          <text
-                            x={tx}
-                            y={ty}
-                            fill="#FFFFFF"
-                            fontSize="5.4"
-                            fontWeight="800"
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            transform={`rotate(${textRot}, ${tx}, ${ty})`}
-                          >
-                            {wedge.label}
-                          </text>
-                        </g>
-                      );
-                    })}
-                    {/* Outer metallic rim */}
-                    <circle cx="50" cy="50" r="47.5" fill="none" stroke="#F6D377" strokeWidth="2.2" />
-                  </svg>
-
-                  {/* Tactile Center SPIN Hub Button */}
-                  <button
-                    type="button"
-                    disabled={ipodWheelSpinning}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleIpodSpin();
-                    }}
-                    aria-label="Spin iPod Track Wheel"
-                    title="Tap or press iPod Center button to spin"
-                    className="absolute z-10 w-[30px] h-[30px] rounded-full bg-gradient-to-b from-[#FFF3C4] via-[#F0C24B] to-[#B8821B] text-[#14110A] border border-[#14110A] shadow-md text-[7.5px] font-black tracking-wider uppercase cursor-pointer active:scale-90 transition-transform disabled:opacity-75 flex items-center justify-center"
-                  >
-                    {ipodWheelSpinning ? '•••' : 'SPIN'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Bottom Landed Track Result / Instruction Strip */}
-              <div className="shrink-0 flex items-center justify-between gap-1.5 bg-white/[0.08] border border-white/12 rounded-[4px] px-1.5 py-1">
-                {ipodWheelResult ? (
-                  <>
-                    <div className="min-w-0 flex-1 text-left">
-                      <div className="text-[8.5px] font-bold text-[#F6D377] truncate leading-tight">
-                        {ipodWheelResult.title}
-                      </div>
-                      <div className="text-[7.5px] text-white/65 truncate leading-tight">
-                        {ipodWheelResult.wedgeLabel} · {ipodWheelResult.artist}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleIpodSpin();
-                      }}
-                      disabled={ipodWheelSpinning}
-                      className="h-[18px] px-1.5 rounded-[3px] bg-[#F0C24B] hover:bg-[#F7D06A] text-[#14110A] text-[7.5px] font-extrabold uppercase cursor-pointer border-0 shrink-0 disabled:opacity-60"
-                    >
-                      Again
-                    </button>
-                  </>
-                ) : (
-                  <div className="w-full flex items-center justify-between gap-1">
-                    <span className="text-[8px] text-white/75 truncate flex items-center gap-1">
-                      <Sparkles className="w-2.5 h-2.5 text-[#F0C24B] shrink-0" />
-                      <span>Tap SPIN or roll Click Wheel</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleIpodSpin();
-                      }}
-                      disabled={ipodWheelSpinning}
-                      className="h-[17px] px-1.5 rounded-[3px] bg-[#F0C24B] text-[#14110A] text-[7.5px] font-extrabold uppercase cursor-pointer border-0 shrink-0"
-                    >
-                      Go
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
+            <SpinWheelScreen
+              handleIpodSpin={handleIpodSpin}
+              ipodPointerKick={ipodPointerKick}
+              ipodSpinMode={ipodSpinMode}
+              ipodWheelDeg={ipodWheelDeg}
+              ipodWheelResult={ipodWheelResult}
+              ipodWheelSpinning={ipodWheelSpinning}
+              onTriggerHaptic={onTriggerHaptic}
+              playSfx={playSfx}
+              setIpodSpinMode={setIpodSpinMode}
+            />
           )}
 
           {/* SCREEN 5: COLORS */}
           {screen === 'colors' && (
-            <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#CBD5E1]/70 text-left">
-              {IPOD_COLOR_THEMES.map((color, idx) => {
-                const isHighlighted = colorCursor === idx;
-                const isActive = color.id === selectedColorId;
-                return (
-                  <button
-                    key={color.id}
-                    ref={isHighlighted ? activeRowRef : null}
-                    type="button"
-                    onMouseEnter={() => setColorCursor(idx)}
-                    onClick={() => {
-                      handleSelectColor(color.id);
-                      setColorCursor(idx);
-                    }}
-                    className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[10px] cursor-pointer border-0 ${
-                      isHighlighted
-                        ? 'text-white font-semibold'
-                        : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
-                    }`}
-                    style={
-                      isHighlighted
-                        ? {
-                            background: 'linear-gradient(180deg, #5AA3FF 0%, #1E6CE0 100%)',
-                          }
-                        : undefined
-                    }
-                  >
-                    <span className="flex items-center gap-2 truncate">
-                      <span
-                        className="w-3 h-3 rounded-full shrink-0 border border-black/25"
-                        style={{ background: color.swatchBg }}
-                      />
-                      <span className="truncate">{color.name}</span>
-                    </span>
-                    {isActive && (
-                      <span
-                        className={`text-[9px] font-mono ${
-                          isHighlighted ? 'text-white' : 'text-[#1E6CE0]'
-                        }`}
-                      >
-                        On
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <ColorsScreen
+              activeRowRef={activeRowRef}
+              colorCursor={colorCursor}
+              handleSelectColor={handleSelectColor}
+              selectedColorId={selectedColorId}
+              setColorCursor={setColorCursor}
+            />
           )}
 
           {/* PERSISTENT IN-SCREEN QUICK SKIP STRIP (Change songs prev/next without leaving current screen) */}

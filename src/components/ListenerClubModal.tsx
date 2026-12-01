@@ -5,20 +5,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
-  Award,
-  Check,
   ChevronLeft,
-  ChevronRight,
   Copy,
   Disc3,
   Flame,
   Link2,
-  Lock,
-  RotateCcw,
-  Unlock,
-  Zap,
-  Volume2,
   TrendingUp,
   UserPlus,
   UserCheck,
@@ -61,10 +52,8 @@ import {
   CLUB_QUESTS,
   FLASHCARD_ITEMS,
   GUESS_SONG_CHALLENGES,
-  LEVEL_THRESHOLDS,
   LISTENER_TASKS,
   TRIVIA_QUESTIONS,
-  XP_RACE_CHECKPOINTS,
   buildDailyActivitySeries,
   computeClubScoreProgress,
   computeLevelInfo,
@@ -77,12 +66,11 @@ import {
 import { GamesHubStudio } from './GamesHubStudio';
 import { Top10Builder } from './Top10Builder';
 import { generateWrappedCardPng } from '../utils/wrappedImage';
-import { WrappedArchiveFolder, WrappedExportPayload } from './WrappedArchiveFolder';
+import { WrappedExportPayload } from './WrappedArchiveFolder';
 import { ToyIconPlate, ToyTone } from './ToyIconPlate';
 import { SegmentedControl } from './dissolve/segmented-control';
 import { UserProfileTwoStep } from './UserProfileTwoStep';
 import { VipLifeOsHub } from './VipLifeOsHub';
-import { VipLeaderboardStudio, VipLeaderboardSort } from './VipLeaderboardStudio';
 import {
   MarketplaceProfileStats,
   computeMarketplaceProfileStats,
@@ -94,6 +82,20 @@ import {
   buildShareableProfileUrl,
 } from '../services/profileLinks';
 import { formatRelativeTime } from '../utils/formatTime';
+import {
+  type ClubSubTab,
+  type VipSubView,
+  type ProfileSectionKey,
+  type GamesSectionKey,
+  type LeaderboardSort,
+} from './listener-club/types';
+import { WrappedSection } from './listener-club/WrappedSection';
+import { TriviaSection } from './listener-club/TriviaSection';
+import { AchievementsSection } from './listener-club/AchievementsSection';
+import { TasksSection } from './listener-club/TasksSection';
+import { LeaderboardSection } from './listener-club/LeaderboardSection';
+import { QuestRaceSection } from './listener-club/QuestRaceSection';
+export { type ClubSubTab } from './listener-club/types';
 
 interface ListenerClubModalProps {
   profile: ListenerProfile | null;
@@ -157,39 +159,6 @@ interface ListenerClubModalProps {
   onShowToast?: (title: string, subtitle?: string) => void;
   onPreviewPublicProfile?: (profile: ListenerProfile) => void;
 }
-
-export type ClubSubTab =
-  | 'profile'
-  | 'dailyActivity'
-  | 'stats'
-  | 'leaderboard'
-  | 'socialWall'
-  | 'artistryAnalytics'
-  | 'cashin'
-  | 'wrapped'
-  | 'top10'
-  | 'race'
-  | 'trivia'
-  | 'achievements'
-  | 'tasks';
-
-type VipSubView =
-  | 'menu'
-  | 'analytics'
-  | 'social'
-  | 'leaderboard';
-
-type ProfileSectionKey =
-  | 'wrapped'
-  | 'achievements'
-  | 'stats';
-
-type GamesSectionKey =
-  | 'tasks'
-  | 'race'
-  | 'trivia'
-  | 'top10';
-type LeaderboardSort = VipLeaderboardSort;
 
 export function ListenerClubModal({
   profile,
@@ -1798,585 +1767,100 @@ export function ListenerClubModal({
 
       {/* USER PROFILE SECTION 2: WRAPPED ARCHIVE FOLDER */}
       {isUserProfileMode && profileSubView === 'wrapped' && (
-        <WrappedArchiveFolder
-          profile={profile}
-          effectiveListenSeconds={effectiveListenSeconds}
-          savedTrackCount={savedTrackCount}
-          score={clubScoreProgress.score}
-          points={xpScore}
-          wins={profile?.winsCount || 0}
-          playlistsMade={playlistsMade}
-          currentTrackTitle={currentTrackTitle}
-          catalogTracks={
-            catalogTracks && catalogTracks.length > 0
-              ? catalogTracks
-              : SOUNDCLOUD_ALL_109_TRACKS
-          }
-          savedTrackIds={savedTrackIds}
-          trackListenMap={trackListenMap}
+        <WrappedSection
+          catalogTracks={catalogTracks}
+          clubScoreProgress={clubScoreProgress}
           copiedKey={copiedKey}
-          wrappedPngPreview={wrappedPngPreview}
-          onDismissPreview={() => setWrappedPngPreview(null)}
-          onShareWrapped={() => onShareWrapped(wrappedShareText)}
-          onDownloadWrappedPng={handleDownloadWrappedPng}
+          currentTrackTitle={currentTrackTitle}
+          effectiveListenSeconds={effectiveListenSeconds}
+          handleDownloadWrappedPng={handleDownloadWrappedPng}
           onPlayTrackIndex={onPlayTrackIndex}
+          onShareWrapped={onShareWrapped}
           onTriggerHaptic={onTriggerHaptic}
+          playlistsMade={playlistsMade}
+          profile={profile}
+          savedTrackCount={savedTrackCount}
+          savedTrackIds={savedTrackIds}
+          setWrappedPngPreview={setWrappedPngPreview}
+          trackListenMap={trackListenMap}
+          wrappedPngPreview={wrappedPngPreview}
+          wrappedShareText={wrappedShareText}
+          xpScore={xpScore}
         />
       )}
 
       {/* GAMES SECTION: TRIVIA (CLEAN COBALT & WHITE GLASS) */}
       {isGamesMode && gamesSubView === 'trivia' && (
-        <section id="profile-section-trivia" className="space-y-3.5 animate-fadeIn text-[#0F172A]">
-          {/* Compact Top Bar: Mode Segmented Control + Score */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/75 border border-slate-200">
-              {(
-                [
-                  { id: 'quiz', label: 'Quiz' },
-                  { id: 'guess_song', label: 'Guess Song' },
-                  { id: 'flashcards', label: 'Cards' },
-                ] as const
-              ).map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => {
-                    setTriviaMode(mode.id);
-                    onTriggerHaptic(8);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all whitespace-nowrap ${
-                    triviaMode === mode.id
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="text-xs font-bold text-slate-600 tabular-nums">
-              {quizPoints.toLocaleString()} Trivia Pts
-            </div>
-          </div>
-
-          {triviaMode === 'guess_song' ? (
-            <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 sm:p-5 space-y-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-slate-500 tabular-nums">
-                  Song {guessIdx + 1} of {GUESS_SONG_CHALLENGES.length} · +{currentGuess.xpValue} Pts
-                  {isCurrentGuessMastered ? ' · Done' : ''}
-                </div>
-                {currentGuess.audioPreviewUrl && (
-                  <button
-                    type="button"
-                    onClick={handlePlayGuessPreview}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
-                      guessPlaying
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-blue-600 hover:bg-blue-700 text-white'
-                    }`}
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>{guessPlaying ? 'Pause Clip' : 'Play Clip'}</span>
-                  </button>
-                )}
-              </div>
-
-              <p className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-                {currentGuess.clue}
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {currentGuess.options.map((optTitle) => {
-                  const isSelected = guessSelected === optTitle;
-                  const isCorrect = optTitle === currentGuess.correctTitle;
-                  let style =
-                    'bg-slate-50 hover:bg-blue-50/70 border-slate-200 text-slate-900';
-                  if (guessFeedback !== null) {
-                    if (isCorrect) style = 'bg-emerald-50 border-emerald-400 text-emerald-900';
-                    else if (isSelected) style = 'bg-rose-50 border-rose-300 text-rose-900';
-                    else style = 'bg-slate-50/60 border-slate-100 text-slate-400';
-                  }
-                  return (
-                    <button
-                      key={optTitle}
-                      type="button"
-                      disabled={guessFeedback !== null}
-                      onClick={() => handleSelectGuessOption(optTitle)}
-                      className={`px-4 py-3 rounded-2xl border text-left text-xs sm:text-sm font-bold cursor-pointer flex items-center justify-between gap-2 transition-colors disabled:cursor-default ${style}`}
-                    >
-                      <span className="truncate">{optTitle}</span>
-                      {guessFeedback !== null && isCorrect && (
-                        <Check className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={2.6} />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {guessFeedback !== null && (
-                <div className="rounded-2xl px-3.5 py-2.5 bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-slate-800 truncate">
-                    {guessFeedback === 'correct'
-                      ? `Correct · +${currentGuess.xpValue} Pts`
-                      : `Answer: ${currentGuess.correctTitle}`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleNextGuess}
-                    className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1 shrink-0"
-                  >
-                    <span>Next</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : triviaMode === 'quiz' ? (
-            <div className="rounded-[24px] bg-white border border-slate-200/80 p-4 sm:p-5 space-y-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-slate-500 tabular-nums">
-                  Question {quizIndex + 1} of {TRIVIA_QUESTIONS.length} · +{currentQuestion.xpValue} Pts
-                  {isCurrentQuestionMastered ? ' · Done' : ''}
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handlePrevQuestion}
-                    className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer"
-                    aria-label="Previous question"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextQuestion}
-                    className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer"
-                    aria-label="Next question"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <h3
-                className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {currentQuestion.question}
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {currentQuestion.options.map((opt, idx) => {
-                  const isSelected = selectedOptionIdx === idx;
-                  const isCorrectOpt = idx === currentQuestion.correctIndex;
-                  let style =
-                    'bg-slate-50 hover:bg-blue-50/70 border-slate-200 text-slate-900';
-                  if (quizFeedback !== null) {
-                    if (isCorrectOpt) style = 'bg-emerald-50 border-emerald-400 text-emerald-900';
-                    else if (isSelected) style = 'bg-rose-50 border-rose-300 text-rose-900';
-                    else style = 'bg-slate-50/60 border-slate-100 text-slate-400';
-                  }
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={quizFeedback !== null}
-                      onClick={() => handleSelectQuizOption(idx)}
-                      className={`px-4 py-3 rounded-2xl border text-left text-xs sm:text-sm font-bold cursor-pointer flex items-center justify-between gap-2 transition-colors disabled:cursor-default ${style}`}
-                    >
-                      <span className="leading-snug">{opt}</span>
-                      {quizFeedback !== null && isCorrectOpt && (
-                        <Check className="w-4 h-4 text-emerald-600 shrink-0" strokeWidth={2.6} />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {quizFeedback !== null && (
-                <div className="rounded-2xl px-3.5 py-2.5 bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs animate-fadeIn">
-                  <div className="min-w-0">
-                    <span className="font-bold text-slate-900">
-                      {quizFeedback === 'correct'
-                        ? `Correct · +${currentQuestion.xpValue} Pts`
-                        : `Answer: ${currentQuestion.options[currentQuestion.correctIndex]}`}
-                    </span>
-                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
-                      {currentQuestion.fact}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleNextQuestion}
-                    className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1 shrink-0"
-                  >
-                    <span>Next</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            /* CLEAN SINGLE FLASHCARD FLIP */
-            <div className="space-y-3">
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  setFlashcardFlipped((prev) => !prev);
-                  onTriggerHaptic(8);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setFlashcardFlipped((prev) => !prev);
-                  }
-                }}
-                className={`rounded-[24px] border p-5 sm:p-6 min-h-[190px] flex flex-col justify-between gap-4 cursor-pointer transition-all shadow-[0_8px_24px_rgba(15,23,42,0.06)] ${
-                  flashcardFlipped
-                    ? 'bg-gradient-to-br from-[#2563EB] to-[#1E3A8A] border-blue-400/50 text-white'
-                    : 'bg-white border-slate-200/80 text-slate-900'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold opacity-75 tabular-nums">
-                  <span>
-                    Card {flashcardIndex + 1} / {FLASHCARD_ITEMS.length} · {currentFlashcard.category}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Tap to flip
-                  </span>
-                </div>
-
-                <div
-                  className="text-base sm:text-xl font-extrabold leading-snug"
-                  style={{ fontFamily: 'var(--font-heading)' }}
-                >
-                  {flashcardFlipped ? currentFlashcard.backAnswer : currentFlashcard.frontPrompt}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-current/10">
-                  <span className="text-xs font-semibold opacity-75">
-                    +{currentFlashcard.xpValue} Trivia Pts
-                  </span>
-                  {flashcardFlipped && !isCurrentCardStudied && (
-                    <button
-                      type="button"
-                      disabled={!profile || flashcardBusy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClaimFlashcard();
-                      }}
-                      className="px-3.5 py-1.5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 text-xs font-extrabold cursor-pointer disabled:opacity-60"
-                    >
-                      {!profile ? 'Set Profile First' : `Claim +${currentFlashcard.xpValue}`}
-                    </button>
-                  )}
-                  {flashcardFlipped && isCurrentCardStudied && (
-                    <span className="text-xs font-bold text-emerald-300 inline-flex items-center gap-1">
-                      <Check className="w-3.5 h-3.5" />
-                      Claimed
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFlashcardFlipped(false);
-                    setFlashcardIndex(
-                      (prev) => (prev - 1 + FLASHCARD_ITEMS.length) % FLASHCARD_ITEMS.length
-                    );
-                    onTriggerHaptic(6);
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer inline-flex items-center gap-1"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>Prev</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFlashcardFlipped(false);
-                    setFlashcardIndex((prev) => (prev + 1) % FLASHCARD_ITEMS.length);
-                    onTriggerHaptic(6);
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer inline-flex items-center gap-1"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
+        <TriviaSection
+          currentFlashcard={currentFlashcard}
+          currentGuess={currentGuess}
+          currentQuestion={currentQuestion}
+          flashcardBusy={flashcardBusy}
+          flashcardFlipped={flashcardFlipped}
+          flashcardIndex={flashcardIndex}
+          guessFeedback={guessFeedback}
+          guessIdx={guessIdx}
+          guessPlaying={guessPlaying}
+          guessSelected={guessSelected}
+          handleClaimFlashcard={handleClaimFlashcard}
+          handleNextGuess={handleNextGuess}
+          handleNextQuestion={handleNextQuestion}
+          handlePlayGuessPreview={handlePlayGuessPreview}
+          handlePrevQuestion={handlePrevQuestion}
+          handleSelectGuessOption={handleSelectGuessOption}
+          handleSelectQuizOption={handleSelectQuizOption}
+          isCurrentCardStudied={isCurrentCardStudied}
+          isCurrentGuessMastered={isCurrentGuessMastered}
+          isCurrentQuestionMastered={isCurrentQuestionMastered}
+          onTriggerHaptic={onTriggerHaptic}
+          profile={profile}
+          quizFeedback={quizFeedback}
+          quizIndex={quizIndex}
+          quizPoints={quizPoints}
+          selectedOptionIdx={selectedOptionIdx}
+          setFlashcardFlipped={setFlashcardFlipped}
+          setFlashcardIndex={setFlashcardIndex}
+          setTriviaMode={setTriviaMode}
+          triviaMode={triviaMode}
+        />
       )}
 
       {/* USER PROFILE SECTION 4: LEVELS & BADGES */}
       {isUserProfileMode && profileSubView === 'achievements' && (
-        <section
-          id="profile-section-achievements"
-          className="rounded-2xl border border-white/15 bg-black/35 p-3.5 sm:p-4 space-y-4 animate-fadeIn"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <ToyIconPlate tone="sand" size="sm">
-              <Award className="w-3.5 h-3.5 text-[#381F0E]" strokeWidth={2.4} />
-            </ToyIconPlate>
-            <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-white leading-tight">
-                Levels &amp; Badges
-              </h3>
-              <div className="text-xs text-white/65 tabular-nums truncate">
-                Level {levelInfo.level} {levelInfo.title} · {unlockedAchievementIds.length}/{ACHIEVEMENT_DEFINITIONS.length} badges unlocked
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-          {/* Level Ladder */}
-          <div className="rounded-2xl bg-[#FAF7F0] text-[#141413] border border-[#C59B27]/45 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-amber-900 font-bold">
-                  CLUB LEVEL PROGRESSION (8 TIERS)
-                </div>
-                <div className="text-sm font-bold text-[#141413]">
-                  Current Rank: Level {levelInfo.level} · {levelInfo.title}
-                </div>
-              </div>
-              <span className="toy-plate toy-orange px-3 py-1 text-xs font-mono font-bold text-white">
-                {xpScore.toLocaleString()} Total Pts
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {LEVEL_THRESHOLDS.map((lvl) => {
-                const reached = xpScore >= lvl.minXp;
-                const isCurrent = levelInfo.level === lvl.level;
-                return (
-                  <div
-                    key={lvl.level}
-                    className={`rounded-xl border p-2.5 transition-all ${
-                      isCurrent
-                        ? 'bg-[#141413] text-white border-[#FF9C59] ring-2 ring-[#FF9C59]/40'
-                        : reached
-                        ? 'bg-white border-emerald-500/40 text-[#141413]'
-                        : 'bg-black/5 border-black/10 text-zinc-500'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-mono font-bold uppercase">
-                        Lvl {lvl.level}
-                      </span>
-                      {reached ? (
-                        <Unlock className="w-3 h-3 text-emerald-500" />
-                      ) : (
-                        <Lock className="w-3 h-3 opacity-60" />
-                      )}
-                    </div>
-                    <div className="text-xs font-bold truncate mt-0.5">{lvl.title}</div>
-                    <div className="text-[10px] font-mono opacity-75">{lvl.minXp} Pts</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Achievement Badges Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {ACHIEVEMENT_DEFINITIONS.map((ach) => {
-              const unlocked = unlockedAchievementIds.includes(ach.id);
-              return (
-                <div
-                  key={ach.id}
-                  className={`rounded-2xl border p-3.5 flex items-start justify-between gap-3 transition-all ${
-                    unlocked
-                      ? 'bg-gradient-to-br from-[#23150A] to-[#0B1D2C] border-[#D4AF37]/65 text-white shadow-md'
-                      : 'bg-neutral-900/75 border-white/12 text-white/75'
-                  }`}
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <ToyIconPlate tone={unlocked ? ach.tone : 'black'} size="md">
-                      {unlocked ? (
-                        <Award className="w-4 h-4 text-white" strokeWidth={2.5} />
-                      ) : (
-                        <Lock className="w-3.5 h-3.5 text-white/50" strokeWidth={2.3} />
-                      )}
-                    </ToyIconPlate>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs sm:text-sm font-bold text-white">
-                          {ach.title}
-                        </span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-white/10 text-[#F3E5AB]">
-                          {ach.tierLabel} · +{ach.xpBonus} Pts
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-white/70 mt-1 leading-relaxed">
-                        {ach.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`toy-plate px-2.5 py-1 text-[10px] font-bold shrink-0 ${
-                      unlocked ? 'toy-teal text-white' : 'toy-black text-white/55'
-                    }`}
-                  >
-                    {unlocked ? 'Unlocked' : 'Locked'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          </div>
-        </section>
+        <AchievementsSection
+          levelInfo={levelInfo}
+          unlockedAchievementIds={unlockedAchievementIds}
+          xpScore={xpScore}
+        />
       )}
 
       {/* GAMES SECTION: TASKS & W'S (CLEAN COBALT & WHITE GLASS) */}
       {isGamesMode && gamesSubView === 'tasks' && (
-        <section id="games-section-tasks" className="space-y-3.5 animate-fadeIn text-[#0F172A]">
-          <div
-            className="rounded-[22px] text-white px-4 py-3.5 flex items-center justify-between gap-3"
-            style={{
-              background: 'linear-gradient(145deg, #3B82F6 0%, #1D4ED8 100%)',
-              boxShadow: '0 12px 28px -8px rgba(29, 78, 216, 0.35)',
-            }}
-          >
-            <div>
-              <h3 className="text-base font-extrabold leading-tight">Tasks &amp; W&apos;s</h3>
-              <p className="text-xs text-white/80 tabular-nums">
-                {LISTENER_TASKS.filter((task) => completedTaskIds.includes(task.id)).length +
-                  (checkedInToday ? 1 : 0)}{' '}
-                of {LISTENER_TASKS.length + 1} completed
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-[24px] bg-white border border-slate-200/80 divide-y divide-slate-100 shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden">
-            {/* Daily Check-In Task Row */}
-            <div className="px-4 py-3 flex items-center justify-between gap-3 bg-emerald-50/45 hover:bg-emerald-50/75 transition-colors">
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                    checkedInToday
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-emerald-500 text-white shadow-xs'
-                  }`}
-                >
-                  {checkedInToday ? (
-                    <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                  ) : (
-                    <Flame className="w-3.5 h-3.5" strokeWidth={2.4} />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <div
-                    className={`text-xs sm:text-sm font-bold truncate ${
-                      checkedInToday ? 'text-slate-400 line-through' : 'text-slate-900'
-                    }`}
-                  >
-                    Daily Check-In
-                  </div>
-                  <div className="text-[11px] text-slate-500 tabular-nums">
-                    {checkedInToday
-                      ? `Checked in today · Day ${Math.max(1, profile?.streakDays || 1)} streak`
-                      : '+100 Pts bonus · Build your daily streak'}
-                  </div>
-                </div>
-              </div>
-
-              {checkedInToday ? (
-                <span className="text-xs font-bold text-emerald-600 shrink-0">Done</span>
-              ) : onDailyCheckIn ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTriggerHaptic(8);
-                    void onDailyCheckIn();
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap transition-colors shadow-xs"
-                >
-                  Check In
-                </button>
-              ) : null}
-            </div>
-
-            {LISTENER_TASKS.map((task) => {
-              const isDone = completedTaskIds.includes(task.id);
-              return (
-                <div
-                  key={task.id}
-                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                        isDone
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-slate-100 text-slate-400'
-                      }`}
-                    >
-                      {isDone ? (
-                        <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                      ) : (
-                        <Zap className="w-3.5 h-3.5" strokeWidth={2.2} />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <div
-                        className={`text-xs sm:text-sm font-bold truncate ${
-                          isDone ? 'text-slate-400 line-through' : 'text-slate-900'
-                        }`}
-                      >
-                        {task.title}
-                      </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
-                        +{task.winReward} W · +{task.xpReward} Pts
-                      </div>
-                    </div>
-                  </div>
-
-                  {isDone ? (
-                    <span className="text-xs font-bold text-emerald-600 shrink-0">Done</span>
-                  ) : task.actionModal ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onNavigateModal(task.actionModal!);
-                        onTriggerHaptic(8);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer shrink-0 whitespace-nowrap transition-colors"
-                    >
-                      {task.actionLabel || 'Go'}
-                    </button>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <TasksSection
+          checkedInToday={checkedInToday}
+          completedTaskIds={completedTaskIds}
+          onDailyCheckIn={onDailyCheckIn}
+          onNavigateModal={onNavigateModal}
+          onTriggerHaptic={onTriggerHaptic}
+          profile={profile}
+        />
       )}
 
       {/* VIP SECTION: IRIDESCENT GLASS GLOBAL LEADERBOARDS */}
       {isVipClubMode && vipSubView === 'leaderboard' && (
-        <VipLeaderboardStudio
-          profile={profile}
-          sortedLeaderboard={sortedLeaderboard}
+        <LeaderboardSection
           leaderboardLoading={leaderboardLoading}
-          sortBy={sortBy}
-          userRank={userRank}
-          ugcBookings={ugcBookings}
           marketplaceStatsByProfile={marketplaceStatsByProfile}
-          scoreByProfile={scoreByProfile}
-          onSelectSort={setSortBy}
-          onInspectProfile={setInspectedProfileId}
-          onOpenMarketplace={() => onNavigateModal('talent')}
+          onNavigateModal={onNavigateModal}
           onTriggerHaptic={onTriggerHaptic}
+          profile={profile}
+          scoreByProfile={scoreByProfile}
+          setInspectedProfileId={setInspectedProfileId}
+          setSortBy={setSortBy}
+          sortBy={sortBy}
+          sortedLeaderboard={sortedLeaderboard}
+          ugcBookings={ugcBookings}
+          userRank={userRank}
         />
       )}
 
@@ -2409,116 +1893,17 @@ export function ListenerClubModal({
 
       {/* GAMES SECTION: QUESTS (CLEAN COBALT & WHITE GLASS) */}
       {isGamesMode && gamesSubView === 'race' && (
-        <section id="games-section-race" className="space-y-3.5 animate-fadeIn text-[#0F172A]">
-          {/* Compact Cobalt Progress Header */}
-          <div
-            className="rounded-[22px] text-white p-4 space-y-3"
-            style={{
-              background: 'linear-gradient(145deg, #3B82F6 0%, #1D4ED8 100%)',
-              boxShadow: '0 12px 28px -8px rgba(29, 78, 216, 0.35)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-extrabold leading-tight">Quests</h3>
-                <p className="text-xs text-white/80 tabular-nums">
-                  {CLUB_QUESTS.filter((quest) => completedQuestIds.includes(quest.id)).length} of{' '}
-                  {CLUB_QUESTS.length} claimed
-                </p>
-              </div>
-            </div>
-
-            <div className="h-2 w-full rounded-full bg-white/20 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#6EE7B7] to-white"
-                style={{ width: `${Math.min(100, Math.round((xpScore / 5000) * 100))}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-4 gap-1.5 text-[10.5px] font-bold tabular-nums">
-              {XP_RACE_CHECKPOINTS.map((cp) => {
-                const hit = xpScore >= cp.xp;
-                return (
-                  <div
-                    key={cp.label}
-                    className={`rounded-xl px-2 py-1 text-center ${
-                      hit ? 'bg-white text-blue-700' : 'bg-white/12 text-white/80'
-                    }`}
-                  >
-                    {cp.xp >= 1000 ? `${cp.xp / 1000}K` : cp.xp}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Compact Quest Rows (Button Only When Ready to Claim) */}
-          <div className="rounded-[24px] bg-white border border-slate-200/80 divide-y divide-slate-100 shadow-[0_8px_24px_rgba(15,23,42,0.05)] overflow-hidden">
-            {CLUB_QUESTS.map((quest) => {
-              const claimed = completedQuestIds.includes(quest.id);
-              const val = getQuestProgressVal(quest.id);
-              const clampedVal = Math.min(val, quest.target);
-              const fill = Math.min(100, Math.round((clampedVal / Math.max(1, quest.target)) * 100));
-              const ready = val >= quest.target && !claimed;
-
-              return (
-                <div key={quest.id} className="px-4 py-3 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                        {quest.title}
-                      </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
-                        {clampedVal}/{quest.target} {quest.unitLabel} · +{quest.pointsReward} Pts
-                      </div>
-                    </div>
-
-                    {claimed ? (
-                      <span className="text-xs font-bold text-emerald-600 inline-flex items-center gap-1 shrink-0">
-                        <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                        Claimed
-                      </span>
-                    ) : ready ? (
-                      <button
-                        type="button"
-                        disabled={!profile || claimingQuestId === quest.id || !onClaimQuest}
-                        onClick={async () => {
-                          if (!onClaimQuest || !ready) return;
-                          setClaimingQuestId(quest.id);
-                          try {
-                            await onClaimQuest(quest.id);
-                            onTriggerHaptic([10, 20]);
-                          } finally {
-                            setClaimingQuestId(null);
-                          }
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
-                      >
-                        {claimingQuestId === quest.id ? 'Claiming...' : 'Claim'}
-                      </button>
-                    ) : (
-                      <span className="text-xs font-semibold text-slate-400 tabular-nums shrink-0">
-                        {clampedVal}/{quest.target}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${
-                        claimed ? 'bg-emerald-500' : 'bg-blue-600'
-                      }`}
-                      style={{ width: `${Math.max(4, fill)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <QuestRaceSection
+          claimingQuestId={claimingQuestId}
+          completedQuestIds={completedQuestIds}
+          getQuestProgressVal={getQuestProgressVal}
+          onClaimQuest={onClaimQuest}
+          onTriggerHaptic={onTriggerHaptic}
+          profile={profile}
+          setClaimingQuestId={setClaimingQuestId}
+          xpScore={xpScore}
+        />
       )}
-
-
 
       </div>
     </div>
