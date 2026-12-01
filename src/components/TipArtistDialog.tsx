@@ -9,6 +9,7 @@ import { ArtistTip, TipPaymentMethod } from '../types';
 import { submitArtistTip, subscribeArtistTips } from '../services/community';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { playIpodSound } from '../utils/ipodSounds';
+import { FieldLabel, TextInput } from './kit';
 
 interface TipArtistDialogProps {
   open: boolean;
@@ -255,59 +256,59 @@ export function TipArtistDialog({
             {/* Supporter Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-white/75 mb-1">
+                <FieldLabel tone="gold">
                   Your Name *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="text"
                   maxLength={50}
                   value={supporterName}
                   onChange={(e) => setSupporterName(e.target.value)}
                   placeholder="Display name"
-                  className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                  tone="gold"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-white/75 mb-1">
+                <FieldLabel tone="gold">
                   @Handle (Optional)
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   type="text"
                   maxLength={32}
                   value={supporterHandle}
                   onChange={(e) => setSupporterHandle(e.target.value)}
                   placeholder="@yourhandle"
-                  className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                  tone="gold"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-white/75 mb-1">
+              <FieldLabel tone="gold">
                 Shoutout Note (Optional)
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="text"
                 maxLength={140}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Drop a song request or note for Biggs..."
-                className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                tone="gold"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-white/75 mb-1">
+              <FieldLabel tone="gold">
                 Receipt Email (Optional · Kept Private)
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="email"
                 maxLength={150}
                 value={receiptEmail}
                 onChange={(e) => setReceiptEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                tone="gold"
               />
             </div>
 

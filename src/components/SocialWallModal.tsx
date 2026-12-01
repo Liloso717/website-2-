@@ -93,6 +93,7 @@ import {
 } from '../services/community';
 import type { ToyTone } from './ToyIconPlate';
 import { VoiceChatMorphCard } from './VoiceChatMorphCard';
+import { Button } from './kit';
 
 interface SocialWallModalProps {
   activePlatformFilter: PlatformFilter;
@@ -1479,13 +1480,13 @@ export function SocialWallModal({
                   <span>
                     Create your User Profile so others can @mention your handle in Group Chat.
                   </span>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigateModal('profile')}
-                    className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                    look="blue"
                   >
                     Open User Profile
-                  </button>
+                  </Button>
                 </div>
               ) : mentionNotifications.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-[#F5F7FB] text-center space-y-2 text-slate-500">
@@ -1735,13 +1736,13 @@ export function SocialWallModal({
                     {!listenerProfile ? (
                       <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
                         <span>Create your User Profile first to host a group chat.</span>
-                        <button
+                        <Button
                           type="button"
                           onClick={() => onNavigateModal('profile')}
-                          className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                          look="blue"
                         >
                           Open User Profile
-                        </button>
+                        </Button>
                       </div>
                     ) : (
                       <>
@@ -2357,13 +2358,13 @@ export function SocialWallModal({
               ) : (
                 <div className="p-3.5 rounded-2xl bg-[#F2F5FB] border border-slate-200/80 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
                   <span>Create a User Profile to join the live group chat.</span>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigateModal('profile')}
-                    className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                    look="blue"
                   >
                     Open User Profile
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
@@ -2526,13 +2527,13 @@ export function SocialWallModal({
             ) : (
               <div className="p-3.5 rounded-2xl bg-[#F2F5FB] text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
                 <span>Create a User Profile to pin notes on the wall.</span>
-                <button
+                <Button
                   type="button"
                   onClick={() => onNavigateModal('profile')}
-                  className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                  look="blue"
                 >
                   Open User Profile
-                </button>
+                </Button>
               </div>
             )}
           </form>
@@ -2745,13 +2746,13 @@ export function SocialWallModal({
                 ) : (
                   <div className="p-3 rounded-2xl bg-[#F2F5FB] text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
                     <span>Create a User Profile to post replies.</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => onNavigateModal('profile')}
-                      className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                      look="blue"
                     >
                       Open User Profile
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -2895,13 +2896,13 @@ export function SocialWallModal({
                         {!listenerProfile ? (
                           <div className="text-xs text-slate-700 font-medium flex flex-wrap items-center justify-between gap-2">
                             <span>Create a User Profile to start a forum topic.</span>
-                            <button
+                            <Button
                               type="button"
                               onClick={() => onNavigateModal('profile')}
-                              className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                              look="blue"
                             >
                               Open User Profile
-                            </button>
+                            </Button>
                           </div>
                         ) : (
                           <>
@@ -3255,13 +3256,13 @@ export function SocialWallModal({
                 {!listenerProfile ? (
                   <div className="text-xs text-slate-700 font-medium flex flex-wrap items-center justify-between gap-2">
                     <span>Create a User Profile to submit feedback.</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => onNavigateModal('profile')}
-                      className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
+                      look="blue"
                     >
                       Open User Profile
-                    </button>
+                    </Button>
                   </div>
                 ) : (
                   <>

@@ -15,6 +15,7 @@ import type { VirtualPlacementCadence } from './types';
 import { toLocalDateKey, shiftDateKey } from './bookingDates';
 import { FLEX_AD_QUICK_DAYS, VIRTUAL_CADENCE_META } from './bookingPresets';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
+import { FieldLabel, TextInput } from '../kit';
 
 export interface VirtualAmbassadorViewProps {
   clampedVirtualUnits: number;
@@ -398,9 +399,9 @@ export function VirtualAmbassadorView({
               <div className="space-y-2.5 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                    <FieldLabel tone="paperBoldSmall">
                       Start Date *
-                    </label>
+                    </FieldLabel>
                     <input
                       required
                       type="date"
@@ -416,9 +417,9 @@ export function VirtualAmbassadorView({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                    <FieldLabel tone="paperBoldSmall">
                       End Date *
-                    </label>
+                    </FieldLabel>
                     <input
                       required
                       type="date"
@@ -459,52 +460,52 @@ export function VirtualAmbassadorView({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Brand / Label Name *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="text"
                   maxLength={100}
                   value={virtualBrandName}
                   onChange={(e) => setVirtualBrandName(e.target.value)}
                   placeholder="e.g. Chrome Atelier"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Product / Piece for Digital Closet *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="text"
                   maxLength={140}
                   value={virtualProductName}
                   onChange={(e) => setVirtualProductName(e.target.value)}
                   placeholder="e.g. FW26 Leather Moto Jacket"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Product or 3D Asset URL (optional)
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   type="url"
                   maxLength={220}
                   value={virtualProductUrl}
                   onChange={(e) => setVirtualProductUrl(e.target.value)}
                   placeholder="https://yourbrand.com/item"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Target Closet Drop Date *
-                </label>
+                </FieldLabel>
                 <input
                   required
                   type="date"
@@ -564,39 +565,39 @@ export function VirtualAmbassadorView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Contact Name / Agency *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="text"
                   maxLength={100}
                   value={virtualContactName}
                   onChange={(e) => setVirtualContactName(e.target.value)}
                   placeholder="Your name or agency"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Billing Email *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="email"
                   maxLength={150}
                   value={virtualContactEmail}
                   onChange={(e) => setVirtualContactEmail(e.target.value)}
                   placeholder="partnerships@brand.com"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paperBold">
                 3D Model, Colorway, Logo &amp; Digital Closet Notes
-              </label>
+              </FieldLabel>
               <textarea
                 rows={3}
                 maxLength={500}

@@ -45,6 +45,7 @@ import {
   subscribeArtistTips,
 } from '../services/community';
 import { playIpodSound } from '../utils/ipodSounds';
+import { Button } from './kit';
 
 interface AdminInboxModalProps {
   currentUser: FirebaseUser | null;
@@ -841,7 +842,7 @@ export function AdminInboxModal({
                           <MessageSquare className="w-3 h-3 shrink-0" />
                           <span>Reply</span>
                         </a>
-                        <button
+                        <Button
                           type="button"
                           onClick={() =>
                             handleCopyText(
@@ -849,7 +850,7 @@ export function AdminInboxModal({
                               `${inq.name}${inq.company ? ` (${inq.company})` : ''} <${inq.email}>\nType: ${inq.projectType || 'Contact'}\n${inq.message}`
                             )
                           }
-                          className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          look="ghostPill"
                         >
                           {copiedId === inq.id ? (
                             <>
@@ -862,7 +863,7 @@ export function AdminInboxModal({
                               <span>Copy</span>
                             </>
                           )}
-                        </button>
+                        </Button>
                       </div>
 
                       <AdminDeleteButton
@@ -937,7 +938,7 @@ export function AdminInboxModal({
                     </p>
 
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.08]">
-                      <button
+                      <Button
                         type="button"
                         onClick={() =>
                           handleCopyText(
@@ -945,7 +946,7 @@ export function AdminInboxModal({
                             `Feedback (${fb.category}): ${fb.title}\nBy: ${fb.authorName} (${fb.authorHandle})\n${fb.details}`
                           )
                         }
-                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        look="ghostPill"
                       >
                         {copiedId === fb.id ? (
                           <>
@@ -958,7 +959,7 @@ export function AdminInboxModal({
                             <span>Copy</span>
                           </>
                         )}
-                      </button>
+                      </Button>
 
                       <AdminDeleteButton
                         deleting={deletingKey === deleteKey}
@@ -1032,7 +1033,7 @@ export function AdminInboxModal({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button
+                      <Button
                         type="button"
                         onClick={() =>
                           handleCopyText(
@@ -1040,7 +1041,7 @@ export function AdminInboxModal({
                             `Tour Request: ${cityLabel}\nSong: ${req.songTitle}${req.fanName ? `\nFan: ${req.fanName}` : ''}`
                           )
                         }
-                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        look="ghostPill"
                       >
                         {copiedId === req.requestId ? (
                           <>
@@ -1053,7 +1054,7 @@ export function AdminInboxModal({
                             <span>Copy</span>
                           </>
                         )}
-                      </button>
+                      </Button>
 
                       <AdminDeleteButton
                         deleting={deletingKey === deleteKey}

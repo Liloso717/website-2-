@@ -8,6 +8,7 @@ import { Check, Lightbulb, Send, Sparkles, X } from 'lucide-react';
 import { ListenerProfile, SuggestionCategory } from '../types';
 import { createCommunitySuggestion } from '../services/community';
 import { ToyIconPlate } from './ToyIconPlate';
+import { FieldLabel } from './kit';
 
 interface FeedbackFloatingDialogProps {
   listenerProfile: ListenerProfile | null;
@@ -238,9 +239,9 @@ export function FeedbackFloatingDialog({
 
                   {/* Category Selector */}
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold">
+                    <FieldLabel tone="goldMono">
                       Category
-                    </label>
+                    </FieldLabel>
                     <div className="grid grid-cols-2 gap-1.5">
                       {FEEDBACK_CATEGORIES.map((opt) => (
                         <button
@@ -295,12 +296,12 @@ export function FeedbackFloatingDialog({
 
                   {/* Summary / Title */}
                   <div className="space-y-1">
-                    <label
+                    <FieldLabel
                       htmlFor="feedback-title"
-                      className="block text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold"
+                      tone="goldMono"
                     >
                       Improvement Title
-                    </label>
+                    </FieldLabel>
                     <input
                       id="feedback-title"
                       required
@@ -317,12 +318,12 @@ export function FeedbackFloatingDialog({
                   {/* Details */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
-                      <label
+                      <FieldLabel
                         htmlFor="feedback-details"
-                        className="block text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold"
+                        tone="goldMono"
                       >
                         Details
-                      </label>
+                      </FieldLabel>
                       <span className="text-[10px] font-mono text-white/45 tabular-nums">
                         {details.length}/800
                       </span>

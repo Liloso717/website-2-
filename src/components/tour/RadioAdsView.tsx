@@ -13,6 +13,7 @@ import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import { shiftDateKey } from './bookingDates';
 import { RADIO_AD_ACCENTS, RADIO_PAYMENT_METHODS, toggleZone } from './bookingPresets';
 import { CrinkledNotebookScrap, WoodWritingDesk, ZoneToggleButton } from './PaperDecor';
+import { FieldLabel, TextInput } from '../kit';
 
 export interface RadioAdsViewProps {
   activeRadioAds: RadioAdSlot[];
@@ -327,9 +328,9 @@ export function RadioAdsView({
             </div>
             {radioPlacementZones.includes('Custom Ad Spot') && (
               <div className="pt-1">
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Describe Your Custom Ad Placement
-                </label>
+                </FieldLabel>
                 <input
                   type="text"
                   maxLength={120}
@@ -401,9 +402,9 @@ export function RadioAdsView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
             {radioPlan === 'Daily' ? (
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                <FieldLabel tone="paperTight">
                   Start → End Dates ({radioRangeDays} {radioRangeDays === 1 ? 'Day' : 'Days'})
-                </label>
+                </FieldLabel>
                 <div className="grid grid-cols-2 gap-1.5">
                   <input
                     type="date"
@@ -452,9 +453,9 @@ export function RadioAdsView({
             ) : (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-1.5">
-                  <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                  <FieldLabel tone="paperTight">
                     Duration ({selectedRadioPlanMeta.unitPlural})
-                  </label>
+                  </FieldLabel>
                   <input
                     type="date"
                     aria-label="Ad start date"
@@ -502,12 +503,12 @@ export function RadioAdsView({
             )}
 
             <div>
-              <label
+              <FieldLabel
                 htmlFor="radio-ad-budget-input"
-                className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5"
+                tone="paperLoose"
               >
                 Your Budget (USD) *
-              </label>
+              </FieldLabel>
               <div className="flex items-center gap-1.5 px-2.5 h-[46px] rounded-md bg-white/75 border border-[#C4BCB0] focus-within:border-[#C84B1C]">
                 <span aria-hidden="true" className="text-sm font-bold text-[#181613] select-none">
                   $
@@ -529,9 +530,9 @@ export function RadioAdsView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <FieldLabel tone="paperLoose">
                 Payment Method
-              </label>
+              </FieldLabel>
               <div className="grid grid-cols-2 gap-1.5">
                 {RADIO_PAYMENT_METHODS.map((method) => (
                   <button
@@ -557,30 +558,30 @@ export function RadioAdsView({
           {/* Brand / Station Name & Website */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Radio Station / Brand Name *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={60}
                 value={radioBrand}
                 onChange={(e) => setRadioBrand(e.target.value)}
                 placeholder="e.g. Hot 97 Promo or Apex Audio"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Click-Through Website URL (Optional)
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="text"
                 maxLength={240}
                 value={radioUrl}
                 onChange={(e) => setRadioUrl(e.target.value)}
                 placeholder="https://yourbrand.com"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
           </div>
@@ -588,23 +589,23 @@ export function RadioAdsView({
           {/* On-Air Ad Copy & Accent Swatch */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 On-Air Radio Ad Copy * ({radioCopy.length}/140)
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={140}
                 value={radioCopy}
                 onChange={(e) => setRadioCopy(e.target.value)}
                 placeholder="New single out tonight — stream now or tap link for VIP tickets"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <FieldLabel tone="paperLoose">
                 On-Air Color Accent
-              </label>
+              </FieldLabel>
               <div className="flex items-center gap-1.5 flex-wrap pt-1">
                 {(Object.keys(RADIO_AD_ACCENTS) as RadioAdSlotAccent[]).map((tone) => {
                   const pal = RADIO_AD_ACCENTS[tone];
@@ -639,30 +640,30 @@ export function RadioAdsView({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paper">
                   Contact Name
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   type="text"
                   maxLength={100}
                   value={radioContactName}
                   onChange={(e) => setRadioContactName(e.target.value)}
                   placeholder="Your name or agency"
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  tone="paper"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paper">
                   Billing Email *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="email"
                   maxLength={150}
                   value={radioContactEmail}
                   onChange={(e) => setRadioContactEmail(e.target.value)}
                   placeholder="ads@station.com"
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  tone="paper"
                 />
               </div>
             </div>

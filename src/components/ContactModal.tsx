@@ -29,6 +29,7 @@ import { ToyIconPlate } from './ToyIconPlate';
 import { ModalStaggerGroup, ModalStaggerItem } from './ModalStagger';
 import { ArtistBioZine } from './ArtistBioZine';
 import { CrumpleReceipt } from './CrumpleReceipt';
+import { FieldLabel, SelectField, TextInput } from './kit';
 
 interface ContactModalProps {
   mode: 'bio' | 'Get in touch' | 'newsletter';
@@ -158,9 +159,9 @@ export function ContactModal({
             className="p-5 rounded-2xl border border-white/20 bg-neutral-900/90 space-y-4 mb-5 shadow-xl"
           >
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">
+              <FieldLabel tone="darkLoose">
                 Email Address *
-              </label>
+              </FieldLabel>
               <input
                 required
                 type="email"
@@ -174,9 +175,9 @@ export function ContactModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">
+                <FieldLabel tone="darkLoose">
                   Your Name or Handle (Optional)
-                </label>
+                </FieldLabel>
                 <input
                   type="text"
                   maxLength={100}
@@ -188,9 +189,9 @@ export function ContactModal({
               </div>
 
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">
+                <FieldLabel tone="darkLoose">
                   What Updates Do You Want?
-                </label>
+                </FieldLabel>
                 <select
                   value={newsletterForm.interests}
                   onChange={(e) =>
@@ -440,56 +441,56 @@ export function ContactModal({
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                  <FieldLabel tone="dark">
                     Your Name *
-                  </label>
-                  <input
+                  </FieldLabel>
+                  <TextInput
                     required
                     type="text"
                     maxLength={100}
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="Your name"
-                    className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                    tone="dark"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                  <FieldLabel tone="dark">
                     Your Email *
-                  </label>
-                  <input
+                  </FieldLabel>
+                  <TextInput
                     required
                     type="email"
                     maxLength={150}
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="you@domain.com"
-                    className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                    tone="dark"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                <FieldLabel tone="dark">
                   Topic
-                </label>
-                <select
+                </FieldLabel>
+                <SelectField
                   value={contactSubject}
                   onChange={(e) => setContactSubject(e.target.value)}
-                  className="w-full bg-black border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                  tone="darkSolid"
                 >
                   <option value="General Contact">General Contact</option>
                   <option value="Booking Question">Booking Question</option>
                   <option value="Press / Media / Interview">Press / Media / Interview</option>
                   <option value="Music Licensing / Sync">Music Licensing / Sync</option>
                   <option value="Merch / Order Support">Merch / Order Support</option>
-                </select>
+                </SelectField>
               </div>
 
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                <FieldLabel tone="dark">
                   Message *
-                </label>
+                </FieldLabel>
                 <textarea
                   required
                   rows={3}
@@ -573,54 +574,54 @@ export function ContactModal({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Your Name
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 value={meetingForm.name}
                 onChange={(e) => setMeetingForm({ ...meetingForm, name: e.target.value })}
                 placeholder="Your full name"
-                className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                tone="dark"
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Your Email
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="email"
                 value={meetingForm.email}
                 onChange={(e) => setMeetingForm({ ...meetingForm, email: e.target.value })}
                 placeholder="you@domain.com"
-                className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                tone="dark"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Meeting Date
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="date"
                 value={meetingForm.date}
                 onChange={(e) => setMeetingForm({ ...meetingForm, date: e.target.value })}
-                className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                tone="dark"
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Time Slot
-              </label>
-              <select
+              </FieldLabel>
+              <SelectField
                 value={meetingForm.timeSlot}
                 onChange={(e) => setMeetingForm({ ...meetingForm, timeSlot: e.target.value })}
-                className="w-full bg-black border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                tone="darkSolid"
               >
                 <option value="11:00">11:00 AM EST</option>
                 <option value="13:00">1:00 PM EST</option>
@@ -628,16 +629,16 @@ export function ContactModal({
                 <option value="15:30">3:30 PM EST</option>
                 <option value="17:00">5:00 PM EST</option>
                 <option value="19:00">7:00 PM EST</option>
-              </select>
+              </SelectField>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Agenda / Topic
-              </label>
-              <select
+              </FieldLabel>
+              <SelectField
                 value={meetingForm.topic}
                 onChange={(e) => setMeetingForm({ ...meetingForm, topic: e.target.value })}
-                className="w-full bg-black border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-white"
+                tone="darkSolid"
               >
                 <option value="Brand Collab & Partnership">Brand Collab &amp; Partnership</option>
                 <option value="Motion Design & 3D Direction (4K/1080p)">
@@ -650,14 +651,14 @@ export function ContactModal({
                 <option value="3D Art & Creative Direction">3D Art &amp; Creative Direction</option>
                 <option value="Press, Podcast & Interviews">Press, Podcast &amp; Interviews</option>
                 <option value="Community & Fan Outreach">Community &amp; Fan Outreach</option>
-              </select>
+              </SelectField>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+            <FieldLabel tone="dark">
               Meeting Notes / Agenda
-            </label>
+            </FieldLabel>
             <textarea
               rows={2}
               value={meetingForm.notes}

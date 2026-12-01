@@ -27,6 +27,7 @@ import {
 } from '../services/community';
 import { formatUsd } from '../utils/coreMetrics';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
+import { FieldLabel } from './kit';
 
 export interface MemberHubModalProps {
   memberProfile: MemberEnrollment | null;
@@ -497,9 +498,9 @@ export function MemberHubModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <FieldLabel tone="slateMuted">
                 {accountType === 'brand' ? 'Brand / Contact Name' : 'Full Name'}
-              </label>
+              </FieldLabel>
               <input
                 type="text"
                 required
@@ -510,9 +511,9 @@ export function MemberHubModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <FieldLabel tone="slateMuted">
                 Email Address
-              </label>
+              </FieldLabel>
               <input
                 type="email"
                 required
@@ -523,9 +524,9 @@ export function MemberHubModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <FieldLabel tone="slateMuted">
                 Member @handle
-              </label>
+              </FieldLabel>
               <input
                 type="text"
                 value={handle}

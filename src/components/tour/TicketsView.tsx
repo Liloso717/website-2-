@@ -7,6 +7,7 @@ import { playIpodSound } from '../../utils/ipodSounds';
 import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import { EventsProfileTicketsCard } from '../EventsProfileTicketsCard';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
+import { FieldLabel, TextInput } from '../kit';
 
 export interface TicketsViewProps {
   cityRequests: TourCityRequest[];
@@ -204,68 +205,68 @@ export function TicketsView({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Your City *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={80}
                 value={reqCity}
                 onChange={(e) => setReqCity(e.target.value)}
                 placeholder="Nashville, Atlanta, Houston, London..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                tone="paperStatic"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 State / Country
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="text"
                 maxLength={60}
                 value={reqState}
                 onChange={(e) => setReqState(e.target.value)}
                 placeholder="TN, GA, UK..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                tone="paperStatic"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Song You Wanna Hear Live *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={140}
                 value={reqSong}
                 onChange={(e) => setReqSong(e.target.value)}
                 placeholder="Just Heat, Takin Trips, Fat Mac..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                tone="paperStatic"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Your Name / @Handle (Optional)
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="text"
                 maxLength={60}
                 value={reqFanName}
                 onChange={(e) => setReqFanName(e.target.value)}
                 placeholder="@yourhandle"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                tone="paperStatic"
               />
             </div>
           </div>
 
           <div className="pt-1">
-            <label
+            <FieldLabel
               htmlFor="tour-stop-budget-line"
-              className="block text-[11px] font-semibold text-[#1E1B18] mb-1"
+              tone="paper"
             >
               Budget
-            </label>
+            </FieldLabel>
             <div className="flex items-end gap-2">
               <span
                 aria-hidden="true"

@@ -22,6 +22,7 @@ import { ListenerProfile } from '../types';
 import { computeUgcBookingFees, formatUsd } from '../utils/coreMetrics';
 import { shareFeatureLink } from '../utils/shareFeature';
 import { BookingCreatorTarget, BookingServicePreset } from './UgcBookingPlannerSection';
+import { TextInput } from './kit';
 
 export type CollabBundleAudience = 'both' | 'brands' | 'creators';
 
@@ -649,13 +650,13 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
+            <TextInput
               required
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Bundle Name (e.g. Summer Drop Squad) *"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-semibold"
+              tone="slateCompactBold"
             />
             <div className="flex items-center gap-2">
               <div className="flex-1 flex items-center gap-1 h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200">
@@ -979,20 +980,20 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
+            <TextInput
               required
               type="text"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               placeholder="Your Brand Name *"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-semibold"
+              tone="slateCompactBold"
             />
-            <input
+            <TextInput
               type="text"
               value={brandHandleOrUrl}
               onChange={(e) => setBrandHandleOrUrl(e.target.value)}
               placeholder="@brandhandle or https://brand.com"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-mono"
+              tone="slateCompactMono"
             />
             <div className="flex items-center gap-1 h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200">
               <span className="text-xs font-bold text-slate-500">$</span>
@@ -1102,28 +1103,28 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
+            <TextInput
               required
               type="text"
               value={joinCreatorName}
               onChange={(e) => setJoinCreatorName(e.target.value)}
               placeholder="Your Name *"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-semibold"
+              tone="slateCompactBold"
             />
-            <input
+            <TextInput
               type="text"
               value={joinCreatorHandle}
               onChange={(e) => setJoinCreatorHandle(e.target.value)}
               placeholder="@handle"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-mono"
+              tone="slateCompactMono"
             />
-            <input
+            <TextInput
               required
               type="text"
               value={joinCreatorRole}
               onChange={(e) => setJoinCreatorRole(e.target.value)}
               placeholder="Your Role (e.g. Hair Model, Video) *"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-medium"
+              tone="slateCompact"
             />
           </div>
           <div className="flex justify-end">

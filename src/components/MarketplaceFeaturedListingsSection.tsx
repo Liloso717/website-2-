@@ -17,6 +17,7 @@ import { ListenerProfile } from '../types';
 import { computeFeaturedListingTotal, formatUsd } from '../utils/coreMetrics';
 import { shareFeatureLink } from '../utils/shareFeature';
 import { BookingCreatorTarget } from './UgcBookingPlannerSection';
+import { TextInput } from './kit';
 
 export interface MarketplaceFeaturedListing {
   id: string;
@@ -348,34 +349,34 @@ export const MarketplaceFeaturedListingsSection: React.FC<
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
+            <TextInput
               required
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={entityType === 'brand' ? 'Brand Name *' : 'Creator Name *'}
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-medium"
+              tone="slateCompact"
             />
-            <input
+            <TextInput
               type="text"
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
               placeholder="@handle"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-mono"
+              tone="slateCompactMono"
             />
-            <input
+            <TextInput
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="City / Remote"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-medium"
+              tone="slateCompact"
             />
-            <input
+            <TextInput
               type="text"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="Category (e.g. Paid Model, UGC Brand, Stylist)"
-              className="h-9 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-medium"
+              tone="slateCompact"
             />
           </div>
 

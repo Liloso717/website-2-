@@ -43,6 +43,7 @@ import {
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { playIpodSound } from '../utils/ipodSounds';
 import type { GlobeScheduledStop } from './Live3DTourGlobe';
+import { TextInput } from './kit';
 const Live3DTourGlobe = lazy(() =>
   import('./Live3DTourGlobe').then((m) => ({ default: m.Live3DTourGlobe }))
 );
@@ -1185,23 +1186,23 @@ export function LiveCalendarModal({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
+              <TextInput
                 required
                 type="text"
                 maxLength={100}
                 value={bookName}
                 onChange={(e) => setBookName(e.target.value)}
                 placeholder="Your Name / Brand / Promoter *"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
+                tone="glass"
               />
-              <input
+              <TextInput
                 required
                 type="email"
                 maxLength={150}
                 value={bookEmail}
                 onChange={(e) => setBookEmail(e.target.value)}
                 placeholder="Contact Email *"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
+                tone="glass"
               />
               <select
                 value={bookType}
@@ -1215,22 +1216,22 @@ export function LiveCalendarModal({
                   </option>
                 ))}
               </select>
-              <input
+              <TextInput
                 required
                 type="text"
                 maxLength={80}
                 value={bookCity}
                 onChange={(e) => setBookCity(e.target.value)}
                 placeholder="City / State or Remote *"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
+                tone="glass"
               />
-              <input
+              <TextInput
                 type="text"
                 maxLength={80}
                 value={bookVenue}
                 onChange={(e) => setBookVenue(e.target.value)}
                 placeholder="Venue / Studio / Platform"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
+                tone="glass"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -1651,43 +1652,43 @@ export function LiveCalendarModal({
               className="space-y-3"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
+                <TextInput
                   required
                   type="text"
                   maxLength={80}
                   value={reqCity}
                   onChange={(e) => setReqCity(e.target.value)}
                   placeholder="City (e.g. Nashville, London) *"
-                  className="lg-field rounded-full px-4 py-2.5 text-xs"
+                  tone="glassPill"
                 />
-                <input
+                <TextInput
                   required
                   type="text"
                   maxLength={60}
                   value={reqCountry}
                   onChange={(e) => setReqCountry(e.target.value)}
                   placeholder="Country (e.g. USA, UK, Canada) *"
-                  className="lg-field rounded-full px-4 py-2.5 text-xs"
+                  tone="glassPill"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input
+                <TextInput
                   required
                   type="text"
                   maxLength={140}
                   value={reqSong}
                   onChange={(e) => setReqSong(e.target.value)}
                   placeholder="Song you wanna hear live *"
-                  className="lg-field rounded-full px-4 py-2.5 text-xs"
+                  tone="glassPill"
                 />
-                <input
+                <TextInput
                   type="text"
                   maxLength={60}
                   value={reqFanName}
                   onChange={(e) => setReqFanName(e.target.value)}
                   placeholder="Your @Handle (optional)"
-                  className="lg-field rounded-full px-4 py-2.5 text-xs"
+                  tone="glassPill"
                 />
               </div>
 

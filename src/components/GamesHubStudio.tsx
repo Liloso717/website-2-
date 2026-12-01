@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ListenerProfile, ModalType } from '../types';
 import { CLUB_QUESTS, LISTENER_TASKS } from '../services/community';
+import { Button } from './kit';
 
 export type GamesStudioSection = 'tasks' | 'race' | 'trivia' | 'top10';
 
@@ -71,10 +72,10 @@ export function GamesHubStudio({
       {/* CLEAN 2x2 COMPACT GAME MODE CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Tasks */}
-        <button
+        <Button
           type="button"
           onClick={() => onOpenGame('tasks')}
-          className="group rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex flex-col justify-between gap-3"
+          look="tile"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -105,13 +106,13 @@ export function GamesHubStudio({
               />
             </div>
           </div>
-        </button>
+        </Button>
 
         {/* Quests */}
-        <button
+        <Button
           type="button"
           onClick={() => onOpenGame('race')}
-          className="group rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex flex-col justify-between gap-3"
+          look="tile"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -142,13 +143,13 @@ export function GamesHubStudio({
               />
             </div>
           </div>
-        </button>
+        </Button>
 
         {/* Trivia */}
-        <button
+        <Button
           type="button"
           onClick={() => onOpenGame('trivia')}
-          className="group rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex flex-col justify-between gap-3"
+          look="tile"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -171,13 +172,13 @@ export function GamesHubStudio({
           <div className="text-[11px] font-bold text-violet-600">
             Play quiz, clues &amp; flashcards
           </div>
-        </button>
+        </Button>
 
         {/* Top 10 */}
-        <button
+        <Button
           type="button"
           onClick={() => onOpenGame('top10')}
-          className="group rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex flex-col justify-between gap-3"
+          look="tile"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -200,7 +201,7 @@ export function GamesHubStudio({
           <div className="text-[11px] font-bold text-rose-600 tabular-nums">
             {recentTop10Count} charts live
           </div>
-        </button>
+        </Button>
       </div>
     </div>
   );

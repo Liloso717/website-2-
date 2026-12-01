@@ -15,6 +15,7 @@ import { SPONSOR_ACCENT_PALETTES, SponsorFrameCard } from '../SiteSponsorFrameSl
 import { shiftDateKey } from './bookingDates';
 import { FLEX_AD_QUICK_DAYS, SPONSOR_BADGE_OPTIONS, toggleZone } from './bookingPresets';
 import { CrinkledNotebookScrap, WoodWritingDesk, ZoneToggleButton } from './PaperDecor';
+import { FieldLabel, TextInput } from '../kit';
 
 export interface SponsorViewProps {
   activeSponsors: SiteSponsor[];
@@ -302,9 +303,9 @@ export function SponsorView({
             </div>
             {sponsorPlacementZones.includes('Custom Placement') && (
               <div className="pt-1">
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Describe Your Custom Sponsor Placement
-                </label>
+                </FieldLabel>
                 <input
                   type="text"
                   maxLength={120}
@@ -320,55 +321,55 @@ export function SponsorView({
           {/* Brand Name & Tagline */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Brand / Sponsor Name *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={60}
                 value={sponsorBrandName}
                 onChange={(e) => setSponsorBrandName(e.target.value)}
                 placeholder="e.g. Apex Streetwear"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Website or Social Link
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="text"
                 maxLength={240}
                 value={sponsorWebsiteUrl}
                 onChange={(e) => setSponsorWebsiteUrl(e.target.value)}
                 placeholder="https://yourbrand.com"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+            <FieldLabel tone="paper">
               Short Tagline / Offer Shown in Top Frame *
-            </label>
-            <input
+            </FieldLabel>
+            <TextInput
               required
               type="text"
               maxLength={110}
               value={sponsorTagline}
               onChange={(e) => setSponsorTagline(e.target.value)}
               placeholder="New capsule drop out now — tap to shop 20% off"
-              className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+              tone="paper"
             />
           </div>
 
           {/* Badge, Accent Color & Optional Logo Upload */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <FieldLabel tone="paperLoose">
                 Frame Label
-              </label>
+              </FieldLabel>
               <div className="flex flex-wrap gap-1">
                 {SPONSOR_BADGE_OPTIONS.map((opt) => (
                   <button
@@ -391,9 +392,9 @@ export function SponsorView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <FieldLabel tone="paperLoose">
                 Frame Accent
-              </label>
+              </FieldLabel>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(Object.keys(SPONSOR_ACCENT_PALETTES) as SiteSponsorAccent[]).map((tone) => {
                   const pal = SPONSOR_ACCENT_PALETTES[tone];
@@ -421,9 +422,9 @@ export function SponsorView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <FieldLabel tone="paperLoose">
                 Brand Logo (Optional)
-              </label>
+              </FieldLabel>
               <input
                 ref={sponsorLogoInputRef}
                 type="file"
@@ -532,54 +533,54 @@ export function SponsorView({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paper">
                   Contact Name
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   type="text"
                   maxLength={100}
                   value={sponsorContactName}
                   onChange={(e) => setSponsorContactName(e.target.value)}
                   placeholder="Your name"
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  tone="paper"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paper">
                   Contact Email *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="email"
                   maxLength={150}
                   value={sponsorContactEmail}
                   onChange={(e) => setSponsorContactEmail(e.target.value)}
                   placeholder="brand@company.com"
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  tone="paper"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paper">
                   Preferred Start Date
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   type="date"
                   value={sponsorStartDate}
                   onChange={(e) => setSponsorStartDate(e.target.value)}
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                  tone="paperNoPlaceholder"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paper">
                   Budget / Offer (USD)
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   type="text"
                   maxLength={80}
                   value={sponsorBudget}
                   onChange={(e) => setSponsorBudget(e.target.value)}
                   placeholder="e.g. $500 or custom offer"
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  tone="paper"
                 />
               </div>
             </div>

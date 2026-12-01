@@ -7,6 +7,7 @@ import { playIpodSound } from '../../utils/ipodSounds';
 import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import { toLocalDateKey, shiftDateKey } from './bookingDates';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
+import { FieldLabel, TextInput } from '../kit';
 
 export interface IrlAmbassadorViewProps {
   currentUser: FirebaseUser | null;
@@ -282,9 +283,9 @@ export function IrlAmbassadorView({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBoldSmall">
                   Start Date
-                </label>
+                </FieldLabel>
                 <input
                   required
                   type="date"
@@ -298,9 +299,9 @@ export function IrlAmbassadorView({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBoldSmall">
                   End Date
-                </label>
+                </FieldLabel>
                 <input
                   required
                   type="date"
@@ -339,45 +340,45 @@ export function IrlAmbassadorView({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Brand / Label Name *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="text"
                   maxLength={100}
                   value={irlBrandName}
                   onChange={(e) => setIrlBrandName(e.target.value)}
                   placeholder="e.g. Streetwear / Luxury House"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Featured Pieces / Collection *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="text"
                   maxLength={140}
                   value={irlProductName}
                   onChange={(e) => setIrlProductName(e.target.value)}
                   placeholder="e.g. FW26 Outerwear Capsule & Footwear"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paperBold">
                 Brand / Lookbook URL (optional)
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="url"
                 maxLength={220}
                 value={irlProductUrl}
                 onChange={(e) => setIrlProductUrl(e.target.value)}
                 placeholder="https://yourbrand.com/lookbook"
-                className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                tone="paperBox"
               />
             </div>
           </div>
@@ -430,39 +431,39 @@ export function IrlAmbassadorView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Contact Name / Agency *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="text"
                   maxLength={100}
                   value={irlContactName}
                   onChange={(e) => setIrlContactName(e.target.value)}
                   placeholder="Your name or agency"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <FieldLabel tone="paperBold">
                   Billing Email *
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   required
                   type="email"
                   maxLength={150}
                   value={irlContactEmail}
                   onChange={(e) => setIrlContactEmail(e.target.value)}
                   placeholder="partnerships@brand.com"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  tone="paperBox"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paperBold">
                 Sizing, Wardrobe Seeding, Event Dates &amp; Deliverables
-              </label>
+              </FieldLabel>
               <textarea
                 rows={3}
                 maxLength={500}

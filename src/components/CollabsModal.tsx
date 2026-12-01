@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { ToyIconPlate } from './ToyIconPlate';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
+import { FieldLabel, TextInput } from './kit';
 
 interface CollabsModalProps {
   collabForm: {
@@ -209,50 +210,50 @@ export function CollabsModal({
             {studioTab === 'billboard' ? (
               <div className="space-y-2.5">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                  <FieldLabel tone="darkMono">
                     Where Do You Want the Billboard? (Your Location) *
-                  </label>
-                  <input
+                  </FieldLabel>
+                  <TextInput
                     type="text"
                     maxLength={120}
                     value={billboardLocation}
                     onChange={(e) => setBillboardLocation(e.target.value)}
                     placeholder="City, highway, intersection, venue, or country..."
-                    className="w-full bg-black/75 border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#FF9C59]"
+                    tone="darkOrange"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                  <FieldLabel tone="darkMono">
                     Billboard Type / Size (Optional)
-                  </label>
-                  <input
+                  </FieldLabel>
+                  <TextInput
                     type="text"
                     maxLength={80}
                     value={billboardFormat}
                     onChange={(e) => setBillboardFormat(e.target.value)}
                     placeholder="e.g. Digital LED, Highway Bulletin, LED Truck..."
-                    className="w-full bg-black/75 border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#FF9C59]"
+                    tone="darkOrange"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                  <FieldLabel tone="darkMono">
                     Target Dates / Run Length (Optional)
-                  </label>
-                  <input
+                  </FieldLabel>
+                  <TextInput
                     type="text"
                     maxLength={80}
                     value={billboardBudgetRun}
                     onChange={(e) => setBillboardBudgetRun(e.target.value)}
                     placeholder="Target dates or run length"
-                    className="w-full bg-black/75 border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#FF9C59]"
+                    tone="darkOrange"
                   />
                 </div>
               </div>
             ) : (
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                <FieldLabel tone="darkMono">
                   Commercial Format &amp; Cutdown
-                </label>
+                </FieldLabel>
                 <div className="space-y-1.5">
                   {COMMERCIAL_LENGTHS.map((len) => (
                     <button
@@ -274,9 +275,9 @@ export function CollabsModal({
 
             <div className="space-y-2.5">
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                <FieldLabel tone="darkMono">
                   {studioTab === 'billboard' ? 'Billboard Headline' : 'Commercial Hook / Title'}
-                </label>
+                </FieldLabel>
                 <input
                   type="text"
                   maxLength={70}
@@ -287,9 +288,9 @@ export function CollabsModal({
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                <FieldLabel tone="darkMono">
                   {studioTab === 'billboard' ? 'Subline / Callout' : 'Audio, 3D Cameo & Script Idea'}
-                </label>
+                </FieldLabel>
                 <input
                   type="text"
                   maxLength={140}
@@ -380,50 +381,50 @@ export function CollabsModal({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Your Name *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 value={collabForm.name}
                 onChange={(e) => setCollabForm({ ...collabForm, name: e.target.value })}
                 placeholder="e.g. Jordan / Creative Director"
-                className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-white"
+                tone="darkLarge"
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Email *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="email"
                 value={collabForm.email}
                 onChange={(e) => setCollabForm({ ...collabForm, email: e.target.value })}
                 placeholder="contact@brand.com"
-                className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-white"
+                tone="darkLarge"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Brand / Label / Agency
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="text"
                 value={collabForm.company}
                 onChange={(e) => setCollabForm({ ...collabForm, company: e.target.value })}
                 placeholder="Company or artist name"
-                className="w-full bg-black/60 border border-white/20 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-white"
+                tone="darkLarge"
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <FieldLabel tone="dark">
                 Campaign / Project Type
-              </label>
+              </FieldLabel>
               <select
                 value={collabForm.projectType}
                 onChange={(e) => setCollabForm({ ...collabForm, projectType: e.target.value })}
@@ -466,9 +467,9 @@ export function CollabsModal({
           </div>
 
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+            <FieldLabel tone="dark">
               Campaign Brief &amp; Timeline *
-            </label>
+            </FieldLabel>
             <textarea
               required
               rows={3}

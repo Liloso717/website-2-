@@ -68,6 +68,7 @@ import { MarketplaceFeaturedListingsSection } from './MarketplaceFeaturedListing
 import { CollabBundlesSection } from './CollabBundlesSection';
 import { shareFeatureLink } from '../utils/shareFeature';
 import { ToyTone } from './ToyIconPlate';
+import { FieldLabel, TextInput } from './kit';
 
 interface TalentMarketplaceModalProps {
   currentProfile: ListenerProfile | null;
@@ -637,25 +638,25 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Project / Work Title *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={90}
                 value={workTitle}
                 onChange={(e) => setWorkTitle(e.target.value)}
                 placeholder="e.g. Custom 3D Cover Art & Visuals"
-                className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                tone="slate"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Talent *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 list="market-talent-datalist"
@@ -663,7 +664,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                 value={workCategory}
                 onChange={(e) => setWorkCategory(e.target.value)}
                 placeholder="e.g. Producer, Videographer, Stylist"
-                className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                tone="slate"
               />
               <datalist id="market-talent-datalist">
                 {Array.from(
@@ -681,10 +682,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 City / Market *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 list="market-cities-datalist"
@@ -692,7 +693,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                 value={workCity}
                 onChange={(e) => setWorkCity(e.target.value)}
                 placeholder="e.g. Nashville, TN"
-                className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                tone="slate"
               />
               <datalist id="market-cities-datalist">
                 {POPULAR_TALENT_CITIES.map((c) => (
@@ -702,9 +703,9 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             </div>
 
             <div className="sm:col-span-2 lg:col-span-3">
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Tag Your Work / Portfolio / Social Media *
-              </label>
+              </FieldLabel>
               <input
                 required
                 type="text"
@@ -719,9 +720,9 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
 
           <div className="space-y-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Work Details &amp; Credits *
-              </label>
+              </FieldLabel>
               <textarea
                 required
                 rows={2}
@@ -1643,31 +1644,31 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                     className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-4 space-y-3"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <input
+                      <TextInput
                         required
                         type="text"
                         maxLength={100}
                         value={inqName}
                         onChange={(e) => setInqName(e.target.value)}
                         placeholder="Your name *"
-                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                        tone="slateWhite"
                       />
-                      <input
+                      <TextInput
                         required
                         type="email"
                         maxLength={150}
                         value={inqEmail}
                         onChange={(e) => setInqEmail(e.target.value)}
                         placeholder="Your email *"
-                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                        tone="slateWhite"
                       />
-                      <input
+                      <TextInput
                         type="text"
                         maxLength={100}
                         value={inqCityOrBrand}
                         onChange={(e) => setInqCityOrBrand(e.target.value)}
                         placeholder="City or Brand (optional)"
-                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                        tone="slateWhite"
                       />
                     </div>
                     <textarea

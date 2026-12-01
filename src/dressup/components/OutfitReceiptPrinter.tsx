@@ -17,6 +17,7 @@ import {
 import { BASE_FIGURE_PRICE, getItemById } from '../data/wardrobe';
 import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
+import { SelectField, TextInput } from '../../components/kit';
 
 export interface CompletedReceiptPayload {
   receiptNo: string;
@@ -690,34 +691,34 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5">
-                  <input
+                  <TextInput
                     type="text"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Recipient name"
                     aria-label="Recipient name"
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#D4CFC4] rounded text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    tone="receipt"
                   />
-                  <input
+                  <TextInput
                     type="text"
                     value={shippingDestination}
                     onChange={(e) => setShippingDestination(e.target.value)}
                     placeholder="Street, City, State ZIP"
                     aria-label="Shipping destination"
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#D4CFC4] rounded text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    tone="receipt"
                   />
-                  <select
+                  <SelectField
                     value={shippingCarrier}
                     onChange={(e) => setShippingCarrier(e.target.value)}
                     aria-label="Shipping carrier"
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#D4CFC4] rounded text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    tone="receipt"
                   >
                     {CARRIER_OPTIONS.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
-                  </select>
+                  </SelectField>
                 </div>
               </div>
             ) : (

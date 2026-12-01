@@ -8,6 +8,7 @@ import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import type { BookingSubView } from './types';
 import { BOOK_ME_GROUPS, BOOK_ME_PRESETS } from './bookingPresets';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
+import { FieldLabel, TextInput } from '../kit';
 
 export interface BookMeViewProps {
   availabilityByDate: Record<string, BookingAvailabilitySlot>;
@@ -203,44 +204,44 @@ export function BookMeView({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Your Name / Brand / Agency *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={100}
                 value={customShowName}
                 onChange={(e) => setCustomShowName(e.target.value)}
                 placeholder="Write your name or brand..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Contact Email *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="email"
                 maxLength={150}
                 value={customShowEmail}
                 onChange={(e) => setCustomShowEmail(e.target.value)}
                 placeholder="bookings@company.com"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Phone / WhatsApp
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="tel"
                 maxLength={40}
                 value={customShowPhone}
                 onChange={(e) => setCustomShowPhone(e.target.value)}
                 placeholder="+1 (615) ..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
           </div>
@@ -258,10 +259,10 @@ export function BookMeView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 City / Remote *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 value={tourBookingForm.city}
@@ -269,14 +270,14 @@ export function BookMeView({
                   setTourBookingForm({ ...tourBookingForm, city: e.target.value })
                 }
                 placeholder="e.g. Nashville, TN or Remote"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Venue / Studio / Platform *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 value={tourBookingForm.venue}
@@ -284,14 +285,14 @@ export function BookMeView({
                   setTourBookingForm({ ...tourBookingForm, venue: e.target.value })
                 }
                 placeholder="Studio Set, Podcast, Twitch, IG..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                tone="paper"
               />
             </div>
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                <FieldLabel tone="paperTight">
                   Target Date *
-                </label>
+                </FieldLabel>
                 {onOpenCalendar && (
                   <button
                     type="button"
@@ -305,14 +306,14 @@ export function BookMeView({
                   </button>
                 )}
               </div>
-              <input
+              <TextInput
                 required
                 type="date"
                 value={tourBookingForm.date}
                 onChange={(e) =>
                   setTourBookingForm({ ...tourBookingForm, date: e.target.value })
                 }
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                tone="paperNoPlaceholder"
               />
               {tourBookingForm.date && (() => {
                 const slot = availabilityByDate[tourBookingForm.date];
@@ -344,16 +345,16 @@ export function BookMeView({
               })()}
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <FieldLabel tone="paper">
                 Call / Start Time
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="time"
                 value={tourBookingForm.time}
                 onChange={(e) =>
                   setTourBookingForm({ ...tourBookingForm, time: e.target.value })
                 }
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                tone="paperNoPlaceholder"
               />
             </div>
           </div>

@@ -30,6 +30,7 @@ import {
 import { computeUgcBookingFees, formatUsd } from '../utils/coreMetrics';
 import { createUgcBooking, updateUgcBookingStatus } from '../services/ugcMarketplace';
 import { shareFeatureLink } from '../utils/shareFeature';
+import { FieldLabel, TextInput } from './kit';
 
 export interface BookingCreatorTarget {
   profileId: string;
@@ -398,22 +399,22 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 {bookingRole === 'brand_to_creator' ? 'Your Name / Brand *' : 'Your Creator Name *'}
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
                 placeholder={bookingRole === 'brand_to_creator' ? 'e.g. Biggs Studio Brand' : 'Your name'}
-                className="w-full h-10 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 focus:border-[#2563EB] focus:bg-white focus:outline-none text-xs font-medium"
+                tone="slate"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Your @handle *
-              </label>
+              </FieldLabel>
               <input
                 required
                 type="text"
@@ -427,37 +428,37 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Service / Campaign Title *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="text"
                 maxLength={100}
                 value={campaignTitle}
                 onChange={(e) => setCampaignTitle(e.target.value)}
                 placeholder="e.g. Paid Model Session or Personal Shoutout"
-                className="w-full h-10 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 focus:border-[#2563EB] focus:bg-white focus:outline-none text-xs font-medium"
+                tone="slate"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Target Date / Delivery *
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 required
                 type="date"
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 focus:border-[#2563EB] focus:bg-white focus:outline-none text-xs font-medium"
+                tone="slate"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+            <FieldLabel tone="slate">
               Brief / Shoutout Script / Session Details *
-            </label>
+            </FieldLabel>
             <textarea
               required
               rows={2}
@@ -471,21 +472,21 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Deliverables
-              </label>
-              <input
+              </FieldLabel>
+              <TextInput
                 type="text"
                 maxLength={240}
                 value={deliverables}
                 onChange={(e) => setDeliverables(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 focus:border-[#2563EB] focus:bg-white focus:outline-none text-xs font-medium"
+                tone="slate"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <FieldLabel tone="slate">
                 Additional Participants (@handles)
-              </label>
+              </FieldLabel>
               <input
                 type="text"
                 value={extraParticipants}
@@ -550,27 +551,27 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
             {pricingModel === 'firm' ? (
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <FieldLabel tone="slate">
                   Firm Booking Price (USD)
-                </label>
-                <input
+                </FieldLabel>
+                <TextInput
                   type="number"
                   min={25}
                   max={500000}
                   step="1"
                   value={firmPriceUsd}
                   onChange={(e) => setFirmPriceUsd(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-sm font-extrabold tabular-nums text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+                  tone="slateNumber"
                 />
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <FieldLabel tone="slate">
                     {lockedPreferredSplit
                       ? 'Creator Preferred Split (Locked)'
                       : 'Creator Revenue Split (%)'}
-                  </label>
+                  </FieldLabel>
                   {lockedPreferredSplit ? (
                     <div
                       aria-label={`Locked Creator Split ${lockedPreferredSplit}%`}
@@ -585,28 +586,28 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                       </span>
                     </div>
                   ) : (
-                    <input
+                    <TextInput
                       type="number"
                       min={1}
                       max={95}
                       value={splitPercentage}
                       onChange={(e) => setSplitPercentage(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-sm font-extrabold tabular-nums text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+                      tone="slateNumber"
                     />
                   )}
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <FieldLabel tone="slate">
                     Projected Campaign Revenue (USD)
-                  </label>
-                  <input
+                  </FieldLabel>
+                  <TextInput
                     type="number"
                     min={50}
                     max={1000000}
                     step="10"
                     value={estimatedValueUsd}
                     onChange={(e) => setEstimatedValueUsd(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-sm font-extrabold tabular-nums text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+                    tone="slateNumber"
                   />
                 </div>
               </div>
