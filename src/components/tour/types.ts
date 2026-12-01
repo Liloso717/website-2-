@@ -1,0 +1,71 @@
+import React from 'react';
+import { User as FirebaseUser } from 'firebase/auth';
+import { GoogleCalendarEvent } from '../../services/calendar';
+import { PendingBooking, RadioAdSlot, SiteSponsor } from '../../types';
+import { StudioTab } from '../CollabsModal';
+
+export type BookingSubView =
+  | 'menu'
+  | 'tour-map'
+  | 'book-me'
+  | 'tickets'
+  | 'billboard'
+  | 'commercial'
+  | 'collab'
+  | 'sponsor'
+  | 'radio-ads'
+  | 'virtual-ambassador'
+  | 'irl-ambassador';
+
+export type BookMeGroupId = 'ads' | 'sponsorships' | 'partnerships' | 'collabs' | 'book-me';
+
+export interface BookMePresetItem {
+  label: string;
+  value: string;
+  detail: string;
+  group: BookMeGroupId;
+  routeTo?: BookingSubView;
+}
+
+export interface TourModalProps {
+  currentUser: FirebaseUser | null;
+  calendarSuccessEvent: GoogleCalendarEvent | null;
+  setCalendarSuccessEvent: React.Dispatch<React.SetStateAction<GoogleCalendarEvent | null>>;
+  tourDatesLoading: boolean;
+  tourBookingForm: {
+    city: string;
+    venue: string;
+    date: string;
+    time: string;
+    type: string;
+    notes: string;
+  };
+  setTourBookingForm: React.Dispatch<
+    React.SetStateAction<{
+      city: string;
+      venue: string;
+      date: string;
+      time: string;
+      type: string;
+      notes: string;
+    }>
+  >;
+  setPendingBooking: React.Dispatch<React.SetStateAction<PendingBooking | null>>;
+  onSignInCalendar: () => void;
+  onCopyEmail: (e?: React.MouseEvent) => void;
+  onCopyPhone?: (e?: React.MouseEvent) => void;
+  onOpenCalendar?: (dateKey?: string) => void;
+  onOpenMusicPlayer?: () => void;
+  onCloseModal?: () => void;
+  onSponsorPublished?: (sponsor: SiteSponsor) => void;
+  onRadioAdPublished?: (slot: RadioAdSlot) => void;
+  initialSubView?: BookingSubView;
+  renderCollabsStudio?: (tab: StudioTab) => React.ReactNode;
+  isOwnerAdmin?: boolean;
+  hasProfile?: boolean;
+  isVipMember?: boolean;
+  onOpenProfile?: () => void;
+  onOpenVipUpgrade?: () => void;
+}
+
+export type VirtualPlacementCadence = 'Custom Dates' | 'Daily' | 'Weekly' | 'Monthly';
