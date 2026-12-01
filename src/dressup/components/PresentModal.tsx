@@ -45,6 +45,7 @@ import {
   CompletedReceiptPayload,
   OutfitReceiptPrinter,
 } from './OutfitReceiptPrinter';
+import { useEscapeKey } from '../../components/kit';
 
 interface PresentModalProps {
   isOpen: boolean;
@@ -137,14 +138,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     }
   }, [muted, presentTab]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  useEscapeKey(isOpen, onClose);
 
   const storefrontLines = useMemo<StorefrontLine[]>(() => {
     const counts = new Map<string, StorefrontLine>();

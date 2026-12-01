@@ -10,3 +10,4 @@ export {
   type FieldTone,
   type LabelTone,
 } from './Field';
+export { useEscapeKey } from './useEscapeKey';

@@ -23,6 +23,7 @@ import { ListenerProfile, ModalType, ProfileReview, UgcBooking } from '../types'
 import { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
 import { computeProfileCoreMetrics } from '../utils/coreMetrics';
 import { TONE_SWATCH_GRADIENTS } from './profileToneStyles';
+import { useEscapeKey } from './kit';
 
 export interface SiteSearchModalProps {
   open: boolean;
@@ -71,14 +72,7 @@ export function SiteSearchModal({
     return () => window.clearTimeout(t);
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  useEscapeKey(open, onClose);
 
   const staticEntries = useMemo<SearchEntry[]>(
     () => [

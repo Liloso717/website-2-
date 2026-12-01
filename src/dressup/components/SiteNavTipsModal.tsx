@@ -16,6 +16,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
 import type { StudioModeKey } from './ContextNavTip';
+import { useEscapeKey } from '../../components/kit';
 
 export type { StudioModeKey };
 
@@ -152,17 +153,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
     }
   }, [isOpen, currentMode]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  useEscapeKey(isOpen, onClose, { preventDefault: true });
 
   const handleJump = (mode: StudioModeKey) => {
     soundEngine.playTick();

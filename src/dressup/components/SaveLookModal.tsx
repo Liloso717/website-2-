@@ -3,6 +3,7 @@ import { BookmarkCheck, Flame, Link2, Check, X } from 'lucide-react';
 import { SuitColorway, EquippedItem } from '../types/wardrobe';
 import { getItemById } from '../data/wardrobe';
 import { soundEngine } from '../utils/sound';
+import { useEscapeKey } from '../../components/kit';
 
 interface SaveLookModalProps {
   isOpen: boolean;
@@ -43,14 +44,7 @@ export const SaveLookModal: React.FC<SaveLookModalProps> = ({
     setCopiedLink(false);
   }, [isOpen, colorway.name, equippedItems]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 

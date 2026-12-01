@@ -10,6 +10,7 @@ import { submitArtistTip, subscribeArtistTips } from '../services/community';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { playIpodSound } from '../utils/ipodSounds';
 import { FieldLabel, TextInput } from './kit';
+import { useEscapeKey } from './kit';
 
 interface TipArtistDialogProps {
   open: boolean;
@@ -64,14 +65,7 @@ export function TipArtistDialog({
     if (defaultEmail && !receiptEmail) setReceiptEmail(defaultEmail);
   }, [defaultName, defaultHandle, defaultEmail, supporterName, supporterHandle, receiptEmail]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  useEscapeKey(open, onClose);
 
   if (!open) return null;
 
