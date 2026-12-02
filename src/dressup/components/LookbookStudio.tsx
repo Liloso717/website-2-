@@ -29,11 +29,7 @@ import {
   getItemById,
   WARDROBE_ITEMS,
 } from '../data/wardrobe';
-import {
-  LookbookEntry,
-  SavedCustomLook,
-  SEEDED_LOOKBOOK_ENTRIES,
-} from '../data/lookbook';
+import { SavedCustomLook } from '../data/lookbook';
 import { encodeFitToUrl } from '../utils/fitShareLink';
 import { calculateDripStats } from '../utils/dripMeter';
 import { isFlatLayPiece } from '../utils/flatLayExtractor';
@@ -67,6 +63,8 @@ interface LookbookStudioProps {
   onClearLocker: () => void;
   onTryLockerItem: (item: WardrobeItem) => void;
   onEquipLockerBag: () => void;
+  onSaveLockerAsOutfit?: (name: string) => void;
+  onOpenFitCheck?: () => void;
   onLoadLookToDressUp: (look: {
     colorwayId: SuitColorwayId;
     backdropId: BackdropId;
@@ -155,17 +153,17 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   onClearLocker,
   onTryLockerItem,
   onEquipLockerBag,
+  onSaveLockerAsOutfit,
+  onOpenFitCheck,
   onLoadLookToDressUp,
   onShareLookToSocial,
   onTickSound,
 }) => {
   const haptics = useHaptics();
-  const [activeTab, setActiveTab] = useState<'voting' | 'closet' | 'locker'>(
-    () => initialTab ?? 'voting'
+  const [activeTab, setActiveTab] = useState<'closet' | 'locker'>(() =>
+    initialTab === 'locker' ? 'locker' : 'closet'
   );
-  const [selectedId, setSelectedId] = useState<string>(
-    SEEDED_LOOKBOOK_ENTRIES[0].id
-  );
+  const [selectedId, setSelectedId] = useState<string>('');
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const [showSaveBar, setShowSaveBar] = useState(false);
   const [quickName, setQuickName] = useState('');
@@ -176,8 +174,10 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   const [lockerSavedToast, setLockerSavedToast] = useState(false);
 
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
+    if (initialTab === 'locker') {
+      setActiveTab('locker');
+    } else if (initialTab) {
+      setActiveTab('closet');
     }
   }, [initialTab]);
 
@@ -218,57 +218,16 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
     );
   }, [lockerSearch]);
 
-  const rankedVotingEntries: UnifiedLookbookItem[] = useMemo(() => {
-    const userPublished: LookbookEntry[] = savedLooks
-      .filter((look) => look.publishedToVoting)
-      .map((look) => ({
-        id: look.id,
-        name: look.name,
-        creator: '@you',
-        editorialNote: `Custom studio look curated in ${
-          getColorwayById(look.colorwayId).name
-        } tailoring with ${look.itemIds.length} styled archive pieces.`,
-        poseId: 'relaxed-stand' as ModelPoseId,
-        colorwayId: look.colorwayId,
-        backdropId: look.backdropId,
-        itemIds: look.itemIds,
-        baseVotes: 1,
-        createdAt: look.createdAt,
-        isUserSubmitted: true,
-      }));
-
-    return [...userPublished, ...SEEDED_LOOKBOOK_ENTRIES]
-      .map((entry, idx) => ({
-        id: entry.id,
-        name: entry.name,
-        creator: entry.creator,
-        seasonCode:
-          entry.seasonCode || `LOOK ${String(idx + 1).padStart(2, '0')}`,
-        editorialNote:
-          entry.editorialNote ||
-          `Curated ${
-            getColorwayById(entry.colorwayId).name
-          } editorial look styled for TheWclubbiggs Autumn / Winter 26 Archive.`,
-        poseId: (entry.poseId ?? 'relaxed-stand') as ModelPoseId,
-        colorwayId: entry.colorwayId,
-        backdropId: entry.backdropId,
-        itemIds: entry.itemIds,
-        equippedItems: buildEquippedList(entry.itemIds),
-        totalVotes: entry.baseVotes + (votedSet.has(entry.id) ? 1 : 0),
-        isUserSubmitted: entry.isUserSubmitted,
-      }))
-      .sort((a, b) => b.totalVotes - a.totalVotes);
-  }, [savedLooks, votedSet]);
-
-  const closetEntries: UnifiedLookbookItem[] = useMemo(() => {
-    return savedLooks.map((look, idx) => ({
+  // Lookbook outfits come exclusively from Fit Check saved outfits + Saved Pieces
+  const lookbookEntries: UnifiedLookbookItem[] = useMemo(() => {
+    const entries: UnifiedLookbookItem[] = savedLooks.map((look, idx) => ({
       id: look.id,
       name: look.name,
-      creator: '@you',
-      seasonCode: `MY LOOK ${String(idx + 1).padStart(2, '0')}`,
-      editorialNote: `Personal closet archive saved ${look.createdAt}. Styled in ${
+      creator: 'Fit Check',
+      seasonCode: `FIT ${String(idx + 1).padStart(2, '0')}`,
+      editorialNote: `Saved from Fit Check (${look.createdAt}) in ${
         getColorwayById(look.colorwayId).name
-      } with ${look.itemIds.length} curated pieces ready to remix or shop IRL.`,
+      } with ${look.itemIds.length} styled pieces.`,
       poseId: 'relaxed-stand' as ModelPoseId,
       colorwayId: look.colorwayId,
       backdropId: look.backdropId,
@@ -279,13 +238,61 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
       publishedToVoting: look.publishedToVoting,
       isUserSubmitted: true,
     }));
-  }, [savedLooks, votedSet]);
 
-  const activeList = activeTab === 'closet' ? closetEntries : rankedVotingEntries;
+    // Auto-compose an outfit directly from Saved Locker / Saved Fit Check pieces
+    if (lockerItemIds.length > 0) {
+      entries.push({
+        id: '__saved_pieces_outfit__',
+        name: 'Saved Pieces Outfit',
+        creator: 'Saved Locker',
+        seasonCode: 'PIECES',
+        editorialNote: `Auto-styled Lookbook outfit built from your ${lockerItemIds.length} saved piece${
+          lockerItemIds.length === 1 ? '' : 's'
+        } in Saved Locker.`,
+        poseId: 'relaxed-stand' as ModelPoseId,
+        colorwayId: currentColorwayId,
+        backdropId: currentBackdropId,
+        itemIds: lockerItemIds,
+        equippedItems: buildEquippedList(lockerItemIds),
+        totalVotes: 1 + (votedSet.has('__saved_pieces_outfit__') ? 1 : 0),
+        isSavedCloset: false,
+        isUserSubmitted: true,
+      });
+    }
+
+    // Include active Fit Check look as a live preview if equipped items exist
+    const currentIds = currentEquippedItems.map((e) => e.itemId);
+    if (currentIds.length > 0) {
+      entries.push({
+        id: '__active_fitcheck__',
+        name: 'Current Fit Check',
+        creator: 'Live Stage',
+        seasonCode: 'LIVE',
+        editorialNote: `Currently styled on your Fit Check stage (${currentIds.length} piece${
+          currentIds.length === 1 ? '' : 's'
+        }) — tap Save Fit to archive it permanently.`,
+        poseId: 'relaxed-stand' as ModelPoseId,
+        colorwayId: currentColorwayId,
+        backdropId: currentBackdropId,
+        itemIds: currentIds,
+        equippedItems: buildEquippedList(currentIds),
+        totalVotes: 1,
+        isSavedCloset: false,
+        isUserSubmitted: true,
+      });
+    }
+
+    return entries;
+  }, [savedLooks, lockerItemIds, currentEquippedItems, currentColorwayId, currentBackdropId, votedSet]);
+
+  const activeList = lookbookEntries;
 
   // Keep selected look valid whenever switching tabs or deleting a saved look
   useEffect(() => {
-    if (activeList.length === 0) return;
+    if (activeList.length === 0) {
+      if (selectedId) setSelectedId('');
+      return;
+    }
     if (!activeList.some((item) => item.id === selectedId)) {
       setSelectedId(activeList[0].id);
     }
@@ -751,13 +758,36 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                 </AnimatePresence>
               ) : (
                 <div className="my-auto text-center px-6 max-w-xs flex flex-col items-center">
-                  <TailorHangerIllustration className="w-24 h-24 text-neutral-800 mb-2" />
+                  <TailorHangerIllustration className="w-20 h-20 text-neutral-800 mb-2" />
                   <p className="font-display font-bold text-sm text-neutral-900">
-                    Your Saved Closet is empty
+                    No Lookbook outfits yet
                   </p>
-                  <p className="text-[11px] text-neutral-500 mt-1">
-                    Tap Save Fit on the right page to archive your current styled outfit here.
+                  <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                    Your Lookbook builds automatically from outfits you save in Fit Check and pieces packed in your Saved Locker.
                   </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    {onOpenFitCheck && (
+                      <button
+                        type="button"
+                        onClick={onOpenFitCheck}
+                        className="h-9 px-3.5 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Shirt className="w-3.5 h-3.5" />
+                        <span>Style in Fit Check</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTickSound();
+                        setActiveTab('locker');
+                      }}
+                      className="h-9 px-3.5 border border-black bg-white hover:bg-neutral-100 text-black text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>Pick Pieces</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -775,7 +805,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       </span>
                     </div>
                     <h2 className="font-display font-extrabold text-base sm:text-lg text-[#0A0A0A] leading-tight truncate mt-0.5">
-                      Personal Item Bag{' '}
+                      Saved Pieces{' '}
                       <span className="font-mono-tabular text-xs sm:text-sm font-bold text-neutral-600 ml-1">
                         ${lockerTotalValue.toLocaleString()}
                       </span>
@@ -785,6 +815,19 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                   <div className="flex items-center gap-1.5 shrink-0">
                     {lockerItems.length > 0 && (
                       <>
+                        {onSaveLockerAsOutfit && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSaveLockerAsOutfit(`Saved Pieces Fit (${lockerItems.length})`);
+                              setActiveTab('closet');
+                            }}
+                            className="h-8 px-3 border border-black bg-white hover:bg-neutral-100 text-black text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Save Outfit</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -952,29 +995,13 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
             aria-label="Lookbook Options Contact Sheet"
             className="relative bg-white flex flex-col justify-between px-4 sm:px-7 pt-4 sm:pt-5 pb-4 lg:min-h-0 lg:overflow-hidden scroll-mt-2"
           >
-            {/* Top Editorial Running Header (Season / Closet / Saved Locker Switcher + Action) */}
+            {/* Top Editorial Running Header (Fit Check Outfits / Saved Locker Switcher + Action) */}
             <div className="flex items-center justify-between gap-2 shrink-0 pb-2.5">
               <div
                 role="tablist"
                 aria-label="Lookbook sections"
-                className="flex items-center gap-3 sm:gap-4 mx-auto overflow-x-auto no-scrollbar"
+                className="flex items-center gap-4 mx-auto overflow-x-auto no-scrollbar"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'voting'}
-                  onClick={() => {
-                    onTickSound();
-                    setActiveTab('voting');
-                  }}
-                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
-                    activeTab === 'voting'
-                      ? 'text-black border-b-[1.5px] border-black'
-                      : 'text-neutral-400 hover:text-black'
-                  }`}
-                >
-                  AW 26 ({rankedVotingEntries.length})
-                </button>
                 <button
                   type="button"
                   role="tab"
@@ -989,7 +1016,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       : 'text-neutral-400 hover:text-black'
                   }`}
                 >
-                  Saved Closet ({savedLooks.length})
+                  Fit Check Outfits ({lookbookEntries.length})
                 </button>
                 <button
                   type="button"

@@ -1,19 +1,23 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpRight,
   BadgeCheck,
   Bookmark,
+  Briefcase,
   Camera,
   Check,
   ExternalLink,
   Grid3X3,
   Heart,
   Image as ImageIcon,
+  MapPin,
   MessageCircle,
   Music2,
   Plus,
   Repeat2,
   Send,
+  Sparkles,
   UserCheck,
   UserPlus,
   Users,
@@ -32,6 +36,7 @@ import { useFollowedProfiles } from '../utils/followStorage';
 import { isSafeHttpUrl } from '../services/talent';
 import { TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import { WhoToFollowList } from './WhoToFollowList';
+import { ProfileQuickFactsCard, loadProfileQuickFacts } from './ProfileQuickFactsCard';
 
 const REPLY_PREFIX_RE = /^\[reply:([^\]]+)\]\s*/i;
 const LIKES_STORAGE_KEY = 'wcb_vip_feed_likes_v1';
@@ -139,7 +144,7 @@ function isDisplayableImageSrc(url?: string): boolean {
   return isSafeHttpUrl(url) && /\.(?:png|jpe?g|webp|gif)(?:\?.*)?$/i.test(url);
 }
 
-export type VipSocialTabMode = 'feed' | 'following' | 'followers' | 'profile';
+export type VipSocialTabMode = 'feed' | 'deals' | 'following' | 'followers' | 'profile';
 
 export interface VipSocialFeedPanelProps {
   mode: VipSocialTabMode;
@@ -190,7 +195,9 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     loadStringSet(BOOKMARKS_STORAGE_KEY)
   );
   const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
-  const [profileSubTab, setProfileSubTab] = useState<'posts' | 'followers' | 'following'>('posts');
+  const [profileSubTab, setProfileSubTab] = useState<
+    'posts' | 'quick-facts' | 'followers' | 'following'
+  >('posts');
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [copiedProfileShare, setCopiedProfileShare] = useState(false);
 
@@ -911,6 +918,27 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     {listenerProfile.tagline}
                   </p>
                 )}
+                {(() => {
+                  const qf = loadProfileQuickFacts(listenerProfile);
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic(4);
+                        setProfileSubTab('quick-facts');
+                        onChangeMode('profile');
+                      }}
+                      className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#F4F7FE] hover:bg-[#E8F0FE] border border-[#DCE8FC] text-[11px] font-semibold text-slate-700 cursor-pointer transition-colors text-left"
+                    >
+                      <MapPin className="w-3 h-3 text-[#2563EB] shrink-0" />
+                      <span className="truncate max-w-[140px]">{qf.baseCity}</span>
+                      <span className="text-slate-300">·</span>
+                      <span className="text-[#1D4ED8] font-bold truncate max-w-[160px]">
+                        {qf.startingRate}
+                      </span>
+                    </button>
+                  );
+                })()}
               </div>
 
               {/* Instagram-style Dual Action Buttons */}
@@ -945,22 +973,37 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           )}
         </div>
 
-        {/* Profile Sub-Tabs: Posts Grid | Followers | Following */}
-        <div className="grid grid-cols-3 border-b border-slate-200/80 bg-slate-50/50">
+        {/* Profile Sub-Tabs: Posts | Quick Facts | Followers | Following */}
+        <div className="grid grid-cols-4 border-b border-slate-200/80 bg-slate-50/50">
           <button
             type="button"
             onClick={() => {
               setProfileSubTab('posts');
               onChangeMode('profile');
             }}
-            className={`min-h-[42px] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-2 transition-colors ${
+            className={`min-h-[42px] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer border-b-2 transition-colors ${
               activeProfileSub === 'posts'
                 ? 'border-slate-900 text-slate-900'
                 : 'border-transparent text-slate-400 hover:text-slate-700'
             }`}
           >
-            <Grid3X3 className="w-3.5 h-3.5" />
+            <Grid3X3 className="w-3.5 h-3.5 shrink-0" />
             <span>Posts</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setProfileSubTab('quick-facts');
+              onChangeMode('profile');
+            }}
+            className={`min-h-[42px] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer border-b-2 transition-colors ${
+              activeProfileSub === 'quick-facts'
+                ? 'border-[#2563EB] text-[#1D4ED8]'
+                : 'border-transparent text-slate-400 hover:text-slate-700'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Quick Facts</span>
           </button>
           <button
             type="button"
@@ -968,14 +1011,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               setProfileSubTab('followers');
               onChangeMode('profile');
             }}
-            className={`min-h-[42px] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-2 transition-colors ${
+            className={`min-h-[42px] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer border-b-2 transition-colors ${
               activeProfileSub === 'followers'
                 ? 'border-slate-900 text-slate-900'
                 : 'border-transparent text-slate-400 hover:text-slate-700'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>Followers</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Followers</span>
           </button>
           <button
             type="button"
@@ -983,14 +1026,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               setProfileSubTab('following');
               onChangeMode('profile');
             }}
-            className={`min-h-[42px] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-2 transition-colors ${
+            className={`min-h-[42px] text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer border-b-2 transition-colors ${
               activeProfileSub === 'following'
                 ? 'border-slate-900 text-slate-900'
                 : 'border-transparent text-slate-400 hover:text-slate-700'
             }`}
           >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Following</span>
+            <UserCheck className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Following</span>
           </button>
         </div>
 
@@ -1051,6 +1094,31 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               })}
             </div>
           )
+        ) : activeProfileSub === 'quick-facts' ? (
+          listenerProfile ? (
+            <div className="p-3.5 bg-slate-50/70">
+              <ProfileQuickFactsCard
+                targetProfile={listenerProfile}
+                isOwner
+                onTriggerHaptic={onTriggerHaptic}
+              />
+            </div>
+          ) : (
+            <div className="p-8 text-center space-y-2.5">
+              <Sparkles className="w-7 h-7 text-slate-300 mx-auto" />
+              <div className="text-sm font-bold text-slate-900">Profile Quick Facts</div>
+              <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                Create your profile to display your base city, turnaround time, sizing, availability, and starting rates right on your Social Feed profile.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigateModal('profile')}
+                className="min-h-[38px] px-4 rounded-xl bg-[#0095F6] hover:bg-[#007AD9] text-white text-xs font-bold cursor-pointer"
+              >
+                Create Profile
+              </button>
+            </div>
+          )
         ) : activeProfileSub === 'followers' ? (
           <div className="p-3.5 bg-[#0F1117]">
             <WhoToFollowList
@@ -1093,6 +1161,198 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             />
           </div>
         )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // SOCIAL FEED DEALS SECTION (Live Creator & Brand Deals + Open Talent)
+  // =========================================================================
+  if (mode === 'deals') {
+    const hireableCreators = allProfiles
+      .filter((p) => p.availableForHire || p.primaryTalent)
+      .slice(0, 8);
+
+    const statusBadgeClass = (status: UgcBooking['status']) => {
+      if (status === 'completed' || status === 'paid') {
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      }
+      if (status === 'cancelled' || status === 'declined') {
+        return 'bg-rose-50 text-rose-700 border-rose-200';
+      }
+      return 'bg-blue-50 text-blue-700 border-blue-200';
+    };
+
+    return (
+      <div className="rounded-[22px] bg-white text-slate-900 border border-slate-200/90 shadow-xs overflow-hidden">
+        <div className="px-4 py-3.5 border-b border-slate-200/80 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] font-bold text-teal-700">
+              W Club Social Deals
+            </div>
+            <h4 className="text-sm sm:text-base font-extrabold text-slate-900">
+              Live Collabs, UGC &amp; Brand Deals
+            </h4>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(6);
+                onNavigateModal('talent');
+              }}
+              className="min-h-[34px] px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Briefcase className="w-3.5 h-3.5 text-teal-300" />
+              <span>Talent Market</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(6);
+                onNavigateModal('tour');
+              }}
+              className="min-h-[34px] px-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span>Book Me</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-3.5 sm:p-4 space-y-4 max-h-[58dvh] overflow-y-auto">
+          {/* Active UGC & Brand Deals Stream */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">
+                Active Deals ({ugcBookings.length})
+              </span>
+              <span className="text-[11px] text-slate-400">Updated live</span>
+            </div>
+
+            {ugcBookings.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center space-y-2">
+                <Briefcase className="w-6 h-6 text-teal-600 mx-auto" />
+                <div className="text-xs font-bold text-slate-900">
+                  Launch the first live W Club deal
+                </div>
+                <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                  Book creators for music videos, fit checks, brand promos, or rev-share campaigns directly inside VIP Talent Market.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(6);
+                    onNavigateModal('talent');
+                  }}
+                  className="min-h-[36px] px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Open Talent Market
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {ugcBookings.slice(0, 12).map((deal) => (
+                  <div
+                    key={deal.bookingId}
+                    className="rounded-2xl border border-slate-200/90 bg-white p-3.5 space-y-2 shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900 truncate">
+                          {deal.campaignTitle || 'Creator Deal'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {deal.ownerHandle || deal.ownerName} → {deal.creatorHandle || deal.creatorName}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border shrink-0 ${statusBadgeClass(
+                          deal.status
+                        )}`}
+                      >
+                        {deal.status}
+                      </span>
+                    </div>
+
+                    {deal.deliverables && (
+                      <p className="text-xs text-slate-600 line-clamp-2">{deal.deliverables}</p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px] font-semibold text-slate-600 tabular-nums">
+                      <span className="text-slate-900 font-extrabold">
+                        {deal.pricingModel === 'split'
+                          ? `${deal.splitPercentage}% Rev Split`
+                          : `$${(deal.firmPriceUsd || deal.estimatedValueUsd || 0).toLocaleString()}`}
+                      </span>
+                      <span className="text-slate-400">
+                        {deal.eventDate || formatShortTime(deal.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Open Creators Available for Deals */}
+          {hireableCreators.length > 0 && (
+            <div className="space-y-2.5 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700">
+                  Open Creators for Deals ({hireableCreators.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(5);
+                    onNavigateModal('talent');
+                  }}
+                  className="text-[11px] font-bold text-[#007AFF] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  See all
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {hireableCreators.map((creator) => {
+                  const qf = loadProfileQuickFacts(creator);
+                  return (
+                    <button
+                      key={creator.profileId}
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic(5);
+                        if (onSelectProfile) {
+                          onSelectProfile(creator);
+                        } else {
+                          onNavigateModal('talent');
+                        }
+                      }}
+                      className="rounded-2xl border border-slate-200/85 bg-slate-50/70 hover:bg-slate-100/80 p-3 flex items-center gap-2.5 text-left cursor-pointer transition-colors"
+                    >
+                      {renderAvatar(creator.displayName, creator, creator.avatarTone, 'w-10 h-10')}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs font-bold text-slate-900 truncate">
+                            {creator.displayName}
+                          </span>
+                          <BadgeCheck className="w-3.5 h-3.5 text-[#0095F6] shrink-0" />
+                        </div>
+                        <div className="text-[11px] text-teal-700 font-semibold truncate">
+                          {creator.primaryTalent || 'W Club Creator'}
+                        </div>
+                        <div className="text-[10.5px] text-slate-500 truncate mt-0.5">
+                          {qf.startingRate}
+                        </div>
+                      </div>
+                      <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     );
   }

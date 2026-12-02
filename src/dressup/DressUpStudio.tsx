@@ -528,17 +528,32 @@ export function DressUpStudio({
   const haptics = useHaptics();
 
   const handleToggleFavorite = useCallback((itemId: string) => {
-    setFavoriteIds((prev) =>
-      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
-    );
+    setFavoriteIds((prev) => {
+      const exists = prev.includes(itemId);
+      const next = exists ? prev.filter((id) => id !== itemId) : [...prev, itemId];
+      // Keep Fit Check saved/favorited pieces synced with Saved Locker for Lookbook
+      setLockerItemIds((lockerPrev) => {
+        if (exists) return lockerPrev.filter((id) => id !== itemId);
+        return lockerPrev.includes(itemId) ? lockerPrev : [...lockerPrev, itemId];
+      });
+      return next;
+    });
     soundEngine.playTick();
     haptics.triggerTap();
   }, [haptics]);
 
   const handleToggleLockerItem = useCallback((itemId: string) => {
-    setLockerItemIds((prev) =>
-      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
-    );
+    setLockerItemIds((prev) => {
+      const exists = prev.includes(itemId);
+      setFavoriteIds((favPrev) =>
+        exists
+          ? favPrev.filter((id) => id !== itemId)
+          : favPrev.includes(itemId)
+            ? favPrev
+            : [...favPrev, itemId]
+      );
+      return exists ? prev.filter((id) => id !== itemId) : [...prev, itemId];
+    });
     soundEngine.playTick();
     haptics.triggerTap();
   }, [haptics]);
@@ -1395,6 +1410,31 @@ export function DressUpStudio({
                       itemIds: lockerItemIds,
                     });
                   }}
+                  onSaveLockerAsOutfit={(name) => {
+                    if (lockerItemIds.length === 0) return;
+                    const created: SavedCustomLook = {
+                      id: `look_${Date.now().toString(36)}`,
+                      name: name.trim() || `Saved Pieces Fit (${lockerItemIds.length})`,
+                      colorwayId,
+                      backdropId,
+                      itemIds: [...lockerItemIds],
+                      createdAt: new Date().toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      }),
+                      publishedToVoting: true,
+                    };
+                    setSavedLooks((prev) => [created, ...prev]);
+                    soundEngine.playBling();
+                    haptics.triggerSuccess();
+                  }}
+                  onOpenFitCheck={() => {
+                    soundEngine.playTick();
+                    haptics.triggerTap();
+                    setStudioMode('queue');
+                    setStageFormation('queue');
+                    setIsWardrobeOpen(true);
+                  }}
                   onLoadLookToDressUp={(look) => applyLookToStudio(look)}
                   onShareLookToSocial={(look) =>
                     applyLookToStudio(look, { openSocial: true })
@@ -1728,13 +1768,12 @@ export function DressUpStudio({
               </div>
             </div>
 
-            {/* Bottom-Right: Save (Desktop) + Share + Clear Shop Fit CTA */}
+            {/* Bottom-Right: Save Fit to Lookbook (Always Visible) + Share */}
             <div className="flex items-center gap-2 shrink-0">
               <StudioTooltip
-                label="Save to Closet"
-                hint="Archive outfit or publish to Lookbook"
+                label="Save Fit to Lookbook"
+                hint="Archive this Fit Check outfit into your Lookbook"
                 placement="top"
-                className="hidden sm:inline-flex"
               >
                 <button
                   type="button"
@@ -1744,10 +1783,11 @@ export function DressUpStudio({
                     setIsToolsMenuOpen(false);
                     setIsSaveLookOpen(true);
                   }}
-                  className="sims4-btn flex w-10 h-10 rounded-full items-center justify-center text-[#1B1815] cursor-pointer"
-                  aria-label="Save fit to closet"
+                  className="sims4-btn flex h-10 px-3 rounded-full items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] cursor-pointer"
+                  aria-label="Save fit to lookbook"
                 >
-                  <BookmarkPlus className="w-4 h-4" />
+                  <BookmarkPlus className="w-4 h-4 text-[#0D2F8A]" />
+                  <span>Save Fit</span>
                 </button>
               </StudioTooltip>
 
