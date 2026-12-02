@@ -7,9 +7,11 @@ import {
   Flame,
   Link2,
   Plus,
+  Search,
   Share2,
   Shirt,
   ShoppingBag,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -18,12 +20,14 @@ import {
   EquippedItem,
   ModelPoseId,
   SuitColorwayId,
+  WardrobeItem,
 } from '../types/wardrobe';
 import {
   BASE_FIGURE_PRICE,
   getBackdropById,
   getColorwayById,
   getItemById,
+  WARDROBE_ITEMS,
 } from '../data/wardrobe';
 import {
   LookbookEntry,
@@ -47,8 +51,10 @@ import { StudioTooltip } from './StudioTooltip';
 import { useHaptics } from '../hooks/useHaptics';
 
 interface LookbookStudioProps {
+  initialTab?: 'voting' | 'closet' | 'locker';
   savedLooks: SavedCustomLook[];
   votedIds: string[];
+  lockerItemIds: string[];
   currentColorwayId: SuitColorwayId;
   currentBackdropId: BackdropId;
   currentEquippedItems: EquippedItem[];
@@ -56,14 +62,12 @@ interface LookbookStudioProps {
   onDeleteSavedLook: (lookId: string) => void;
   onTogglePublishLook: (lookId: string) => void;
   onToggleVote: (entryId: string) => void;
+  onToggleLockerItem: (itemId: string) => void;
+  onAddItemsToLocker: (itemIds: string[]) => void;
+  onClearLocker: () => void;
+  onTryLockerItem: (item: WardrobeItem) => void;
+  onEquipLockerBag: () => void;
   onLoadLookToDressUp: (look: {
-    colorwayId: SuitColorwayId;
-    backdropId: BackdropId;
-    itemIds: string[];
-    poseId?: ModelPoseId;
-    name?: string;
-  }) => void;
-  onBuyLook: (look: {
     colorwayId: SuitColorwayId;
     backdropId: BackdropId;
     itemIds: string[];
@@ -135,8 +139,10 @@ function computeLookValuation(
 }
 
 export const LookbookStudio: React.FC<LookbookStudioProps> = ({
+  initialTab,
   savedLooks,
   votedIds,
+  lockerItemIds,
   currentColorwayId,
   currentBackdropId,
   currentEquippedItems,
@@ -144,13 +150,19 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   onDeleteSavedLook,
   onTogglePublishLook,
   onToggleVote,
+  onToggleLockerItem,
+  onAddItemsToLocker,
+  onClearLocker,
+  onTryLockerItem,
+  onEquipLockerBag,
   onLoadLookToDressUp,
-  onBuyLook,
   onShareLookToSocial,
   onTickSound,
 }) => {
   const haptics = useHaptics();
-  const [activeTab, setActiveTab] = useState<'voting' | 'closet'>('voting');
+  const [activeTab, setActiveTab] = useState<'voting' | 'closet' | 'locker'>(
+    () => initialTab ?? 'voting'
+  );
   const [selectedId, setSelectedId] = useState<string>(
     SEEDED_LOOKBOOK_ENTRIES[0].id
   );
@@ -159,8 +171,52 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   const [quickName, setQuickName] = useState('');
   const [quickPublish, setQuickPublish] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [lockerSearch, setLockerSearch] = useState('');
+  const [showLockerPicker, setShowLockerPicker] = useState(false);
+  const [lockerSavedToast, setLockerSavedToast] = useState(false);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   const votedSet = useMemo(() => new Set(votedIds), [votedIds]);
+  const lockerSet = useMemo(() => new Set(lockerItemIds), [lockerItemIds]);
+
+  const lockerItems = useMemo(
+    () =>
+      lockerItemIds
+        .map((id) => getItemById(id))
+        .filter((item): item is WardrobeItem => Boolean(item)),
+    [lockerItemIds]
+  );
+
+  const lockerEquippedItems = useMemo(
+    () => buildEquippedList(lockerItemIds),
+    [lockerItemIds]
+  );
+
+  const lockerExtraAccessories = useMemo(
+    () => lockerEquippedItems.filter((eq) => !isFlatLayPiece(eq.itemId)),
+    [lockerEquippedItems]
+  );
+
+  const lockerTotalValue = useMemo(
+    () => lockerItems.reduce((sum, item) => sum + (item.price ?? 0), 0),
+    [lockerItems]
+  );
+
+  const filteredCatalogForLocker = useMemo(() => {
+    const q = lockerSearch.trim().toLowerCase();
+    if (!q) return WARDROBE_ITEMS;
+    return WARDROBE_ITEMS.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.brand && item.brand.toLowerCase().includes(q))
+    );
+  }, [lockerSearch]);
 
   const rankedVotingEntries: UnifiedLookbookItem[] = useMemo(() => {
     const userPublished: LookbookEntry[] = savedLooks
@@ -225,7 +281,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
     }));
   }, [savedLooks, votedSet]);
 
-  const activeList = activeTab === 'voting' ? rankedVotingEntries : closetEntries;
+  const activeList = activeTab === 'closet' ? closetEntries : rankedVotingEntries;
 
   // Keep selected look valid whenever switching tabs or deleting a saved look
   useEffect(() => {
@@ -410,6 +466,18 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
     return selectedLook.equippedItems.filter((eq) => !isFlatLayPiece(eq.itemId));
   }, [selectedLook]);
 
+  const allSelectedPiecesInLocker = useMemo(() => {
+    if (!selectedLook || selectedLook.itemIds.length === 0) return false;
+    return selectedLook.itemIds.every((id) => lockerSet.has(id));
+  }, [selectedLook, lockerSet]);
+
+  const handleSaveLookToLocker = () => {
+    if (!selectedLook) return;
+    onAddItemsToLocker(selectedLook.itemIds);
+    setLockerSavedToast(true);
+    window.setTimeout(() => setLockerSavedToast(false), 1800);
+  };
+
   return (
     <div className="flex-1 min-h-0 flex flex-col lg:overflow-hidden">
       {/* Gallery Black Matte Frame around the 2-Page Luxury Editorial Magazine Spread */}
@@ -530,7 +598,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
             </div>
 
             {/* Subtle Edge Prev/Next Arrows for Effortless Look Flipping */}
-            {activeList.length > 1 && (
+            {activeTab !== 'locker' && activeList.length > 1 && (
               <>
                 <StudioTooltip
                   label="Previous Look"
@@ -569,9 +637,72 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
               </>
             )}
 
-            {/* Giant Unobstructed Editorial Hero Figure with Fluid Lookbook Page-Turn Glide */}
+            {/* Giant Unobstructed Editorial Hero Figure (Or Saved Locker Bag Model Preview) */}
             <div className="relative flex-1 min-h-0 flex items-end justify-center px-2 pt-1 pb-20 sm:pb-24">
-              {selectedLook ? (
+              {activeTab === 'locker' ? (
+                lockerItems.length > 0 ? (
+                  <div className="relative h-full w-full flex items-end justify-center">
+                    <div className="relative h-[96%] aspect-[3/5] max-w-full flex items-end justify-center">
+                      <VirtualTryOnHeroCanvas
+                        equippedItems={lockerEquippedItems}
+                        colorwayId={currentColorwayId}
+                        angle="front"
+                        poseId="relaxed-stand"
+                        alt="Saved Locker Bag Preview"
+                        className="h-full w-full"
+                      />
+                      {lockerExtraAccessories.map((eq) => {
+                        const meta = getItemById(eq.itemId);
+                        if (!meta) return null;
+                        return (
+                          <div
+                            key={eq.instanceId}
+                            style={{
+                              left: `${eq.x}%`,
+                              top: `${eq.y}%`,
+                              width: `${meta.baseWidthPct}%`,
+                              zIndex: meta.zLayer === 'behind' ? 4 : 18 + eq.zIndex,
+                              transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
+                                eq.rotation
+                              }deg) scaleX(${eq.flipped ? -1 : 1})`,
+                            }}
+                            className="absolute pointer-events-none"
+                          >
+                            <ItemArtwork
+                              itemId={eq.itemId}
+                              className="w-full h-auto block"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="my-auto text-center px-6 max-w-xs flex flex-col items-center">
+                    <div className="w-16 h-16 rounded-2xl border border-neutral-200 bg-neutral-50 flex items-center justify-center mb-3">
+                      <ShoppingBag className="w-7 h-7 text-neutral-800" strokeWidth={1.7} />
+                    </div>
+                    <p className="font-display font-bold text-sm text-neutral-900">
+                      Your Saved Locker bag is empty
+                    </p>
+                    <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                      Pack individual pieces from any Lookbook outfit or pick items on the right to build your personal Saved Locker bag.
+                    </p>
+                    {currentEquippedItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAddItemsToLocker(currentEquippedItems.map((e) => e.itemId))
+                        }
+                        className="mt-3 h-9 px-4 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Pack Current Fit ({currentEquippedItems.length})</span>
+                      </button>
+                    )}
+                  </div>
+                )
+              ) : selectedLook ? (
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={selectedLook.id}
@@ -632,7 +763,53 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
             </div>
 
             {/* Bottom Editorial Caption, Valuation & Clean Action Bar */}
-            {selectedLook && selectedValuation && (
+            {activeTab === 'locker' ? (
+              <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-white via-white/95 to-transparent pt-8 pb-3 sm:pb-4 px-4 sm:px-6">
+                <div className="flex flex-wrap items-end justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-500">
+                      <span>SAVED LOCKER BAG</span>
+                      <span>·</span>
+                      <span>
+                        {lockerItems.length} {lockerItems.length === 1 ? 'ITEM' : 'ITEMS'}
+                      </span>
+                    </div>
+                    <h2 className="font-display font-extrabold text-base sm:text-lg text-[#0A0A0A] leading-tight truncate mt-0.5">
+                      Personal Item Bag{' '}
+                      <span className="font-mono-tabular text-xs sm:text-sm font-bold text-neutral-600 ml-1">
+                        ${lockerTotalValue.toLocaleString()}
+                      </span>
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {lockerItems.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptics.triggerEquip();
+                            onEquipLockerBag();
+                          }}
+                          className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Try Bag On</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onClearLocker}
+                          className="h-8 px-2.5 border border-neutral-300 hover:border-black bg-white text-[11px] font-bold uppercase tracking-wider text-neutral-700 hover:text-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Clear</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : selectedLook && selectedValuation && (
               <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-white via-white/95 to-transparent pt-8 pb-3 sm:pb-4 px-4 sm:px-6">
                 <div className="flex flex-wrap items-end justify-between gap-2.5">
                   <div className="min-w-0">
@@ -675,20 +852,38 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     </StudioTooltip>
 
                     <StudioTooltip
-                      label="Shop This Look IRL"
-                      hint="Open partner affiliate storefront & checkout"
+                      label={
+                        allSelectedPiecesInLocker
+                          ? 'Open Saved Locker'
+                          : 'Pack Pieces into Saved Locker'
+                      }
+                      hint="Add this look's individual items into your Saved Locker bag"
                       placement="top"
                     >
                       <button
                         type="button"
                         onClick={() => {
-                          haptics.triggerBuy();
-                          onBuyLook(selectedLook);
+                          if (allSelectedPiecesInLocker) {
+                            onTickSound();
+                            setActiveTab('locker');
+                          } else {
+                            handleSaveLookToLocker();
+                          }
                         }}
                         className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>Shop</span>
+                        {lockerSavedToast || allSelectedPiecesInLocker ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {lockerSavedToast
+                            ? 'Saved!'
+                            : allSelectedPiecesInLocker
+                              ? 'In Locker'
+                              : 'Save to Locker'}
+                        </span>
                       </button>
                     </StudioTooltip>
 
@@ -757,12 +952,12 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
             aria-label="Lookbook Options Contact Sheet"
             className="relative bg-white flex flex-col justify-between px-4 sm:px-7 pt-4 sm:pt-5 pb-4 lg:min-h-0 lg:overflow-hidden scroll-mt-2"
           >
-            {/* Top Editorial Running Header (Centered Season/Tab Switcher + Right Save Action) */}
+            {/* Top Editorial Running Header (Season / Closet / Saved Locker Switcher + Action) */}
             <div className="flex items-center justify-between gap-2 shrink-0 pb-2.5">
               <div
                 role="tablist"
                 aria-label="Lookbook sections"
-                className="flex items-center gap-4 mx-auto"
+                className="flex items-center gap-3 sm:gap-4 mx-auto overflow-x-auto no-scrollbar"
               >
                 <button
                   type="button"
@@ -772,13 +967,13 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     onTickSound();
                     setActiveTab('voting');
                   }}
-                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.16em] transition-colors cursor-pointer ${
+                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
                     activeTab === 'voting'
                       ? 'text-black border-b-[1.5px] border-black'
                       : 'text-neutral-400 hover:text-black'
                   }`}
                 >
-                  Autumn / Winter 26 ({rankedVotingEntries.length})
+                  AW 26 ({rankedVotingEntries.length})
                 </button>
                 <button
                   type="button"
@@ -788,7 +983,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     onTickSound();
                     setActiveTab('closet');
                   }}
-                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.16em] transition-colors cursor-pointer ${
+                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
                     activeTab === 'closet'
                       ? 'text-black border-b-[1.5px] border-black'
                       : 'text-neutral-400 hover:text-black'
@@ -796,192 +991,426 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                 >
                   Saved Closet ({savedLooks.length})
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'locker'}
+                  onClick={() => {
+                    onTickSound();
+                    setActiveTab('locker');
+                  }}
+                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                    activeTab === 'locker'
+                      ? 'text-black border-b-[1.5px] border-black'
+                      : 'text-neutral-400 hover:text-black'
+                  }`}
+                >
+                  <ShoppingBag className="w-3 h-3" />
+                  <span>Saved Locker ({lockerItems.length})</span>
+                </button>
               </div>
 
-              {!(activeTab === 'closet' && savedLooks.length === 0) && (
-                <StudioTooltip
-                  label="Save Current Studio Fit"
-                  hint="Archive your Dress Up outfit into Saved Closet"
-                  placement="bottom"
+              {activeTab === 'locker' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTickSound();
+                    haptics.triggerTap();
+                    setShowLockerPicker((prev) => !prev);
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-800 hover:text-black cursor-pointer"
                 >
+                  {showLockerPicker ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  <span className="hidden sm:inline">
+                    {showLockerPicker ? 'Done' : 'Add Items'}
+                  </span>
+                </button>
+              ) : (
+                !(activeTab === 'closet' && savedLooks.length === 0) && (
+                  <StudioTooltip
+                    label="Save Current Studio Fit"
+                    hint="Archive your Dress Up outfit into Saved Closet"
+                    placement="bottom"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTickSound();
+                        haptics.triggerTap();
+                        setShowSaveBar((prev) => !prev);
+                      }}
+                      className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-700 hover:text-black cursor-pointer"
+                    >
+                      {showSaveBar ? (
+                        <X className="w-3.5 h-3.5" />
+                      ) : (
+                        <Plus className="w-3.5 h-3.5" />
+                      )}
+                      <span className="hidden sm:inline">Save Fit</span>
+                    </button>
+                  </StudioTooltip>
+                )
+              )}
+            </div>
+
+            {activeTab === 'locker' ? (
+              /* ============================================================= */
+              /* SAVED LOCKER BAG — INDIVIDUAL SAVED ITEMS + QUICK PICKER      */
+              /* ============================================================= */
+              <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto editorial-scroll pr-0.5">
+                {/* Saved Bag Items List */}
+                {lockerItems.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[10px] font-mono-tabular uppercase tracking-[0.14em] text-neutral-500">
+                      <span>Items In Your Bag ({lockerItems.length})</span>
+                      <span>Total ${lockerTotalValue.toLocaleString()}</span>
+                    </div>
+
+                    <div className="divide-y divide-neutral-200/80 border border-neutral-200 rounded-xl overflow-hidden bg-white">
+                      {lockerItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="p-2.5 flex items-center gap-3 hover:bg-neutral-50/70 transition-colors"
+                        >
+                          <div className="w-12 h-12 rounded-lg bg-neutral-100 border border-neutral-200/70 flex items-center justify-center p-1.5 shrink-0">
+                            <ItemArtwork
+                              itemId={item.id}
+                              className="max-w-full max-h-full object-contain"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-[#0A0A0A] truncate">
+                              {item.name}
+                            </div>
+                            <div className="text-[10.5px] font-mono-tabular text-neutral-500 uppercase tracking-wider mt-0.5">
+                              {item.category} · ${item.price.toLocaleString()}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                haptics.triggerEquip();
+                                onTryLockerItem(item);
+                              }}
+                              className="h-8 px-2.5 border border-black bg-white hover:bg-black hover:text-white text-[10px] font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
+                            >
+                              Try On
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onToggleLockerItem(item.id)}
+                              aria-label={`Remove ${item.name} from Saved Locker`}
+                              className="w-8 h-8 border border-neutral-200 hover:border-rose-500 hover:text-rose-600 text-neutral-500 flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Browse & Pack Individual Pieces Into Saved Locker */}
+                {(showLockerPicker || lockerItems.length === 0) && (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-600">
+                        Add Pieces To Saved Locker ({WARDROBE_ITEMS.length})
+                      </span>
+                      {lockerItems.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowLockerPicker(false)}
+                          className="text-[10px] font-mono-tabular uppercase font-bold text-neutral-500 hover:text-black cursor-pointer"
+                        >
+                          Hide Catalog
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={lockerSearch}
+                        onChange={(e) => setLockerSearch(e.target.value)}
+                        placeholder="Search hoodies, shades, chains, caps, fits..."
+                        aria-label="Search pieces to add to Saved Locker"
+                        className="w-full h-9 pl-8 pr-8 border border-neutral-300 focus:border-black bg-white text-xs text-black placeholder:text-neutral-400 focus:outline-none"
+                      />
+                      {lockerSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setLockerSearch('')}
+                          aria-label="Clear locker search"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-black cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pb-2">
+                      {filteredCatalogForLocker.slice(0, 24).map((item) => {
+                        const inBag = lockerSet.has(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => onToggleLockerItem(item.id)}
+                            className={`p-2 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                              inBag
+                                ? 'border-black bg-neutral-950 text-white'
+                                : 'border-neutral-200 hover:border-black bg-neutral-50/70 hover:bg-white text-black'
+                            }`}
+                          >
+                            <div className="w-full aspect-square rounded-lg bg-white flex items-center justify-center p-2 relative overflow-hidden">
+                              <ItemArtwork
+                                itemId={item.id}
+                                className="max-w-full max-h-full object-contain"
+                              />
+                              <span
+                                className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center ${
+                                  inBag
+                                    ? 'bg-emerald-500 text-white'
+                                    : 'bg-black/80 text-white'
+                                }`}
+                              >
+                                {inBag ? (
+                                  <Check className="w-3 h-3" strokeWidth={2.8} />
+                                ) : (
+                                  <Plus className="w-3 h-3" strokeWidth={2.8} />
+                                )}
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-bold truncate leading-tight">
+                                {item.name}
+                              </div>
+                              <div
+                                className={`text-[10px] font-mono-tabular mt-0.5 ${
+                                  inBag ? 'text-white/70' : 'text-neutral-500'
+                                }`}
+                              >
+                                ${item.price.toLocaleString()}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {lockerItems.length > 0 && !showLockerPicker && (
                   <button
                     type="button"
                     onClick={() => {
                       onTickSound();
-                      haptics.triggerTap();
-                      setShowSaveBar((prev) => !prev);
+                      setShowLockerPicker(true);
                     }}
-                    className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-700 hover:text-black cursor-pointer"
+                    className="mt-1 h-10 w-full border border-dashed border-neutral-300 hover:border-black bg-neutral-50/60 hover:bg-white text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-neutral-700 hover:text-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
                   >
-                    {showSaveBar ? (
-                      <X className="w-3.5 h-3.5" />
-                    ) : (
-                      <Plus className="w-3.5 h-3.5" />
-                    )}
-                    <span className="hidden sm:inline">Save Fit</span>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add More Individual Pieces</span>
                   </button>
-                </StudioTooltip>
-              )}
-            </div>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* Optional Minimal Inline Save Current Outfit Form */}
+                {(showSaveBar || (activeTab === 'closet' && savedLooks.length === 0)) && (
+                  <form
+                    onSubmit={handleQuickSave}
+                    className="mb-2.5 px-3 py-2 border border-neutral-200 bg-neutral-50/70 flex flex-wrap items-center gap-2 shrink-0"
+                  >
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={quickName}
+                      onChange={(e) => setQuickName(e.target.value)}
+                      placeholder={`Name your ${currentSuit.name} fit (${currentEquippedItems.length} pcs)...`}
+                      aria-label="Name current outfit to save"
+                      className="flex-1 min-w-[140px] h-7 px-2 bg-white border border-neutral-300 text-[11px] font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-black"
+                    />
+                    <label className="inline-flex items-center gap-1 text-[10px] font-mono-tabular uppercase text-neutral-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={quickPublish}
+                        onChange={(e) => setQuickPublish(e.target.checked)}
+                        className="w-3 h-3 accent-black cursor-pointer"
+                      />
+                      <span>Archive</span>
+                    </label>
+                    <button
+                      type="submit"
+                      className="h-7 px-3 bg-black text-white text-[10px] font-mono-tabular font-bold uppercase tracking-wider cursor-pointer hover:bg-neutral-800"
+                    >
+                      Save
+                    </button>
+                  </form>
+                )}
 
-            {/* Optional Minimal Inline Save Current Outfit Form */}
-            {(showSaveBar || (activeTab === 'closet' && savedLooks.length === 0)) && (
-              <form
-                onSubmit={handleQuickSave}
-                className="mb-2.5 px-3 py-2 border border-neutral-200 bg-neutral-50/70 flex flex-wrap items-center gap-2 shrink-0"
-              >
-                <input
-                  type="text"
-                  maxLength={32}
-                  value={quickName}
-                  onChange={(e) => setQuickName(e.target.value)}
-                  placeholder={`Name your ${currentSuit.name} fit (${currentEquippedItems.length} pcs)...`}
-                  aria-label="Name current outfit to save"
-                  className="flex-1 min-w-[140px] h-7 px-2 bg-white border border-neutral-300 text-[11px] font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-black"
-                />
-                <label className="inline-flex items-center gap-1 text-[10px] font-mono-tabular uppercase text-neutral-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={quickPublish}
-                    onChange={(e) => setQuickPublish(e.target.checked)}
-                    className="w-3 h-3 accent-black cursor-pointer"
-                  />
-                  <span>Archive</span>
-                </label>
-                <button
-                  type="submit"
-                  className="h-7 px-3 bg-black text-white text-[10px] font-mono-tabular font-bold uppercase tracking-wider cursor-pointer hover:bg-neutral-800"
-                >
-                  Save
-                </button>
-              </form>
-            )}
-
-            {/* Center 4-Column x 3-Row Pure White Standing Figure Contact Sheet */}
-            <div className="relative flex-1 lg:min-h-0 flex items-center">
-              {activeList.length === 0 ? (
-                <div className="w-full text-center py-8">
-                  <p className="text-xs font-mono-tabular uppercase tracking-widest text-neutral-400">
-                    No saved looks yet
-                  </p>
-                </div>
-              ) : (
-                <div className="w-full lg:h-full lg:overflow-y-auto editorial-scroll grid grid-cols-3 sm:grid-cols-4 auto-rows-[minmax(130px,1fr)] gap-x-2 gap-y-3 py-1 lg:pr-2.5">
-                  {activeList.map((entry, idx) => {
-                    const isSelected = selectedLook?.id === entry.id;
-                    return (
-                      <button
-                        key={entry.id}
-                        ref={(el) => {
-                          thumbRefs.current[entry.id] = el;
-                        }}
-                        type="button"
-                        onClick={() => handleSelectContactLook(entry.id)}
-                        aria-pressed={isSelected}
-                        title={`${entry.name} (${entry.creator})`}
-                        className={`group relative flex flex-col items-center justify-end pt-1 pb-1.5 cursor-pointer transition-all rounded-lg ${
-                          isSelected
-                            ? 'opacity-100 bg-neutral-100/75 ring-1 ring-black/15'
-                            : 'opacity-80 hover:opacity-100 hover:bg-neutral-50'
-                        }`}
-                      >
-                        <div
-                          className={`relative w-full flex-1 min-h-[108px] flex items-end justify-center transition-transform duration-200 ${
-                            isSelected
-                              ? 'scale-[1.06]'
-                              : 'group-hover:scale-[1.04]'
-                          }`}
-                        >
-                          <LookbookFigureThumb
-                            equippedItems={entry.equippedItems}
-                            colorwayId={entry.colorwayId}
-                            angle="front"
-                            poseId={entry.poseId}
-                            alt={entry.name}
-                          />
-                        </div>
-
-                        {/* Ultra-Minimal Editorial Hairline Selection Indicator */}
-                        <div className="mt-1 flex flex-col items-center justify-center">
-                          <span
-                            className={`font-mono-tabular text-[9px] tracking-[0.14em] transition-colors ${
+                {/* Center 4-Column x 3-Row Pure White Standing Figure Contact Sheet */}
+                <div className="relative flex-1 lg:min-h-0 flex items-center">
+                  {activeList.length === 0 ? (
+                    <div className="w-full text-center py-8">
+                      <p className="text-xs font-mono-tabular uppercase tracking-widest text-neutral-400">
+                        No saved looks yet
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="w-full lg:h-full lg:overflow-y-auto editorial-scroll grid grid-cols-3 sm:grid-cols-4 auto-rows-[minmax(130px,1fr)] gap-x-2 gap-y-3 py-1 lg:pr-2.5">
+                      {activeList.map((entry, idx) => {
+                        const isSelected = selectedLook?.id === entry.id;
+                        return (
+                          <button
+                            key={entry.id}
+                            ref={(el) => {
+                              thumbRefs.current[entry.id] = el;
+                            }}
+                            type="button"
+                            onClick={() => handleSelectContactLook(entry.id)}
+                            aria-pressed={isSelected}
+                            title={`${entry.name} (${entry.creator})`}
+                            className={`group relative flex flex-col items-center justify-end pt-1 pb-1.5 cursor-pointer transition-all rounded-lg ${
                               isSelected
-                                ? 'font-bold text-black'
-                                : 'text-neutral-400 group-hover:text-neutral-700'
+                                ? 'opacity-100 bg-neutral-100/75 ring-1 ring-black/15'
+                                : 'opacity-80 hover:opacity-100 hover:bg-neutral-50'
                             }`}
                           >
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          {isSelected ? (
-                            <motion.span
-                              layoutId="lookbook-active-ink"
-                              transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                              className="w-4 h-[1.5px] bg-black mt-0.5 rounded-full"
-                            />
-                          ) : (
-                            <span className="w-4 h-[1.5px] mt-0.5" aria-hidden="true" />
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                            <div
+                              className={`relative w-full flex-1 min-h-[108px] flex items-end justify-center transition-transform duration-200 ${
+                                isSelected
+                                  ? 'scale-[1.06]'
+                                  : 'group-hover:scale-[1.04]'
+                              }`}
+                            >
+                              <LookbookFigureThumb
+                                equippedItems={entry.equippedItems}
+                                colorwayId={entry.colorwayId}
+                                angle="front"
+                                poseId={entry.poseId}
+                                alt={entry.name}
+                              />
+                            </div>
 
-              {/* Iconic Minimal Vertical Editorial Symbol on Far-Right Margin */}
-              <div
-                aria-hidden="true"
-                className="hidden sm:flex flex-col items-center justify-center gap-1 pl-1 text-black select-none shrink-0"
-              >
-                <span className="text-[11px] font-black leading-none tracking-tighter">
-                  ×
-                </span>
-                <span className="text-[11px] font-black leading-none tracking-tighter">
-                  ×
-                </span>
-                <span className="text-[11px] font-black leading-none tracking-tighter">
-                  ×
-                </span>
-              </div>
-            </div>
+                            {/* Ultra-Minimal Editorial Hairline Selection Indicator */}
+                            <div className="mt-1 flex flex-col items-center justify-center">
+                              <span
+                                className={`font-mono-tabular text-[9px] tracking-[0.14em] transition-colors ${
+                                  isSelected
+                                    ? 'font-bold text-black'
+                                    : 'text-neutral-400 group-hover:text-neutral-700'
+                                }`}
+                              >
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              {isSelected ? (
+                                <motion.span
+                                  layoutId="lookbook-active-ink"
+                                  transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                                  className="w-4 h-[1.5px] bg-black mt-0.5 rounded-full"
+                                />
+                              ) : (
+                                <span className="w-4 h-[1.5px] mt-0.5" aria-hidden="true" />
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
-            {/* Bottom Centered Luxury Editorial Designer Note, Stitch Motif & Folio Footer */}
-            <div className="shrink-0 pt-2.5">
-              <div className="flex justify-center mb-1.5 text-neutral-700">
-                <EditorialStitchDivider className="w-36 h-3.5" />
-              </div>
-
-              {selectedLook && (
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.p
-                    key={selectedLook.id}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                    className="max-w-[460px] mx-auto text-center text-[10px] sm:text-[11px] leading-relaxed text-neutral-800"
+                  {/* Iconic Minimal Vertical Editorial Symbol on Far-Right Margin */}
+                  <div
+                    aria-hidden="true"
+                    className="hidden sm:flex flex-col items-center justify-center gap-1 pl-1 text-black select-none shrink-0"
                   >
-                    {selectedLook.editorialNote}
-                    {selectedPieceNames.length > 0 && (
-                      <span className="text-neutral-500">
-                        {' '}
-                        — Featuring {selectedPieceNames.slice(0, 4).join(', ')}.
-                      </span>
-                    )}
-                  </motion.p>
-                </AnimatePresence>
-              )}
+                    <span className="text-[11px] font-black leading-none tracking-tighter">
+                      ×
+                    </span>
+                    <span className="text-[11px] font-black leading-none tracking-tighter">
+                      ×
+                    </span>
+                    <span className="text-[11px] font-black leading-none tracking-tighter">
+                      ×
+                    </span>
+                  </div>
+                </div>
 
-              <div className="mt-2.5 flex items-center justify-between text-[10px] font-mono-tabular text-neutral-400">
-                <span className="w-4" aria-hidden="true" />
-                <span className="italic font-serif text-neutral-600">
-                  TheWclubbiggs Archive
-                </span>
-                <span className="font-bold text-neutral-700">
-                  {String(activeList.length).padStart(2, '0')}
-                </span>
-              </div>
-            </div>
+                {/* Bottom Centered Luxury Editorial Designer Note, Quick Locker Piece Chips & Folio Footer */}
+                <div className="shrink-0 pt-2.5">
+                  <div className="flex justify-center mb-1.5 text-neutral-700">
+                    <EditorialStitchDivider className="w-36 h-3.5" />
+                  </div>
+
+                  {selectedLook && (
+                    <div className="space-y-1.5">
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.p
+                          key={selectedLook.id}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                          className="max-w-[460px] mx-auto text-center text-[10px] sm:text-[11px] leading-relaxed text-neutral-800"
+                        >
+                          {selectedLook.editorialNote}
+                          {selectedPieceNames.length > 0 && (
+                            <span className="text-neutral-500">
+                              {' '}
+                              — Tap any piece below to pack into Saved Locker.
+                            </span>
+                          )}
+                        </motion.p>
+                      </AnimatePresence>
+
+                      {selectedLook.itemIds.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-center gap-1">
+                          {selectedLook.itemIds.map((id) => {
+                            const piece = getItemById(id);
+                            if (!piece) return null;
+                            const inLocker = lockerSet.has(id);
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                onClick={() => onToggleLockerItem(id)}
+                                className={`px-2 py-0.5 text-[10px] font-mono-tabular font-semibold inline-flex items-center gap-1 border cursor-pointer transition-colors ${
+                                  inLocker
+                                    ? 'bg-black text-white border-black'
+                                    : 'bg-white hover:bg-neutral-100 text-neutral-700 border-neutral-300'
+                                }`}
+                              >
+                                {inLocker ? (
+                                  <Check className="w-2.5 h-2.5 text-emerald-400" />
+                                ) : (
+                                  <Plus className="w-2.5 h-2.5" />
+                                )}
+                                <span className="max-w-[120px] truncate">{piece.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="mt-2.5 flex items-center justify-between text-[10px] font-mono-tabular text-neutral-400">
+                    <span className="w-4" aria-hidden="true" />
+                    <span className="italic font-serif text-neutral-600">
+                      TheWclubbiggs Archive
+                    </span>
+                    <span className="font-bold text-neutral-700">
+                      {String(activeList.length).padStart(2, '0')}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
           </section>
         </div>
       </div>

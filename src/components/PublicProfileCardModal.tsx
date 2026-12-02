@@ -19,6 +19,7 @@ import {
   Star,
   TrendingUp,
   User,
+  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -38,7 +39,9 @@ import {
   formatAtHandle,
 } from '../services/profileLinks';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
+import { ProfileFeedSection } from './ProfileFeedSection';
 import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
+import { useFollowedProfiles } from '../utils/followStorage';
 
 interface PublicProfileCardModalProps {
   targetProfile: ListenerProfile | null;
@@ -71,6 +74,13 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   onShowToast,
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
+  const { followedIds, toggleFollow } = useFollowedProfiles();
+  const isFollowingTarget = Boolean(
+    targetProfile && followedIds.includes(targetProfile.profileId)
+  );
+  const isOwnCard = Boolean(
+    currentProfile && targetProfile && currentProfile.profileId === targetProfile.profileId
+  );
 
   const memberWorks = useMemo(() => {
     if (!targetProfile) return [];
@@ -183,14 +193,48 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
               {brandedDisplay || 'Member Profile Card'}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close profile card"
-            className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {targetProfile && !isOwnCard && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(6);
+                  const nowFollowing = toggleFollow(targetProfile.profileId);
+                  onShowToast?.(
+                    nowFollowing
+                      ? `Following ${targetProfile.displayName}`
+                      : `Unfollowed ${targetProfile.displayName}`,
+                    nowFollowing ? 'Added to your Following feed' : undefined
+                  );
+                }}
+                className={`min-h-[34px] px-3 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                  isFollowingTarget
+                    ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+                    : 'bg-[#0F172A] hover:bg-slate-800 text-white'
+                }`}
+              >
+                {isFollowingTarget ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" strokeWidth={2.6} />
+                    <span>Following</span>
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="w-3.5 h-3.5" strokeWidth={2.4} />
+                    <span>Follow</span>
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close profile card"
+              className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="p-5 sm:p-6 max-h-[82dvh] overflow-y-auto space-y-5">
@@ -632,6 +676,16 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* Public Profile Feed */}
+              <ProfileFeedSection
+                targetProfile={targetProfile}
+                isOwnProfile={false}
+                profileReviews={profileReviews}
+                ugcBookings={ugcBookings}
+                onTriggerHaptic={onTriggerHaptic}
+                onShowToast={onShowToast}
+              />
 
               {/* Profile Quick Facts, Book Me Services (Bundles · Shoutouts · Paid Model · Fitting · Hair Model) & Monthly Subscriptions */}
               <CreatorServicesAndSubsSection

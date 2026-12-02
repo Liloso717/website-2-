@@ -91,9 +91,9 @@ const MODE_TIPS: Record<
     ],
   },
   lookbook: {
-    title: 'Editorial Lookbook & Closet',
+    title: 'Editorial Lookbook, Closet & Saved Locker',
     subtitle:
-      'Two-page archive spread pairing a full-bleed hero look on the left with the 12-look contact sheet on the right.',
+      'Two-page archive spread pairing a full-bleed hero look on the left with the contact sheet and your Saved Locker item bag on the right.',
     tips: [
       {
         title: 'Browse & Flip Spreads',
@@ -102,14 +102,14 @@ const MODE_TIPS: Record<
         badge: '← / →',
       },
       {
-        title: 'Style, Shop, or Remix Links',
+        title: 'Style or Pack Into Saved Locker',
         detail:
-          'Use Style to load a look and its pose into Dress Up, Shop to jump directly to IRL checkout, or the Link button to copy a shareable remix URL.',
+          'Use Style to load a look and its pose into Dress Up, Save to Locker to drop individual pieces into your personal item bag, or copy a shareable remix link.',
       },
       {
-        title: 'Save & Vote in Archive',
+        title: 'Manage Your Saved Locker Bag',
         detail:
-          'Switch between Autumn / Winter 26 and Saved Closet in the top-right header, tap Save Fit to archive your current look, and vote with the flame icon.',
+          'Open the Saved Locker tab inside Lookbook to browse, add, or remove individual items and try your entire locker bag on the 3D model.',
       },
     ],
   },
@@ -118,7 +118,7 @@ const MODE_TIPS: Record<
 const KEYBOARD_SHORTCUTS: { keys: string; action: string }[] = [
   { keys: '1', action: 'Switch to 3D Order Rack' },
   { keys: '2', action: 'Switch to Dress Up Fit Check' },
-  { keys: '3', action: 'Switch to Editorial Lookbook' },
+  { keys: '3', action: 'Switch to Lookbook & Saved Locker' },
   { keys: '← / →', action: 'Step orders, Runway Lineup looks, or Lookbook spreads' },
   { keys: '?', action: 'Open or close Navigation & Tips guide' },
   { keys: 'Esc', action: 'Zoom out of rack close-up or close any open modal' },
@@ -235,7 +235,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                   [
                     { id: 'rack' as const, label: 'Order Rack', icon: Tag },
                     { id: 'queue' as const, label: 'Dress Up', icon: Sparkles },
-                    { id: 'lookbook' as const, label: 'Lookbook', icon: Trophy },
+                    { id: 'lookbook' as const, label: 'Lookbook & Locker', icon: Trophy },
                     {
                       id: 'shortcuts' as const,
                       label: 'Shortcuts',

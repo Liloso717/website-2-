@@ -839,6 +839,220 @@ service cloud.firestore {
              data.splitPercentage == get(/databases/$(database)/documents/listener_profiles/$(data.creatorProfileId)).data.preferredSplitPct;
     }
 
+    // Entity Validation: Layered Avatar Configuration (10 custom layers — zero PII)
+    function isValidAvatarLayers(layers) {
+      return layers is map &&
+             layers.keys().hasAll([
+               'skinTone', 'eyeColor', 'hairStyle', 'hairColor', 'suitColorway',
+               'headwear', 'shades', 'bling', 'signatureFlex', 'stageAuraBackdrop'
+             ]) &&
+             layers.keys().hasOnly([
+               'skinTone', 'eyeColor', 'hairStyle', 'hairColor', 'suitColorway',
+               'headwear', 'shades', 'bling', 'signatureFlex', 'stageAuraBackdrop'
+             ]) &&
+             layers.skinTone in ['espresso', 'mahogany', 'chestnut', 'caramel', 'honey', 'olive', 'peach', 'porcelain'] &&
+             layers.eyeColor in ['deep-brown', 'amber-gold', 'hazel', 'emerald', 'ice-blue', 'obsidian', 'violet', 'steel-grey'] &&
+             layers.hairStyle in ['locs', 'clean-fade', 'cornrows', 'taper-fro', 'waves', 'high-top', 'curly-crown', 'slick-back', 'buzz'] &&
+             layers.hairColor in ['jet-black', 'espresso-brown', 'platinum', 'honey-blonde', 'copper-red', 'midnight-blue', 'silver-chrome', 'burgundy'] &&
+             layers.suitColorway in ['chocolate', 'onyx', 'maroon', 'platinum', 'emerald', 'gold'] &&
+             layers.headwear in ['none', 'croc-fedora', 'iced-crown', 'chrome-trucker', 'velvet-durag', 'fuzzy-bucket', 'bling-fitted'] &&
+             layers.shades in ['none', 'wayfarer-shades', 'amber-rimless', 'ice-rimless', 'shutter-shades', 'gold-aviators', 'chrome-shield'] &&
+             layers.bling in ['none', 'mrbiggs-bust-chain', 'cuban-link', 'iced-cross', 'pearl-stack', 'tennis-collar'] &&
+             layers.signatureFlex in ['runway-strut', 'chain-hold', 'money-fan', 'mic-check', 'trophy-hoist', 'shades-tilt'] &&
+             layers.stageAuraBackdrop in ['studio', 'chrome-grid', 'magazine', 'airbrush', 'spotlight', 'velvet-vip'];
+    }
+
+    function isValidBoutFighterSnapshot(f) {
+      return f is map &&
+             f.keys().hasAll([
+               'avatarId', 'displayName', 'handle', 'avatarTitle',
+               'layers', 'baseDripScore', 'baseAuraScore'
+             ]) &&
+             f.keys().hasOnly([
+               'avatarId', 'displayName', 'handle', 'avatarTitle',
+               'layers', 'baseDripScore', 'baseAuraScore'
+             ]) &&
+             isValidId(f.avatarId) &&
+             f.displayName is string && f.displayName.size() > 0 && f.displayName.size() <= 50 &&
+             f.handle is string && f.handle.size() > 0 && f.handle.size() <= 32 &&
+             f.avatarTitle is string && f.avatarTitle.size() > 0 && f.avatarTitle.size() <= 50 &&
+             isValidAvatarLayers(f.layers) &&
+             f.baseDripScore is number && f.baseDripScore >= 0 && f.baseDripScore <= 100 &&
+             f.baseAuraScore is number && f.baseAuraScore >= 0 && f.baseAuraScore <= 100;
+    }
+
+    // Entity Validation: FashionAvatar (Public layered avatar & live battle record — zero PII)
+    function isValidFashionAvatar(data) {
+      return data.keys().hasAll([
+               'avatarId', 'ownerUid', 'displayName', 'handle', 'avatarTitle',
+               'layers', 'baseDripScore', 'baseAuraScore', 'enteredFashionShow',
+               'wins', 'losses', 'draws', 'streak', 'bestStreak', 'totalScore',
+               'boutsCount', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'avatarId', 'ownerUid', 'displayName', 'handle', 'avatarTitle',
+               'layers', 'baseDripScore', 'baseAuraScore', 'enteredFashionShow',
+               'wins', 'losses', 'draws', 'streak', 'bestStreak', 'totalScore',
+               'boutsCount', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.avatarId) &&
+             data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
+             data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
+             data.avatarTitle is string && data.avatarTitle.size() > 0 && data.avatarTitle.size() <= 50 &&
+             isValidAvatarLayers(data.layers) &&
+             data.baseDripScore is number && data.baseDripScore >= 0 && data.baseDripScore <= 100 &&
+             data.baseAuraScore is number && data.baseAuraScore >= 0 && data.baseAuraScore <= 100 &&
+             data.enteredFashionShow is bool &&
+             data.wins is number && data.wins >= 0 && data.wins <= 100000 &&
+             data.losses is number && data.losses >= 0 && data.losses <= 100000 &&
+             data.draws is number && data.draws >= 0 && data.draws <= 100000 &&
+             data.streak is number && data.streak >= 0 && data.streak <= 100000 &&
+             data.bestStreak is number && data.bestStreak >= 0 && data.bestStreak <= 100000 &&
+             data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 10000000 &&
+             data.boutsCount is number && data.boutsCount >= 0 && data.boutsCount <= 300000 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: FashionBout (Head-to-head runway battle — zero PII)
+    function isValidFashionBout(data) {
+      return data.keys().hasAll([
+               'boutId', 'title', 'status', 'fighterA', 'fighterB',
+               'dripVotesA', 'dripVotesB', 'auraVotesA', 'auraVotesB',
+               'crowdVotesA', 'crowdVotesB', 'sliderTotalA', 'sliderTotalB',
+               'sliderCount', 'totalBallots', 'winnerSide', 'verdictLabel',
+               'isSplitDecision', 'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'boutId', 'title', 'status', 'fighterA', 'fighterB',
+               'dripVotesA', 'dripVotesB', 'auraVotesA', 'auraVotesB',
+               'crowdVotesA', 'crowdVotesB', 'sliderTotalA', 'sliderTotalB',
+               'sliderCount', 'totalBallots', 'winnerSide', 'verdictLabel',
+               'isSplitDecision', 'createdByUid', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.boutId) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.status in ['live', 'completed'] &&
+             isValidBoutFighterSnapshot(data.fighterA) &&
+             isValidBoutFighterSnapshot(data.fighterB) &&
+             data.dripVotesA is number && data.dripVotesA >= 0 && data.dripVotesA <= 1000000 &&
+             data.dripVotesB is number && data.dripVotesB >= 0 && data.dripVotesB <= 1000000 &&
+             data.auraVotesA is number && data.auraVotesA >= 0 && data.auraVotesA <= 1000000 &&
+             data.auraVotesB is number && data.auraVotesB >= 0 && data.auraVotesB <= 1000000 &&
+             data.crowdVotesA is number && data.crowdVotesA >= 0 && data.crowdVotesA <= 1000000 &&
+             data.crowdVotesB is number && data.crowdVotesB >= 0 && data.crowdVotesB <= 1000000 &&
+             data.sliderTotalA is number && data.sliderTotalA >= 0 && data.sliderTotalA <= 100000000 &&
+             data.sliderTotalB is number && data.sliderTotalB >= 0 && data.sliderTotalB <= 100000000 &&
+             data.sliderCount is number && data.sliderCount >= 0 && data.sliderCount <= 1000000 &&
+             data.totalBallots is number && data.totalBallots >= 0 && data.totalBallots <= 1000000 &&
+             data.winnerSide in ['A', 'B', 'split', 'pending'] &&
+             data.verdictLabel is string && data.verdictLabel.size() > 0 && data.verdictLabel.size() <= 60 &&
+             data.isSplitDecision is bool &&
+             data.createdByUid is string && data.createdByUid.size() > 0 && data.createdByUid.size() <= 128 &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: FashionBoutSpectator (Real signed-in member watching bout — zero PII)
+    function isValidFashionBoutSpectator(data) {
+      return data.keys().hasAll([
+               'uid', 'boutId', 'displayName', 'handle', 'avatarTitle',
+               'skinTone', 'suitColorway', 'lastSeenMs', 'joinedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'boutId', 'displayName', 'handle', 'avatarTitle',
+               'skinTone', 'suitColorway', 'lastSeenMs', 'joinedAt'
+             ]) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             isValidId(data.boutId) &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 50 &&
+             data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
+             data.avatarTitle is string && data.avatarTitle.size() > 0 && data.avatarTitle.size() <= 50 &&
+             data.skinTone in ['espresso', 'mahogany', 'chestnut', 'caramel', 'honey', 'olive', 'peach', 'porcelain'] &&
+             data.suitColorway in ['chocolate', 'onyx', 'maroon', 'platinum', 'emerald', 'gold'] &&
+             data.lastSeenMs is number && data.lastSeenMs > 0 &&
+             data.joinedAt is string && data.joinedAt.size() > 0 && data.joinedAt.size() <= 40;
+    }
+
+    // Entity Validation: FashionBoutVote (Signed-in member ballot — zero PII)
+    function isValidFashionBoutVote(data) {
+      return data.keys().hasAll([
+               'uid', 'boutId', 'voterName', 'voterHandle', 'judgingMode',
+               'dripWinner', 'auraWinner', 'crowdWinner',
+               'dripScoreA', 'dripScoreB', 'auraScoreA', 'auraScoreB',
+               'crowdScoreA', 'crowdScoreB', 'boutWinner', 'isSplitDecision', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'boutId', 'voterName', 'voterHandle', 'judgingMode',
+               'dripWinner', 'auraWinner', 'crowdWinner',
+               'dripScoreA', 'dripScoreB', 'auraScoreA', 'auraScoreB',
+               'crowdScoreA', 'crowdScoreB', 'boutWinner', 'isSplitDecision', 'createdAt'
+             ]) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             isValidId(data.boutId) &&
+             data.voterName is string && data.voterName.size() > 0 && data.voterName.size() <= 50 &&
+             data.voterHandle is string && data.voterHandle.size() > 0 && data.voterHandle.size() <= 32 &&
+             data.judgingMode in ['two_tap', 'sliders'] &&
+             data.dripWinner in ['A', 'B'] &&
+             data.auraWinner in ['A', 'B'] &&
+             data.crowdWinner in ['A', 'B'] &&
+             data.dripScoreA is number && data.dripScoreA >= 1 && data.dripScoreA <= 10 &&
+             data.dripScoreB is number && data.dripScoreB >= 1 && data.dripScoreB <= 10 &&
+             data.auraScoreA is number && data.auraScoreA >= 1 && data.auraScoreA <= 10 &&
+             data.auraScoreB is number && data.auraScoreB >= 1 && data.auraScoreB <= 10 &&
+             data.crowdScoreA is number && data.crowdScoreA >= 1 && data.crowdScoreA <= 10 &&
+             data.crowdScoreB is number && data.crowdScoreB >= 1 && data.crowdScoreB <= 10 &&
+             data.boutWinner in ['A', 'B', 'split'] &&
+             data.isSplitDecision is bool &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    // Entity Validation: FashionBattleReceipt (Stamped Verdict Receipt — zero PII)
+    function isValidFashionBattleReceipt(data) {
+      return data.keys().hasAll([
+               'receiptId', 'receiptNo', 'boutId', 'judgeUid', 'judgeName', 'judgeHandle',
+               'judgingMode', 'avatarAId', 'avatarAName', 'avatarAHandle',
+               'avatarBId', 'avatarBName', 'avatarBHandle',
+               'dripWinner', 'auraWinner', 'crowdWinner', 'scoreA', 'scoreB',
+               'winnerSide', 'winnerName', 'verdictLabel', 'isSplitDecision',
+               'crowdWatchingCount', 'crowdConsensus', 'stampedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'receiptId', 'receiptNo', 'boutId', 'judgeUid', 'judgeName', 'judgeHandle',
+               'judgingMode', 'avatarAId', 'avatarAName', 'avatarAHandle',
+               'avatarBId', 'avatarBName', 'avatarBHandle',
+               'dripWinner', 'auraWinner', 'crowdWinner', 'scoreA', 'scoreB',
+               'winnerSide', 'winnerName', 'verdictLabel', 'isSplitDecision',
+               'crowdWatchingCount', 'crowdConsensus', 'stampedAt'
+             ]) &&
+             isValidId(data.receiptId) &&
+             data.receiptNo is string && data.receiptNo.size() >= 4 && data.receiptNo.size() <= 12 &&
+             isValidId(data.boutId) &&
+             data.judgeUid is string && data.judgeUid.size() > 0 && data.judgeUid.size() <= 128 &&
+             data.judgeName is string && data.judgeName.size() > 0 && data.judgeName.size() <= 50 &&
+             data.judgeHandle is string && data.judgeHandle.size() > 0 && data.judgeHandle.size() <= 32 &&
+             data.judgingMode in ['two_tap', 'sliders'] &&
+             isValidId(data.avatarAId) &&
+             data.avatarAName is string && data.avatarAName.size() > 0 && data.avatarAName.size() <= 50 &&
+             data.avatarAHandle is string && data.avatarAHandle.size() > 0 && data.avatarAHandle.size() <= 32 &&
+             isValidId(data.avatarBId) &&
+             data.avatarBName is string && data.avatarBName.size() > 0 && data.avatarBName.size() <= 50 &&
+             data.avatarBHandle is string && data.avatarBHandle.size() > 0 && data.avatarBHandle.size() <= 32 &&
+             data.dripWinner in ['A', 'B', 'tie'] &&
+             data.auraWinner in ['A', 'B', 'tie'] &&
+             data.crowdWinner in ['A', 'B', 'tie'] &&
+             data.scoreA is number && data.scoreA >= 0 && data.scoreA <= 100 &&
+             data.scoreB is number && data.scoreB >= 0 && data.scoreB <= 100 &&
+             data.winnerSide in ['A', 'B', 'split'] &&
+             data.winnerName is string && data.winnerName.size() > 0 && data.winnerName.size() <= 50 &&
+             data.verdictLabel is string && data.verdictLabel.size() > 0 && data.verdictLabel.size() <= 60 &&
+             data.isSplitDecision is bool &&
+             data.crowdWatchingCount is number && data.crowdWatchingCount >= 1 && data.crowdWatchingCount <= 10000 &&
+             data.crowdConsensus is string && data.crowdConsensus.size() > 0 && data.crowdConsensus.size() <= 80 &&
+             data.stampedAt is string && data.stampedAt.size() > 0 && data.stampedAt.size() <= 40;
+    }
+
     // User profiles (PII protected: only owner or admin can read)
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
@@ -1362,6 +1576,159 @@ service cloud.firestore {
                        incoming().status in ['in_the_works', 'completed'])
                     );
       allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // User-Built Layered Fashion Avatars & Live Rankings (Public display, zero PII; signed-in writes only)
+    match /fashion_avatars/{avatarId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+                    isValidId(avatarId) &&
+                    isValidFashionAvatar(incoming()) &&
+                    incoming().avatarId == avatarId &&
+                    incoming().wins == 0 &&
+                    incoming().losses == 0 &&
+                    incoming().draws == 0 &&
+                    incoming().streak == 0 &&
+                    incoming().bestStreak == 0 &&
+                    incoming().totalScore == 0 &&
+                    incoming().boutsCount == 0 &&
+                    (
+                      incoming().ownerUid == request.auth.uid ||
+                      (avatarId.matches('^house_[a-z0-9_]+$') && incoming().ownerUid == 'house')
+                    );
+      allow update: if isSignedIn() &&
+                    isValidId(avatarId) &&
+                    isValidFashionAvatar(incoming()) &&
+                    incoming().avatarId == existing().avatarId &&
+                    incoming().ownerUid == existing().ownerUid &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      // Action 1: Owner customizes their own layered avatar
+                      (existing().ownerUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'handle', 'avatarTitle', 'layers',
+                         'baseDripScore', 'baseAuraScore', 'enteredFashionShow', 'updatedAt'
+                       ])) ||
+                      // Action 2: Live battle outcome increments W-L, streak & score (+1 bout max)
+                      (incoming().diff(existing()).affectedKeys().hasOnly([
+                         'wins', 'losses', 'draws', 'streak', 'bestStreak',
+                         'totalScore', 'boutsCount', 'updatedAt'
+                       ]) &&
+                       incoming().boutsCount == existing().boutsCount + 1 &&
+                       incoming().wins >= existing().wins &&
+                       incoming().wins <= existing().wins + 1 &&
+                       incoming().losses >= existing().losses &&
+                       incoming().losses <= existing().losses + 1 &&
+                       incoming().draws >= existing().draws &&
+                       incoming().draws <= existing().draws + 1 &&
+                       (incoming().wins + incoming().losses + incoming().draws) ==
+                         (existing().wins + existing().losses + existing().draws + 1) &&
+                       incoming().streak <= existing().streak + 1 &&
+                       incoming().bestStreak >= existing().bestStreak &&
+                       incoming().bestStreak <= existing().bestStreak + 1 &&
+                       incoming().totalScore >= existing().totalScore &&
+                       incoming().totalScore <= existing().totalScore + 100)
+                    );
+      allow delete: if isValidId(avatarId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+    }
+
+    // Live Fashion Show & Runway Battles (Public display, zero PII; signed-in members judge & spectate)
+    match /fashion_bouts/{boutId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+                    isValidId(boutId) &&
+                    isValidFashionBout(incoming()) &&
+                    incoming().boutId == boutId &&
+                    incoming().createdByUid == request.auth.uid &&
+                    incoming().status == 'live' &&
+                    incoming().totalBallots == 0;
+      allow update: if isSignedIn() &&
+                    isValidId(boutId) &&
+                    isValidFashionBout(incoming()) &&
+                    incoming().boutId == existing().boutId &&
+                    incoming().createdByUid == existing().createdByUid &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      // Action: Live ballot tally update (terminal state locked once completed)
+                      (existing().status == 'live' &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'dripVotesA', 'dripVotesB', 'auraVotesA', 'auraVotesB',
+                         'crowdVotesA', 'crowdVotesB', 'sliderTotalA', 'sliderTotalB',
+                         'sliderCount', 'totalBallots', 'winnerSide', 'verdictLabel',
+                         'isSplitDecision', 'status', 'updatedAt'
+                       ]) &&
+                       incoming().totalBallots >= existing().totalBallots &&
+                       incoming().totalBallots <= existing().totalBallots + 1 &&
+                       incoming().dripVotesA >= existing().dripVotesA && incoming().dripVotesA <= existing().dripVotesA + 1 &&
+                       incoming().dripVotesB >= existing().dripVotesB && incoming().dripVotesB <= existing().dripVotesB + 1 &&
+                       incoming().auraVotesA >= existing().auraVotesA && incoming().auraVotesA <= existing().auraVotesA + 1 &&
+                       incoming().auraVotesB >= existing().auraVotesB && incoming().auraVotesB <= existing().auraVotesB + 1 &&
+                       incoming().crowdVotesA >= existing().crowdVotesA && incoming().crowdVotesA <= existing().crowdVotesA + 1 &&
+                       incoming().crowdVotesB >= existing().crowdVotesB && incoming().crowdVotesB <= existing().crowdVotesB + 1 &&
+                       incoming().sliderCount >= existing().sliderCount && incoming().sliderCount <= existing().sliderCount + 1 &&
+                       incoming().sliderTotalA >= existing().sliderTotalA && incoming().sliderTotalA <= existing().sliderTotalA + 100 &&
+                       incoming().sliderTotalB >= existing().sliderTotalB && incoming().sliderTotalB <= existing().sliderTotalB + 100)
+                    );
+      allow delete: if isValidId(boutId) && isAdmin();
+
+      // Real Signed-In Crowd Watching This Bout (Master Gate: parent bout must exist)
+      match /spectators/{spectatorUid} {
+        allow read: if true;
+        allow create: if isSignedIn() &&
+                      isValidId(boutId) &&
+                      isValidId(spectatorUid) &&
+                      request.auth.uid == spectatorUid &&
+                      isValidFashionBoutSpectator(incoming()) &&
+                      incoming().uid == request.auth.uid &&
+                      incoming().boutId == boutId &&
+                      exists(/databases/$(database)/documents/fashion_bouts/$(boutId));
+        allow update: if isSignedIn() &&
+                      isValidId(boutId) &&
+                      isValidId(spectatorUid) &&
+                      request.auth.uid == spectatorUid &&
+                      isValidFashionBoutSpectator(incoming()) &&
+                      incoming().uid == existing().uid &&
+                      incoming().boutId == existing().boutId &&
+                      incoming().diff(existing()).affectedKeys().hasOnly([
+                        'displayName', 'handle', 'avatarTitle', 'skinTone',
+                        'suitColorway', 'lastSeenMs', 'joinedAt'
+                      ]) &&
+                      exists(/databases/$(database)/documents/fashion_bouts/$(boutId));
+        allow delete: if isValidId(boutId) &&
+                      isValidId(spectatorUid) &&
+                      ((isSignedIn() && request.auth.uid == spectatorUid) || isAdmin());
+      }
+
+      // Locked Crowd Ballots (One ballot per signed-in member per live bout)
+      match /votes/{voterUid} {
+        allow read: if true;
+        allow create: if isSignedIn() &&
+                      isValidId(boutId) &&
+                      isValidId(voterUid) &&
+                      request.auth.uid == voterUid &&
+                      isValidFashionBoutVote(incoming()) &&
+                      incoming().uid == request.auth.uid &&
+                      incoming().boutId == boutId &&
+                      exists(/databases/$(database)/documents/fashion_bouts/$(boutId)) &&
+                      get(/databases/$(database)/documents/fashion_bouts/$(boutId)).data.status == 'live';
+        allow update: if false;
+        allow delete: if isValidId(boutId) && isValidId(voterUid) && isAdmin();
+      }
+    }
+
+    // Stamped Battle Report Card Verdict Receipts (Immutable once stamped, zero PII)
+    match /fashion_receipts/{receiptId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+                    isValidId(receiptId) &&
+                    isValidFashionBattleReceipt(incoming()) &&
+                    incoming().receiptId == receiptId &&
+                    incoming().judgeUid == request.auth.uid &&
+                    exists(/databases/$(database)/documents/fashion_bouts/$(incoming().boutId));
+      allow update: if false;
+      allow delete: if isValidId(receiptId) && isAdmin();
     }
   }
 }

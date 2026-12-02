@@ -24,17 +24,17 @@ export const ContextNavTip: React.FC<ContextNavTipProps> = ({
   if (studioMode === 'queue') {
     if (stageFormation === 'rollcall') {
       tipText =
-        'Watch models walk the runway & shop the full outfit · Tap any queued look to send them down the catwalk, or tap the model to spin 360°.';
+        'Watch models walk the runway · Tap any queued look to send them down the catwalk, or tap the model to spin 360°.';
     } else if (isWardrobeOpen) {
       tipText =
         'Filter pieces by brand, price, Drip, or Aura · Tap or drag items onto the model, or open Pose Library for static Y2K stances.';
     } else {
       tipText =
-        'Tap or drag the chrome turntable to spin 360° · Drag the stage to preview preset fits, or tap Shop Fit to buy IRL.';
+        'Tap or drag the chrome turntable to spin 360° · Drag the stage to preview preset fits, or open Lookbook to pack your Saved Locker.';
     }
   } else if (studioMode === 'lookbook') {
     tipText =
-      'Tap any figure on the right to preview full-size · Swipe the hero or press ← / → to flip spreads, then click Style or Shop.';
+      'Tap any figure on the right to preview full-size · Swipe or press ← / → to flip spreads, or pack items into your Saved Locker bag.';
   }
 
   return (

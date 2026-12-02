@@ -1593,6 +1593,231 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "FashionAvatar": {
+      "title": "FashionAvatar",
+      "description": "User-customized layered dress-up avatar with live fashion show W-L record, streaks, and score (zero PII)",
+      "type": "object",
+      "properties": {
+        "avatarId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "avatarTitle": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "layers": { "type": "object", "description": "Structured 10-layer avatar config (skinTone, eyeColor, hairStyle, hairColor, suitColorway, headwear, shades, bling, signatureFlex, stageAuraBackdrop)" },
+        "baseDripScore": { "type": "number" },
+        "baseAuraScore": { "type": "number" },
+        "enteredFashionShow": { "type": "boolean" },
+        "wins": { "type": "number" },
+        "losses": { "type": "number" },
+        "draws": { "type": "number" },
+        "streak": { "type": "number" },
+        "bestStreak": { "type": "number" },
+        "totalScore": { "type": "number" },
+        "boutsCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "avatarId",
+        "ownerUid",
+        "displayName",
+        "handle",
+        "avatarTitle",
+        "layers",
+        "baseDripScore",
+        "baseAuraScore",
+        "enteredFashionShow",
+        "wins",
+        "losses",
+        "draws",
+        "streak",
+        "bestStreak",
+        "totalScore",
+        "boutsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FashionBout": {
+      "title": "FashionBout",
+      "description": "Live head-to-head runway fashion battle between two layered avatars with live crowd judging tallies (zero PII)",
+      "type": "object",
+      "properties": {
+        "boutId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["live", "completed"] },
+        "fighterA": { "type": "object" },
+        "fighterB": { "type": "object" },
+        "dripVotesA": { "type": "number" },
+        "dripVotesB": { "type": "number" },
+        "auraVotesA": { "type": "number" },
+        "auraVotesB": { "type": "number" },
+        "crowdVotesA": { "type": "number" },
+        "crowdVotesB": { "type": "number" },
+        "sliderTotalA": { "type": "number" },
+        "sliderTotalB": { "type": "number" },
+        "sliderCount": { "type": "number" },
+        "totalBallots": { "type": "number" },
+        "winnerSide": { "type": "string", "enum": ["A", "B", "split", "pending"] },
+        "verdictLabel": { "type": "string", "maxLength": 60 },
+        "isSplitDecision": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "boutId",
+        "title",
+        "status",
+        "fighterA",
+        "fighterB",
+        "dripVotesA",
+        "dripVotesB",
+        "auraVotesA",
+        "auraVotesB",
+        "crowdVotesA",
+        "crowdVotesB",
+        "sliderTotalA",
+        "sliderTotalB",
+        "sliderCount",
+        "totalBallots",
+        "winnerSide",
+        "verdictLabel",
+        "isSplitDecision",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FashionBoutSpectator": {
+      "title": "FashionBoutSpectator",
+      "description": "Real signed-in site member currently watching a live fashion bout as part of the judging crowd (zero PII)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "boutId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "avatarTitle": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "skinTone": { "type": "string", "maxLength": 24 },
+        "suitColorway": { "type": "string", "maxLength": 24 },
+        "lastSeenMs": { "type": "number" },
+        "joinedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "uid",
+        "boutId",
+        "displayName",
+        "handle",
+        "avatarTitle",
+        "skinTone",
+        "suitColorway",
+        "lastSeenMs",
+        "joinedAt"
+      ]
+    },
+    "FashionBoutVote": {
+      "title": "FashionBoutVote",
+      "description": "Locked crowd ballot cast by a signed-in member watching a fashion bout using either 2-Tap VS or 1-10 Sliders (zero PII)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "boutId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voterName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "voterHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "judgingMode": { "type": "string", "enum": ["two_tap", "sliders"] },
+        "dripWinner": { "type": "string", "enum": ["A", "B"] },
+        "auraWinner": { "type": "string", "enum": ["A", "B"] },
+        "crowdWinner": { "type": "string", "enum": ["A", "B"] },
+        "dripScoreA": { "type": "number" },
+        "dripScoreB": { "type": "number" },
+        "auraScoreA": { "type": "number" },
+        "auraScoreB": { "type": "number" },
+        "crowdScoreA": { "type": "number" },
+        "crowdScoreB": { "type": "number" },
+        "boutWinner": { "type": "string", "enum": ["A", "B", "split"] },
+        "isSplitDecision": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "uid",
+        "boutId",
+        "voterName",
+        "voterHandle",
+        "judgingMode",
+        "dripWinner",
+        "auraWinner",
+        "crowdWinner",
+        "dripScoreA",
+        "dripScoreB",
+        "auraScoreA",
+        "auraScoreB",
+        "crowdScoreA",
+        "crowdScoreB",
+        "boutWinner",
+        "isSplitDecision",
+        "createdAt"
+      ]
+    },
+    "FashionBattleReceipt": {
+      "title": "FashionBattleReceipt",
+      "description": "Immutable stamped Battle Report Card Verdict Receipt printed after judging a fashion show bout (zero PII)",
+      "type": "object",
+      "properties": {
+        "receiptId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptNo": { "type": "string", "minLength": 4, "maxLength": 12 },
+        "boutId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judgeUid": { "type": "string", "maxLength": 128 },
+        "judgeName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "judgeHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "judgingMode": { "type": "string", "enum": ["two_tap", "sliders"] },
+        "avatarAId": { "type": "string", "maxLength": 80 },
+        "avatarAName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "avatarAHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "avatarBId": { "type": "string", "maxLength": 80 },
+        "avatarBName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "avatarBHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "dripWinner": { "type": "string", "enum": ["A", "B", "tie"] },
+        "auraWinner": { "type": "string", "enum": ["A", "B", "tie"] },
+        "crowdWinner": { "type": "string", "enum": ["A", "B", "tie"] },
+        "scoreA": { "type": "number" },
+        "scoreB": { "type": "number" },
+        "winnerSide": { "type": "string", "enum": ["A", "B", "split"] },
+        "winnerName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "verdictLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "isSplitDecision": { "type": "boolean" },
+        "crowdWatchingCount": { "type": "number" },
+        "crowdConsensus": { "type": "string", "maxLength": 80 },
+        "stampedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "receiptId",
+        "receiptNo",
+        "boutId",
+        "judgeUid",
+        "judgeName",
+        "judgeHandle",
+        "judgingMode",
+        "avatarAId",
+        "avatarAName",
+        "avatarAHandle",
+        "avatarBId",
+        "avatarBName",
+        "avatarBHandle",
+        "dripWinner",
+        "auraWinner",
+        "crowdWinner",
+        "scoreA",
+        "scoreB",
+        "winnerSide",
+        "winnerName",
+        "verdictLabel",
+        "isSplitDecision",
+        "crowdWatchingCount",
+        "crowdConsensus",
+        "stampedAt"
+      ]
     }
   },
   "firestore": {
@@ -1719,6 +1944,26 @@
     "/ugc_bookings/{bookingId}": {
       "schema": "UgcBooking",
       "description": "Platform-mediated UGC marketplace bookings with firm price or percentage splits, fee breakdowns, and project dashboard status"
+    },
+    "/fashion_avatars/{avatarId}": {
+      "schema": "FashionAvatar",
+      "description": "User-built layered fashion avatars with live battle W-L records, streaks, and scores"
+    },
+    "/fashion_bouts/{boutId}": {
+      "schema": "FashionBout",
+      "description": "Live head-to-head fashion show runway battles judged by real signed-in members"
+    },
+    "/fashion_bouts/{boutId}/spectators/{spectatorUid}": {
+      "schema": "FashionBoutSpectator",
+      "description": "Real signed-in site members watching a specific live fashion bout"
+    },
+    "/fashion_bouts/{boutId}/votes/{voterUid}": {
+      "schema": "FashionBoutVote",
+      "description": "Locked crowd ballots cast by signed-in members using 2-Tap VS or 1-10 Sliders"
+    },
+    "/fashion_receipts/{receiptId}": {
+      "schema": "FashionBattleReceipt",
+      "description": "Stamped Battle Report Card Verdict Receipts for live fashion show bouts"
     }
   }
 }

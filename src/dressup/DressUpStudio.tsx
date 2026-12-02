@@ -11,6 +11,7 @@ import {
   RotateCcw,
   RotateCw,
   Share2,
+  ShoppingBag,
   SlidersHorizontal,
   Sparkles,
   Tag,
@@ -125,16 +126,27 @@ function buildEquippedItem(
 
 export interface DressUpStudioProps {
   initialMode?: 'rack' | 'queue' | 'lookbook';
+  initialLookbookTab?: 'voting' | 'closet' | 'locker';
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
   onAdvertiseBrand?: () => void;
+  currentUser?: { uid: string; displayName?: string | null } | null;
+  memberDisplayName?: string;
+  memberEmail?: string;
+  memberHandle?: string;
+  onSignInGoogle?: () => Promise<void>;
 }
 
 export function DressUpStudio({
   initialMode,
+  initialLookbookTab,
   isFullscreen: controlledFullscreen,
   onFullscreenChange,
   onAdvertiseBrand,
+  currentUser,
+  memberDisplayName,
+  memberEmail,
+  memberHandle,
 }: DressUpStudioProps = {}) {
   const initialSharedFit = useMemo(() => {
     if (typeof window === 'undefined') return null;
@@ -159,6 +171,12 @@ export function DressUpStudio({
   const [studioMode, setStudioMode] = useState<'rack' | 'queue' | 'lookbook'>(
     () => (initialSharedFit ? 'queue' : initialMode ?? 'queue')
   );
+
+  useEffect(() => {
+    if (initialMode && !initialSharedFit) {
+      setStudioMode(initialMode);
+    }
+  }, [initialMode, initialSharedFit]);
   const [sharedFitBanner, setSharedFitBanner] = useState<string | null>(() =>
     initialSharedFit
       ? initialSharedFit.name || 'Shared Fit Link Loaded'
@@ -484,12 +502,62 @@ export function DressUpStudio({
     }
   }, [favoriteIds]);
 
+  const [lockerItemIds, setLockerItemIds] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('webstepper_saved_locker_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is string => typeof id === 'string');
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('webstepper_saved_locker_v1', JSON.stringify(lockerItemIds));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [lockerItemIds]);
+
   const haptics = useHaptics();
 
   const handleToggleFavorite = useCallback((itemId: string) => {
     setFavoriteIds((prev) =>
       prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
     );
+    soundEngine.playTick();
+    haptics.triggerTap();
+  }, [haptics]);
+
+  const handleToggleLockerItem = useCallback((itemId: string) => {
+    setLockerItemIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+    soundEngine.playTick();
+    haptics.triggerTap();
+  }, [haptics]);
+
+  const handleAddItemsToLocker = useCallback((itemIds: string[]) => {
+    if (itemIds.length === 0) return;
+    setLockerItemIds((prev) => {
+      const merged = new Set(prev);
+      for (const id of itemIds) {
+        if (getItemById(id)) merged.add(id);
+      }
+      return Array.from(merged);
+    });
+    soundEngine.playBling();
+    haptics.triggerEquip();
+  }, [haptics]);
+
+  const handleClearLocker = useCallback(() => {
+    setLockerItemIds([]);
     soundEngine.playTick();
     haptics.triggerTap();
   }, [haptics]);
@@ -1120,8 +1188,8 @@ export function DressUpStudio({
               </CrayonTileButton>
             </StudioTooltip>
             <StudioTooltip
-              label="Editorial Lookbook"
-              hint="Browse AW26 spreads & your saved closet"
+              label="Editorial Lookbook & Saved Locker"
+              hint="Browse AW26 spreads, Saved Closet & your Saved Locker bag"
               shortcut="3"
               placement="bottom"
             >
@@ -1138,6 +1206,11 @@ export function DressUpStudio({
               >
                 <Trophy className="w-3.5 h-3.5" />
                 <span>Lookbook</span>
+                {lockerItemIds.length > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/25 text-[10px] font-mono-tabular font-bold">
+                    {lockerItemIds.length}
+                  </span>
+                )}
               </CrayonTileButton>
             </StudioTooltip>
           </nav>
@@ -1294,8 +1367,10 @@ export function DressUpStudio({
                 }
               >
                 <LookbookStudio
+                  initialTab={initialLookbookTab}
                   savedLooks={savedLooks}
                   votedIds={votedLookIds}
+                  lockerItemIds={lockerItemIds}
                   currentColorwayId={colorwayId}
                   currentBackdropId={backdropId}
                   currentEquippedItems={equippedItems}
@@ -1303,10 +1378,24 @@ export function DressUpStudio({
                   onDeleteSavedLook={handleDeleteSavedLook}
                   onTogglePublishLook={handleTogglePublishLook}
                   onToggleVote={handleToggleVote}
+                  onToggleLockerItem={handleToggleLockerItem}
+                  onAddItemsToLocker={handleAddItemsToLocker}
+                  onClearLocker={handleClearLocker}
+                  onTryLockerItem={(item) => {
+                    handleEquipItem(item);
+                    setStudioMode('queue');
+                    setStageFormation('queue');
+                    setIsWardrobeOpen(false);
+                  }}
+                  onEquipLockerBag={() => {
+                    if (lockerItemIds.length === 0) return;
+                    applyLookToStudio({
+                      colorwayId,
+                      backdropId,
+                      itemIds: lockerItemIds,
+                    });
+                  }}
                   onLoadLookToDressUp={(look) => applyLookToStudio(look)}
-                  onBuyLook={(look) =>
-                    applyLookToStudio(look, { openPresent: true })
-                  }
                   onShareLookToSocial={(look) =>
                     applyLookToStudio(look, { openSocial: true })
                   }

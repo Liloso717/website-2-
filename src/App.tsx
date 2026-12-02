@@ -4434,6 +4434,14 @@ export default function App() {
                   isVipMember={Boolean(memberProfile)}
                   defaultCustomerName={listenerProfile?.displayName || currentUser?.displayName || ''}
                   defaultCustomerEmail={memberProfile?.email || currentUser?.email || ''}
+                  currentUser={currentUser}
+                  memberHandle={listenerProfile?.handle}
+                  onSignInGoogle={async () => {
+                    const user = await signInWithGoogleCommunity();
+                    if (user && !user.isAnonymous) {
+                      setCurrentUser(user);
+                    }
+                  }}
                   onAdvertiseBrand={() => {
                     setShopFullscreen(false);
                     setTourBookingForm((prev) => ({
@@ -4528,6 +4536,9 @@ export default function App() {
                         onRecordSuggestionCreated={handleRecordSuggestionCreated}
                         leaderboardHandles={leaderboardHandles}
                         leaderboardProfiles={leaderboard}
+                        profileReviews={profileReviews}
+                        ugcBookings={ugcBookings}
+                        onSelectProfile={handlePreviewPublicProfile}
                         mentionNotifications={mentionNotifications}
                         unreadMentionCount={unreadMentionCount}
                         musicBattles={musicBattles}

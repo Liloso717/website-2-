@@ -1044,20 +1044,34 @@ export function SiteAnalyticsModal({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleCopyReport}
-          className={`${
-            copiedReport ? 'crystal-btn-blue' : 'crystal-btn-glass'
-          } px-4 py-2 min-h-[42px] rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0`}
-        >
-          {copiedReport ? (
-            <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
-          ) : (
-            <Copy className="w-3.5 h-3.5 text-[#1F7BF5]" strokeWidth={2.3} />
-          )}
-          <span>{copiedReport ? 'Copied Snapshot!' : 'Copy Growth Report'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic(8);
+              onNavigateModal('profile');
+            }}
+            className="crystal-btn-glass px-3.5 py-2 min-h-[42px] rounded-full text-xs font-semibold text-[#141B27] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <User className="w-3.5 h-3.5 text-[#1F7BF5]" strokeWidth={2.3} />
+            <span>User UGC Analytics</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyReport}
+            className={`${
+              copiedReport ? 'crystal-btn-blue' : 'crystal-btn-glass'
+            } px-4 py-2 min-h-[42px] rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0`}
+          >
+            {copiedReport ? (
+              <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+            ) : (
+              <Copy className="w-3.5 h-3.5 text-[#1F7BF5]" strokeWidth={2.3} />
+            )}
+            <span>{copiedReport ? 'Copied Snapshot!' : 'Copy Growth Report'}</span>
+          </button>
+        </div>
       </div>
 
       {/* TOP 5 LIVE KPI CARDS (INCLUDING INTERNATIONAL REACH) */}

@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
+  BarChart3,
   Briefcase,
   ChevronDown,
   ChevronRight,
@@ -42,10 +43,11 @@ import { ProfileTalentPortfolioSection } from './ProfileTalentPortfolioSection';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileProgressPhotoBox } from './ProfileProgressPhotoBox';
 import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
+import { UserUgcAnalyticsDashboard } from './UserUgcAnalyticsDashboard';
 import { ToyTone } from './ToyIconPlate';
 
 type ProfileDomain = 'ugc' | 'music';
-type UgcCategoryTab = 'overview' | 'portfolio' | 'reviews' | 'tracker';
+type UgcCategoryTab = 'overview' | 'analytics' | 'portfolio' | 'reviews' | 'tracker';
 
 export type ProfileDetailSubSection =
   | 'wrapped'
@@ -463,7 +465,7 @@ export function UserProfileTwoStep({
       </div>
 
       {/* ===================================================================== */}
-      {/* PRIMARY PROFILE DIVIDER — UGC & COLLABS vs. MUSIC (STRICTLY SEPARATE) */}
+      {/* PRIMARY PROFILE DIVIDER — UGC & COLLABS vs. MUSIC                     */}
       {/* ===================================================================== */}
       <div
         role="tablist"
@@ -473,6 +475,7 @@ export function UserProfileTwoStep({
           'translate-y-2'
         )}`}
       >
+
         <button
           type="button"
           role="tab"
@@ -481,7 +484,7 @@ export function UserProfileTwoStep({
             setActiveDomain('ugc');
             onTriggerHaptic(6);
           }}
-          className={`min-h-[46px] px-3.5 py-2 rounded-xl flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
+          className={`min-h-[46px] px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-all whitespace-nowrap ${
             activeDomain === 'ugc'
               ? 'bg-white text-[#0F172A] shadow-sm'
               : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -493,9 +496,10 @@ export function UserProfileTwoStep({
             }`}
             strokeWidth={2.4}
           />
-          <span>UGC &amp; Collabs</span>
+          <span className="sm:hidden">UGC</span>
+          <span className="hidden sm:inline">UGC &amp; Collabs</span>
           <span
-            className={`text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+            className={`hidden sm:inline text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
               activeDomain === 'ugc'
                 ? 'bg-[#EFF6FF] text-[#1D4ED8]'
                 : 'bg-white/10 text-slate-300'
@@ -513,7 +517,7 @@ export function UserProfileTwoStep({
             setActiveDomain('music');
             onTriggerHaptic(6);
           }}
-          className={`min-h-[46px] px-3.5 py-2 rounded-xl flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-all ${
+          className={`min-h-[46px] px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-all whitespace-nowrap ${
             activeDomain === 'music'
               ? 'bg-white text-[#0F172A] shadow-sm'
               : 'text-slate-300 hover:text-white hover:bg-white/5'
@@ -527,7 +531,7 @@ export function UserProfileTwoStep({
           />
           <span>Music</span>
           <span
-            className={`text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+            className={`hidden sm:inline text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
               activeDomain === 'music'
                 ? 'bg-[#E0F2FE] text-[#0369A1]'
                 : 'bg-white/10 text-slate-300'
@@ -552,6 +556,7 @@ export function UserProfileTwoStep({
             {(
               [
                 { id: 'overview', label: 'Overview', count: null },
+                { id: 'analytics', label: 'UGC Analytics', count: null },
                 { id: 'portfolio', label: 'Portfolio', count: myWorksCount > 0 ? myWorksCount : null },
                 {
                   id: 'reviews',
@@ -596,14 +601,35 @@ export function UserProfileTwoStep({
           {/* UGC SUB-TAB 1: OVERVIEW */}
           {activeUgcTab === 'overview' && (
             <div className="space-y-4">
-              {/* Clean 2-Action UGC Tray */}
+              {/* Clean 3-Action UGC Tray */}
               <div
                 className={`rounded-[24px] bg-white border border-[#DCE8FC] text-[#0F172A] px-4 py-3.5 shadow-[0_12px_32px_-14px_rgba(29,78,216,0.12)] ${revealClass(
                   2,
                   'translate-y-2'
                 )}`}
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic(6);
+                      setActiveUgcTab('analytics');
+                    }}
+                    className="rounded-2xl bg-[#0F172A] hover:bg-[#1E293B] border border-slate-800 px-3 py-2.5 min-h-[48px] flex items-center gap-2.5 text-left shadow-xs cursor-pointer transition-transform active:scale-[0.98]"
+                  >
+                    <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#38BDF8] to-[#2563EB] text-white flex items-center justify-center shrink-0">
+                      <BarChart3 className="w-4 h-4" strokeWidth={2.4} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-white truncate">
+                        UGC Analytics
+                      </div>
+                      <div className="text-[10.5px] text-slate-300 truncate tabular-nums">
+                        Score {coreMetrics.score}/100 · {formatUsd(coreMetrics.marketplaceVolumeUsd, false)}
+                      </div>
+                    </div>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -698,7 +724,22 @@ export function UserProfileTwoStep({
             </div>
           )}
 
-          {/* UGC SUB-TAB 2: PORTFOLIO — TALENT & WORK PROOF SHOWCASE */}
+          {/* UGC SUB-TAB 2: DEDICATED USER PROFILE UGC ANALYTICS DASHBOARD */}
+          {activeUgcTab === 'analytics' && (
+            <UserUgcAnalyticsDashboard
+              profile={profile}
+              coreMetrics={coreMetrics}
+              ugcBookings={ugcBookings}
+              portfolioItems={portfolioItems}
+              profileReviews={profileReviews}
+              onOpenMarketplace={() => onNavigateModal('talent')}
+              onOpenTracker={() => setActiveUgcTab('tracker')}
+              onOpenPortfolio={() => setActiveUgcTab('portfolio')}
+              onTriggerHaptic={onTriggerHaptic}
+            />
+          )}
+
+          {/* UGC SUB-TAB 3: PORTFOLIO — TALENT & WORK PROOF SHOWCASE */}
           {activeUgcTab === 'portfolio' && (
             <div>
               <ProfileTalentPortfolioSection

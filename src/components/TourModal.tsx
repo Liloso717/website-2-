@@ -55,6 +55,7 @@ import {
 } from './tour/bookingDates';
 import { RADIO_PAYMENT_METHODS, VIRTUAL_CADENCE_META } from './tour/bookingPresets';
 import { MenuView } from './tour/MenuView';
+import { SimpleBookMeView } from './tour/SimpleBookMeView';
 import { BookMeView } from './tour/BookMeView';
 import { TicketsView } from './tour/TicketsView';
 import { SponsorView } from './tour/SponsorView';
@@ -95,7 +96,8 @@ export function TourModal({
   const [availabilityByDate, setAvailabilityByDate] = useState<
     Record<string, BookingAvailabilitySlot>
   >({});
-  const [folderOpened, setFolderOpened] = useState<boolean>(true);
+  const [showFullDirectory, setShowFullDirectory] = useState<boolean>(false);
+  const [menuShowAllOptions, setMenuShowAllOptions] = useState<boolean>(false);
   const [activeGroupFilter, setActiveGroupFilter] = useState<'all' | BookMeGroupId>('all');
   const [serviceQuery, setServiceQuery] = useState('');
   const [serviceSort, setServiceSort] = useState<'featured' | 'az'>('featured');
@@ -271,9 +273,6 @@ export function TourModal({
 
   useEffect(() => {
     setSubView(initialSubView);
-    if (initialSubView !== 'menu') {
-      setFolderOpened(true);
-    }
   }, [initialSubView]);
 
   useEffect(() => {
@@ -378,9 +377,6 @@ export function TourModal({
 
   const navigateSubView = (next: BookingSubView) => {
     setSubView(next);
-    if (next !== 'menu') {
-      setFolderOpened(true);
-    }
     const scrollParent = containerRef.current?.closest('.editorial-modal-surface');
     if (scrollParent) {
       scrollParent.scrollTo({ top: 0, behavior: 'smooth' });
@@ -396,14 +392,14 @@ export function TourModal({
     subView === 'irl-ambassador';
 
   return (
-    <div ref={containerRef} className="space-y-4 animate-fadeIn">
-      {/* Top Bar: Unified Book Me Navigation & Calendar Utilities */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {subView === 'menu' ? (
-          <div className="flex items-center gap-2 text-xs text-white/75">
+    <div ref={containerRef} className="space-y-2.5 sm:space-y-3 animate-fadeIn">
+      {/* Top Bar: Compact Single-Row Navigation & Calendar Utilities */}
+      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        {subView === 'menu' && !showFullDirectory ? (
+          <div className="hidden sm:flex items-center gap-1.5 text-xs text-white/75 shrink-0">
             <Calendar className="w-3.5 h-3.5 text-[#E9DFC9] shrink-0" />
-            <span className="font-medium tracking-wide">
-              Ad Slots · Sponsorships · Partnerships · Collabs · Book Me
+            <span className="font-medium tracking-wide whitespace-nowrap">
+              Quick Booking &amp; Direct Inquiries
             </span>
           </div>
         ) : (
@@ -411,17 +407,20 @@ export function TourModal({
             type="button"
             onClick={() => {
               playIpodSound('menu');
-              navigateSubView('menu');
-              setFolderOpened(true);
+              if (subView !== 'menu') {
+                navigateSubView('menu');
+              } else {
+                setShowFullDirectory(false);
+              }
             }}
-            className="px-3.5 py-2 min-h-[40px] rounded-lg bg-[#F4F1EA] hover:bg-white text-[#1A1715] text-xs font-semibold shadow-sm border border-[#D8D1C4] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            className="px-3 py-1.5 min-h-[36px] rounded-lg bg-[#F4F1EA] hover:bg-white text-[#1A1715] text-xs font-semibold shadow-sm border border-[#D8D1C4] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2.3} />
-            <span>All Book Me Options</span>
+            <span>Back to Book Me</span>
           </button>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {onOpenCalendar && (
             <button
               type="button"
@@ -429,7 +428,7 @@ export function TourModal({
                 playIpodSound('select');
                 onOpenCalendar();
               }}
-              className="px-3 py-1.5 min-h-[38px] rounded-lg bg-[#F0C24B] hover:bg-[#F7D06A] border border-[#F0C24B] text-[#14110A] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-[#F0C24B] hover:bg-[#F7D06A] border border-[#F0C24B] text-[#14110A] text-[11.5px] sm:text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <CalendarDays className="w-3.5 h-3.5" strokeWidth={2.2} />
               <span>Live Calendar</span>
@@ -441,7 +440,7 @@ export function TourModal({
               playIpodSound('select');
               navigateSubView(subView === 'tour-map' ? 'menu' : 'tour-map');
             }}
-            className={`px-3 py-1.5 min-h-[38px] rounded-lg border text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            className={`px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg border text-[11.5px] sm:text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               subView === 'tour-map'
                 ? 'bg-white border-white text-[#14110A]'
                 : 'bg-white/10 hover:bg-white/16 border-white/15 text-white/95'
@@ -451,18 +450,18 @@ export function TourModal({
             <span>3D Tour Map</span>
           </button>
           {currentUser ? (
-            <span className="text-xs text-emerald-300 flex items-center gap-1.5">
+            <span className="text-[11.5px] sm:text-xs text-emerald-300 flex items-center gap-1 whitespace-nowrap">
               <Check className="w-3.5 h-3.5" />
-              <span>Calendar Synced</span>
+              <span>Synced</span>
             </span>
           ) : (
             <button
               type="button"
               onClick={onSignInCalendar}
-              className="px-3 py-1.5 min-h-[38px] rounded-lg bg-white/10 hover:bg-white/16 border border-white/15 text-white/90 text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-white/10 hover:bg-white/16 border border-white/15 text-white/90 text-[11.5px] sm:text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <Calendar className="w-3.5 h-3.5 text-[#E9DFC9]" strokeWidth={2.2} />
-              <span>Connect Calendar</span>
+              <span>Connect</span>
             </button>
           )}
         </div>
@@ -503,19 +502,33 @@ export function TourModal({
       )}
 
       {/* ==================================================================== */}
-      {/* STEP 1: BOOK ME — TACTILE COTTON DOSSIER FOLDER ON MATTE DARK TABLE  */}
+      {/* STEP 1: SIMPLE BOOK ME (BENTO CARDS + INLINE CONVERSATIONAL SHEET)   */}
+      {/*         WITH FULL LIST / 5 COLORED FOLDERS DIRECTORY                 */}
       {/* ==================================================================== */}
-      {subView === 'menu' && (
+      {subView === 'menu' && !showFullDirectory && (
+        <SimpleBookMeView
+          availabilityByDate={availabilityByDate}
+          currentUser={currentUser}
+          navigateSubView={navigateSubView}
+          onOpenCalendar={onOpenCalendar}
+          setPendingBooking={setPendingBooking}
+          setTourBookingForm={setTourBookingForm}
+          tourBookingForm={tourBookingForm}
+          onOpenFullDirectory={() => setShowFullDirectory(true)}
+        />
+      )}
+
+      {subView === 'menu' && showFullDirectory && (
         <MenuView
           activeGroupFilter={activeGroupFilter}
-          folderOpened={folderOpened}
+          showFullList={menuShowAllOptions}
+          setShowFullList={setMenuShowAllOptions}
           navigateSubView={navigateSubView}
           onOpenCalendar={onOpenCalendar}
           serviceQuery={serviceQuery}
           serviceSort={serviceSort}
           setActiveGroupFilter={setActiveGroupFilter}
           setCustomShowRef={setCustomShowRef}
-          setFolderOpened={setFolderOpened}
           setServiceQuery={setServiceQuery}
           setServiceSort={setServiceSort}
           setTourBookingForm={setTourBookingForm}

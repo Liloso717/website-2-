@@ -21,8 +21,7 @@ import {
 } from 'lucide-react';
 import { ListenerProfile, ModalType, ProfileReview, UgcBooking } from '../types';
 import { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
-import { computeProfileCoreMetrics } from '../utils/coreMetrics';
-import { TONE_SWATCH_GRADIENTS } from './profileToneStyles';
+import { WhoToFollowList } from './WhoToFollowList';
 
 export interface SiteSearchModalProps {
   open: boolean;
@@ -238,19 +237,27 @@ export function SiteSearchModal({
   );
 
   const normalizedQuery = query.trim().toLowerCase();
-  const isHandleQuery = normalizedQuery.startsWith('@');
+  const isHandleQuery =
+    normalizedQuery.startsWith('@') ||
+    normalizedQuery === 'who to follow' ||
+    normalizedQuery === 'follow' ||
+    normalizedQuery === 'handles' ||
+    normalizedQuery === 'profiles';
   const handleNeedle = normalizedQuery.replace(/^@+/, '');
 
   const matchedProfiles = useMemo(() => {
     if (profiles.length === 0) return [];
-    if (!normalizedQuery) return [];
-    if (isHandleQuery && !handleNeedle) {
-      return profiles.slice(0, 8);
+    if (!normalizedQuery) return profiles.slice(0, 6);
+    if (
+      (normalizedQuery.startsWith('@') && !handleNeedle) ||
+      handleNeedle === 'handles' ||
+      handleNeedle === 'profiles' ||
+      handleNeedle === 'who to follow' ||
+      handleNeedle === 'follow'
+    ) {
+      return profiles.slice(0, 25);
     }
-    const needle = isHandleQuery ? handleNeedle : normalizedQuery;
-    if (needle === 'handles' || needle === 'profiles') {
-      return profiles.slice(0, 8);
-    }
+    const needle = normalizedQuery.startsWith('@') ? handleNeedle : normalizedQuery;
     return profiles
       .filter((member) => {
         const cleanHandle = (member.handle || '').toLowerCase().replace(/^@+/, '');
@@ -264,12 +271,12 @@ export function SiteSearchModal({
           talent.includes(needle)
         );
       })
-      .slice(0, 8);
-  }, [profiles, normalizedQuery, isHandleQuery, handleNeedle]);
+      .slice(0, 25);
+  }, [profiles, normalizedQuery, handleNeedle]);
 
   const matchedStatic = useMemo(() => {
     if (isHandleQuery) return [];
-    if (!normalizedQuery) return staticEntries.slice(0, 9);
+    if (!normalizedQuery) return staticEntries.slice(0, 6);
     return staticEntries
       .filter(
         (item) =>
@@ -344,6 +351,7 @@ export function SiteSearchModal({
         {/* Quick Filter Chips */}
         <div className="px-4 sm:px-5 py-2.5 bg-[#F8F9FB] border-b border-black/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
+            { label: 'Who to Follow', value: 'Who to Follow' },
             { label: '@handles', value: '@' },
             { label: 'Music', value: 'Music' },
             { label: 'Live Calendar', value: 'Live Calendar' },
@@ -365,81 +373,27 @@ export function SiteSearchModal({
 
         {/* Results */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 text-black">
-          {/* Matching @Handles & User Profiles */}
+          {/* Matching @Handles & Who to Follow Directory */}
           {matchedProfiles.length > 0 && (
-            <div>
-              <div className="px-2 pb-1.5 flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-black/65">
-                  Profiles · @handles ({matchedProfiles.length})
-                </span>
-              </div>
-              <div className="space-y-1">
-                {matchedProfiles.map((member) => {
-                  const formattedHandle = member.handle.startsWith('@')
-                    ? member.handle
-                    : `@${member.handle}`;
-                  const stats = computeProfileCoreMetrics({
-                    profile: member,
-                    profileReviews,
-                    bookings: ugcBookings,
-                  });
-                  return (
-                    <button
-                      key={member.profileId}
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        if (onSelectProfile) {
-                          onSelectProfile(member);
-                        } else {
-                          onNavigateModal('talent');
-                        }
-                      }}
-                      className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F1F3F6] transition-colors cursor-pointer border-0 bg-transparent text-black group"
-                    >
-                      <div
-                        className="w-9 h-9 rounded-xl overflow-hidden shrink-0 flex items-center justify-center text-white text-xs font-black uppercase"
-                        style={
-                          member.avatarDataUrl
-                            ? undefined
-                            : {
-                                background:
-                                  TONE_SWATCH_GRADIENTS[member.avatarTone] ||
-                                  TONE_SWATCH_GRADIENTS.navy,
-                              }
-                        }
-                      >
-                        {member.avatarDataUrl ? (
-                          <img
-                            src={member.avatarDataUrl}
-                            alt={member.displayName}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          member.displayName.slice(0, 2)
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[13px] font-bold text-black truncate">
-                            {member.displayName}
-                          </span>
-                          <span className="text-[11.5px] font-mono font-bold text-[#0071E3] truncate">
-                            {formattedHandle}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-black/65 tabular-nums truncate">
-                          {stats.ws} W&apos;s · {stats.points.toLocaleString()} Pts · {stats.score}/100 Score
-                          {member.primaryTalent ? ` · ${member.primaryTalent}` : ''}
-                        </div>
-                      </div>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-black/55 group-hover:text-black shrink-0" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <WhoToFollowList
+              profiles={matchedProfiles}
+              profileReviews={profileReviews}
+              ugcBookings={ugcBookings}
+              title={
+                isHandleQuery || !normalizedQuery
+                  ? 'Who to Follow'
+                  : `Handles & Creators (${matchedProfiles.length})`
+              }
+              maxItems={isHandleQuery ? 25 : 8}
+              onSelectProfile={(member) => {
+                onClose();
+                if (onSelectProfile) {
+                  onSelectProfile(member);
+                } else {
+                  onNavigateModal('talent');
+                }
+              }}
+            />
           )}
 
           {/* Pages, Bookings & Features */}

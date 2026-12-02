@@ -910,6 +910,17 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         </span>{' '}
                         automatically, or tear out and print an archival IRL Order Slip for the 3D Rack.
                       </p>
+                      {totalPrice > 0 && (
+                        <p className="text-[11px] font-mono text-[#4B463F] tabular-nums pt-0.5">
+                          <span className="font-bold text-[#111111]">
+                            ${totalPrice.toLocaleString()}
+                          </span>{' '}
+                          in merch support equals{' '}
+                          <span className="font-bold text-[#111111]">
+                            ~{Math.round(totalPrice / 0.004).toLocaleString()} paid streams
+                          </span>
+                        </p>
+                      )}
                     </div>
 
                     <button

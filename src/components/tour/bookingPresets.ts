@@ -218,6 +218,12 @@ export const BOOK_ME_PRESETS: BookMePresetItem[] = [
     group: 'book-me',
   },
   {
+    label: 'Reaction Videos',
+    value: 'Reaction Videos',
+    detail: 'Music, music video, trailer, or clip reaction video filmed & posted',
+    group: 'book-me',
+  },
+  {
     label: 'Stream Cameo',
     value: 'Stream Cameo',
     detail: 'Twitch, Kick, YouTube or IG Live appearance',

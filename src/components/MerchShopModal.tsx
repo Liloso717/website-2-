@@ -29,12 +29,21 @@ interface MerchShopModalProps {
   isVipMember?: boolean;
   defaultCustomerName?: string;
   defaultCustomerEmail?: string;
+  currentUser?: { uid: string; displayName?: string | null } | null;
+  memberHandle?: string;
+  onSignInGoogle?: () => Promise<void>;
 }
 
 export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
+  initialBagOpen = false,
   isStudioFullscreen = false,
   onToggleStudioFullscreen,
   onAdvertiseBrand,
+  defaultCustomerName,
+  defaultCustomerEmail,
+  currentUser,
+  memberHandle,
+  onSignInGoogle,
 }) => {
   return (
     <div className={isStudioFullscreen ? 'w-full h-full' : 'space-y-2 sm:space-y-3'}>
@@ -42,14 +51,21 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
         <Suspense
           fallback={
             <div className="w-full h-[64dvh] min-h-[460px] rounded-2xl border border-[#E5C158]/40 bg-[#F4EEE0] flex flex-col items-center justify-center">
-              <GlassStarLoader size="lg" tone="light" label="Loading Dress-Up Studio" />
+              <GlassStarLoader size="lg" tone="light" label="Loading Storefront" />
             </div>
           }
         >
           <DressUpStudio
+            initialMode={initialBagOpen ? 'lookbook' : undefined}
+            initialLookbookTab={initialBagOpen ? 'locker' : undefined}
             isFullscreen={isStudioFullscreen}
             onFullscreenChange={onToggleStudioFullscreen}
             onAdvertiseBrand={onAdvertiseBrand}
+            currentUser={currentUser}
+            memberDisplayName={defaultCustomerName}
+            memberEmail={defaultCustomerEmail}
+            memberHandle={memberHandle}
+            onSignInGoogle={onSignInGoogle}
           />
         </Suspense>
       </AppErrorBoundary>

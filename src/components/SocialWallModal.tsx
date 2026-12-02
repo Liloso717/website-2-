@@ -38,6 +38,8 @@ import {
   Swords,
   ThumbsUp,
   Trophy,
+  User,
+  UserCheck,
   UserPlus,
   Users,
   X,
@@ -57,8 +59,10 @@ import {
   ModalType,
   MusicBattle,
   PlatformFilter,
+  ProfileReview,
   ReactionKey,
   SuggestionCategory,
+  UgcBooking,
   WallNote,
   WallPinType,
 } from '../types';
@@ -93,6 +97,8 @@ import {
 } from '../services/community';
 import type { ToyTone } from './ToyIconPlate';
 import { VoiceChatMorphCard } from './VoiceChatMorphCard';
+import { VipSocialFeedPanel } from './VipSocialFeedPanel';
+import { useFollowedProfiles } from '../utils/followStorage';
 
 interface SocialWallModalProps {
   activePlatformFilter: PlatformFilter;
@@ -121,6 +127,9 @@ interface SocialWallModalProps {
   onRecordSuggestionCreated: () => Promise<void>;
   leaderboardHandles?: string[];
   leaderboardProfiles?: ListenerProfile[];
+  profileReviews?: ProfileReview[];
+  ugcBookings?: UgcBooking[];
+  onSelectProfile?: (profile: ListenerProfile) => void;
   mentionNotifications?: MentionNotification[];
   unreadMentionCount?: number;
   musicBattles?: MusicBattle[];
@@ -399,6 +408,9 @@ export function SocialWallModal({
   onRecordSuggestionCreated,
   leaderboardHandles = [],
   leaderboardProfiles = [],
+  profileReviews = [],
+  ugcBookings = [],
+  onSelectProfile,
   mentionNotifications = [],
   unreadMentionCount = 0,
   musicBattles = [],
@@ -412,14 +424,15 @@ export function SocialWallModal({
   embeddedInVip = false,
 }: SocialWallModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const { followedIds } = useFollowedProfiles();
   const [sectionTab, setSectionTab] = useState<'menu' | WallSectionTab>(() => {
     if (initialSectionTab === 'mentions') return 'chat';
     if (initialSectionTab) return initialSectionTab;
     return 'menu';
   });
-  const [chatSubView, setChatSubView] = useState<'room' | 'announcements' | 'mentions'>(
-    initialSectionTab === 'mentions' ? 'mentions' : 'room'
-  );
+  const [chatSubView, setChatSubView] = useState<
+    'room' | 'feed' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
+  >(initialSectionTab === 'mentions' ? 'mentions' : 'room');
   const [forumSubView, setForumSubView] = useState<'discussions' | 'announcements'>('discussions');
 
   const navigateWallSubView = (next: 'menu' | WallSectionTab) => {
@@ -990,12 +1003,22 @@ export function SocialWallModal({
     onTriggerHaptic(6);
   };
 
+  const isSocialFeedMode = chatSubView === 'feed';
+  const isSocialProfileMode =
+    chatSubView === 'profile' || chatSubView === 'following' || chatSubView === 'followers';
+  const isMessagesMode =
+    chatSubView === 'room' || chatSubView === 'announcements' || chatSubView === 'mentions';
+
   const sectionTitle =
     sectionTab === 'chat'
-      ? chatSubView === 'room'
+      ? isSocialFeedMode
+        ? 'VIP Social Feed'
+        : isSocialProfileMode
+        ? listenerProfile?.handle || 'VIP Profile'
+        : chatSubView === 'room'
         ? activeCustomGroup
           ? activeCustomGroup.name
-          : 'The W Club Group'
+          : 'Messages · Group Chat'
         : chatSubView === 'announcements'
         ? 'Announcements'
         : '@Mentions'
@@ -1009,7 +1032,11 @@ export function SocialWallModal({
 
   const sectionSubtitle =
     sectionTab === 'chat'
-      ? activeCustomGroup && chatSubView === 'room'
+      ? isSocialFeedMode
+        ? 'Instagram-style feed · stories, photos & drops'
+        : isSocialProfileMode
+        ? `${followedIds.length} following · posts & community`
+        : activeCustomGroup && chatSubView === 'room'
         ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} · ${activeCustomGroup.memberCount} member${activeCustomGroup.memberCount === 1 ? '' : 's'} · by ${activeCustomGroup.creatorHandle}`
         : `${chatMessages.length} messages · ${visibleCreatorGroups.length} creator group${visibleCreatorGroups.length === 1 ? '' : 's'}`
       : sectionTab === 'notes'
@@ -1324,100 +1351,169 @@ export function SocialWallModal({
       {/* SECTION 1: LIVE GROUP CHAT (iMessage Vibes + Voice Morph + Liquid Glass Buttons) */}
       {sectionTab === 'chat' && (
         <div className="rounded-[24px] bg-white/92 border border-white p-3.5 sm:p-4 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.14)] space-y-3.5 overflow-visible">
-          {/* Liquid Glass Segmented Room Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/75">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Clean 3-Section Instagram-Style Switcher: Feed | Messages (Group Chat) | Profile */}
+          <div className="space-y-2.5 pb-2.5 border-b border-slate-200/75">
+            <div
+              role="tablist"
+              aria-label="VIP Social Sections"
+              className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80"
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected={isSocialFeedMode}
                 onClick={() => {
-                  setChatSubView('room');
+                  setChatSubView('feed');
                   onTriggerHaptic(6);
                 }}
-                className={`lg-pill pl-2 pr-3.5 py-1.5 min-h-[40px] text-xs font-semibold cursor-pointer gap-2 whitespace-nowrap ${
-                  chatSubView === 'room' ? 'lg-cyan' : 'lg-silver'
+                className={`min-h-[40px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                  isSocialFeedMode
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span
-                  className={`${
-                    chatSubView === 'room' ? 'lg-icon-lens' : 'lg-icon-lens-light'
-                  } w-6 h-6`}
-                >
-                  <MessageSquare
-                    className={`w-3.5 h-3.5 ${
-                      chatSubView === 'room' ? 'text-cyan-200' : 'text-[#007AFF]'
-                    }`}
-                    strokeWidth={2.2}
-                  />
-                </span>
-                <span>Group Chat ({chatMessages.length})</span>
+                <Flame
+                  className={`w-3.5 h-3.5 ${
+                    isSocialFeedMode ? 'text-amber-300' : 'text-slate-500'
+                  }`}
+                  strokeWidth={2.2}
+                />
+                <span>Feed</span>
               </button>
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={isMessagesMode}
                 onClick={() => {
-                  setChatSubView('announcements');
+                  if (!isMessagesMode) setChatSubView('room');
                   onTriggerHaptic(6);
                 }}
-                className={`lg-pill pl-2 pr-3.5 py-1.5 min-h-[40px] text-xs font-semibold cursor-pointer gap-2 whitespace-nowrap ${
-                  chatSubView === 'announcements' ? 'lg-sunset' : 'lg-silver'
+                className={`min-h-[40px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                  isMessagesMode
+                    ? 'bg-[#007AFF] text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span
-                  className={`${
-                    chatSubView === 'announcements' ? 'lg-icon-lens' : 'lg-icon-lens-light'
-                  } w-6 h-6`}
-                >
-                  <Megaphone
-                    className={`w-3.5 h-3.5 ${
-                      chatSubView === 'announcements' ? 'text-amber-200' : 'text-slate-600'
-                    }`}
-                    strokeWidth={2.2}
-                  />
-                </span>
-                <span>Announcements ({OFFICIAL_ANNOUNCEMENTS.length})</span>
+                <MessageSquare
+                  className={`w-3.5 h-3.5 ${
+                    isMessagesMode ? 'text-white' : 'text-slate-500'
+                  }`}
+                  strokeWidth={2.2}
+                />
+                <span>Messages</span>
+                {unreadMentionCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] leading-none tabular-nums">
+                    {unreadMentionCount}
+                  </span>
+                )}
               </button>
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={isSocialProfileMode}
                 onClick={() => {
-                  setChatSubView('mentions');
+                  setChatSubView('profile');
                   onTriggerHaptic(6);
                 }}
-                className={`lg-pill pl-2 pr-3.5 py-1.5 min-h-[40px] text-xs font-semibold cursor-pointer gap-2 whitespace-nowrap ${
-                  chatSubView === 'mentions'
-                    ? 'lg-violet'
-                    : unreadMentionCount > 0
-                    ? 'lg-sunset'
-                    : 'lg-silver'
+                className={`min-h-[40px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                  isSocialProfileMode
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span
-                  className={`${
-                    chatSubView === 'mentions' || unreadMentionCount > 0
-                      ? 'lg-icon-lens'
-                      : 'lg-icon-lens-light'
-                  } w-6 h-6`}
-                >
-                  <AtSign
-                    className={`w-3.5 h-3.5 ${
-                      chatSubView === 'mentions' || unreadMentionCount > 0
-                        ? 'text-white'
-                        : 'text-slate-600'
-                    }`}
-                    strokeWidth={2.2}
-                  />
-                </span>
-                <span>
-                  Mentions
-                  {unreadMentionCount > 0
-                    ? ` (${unreadMentionCount} new)`
-                    : ` (${mentionNotifications.length})`}
-                </span>
+                <User
+                  className={`w-3.5 h-3.5 ${
+                    isSocialProfileMode ? 'text-white' : 'text-slate-500'
+                  }`}
+                  strokeWidth={2.2}
+                />
+                <span>Profile</span>
               </button>
             </div>
+
+            {/* Compact Group Chat Feature Sub-Tabs inside Messages */}
+            {isMessagesMode && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatSubView('room');
+                    onTriggerHaptic(5);
+                  }}
+                  className={`min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    chatSubView === 'room'
+                      ? 'bg-[#007AFF]/12 text-[#007AFF] border border-[#007AFF]/30'
+                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Group Chat ({chatMessages.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatSubView('announcements');
+                    onTriggerHaptic(5);
+                  }}
+                  className={`min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    chatSubView === 'announcements'
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Megaphone className="w-3.5 h-3.5" />
+                  <span>Announcements ({OFFICIAL_ANNOUNCEMENTS.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatSubView('mentions');
+                    onTriggerHaptic(5);
+                  }}
+                  className={`min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    chatSubView === 'mentions'
+                      ? 'bg-violet-100 text-violet-900 border border-violet-300'
+                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <AtSign className="w-3.5 h-3.5" />
+                  <span>
+                    @Mentions
+                    {unreadMentionCount > 0
+                      ? ` (${unreadMentionCount} new)`
+                      : ` (${mentionNotifications.length})`}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {chatSubView === 'announcements' ? (
+          {chatSubView === 'feed' ||
+          chatSubView === 'following' ||
+          chatSubView === 'followers' ||
+          chatSubView === 'profile' ? (
+            <VipSocialFeedPanel
+              mode={chatSubView}
+              onChangeMode={(next) => {
+                setChatSubView(next);
+                onTriggerHaptic(6);
+              }}
+              wallNotes={wallNotes}
+              listenerProfile={listenerProfile}
+              allProfiles={leaderboardProfiles}
+              profileReviews={profileReviews}
+              ugcBookings={ugcBookings}
+              currentTrackTitle={currentTrackTitle}
+              onSelectProfile={onSelectProfile}
+              onNavigateModal={onNavigateModal}
+              onTriggerHaptic={onTriggerHaptic}
+              onRecordCommunityAction={onRecordCommunityAction}
+            />
+          ) : chatSubView === 'announcements' ? (
             <div className="space-y-3 animate-fadeIn">
               {OFFICIAL_ANNOUNCEMENTS.map((ann) => (
                 <article

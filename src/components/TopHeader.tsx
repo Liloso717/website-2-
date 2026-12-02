@@ -155,6 +155,7 @@ export const TopHeader = React.memo(function TopHeader({
         {
           id: 'shop',
           label: 'Merch',
+          meta: 'Pieces · Vinyls · Support',
           plateTone: 'sand',
           Icon: ShoppingBag,
         },
