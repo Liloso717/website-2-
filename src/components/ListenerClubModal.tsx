@@ -144,6 +144,7 @@ interface ListenerClubModalProps {
   viewMode?: 'profile' | 'games' | 'vip';
   socialWallSlot?: React.ReactNode;
   analyticsSlot?: React.ReactNode;
+  talentMarketSlot?: React.ReactNode;
   unreadMentionCount?: number;
   trackListenMap?: Record<string, { seconds: number; title: string; artist: string; genre: string }>;
   checkedInToday?: boolean;
@@ -165,6 +166,7 @@ export type ClubSubTab =
   | 'leaderboard'
   | 'socialWall'
   | 'artistryAnalytics'
+  | 'talentMarket'
   | 'cashin'
   | 'wrapped'
   | 'top10'
@@ -177,7 +179,8 @@ type VipSubView =
   | 'menu'
   | 'analytics'
   | 'social'
-  | 'leaderboard';
+  | 'leaderboard'
+  | 'talent';
 
 type ProfileSectionKey =
   | 'wrapped'
@@ -226,6 +229,7 @@ export function ListenerClubModal({
   viewMode = 'profile',
   socialWallSlot,
   analyticsSlot,
+  talentMarketSlot,
   unreadMentionCount = 0,
   trackListenMap,
   checkedInToday = false,
@@ -250,6 +254,8 @@ export function ListenerClubModal({
       ? 'social'
       : initialTab === 'artistryAnalytics'
       ? 'analytics'
+      : initialTab === 'talentMarket'
+      ? 'talent'
       : 'menu'
   );
 
@@ -312,6 +318,8 @@ export function ListenerClubModal({
           ? 'social'
           : initialTab === 'artistryAnalytics'
           ? 'analytics'
+          : initialTab === 'talentMarket'
+          ? 'talent'
           : 'menu'
       );
     }
@@ -962,8 +970,9 @@ export function ListenerClubModal({
 
               <span className="text-xs font-extrabold tracking-tight text-[#433E66] bg-white/60 backdrop-blur-md border border-white/75 px-3 py-1.5 rounded-full">
                 {vipSubView === 'analytics' && 'Artist Music & Site Analytics'}
-                {vipSubView === 'social' && 'Social Wall & Live Chat'}
+                {vipSubView === 'social' && 'WClub Social'}
                 {vipSubView === 'leaderboard' && 'Global Leaderboards'}
+                {vipSubView === 'talent' && 'Talent Market'}
               </span>
             </div>
           )}
@@ -977,16 +986,23 @@ export function ListenerClubModal({
         </div>
       )}
 
-      {/* EMBEDDED SOCIAL WALL & LIVE CHAT INSIDE THE WCLUB BIGGS VIP */}
+      {/* EMBEDDED TALENT MARKET INSIDE THE WCLUB BIGGS VIP */}
+      {isVipClubMode && vipSubView === 'talent' && talentMarketSlot && (
+        <div className="rounded-[28px] bg-[#0B0D12] text-white p-3.5 sm:p-5 border border-white/15 shadow-xl animate-fadeIn">
+          {talentMarketSlot}
+        </div>
+      )}
+
+      {/* EMBEDDED WCLUB SOCIAL MINI APP INSIDE THE WCLUB BIGGS VIP */}
       {isVipClubMode && vipSubView === 'social' && (
-        <div className="rounded-[30px] bg-white/45 backdrop-blur-md p-1.5 sm:p-2 border border-white/80 shadow-lg animate-fadeIn">
+        <div className="rounded-[30px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-hidden animate-fadeIn">
           {socialWallSlot || (
             <button
               type="button"
               onClick={() => onNavigateModal('media')}
               className="toy-btn toy-copper px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
             >
-              Open Social Wall &amp; Live Chat
+              Open WClub Social
             </button>
           )}
         </div>

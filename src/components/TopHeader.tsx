@@ -6,7 +6,6 @@
 import React, { useEffect } from 'react';
 import {
   Aperture,
-  Briefcase,
   Crown,
   Disc3,
   Calendar,
@@ -18,6 +17,7 @@ import {
   User,
   UserCheck,
   Mail,
+  Map as MapIcon,
   Menu,
   MessageSquarePlus,
   Trophy,
@@ -40,6 +40,7 @@ interface TopHeaderProps {
   unreadBookingsCount?: number;
   onNavigate: (modal: Exclude<ModalType, null>) => void;
   onOpenBag?: () => void;
+  onOpenIndex?: () => void;
   onOpenFeedback?: () => void;
   onOpenOwnerInbox?: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
@@ -57,6 +58,7 @@ export const TopHeader = React.memo(function TopHeader({
   unreadBookingsCount = 0,
   onNavigate,
   onOpenBag,
+  onOpenIndex,
   onOpenFeedback,
   onOpenOwnerInbox,
   onTriggerHaptic,
@@ -110,7 +112,7 @@ export const TopHeader = React.memo(function TopHeader({
         {
           id: 'club',
           label: 'WClub Biggs VIP',
-          meta: 'Social & Charts',
+          meta: 'Social · Talent · Charts',
           plateTone: 'navy',
           Icon: Trophy,
         },
@@ -119,13 +121,6 @@ export const TopHeader = React.memo(function TopHeader({
           label: 'Games & Quests',
           plateTone: 'copper',
           Icon: Gamepad2,
-        },
-        {
-          id: 'talent',
-          label: 'Talent Market',
-          meta: 'Talent & Cities',
-          plateTone: 'teal',
-          Icon: Briefcase,
         },
         {
           id: 'profile',
@@ -172,7 +167,7 @@ export const TopHeader = React.memo(function TopHeader({
   return (
     <>
       <header
-        className="fixed top-0 left-0 right-0 z-30 w-full flex justify-between items-center gap-2 sm:gap-3 px-2.5 sm:px-6 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 sm:py-2 bg-[#0F0C0A]/90 md:bg-[#0F0C0A]/80 md:backdrop-blur-md border-b border-white/10 text-[#FAF7F0] transition-all duration-200"
+        className="fixed top-0 left-0 right-0 z-30 w-full flex justify-between items-center gap-1.5 sm:gap-3 px-2 sm:px-6 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 sm:py-2 bg-[#0F0C0A]/92 md:bg-[#0F0C0A]/80 md:backdrop-blur-md border-b border-white/10 text-[#FAF7F0] transition-all duration-200"
         style={{
           opacity: mobileMenuOpen ? 1 : heroScrollOpacity,
           transform: `translateY(${mobileMenuOpen ? 0 : (1 - heroScrollOpacity) * -100}%)`,
@@ -185,7 +180,7 @@ export const TopHeader = React.memo(function TopHeader({
           className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 bg-transparent border-0 py-1 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
           onClick={() => onNavigate('bio')}
         >
-          <span className="w-7 h-7 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0 group-hover:scale-105 transition-transform">
+          <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0 group-hover:scale-105 transition-transform">
             <img
               src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
               alt="Thewclubbiggs Logo"
@@ -195,15 +190,15 @@ export const TopHeader = React.memo(function TopHeader({
             />
           </span>
           <span
-            className="text-[14px] sm:text-[16px] tracking-tight text-white font-semibold leading-none truncate"
+            className="text-[13px] min-[390px]:text-[14px] sm:text-[16px] tracking-tight text-white font-semibold leading-none whitespace-nowrap"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
             Thewclubbiggs®
           </span>
         </button>
 
-        {/* Zone 2: Owner Inbox (when signed in as Owner), Bag, Profile & Menu */}
-        <div className="flex items-center gap-1.5 sm:gap-1.5 z-20 shrink-0">
+        {/* Zone 2: Owner Inbox (when signed in as Owner), Map, Bag, Profile & Menu */}
+        <div className="flex items-center gap-1 sm:gap-1.5 z-20 shrink-0">
           {isOwnerAdmin && onOpenOwnerInbox && (
             <button
               type="button"
@@ -217,10 +212,10 @@ export const TopHeader = React.memo(function TopHeader({
                   : 'Owner Bookings Inbox'
               }
               title="Owner Bookings Inbox"
-              className="relative h-9 sm:h-8 px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[11px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
+              className="relative h-8 px-2 sm:px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[11px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
             >
               <Inbox className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-              <span className="hidden min-[380px]:inline">Inbox</span>
+              <span className="hidden min-[460px]:inline">Inbox</span>
               {unreadBookingsCount > 0 && (
                 <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#D92D20] text-white text-[10px] font-mono font-bold inline-flex items-center justify-center leading-none tabular-nums">
                   {unreadBookingsCount > 99 ? '99+' : unreadBookingsCount}
@@ -232,6 +227,23 @@ export const TopHeader = React.memo(function TopHeader({
           <div className="hidden md:flex items-center">
             <PWAInstallButton variant="header" />
           </div>
+
+          {onOpenIndex && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenIndex();
+                onTriggerHaptic(8);
+              }}
+              aria-label="Open Site Map"
+              title="Site Map"
+              className="h-8 px-2 sm:px-2.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/20 text-white text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            >
+              <MapIcon className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.3} />
+              <span className="hidden min-[430px]:inline">Map</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -245,10 +257,10 @@ export const TopHeader = React.memo(function TopHeader({
             }}
             aria-label="Open Bag"
             title="Bag"
-            className="toy-btn toy-brown h-9 sm:h-8 px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-brown h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.4} />
-            <span className="hidden min-[380px]:inline">Bag</span>
+            <span className="hidden min-[430px]:inline">Bag</span>
           </button>
 
           <button
@@ -264,12 +276,13 @@ export const TopHeader = React.memo(function TopHeader({
                 ? `Profile · ${profileDisplayName}`
                 : 'Profile & optional Paid Member Sign Up'
             }
-            className="toy-btn toy-navy h-9 w-9 sm:h-8 p-0 sm:w-auto sm:pl-1 sm:pr-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-navy h-8 w-8 p-0 sm:w-auto sm:pl-1 sm:pr-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             {profileAvatarUrl ? (
               <img
                 src={profileAvatarUrl}
                 alt={profileDisplayName || 'Profile'}
+                decoding="async"
                 className="w-5 h-5 rounded-full object-cover border border-white/40 shrink-0"
               />
             ) : (
@@ -297,10 +310,10 @@ export const TopHeader = React.memo(function TopHeader({
             aria-controls="universal-navigation-drawer"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             title="Menu"
-            className="toy-btn toy-orange h-9 sm:h-8 px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-orange h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <Menu className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={2.5} />
-            <span className="hidden min-[380px]:inline">Menu</span>
+            <span className="hidden min-[370px]:inline">Menu</span>
             <ChevronDown
               className={`w-3 h-3 text-white/90 shrink-0 transition-transform duration-150 ${
                 mobileMenuOpen ? 'rotate-180' : 'rotate-0'
@@ -336,6 +349,34 @@ export const TopHeader = React.memo(function TopHeader({
       >
         {/* Scrollable Dropdown Menu Links */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-2 space-y-2">
+          {onOpenIndex && (
+            <div className="pb-1.5 border-b border-white/10">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenIndex();
+                  onTriggerHaptic(8);
+                }}
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/16 border border-white/15 text-left cursor-pointer transition-colors"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-white text-[#111111] flex items-center justify-center shrink-0">
+                    <MapIcon className="w-4 h-4" strokeWidth={2.3} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-extrabold text-white leading-tight truncate">
+                      Site Map
+                    </span>
+                    <span className="block text-[10px] text-white/65 leading-tight truncate">
+                      Quick guide to every feature on the site
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          )}
           {isOwnerAdmin && onOpenOwnerInbox && (
             <div className="pb-2 border-b border-white/10">
               <button

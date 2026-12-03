@@ -5,7 +5,6 @@
 
 import {
   BarChart3,
-  Briefcase,
   Camera,
   ChevronRight,
   Disc3,
@@ -23,7 +22,8 @@ export type VipHubSubView =
   | 'menu'
   | 'analytics'
   | 'social'
-  | 'leaderboard';
+  | 'leaderboard'
+  | 'talent';
 
 interface VipLifeOsHubProps {
   profile: ListenerProfile | null;
@@ -100,28 +100,30 @@ export function VipLifeOsHub({
           style={{ background: 'linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%)' }}
         >
           <Camera className="w-3.5 h-3.5" strokeWidth={2.4} />
-          <span>{unreadMentionCount > 0 ? `Live Chat (${unreadMentionCount})` : 'Open Live Chat'}</span>
+          <span>{unreadMentionCount > 0 ? `WClub Social (${unreadMentionCount})` : 'Open WClub Social'}</span>
         </button>
       </div>
 
-      {/* 2x2 VIP COMMUNITY HUB TILES */}
+      {/* VIP COMMUNITY HUB TILES (Talent Market is Blended Inside WClub Social) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {[
           {
+            title: 'WClub Social · Talent & Deals',
+            desc: 'For You pics, videos, Dress-Up fits, Talent Market, collabs & chat',
+            sub: unreadMentionCount > 0 ? `${unreadMentionCount} new · Blended Social & Market` : 'Mini Social App + Talent Market',
+            iconBg: 'linear-gradient(135deg, #18181B 0%, #3F3F46 100%)',
+            Icon: Camera,
+            featured: true,
+            onClick: () => onOpenVipSubView('social'),
+          },
+          {
             title: 'Leaderboards',
-            desc: 'Score, Points, W rankings & Talent Marketplace deals',
+            desc: 'Score, Points & W club rankings',
             sub: `${leaderboardCount} ranked`,
             iconBg: 'linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)',
             Icon: Trophy,
+            featured: false,
             onClick: () => openLeaderboard('score'),
-          },
-          {
-            title: 'Live Chat',
-            desc: 'Group chat, notes, forum & music battles',
-            sub: unreadMentionCount > 0 ? `${unreadMentionCount} new` : 'Social Wall',
-            iconBg: 'linear-gradient(135deg, #60A5FA 0%, #2563EB 100%)',
-            Icon: Camera,
-            onClick: () => onOpenVipSubView('social'),
           },
           {
             title: 'Analytics',
@@ -129,9 +131,10 @@ export function VipLifeOsHub({
             sub: `${totalSiteVisits.toLocaleString()} visits`,
             iconBg: 'linear-gradient(135deg, #FDBA74 0%, #F97316 100%)',
             Icon: BarChart3,
+            featured: false,
             onClick: () => onOpenVipSubView('analytics'),
           },
-        ].map((tile, idx, arr) => (
+        ].map((tile) => (
           <button
             key={tile.title}
             type="button"
@@ -140,7 +143,7 @@ export function VipLifeOsHub({
               tile.onClick();
             }}
             className={`group rounded-[24px] bg-white/78 hover:bg-white/95 backdrop-blur-md border border-white/90 p-4 sm:p-5 text-left shadow-[0_12px_28px_rgba(30,27,75,0.06)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3 ${
-              arr.length % 2 === 1 && idx === arr.length - 1 ? 'sm:col-span-2' : ''
+              tile.featured ? 'sm:col-span-2' : ''
             }`}
           >
             <div className="flex items-center gap-3.5 min-w-0">
@@ -165,7 +168,7 @@ export function VipLifeOsHub({
         ))}
       </div>
 
-      {/* SUBTLE 2-LINK FOOTER STRIP (STREAM MUSIC & TALENT MARKET) */}
+      {/* SUBTLE FOOTER LINK (STREAM MUSIC) */}
       <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
         <button
           type="button"
@@ -177,17 +180,6 @@ export function VipLifeOsHub({
         >
           <Disc3 className="w-3.5 h-3.5 text-blue-600" />
           <span>Stream Music ({allCatalog.length}+)</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onTriggerHaptic(6);
-            onNavigateModal('talent');
-          }}
-          className="px-3.5 py-1.5 rounded-full bg-white/70 hover:bg-white border border-white/90 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-        >
-          <Briefcase className="w-3.5 h-3.5 text-teal-600" />
-          <span>Talent Market</span>
         </button>
       </div>
     </div>

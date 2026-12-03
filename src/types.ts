@@ -72,6 +72,7 @@ export interface ListenerProfile {
   completedQuestIds?: string[];
   redeemedRewardIds?: string[];
   city?: string;
+  age?: string | number;
   socialHandle?: string;
   wheelSpins?: number;
   battlesVoted?: number;

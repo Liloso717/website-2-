@@ -11,20 +11,24 @@ import {
   AtSign,
   Award,
   Bell,
+  Briefcase,
   Check,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Copy,
   Crown,
   Disc3,
   Flame,
   Globe,
   Heart,
+  ImagePlus,
   KeyRound,
   Lightbulb,
   Link2,
   Lock,
   Megaphone,
+  Menu,
   MessageCircle,
   MessageSquare,
   MessagesSquare,
@@ -141,6 +145,7 @@ interface SocialWallModalProps {
   initialSectionTab?: WallSectionTab;
   initialSectionTabKey?: number;
   embeddedInVip?: boolean;
+  talentMarketSlot?: React.ReactNode;
 }
 
 interface OfficialAnnouncement {
@@ -197,7 +202,7 @@ const OFFICIAL_ANNOUNCEMENTS: OfficialAnnouncement[] = [
   },
 ];
 
-type WallSectionTab = 'chat' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions';
+type WallSectionTab = 'chat' | 'deals' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions';
 
 const FORUM_CATEGORIES: ForumCategory[] = [
   'Music & Stems',
@@ -422,21 +427,31 @@ export function SocialWallModal({
   initialSectionTab,
   initialSectionTabKey,
   embeddedInVip = false,
+  talentMarketSlot,
 }: SocialWallModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { followedIds } = useFollowedProfiles();
-  const [sectionTab, setSectionTab] = useState<'menu' | WallSectionTab>(() => {
-    if (initialSectionTab === 'mentions') return 'chat';
+  const [sectionTab, setSectionTab] = useState<WallSectionTab>(() => {
+    if (initialSectionTab === 'mentions' || initialSectionTab === 'deals') return 'chat';
     if (initialSectionTab) return initialSectionTab;
-    return 'menu';
+    return 'chat';
   });
   const [chatSubView, setChatSubView] = useState<
-    'room' | 'feed' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
-  >(initialSectionTab === 'mentions' ? 'mentions' : 'room');
+    'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
+  >(
+    initialSectionTab === 'mentions'
+      ? 'mentions'
+      : initialSectionTab === 'deals'
+      ? 'deals'
+      : 'feed'
+  );
   const [forumSubView, setForumSubView] = useState<'discussions' | 'announcements'>('discussions');
+  const [showAppMenu, setShowAppMenu] = useState(false);
+  const [fitComposerOpen, setFitComposerOpen] = useState(false);
 
-  const navigateWallSubView = (next: 'menu' | WallSectionTab) => {
+  const navigateWallSubView = (next: WallSectionTab) => {
     setSectionTab(next);
+    setShowAppMenu(false);
     onTriggerHaptic(8);
     const scrollParent = containerRef.current?.closest('.editorial-modal-surface');
     if (scrollParent) {
@@ -448,8 +463,14 @@ export function SocialWallModal({
     if (initialSectionTab === 'mentions') {
       setSectionTab('chat');
       setChatSubView('mentions');
+    } else if (initialSectionTab === 'deals') {
+      setSectionTab('chat');
+      setChatSubView('deals');
     } else if (initialSectionTab) {
       setSectionTab(initialSectionTab);
+      if (initialSectionTab === 'chat') {
+        setChatSubView('feed');
+      }
     }
   }, [initialSectionTab, initialSectionTabKey]);
 
@@ -1003,16 +1024,25 @@ export function SocialWallModal({
     onTriggerHaptic(6);
   };
 
-  const isSocialFeedMode = chatSubView === 'feed';
+  const isSocialFeedMode =
+    (sectionTab === 'chat' && (chatSubView === 'feed' || chatSubView === 'deals')) ||
+    sectionTab === 'notes' ||
+    sectionTab === 'forum' ||
+    sectionTab === 'battles' ||
+    sectionTab === 'suggestions';
   const isSocialProfileMode =
-    chatSubView === 'profile' || chatSubView === 'following' || chatSubView === 'followers';
+    sectionTab === 'chat' &&
+    (chatSubView === 'profile' || chatSubView === 'following' || chatSubView === 'followers');
   const isMessagesMode =
-    chatSubView === 'room' || chatSubView === 'announcements' || chatSubView === 'mentions';
+    sectionTab === 'chat' &&
+    (chatSubView === 'room' || chatSubView === 'announcements' || chatSubView === 'mentions');
 
   const sectionTitle =
     sectionTab === 'chat'
-      ? isSocialFeedMode
-        ? 'VIP Social Feed'
+      ? chatSubView === 'deals'
+        ? 'Talent & Deals'
+        : chatSubView === 'feed'
+        ? 'WClub Social'
         : isSocialProfileMode
         ? listenerProfile?.handle || 'VIP Profile'
         : chatSubView === 'room'
@@ -1023,19 +1053,21 @@ export function SocialWallModal({
         ? 'Announcements'
         : '@Mentions'
       : sectionTab === 'notes'
-      ? 'Wall Notes'
+      ? 'Social Feed · Wall Notes'
       : sectionTab === 'forum'
-      ? 'Public Forum'
+      ? 'Social Feed · Public Forum'
       : sectionTab === 'battles'
-      ? 'Music Battles'
-      : 'Feedback & Votes';
+      ? 'Social Feed · Music Battles'
+      : 'Social Feed · Feedback & Votes';
 
   const sectionSubtitle =
     sectionTab === 'chat'
-      ? isSocialFeedMode
-        ? 'Instagram-style feed · stories, photos & drops'
+      ? chatSubView === 'deals'
+        ? `${ugcBookings.length} active deal${ugcBookings.length === 1 ? '' : 's'} · brand collabs & offers`
+        : chatSubView === 'feed'
+        ? 'Posts, deals, notes, forum, battles & votes'
         : isSocialProfileMode
-        ? `${followedIds.length} following · posts & community`
+        ? `${followedIds.length} following · quick facts & posts`
         : activeCustomGroup && chatSubView === 'room'
         ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} · ${activeCustomGroup.memberCount} member${activeCustomGroup.memberCount === 1 ? '' : 's'} · by ${activeCustomGroup.creatorHandle}`
         : `${chatMessages.length} messages · ${visibleCreatorGroups.length} creator group${visibleCreatorGroups.length === 1 ? '' : 's'}`
@@ -1047,452 +1079,278 @@ export function SocialWallModal({
       ? `${musicBattles.length} active track matchups`
       : `${suggestions.length} listener ideas`;
 
+  const isHomeFeedActive = sectionTab === 'chat' && (chatSubView === 'feed' || chatSubView === 'deals');
+
   return (
     <div
       ref={containerRef}
-      className="lg-social-shell rounded-[28px] p-3.5 sm:p-5 space-y-4 animate-fadeIn overflow-visible"
+      className="relative rounded-[28px] bg-white text-[#111111] animate-fadeIn overflow-hidden"
     >
-      {/* SOCIAL WALL INBOX & LIQUID GLASS ROOM DECK */}
-      {sectionTab === 'menu' ? (
-        <div className="space-y-4 animate-fadeIn">
-          {/* iOS Messages Top Title Row */}
-          <div className="flex items-center justify-between gap-3 px-1">
-            <div className="min-w-0">
-              <h3
-                className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                Messages &amp; Social Wall
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Group chat · Notes · Forum · Battles
-              </p>
-            </div>
+      {/* MINIMALIST MINI-APP TOP BAR: [Menu]   [★ Starburst]   [Bell] */}
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(5);
+            setShowAppMenu((prev) => !prev);
+          }}
+          aria-label="Open WClub Social channels"
+          aria-expanded={showAppMenu}
+          className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+            showAppMenu
+              ? 'bg-[#111111] text-white'
+              : 'bg-[#F4F4F6] hover:bg-neutral-200/80 text-[#111111]'
+          }`}
+        >
+          {showAppMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
 
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(5);
+            setShowAppMenu(false);
+            setSectionTab('chat');
+            setChatSubView('feed');
+          }}
+          aria-label="WClub Social Home"
+          className="flex flex-col items-center justify-center bg-transparent border-0 p-1 cursor-pointer group"
+        >
+          <svg
+            viewBox="0 0 32 32"
+            className="w-7 h-7 text-[#111111] transition-transform duration-200 group-hover:scale-105"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M16 1.5l3.2 7.4 7.7-2.4-2.4 7.7 7.4 3.2-7.4 3.2 2.4 7.7-7.7-2.4L16 30.5l-3.2-7.4-7.7 2.4 2.4-7.7-7.4-3.2 7.4-3.2-2.4-7.7 7.7 2.4L16 1.5z" />
+          </svg>
+          {!isHomeFeedActive && (
+            <span className="text-[10.5px] font-bold text-neutral-500 leading-none mt-1">
+              {sectionTitle.replace('Social Feed · ', '')}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(5);
+            setShowAppMenu(false);
+            setSectionTab('chat');
+            setChatSubView(chatSubView === 'mentions' ? 'announcements' : 'mentions');
+          }}
+          aria-label="Notifications and Mentions"
+          className={`relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+            sectionTab === 'chat' &&
+            (chatSubView === 'mentions' || chatSubView === 'announcements')
+              ? 'bg-[#111111] text-white'
+              : 'bg-[#F4F4F6] hover:bg-neutral-200/80 text-[#111111]'
+          }`}
+        >
+          <Bell className="w-[19px] h-[19px]" fill="currentColor" />
+          {unreadMentionCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+              {unreadMentionCount}
+            </span>
+          )}
+        </button>
+      </header>
+
+      {/* CLEAN SLIDE-DOWN CHANNELS DRAWER (All Community Rooms Integrated Inside WClub Social) */}
+      {showAppMenu && (
+        <div className="mx-4 mb-3 rounded-[24px] bg-[#F7F7F8] border border-neutral-200/90 p-2.5 animate-fadeIn space-y-2">
+          <div className="px-2 pt-1 flex items-center justify-between">
+            <span className="text-xs font-bold text-[#111111]">WClub Social Channels</span>
             {!embeddedInVip && (
               <button
                 type="button"
                 onClick={() => {
+                  setShowAppMenu(false);
                   onNavigateModal('club');
                   onTriggerHaptic(8);
                 }}
-                className="lg-pill lg-obsidian pl-2 pr-4 py-2 min-h-[44px] text-xs font-semibold cursor-pointer gap-2 whitespace-nowrap shrink-0"
+                className="text-xs font-bold text-neutral-600 hover:text-[#111111] cursor-pointer bg-transparent border-0 p-0"
               >
-                <span className="lg-icon-lens w-6 h-6">
-                  <Trophy className="w-3.5 h-3.5 text-amber-300" strokeWidth={2.2} />
-                </span>
-                <span>VIP Club</span>
+                VIP Hub →
               </button>
             )}
           </div>
-
-          {/* Pinned iMessage Group Chat Preview Row */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => {
-              setChatSubView('room');
-              navigateWallSubView('chat');
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setChatSubView('room');
-                navigateWallSubView('chat');
-              }
-            }}
-            className="w-full rounded-[24px] bg-white/92 hover:bg-white border border-white shadow-[0_8px_24px_-10px_rgba(15,23,42,0.14)] p-3.5 sm:p-4 transition-all cursor-pointer flex items-center justify-between gap-3 text-left"
-          >
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              {/* Unread blue iMessage dot when mentions exist */}
-              {unreadMentionCount > 0 && (
-                <span
-                  className="w-2.5 h-2.5 rounded-full bg-[#007AFF] shrink-0"
-                  aria-label={`${unreadMentionCount} unread mentions`}
-                />
-              )}
-
-              {/* Stacked Group Chat Avatars */}
-              <div className="flex -space-x-2.5 shrink-0">
-                {groupStackMembers.slice(0, 3).map((member) => (
-                  <MemberAvatar
-                    key={member.id}
-                    name={member.name}
-                    avatarDataUrl={member.avatarDataUrl}
-                    tone={member.tone}
-                    size="sm"
-                  />
-                ))}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm sm:text-[15px] font-bold text-slate-900 truncate">
-                    The W Club Group Chat
-                  </span>
-                  <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
-                    {latestChatMsg ? formatRelativeTime(latestChatMsg.createdAt) : 'Live'}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 truncate mt-0.5">
-                  {unreadMentionCount > 0
-                    ? `${unreadMentionCount} new @mention${unreadMentionCount === 1 ? '' : 's'} · ${
-                        latestChatMsg ? `${latestChatMsg.authorName}: ${latestChatMsg.content}` : `${chatMessages.length} msgs`
-                      }`
-                    : latestChatMsg
-                      ? `${latestChatMsg.authorName}: ${latestChatMsg.content}`
-                      : 'Tap to drop a message, check @mentions, or join the live Space'}
-                </p>
-              </div>
-            </div>
-
-            <span className="lg-pill lg-cyan pl-2 pr-3.5 py-2 min-h-[40px] text-xs font-semibold gap-2 whitespace-nowrap shrink-0 hidden sm:inline-flex">
-              <span className="lg-icon-lens w-6 h-6">
-                <MessageSquare className="w-3.5 h-3.5 text-cyan-200" strokeWidth={2.2} />
-              </span>
-              <span>Open Chat</span>
-            </span>
-            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 sm:hidden" />
-          </div>
-
-          {/* Creator Public & Private Group Chats Strip */}
-          <div className="rounded-[24px] bg-white/88 border border-white p-3.5 sm:p-4 shadow-[0_8px_24px_-10px_rgba(15,23,42,0.1)] space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                  <Users className="w-4 h-4 text-[#007AFF] shrink-0" strokeWidth={2.3} />
-                  <span>Creator Group Chats</span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                  {publicGroupCount} public · {privateGroupCount} private unlocked · Form your own room
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setChatSubView('room');
-                  setShowCreateGroupForm(true);
-                  setShowJoinCodeBox(false);
-                  navigateWallSubView('chat');
-                }}
-                className="lg-pill lg-obsidian pl-2.5 pr-3.5 py-1.5 min-h-[36px] text-xs font-semibold cursor-pointer gap-1.5 whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5 text-cyan-300" strokeWidth={2.5} />
-                <span>New Group</span>
-              </button>
-            </div>
-
-            {visibleCreatorGroups.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                {visibleCreatorGroups.slice(0, 8).map((group) => (
-                  <button
-                    key={group.roomId}
-                    type="button"
-                    onClick={() => {
-                      setActiveGroupId(group.roomId);
-                      setChatSubView('room');
-                      setShowCreateGroupForm(false);
-                      navigateWallSubView('chat');
-                    }}
-                    className="px-3 py-1.5 min-h-[36px] rounded-2xl bg-[#F2F5FB] hover:bg-[#E7EFFD] border border-slate-200/80 text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                  >
-                    {group.visibility === 'private' ? (
-                      <Lock className="w-3 h-3 text-violet-600 shrink-0" strokeWidth={2.4} />
-                    ) : (
-                      <Globe className="w-3 h-3 text-[#007AFF] shrink-0" strokeWidth={2.4} />
-                    )}
-                    <span className="max-w-[140px] truncate">{group.name}</span>
-                    <span className="text-[10px] text-slate-400 tabular-nums">
-                      {group.memberCount}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Liquid Glass UI Kit Room Buttons (2-Column Showcase Grid) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {(
               [
                 {
-                  id: 'notes' as WallSectionTab,
-                  title: 'Wall Notes',
-                  subtitle: `${wallNotes.length} pinned notes & clips`,
-                  glassClass: 'lg-sunset',
-                  isLight: false,
+                  id: 'feed',
+                  label: 'For You',
+                  meta: 'Pics, videos & fits',
+                  active: sectionTab === 'chat' && chatSubView === 'feed',
+                  Icon: Flame,
+                  onClick: () => {
+                    setSectionTab('chat');
+                    setChatSubView('feed');
+                    setShowAppMenu(false);
+                    onTriggerHaptic(5);
+                  },
+                },
+                {
+                  id: 'deals',
+                  label: 'Talent & Deals',
+                  meta: 'Market & collabs',
+                  active: sectionTab === 'chat' && chatSubView === 'deals',
+                  Icon: Briefcase,
+                  onClick: () => {
+                    setSectionTab('chat');
+                    setChatSubView('deals');
+                    setShowAppMenu(false);
+                    onTriggerHaptic(5);
+                  },
+                },
+                {
+                  id: 'room',
+                  label: 'Group Chat',
+                  meta: `${chatMessages.length} msgs`,
+                  active: sectionTab === 'chat' && chatSubView === 'room',
+                  Icon: MessageSquare,
+                  onClick: () => {
+                    setSectionTab('chat');
+                    setChatSubView('room');
+                    setShowAppMenu(false);
+                    onTriggerHaptic(5);
+                  },
+                },
+                {
+                  id: 'notes',
+                  label: 'Wall Notes',
+                  meta: `${wallNotes.length} pinned`,
+                  active: sectionTab === 'notes',
                   Icon: StickyNote,
-                  iconColor: 'text-amber-200',
+                  onClick: () => navigateWallSubView('notes'),
                 },
                 {
-                  id: 'forum' as WallSectionTab,
-                  title: 'Public Forum',
-                  subtitle: `${forumThreads.length} threads · announcements`,
-                  glassClass: 'lg-obsidian',
-                  isLight: false,
+                  id: 'forum',
+                  label: 'Public Forum',
+                  meta: `${forumThreads.length} threads`,
+                  active: sectionTab === 'forum',
                   Icon: MessagesSquare,
-                  iconColor: 'text-indigo-200',
+                  onClick: () => navigateWallSubView('forum'),
                 },
                 {
-                  id: 'battles' as WallSectionTab,
-                  title: 'Music Battles',
-                  subtitle: `${musicBattles.length} head-to-head matchups`,
-                  glassClass: 'lg-emerald',
-                  isLight: false,
+                  id: 'battles',
+                  label: 'Music Battles',
+                  meta: `${musicBattles.length} matchups`,
+                  active: sectionTab === 'battles',
                   Icon: Swords,
-                  iconColor: 'text-emerald-200',
+                  onClick: () => navigateWallSubView('battles'),
                 },
                 {
-                  id: 'suggestions' as WallSectionTab,
-                  title: 'Feedback & Votes',
-                  subtitle: `${suggestions.length} listener roadmap ideas`,
-                  glassClass: 'lg-violet',
-                  isLight: false,
+                  id: 'suggestions',
+                  label: 'Votes',
+                  meta: `${suggestions.length} ideas`,
+                  active: sectionTab === 'suggestions',
                   Icon: Lightbulb,
-                  iconColor: 'text-violet-200',
+                  onClick: () => navigateWallSubView('suggestions'),
                 },
               ] as const
-            ).map(({ id, title, subtitle, glassClass, isLight, Icon, iconColor }, idx, arr) => (
+            ).map(({ id, label, meta, active, Icon, onClick }) => (
               <button
                 key={id}
                 type="button"
-                onClick={() => navigateWallSubView(id)}
-                className={`lg-pill ${glassClass} !justify-between w-full px-3.5 py-3 min-h-[64px] text-left cursor-pointer gap-3 ${
-                  arr.length % 2 === 1 && idx === arr.length - 1 ? 'sm:col-span-2' : ''
+                onClick={onClick}
+                className={`px-3 py-2.5 rounded-2xl text-left flex items-center gap-2.5 cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#111111] text-white'
+                    : 'bg-white hover:bg-neutral-100 text-[#111111] border border-neutral-200/70'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className={`${
-                      isLight ? 'lg-icon-lens-light' : 'lg-icon-lens'
-                    } w-9 h-9`}
+                <Icon className="w-4 h-4 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold leading-tight truncate">{label}</div>
+                  <div
+                    className={`text-[10.5px] truncate tabular-nums ${
+                      active ? 'text-white/70' : 'text-neutral-500'
+                    }`}
                   >
-                    <Icon className={`w-4 h-4 ${iconColor}`} strokeWidth={2.2} />
-                  </span>
-                  <div className="min-w-0">
-                    <div
-                      className={`text-sm font-semibold leading-tight truncate ${
-                        isLight ? 'text-slate-900' : 'text-white'
-                      }`}
-                    >
-                      {title}
-                    </div>
-                    <div
-                      className={`text-[11px] mt-0.5 tabular-nums truncate ${
-                        isLight ? 'text-slate-500' : 'text-white/75'
-                      }`}
-                    >
-                      {subtitle}
-                    </div>
+                    {meta}
                   </div>
                 </div>
-                <span
-                  className={`${
-                    isLight ? 'lg-icon-lens-light text-slate-600' : 'lg-icon-lens text-white/85'
-                  } w-7 h-7`}
-                >
-                  <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
-                </span>
               </button>
-            ))}
-          </div>
-
-          {/* Quiet Unboxed Club Points Tip */}
-          <div className="px-2 pt-1 text-[11px] text-slate-500 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 tabular-nums text-center">
-            <span className="font-semibold text-slate-700">Club Points</span>
-            <span aria-hidden="true">·</span>
-            <span>Chat +25</span>
-            <span aria-hidden="true">·</span>
-            <span>Wall Pin +60</span>
-            <span aria-hidden="true">·</span>
-            <span>Forum +75</span>
-            <span aria-hidden="true">·</span>
-            <span>Reply +35</span>
-            <span aria-hidden="true">·</span>
-            <span>Vote +20</span>
-          </div>
-        </div>
-      ) : (
-        /* iMessage Translucent Navigation Top Bar with Liquid Glass Back Button */
-        <div className="rounded-[22px] bg-white/88 border border-white px-3 py-2 shadow-[0_6px_18px_-8px_rgba(15,23,42,0.14)] flex items-center justify-between gap-2 animate-fadeIn">
-          <button
-            type="button"
-            onClick={() => navigateWallSubView('menu')}
-            className="lg-pill lg-silver pl-2 pr-3.5 py-1.5 min-h-[40px] text-xs font-semibold cursor-pointer gap-1 whitespace-nowrap shrink-0"
-          >
-            <ChevronLeft className="w-4 h-4 text-[#007AFF]" strokeWidth={2.5} />
-            <span className="text-[#007AFF]">Messages</span>
-          </button>
-
-          <div className="min-w-0 text-center flex-1 px-1">
-            <div className="text-sm font-bold text-slate-900 truncate leading-tight">
-              {sectionTitle}
-            </div>
-            <div className="text-[11px] text-slate-500 truncate tabular-nums">
-              {sectionSubtitle}
-            </div>
-          </div>
-
-          {/* Right Group Avatar Stack (iMessage group indicator) */}
-          <div className="flex -space-x-2 shrink-0">
-            {groupStackMembers.slice(0, 3).map((member) => (
-              <MemberAvatar
-                key={member.id}
-                name={member.name}
-                avatarDataUrl={member.avatarDataUrl}
-                tone={member.tone}
-                size="xs"
-              />
             ))}
           </div>
         </div>
       )}
 
-      {/* SECTION 1: LIVE GROUP CHAT (iMessage Vibes + Voice Morph + Liquid Glass Buttons) */}
+      {/* SUB-TABS WHEN IN MESSAGES / NOTIFICATIONS */}
+      {isMessagesMode && (
+        <div className="px-4 pb-2.5 border-b border-neutral-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            onClick={() => {
+              setChatSubView('room');
+              onTriggerHaptic(5);
+            }}
+            className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              chatSubView === 'room'
+                ? 'bg-[#111111] text-white'
+                : 'bg-[#F4F4F6] text-neutral-600 hover:text-[#111111]'
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span>Group Chat ({chatMessages.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setChatSubView('announcements');
+              onTriggerHaptic(5);
+            }}
+            className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              chatSubView === 'announcements'
+                ? 'bg-[#111111] text-white'
+                : 'bg-[#F4F4F6] text-neutral-600 hover:text-[#111111]'
+            }`}
+          >
+            <Megaphone className="w-3.5 h-3.5" />
+            <span>Updates ({OFFICIAL_ANNOUNCEMENTS.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setChatSubView('mentions');
+              onTriggerHaptic(5);
+            }}
+            className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              chatSubView === 'mentions'
+                ? 'bg-[#111111] text-white'
+                : 'bg-[#F4F4F6] text-neutral-600 hover:text-[#111111]'
+            }`}
+          >
+            <AtSign className="w-3.5 h-3.5" />
+            <span>
+              @Mentions
+              {unreadMentionCount > 0
+                ? ` (${unreadMentionCount})`
+                : ` (${mentionNotifications.length})`}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* SECTION 1: WCLUB SOCIAL FEED, DEALS, PROFILE & GROUP CHAT */}
       {sectionTab === 'chat' && (
-        <div className="rounded-[24px] bg-white/92 border border-white p-3.5 sm:p-4 shadow-[0_10px_28px_-12px_rgba(15,23,42,0.14)] space-y-3.5 overflow-visible">
-          {/* Clean 3-Section Instagram-Style Switcher: Feed | Messages (Group Chat) | Profile */}
-          <div className="space-y-2.5 pb-2.5 border-b border-slate-200/75">
-            <div
-              role="tablist"
-              aria-label="VIP Social Sections"
-              className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isSocialFeedMode}
-                onClick={() => {
-                  setChatSubView('feed');
-                  onTriggerHaptic(6);
-                }}
-                className={`min-h-[40px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                  isSocialFeedMode
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Flame
-                  className={`w-3.5 h-3.5 ${
-                    isSocialFeedMode ? 'text-amber-300' : 'text-slate-500'
-                  }`}
-                  strokeWidth={2.2}
-                />
-                <span>Feed</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isMessagesMode}
-                onClick={() => {
-                  if (!isMessagesMode) setChatSubView('room');
-                  onTriggerHaptic(6);
-                }}
-                className={`min-h-[40px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                  isMessagesMode
-                    ? 'bg-[#007AFF] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <MessageSquare
-                  className={`w-3.5 h-3.5 ${
-                    isMessagesMode ? 'text-white' : 'text-slate-500'
-                  }`}
-                  strokeWidth={2.2}
-                />
-                <span>Messages</span>
-                {unreadMentionCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] leading-none tabular-nums">
-                    {unreadMentionCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isSocialProfileMode}
-                onClick={() => {
-                  setChatSubView('profile');
-                  onTriggerHaptic(6);
-                }}
-                className={`min-h-[40px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                  isSocialProfileMode
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <User
-                  className={`w-3.5 h-3.5 ${
-                    isSocialProfileMode ? 'text-white' : 'text-slate-500'
-                  }`}
-                  strokeWidth={2.2}
-                />
-                <span>Profile</span>
-              </button>
-            </div>
-
-            {/* Compact Group Chat Feature Sub-Tabs inside Messages */}
-            {isMessagesMode && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatSubView('room');
-                    onTriggerHaptic(5);
-                  }}
-                  className={`min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    chatSubView === 'room'
-                      ? 'bg-[#007AFF]/12 text-[#007AFF] border border-[#007AFF]/30'
-                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Group Chat ({chatMessages.length})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatSubView('announcements');
-                    onTriggerHaptic(5);
-                  }}
-                  className={`min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    chatSubView === 'announcements'
-                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <Megaphone className="w-3.5 h-3.5" />
-                  <span>Announcements ({OFFICIAL_ANNOUNCEMENTS.length})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatSubView('mentions');
-                    onTriggerHaptic(5);
-                  }}
-                  className={`min-h-[34px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    chatSubView === 'mentions'
-                      ? 'bg-violet-100 text-violet-900 border border-violet-300'
-                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <AtSign className="w-3.5 h-3.5" />
-                  <span>
-                    @Mentions
-                    {unreadMentionCount > 0
-                      ? ` (${unreadMentionCount} new)`
-                      : ` (${mentionNotifications.length})`}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-
+        <div
+          className={
+            chatSubView === 'feed' ||
+            chatSubView === 'deals' ||
+            chatSubView === 'following' ||
+            chatSubView === 'followers' ||
+            chatSubView === 'profile'
+              ? 'overflow-visible'
+              : 'p-3.5 sm:p-4 space-y-3.5 pb-20 overflow-visible'
+          }
+        >
           {chatSubView === 'feed' ||
+          chatSubView === 'deals' ||
           chatSubView === 'following' ||
           chatSubView === 'followers' ||
           chatSubView === 'profile' ? (
@@ -1508,10 +1366,14 @@ export function SocialWallModal({
               profileReviews={profileReviews}
               ugcBookings={ugcBookings}
               currentTrackTitle={currentTrackTitle}
+              composerOpen={fitComposerOpen}
+              onOpenComposer={() => setFitComposerOpen(true)}
+              onCloseComposer={() => setFitComposerOpen(false)}
               onSelectProfile={onSelectProfile}
               onNavigateModal={onNavigateModal}
               onTriggerHaptic={onTriggerHaptic}
               onRecordCommunityAction={onRecordCommunityAction}
+              talentMarketSlot={talentMarketSlot}
             />
           ) : chatSubView === 'announcements' ? (
             <div className="space-y-3 animate-fadeIn">
@@ -3474,6 +3336,107 @@ export function SocialWallModal({
           )}
         </div>
       )}
+
+      {/* SIGNATURE FLOATING CIRCULAR BOTTOM DOCK (Explore · Post Fit · Group Chat · Profile Avatar) */}
+      <nav
+        aria-label="WClub Social navigation"
+        className="sticky bottom-3 z-20 px-4 pb-3 pt-1 flex items-center justify-between gap-3 pointer-events-none"
+      >
+        <div className="flex items-center gap-2.5 pointer-events-auto">
+          <button
+            type="button"
+            aria-label="Explore Feed"
+            onClick={() => {
+              onTriggerHaptic(5);
+              setShowAppMenu(false);
+              setSectionTab('chat');
+              setChatSubView('feed');
+            }}
+            className={`w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all shadow-[0_8px_24px_rgba(0,0,0,0.12)] border ${
+              isHomeFeedActive && !fitComposerOpen
+                ? 'bg-white text-[#111111] border-neutral-200 scale-105'
+                : 'bg-white/92 text-neutral-500 hover:text-[#111111] border-neutral-200/80'
+            }`}
+          >
+            <Compass
+              className="w-5 h-5"
+              fill={isHomeFeedActive && !fitComposerOpen ? 'currentColor' : 'none'}
+            />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Post Dress-Up Fit or IRL Fit"
+            onClick={() => {
+              onTriggerHaptic(6);
+              setShowAppMenu(false);
+              setSectionTab('chat');
+              setChatSubView('feed');
+              setFitComposerOpen((prev) => !prev);
+            }}
+            className={`w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all shadow-[0_8px_24px_rgba(0,0,0,0.12)] border ${
+              fitComposerOpen
+                ? 'bg-[#111111] text-white border-[#111111] scale-105'
+                : 'bg-white/92 text-neutral-600 hover:text-[#111111] border-neutral-200/80'
+            }`}
+          >
+            <ImagePlus className="w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            aria-label="Group Chat Messages"
+            onClick={() => {
+              onTriggerHaptic(5);
+              setShowAppMenu(false);
+              setFitComposerOpen(false);
+              setSectionTab('chat');
+              setChatSubView('room');
+            }}
+            className={`relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all shadow-[0_8px_24px_rgba(0,0,0,0.12)] border ${
+              isMessagesMode
+                ? 'bg-[#111111] text-white border-[#111111] scale-105'
+                : 'bg-white/92 text-neutral-600 hover:text-[#111111] border-neutral-200/80'
+            }`}
+          >
+            <MessageCircle className="w-5 h-5" />
+            {unreadMentionCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                {unreadMentionCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Your Social Profile"
+          onClick={() => {
+            onTriggerHaptic(5);
+            setShowAppMenu(false);
+            setFitComposerOpen(false);
+            setSectionTab('chat');
+            setChatSubView('profile');
+          }}
+          className={`pointer-events-auto w-12 h-12 rounded-full p-[2px] cursor-pointer transition-transform shadow-[0_8px_24px_rgba(0,0,0,0.14)] ${
+            isSocialProfileMode
+              ? 'bg-[#111111] scale-105'
+              : 'bg-white hover:scale-105'
+          }`}
+        >
+          <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-neutral-900 text-white text-xs font-bold">
+            {listenerProfile?.avatarDataUrl ? (
+              <img
+                src={listenerProfile.avatarDataUrl}
+                alt={listenerProfile.displayName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span>{(listenerProfile?.displayName || 'W').slice(0, 2).toUpperCase()}</span>
+            )}
+          </div>
+        </button>
+      </nav>
     </div>
   );
 }

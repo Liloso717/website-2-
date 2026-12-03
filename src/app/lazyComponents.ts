@@ -103,3 +103,9 @@ export const TipArtistDialog = lazyWithRetry(() =>
     default: m.TipArtistDialog,
   }))
 );
+
+export const SiteIndexModal = lazyWithRetry(() =>
+  import('../components/SiteIndexModal').then((m) => ({
+    default: m.SiteIndexModal,
+  }))
+);

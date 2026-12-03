@@ -26,6 +26,7 @@ import {
 import { soundEngine } from '../utils/sound';
 import { ModelAngle } from '../utils/modelBaseExtractor';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
+import { savePendingSocialFit } from '../../utils/socialFitBridge';
 
 interface SocialShareModalProps {
   isOpen: boolean;
@@ -44,6 +45,7 @@ interface SocialShareModalProps {
   figurineOverrideDataUrl?: string | null;
   angle?: ModelAngle;
   poseId?: ModelPoseId;
+  onPostToWClubSocial?: () => void;
 }
 
 export const SocialShareModal: React.FC<SocialShareModalProps> = ({
@@ -63,6 +65,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
   figurineOverrideDataUrl = null,
   angle = 'front',
   poseId = 'default',
+  onPostToWClubSocial,
 }) => {
   const [format, setFormat] = useState<SocialAspectFormat>('story');
   const [shareMode, setShareMode] = useState<'outfit' | 'piece'>('outfit');
@@ -501,6 +504,28 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
 
             {/* Primary Social Export Actions */}
             <div className="flex flex-col gap-2 pt-0.5">
+              {onPostToWClubSocial && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playBling();
+                    savePendingSocialFit({
+                      kind: 'game',
+                      name: editionTitle || 'Fitcheck Look',
+                      colorwayId: colorway.id,
+                      backdropId: backdrop.id,
+                      itemIds: equippedItems.map((e) => e.itemId),
+                      caption: captionText.trim(),
+                    });
+                    onPostToWClubSocial();
+                  }}
+                  className="w-full h-11 rounded-full bg-[#111111] hover:bg-black text-white inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-colors shadow-md"
+                >
+                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <span>Post Fit to WClub Social</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 disabled={!card || rendering}
@@ -508,7 +533,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                 className="sims4-btn-confirm w-full h-11 rounded-full inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-display font-extrabold cursor-pointer disabled:opacity-50"
               >
                 <Share2 className="w-4 h-4 stroke-[2.5]" />
-                <span>Share to Social</span>
+                <span>Share Card Externally</span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">

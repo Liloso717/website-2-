@@ -46,13 +46,19 @@
   --motion-dur-fast: 140ms;
 }
 
+html {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   font-family: var(--font-body);
   background-color: #181614;
   color: #141413;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -2198,5 +2204,38 @@ button, a, [role="button"], input[type="range"] {
   }
   .dressup-sparkle {
     display: none;
+  }
+}
+
+/* ── Mobile Responsive Text Fit & Scroll Performance ───────────────── */
+.perf-feed-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+
+.editorial-modal-surface {
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+}
+
+.editorial-modal-surface h1,
+.editorial-modal-surface h2,
+.editorial-modal-surface h3,
+.editorial-modal-surface h4,
+.editorial-modal-surface p,
+.editorial-modal-surface a {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+  /* Prevent oversized decorative blurs from stalling mobile GPU scrolling */
+  .backdrop-blur-2xl {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
   }
 }

@@ -35,6 +35,7 @@ interface MerchShopModalProps {
 }
 
 export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
+  onNavigateModal,
   initialBagOpen = false,
   isStudioFullscreen = false,
   onToggleStudioFullscreen,
@@ -61,6 +62,10 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
             isFullscreen={isStudioFullscreen}
             onFullscreenChange={onToggleStudioFullscreen}
             onAdvertiseBrand={onAdvertiseBrand}
+            onOpenSocialApp={() => {
+              onToggleStudioFullscreen?.(false);
+              onNavigateModal('media');
+            }}
             currentUser={currentUser}
             memberDisplayName={defaultCustomerName}
             memberEmail={defaultCustomerEmail}

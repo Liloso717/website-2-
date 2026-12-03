@@ -177,12 +177,12 @@ export function SiteFooter({
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
             Contact
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             <a
               href={`mailto:${BIZ_CONTACT.email}`}
-              className="toy-btn toy-sand h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="toy-btn toy-sand min-h-[32px] py-1 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 max-w-full break-all sm:whitespace-nowrap"
             >
-              <Mail className="w-3 h-3" strokeWidth={2.4} />
+              <Mail className="w-3 h-3 shrink-0" strokeWidth={2.4} />
               <span>{BIZ_CONTACT.email}</span>
             </a>
             <button

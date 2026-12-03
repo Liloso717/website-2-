@@ -43,7 +43,10 @@ import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
 import {
   CompletedReceiptPayload,
+  computeReceiptPricing,
+  formatUsd,
   OutfitReceiptPrinter,
+  ReceiptPricingSummary,
 } from './OutfitReceiptPrinter';
 
 interface PresentModalProps {
@@ -115,6 +118,9 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     }
   });
 
+  const [liveReceiptPricing, setLiveReceiptPricing] =
+    useState<ReceiptPricingSummary | null>(null);
+
   const reelVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -123,6 +129,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     setReelError(false);
     setStorefrontBrand('all');
     setStorefrontSort('equipped');
+    setLiveReceiptPricing(null);
     const idx = MODEL_TURNTABLE_ANGLES.indexOf(initialAngle);
     setAngleStep(idx >= 0 ? idx : 0);
     setModalPoseId(activePoseId);
@@ -276,12 +283,34 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     (sum, l) => sum + Math.round(l.item.price * 100) * Math.max(1, l.qty),
     0
   );
+  const rawDisplayedCents = rawDisplayedLines.reduce(
+    (sum, l) => sum + Math.round(l.item.price * 100) * Math.max(1, l.qty),
+    0
+  );
+  const rawDisplayedQty = rawDisplayedLines.reduce(
+    (sum, l) => sum + Math.max(1, l.qty),
+    0
+  );
   const addonsCents =
     storefrontLines.length > 0 && effectiveStorefrontBrand === 'all'
       ? Math.round(colorway.price * 100) + Math.round(backdrop.price * 100)
       : 0;
+  const fullOrderAddonsCents =
+    storefrontLines.length > 0
+      ? Math.round(colorway.price * 100) + Math.round(backdrop.price * 100)
+      : 0;
   const addonsTotal = addonsCents / 100;
-  const displayTotal = (displayedLinesCents + addonsCents) / 100;
+  const defaultOrderPricing = computeReceiptPricing({
+    subtotalCents: rawDisplayedCents + fullOrderAddonsCents,
+    itemCount: rawDisplayedQty + (fullOrderAddonsCents > 0 ? 1 : 0),
+  });
+  const activeReceiptPricing = liveReceiptPricing ?? defaultOrderPricing;
+  const brandFilteredSubtotal = (displayedLinesCents + addonsCents) / 100;
+  const isShowingBrandFilter =
+    presentTab === 'storefront' && effectiveStorefrontBrand !== 'all';
+  const topHeaderTotal = isShowingBrandFilter
+    ? brandFilteredSubtotal
+    : activeReceiptPricing.totalCharged;
 
   return (
     <motion.div
@@ -381,7 +410,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 </h1>
               </div>
 
-              <div className="flex items-end gap-6 sm:gap-8 text-right shrink-0">
+              <div className="flex items-end gap-6 sm:gap-8 text-left sm:text-right shrink-0">
                 <div className="hidden sm:block">
                   <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                     Colorway
@@ -392,16 +421,19 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 </div>
                 <div>
                   <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
-                    {effectiveStorefrontBrand !== 'all'
+                    {isShowingBrandFilter
                       ? `${effectiveStorefrontBrand} Subtotal`
-                      : 'Exact Issue Total'}
+                      : presentTab === 'invoice'
+                      ? 'Total Charged · Matches Receipt'
+                      : 'Exact Issue Total · Incl. TN Tax & Logistics'}
                   </div>
                   <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#111111] leading-none mt-1">
-                    ${displayTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {formatUsd(topHeaderTotal)}
                   </div>
-                  {addonsTotal > 0 && (
-                    <div className="text-[10px] font-mono text-[#666159] mt-0.5 tabular-nums">
-                      Incl. +${addonsTotal.toLocaleString()} finish/set
+                  {!isShowingBrandFilter && (
+                    <div className="text-[10px] font-mono text-[#666159] mt-1 tabular-nums">
+                      Subtotal {formatUsd(activeReceiptPricing.subtotal)}
+                      {addonsTotal > 0 ? ` (incl. +${formatUsd(addonsTotal)} finish/set)` : ''}
                     </div>
                   )}
                 </div>
@@ -610,6 +642,8 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                     colorway={colorway}
                     backdrop={backdrop}
                     equippedItems={equippedItems}
+                    catalogLines={rawDisplayedLines}
+                    onPricingChange={setLiveReceiptPricing}
                     onOrderPlaced={onOrderPlaced}
                     onViewOnRack={onViewOnRack}
                     onCancel={() => setPresentTab('storefront')}

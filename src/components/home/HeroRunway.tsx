@@ -2,7 +2,6 @@ import type { Dispatch, SetStateAction, RefObject } from 'react';
 import { motion } from 'motion/react';
 import {
   Aperture,
-  Briefcase,
   Calendar,
   CalendarDays,
   Check,
@@ -61,12 +60,6 @@ const HERO_COLORFUL_BUTTONS: HeroButtonItem[] = [
     label: 'WClub VIP',
     toneClass: 'toy-navy',
     Icon: Trophy,
-  },
-  {
-    id: 'talent',
-    label: 'Talent Market',
-    toneClass: 'toy-teal',
-    Icon: Briefcase,
   },
   {
     id: 'Lookbook',
@@ -131,7 +124,7 @@ export function HeroRunway({
 
         <div
           ref={heroForegroundRef}
-          className="hero-foreground-parallax relative z-10 w-full max-w-[calc(100%-74px)] sm:max-w-[calc(100%-118px)] md:max-w-[460px] lg:max-w-[450px] xl:max-w-[490px]"
+          className="hero-foreground-parallax relative z-10 w-full max-w-[calc(100%-54px)] sm:max-w-[calc(100%-118px)] md:max-w-[460px] lg:max-w-[450px] xl:max-w-[490px]"
           style={{
             opacity: effectiveOpacity,
             pointerEvents: effectiveOpacity < 0.15 ? 'none' : 'auto',
@@ -143,7 +136,7 @@ export function HeroRunway({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-            className="mb-1.5 sm:mb-2 pointer-events-none select-none text-[10.5px] sm:text-[11px] font-mono tracking-[0.16em] text-[var(--scheme-accent-hover)]/85"
+            className="mb-1.5 sm:mb-2 pointer-events-none select-none text-[10px] sm:text-[11px] font-mono tracking-[0.14em] text-[var(--scheme-accent-hover)]/85"
           >
             Nashville · Rap &amp; Pop
           </motion.div>
@@ -155,7 +148,7 @@ export function HeroRunway({
             transition={{ duration: 0.48, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none select-none mb-2 text-white font-medium tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
             style={{
-              fontSize: 'clamp(22px, 4vw, 40px)',
+              fontSize: 'clamp(21px, 5.4vw, 40px)',
               lineHeight: 1.12,
               textWrap: 'balance',
             }}
@@ -171,11 +164,11 @@ export function HeroRunway({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.46, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-            className="text-white/85 mb-3.5 sm:mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] max-w-[34ch]"
+            className="text-white/85 mb-3 sm:mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] max-w-[32ch]"
             style={{
-              fontSize: 'clamp(12px, 2.2vw, 15.5px)',
+              fontSize: 'clamp(12px, 3vw, 15.5px)',
               lineHeight: 1.45,
-              minHeight: '36px',
+              minHeight: '34px',
             }}
           >
             <HeroTypewriterText text={heroPrompt} speed={38} startDelay={600} />
@@ -200,7 +193,7 @@ export function HeroRunway({
                   setOpenBagDrawerOnShop(false);
                   handleNavClick(id);
                 }}
-                className={`toy-btn ${toneClass} min-h-[38px] sm:min-h-[42px] px-3 sm:px-3.5 rounded-full text-[11.5px] sm:text-xs font-bold tracking-tight inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer`}
+                className={`toy-btn ${toneClass} min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-full text-[11px] sm:text-xs font-bold tracking-tight inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
                 <span>{label}</span>

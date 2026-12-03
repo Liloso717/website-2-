@@ -42,6 +42,7 @@ import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileFeedSection } from './ProfileFeedSection';
 import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
 import { useFollowedProfiles } from '../utils/followStorage';
+import { resolveDisplayAge } from '../utils/profileAgeStorage';
 
 interface PublicProfileCardModalProps {
   targetProfile: ListenerProfile | null;
@@ -309,6 +310,16 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
 
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold">
                       <span className="font-mono font-bold text-[#2563EB]">{atHandle}</span>
+                      {resolveDisplayAge(targetProfile) && (
+                        <>
+                          <span aria-hidden="true" className="text-slate-300">
+                            ·
+                          </span>
+                          <span className="text-slate-600 tabular-nums">
+                            Age {resolveDisplayAge(targetProfile)}
+                          </span>
+                        </>
+                      )}
                       {targetProfile.city && (
                         <>
                           <span aria-hidden="true" className="text-slate-300">
@@ -321,6 +332,21 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                         </>
                       )}
                     </div>
+                    {(targetProfile.primaryTalent || targetProfile.secondaryTalent) && (
+                      <div className="text-xs text-slate-600 pt-0.5">
+                        <span className="font-bold text-[#0F172A]">
+                          {targetProfile.primaryTalent || 'Creator'}
+                        </span>
+                        {targetProfile.secondaryTalent && (
+                          <span> · {targetProfile.secondaryTalent}</span>
+                        )}
+                      </div>
+                    )}
+                    {targetProfile.tagline && (
+                      <p className="text-xs text-slate-600 leading-relaxed pt-0.5">
+                        {targetProfile.tagline}
+                      </p>
+                    )}
                   </div>
                 </div>
 

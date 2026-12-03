@@ -111,12 +111,13 @@ export default defineConfig(() => {
       }),
     ],
     resolve: {
-      dedupe: ['react', 'react-dom'],
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
       alias: {
         '@': path.resolve(import.meta.dirname, './src'),
       },
     },
     optimizeDeps: {
+      entries: ['index.html', 'src/**/*.{ts,tsx}'],
       include: [
         'react',
         'react-dom',
@@ -126,6 +127,7 @@ export default defineConfig(() => {
         'lucide-react',
         'motion/react',
         'recharts',
+        'tailwind-merge',
         'firebase/app',
         'firebase/auth',
         'firebase/firestore',

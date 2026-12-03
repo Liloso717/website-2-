@@ -56,6 +56,11 @@ import {
 import { ToyTone } from './ToyIconPlate';
 import { formatRelativeTime as formatReviewTime } from '../utils/formatTime';
 import { CoreMetricsReport, formatUsd } from '../utils/coreMetrics';
+import {
+  resolveDisplayAge,
+  sanitizeAgeInput,
+  setProfileAge,
+} from '../utils/profileAgeStorage';
 
 interface InteractiveProfileCardProps {
   profile: ListenerProfile | null;
@@ -150,6 +155,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
     profile?.handle ? normalizeProfileSlug(profile.handle, profile.displayName) : ''
   );
   const [city, setCity] = useState(profile?.city || '');
+  const [ageInput, setAgeInput] = useState(() => resolveDisplayAge(profile));
   const [primaryTalent, setPrimaryTalent] = useState(
     normalizeTalentCategory(profile?.primaryTalent)
   );
@@ -188,6 +194,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         profile?.handle ? normalizeProfileSlug(profile.handle, profile.displayName) : ''
       );
       setCity(profile?.city || '');
+      setAgeInput(resolveDisplayAge(profile));
       setPrimaryTalent(normalizeTalentCategory(profile?.primaryTalent));
       setSecondaryTalent(normalizeTalentCategory(profile?.secondaryTalent));
       setPreferredSplitInput(
@@ -332,6 +339,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
       profile?.handle ? normalizeProfileSlug(profile.handle, profile.displayName) : ''
     );
     setCity(profile?.city || '');
+    setAgeInput(resolveDisplayAge(profile));
     setPrimaryTalent(normalizeTalentCategory(profile?.primaryTalent));
     setSecondaryTalent(normalizeTalentCategory(profile?.secondaryTalent));
     setPreferredSplitInput(
@@ -406,6 +414,9 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         talentHeadline: cleanBio.slice(0, 90),
         socialLinks: parsedSocials.socialLinks,
       });
+      if (profile?.profileId) {
+        setProfileAge(profile.profileId, ageInput);
+      }
       setShowPalette(false);
       setJustSaved(true);
       onTriggerHaptic([8, 16, 8]);
@@ -546,6 +557,28 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                     placeholder="Add city (e.g. Atlanta, GA)"
                     aria-label="City or Market"
                     className={`${inlineFieldClass} w-full text-xs font-semibold text-slate-700 placeholder:text-slate-400`}
+                  />
+                </span>
+                <span aria-hidden="true" className="text-slate-300">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1 w-[74px] shrink-0">
+                  <span className="text-[11px] font-semibold text-slate-400 select-none">Age</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={ageInput}
+                    onChange={(e) => {
+                      const next = sanitizeAgeInput(e.target.value);
+                      setAgeInput(next);
+                      if (profile?.profileId) {
+                        setProfileAge(profile.profileId, next);
+                      }
+                    }}
+                    placeholder="—"
+                    aria-label="Your age"
+                    className={`${inlineFieldClass} w-9 text-xs font-semibold text-slate-700 placeholder:text-slate-400 tabular-nums`}
                   />
                 </span>
                 {userRank && (

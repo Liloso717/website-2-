@@ -130,6 +130,7 @@ export interface DressUpStudioProps {
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
   onAdvertiseBrand?: () => void;
+  onOpenSocialApp?: () => void;
   currentUser?: { uid: string; displayName?: string | null } | null;
   memberDisplayName?: string;
   memberEmail?: string;
@@ -143,6 +144,7 @@ export function DressUpStudio({
   isFullscreen: controlledFullscreen,
   onFullscreenChange,
   onAdvertiseBrand,
+  onOpenSocialApp,
   currentUser,
   memberDisplayName,
   memberEmail,
@@ -1098,6 +1100,14 @@ export function DressUpStudio({
               ]
             }
             poseId={activePoseId}
+            onPostToWClubSocial={
+              onOpenSocialApp
+                ? () => {
+                    setIsSocialShareOpen(false);
+                    onOpenSocialApp();
+                  }
+                : undefined
+            }
           />
         )}
 
@@ -1426,7 +1436,7 @@ export function DressUpStudio({
                     };
                     setSavedLooks((prev) => [created, ...prev]);
                     soundEngine.playBling();
-                    haptics.triggerSuccess();
+                    haptics.triggerEquip();
                   }}
                   onOpenFitCheck={() => {
                     soundEngine.playTick();

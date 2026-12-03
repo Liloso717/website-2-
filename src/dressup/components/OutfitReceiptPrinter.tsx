@@ -7,14 +7,20 @@ import {
   Printer,
   ShoppingBag,
   Tag,
+  Truck,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
   BackdropOption,
   EquippedItem,
   SuitColorway,
+  WardrobeItem,
 } from '../types/wardrobe';
-import { BASE_FIGURE_PRICE, getItemById } from '../data/wardrobe';
+import {
+  BASE_FIGURE_PRICE,
+  getItemById,
+  getItemPartnerListing,
+} from '../data/wardrobe';
 import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -30,6 +36,30 @@ export interface CompletedReceiptPayload {
   totalAmount: number;
   signatureDataUrl: string;
   signatureText: string;
+  paymentMethod?: string;
+  partnerBrandLabel?: string;
+}
+
+export interface ReceiptCatalogLineInput {
+  item: WardrobeItem;
+  qty: number;
+}
+
+export interface ReceiptPricingSummary {
+  subtotalCents: number;
+  discountCents: number;
+  discountCode: string | null;
+  shippingCents: number;
+  feesCents: number;
+  taxCents: number;
+  totalChargedCents: number;
+  itemCount: number;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  fees: number;
+  tax: number;
+  totalCharged: number;
 }
 
 interface ReceiptLineItem {
@@ -37,47 +67,117 @@ interface ReceiptLineItem {
   itemId: string | null;
   name: string;
   variant: string;
-  house: string;
-  price: number;
+  brand: string;
+  qty: number;
+  unitPrice: number;
+  lineTotal: number;
 }
 
 interface OutfitReceiptPrinterProps {
   colorway: SuitColorway;
   backdrop: BackdropOption;
   equippedItems: EquippedItem[];
+  catalogLines?: ReceiptCatalogLineInput[];
+  onPricingChange?: (summary: ReceiptPricingSummary) => void;
   onOrderPlaced: (payload: CompletedReceiptPayload) => string;
   onViewOnRack: (orderId: string) => void;
   onCancel?: () => void;
 }
 
-const CATEGORY_HOUSES: Record<string, string> = {
-  bling: 'Mrbiggs717o Vault',
-  shades: 'TheWclubbiggs Optics',
-  headwear: 'Crown & Brim Atelier',
-  fits: 'Urban Legendz Couture',
-  props: 'TheWclubbiggs Studio Props',
+export const CARRIER_SHIPPING_CENTS: Record<string, number> = {
+  'UPS Next Day Air': 2500,
+  'FedEx Priority Vault': 1800,
+  'DHL Express Air': 2200,
+  'USPS Priority Express': 1400,
 };
 
-const CARRIER_OPTIONS = [
-  'UPS Next Day Air',
-  'FedEx Priority Vault',
-  'DHL Express Air',
-  'USPS Priority Express',
+export const CARRIER_OPTIONS = Object.keys(CARRIER_SHIPPING_CENTS);
+export const DEFAULT_SHIPPING_CARRIER = CARRIER_OPTIONS[0];
+export const DEFAULT_PROMO_CODE = 'CREATOR10';
+export const DEFAULT_DISCOUNT_CENTS = 1500; // -$15.00
+export const PLATFORM_FEES_CENTS = 495; // $4.95 handling & logistics fee
+export const TN_SALES_TAX_RATE = 0.0975; // TN 9.75%
+
+const PAYMENT_OPTIONS = [
+  'Visa ending in 4321',
+  'Mastercard ending in 8814',
+  'Amex ending in 7170',
+  'Apple Pay · Visa 4321',
 ];
+
+export function formatUsd(amount: number): string {
+  return `$${amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function computeReceiptPricing(params: {
+  subtotalCents: number;
+  itemCount: number;
+  promoApplied?: boolean;
+  promoCode?: string;
+  shippingCarrier?: string;
+}): ReceiptPricingSummary {
+  const {
+    subtotalCents,
+    itemCount,
+    promoApplied = true,
+    promoCode = DEFAULT_PROMO_CODE,
+    shippingCarrier = DEFAULT_SHIPPING_CARRIER,
+  } = params;
+
+  if (subtotalCents <= 0 || itemCount <= 0) {
+    return {
+      subtotalCents: 0,
+      discountCents: 0,
+      discountCode: promoApplied ? promoCode : null,
+      shippingCents: 0,
+      feesCents: 0,
+      taxCents: 0,
+      totalChargedCents: 0,
+      itemCount: 0,
+      subtotal: 0,
+      discount: 0,
+      shipping: 0,
+      fees: 0,
+      tax: 0,
+      totalCharged: 0,
+    };
+  }
+
+  const discountCents = promoApplied
+    ? Math.min(DEFAULT_DISCOUNT_CENTS, subtotalCents)
+    : 0;
+  const shippingCents =
+    CARRIER_SHIPPING_CENTS[shippingCarrier] ??
+    CARRIER_SHIPPING_CENTS[DEFAULT_SHIPPING_CARRIER];
+  const feesCents = PLATFORM_FEES_CENTS;
+  const taxableBaseCents = Math.max(0, subtotalCents - discountCents);
+  const taxCents = Math.round(taxableBaseCents * TN_SALES_TAX_RATE);
+  const totalChargedCents =
+    subtotalCents - discountCents + shippingCents + feesCents + taxCents;
+
+  return {
+    subtotalCents,
+    discountCents,
+    discountCode: promoApplied ? promoCode : null,
+    shippingCents,
+    feesCents,
+    taxCents,
+    totalChargedCents,
+    itemCount,
+    subtotal: subtotalCents / 100,
+    discount: discountCents / 100,
+    shipping: shippingCents / 100,
+    fees: feesCents / 100,
+    tax: taxCents / 100,
+    totalCharged: totalChargedCents / 100,
+  };
+}
 
 function generateReceiptNumber(): string {
   return String(Math.floor(700000 + Math.random() * 299999));
-}
-
-function formatReceiptTimestamp(d: Date): string {
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  let hours = d.getHours();
-  const minutes = String(d.getMinutes()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12 || 12;
-  return `${mm}/${dd}/${yyyy} ${hours}:${minutes} ${ampm}`;
 }
 
 function formatShortOrderDate(d: Date): string {
@@ -102,10 +202,23 @@ function buildBarcodeBars(seedStr: string): number[] {
   return bars;
 }
 
+function AsciiRule({ char }: { char: '=' | '-' }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="w-full overflow-hidden whitespace-nowrap select-none font-mono text-[10px] sm:text-[11px] leading-[1.1] tracking-[0.02em] text-[#181715]"
+    >
+      {char.repeat(96)}
+    </div>
+  );
+}
+
 export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
   colorway,
   backdrop,
   equippedItems,
+  catalogLines,
+  onPricingChange,
   onOrderPlaced,
   onViewOnRack,
   onCancel,
@@ -114,57 +227,107 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
   const [receiptNo] = useState<string>(() => generateReceiptNumber());
   const [printedAt] = useState<Date>(() => new Date());
 
-  // Build itemized invoice lines from the equipped clothing, jewelry & custom studio finish
+  // Build itemized receipt lines matching PresentModal's exact item & quantity source
   const allLineItems = useMemo<ReceiptLineItem[]>(() => {
     const pieceLines: ReceiptLineItem[] = [];
-    for (const eq of equippedItems) {
-      const meta = getItemById(eq.itemId);
-      if (!meta) continue;
-      pieceLines.push({
-        key: eq.instanceId,
-        itemId: meta.id,
-        name: meta.name,
-        variant: meta.category.charAt(0).toUpperCase() + meta.category.slice(1),
-        house: CATEGORY_HOUSES[meta.category] || 'TheWclubbiggs Vault',
-        price: meta.price,
-      });
+
+    if (catalogLines && catalogLines.length > 0) {
+      for (const line of catalogLines) {
+        const listing = getItemPartnerListing(line.item);
+        const qty = Math.max(1, line.qty);
+        pieceLines.push({
+          key: `item-${line.item.id}`,
+          itemId: line.item.id,
+          name: line.item.name,
+          variant:
+            line.item.category.charAt(0).toUpperCase() +
+            line.item.category.slice(1),
+          brand: listing.brand,
+          qty,
+          unitPrice: line.item.price,
+          lineTotal: (Math.round(line.item.price * 100) * qty) / 100,
+        });
+      }
+    } else {
+      const grouped = new Map<string, { item: WardrobeItem; qty: number }>();
+      for (const eq of equippedItems) {
+        const meta = getItemById(eq.itemId);
+        if (!meta) continue;
+        const existing = grouped.get(meta.id);
+        if (existing) {
+          existing.qty += 1;
+        } else {
+          grouped.set(meta.id, { item: meta, qty: 1 });
+        }
+      }
+
+      if (grouped.size > 0) {
+        for (const { item, qty } of grouped.values()) {
+          const listing = getItemPartnerListing(item);
+          pieceLines.push({
+            key: `item-${item.id}`,
+            itemId: item.id,
+            name: item.name,
+            variant:
+              item.category.charAt(0).toUpperCase() + item.category.slice(1),
+            brand: listing.brand,
+            qty,
+            unitPrice: item.price,
+            lineTotal: (Math.round(item.price * 100) * qty) / 100,
+          });
+        }
+      } else {
+        pieceLines.push({
+          key: 'base-model',
+          itemId: null,
+          name: 'Mrbiggs717o Studio Edition',
+          variant: `${colorway.name} · ${backdrop.name}`,
+          brand: 'TheWclubbiggs Archive',
+          qty: 1,
+          unitPrice: BASE_FIGURE_PRICE,
+          lineTotal: BASE_FIGURE_PRICE,
+        });
+      }
     }
 
-    if (pieceLines.length === 0) {
-      pieceLines.push({
-        key: 'base-model',
-        itemId: null,
-        name: `Mrbiggs717o Studio Edition`,
-        variant: `${colorway.name} · ${backdrop.name}`,
-        house: 'TheWclubbiggs Atelier',
-        price: BASE_FIGURE_PRICE,
-      });
-    }
-
-    if (colorway.price > 0) {
+    if (equippedItems.length > 0 && colorway.price > 0) {
       pieceLines.push({
         key: `colorway-${colorway.id}`,
         itemId: null,
         name: `${colorway.name} Dye Finish`,
         variant: 'Tailoring Colorway',
-        house: 'TheWclubbiggs Atelier',
-        price: colorway.price,
+        brand: 'TheWclubbiggs Atelier',
+        qty: 1,
+        unitPrice: colorway.price,
+        lineTotal: colorway.price,
       });
     }
 
-    if (backdrop.price > 0) {
+    if (equippedItems.length > 0 && backdrop.price > 0) {
       pieceLines.push({
         key: `backdrop-${backdrop.id}`,
         itemId: null,
         name: `${backdrop.name} Set`,
         variant: backdrop.editionLabel,
-        house: 'TheWclubbiggs Studio',
-        price: backdrop.price,
+        brand: 'TheWclubbiggs Studio',
+        qty: 1,
+        unitPrice: backdrop.price,
+        lineTotal: backdrop.price,
       });
     }
 
     return pieceLines;
-  }, [colorway.id, colorway.name, colorway.price, backdrop.id, backdrop.name, backdrop.editionLabel, backdrop.price, equippedItems]);
+  }, [
+    catalogLines,
+    colorway.id,
+    colorway.name,
+    colorway.price,
+    backdrop.id,
+    backdrop.name,
+    backdrop.editionLabel,
+    backdrop.price,
+    equippedItems,
+  ]);
 
   const [selectedKeys, setSelectedKeys] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -184,12 +347,16 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     });
   }, [allLineItems]);
 
-  // Shipping destination & recipient details
-  const [customerName, setCustomerName] = useState('Mrbiggs 717o');
+  // Billing, payment, promo & shipping/logistics details
+  const [customerName, setCustomerName] = useState('Jane Doe');
+  const [paymentMethod, setPaymentMethod] = useState(PAYMENT_OPTIONS[0]);
+  const [promoApplied, setPromoApplied] = useState(true);
   const [shippingDestination, setShippingDestination] = useState(
-    'Atlanta, GA 30308'
+    'Nashville, TN 37203'
   );
-  const [shippingCarrier, setShippingCarrier] = useState(CARRIER_OPTIONS[0]);
+  const [shippingCarrier, setShippingCarrier] = useState(
+    DEFAULT_SHIPPING_CARRIER
+  );
 
   // Signature pad state
   const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -209,14 +376,59 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     [allLineItems, selectedKeys]
   );
 
-  const invoiceTotal = useMemo(() => {
-    const totalCents = selectedItems.reduce(
-      (sum, item) => sum + Math.round((Number(item.price) || 0) * 100),
-      0
-    );
-    return totalCents / 100;
+  // Dynamic co-brand ("TheWclubbiggs LLC × Brand") derived from selected items
+  const partnerBrands = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const item of selectedItems) {
+      const b = item.brand.trim();
+      if (!b || b.toLowerCase().startsWith('thewclubbiggs')) continue;
+      if (!seen.has(b)) {
+        seen.add(b);
+        list.push(b);
+      }
+    }
+    return list;
   }, [selectedItems]);
 
+  const headerCollabTitle = useMemo(() => {
+    if (partnerBrands.length === 0) {
+      return 'THEWCLUBBIGGS LLC × STUDIO ARCHIVE';
+    }
+    if (partnerBrands.length === 1) {
+      return `THEWCLUBBIGGS LLC × ${partnerBrands[0].toUpperCase()}`;
+    }
+    return `THEWCLUBBIGGS LLC × ${partnerBrands[0].toUpperCase()} +${partnerBrands.length - 1}`;
+  }, [partnerBrands]);
+
+  const partnerBrandsFullLine = useMemo(() => {
+    if (partnerBrands.length === 0) return 'TheWclubbiggs LLC Direct House';
+    return `TheWclubbiggs LLC × ${partnerBrands.join(' · ')}`;
+  }, [partnerBrands]);
+
+  const pricing = useMemo<ReceiptPricingSummary>(() => {
+    const subtotalCents = selectedItems.reduce(
+      (sum, item) => sum + Math.round((Number(item.unitPrice) || 0) * 100) * item.qty,
+      0
+    );
+    const totalQty = selectedItems.reduce((sum, item) => sum + item.qty, 0);
+    return computeReceiptPricing({
+      subtotalCents,
+      itemCount: totalQty,
+      promoApplied,
+      promoCode: DEFAULT_PROMO_CODE,
+      shippingCarrier,
+    });
+  }, [selectedItems, promoApplied, shippingCarrier]);
+
+  // Keep parent PresentModal's top total 100% synced with TOTAL CHARGED
+  useEffect(() => {
+    onPricingChange?.(pricing);
+  }, [pricing, onPricingChange]);
+
+  const orderCode = `ORD-${receiptNo}`;
+  const trackingCode = `1Z-717-WCB-${receiptNo.slice(-4)}`;
+  const orderDateLabel = useMemo(() => formatShortOrderDate(printedAt), [printedAt]);
   const barcodeBars = useMemo(() => buildBarcodeBars(receiptNo), [receiptNo]);
 
   // Play crisp receipt-printing sound when component mounts
@@ -307,7 +519,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     if (!canvas || !ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const signName = customerName.trim() || 'Mrbiggs 717o';
+    const signName = customerName.trim() || 'Jane Doe';
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2 + 4);
     ctx.rotate(-0.045);
@@ -317,7 +529,6 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     ctx.textBaseline = 'middle';
     ctx.fillText(signName, 0, 0);
 
-    // Subtle handwritten ink underline flourish
     ctx.strokeStyle = '#141210';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -343,24 +554,27 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     }
 
     const sigDataUrl = sigCanvasRef.current?.toDataURL('image/png') || '';
-    const cleanCustomer = customerName.trim() || 'Mrbiggs 717o';
-    const cleanDest = shippingDestination.trim() || 'Atlanta, GA 30308';
-    const trackingCode = `1Z-717-WCB-${receiptNo.slice(-4)}`;
+    const cleanCustomer = customerName.trim() || 'Jane Doe';
+    const cleanDest = shippingDestination.trim() || 'Nashville, TN 37203';
 
     const payload: CompletedReceiptPayload = {
-      receiptNo,
+      receiptNo: orderCode,
       customerName: cleanCustomer,
       shippingDestination: cleanDest,
       shippingCarrier,
       trackingCode,
-      orderDate: formatShortOrderDate(printedAt),
+      orderDate: orderDateLabel,
       purchasedItemIds: selectedItems
         .map((i) => i.itemId)
         .filter((id): id is string => Boolean(id)),
-      purchasedItemNames: selectedItems.map((i) => i.name),
-      totalAmount: invoiceTotal,
+      purchasedItemNames: selectedItems.map((i) =>
+        i.qty > 1 ? `${i.name} ×${i.qty}` : i.name
+      ),
+      totalAmount: pricing.totalCharged,
       signatureDataUrl: sigDataUrl,
       signatureText: cleanCustomer,
+      paymentMethod,
+      partnerBrandLabel: partnerBrandsFullLine,
     };
 
     haptics.triggerBuy();
@@ -372,134 +586,184 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
   };
 
   /**
-   * Renders a crisp high-res PNG of the thermal receipt (items, costs, destination,
-   * buyer's drawn signature, barcode, and "tyyy <333" sign-off) for saving.
+   * Renders a crisp high-res PNG matching the exact ASCII Order Confirmation format
+   * (TheWclubbiggs LLC × Brand, Order/Date/Billed To/Payment, Shipping & Logistics,
+   * ITEM/QTY/PRICE table, Subtotal/Discount/Shipping/Fees/Tax/TOTAL CHARGED,
+   * Signature, Barcode, and "Thank you for your purchase!").
    */
   const handleDownloadReceiptPng = async () => {
     if (!purchasedPayload) return;
     setDownloadingPng(true);
     try {
-      const width = 760;
-      const itemBlockHeight = selectedItems.length * 98;
-      const height = 940 + itemBlockHeight;
+      const width = 820;
+      const itemBlockHeight = selectedItems.length * 64;
+      const height = 1140 + itemBlockHeight;
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Pure crisp white thermal paper background (zero beige)
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, width, height);
 
-      const pad = 54;
-      let y = 78;
+      const pad = 48;
+      const eqRule = '='.repeat(56);
+      const dashRule = '-'.repeat(56);
+      let y = 64;
 
-      // Header
-      ctx.fillStyle = '#181715';
-      ctx.font = '700 40px "Space Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText("MRBIGGS'S WARDROBE", width / 2, y);
-
-      y += 42;
-      ctx.font = '400 22px "Space Mono", monospace';
-      ctx.fillStyle = '#383632';
-      ctx.fillText(purchasedPayload.shippingDestination, width / 2, y);
-      y += 32;
-      ctx.fillText(formatReceiptTimestamp(printedAt), width / 2, y);
-      y += 32;
-      ctx.fillText(`Receipt #${purchasedPayload.receiptNo}`, width / 2, y);
-
-      // Dashed rule
-      y += 34;
-      ctx.save();
-      ctx.setLineDash([10, 8]);
-      ctx.strokeStyle = '#8F8B82';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(pad, y);
-      ctx.lineTo(width - pad, y);
-      ctx.stroke();
-      ctx.restore();
-
-      // Itemized rows
-      y += 46;
-      for (const item of selectedItems) {
-        ctx.textAlign = 'left';
+      const drawRule = (ruleStr: string) => {
         ctx.fillStyle = '#181715';
-        ctx.font = '400 24px "Space Mono", monospace';
-        ctx.fillText(item.name.slice(0, 28), pad, y);
+        ctx.font = '400 20px "Space Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(ruleStr, width / 2, y);
+      };
 
-        ctx.textAlign = 'right';
-        ctx.fillText(`$${item.price.toLocaleString()}`, width - pad, y);
+      drawRule(eqRule);
+      y += 40;
 
-        y += 28;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#6D6A64';
-        ctx.font = '400 18px "Space Mono", monospace';
-        ctx.fillText(item.variant, pad, y);
-        y += 24;
-        ctx.fillText(item.house, pad, y);
-        y += 44;
-      }
+      ctx.fillStyle = '#141210';
+      ctx.font = '700 26px "Space Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(headerCollabTitle, width / 2, y);
+      y += 32;
 
-      // Items count + TOTAL
-      ctx.fillStyle = '#181715';
-      ctx.font = '400 23px "Space Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText('ITEMS', pad, y);
-      ctx.textAlign = 'right';
-      ctx.fillText(String(selectedItems.length), width - pad, y);
+      ctx.font = '400 22px "Space Mono", monospace';
+      ctx.fillStyle = '#2B2926';
+      ctx.fillText('Order Confirmation', width / 2, y);
+      y += 32;
 
-      y += 44;
-      ctx.font = '700 34px "Space Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText('TOTAL', pad, y);
-      ctx.textAlign = 'right';
-      ctx.fillText(`$${purchasedPayload.totalAmount.toLocaleString()}`, width - pad, y);
-
-      // Dashed rule before shipping & signature
-      y += 34;
-      ctx.save();
-      ctx.setLineDash([10, 8]);
-      ctx.strokeStyle = '#8F8B82';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(pad, y);
-      ctx.lineTo(width - pad, y);
-      ctx.stroke();
-      ctx.restore();
-
-      // Shipping destination block
+      drawRule(eqRule);
       y += 38;
+
+      // Order & Billing rows
+      ctx.font = '400 18px "Space Mono", monospace';
+      ctx.fillStyle = '#181715';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#6D6A64';
-      ctx.font = '700 17px "Space Mono", monospace';
-      ctx.fillText('SHIPPING TO', pad, y);
+      ctx.fillText(`Order #: ${orderCode}`, pad, y);
       ctx.textAlign = 'right';
-      ctx.fillText('STAGE 1 · PLACED & PROCESSED', width - pad, y);
+      ctx.fillText(`Date: ${orderDateLabel}`, width - pad, y);
+
+      y += 30;
+      ctx.textAlign = 'left';
+      ctx.fillText(`Billed To: ${purchasedPayload.customerName}`, pad, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(`Payment: ${paymentMethod}`, width - pad, y);
+
+      y += 30;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#4A4741';
+      ctx.font = '400 16px "Space Mono", monospace';
+      ctx.fillText(`Brand Collab: ${partnerBrandsFullLine.slice(0, 52)}`, pad, y);
+
+      // Shipping & Logistics
+      y += 32;
+      drawRule(dashRule);
+      y += 30;
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#181715';
+      ctx.font = '700 17px "Space Mono", monospace';
+      ctx.fillText('SHIPPING & LOGISTICS', pad, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0F5A36';
+      ctx.fillText('STAGE 01 · PLACED & PROCESSED', width - pad, y);
 
       y += 28;
       ctx.textAlign = 'left';
       ctx.fillStyle = '#181715';
-      ctx.font = '700 21px "Space Mono", monospace';
-      ctx.fillText(purchasedPayload.customerName, pad, y);
-      y += 26;
-      ctx.font = '400 20px "Space Mono", monospace';
-      ctx.fillText(purchasedPayload.shippingDestination, pad, y);
-      y += 26;
-      ctx.fillStyle = '#55524C';
       ctx.font = '400 17px "Space Mono", monospace';
-      ctx.fillText(
-        `${purchasedPayload.shippingCarrier} · ${purchasedPayload.trackingCode}`,
-        pad,
-        y
+      ctx.fillText(`Ship To: ${purchasedPayload.shippingDestination}`, pad, y);
+      y += 26;
+      ctx.fillText(`Carrier: ${purchasedPayload.shippingCarrier}`, pad, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(`Tracking: ${purchasedPayload.trackingCode}`, width - pad, y);
+
+      // Item table header
+      y += 32;
+      drawRule(dashRule);
+      y += 30;
+
+      ctx.fillStyle = '#181715';
+      ctx.font = '700 18px "Space Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('ITEM', pad, y);
+      ctx.textAlign = 'center';
+      ctx.fillText('QTY', width - 220, y);
+      ctx.textAlign = 'right';
+      ctx.fillText('PRICE', width - pad, y);
+
+      y += 24;
+      drawRule(dashRule);
+      y += 34;
+
+      for (const item of selectedItems) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#181715';
+        ctx.font = '700 18px "Space Mono", monospace';
+        ctx.fillText(item.name.slice(0, 30), pad, y);
+
+        ctx.textAlign = 'center';
+        ctx.font = '400 18px "Space Mono", monospace';
+        ctx.fillText(String(item.qty), width - 220, y);
+
+        ctx.textAlign = 'right';
+        ctx.fillText(formatUsd(item.lineTotal), width - pad, y);
+
+        y += 22;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#6D6A64';
+        ctx.font = '400 14px "Space Mono", monospace';
+        ctx.fillText(`TheWclubbiggs LLC × ${item.brand} · ${item.variant}`, pad, y);
+        y += 40;
+      }
+
+      drawRule(dashRule);
+      y += 34;
+
+      // Pricing breakdown lines
+      const drawSummaryRow = (label: string, value: string, bold = false) => {
+        ctx.fillStyle = '#181715';
+        ctx.font = bold
+          ? '700 22px "Space Mono", monospace'
+          : '400 18px "Space Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(label, pad, y);
+        ctx.textAlign = 'right';
+        ctx.fillText(value, width - pad, y);
+        y += bold ? 36 : 30;
+      };
+
+      drawSummaryRow('Subtotal:', formatUsd(pricing.subtotal));
+      drawSummaryRow(
+        pricing.discountCode
+          ? `Discount (Code: ${pricing.discountCode}):`
+          : 'Discount:',
+        pricing.discountCents > 0 ? `-${formatUsd(pricing.discount)}` : '$0.00'
       );
+      drawSummaryRow('Shipping:', formatUsd(pricing.shipping));
+      drawSummaryRow('Fees:', formatUsd(pricing.fees));
+      drawSummaryRow('Tax (TN 9.75%):', formatUsd(pricing.tax));
+
+      y -= 4;
+      drawRule(dashRule);
+      y += 36;
+
+      drawSummaryRow('TOTAL CHARGED:', formatUsd(pricing.totalCharged), true);
+
+      drawRule(eqRule);
+      y += 40;
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#181715';
+      ctx.font = '700 20px "Space Mono", monospace';
+      ctx.fillText('Thank you for your purchase!', width / 2, y);
 
       // Signature block
       y += 46;
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#6D6A64';
-      ctx.font = '700 16px "Space Mono", monospace';
+      ctx.font = '700 15px "Space Mono", monospace';
       ctx.fillText('AUTHORIZED SIGNATURE', pad, y);
 
       if (purchasedPayload.signatureDataUrl) {
@@ -509,12 +773,12 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
           sigImg.onerror = () => resolve();
           sigImg.src = purchasedPayload.signatureDataUrl;
         });
-        ctx.drawImage(sigImg, pad + 24, y + 6, 360, 82);
+        ctx.drawImage(sigImg, pad + 24, y + 6, 320, 74);
       }
 
-      y += 92;
+      y += 84;
       ctx.fillStyle = '#181715';
-      ctx.font = '700 22px "Space Mono", monospace';
+      ctx.font = '700 20px "Space Mono", monospace';
       ctx.fillText('X', pad, y - 4);
       ctx.strokeStyle = '#181715';
       ctx.lineWidth = 2;
@@ -524,7 +788,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
       ctx.stroke();
 
       // Barcode
-      y += 38;
+      y += 34;
       const totalBarUnits = barcodeBars.reduce((a, b) => a + b, 0);
       const barcodeWidth = width - pad * 2;
       const unitW = barcodeWidth / totalBarUnits;
@@ -533,34 +797,15 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
       barcodeBars.forEach((wUnit, idx) => {
         const bw = wUnit * unitW;
         if (idx % 2 === 0) {
-          ctx.fillRect(bx, y, Math.max(2, bw), 84);
+          ctx.fillRect(bx, y, Math.max(2, bw), 68);
         }
         bx += bw;
       });
 
-      y += 120;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#2B2926';
-      ctx.font = '400 22px "Space Mono", monospace';
-      ctx.fillText('tyyy <333', width / 2, y);
-
-      // Serrated bottom teeth
-      const toothW = 24;
-      const toothH = 12;
-      ctx.fillStyle = '#E5E7EB';
-      for (let tx = 0; tx < width; tx += toothW) {
-        ctx.beginPath();
-        ctx.moveTo(tx, height);
-        ctx.lineTo(tx + toothW / 2, height - toothH);
-        ctx.lineTo(tx + toothW, height);
-        ctx.closePath();
-        ctx.fill();
-      }
-
       const url = canvas.toDataURL('image/png');
       const link = document.createElement('a');
       link.href = url;
-      link.download = `mrbiggs-receipt-${purchasedPayload.receiptNo}.png`;
+      link.download = `thewclubbiggs-${orderCode.toLowerCase()}.png`;
       link.click();
       soundEngine.playShutter();
     } finally {
@@ -569,55 +814,127 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
   };
 
   return (
-    <div className="w-full max-w-[410px] flex flex-col items-center">
+    <div className="w-full max-w-[540px] flex flex-col items-center">
       {/* Sleek Thermal Receipt Printer Slot */}
-      <div className="w-full px-3">
-        <div className="h-5 w-full rounded-t-xl bg-gradient-to-b from-[#2B2F36] to-[#17191D] border border-white/15 shadow-md flex items-center justify-between px-3.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono-tabular uppercase tracking-wider text-slate-300">
-            <Printer className="w-3 h-3 text-emerald-400" />
-            <span>
-              {purchasedPayload ? 'Receipt Printed' : 'Thermal Invoice Printer'}
+      <div className="w-full px-1 sm:px-2">
+        <div className="h-6 w-full rounded-t-lg bg-gradient-to-b from-[#2B2F36] to-[#17191D] border border-white/15 shadow-md flex items-center justify-between px-3">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-200 min-w-0">
+            <Printer className="w-3 h-3 text-emerald-400 shrink-0" />
+            <span className="truncate">
+              {purchasedPayload
+                ? 'Order Confirmation Printed'
+                : 'TheWclubbiggs Order Slip'}
             </span>
           </div>
-          <span className="font-mono-tabular text-[10px] text-slate-400">
-            #{receiptNo}
+          <span className="font-mono tabular-nums text-[10px] text-slate-300 shrink-0">
+            {orderCode}
           </span>
         </div>
-        {/* Dark Paper Slot Recess */}
-        <div className="h-2 w-full bg-[#090A0C] shadow-inner" />
+        <div className="h-1.5 w-full bg-[#090A0C] shadow-inner" />
       </div>
 
-      {/* Animated Printing Thermal Paper Slip */}
-      <div className="w-full px-5 -mt-1 overflow-hidden pb-2">
+      {/* Animated Printed Order Confirmation Receipt */}
+      <div className="w-full px-2 sm:px-4 -mt-0.5 overflow-hidden pb-2">
         <motion.div
-          initial={{ y: -120, opacity: 0.4 }}
+          initial={{ y: -96, opacity: 0.4 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.58, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full bg-white text-[#0B0D12] shadow-[0_14px_34px_rgba(15,23,42,0.18)] border-x border-slate-200"
+          transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
+          className="relative w-full bg-white text-[#141210] shadow-[0_14px_34px_rgba(15,23,42,0.16)] border-x border-slate-200"
         >
-          {/* Paper Roll Content */}
-          <div className="px-5 sm:px-6 pt-6 pb-5 font-mono-tabular">
-            {/* Store Header (matching attached thermal receipt design) */}
-            <div className="text-center">
-              <h3 className="text-[19px] sm:text-[21px] font-bold tracking-[0.06em] text-[#141210] uppercase">
-                MRBIGGS&apos;S WARDROBE
+          <div className="px-3.5 sm:px-6 pt-5 pb-5 font-mono tabular-nums text-[11px] sm:text-[12px] leading-[1.45] text-[#141210]">
+            {/* Top ASCII Double Rule + Brand Co-Header */}
+            <AsciiRule char="=" />
+            <div className="py-2.5 text-center space-y-0.5">
+              <h3 className="text-[13px] sm:text-[15px] font-bold tracking-[0.06em] uppercase text-[#111111] break-words">
+                {headerCollabTitle}
               </h3>
-              <p className="mt-1.5 text-[12px] text-[#3E3C37] leading-snug">
-                {shippingDestination.trim() || 'Atlanta, GA · TheWclubbiggs'}
-              </p>
-              <p className="text-[12px] text-[#3E3C37] leading-snug">
-                {formatReceiptTimestamp(printedAt)}
-              </p>
-              <p className="text-[12px] text-[#3E3C37] leading-snug">
-                Receipt #{receiptNo}
+              <p className="text-[11px] sm:text-[12.5px] font-semibold tracking-[0.04em] text-[#2F2D29]">
+                Order Confirmation
               </p>
             </div>
+            <AsciiRule char="=" />
 
-            {/* Dashed Thermal Rule */}
-            <div className="my-4 border-t-[1.5px] border-dashed border-[#8E897F]" />
+            {/* Order # / Date / Billed To / Payment */}
+            <div className="py-2.5 space-y-1">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5">
+                <div className="min-w-0 break-words">
+                  <span className="text-[#5C5851]">Order #: </span>
+                  <span className="font-bold text-[#111111]">{orderCode}</span>
+                </div>
+                <div className="min-w-0 min-[420px]:text-right break-words">
+                  <span className="text-[#5C5851]">Date: </span>
+                  <span className="text-[#111111]">{orderDateLabel}</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5">
+                <div className="min-w-0 break-words">
+                  <span className="text-[#5C5851]">Billed To: </span>
+                  <span className="font-semibold text-[#111111]">
+                    {customerName.trim() || 'Jane Doe'}
+                  </span>
+                </div>
+                <div className="min-w-0 min-[420px]:text-right break-words">
+                  <span className="text-[#5C5851]">Payment: </span>
+                  <span className="text-[#111111]">{paymentMethod}</span>
+                </div>
+              </div>
+              <div className="text-[10.5px] text-[#4C4841] break-words pt-0.5">
+                <span className="text-[#5C5851]">Branding: </span>
+                <span className="font-semibold text-[#111111]">
+                  {partnerBrandsFullLine}
+                </span>
+              </div>
+            </div>
 
-            {/* Itemized Paired Outfit List */}
-            <div className="space-y-3.5 max-h-[210px] overflow-y-auto pr-1">
+            {/* Shipping & Logistics Summary Section */}
+            <AsciiRule char="-" />
+            <div className="py-2 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="font-bold uppercase tracking-[0.08em] text-[#111111] inline-flex items-center gap-1">
+                  <Truck className="w-3 h-3 shrink-0" />
+                  <span>Shipping &amp; Logistics</span>
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1F5C3A]">
+                  {purchasedPayload
+                    ? 'Stage 01 · Placed & Processed'
+                    : 'Ready · Est. 2–3 Days'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px] sm:text-[11px]">
+                <div className="min-w-0 break-words">
+                  <span className="text-[#5C5851]">Ship To: </span>
+                  <span className="text-[#111111]">
+                    {shippingDestination.trim() || 'Nashville, TN 37203'}
+                  </span>
+                </div>
+                <div className="min-w-0 min-[420px]:text-right break-words">
+                  <span className="text-[#5C5851]">Tracking: </span>
+                  <span className="text-[#111111]">{trackingCode}</span>
+                </div>
+                <div className="min-w-0 break-words min-[420px]:col-span-2">
+                  <span className="text-[#5C5851]">Carrier: </span>
+                  <span className="text-[#111111]">{shippingCarrier}</span>
+                  <span aria-hidden="true" className="mx-1.5 text-[#7A756C]">
+                    ·
+                  </span>
+                  <span className="text-[#4C4841]">
+                    Fulfilled via TheWclubbiggs Logistics
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* ITEM / QTY / PRICE Table Header */}
+            <AsciiRule char="-" />
+            <div className="py-1 grid grid-cols-[minmax(0,1fr)_32px_minmax(78px,auto)] gap-2 font-bold uppercase tracking-[0.06em] text-[10.5px] sm:text-[11px] text-[#111111]">
+              <span>ITEM</span>
+              <span className="text-center">QTY</span>
+              <span className="text-right">PRICE</span>
+            </div>
+            <AsciiRule char="-" />
+
+            {/* Itemized Rows */}
+            <div className="py-2 space-y-2.5 max-h-[240px] overflow-y-auto pr-0.5">
               {allLineItems.map((line) => {
                 const isChecked = Boolean(selectedKeys[line.key]);
                 if (purchasedPayload && !isChecked) return null;
@@ -629,8 +946,8 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                       !isChecked && !purchasedPayload ? 'opacity-40' : 'opacity-100'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2 text-[13px] leading-snug">
-                      <label className="flex items-start gap-2 min-w-0 cursor-pointer">
+                    <div className="grid grid-cols-[minmax(0,1fr)_32px_minmax(78px,auto)] gap-2 items-start">
+                      <label className="flex items-start gap-1.5 min-w-0 cursor-pointer">
                         {!purchasedPayload && (
                           <input
                             type="checkbox"
@@ -645,203 +962,252 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                             className="mt-0.5 w-3.5 h-3.5 accent-[#141210] rounded-xs shrink-0 cursor-pointer"
                           />
                         )}
-                        <span className="text-[#141210] font-normal truncate">
-                          {line.name}
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-[#111111] leading-snug break-words">
+                            {line.name}
+                          </span>
+                          <span className="block text-[10px] text-[#666159] leading-tight mt-0.5 break-words">
+                            TheWclubbiggs LLC × {line.brand} · {line.variant}
+                          </span>
                         </span>
                       </label>
-                      <span className="text-[#141210] shrink-0">
-                        ${line.price.toLocaleString()}
+                      <span className="text-center text-[#111111] pt-0.5">
+                        {line.qty}
                       </span>
-                    </div>
-                    <div
-                      className={`text-[11px] text-[#736F68] leading-tight mt-0.5 ${
-                        !purchasedPayload ? 'pl-5' : ''
-                      }`}
-                    >
-                      <p>{line.variant}</p>
-                      <p>{line.house}</p>
+                      <span className="text-right font-semibold text-[#111111] pt-0.5 whitespace-nowrap">
+                        {formatUsd(line.lineTotal)}
+                      </span>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Items Count & Bold TOTAL */}
-            <div className="mt-4 pt-3 border-t border-dashed border-[#C7C2B8]">
-              <div className="flex items-center justify-between text-[13px] text-[#181715]">
-                <span>ITEMS</span>
-                <span>{selectedItems.length}</span>
+            {/* Subtotal / Discount / Shipping / Fees / Tax Breakdown */}
+            <AsciiRule char="-" />
+            <div className="py-2 space-y-1 text-[11px] sm:text-[12px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#3E3C37]">Subtotal:</span>
+                <span className="text-[#111111] whitespace-nowrap">
+                  {formatUsd(pricing.subtotal)}
+                </span>
               </div>
-              <div className="mt-1 flex items-center justify-between text-[20px] font-bold text-[#141210]">
-                <span>TOTAL</span>
-                <span>${invoiceTotal.toLocaleString()}</span>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#3E3C37] min-w-0 break-words">
+                  {promoApplied
+                    ? `Discount (Code: ${DEFAULT_PROMO_CODE}):`
+                    : 'Discount:'}
+                </span>
+                <span className="text-[#1F5C3A] font-semibold whitespace-nowrap">
+                  {pricing.discountCents > 0
+                    ? `-${formatUsd(pricing.discount)}`
+                    : '$0.00'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#3E3C37]">Shipping:</span>
+                <span className="text-[#111111] whitespace-nowrap">
+                  {formatUsd(pricing.shipping)}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#3E3C37]">Fees:</span>
+                <span className="text-[#111111] whitespace-nowrap">
+                  {formatUsd(pricing.fees)}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[#3E3C37]">Tax (TN 9.75%):</span>
+                <span className="text-[#111111] whitespace-nowrap">
+                  {formatUsd(pricing.tax)}
+                </span>
               </div>
             </div>
 
-            {/* Dashed Divider Before Destination & Signature */}
-            <div className="my-3.5 border-t-[1.5px] border-dashed border-[#8E897F]" />
+            {/* TOTAL CHARGED */}
+            <AsciiRule char="-" />
+            <div className="py-2 flex items-baseline justify-between gap-2 text-[14px] sm:text-[16px] font-bold text-[#111111]">
+              <span>TOTAL CHARGED:</span>
+              <span className="whitespace-nowrap">
+                {formatUsd(pricing.totalCharged)}
+              </span>
+            </div>
+            <AsciiRule char="=" />
 
-            {/* WHERE IT'S GOING (Shipping Destination) */}
-            {!purchasedPayload ? (
-              <div className="space-y-2 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold uppercase tracking-wider text-[#5A564E]">
-                    Ship To / Where It&apos;s Going
-                  </span>
+            {/* Thank you footer */}
+            <p className="pt-2.5 pb-1 text-center font-bold text-[12px] sm:text-[13px] tracking-[0.02em] text-[#111111]">
+              Thank you for your purchase!
+            </p>
+
+            {/* Editable Billing, Payment, Shipping & Signature Controls */}
+            <div className="mt-3 pt-3 border-t border-dashed border-[#B7B2A8] space-y-3">
+              {!purchasedPayload && (
+                <div className="space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold uppercase tracking-wider text-[#5A564E]">
+                      Billing, Payment &amp; Shipping Details
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTick();
+                        setPromoApplied((p) => !p);
+                      }}
+                      className="text-[10px] font-bold uppercase tracking-wider text-[#111111] underline underline-offset-2 cursor-pointer whitespace-nowrap"
+                    >
+                      {promoApplied ? 'Remove CREATOR10' : 'Apply CREATOR10'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Billed To (Full Name)"
+                      aria-label="Billed To name"
+                      className="w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    />
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      aria-label="Payment method"
+                      className="w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    >
+                      {PAYMENT_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={shippingDestination}
+                      onChange={(e) => setShippingDestination(e.target.value)}
+                      placeholder="Ship To: Street, City, State ZIP"
+                      aria-label="Shipping destination"
+                      className="w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    />
+                    <select
+                      value={shippingCarrier}
+                      onChange={(e) => setShippingCarrier(e.target.value)}
+                      aria-label="Shipping carrier"
+                      className="w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    >
+                      {CARRIER_OPTIONS.map((c) => (
+                        <option key={c} value={c}>
+                          {c} ({formatUsd(CARRIER_SHIPPING_CENTS[c] / 100)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 gap-1.5">
-                  <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Recipient name"
-                    aria-label="Recipient name"
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#D4CFC4] rounded text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
-                  />
-                  <input
-                    type="text"
-                    value={shippingDestination}
-                    onChange={(e) => setShippingDestination(e.target.value)}
-                    placeholder="Street, City, State ZIP"
-                    aria-label="Shipping destination"
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#D4CFC4] rounded text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
-                  />
-                  <select
-                    value={shippingCarrier}
-                    onChange={(e) => setShippingCarrier(e.target.value)}
-                    aria-label="Shipping carrier"
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#D4CFC4] rounded text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+              )}
+
+              {/* Authorized Signature */}
+              <div>
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#5A564E] mb-1">
+                  <span>Authorized Signature</span>
+                  {!purchasedPayload && (
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleAutoSign}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0F7B47] hover:underline cursor-pointer"
+                      >
+                        <PenTool className="w-2.5 h-2.5" />
+                        <span>Auto-Sign</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleClearSignature}
+                        className="inline-flex items-center gap-1 text-[10px] text-[#6D6A64] hover:text-[#141210] cursor-pointer"
+                      >
+                        <Eraser className="w-2.5 h-2.5" />
+                        <span>Clear</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {!purchasedPayload ? (
+                  <div
+                    className={`relative border ${
+                      signError
+                        ? 'border-rose-500 bg-rose-50/40'
+                        : 'border-[#D4CFC4] bg-white'
+                    }`}
                   >
-                    {CARRIER_OPTIONS.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            ) : (
-              <div className="relative text-[12px] space-y-0.5">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#6D6A64]">
-                  <span>SHIPPING TO</span>
-                  <span className="font-handwritten text-lg leading-none text-[#0D2F8A] bg-[#7CF5B5]/60 border border-[#0D2F8A] px-1.5 py-0.5 -rotate-3">
-                    placed &amp; processed
-                  </span>
-                </div>
-                <p className="font-bold text-[#141210]">
-                  {purchasedPayload.customerName}
-                </p>
-                <p className="text-[#2E2C28]">
-                  {purchasedPayload.shippingDestination}
-                </p>
-                <p className="text-[11px] text-[#6D6A64]">
-                  {purchasedPayload.shippingCarrier} · {purchasedPayload.trackingCode}
-                </p>
-              </div>
-            )}
-
-            {/* USER'S SIGNATURE */}
-            <div className="mt-3.5">
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#5A564E] mb-1">
-                <span>Authorized Signature</span>
-                {!purchasedPayload && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleAutoSign}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0F7B47] hover:underline cursor-pointer"
-                    >
-                      <PenTool className="w-2.5 h-2.5" />
-                      <span>Auto-Sign</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleClearSignature}
-                      className="inline-flex items-center gap-1 text-[10px] text-[#6D6A64] hover:text-[#141210] cursor-pointer"
-                    >
-                      <Eraser className="w-2.5 h-2.5" />
-                      <span>Clear</span>
-                    </button>
+                    <canvas
+                      ref={sigCanvasRef}
+                      width={460}
+                      height={104}
+                      onPointerDown={handleSigPointerDown}
+                      onPointerMove={handleSigPointerMove}
+                      onPointerUp={handleSigPointerUp}
+                      onPointerCancel={handleSigPointerUp}
+                      className="w-full h-[64px] block touch-none cursor-crosshair"
+                    />
+                    <div className="pointer-events-none absolute left-2.5 right-2.5 bottom-2 border-b border-[#181715]/45 flex items-end justify-between">
+                      <span className="text-[12px] font-bold text-[#181715]">X</span>
+                      {!hasSigned && (
+                        <span className="text-[10px] text-[#8A857C] pb-0.5">
+                          {signError
+                            ? 'Please sign here before purchasing'
+                            : 'Sign with cursor or finger'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="pt-1">
+                    {purchasedPayload.signatureDataUrl && (
+                      <img
+                        src={purchasedPayload.signatureDataUrl}
+                        alt={`Signature of ${purchasedPayload.customerName}`}
+                        className="h-[52px] w-auto max-w-full object-contain -mb-2 ml-4"
+                      />
+                    )}
+                    <div className="border-b border-[#181715] flex items-center justify-between text-[11px] pb-0.5">
+                      <span className="font-bold">X</span>
+                      <span className="text-[10px] text-[#6D6A64]">
+                        Signed by {purchasedPayload.customerName}
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>
 
-              {!purchasedPayload ? (
-                <div
-                  className={`relative rounded border ${
-                    signError
-                      ? 'border-rose-500 bg-rose-50/40'
-                      : 'border-[#D4CFC4] bg-white'
-                  }`}
+              {/* Verification Barcode */}
+              <div className="pt-1 flex flex-col items-center">
+                <svg
+                  viewBox={`0 0 ${barcodeBars.reduce((a, b) => a + b, 0)} 32`}
+                  preserveAspectRatio="none"
+                  className="w-full h-9"
+                  aria-hidden="true"
                 >
-                  <canvas
-                    ref={sigCanvasRef}
-                    width={460}
-                    height={104}
-                    onPointerDown={handleSigPointerDown}
-                    onPointerMove={handleSigPointerMove}
-                    onPointerUp={handleSigPointerUp}
-                    onPointerCancel={handleSigPointerUp}
-                    className="w-full h-[64px] block touch-none cursor-crosshair"
-                  />
-                  <div className="pointer-events-none absolute left-2.5 right-2.5 bottom-2 border-b border-[#181715]/45 flex items-end justify-between">
-                    <span className="text-[12px] font-bold text-[#181715]">X</span>
-                    {!hasSigned && (
-                      <span className="text-[10px] text-[#8A857C] pb-0.5">
-                        {signError
-                          ? 'Please sign here before purchasing'
-                          : 'Sign with cursor or finger'}
-                      </span>
-                    )}
-                  </div>
+                  {(() => {
+                    let x = 0;
+                    return barcodeBars.map((wUnit, idx) => {
+                      const el =
+                        idx % 2 === 0 ? (
+                          <rect
+                            key={idx}
+                            x={x}
+                            y={0}
+                            width={wUnit}
+                            height={32}
+                            fill="#141210"
+                          />
+                        ) : null;
+                      x += wUnit;
+                      return el;
+                    });
+                  })()}
+                </svg>
+                <div className="mt-1 text-[10px] text-[#666159] tracking-[0.14em] uppercase">
+                  {orderCode} · {trackingCode}
                 </div>
-              ) : (
-                <div className="pt-1">
-                  {purchasedPayload.signatureDataUrl && (
-                    <img
-                      src={purchasedPayload.signatureDataUrl}
-                      alt={`Signature of ${purchasedPayload.customerName}`}
-                      className="h-[52px] w-auto max-w-full object-contain -mb-2 ml-4"
-                    />
-                  )}
-                  <div className="border-b border-[#181715] flex items-center justify-between text-[11px] pb-0.5">
-                    <span className="font-bold">X</span>
-                    <span className="text-[10px] text-[#6D6A64]">
-                      Signed by {purchasedPayload.customerName}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Authentic High-Contrast Barcode + "tyyy <333" Sign-Off */}
-            <div className="mt-4 flex flex-col items-center">
-              <svg
-                viewBox={`0 0 ${barcodeBars.reduce((a, b) => a + b, 0)} 38`}
-                preserveAspectRatio="none"
-                className="w-full h-11"
-                aria-hidden="true"
-              >
-                {(() => {
-                  let x = 0;
-                  return barcodeBars.map((wUnit, idx) => {
-                    const el =
-                      idx % 2 === 0 ? (
-                        <rect
-                          key={idx}
-                          x={x}
-                          y={0}
-                          width={wUnit}
-                          height={38}
-                          fill="#141210"
-                        />
-                      ) : null;
-                    x += wUnit;
-                    return el;
-                  });
-                })()}
-              </svg>
-              <p className="mt-2 text-[12px] text-[#3E3C37]">tyyy &lt;333</p>
+              </div>
             </div>
           </div>
 
@@ -866,17 +1232,17 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
       </div>
 
       {/* Purchase / Post-Purchase Action Bar */}
-      <div className="mt-3 w-full px-4 flex flex-wrap items-center justify-center gap-2">
+      <div className="mt-3 w-full px-2 sm:px-4 flex flex-wrap items-center justify-center gap-2">
         {!purchasedPayload ? (
           <>
             <button
               type="button"
               onClick={handleCompletePurchase}
               disabled={selectedItems.length === 0}
-              className="sims4-btn-confirm flex-1 min-w-[190px] inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-full text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap"
+              className="sims4-btn-confirm flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-full text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>Purchase ${invoiceTotal.toLocaleString()}</span>
+              <span>Purchase {formatUsd(pricing.totalCharged)}</span>
             </button>
             {onCancel && (
               <button
