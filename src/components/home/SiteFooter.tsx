@@ -59,6 +59,15 @@ export function SiteFooter({
             Bookings, music features, guest speaking, acting roles, commercials, billboards, and licensing.
           </p>
 
+          <div className="inline-flex items-start gap-2 rounded-xl border border-[#F7DF94]/25 bg-[#F7DF94]/[0.06] px-3 py-2 max-w-md">
+            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#F7DF94] shrink-0 mt-0.5">
+              Demo / Concept
+            </span>
+            <span className="text-[11px] text-white/75 leading-snug">
+              This site is an interactive demo &amp; concept showcase for Thewclubbiggs® — store checkout, VIP club, and community tools are live previews.
+            </span>
+          </div>
+
           {/* Compact Glossy Multi-Color Social Icons Row */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <a

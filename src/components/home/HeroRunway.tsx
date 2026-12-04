@@ -38,10 +38,10 @@ interface HeroButtonItem {
 
 const HERO_COLORFUL_BUTTONS: HeroButtonItem[] = [
   {
-    id: 'shop',
-    label: 'Merch',
-    toneClass: 'toy-sand',
-    Icon: ShoppingBag,
+    id: 'bio',
+    label: 'Artist Bio',
+    toneClass: 'toy-teal',
+    Icon: UserCheck,
   },
   {
     id: 'music',
@@ -50,34 +50,34 @@ const HERO_COLORFUL_BUTTONS: HeroButtonItem[] = [
     Icon: Disc3,
   },
   {
-    id: 'tour',
-    label: 'Book Me',
-    toneClass: 'toy-copper',
-    Icon: Calendar,
-  },
-  {
-    id: 'club',
-    label: 'WClub VIP',
-    toneClass: 'toy-navy',
-    Icon: Trophy,
-  },
-  {
-    id: 'Lookbook',
-    label: 'Visuals',
-    toneClass: 'toy-brown',
-    Icon: Aperture,
-  },
-  {
     id: 'calendar',
-    label: 'Calendar',
+    label: 'Live Calendar',
     toneClass: 'toy-tan',
     Icon: CalendarDays,
   },
   {
-    id: 'bio',
-    label: 'Artist Bio',
-    toneClass: 'toy-black',
-    Icon: UserCheck,
+    id: 'shop',
+    label: 'Merch',
+    toneClass: 'toy-sand',
+    Icon: ShoppingBag,
+  },
+  {
+    id: 'Lookbook',
+    label: 'Photo & Visuals',
+    toneClass: 'toy-brown',
+    Icon: Aperture,
+  },
+  {
+    id: 'club',
+    label: 'The WClub Biggs VIP',
+    toneClass: 'toy-turquoise',
+    Icon: Trophy,
+  },
+  {
+    id: 'tour',
+    label: 'Book Me',
+    toneClass: 'toy-copper',
+    Icon: Calendar,
   },
 ];
 
@@ -131,14 +131,16 @@ export function HeroRunway({
             willChange: 'opacity',
           }}
         >
-          {/* Quiet Kicker */}
+          {/* Quiet Kicker + Demo / Concept Notice */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-            className="mb-1.5 sm:mb-2 pointer-events-none select-none text-[10px] sm:text-[11px] font-mono tracking-[0.14em] text-[var(--scheme-accent-hover)]/85"
+            className="mb-1.5 sm:mb-2 pointer-events-none select-none flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] sm:text-[11px] font-mono tracking-[0.12em] text-[var(--scheme-accent-hover)]/90"
           >
-            Nashville · Rap &amp; Pop
+            <span>Nashville · Rap &amp; Pop</span>
+            <span className="text-white/40">·</span>
+            <span className="text-white/90 font-semibold">Demo / Concept Preview</span>
           </motion.div>
 
           {/* Headline */}

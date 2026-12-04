@@ -397,13 +397,23 @@ html[data-scrolling="true"] .compass-scroll-spin {
 }
 
 .toy-teal {
-  background: linear-gradient(180deg, rgba(53, 200, 194, 0.88) 0%, rgba(20, 150, 145, 0.84) 54%, rgba(10, 106, 102, 0.9) 100%);
+  background: linear-gradient(180deg, rgba(28, 154, 148, 0.92) 0%, rgba(15, 118, 110, 0.9) 54%, rgba(10, 82, 78, 0.95) 100%);
   color: #FFFFFF;
-  text-shadow: 0 1px 2px rgba(0, 42, 40, 0.45);
-  border: 1px solid rgba(118, 238, 232, 0.65);
+  text-shadow: 0 1px 2px rgba(0, 34, 32, 0.5);
+  border: 1px solid rgba(94, 212, 204, 0.65);
   box-shadow:
-    inset 0 1px 1.5px rgba(224, 255, 252, 0.56),
-    0 4px 12px rgba(10, 106, 102, 0.28);
+    inset 0 1px 1.5px rgba(204, 251, 248, 0.48),
+    0 4px 12px rgba(10, 82, 78, 0.34);
+}
+
+.toy-turquoise {
+  background: linear-gradient(180deg, rgba(112, 245, 232, 0.94) 0%, rgba(56, 224, 208, 0.9) 54%, rgba(28, 184, 172, 0.94) 100%);
+  color: #062B28;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(176, 255, 248, 0.82);
+  box-shadow:
+    inset 0 1px 1.5px rgba(240, 255, 254, 0.75),
+    0 4px 14px rgba(45, 212, 191, 0.36);
 }
 
 .toy-navy {

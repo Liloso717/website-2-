@@ -15,6 +15,7 @@ import {
   Disc3,
   Music,
   Play,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import {
@@ -44,6 +45,8 @@ import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileProgressPhotoBox } from './ProfileProgressPhotoBox';
 import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
 import { UserUgcAnalyticsDashboard } from './UserUgcAnalyticsDashboard';
+import { ProfileQuickOnboarding } from './ProfileQuickOnboarding';
+import { setProfileAge } from '../utils/profileAgeStorage';
 import { ToyTone } from './ToyIconPlate';
 
 type ProfileDomain = 'ugc' | 'music';
@@ -175,8 +178,17 @@ export function UserProfileTwoStep({
   const [activeUgcTab, setActiveUgcTab] = useState<UgcCategoryTab>('overview');
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
   const [selectedHabitDayKey, setSelectedHabitDayKey] = useState<string | null>(null);
+  const [showQuickSetup, setShowQuickSetup] = useState<boolean>(() => !profile);
+  const pendingAgeRef = useRef<string>('');
   const profileCardRef = useRef<HTMLDivElement | null>(null);
   const habitSectionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (profile?.profileId && pendingAgeRef.current) {
+      setProfileAge(profile.profileId, pendingAgeRef.current);
+      pendingAgeRef.current = '';
+    }
+  }, [profile?.profileId]);
 
   const scrollToProfileCard = () => {
     onTriggerHaptic(6);
@@ -440,6 +452,68 @@ export function UserProfileTwoStep({
         loadStage >= 1 ? 'opacity-100' : 'opacity-0'
       }`}
     >
+      {/* STRAIGHT-TO-THE-POINT ORIENTATION BAR */}
+      <div className="rounded-2xl bg-slate-50 border border-slate-200/85 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <div className="text-xs font-bold text-slate-900">
+            {profile ? `Welcome back, ${profile.displayName}` : 'Set up your WClub Profile in 30 seconds'}
+          </div>
+          <p className="text-[11px] text-slate-600 leading-snug">
+            Your card appears in WClub Social, Talent &amp; Deals, and Leaderboards — edit inline below or use Quick Setup.
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setShowQuickSetup((prev) => !prev);
+              onTriggerHaptic(6);
+            }}
+            className={`h-8 px-3 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors border ${
+              showQuickSetup
+                ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
+            }`}
+          >
+            <Sparkles className="w-3 h-3 text-teal-500" />
+            <span>{showQuickSetup ? 'Hide Setup' : 'Quick Setup'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic(8);
+              onNavigateModal('club');
+            }}
+            className="h-8 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+          >
+            <span>WClub Social</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* EASY 3-STEP PROFILE ONBOARDING WIZARD */}
+      {showQuickSetup && (
+        <div className={revealClass(1, 'translate-y-2')}>
+          <ProfileQuickOnboarding
+            profile={profile}
+            onSaveProfile={onSaveProfile}
+            onAgePendingSave={(nextAge) => {
+              pendingAgeRef.current = nextAge;
+            }}
+            onDone={(goToVipSocial) => {
+              setShowQuickSetup(false);
+              if (goToVipSocial) {
+                onNavigateModal('club');
+              }
+            }}
+            onSkip={() => setShowQuickSetup(false)}
+            onTriggerHaptic={onTriggerHaptic}
+            onShowToast={onShowToast}
+          />
+        </div>
+      )}
+
       {/* ===================================================================== */}
       {/* INTERACTIVE PROFILE CARD — EDIT DIRECTLY ON THE CARD (ZERO BOXES)     */}
       {/* ===================================================================== */}

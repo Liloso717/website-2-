@@ -111,7 +111,7 @@ export const TopHeader = React.memo(function TopHeader({
         },
         {
           id: 'club',
-          label: 'WClub Biggs VIP',
+          label: 'The WClub Biggs VIP',
           meta: 'Social · Talent · Charts',
           plateTone: 'navy',
           Icon: Trophy,
@@ -190,10 +190,16 @@ export const TopHeader = React.memo(function TopHeader({
             />
           </span>
           <span
-            className="text-[13px] min-[390px]:text-[14px] sm:text-[16px] tracking-tight text-white font-semibold leading-none whitespace-nowrap"
+            className="text-[12.5px] min-[390px]:text-[14px] sm:text-[16px] tracking-tight text-white font-semibold leading-none whitespace-nowrap"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
             Thewclubbiggs®
+          </span>
+          <span
+            title="Interactive Demo & Concept Preview"
+            className="text-[9.5px] sm:text-[10px] font-mono uppercase tracking-[0.1em] text-[#F7DF94]/90 border border-[#F7DF94]/35 bg-[#F7DF94]/10 px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap shrink-0"
+          >
+            Demo
           </span>
         </button>
 
@@ -241,7 +247,7 @@ export const TopHeader = React.memo(function TopHeader({
               className="h-8 px-2 sm:px-2.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/20 text-white text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
             >
               <MapIcon className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.3} />
-              <span className="hidden min-[430px]:inline">Map</span>
+              <span className="hidden min-[480px]:inline">Map</span>
             </button>
           )}
 
@@ -260,7 +266,7 @@ export const TopHeader = React.memo(function TopHeader({
             className="toy-btn toy-brown h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.4} />
-            <span className="hidden min-[430px]:inline">Bag</span>
+            <span>Bag</span>
           </button>
 
           <button
@@ -313,7 +319,7 @@ export const TopHeader = React.memo(function TopHeader({
             className="toy-btn toy-orange h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <Menu className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={2.5} />
-            <span className="hidden min-[370px]:inline">Menu</span>
+            <span className="hidden min-[390px]:inline">Menu</span>
             <ChevronDown
               className={`w-3 h-3 text-white/90 shrink-0 transition-transform duration-150 ${
                 mobileMenuOpen ? 'rotate-180' : 'rotate-0'

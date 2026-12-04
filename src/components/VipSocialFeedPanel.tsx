@@ -56,6 +56,7 @@ import {
   sanitizeAgeInput,
   setProfileAge,
 } from '../utils/profileAgeStorage';
+import { SafeVideoPlayer } from './SafeVideoPlayer';
 
 const LIKES_STORAGE_KEY = 'wcb_vip_feed_likes_v1';
 const REPOSTS_STORAGE_KEY = 'wcb_vip_feed_reposts_v1';
@@ -891,18 +892,15 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               </div>
             </div>
           ) : hasVideo && post.mediaUrl ? (
-            <div className="relative rounded-[28px] overflow-hidden bg-black">
-              <video
-                src={post.mediaUrl}
-                poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
-                controls
-                playsInline
-                muted
-                loop
-                preload="none"
-                className="w-full max-h-[400px] aspect-[4/4.2] object-cover block"
-              />
-            </div>
+            <SafeVideoPlayer
+              src={post.mediaUrl}
+              poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+              loop
+              muted
+              preload="none"
+              className="rounded-[28px]"
+              videoClassName="w-full max-h-[400px] aspect-[4/4.2] object-cover block"
+            />
           ) : hasImage && post.mediaUrl ? (
             <div
               onClick={() => {
@@ -1163,18 +1161,18 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
               {draftMediaUrl && isDisplayableVideoSrc(draftMediaUrl) ? (
                 <div className="relative rounded-2xl overflow-hidden border border-neutral-200 bg-black">
-                  <video
+                  <SafeVideoPlayer
                     src={draftMediaUrl}
-                    controls
-                    playsInline
                     muted
-                    className="w-full max-h-52 object-cover block"
+                    compact
+                    preload="metadata"
+                    videoClassName="w-full max-h-52 object-cover block"
                   />
                   <button
                     type="button"
                     onClick={() => setDraftMediaUrl('')}
                     aria-label="Remove video"
-                    className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center cursor-pointer"
+                    className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-black/75 text-white flex items-center justify-center cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1978,6 +1976,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                           src={post.mediaUrl}
                           muted
                           playsInline
+                          controls={false}
+                          disableRemotePlayback
                           preload="metadata"
                           className="w-full h-full object-cover"
                         />

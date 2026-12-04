@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   AtSign,
   Award,
+  BarChart3,
   Bell,
   Briefcase,
   Check,
@@ -146,6 +147,11 @@ interface SocialWallModalProps {
   initialSectionTabKey?: number;
   embeddedInVip?: boolean;
   talentMarketSlot?: React.ReactNode;
+  leaderboardSlot?: React.ReactNode;
+  analyticsSlot?: React.ReactNode;
+  leaderboardCount?: number;
+  totalSiteVisits?: number;
+  activeHereNow?: number;
 }
 
 interface OfficialAnnouncement {
@@ -202,7 +208,16 @@ const OFFICIAL_ANNOUNCEMENTS: OfficialAnnouncement[] = [
   },
 ];
 
-type WallSectionTab = 'chat' | 'deals' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions';
+export type WallSectionTab =
+  | 'chat'
+  | 'deals'
+  | 'leaderboard'
+  | 'analytics'
+  | 'notes'
+  | 'forum'
+  | 'battles'
+  | 'mentions'
+  | 'suggestions';
 
 const FORUM_CATEGORIES: ForumCategory[] = [
   'Music & Stems',
@@ -428,6 +443,11 @@ export function SocialWallModal({
   initialSectionTabKey,
   embeddedInVip = false,
   talentMarketSlot,
+  leaderboardSlot,
+  analyticsSlot,
+  leaderboardCount = 0,
+  totalSiteVisits = 0,
+  activeHereNow = 1,
 }: SocialWallModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { followedIds } = useFollowedProfiles();
@@ -1048,36 +1068,48 @@ export function SocialWallModal({
         : chatSubView === 'room'
         ? activeCustomGroup
           ? activeCustomGroup.name
-          : 'Messages · Group Chat'
+          : 'Group Chat'
         : chatSubView === 'announcements'
-        ? 'Announcements'
+        ? 'Updates'
         : '@Mentions'
+      : sectionTab === 'leaderboard'
+      ? 'Leaderboards'
+      : sectionTab === 'analytics'
+      ? 'Analytics'
       : sectionTab === 'notes'
-      ? 'Social Feed · Wall Notes'
+      ? 'Wall Notes'
       : sectionTab === 'forum'
-      ? 'Social Feed · Public Forum'
+      ? 'Public Forum'
       : sectionTab === 'battles'
-      ? 'Social Feed · Music Battles'
-      : 'Social Feed · Feedback & Votes';
+      ? 'Music Battles'
+      : 'Feedback & Votes';
 
-  const sectionSubtitle =
+  const sectionGuideText =
     sectionTab === 'chat'
       ? chatSubView === 'deals'
-        ? `${ugcBookings.length} active deal${ugcBookings.length === 1 ? '' : 's'} · brand collabs & offers`
+        ? 'Browse verified creators, pitch collabs, and book brand deals.'
         : chatSubView === 'feed'
-        ? 'Posts, deals, notes, forum, battles & votes'
+        ? 'Community feed — photos, videos, Game & IRL fits, and live collab drops.'
         : isSocialProfileMode
-        ? `${followedIds.length} following · quick facts & posts`
-        : activeCustomGroup && chatSubView === 'room'
-        ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} · ${activeCustomGroup.memberCount} member${activeCustomGroup.memberCount === 1 ? '' : 's'} · by ${activeCustomGroup.creatorHandle}`
-        : `${chatMessages.length} messages · ${visibleCreatorGroups.length} creator group${visibleCreatorGroups.length === 1 ? '' : 's'}`
+        ? 'Your WClub Social card — bio, age, city, talents, score, and posts.'
+        : chatSubView === 'room'
+        ? activeCustomGroup
+          ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} group · ${activeCustomGroup.memberCount} member${activeCustomGroup.memberCount === 1 ? '' : 's'} · hosted by ${activeCustomGroup.creatorHandle}`
+          : 'Live community group chat and creator rooms — tap @ to mention members.'
+        : chatSubView === 'announcements'
+        ? 'Official drops, booking windows, and pinned club updates.'
+        : 'Every @mention and reply directed to your handle.'
+      : sectionTab === 'leaderboard'
+      ? 'Top members ranked live by Score, Points, and W’s — tap any member to inspect their card.'
+      : sectionTab === 'analytics'
+      ? `Artist music charts, site visits (${totalSiteVisits.toLocaleString()}), and ${activeHereNow} active listener${activeHereNow === 1 ? '' : 's'} now.`
       : sectionTab === 'notes'
-      ? `${wallNotes.length} pinned community notes`
+      ? `${wallNotes.length} pinned community wall notes and track shoutouts.`
       : sectionTab === 'forum'
-      ? `${forumThreads.length} discussion threads`
+      ? `${forumThreads.length} open community discussion threads.`
       : sectionTab === 'battles'
-      ? `${musicBattles.length} active track matchups`
-      : `${suggestions.length} listener ideas`;
+      ? `${musicBattles.length} head-to-head track matchups — vote for your pick.`
+      : `${suggestions.length} listener ideas & feature votes.`;
 
   const isHomeFeedActive = sectionTab === 'chat' && (chatSubView === 'feed' || chatSubView === 'deals');
 
@@ -1156,24 +1188,120 @@ export function SocialWallModal({
         </button>
       </header>
 
-      {/* CLEAN SLIDE-DOWN CHANNELS DRAWER (All Community Rooms Integrated Inside WClub Social) */}
-      {showAppMenu && (
-        <div className="mx-4 mb-3 rounded-[24px] bg-[#F7F7F8] border border-neutral-200/90 p-2.5 animate-fadeIn space-y-2">
-          <div className="px-2 pt-1 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#111111]">WClub Social Channels</span>
-            {!embeddedInVip && (
-              <button
-                type="button"
-                onClick={() => {
+      {/* WCLUB SOCIAL MINI-ECOSYSTEM SWITCHER (Feed · Talent & Deals · Chat · Leaderboards · Analytics · Profile) */}
+      <div className="px-3.5 pb-2 border-b border-neutral-100 space-y-2">
+        <div
+          role="tablist"
+          aria-label="WClub Social ecosystem sections"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+        >
+          {(
+            [
+              {
+                id: 'feed',
+                label: 'For You',
+                active: sectionTab === 'chat' && chatSubView === 'feed',
+                Icon: Flame,
+                onClick: () => {
+                  setSectionTab('chat');
+                  setChatSubView('feed');
                   setShowAppMenu(false);
-                  onNavigateModal('club');
-                  onTriggerHaptic(8);
-                }}
-                className="text-xs font-bold text-neutral-600 hover:text-[#111111] cursor-pointer bg-transparent border-0 p-0"
-              >
-                VIP Hub →
-              </button>
-            )}
+                  onTriggerHaptic(5);
+                },
+              },
+              {
+                id: 'deals',
+                label: 'Talent & Deals',
+                active: sectionTab === 'chat' && chatSubView === 'deals',
+                Icon: Briefcase,
+                onClick: () => {
+                  setSectionTab('chat');
+                  setChatSubView('deals');
+                  setShowAppMenu(false);
+                  onTriggerHaptic(5);
+                },
+              },
+              {
+                id: 'chat',
+                label: 'Chat',
+                active: sectionTab === 'chat' && (chatSubView === 'room' || chatSubView === 'announcements' || chatSubView === 'mentions'),
+                Icon: MessageSquare,
+                onClick: () => {
+                  setSectionTab('chat');
+                  setChatSubView('room');
+                  setShowAppMenu(false);
+                  onTriggerHaptic(5);
+                },
+              },
+              ...(leaderboardSlot
+                ? [
+                    {
+                      id: 'leaderboard',
+                      label: 'Leaderboards',
+                      active: sectionTab === 'leaderboard',
+                      Icon: Trophy,
+                      onClick: () => navigateWallSubView('leaderboard'),
+                    },
+                  ]
+                : []),
+              ...(analyticsSlot
+                ? [
+                    {
+                      id: 'analytics',
+                      label: 'Analytics',
+                      active: sectionTab === 'analytics',
+                      Icon: BarChart3,
+                      onClick: () => navigateWallSubView('analytics'),
+                    },
+                  ]
+                : []),
+              {
+                id: 'profile',
+                label: 'Profile',
+                active: sectionTab === 'chat' && isSocialProfileMode,
+                Icon: User,
+                onClick: () => {
+                  setSectionTab('chat');
+                  setChatSubView('profile');
+                  setShowAppMenu(false);
+                  onTriggerHaptic(5);
+                },
+              },
+            ] as const
+          ).map(({ id, label, active, Icon, onClick }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={onClick}
+              className={`min-h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors border ${
+                active
+                  ? 'bg-[#111111] text-white border-[#111111]'
+                  : 'bg-[#F5F6F8] hover:bg-neutral-200/75 text-neutral-700 border-transparent'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Plain-English "What You're Seeing" 1-Line Guide */}
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#F7F8FA] border border-neutral-200/70">
+          <p className="text-[11px] text-neutral-600 leading-snug">
+            <span className="font-bold text-[#111111]">{sectionTitle}:</span>{' '}
+            {sectionGuideText}
+          </p>
+        </div>
+      </div>
+
+      {/* CLEAN SLIDE-DOWN CHANNELS DRAWER (All Mini-Ecosystem Rooms Integrated Inside WClub Social) */}
+      {showAppMenu && (
+        <div className="mx-4 mt-2.5 mb-3 rounded-[24px] bg-[#F7F7F8] border border-neutral-200/90 p-2.5 animate-fadeIn space-y-2">
+          <div className="px-2 pt-1 flex items-center justify-between">
+            <span className="text-xs font-bold text-[#111111]">WClub Social Ecosystem</span>
+            <span className="text-[10.5px] font-medium text-neutral-500">All VIP spaces in one hub</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {(
@@ -1217,6 +1345,30 @@ export function SocialWallModal({
                     onTriggerHaptic(5);
                   },
                 },
+                ...(leaderboardSlot
+                  ? [
+                      {
+                        id: 'leaderboard',
+                        label: 'Leaderboards',
+                        meta: `${leaderboardCount || leaderboardProfiles.length} ranked`,
+                        active: sectionTab === 'leaderboard',
+                        Icon: Trophy,
+                        onClick: () => navigateWallSubView('leaderboard'),
+                      },
+                    ]
+                  : []),
+                ...(analyticsSlot
+                  ? [
+                      {
+                        id: 'analytics',
+                        label: 'Analytics',
+                        meta: `${totalSiteVisits.toLocaleString()} visits`,
+                        active: sectionTab === 'analytics',
+                        Icon: BarChart3,
+                        onClick: () => navigateWallSubView('analytics'),
+                      },
+                    ]
+                  : []),
                 {
                   id: 'notes',
                   label: 'Wall Notes',
@@ -3334,6 +3486,22 @@ export function SocialWallModal({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* EMBEDDED LEADERBOARDS INSIDE WCLUB SOCIAL MINI-ECOSYSTEM */}
+      {sectionTab === 'leaderboard' && leaderboardSlot && (
+        <div className="p-3 sm:p-4 pb-20 animate-fadeIn">
+          {leaderboardSlot}
+        </div>
+      )}
+
+      {/* EMBEDDED ARTIST MUSIC & SITE ANALYTICS INSIDE WCLUB SOCIAL MINI-ECOSYSTEM */}
+      {sectionTab === 'analytics' && analyticsSlot && (
+        <div className="p-3 sm:p-4 pb-20 animate-fadeIn">
+          <div className="rounded-3xl bg-[#111216] text-white p-3.5 sm:p-5 border border-slate-200/70 shadow-lg">
+            {analyticsSlot}
+          </div>
         </div>
       )}
 

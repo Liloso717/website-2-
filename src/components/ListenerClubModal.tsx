@@ -157,6 +157,11 @@ interface ListenerClubModalProps {
   onClaimReferralCode?: (code: string) => Promise<boolean>;
   onShowToast?: (title: string, subtitle?: string) => void;
   onPreviewPublicProfile?: (profile: ListenerProfile) => void;
+  renderSocialWall?: (slots: {
+    leaderboardSlot: React.ReactNode;
+    analyticsSlot?: React.ReactNode;
+    leaderboardCount: number;
+  }) => React.ReactNode;
 }
 
 export type ClubSubTab =
@@ -242,6 +247,7 @@ export function ListenerClubModal({
   onClaimReferralCode,
   onShowToast,
   onPreviewPublicProfile,
+  renderSocialWall,
 }: ListenerClubModalProps) {
   const allCatalog =
     catalogTracks && catalogTracks.length > 0 ? catalogTracks : SOUNDCLOUD_ALL_109_TRACKS;
@@ -250,13 +256,7 @@ export function ListenerClubModal({
   const isVipClubMode = viewMode === 'vip';
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const [vipSubView, setVipSubView] = useState<VipSubView>(() =>
-    initialTab === 'socialWall'
-      ? 'social'
-      : initialTab === 'artistryAnalytics'
-      ? 'analytics'
-      : initialTab === 'talentMarket'
-      ? 'talent'
-      : 'menu'
+    initialTab === 'talentMarket' ? 'talent' : 'social'
   );
 
   const navigateVipSubView = (next: VipSubView) => {
@@ -313,15 +313,7 @@ export function ListenerClubModal({
         setGamesSubView('menu');
       }
     } else if (viewMode === 'vip') {
-      setVipSubView(
-        initialTab === 'socialWall'
-          ? 'social'
-          : initialTab === 'artistryAnalytics'
-          ? 'analytics'
-          : initialTab === 'talentMarket'
-          ? 'talent'
-          : 'menu'
-      );
+      setVipSubView(initialTab === 'talentMarket' ? 'talent' : 'social');
     }
   }, [viewMode, initialTab]);
 
@@ -957,20 +949,57 @@ export function ListenerClubModal({
               onNavigateModal={onNavigateModal}
               onTriggerHaptic={onTriggerHaptic}
             />
+          ) : vipSubView === 'social' ? (
+            <div className="rounded-[22px] bg-white/82 backdrop-blur-md border border-white/90 px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] flex flex-wrap items-center justify-between gap-2.5 animate-fadeIn">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-extrabold tracking-tight text-[#141729]">
+                    The WClub Biggs VIP
+                  </span>
+                  <span className="text-[11px] font-semibold text-teal-700">
+                    · WClub Social Mini-Ecosystem
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-slate-600 leading-snug mt-0.5">
+                  Everything in one spot: community feed, Talent &amp; Deals, live chat, Leaderboards, and Analytics.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(6);
+                    onNavigateModal('profile');
+                  }}
+                  className="h-8 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  {profile ? 'My Profile' : 'Quick Profile Setup'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(6);
+                    onNavigateModal('music');
+                  }}
+                  className="h-8 px-3 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                >
+                  Stream Music
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/60 animate-fadeIn">
               <button
                 type="button"
-                onClick={() => navigateVipSubView('menu')}
+                onClick={() => navigateVipSubView('social')}
                 className="pl-2.5 pr-4 py-2 min-h-[40px] rounded-full bg-white/75 hover:bg-white/95 backdrop-blur-md text-[#18162B] border border-white/85 shadow-sm text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <ChevronLeft className="w-4 h-4 text-[#18162B]" strokeWidth={2.6} />
-                <span>Back to VIP Dashboard</span>
+                <span>Back to WClub Social</span>
               </button>
 
               <span className="text-xs font-extrabold tracking-tight text-[#433E66] bg-white/60 backdrop-blur-md border border-white/75 px-3 py-1.5 rounded-full">
                 {vipSubView === 'analytics' && 'Artist Music & Site Analytics'}
-                {vipSubView === 'social' && 'WClub Social'}
                 {vipSubView === 'leaderboard' && 'Global Leaderboards'}
                 {vipSubView === 'talent' && 'Talent Market'}
               </span>
@@ -993,18 +1022,39 @@ export function ListenerClubModal({
         </div>
       )}
 
-      {/* EMBEDDED WCLUB SOCIAL MINI APP INSIDE THE WCLUB BIGGS VIP */}
+      {/* EMBEDDED WCLUB SOCIAL MINI-ECOSYSTEM (Includes Leaderboards & Analytics) */}
       {isVipClubMode && vipSubView === 'social' && (
         <div className="rounded-[30px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-hidden animate-fadeIn">
-          {socialWallSlot || (
-            <button
-              type="button"
-              onClick={() => onNavigateModal('media')}
-              className="toy-btn toy-copper px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
-            >
-              Open WClub Social
-            </button>
-          )}
+          {renderSocialWall
+            ? renderSocialWall({
+                leaderboardSlot: (
+                  <VipLeaderboardStudio
+                    profile={profile}
+                    sortedLeaderboard={sortedLeaderboard}
+                    leaderboardLoading={leaderboardLoading}
+                    sortBy={sortBy}
+                    userRank={userRank}
+                    ugcBookings={ugcBookings}
+                    marketplaceStatsByProfile={marketplaceStatsByProfile}
+                    scoreByProfile={scoreByProfile}
+                    onSelectSort={setSortBy}
+                    onInspectProfile={setInspectedProfileId}
+                    onOpenMarketplace={() => onNavigateModal('talent')}
+                    onTriggerHaptic={onTriggerHaptic}
+                  />
+                ),
+                analyticsSlot,
+                leaderboardCount: leaderboard.length,
+              })
+            : socialWallSlot || (
+                <button
+                  type="button"
+                  onClick={() => onNavigateModal('media')}
+                  className="toy-btn toy-copper px-4 py-2 rounded-full text-xs font-bold cursor-pointer"
+                >
+                  Open WClub Social
+                </button>
+              )}
         </div>
       )}
 

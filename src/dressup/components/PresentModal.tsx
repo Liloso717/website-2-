@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -48,6 +48,7 @@ import {
   OutfitReceiptPrinter,
   ReceiptPricingSummary,
 } from './OutfitReceiptPrinter';
+import { SafeVideoPlayer } from '../../components/SafeVideoPlayer';
 
 interface PresentModalProps {
   isOpen: boolean;
@@ -121,8 +122,6 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   const [liveReceiptPricing, setLiveReceiptPricing] =
     useState<ReceiptPricingSummary | null>(null);
 
-  const reelVideoRef = useRef<HTMLVideoElement | null>(null);
-
   useEffect(() => {
     if (!isOpen) return;
     setPresentTab('storefront');
@@ -137,12 +136,6 @@ export const PresentModal: React.FC<PresentModalProps> = ({
 
   const activeAngle: ModelAngle =
     MODEL_TURNTABLE_ANGLES[angleStep % MODEL_TURNTABLE_ANGLES.length];
-
-  useEffect(() => {
-    if (reelVideoRef.current) {
-      reelVideoRef.current.muted = muted;
-    }
-  }, [muted, presentTab]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -509,18 +502,17 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                   </div>
                 ) : !reelError ? (
                   <div className="flex-1 min-h-0 p-3">
-                    <video
-                      ref={reelVideoRef}
+                    <SafeVideoPlayer
                       src={MEDIA_ASSETS.revealVideo}
                       autoPlay
                       loop
-                      playsInline
                       preload="metadata"
                       muted={muted}
-                      controls
+                      onToggleMute={onToggleMute}
                       onError={() => setReelError(true)}
-                      style={{ filter: colorway.cssFilter }}
-                      className="w-full h-full object-contain bg-white"
+                      className="w-full h-full bg-white"
+                      videoStyle={{ filter: colorway.cssFilter }}
+                      videoClassName="w-full h-full object-contain bg-white"
                     />
                   </div>
                 ) : (

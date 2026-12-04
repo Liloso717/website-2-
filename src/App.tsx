@@ -484,7 +484,7 @@ export default function App() {
   });
   const [analyticsInitialTab, setAnalyticsInitialTab] = useState<AnalyticsSubTab>('growth');
   const [wallInitialTab, setWallInitialTab] = useState<
-    'chat' | 'deals' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions'
+    'chat' | 'deals' | 'leaderboard' | 'analytics' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions'
   >('chat');
   const [wallTabNavNonce, setWallTabNavNonce] = useState<number>(0);
   const [siteIndexOpen, setSiteIndexOpen] = useState<boolean>(false);
@@ -3605,13 +3605,15 @@ export default function App() {
 
   const openModalView = useCallback(
     (sectionName: Exclude<ModalType, null>) => {
-      if (sectionName === 'media') {
+      if (sectionName === 'media' || sectionName === 'club') {
         setWallInitialTab('chat');
         setWallTabNavNonce((n) => n + 1);
         setClubInitialTab('socialWall');
         setActiveModal('club');
       } else if (sectionName === 'analytics') {
-        setClubInitialTab('artistryAnalytics');
+        setWallInitialTab('analytics');
+        setWallTabNavNonce((n) => n + 1);
+        setClubInitialTab('socialWall');
         setActiveModal('club');
       } else if (sectionName === 'talent') {
         setWallInitialTab('deals');
@@ -3619,9 +3621,6 @@ export default function App() {
         setClubInitialTab('socialWall');
         setActiveModal('club');
       } else {
-        if (sectionName === 'club') {
-          setClubInitialTab('leaderboard');
-        }
         setActiveModal(sectionName);
       }
       setMobileMenuOpen(false);
@@ -4562,55 +4561,62 @@ export default function App() {
                   onClaimReferralCode={handleClaimReferralCode}
                   onShowToast={showMusicToast}
                   onPreviewPublicProfile={handlePreviewPublicProfile}
-                  socialWallSlot={
-                    activeModal === 'club' ? (
-                      <SocialWallModal
-                        embeddedInVip
-                        activePlatformFilter={socialWallFilter}
-                        onSelectPlatformFilter={setSocialWallFilter}
-                        reactions={wallReactions}
-                        onToggleReaction={toggleWallReaction}
-                        onNavigateModal={openModalView}
-                        onTriggerHaptic={triggerHaptic}
-                        listenerProfile={listenerProfile}
-                        liveListenSeconds={liveListenSeconds}
-                        liveTracksPlayed={tracksPlayedCount}
-                        currentTrackTitle={trackInfo.title}
-                        onSaveProfile={handleSaveListenerProfile}
-                        onRecordCommunityAction={unlockListenerTask}
-                        onAwardEngagementPoints={handleAwardEngagementPoints}
-                        onRecordSuggestionCreated={handleRecordSuggestionCreated}
-                        leaderboardHandles={leaderboardHandles}
-                        leaderboardProfiles={leaderboard}
-                        profileReviews={profileReviews}
-                        ugcBookings={ugcBookings}
-                        onSelectProfile={handlePreviewPublicProfile}
-                        mentionNotifications={mentionNotifications}
-                        unreadMentionCount={unreadMentionCount}
-                        musicBattles={musicBattles}
-                        votedBattleIds={votedBattleIds}
-                        onVoteBattle={handleVoteBattle}
-                        onMarkMentionRead={markMentionNotificationRead}
-                        onMarkAllMentionsRead={markAllMentionsRead}
-                        onMentionDispatched={handleMentionDispatched}
-                        initialSectionTab={wallInitialTab}
-                        initialSectionTabKey={wallTabNavNonce}
-                        talentMarketSlot={
-                          <TalentMarketplaceModal
-                            currentProfile={listenerProfile}
-                            profiles={leaderboard}
-                            portfolioItems={talentPortfolioItems}
-                            profileReviews={profileReviews}
-                            ugcBookings={ugcBookings}
-                            isVipMember={Boolean(memberProfile)}
-                            onBookingCompleted={handleUgcBookingCompleted}
+                  renderSocialWall={
+                    activeModal === 'club'
+                      ? ({ leaderboardSlot, analyticsSlot: innerAnalyticsSlot, leaderboardCount }) => (
+                          <SocialWallModal
+                            embeddedInVip
+                            activePlatformFilter={socialWallFilter}
+                            onSelectPlatformFilter={setSocialWallFilter}
+                            reactions={wallReactions}
+                            onToggleReaction={toggleWallReaction}
                             onNavigateModal={openModalView}
                             onTriggerHaptic={triggerHaptic}
-                            onShowToast={showMusicToast}
+                            listenerProfile={listenerProfile}
+                            liveListenSeconds={liveListenSeconds}
+                            liveTracksPlayed={tracksPlayedCount}
+                            currentTrackTitle={trackInfo.title}
+                            onSaveProfile={handleSaveListenerProfile}
+                            onRecordCommunityAction={unlockListenerTask}
+                            onAwardEngagementPoints={handleAwardEngagementPoints}
+                            onRecordSuggestionCreated={handleRecordSuggestionCreated}
+                            leaderboardHandles={leaderboardHandles}
+                            leaderboardProfiles={leaderboard}
+                            profileReviews={profileReviews}
+                            ugcBookings={ugcBookings}
+                            onSelectProfile={handlePreviewPublicProfile}
+                            mentionNotifications={mentionNotifications}
+                            unreadMentionCount={unreadMentionCount}
+                            musicBattles={musicBattles}
+                            votedBattleIds={votedBattleIds}
+                            onVoteBattle={handleVoteBattle}
+                            onMarkMentionRead={markMentionNotificationRead}
+                            onMarkAllMentionsRead={markAllMentionsRead}
+                            onMentionDispatched={handleMentionDispatched}
+                            initialSectionTab={wallInitialTab}
+                            initialSectionTabKey={wallTabNavNonce}
+                            leaderboardSlot={leaderboardSlot}
+                            analyticsSlot={innerAnalyticsSlot}
+                            leaderboardCount={leaderboardCount}
+                            totalSiteVisits={totalSiteVisits}
+                            activeHereNow={activeHereNow}
+                            talentMarketSlot={
+                              <TalentMarketplaceModal
+                                currentProfile={listenerProfile}
+                                profiles={leaderboard}
+                                portfolioItems={talentPortfolioItems}
+                                profileReviews={profileReviews}
+                                ugcBookings={ugcBookings}
+                                isVipMember={Boolean(memberProfile)}
+                                onBookingCompleted={handleUgcBookingCompleted}
+                                onNavigateModal={openModalView}
+                                onTriggerHaptic={triggerHaptic}
+                                onShowToast={showMusicToast}
+                              />
+                            }
                           />
-                        }
-                      />
-                    ) : undefined
+                        )
+                      : undefined
                   }
                   analyticsSlot={
                     activeModal === 'club' ? (
