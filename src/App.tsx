@@ -494,15 +494,8 @@ export default function App() {
   }, [isTabVisible]);
 
   useEffect(() => {
-    if (activeModal === 'ad-slots') {
-      setBookingInitialSubView((prev) => (prev === 'billboard' ? 'billboard' : 'radio-ads'));
-    } else if (activeModal === 'sponsorships') {
-      setBookingInitialSubView('sponsor');
-    } else if (activeModal === 'brand collabs') {
-      setBookingInitialSubView((prev) => (prev === 'commercial' ? 'commercial' : 'collab'));
-    } else if (activeModal !== 'tour') {
-      setBookingInitialSubView('menu');
-    }
+    // All Book Me routes (tour, ad-slots, sponsorships, brand collabs) open the one hub
+    setBookingInitialSubView('menu');
     if (activeModal !== 'shop') {
       setShopFullscreen(false);
     }
@@ -3817,6 +3810,18 @@ export default function App() {
 
   const handleNavClick = openModalView;
 
+  // Every Book Me button on the site opens the same place: the home-screen Book Me
+  // (the big folder hub). Callers can pass details they already know (date, city,
+  // booking type) so Quick Booking starts pre-filled.
+  const openBookMe = useCallback(
+    (prefill?: Partial<typeof tourBookingForm>) => {
+      if (prefill) setTourBookingForm((prev) => ({ ...prev, ...prefill }));
+      setBookingInitialSubView('menu');
+      openModalView('tour');
+    },
+    [openModalView]
+  );
+
   const openFeedbackVotesBoard = useCallback(() => {
     setFeedbackDialogOpen(false);
     setWallInitialTab('suggestions');
@@ -4075,8 +4080,7 @@ export default function App() {
         onBookSponsorSlot={() => {
           triggerHaptic(8);
           playIpodSound('select');
-          setBookingInitialSubView('sponsor');
-          openModalView('tour');
+          openBookMe();
         }}
       />
 
@@ -4666,13 +4670,7 @@ export default function App() {
                   setPendingBooking={setPendingBooking}
                   onTriggerHaptic={triggerHaptic}
                   onOpenBookMeWithDate={(dateKey, city) => {
-                    setTourBookingForm((prev) => ({
-                      ...prev,
-                      date: dateKey,
-                      city: city || prev.city,
-                    }));
-                    setBookingInitialSubView('book-me');
-                    setActiveModal('tour');
+                    openBookMe(city ? { date: dateKey, city } : { date: dateKey });
                   }}
                 />
               )}
@@ -4702,12 +4700,7 @@ export default function App() {
                   }}
                   onAdvertiseBrand={() => {
                     setShopFullscreen(false);
-                    setTourBookingForm((prev) => ({
-                      ...prev,
-                      type: 'Virtual Brand Ambassador',
-                    }));
-                    setBookingInitialSubView('virtual-ambassador');
-                    openModalView('tour');
+                    openBookMe({ type: 'Virtual Brand Ambassador' });
                   }}
                 />
               )}
@@ -5047,8 +5040,7 @@ export default function App() {
                   }}
                   radioAdSlots={radioAdSlots}
                   onOpenRadioAdSlots={() => {
-                    setBookingInitialSubView('radio-ads');
-                    openModalView('tour');
+                    openBookMe();
                   }}
                   availableWs={availableWs}
                   adFreeActive={adFreeActive}
@@ -5286,16 +5278,13 @@ export default function App() {
             copiedKey={copiedKey}
             onCopyEmail={copyEmail}
             onApplyBookingDraft={(draft: ChatBookingDraft) => {
-              setTourBookingForm((prev) => ({
-                ...prev,
-                type: draft.bookingType || prev.type,
-                city: draft.city || prev.city,
-                venue: draft.venue || prev.venue,
-                date: draft.date || prev.date,
-                notes: draft.notes || prev.notes,
-              }));
-              setBookingInitialSubView(draft.subView || 'book-me');
-              setActiveModal('tour');
+              openBookMe({
+                ...(draft.bookingType ? { type: draft.bookingType } : {}),
+                ...(draft.city ? { city: draft.city } : {}),
+                ...(draft.venue ? { venue: draft.venue } : {}),
+                ...(draft.date ? { date: draft.date } : {}),
+                ...(draft.notes ? { notes: draft.notes } : {}),
+              });
               showMusicToast('Booking Form Ready', draft.bookingType);
             }}
             onExecuteAction={(action: ChatSuggestedAction) => {
@@ -5309,8 +5298,7 @@ export default function App() {
                   openModalView('music');
                   break;
                 case 'open_booking':
-                  setBookingInitialSubView('menu');
-                  openModalView('tour');
+                  openBookMe();
                   break;
                 case 'open_calendar':
                   openModalView('calendar');
@@ -5351,25 +5339,7 @@ export default function App() {
               if (target) openModalView(target);
             }}
             onOpenBookingPreset={(preset) => {
-              setTourBookingForm((prev) => ({ ...prev, type: preset }));
-              setBookingInitialSubView(
-                preset === 'Billboards'
-                  ? 'billboard'
-                  : preset === 'Commercial'
-                  ? 'commercial'
-                  : preset === 'Brand Collabs'
-                  ? 'collab'
-                  : preset === 'Radio Ad Slots'
-                  ? 'radio-ads'
-                  : preset === 'Virtual Brand Ambassador'
-                  ? 'virtual-ambassador'
-                  : preset === 'IRL Brand Ambassador'
-                  ? 'irl-ambassador'
-                  : preset === 'IRL Sponsors' || preset.includes('Sponsor')
-                  ? 'sponsor'
-                  : 'book-me'
-              );
-              openModalView('tour');
+              openBookMe({ type: preset });
             }}
             onPlayTrackAndOpenIpod={(trackIndex) => {
               selectSoundCloudTrack(trackIndex, true);
