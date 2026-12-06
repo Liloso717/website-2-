@@ -502,6 +502,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
               : [
                   { id: 'storefront' as const, icon: Store, shortLabel: 'Shop', fullLabel: 'IRL Shop' },
                   { id: 'invoice' as const, icon: Receipt, shortLabel: 'Receipt', fullLabel: 'Order Details' },
+                  { id: 'irl-invoice' as const, icon: FileText, shortLabel: 'Invoice', fullLabel: 'IRL Invoice' },
                   { id: 'turntable' as const, icon: RotateCw, shortLabel: 'Model', fullLabel: 'IRL Model' },
                 ]
             ).map((tab) => {
@@ -877,9 +878,11 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                     onBackToShop={() => setPresentTab('storefront')}
                   />
                 </div>
-              ) : isAvatarVirtualShop && presentTab === 'irl-invoice' ? (
+              ) : presentTab === 'irl-invoice' ? (
                 <div className="flex flex-col items-center">
                   <AvatarIrlWhereToBuyInvoice
+                    key={isAvatarVirtualShop ? 'avatar-invoice' : `irl-invoice-${irlModelLook?.id}`}
+                    subject={isAvatarVirtualShop ? 'avatar' : 'irl-model'}
                     editionTitle={editionTitle}
                     catalogLines={rawDisplayedLines}
                     selectedSizes={selectedSizes}
@@ -891,7 +894,9 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                     memberDisplayName={memberDisplayName}
                     onOrderPlaced={onOrderPlaced}
                     onViewOnRack={onViewOnRack}
-                    onOpenVirtualReceipt={() => setPresentTab('virtual-receipt')}
+                    onOpenVirtualReceipt={() =>
+                      setPresentTab(isAvatarVirtualShop ? 'virtual-receipt' : 'invoice')
+                    }
                     onBackToShop={() => setPresentTab('storefront')}
                   />
                 </div>

@@ -819,6 +819,8 @@ export interface AvatarIrlWhereToBuyInvoiceProps {
   onViewOnRack: (orderId: string) => void;
   onOpenVirtualReceipt: () => void;
   onBackToShop: () => void;
+  /** 'avatar' (default) or 'irl-model' — adjusts wording for the IRL model checkout. */
+  subject?: 'avatar' | 'irl-model';
 }
 
 export const AvatarIrlWhereToBuyInvoice: React.FC<
@@ -835,7 +837,9 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
   onViewOnRack,
   onOpenVirtualReceipt,
   onBackToShop,
+  subject = 'avatar',
 }) => {
+  const isIrlModel = subject === 'irl-model';
   const haptics = useHaptics();
   const [invoiceCode] = useState(() => generateDocNumber('INV-IRL'));
   const [issuedAt] = useState(() => new Date());
@@ -1046,7 +1050,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
       ctx.fillStyle = '#5C5851';
       ctx.font = '400 15px "Space Mono", monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`Styled Avatar Fit: ${editionTitle}`, pad, y);
+      ctx.fillText(`${isIrlModel ? 'IRL Model Fit' : 'Styled Avatar Fit'}: ${editionTitle}`, pad, y);
       ctx.textAlign = 'right';
       ctx.fillText(`${invoiceCode} · ${dateLabel}`, width - pad, y);
 
@@ -1180,7 +1184,8 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
               Where to Buy This Fit IRL
             </h2>
             <p className="text-xs text-[#57524A] mt-0.5">
-              Real-world stores &amp; direct links for every piece on your Avatar
+              Real-world stores &amp; direct links for every piece{' '}
+              {isIrlModel ? 'in this IRL look' : 'on your Avatar'}
             </p>
             <p className="font-mono text-[10px] text-[#666159] mt-1.5">
               {DEMO_RECEIPT_ADDRESS} · {DEMO_RECEIPT_PHONE}
@@ -1491,14 +1496,14 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
             className="flex-1 h-10 px-4 border border-[#0D2F8A]/30 hover:border-[#0D2F8A] bg-white text-[#0D2F8A] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Receipt className="w-3.5 h-3.5" />
-            <span>View Virtual W&apos;s Receipt</span>
+            <span>{isIrlModel ? 'View Receipt' : "View Virtual W's Receipt"}</span>
           </button>
           <button
             type="button"
             onClick={onBackToShop}
             className="h-10 px-4 border border-[#111111]/20 hover:border-[#111111] bg-white text-[#111111] text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
-            Avatar Shop
+            {isIrlModel ? 'IRL Shop' : 'Avatar Shop'}
           </button>
         </div>
       </div>
