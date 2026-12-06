@@ -1214,11 +1214,11 @@ export function DressUpStudio({
     setIsSocialShareOpen(true);
   }, []);
 
-  const hasAnySubModalOpen =
-    isPresentOpen ||
+  const hasAnyPortalModalOpen =
     isSaveLookOpen ||
     isSocialShareOpen ||
     isNavTipsOpen;
+  const hasAnySubModalOpen = isPresentOpen || hasAnyPortalModalOpen;
 
   useEffect(() => {
     if (hasAnySubModalOpen) {
@@ -1230,49 +1230,12 @@ export function DressUpStudio({
     dismissAllStudioTooltips();
   }, [studioMode]);
 
-  const subModals = hasAnySubModalOpen ? (
+  const subModals = hasAnyPortalModalOpen ? (
     <div
       data-dressup-submodal="true"
       className="dressup-studio-root relative z-[110] text-[#1B1815]"
     >
       <Suspense fallback={null}>
-        {isPresentOpen && (
-          <PresentModal
-            isOpen={isPresentOpen}
-            onClose={() => {
-              setIsPresentOpen(false);
-              setPresentIrlContext(null);
-            }}
-            viewMode={viewMode}
-            colorway={colorway}
-            backdrop={backdrop}
-            equippedItems={presentIrlContext ? presentIrlContext.items : equippedItems}
-            totalPrice={presentIrlContext ? presentIrlContext.totalPrice : totalPrice}
-            dripStats={dripStats}
-            muted={muted}
-            onToggleMute={handleToggleMute}
-            onOpenSocialShare={() => handleOpenSocialShare(null)}
-            onOrderPlaced={handleOrderPlaced}
-            onViewOnRack={handleViewOrderOnRack}
-            initialAngle={
-              MODEL_TURNTABLE_ANGLES[
-                turntableStep % MODEL_TURNTABLE_ANGLES.length
-              ]
-            }
-            activePoseId={activePoseId}
-            onSelectPose={handleSelectPose}
-            irlModelLook={presentIrlContext ? presentIrlContext.look : null}
-            onSelectIrlLook={handleSwitchPresentIrlLook}
-            memberDisplayName={memberDisplayName}
-            availableWs={availableWs}
-            ownedAvatarItemIds={virtualWallet.ownedItemIds}
-            onUnlockAvatarItems={handleUnlockAvatarItems}
-            onClaimBonusWs={handleClaimBonusWs}
-            adFreeActive={adFreeActive}
-            adFreeRemainingLabel={adFreeRemainingLabel}
-            onActivateAdFreePass={() => handleSpendWsSkipAdInStudio('24h')}
-          />
-        )}
 
         {isSaveLookOpen && (
           <SaveLookModal
@@ -1340,7 +1303,7 @@ export function DressUpStudio({
       <div
         className={`dressup-studio-root ${
           isFullscreen
-            ? 'w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-x-hidden overflow-y-auto md:overflow-hidden sims4-scroll'
+            ? 'relative w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-x-hidden overflow-y-auto md:overflow-hidden sims4-scroll'
             : 'relative w-full h-auto min-h-[480px] md:h-[82dvh] md:min-h-[580px] md:max-h-[860px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-x-hidden md:overflow-hidden'
         } flex flex-col transition-colors duration-500 topographic-paper-bg text-[#1B1815]`}
       >
@@ -2048,6 +2011,48 @@ export function DressUpStudio({
           </footer>
         )}
       </div>
+
+      {/* Dress-Up checkout (Storefront · Receipt · Order Details) lives inside the Shop window */}
+      <Suspense fallback={null}>
+        {isPresentOpen && (
+          <PresentModal
+            embedded
+            isOpen={isPresentOpen}
+            onClose={() => {
+              setIsPresentOpen(false);
+              setPresentIrlContext(null);
+            }}
+            viewMode={viewMode}
+            colorway={colorway}
+            backdrop={backdrop}
+            equippedItems={presentIrlContext ? presentIrlContext.items : equippedItems}
+            totalPrice={presentIrlContext ? presentIrlContext.totalPrice : totalPrice}
+            dripStats={dripStats}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onOpenSocialShare={() => handleOpenSocialShare(null)}
+            onOrderPlaced={handleOrderPlaced}
+            onViewOnRack={handleViewOrderOnRack}
+            initialAngle={
+              MODEL_TURNTABLE_ANGLES[
+                turntableStep % MODEL_TURNTABLE_ANGLES.length
+              ]
+            }
+            activePoseId={activePoseId}
+            onSelectPose={handleSelectPose}
+            irlModelLook={presentIrlContext ? presentIrlContext.look : null}
+            onSelectIrlLook={handleSwitchPresentIrlLook}
+            memberDisplayName={memberDisplayName}
+            availableWs={availableWs}
+            ownedAvatarItemIds={virtualWallet.ownedItemIds}
+            onUnlockAvatarItems={handleUnlockAvatarItems}
+            onClaimBonusWs={handleClaimBonusWs}
+            adFreeActive={adFreeActive}
+            adFreeRemainingLabel={adFreeRemainingLabel}
+            onActivateAdFreePass={() => handleSpendWsSkipAdInStudio('24h')}
+          />
+        )}
+      </Suspense>
 
       {typeof document !== 'undefined'
         ? createPortal(subModals, document.body)

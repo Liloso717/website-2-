@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -92,6 +92,8 @@ interface PresentModalProps {
   adFreeActive?: boolean;
   adFreeRemainingLabel?: string;
   onActivateAdFreePass?: () => boolean;
+  /** Render inside the Shop window (fills the shop area) instead of a full-screen pop-up. */
+  embedded?: boolean;
 }
 
 interface StorefrontLine {
@@ -127,8 +129,16 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   adFreeActive = false,
   adFreeRemainingLabel = '',
   onActivateAdFreePass,
+  embedded = false,
 }) => {
   const haptics = useHaptics();
+  const embeddedRootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Bring the checkout into view inside the Shop window when it opens
+    if (embedded && isOpen) {
+      embeddedRootRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [embedded, isOpen]);
   const [presentTab, setPresentTab] = useState<
     | 'storefront'
     | 'virtual-receipt'
@@ -449,10 +459,15 @@ export const PresentModal: React.FC<PresentModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="TheWclubbiggs Magazine Catalogue Storefront"
-      className="fixed inset-0 z-[110] bg-[#F8F7F4] text-[#111111] flex flex-col overflow-hidden"
+      ref={embeddedRootRef}
+      className={`${
+        embedded ? 'absolute inset-0 z-[110] rounded-[inherit] scroll-mt-16' : 'fixed inset-0 z-[110]'
+      } bg-[#F8F7F4] text-[#111111] flex flex-col overflow-hidden`}
     >
       {/* Editorial Top Bar: Minimalist Magazine Folio Navigation */}
-      <header className="shrink-0 bg-[#F8F7F4] border-b border-[#111111]/15 safe-area-pt">
+      <header
+        className={`shrink-0 bg-[#F8F7F4] border-b border-[#111111]/15 ${embedded ? '' : 'safe-area-pt'}`}
+      >
         <div className="max-w-[1260px] mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 shrink-0">
             <button
