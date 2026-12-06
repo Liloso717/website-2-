@@ -1,13 +1,10 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { type Dispatch, type SetStateAction } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowUpDown,
   CalendarDays,
-  Folder,
   FolderOpen,
-  List,
   Search,
   X,
 } from 'lucide-react';
@@ -25,6 +22,10 @@ interface ColoredFolderTheme {
   badgeText: string;
   ringColor: string;
   dotColor: string;
+  pageBg: string;
+  pageHoverBg: string;
+  pageBorder: string;
+  pageTagColor: string;
 }
 
 const COLORED_FOLDER_THEMES: Record<BookMeGroupId, ColoredFolderTheme> = {
@@ -36,15 +37,23 @@ const COLORED_FOLDER_THEMES: Record<BookMeGroupId, ColoredFolderTheme> = {
     badgeText: '#FFE4D6',
     ringColor: '#F97316',
     dotColor: '#FB923C',
+    pageBg: '#FFF1E6',
+    pageHoverBg: '#FFE4D1',
+    pageBorder: '#FDBA8C',
+    pageTagColor: '#B8390E',
   },
   sponsorships: {
     tabBg: '#CA8A04',
-    bodyGradient: 'linear-gradient(145deg, #B57609 0%, #925B06 58%, #734604 100%)',
-    border: 'rgba(254, 240, 138, 0.38)',
+    bodyGradient: 'linear-gradient(145deg, #C48306 0%, #9E6504 58%, #7C4E03 100%)',
+    border: 'rgba(254, 240, 138, 0.45)',
     accentBg: 'rgba(255, 255, 255, 0.17)',
     badgeText: '#FEF3C7',
     ringColor: '#EAB308',
     dotColor: '#FACC15',
+    pageBg: '#FEF9C3',
+    pageHoverBg: '#FEF08A',
+    pageBorder: '#FACC15',
+    pageTagColor: '#92400E',
   },
   partnerships: {
     tabBg: '#7C3AED',
@@ -54,6 +63,10 @@ const COLORED_FOLDER_THEMES: Record<BookMeGroupId, ColoredFolderTheme> = {
     badgeText: '#EDE9FE',
     ringColor: '#8B5CF6',
     dotColor: '#A78BFA',
+    pageBg: '#F3EEFF',
+    pageHoverBg: '#E9DFFE',
+    pageBorder: '#C4B5FD',
+    pageTagColor: '#5B21B6',
   },
   collabs: {
     tabBg: '#2563EB',
@@ -63,6 +76,10 @@ const COLORED_FOLDER_THEMES: Record<BookMeGroupId, ColoredFolderTheme> = {
     badgeText: '#DBEAFE',
     ringColor: '#3B82F6',
     dotColor: '#60A5FA',
+    pageBg: '#EBF4FF',
+    pageHoverBg: '#DBEAFE',
+    pageBorder: '#93C5FD',
+    pageTagColor: '#1D4ED8',
   },
   'book-me': {
     tabBg: '#16A34A',
@@ -72,13 +89,24 @@ const COLORED_FOLDER_THEMES: Record<BookMeGroupId, ColoredFolderTheme> = {
     badgeText: '#DCFCE7',
     ringColor: '#22C55E',
     dotColor: '#4ADE80',
+    pageBg: '#ECFEF2',
+    pageHoverBg: '#DCFCE7',
+    pageBorder: '#86EFAC',
+    pageTagColor: '#15803D',
   },
 };
 
+const SORTED_BOOK_ME_GROUPS = [...BOOK_ME_GROUPS].sort(
+  (a, b) =>
+    BOOK_ME_PRESETS.filter((p) => p.group === a.id).length -
+    BOOK_ME_PRESETS.filter((p) => p.group === b.id).length
+);
+
 export interface MenuViewProps {
+  mode: 'folder' | 'full-list';
+  activeFolderId: BookMeGroupId;
+  onSelectFolder: (folderId: BookMeGroupId) => void;
   activeGroupFilter: BookMeGroupId | 'all';
-  showFullList: boolean;
-  setShowFullList: Dispatch<SetStateAction<boolean>>;
   navigateSubView: (next: BookingSubView) => void;
   onOpenCalendar: ((dateKey?: string | undefined) => void) | undefined;
   serviceQuery: string;
@@ -101,9 +129,10 @@ export interface MenuViewProps {
 }
 
 export function MenuView({
+  mode,
+  activeFolderId,
+  onSelectFolder,
   activeGroupFilter,
-  showFullList,
-  setShowFullList,
   navigateSubView,
   onOpenCalendar,
   serviceQuery,
@@ -115,17 +144,10 @@ export function MenuView({
   setTourBookingForm,
   upcomingOpenDates,
 }: MenuViewProps) {
-  const [selectedFolderId, setSelectedFolderId] = useState<BookMeGroupId | null>(null);
-
-  const selectedGroup = selectedFolderId
-    ? BOOK_ME_GROUPS.find((g) => g.id === selectedFolderId) || null
-    : null;
-
-  const selectedTheme = selectedFolderId ? COLORED_FOLDER_THEMES[selectedFolderId] : null;
-
-  const presetsInSelectedFolder = selectedFolderId
-    ? BOOK_ME_PRESETS.filter((p) => p.group === selectedFolderId)
-    : [];
+  const showFullList = mode === 'full-list';
+  const selectedGroup = BOOK_ME_GROUPS.find((g) => g.id === activeFolderId) || BOOK_ME_GROUPS[0];
+  const selectedTheme = COLORED_FOLDER_THEMES[selectedGroup.id];
+  const presetsInSelectedFolder = BOOK_ME_PRESETS.filter((p) => p.group === selectedGroup.id);
 
   const handleLaunchPreset = (preset: BookMePresetItem) => {
     playIpodSound('select');
@@ -145,89 +167,35 @@ export function MenuView({
     navigateSubView('book-me');
   };
 
-  const openFolder = (groupId: BookMeGroupId) => {
-    playIpodSound('select');
-    setSelectedFolderId(groupId);
-    setShowFullList(false);
-  };
-
-  const closeFolder = () => {
-    playIpodSound('click');
-    setSelectedFolderId(null);
-  };
-
   return (
     <div
-      className="relative rounded-[26px] overflow-hidden p-4 sm:p-6 animate-fadeIn border border-white/10"
+      className="relative rounded-[26px] overflow-hidden p-4 sm:p-6 pb-20 sm:pb-6 animate-fadeIn border border-white/10"
       style={{
         background:
           'radial-gradient(circle at 50% 15%, #1E2028 0%, #121318 65%, #0A0B0E 100%)',
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 20px 50px rgba(0,0,0,0.45)',
       }}
     >
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 mb-4 border-b border-white/10">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2
-              className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-none"
-              style={{ fontFamily: 'var(--font-heading)' }}
-            >
-              Book Me
-            </h2>
-            <span className="text-[11px] font-mono text-white/55 tabular-nums">
-              {showFullList
-                ? `All ${BOOK_ME_PRESETS.length} Options`
-                : selectedGroup
-                  ? `Folder ${selectedGroup.code}`
-                  : `${BOOK_ME_GROUPS.length} Colored Folders`}
-            </span>
-          </div>
-          <p className="text-xs text-white/65 mt-1">
-            {showFullList
-              ? 'Browse every booking option across all 5 categories at once.'
-              : selectedGroup
-                ? selectedGroup.subtitle
-                : 'Pick one of the 5 colored folders below to choose your booking.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {selectedGroup && !showFullList && (
-            <button
-              type="button"
-              onClick={closeFolder}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>5 Folders</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('click');
-              setShowFullList((prev) => !prev);
-            }}
-            className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors border ${
-              showFullList
-                ? 'bg-white text-[#111216] border-white'
-                : 'bg-white/10 hover:bg-white/18 text-white border-white/15'
-            }`}
+      {/* Clean Header Row (No Duplicate Loop Buttons) */}
+      <div className="pb-4 mb-4 border-b border-white/10">
+        <div className="flex items-center gap-2">
+          <h2
+            className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-none"
+            style={{ fontFamily: 'var(--font-heading)' }}
           >
-            {showFullList ? (
-              <>
-                <Folder className="w-3.5 h-3.5" />
-                <span>5 Folders</span>
-              </>
-            ) : (
-              <>
-                <List className="w-3.5 h-3.5" />
-                <span>Full List ({BOOK_ME_PRESETS.length})</span>
-              </>
-            )}
-          </button>
+            {showFullList ? 'Full List' : selectedGroup.label}
+          </h2>
+          <span className="text-[11px] font-mono text-white/55 tabular-nums">
+            {showFullList
+              ? `${BOOK_ME_PRESETS.length} Services`
+              : `Folder ${selectedGroup.code} · ${presetsInSelectedFolder.length} Options`}
+          </span>
         </div>
+        <p className="text-xs text-white/65 mt-1">
+          {showFullList
+            ? 'Pick any service below to enter your booking details and confirm.'
+            : 'Choose an option below to enter your booking details and confirm.'}
+        </p>
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -293,11 +261,10 @@ export function MenuView({
                 {(
                   [
                     { id: 'all' as const, label: 'All 5 Folders' },
-                    { id: 'ads' as const, label: 'Ad Slots' },
-                    { id: 'sponsorships' as const, label: 'Sponsorships' },
-                    { id: 'partnerships' as const, label: 'Partnerships' },
-                    { id: 'collabs' as const, label: 'Collabs' },
-                    { id: 'book-me' as const, label: 'Book Me' },
+                    ...SORTED_BOOK_ME_GROUPS.map((g) => ({
+                      id: g.id,
+                      label: g.label.split(' · ')[0].replace(' & Advertisements', ''),
+                    })),
                   ]
                 ).map((tab) => {
                   const isSelected = activeGroupFilter === tab.id && !serviceQuery.trim();
@@ -377,8 +344,8 @@ export function MenuView({
               const q = serviceQuery.trim().toLowerCase();
               const visibleGroups =
                 q || activeGroupFilter === 'all'
-                  ? BOOK_ME_GROUPS
-                  : BOOK_ME_GROUPS.filter((g) => g.id === activeGroupFilter);
+                  ? SORTED_BOOK_ME_GROUPS
+                  : SORTED_BOOK_ME_GROUPS.filter((g) => g.id === activeGroupFilter);
 
               const renderedGroups = visibleGroups
                 .map((group) => {
@@ -464,159 +431,6 @@ export function MenuView({
               );
             })()}
           </motion.div>
-        ) : !selectedGroup ? (
-          /* ================================================================ */
-          /* 5 COLORED FOLDERS GRID — DIRECT ENTRY                            */
-          /* ================================================================ */
-          <motion.div
-            key="bookme-five-folders"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22 }}
-            className="space-y-4"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              {BOOK_ME_GROUPS.map((group, idx) => {
-                const theme = COLORED_FOLDER_THEMES[group.id];
-                const count = BOOK_ME_PRESETS.filter((p) => p.group === group.id).length;
-                const isLastFullSpan = idx === BOOK_ME_GROUPS.length - 1;
-                return (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => openFolder(group.id)}
-                    className={`group relative pt-5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-white rounded-2xl transition-transform duration-200 hover:-translate-y-1 active:scale-[0.985] ${
-                      isLastFullSpan ? 'sm:col-span-2' : ''
-                    }`}
-                  >
-                    {/* Physical Top-Left Colored Folder Tab */}
-                    <div
-                      className="absolute top-0 left-3 h-7 px-3.5 rounded-t-xl flex items-center gap-2 text-[11px] font-mono font-bold tracking-wider text-white shadow-sm"
-                      style={{
-                        backgroundColor: theme.tabBg,
-                        borderTop: `1px solid ${theme.border}`,
-                        borderLeft: `1px solid ${theme.border}`,
-                        borderRight: `1px solid ${theme.border}`,
-                      }}
-                    >
-                      <span className="tabular-nums">{group.code}</span>
-                      <span className="opacity-70">·</span>
-                      <span className="tabular-nums">{count} inside</span>
-                    </div>
-
-                    {/* Crisp Paper Sheet Peeking Out of the Colored Folder */}
-                    <div
-                      aria-hidden="true"
-                      className="absolute top-2.5 right-4 left-24 h-4 rounded-t-lg bg-[#FAF8F2]/90 shadow-xs transition-transform duration-200 group-hover:-translate-y-1"
-                    />
-
-                    {/* Main Colored Folder Body */}
-                    <div
-                      className="relative rounded-2xl rounded-tl-md p-4 sm:p-5 text-white overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.36)]"
-                      style={{
-                        background: theme.bodyGradient,
-                        border: `1px solid ${theme.border}`,
-                      }}
-                    >
-                      {/* Subtle Top Folder Lip Highlight */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/30"
-                      />
-
-                      <div className="relative z-10 flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex items-center gap-2">
-                            <Folder className="w-4 h-4 text-white/90 shrink-0" strokeWidth={2.2} />
-                            <h3
-                              className="text-base sm:text-lg font-bold tracking-tight text-white leading-snug"
-                              style={{ fontFamily: 'var(--font-heading)' }}
-                            >
-                              {group.label}
-                            </h3>
-                          </div>
-                          <p className="text-xs text-white/85 leading-relaxed line-clamp-2">
-                            {group.subtitle}
-                          </p>
-                        </div>
-
-                        <span
-                          className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                          style={{ backgroundColor: theme.accentBg }}
-                        >
-                          <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.4} />
-                        </span>
-                      </div>
-
-                      {/* Preview Strip of First Few Options Inside This Colored Folder */}
-                      <div className="relative z-10 mt-3.5 pt-3 border-t border-white/15 flex flex-wrap items-center gap-1.5">
-                        {BOOK_ME_PRESETS.filter((p) => p.group === group.id)
-                          .slice(0, isLastFullSpan ? 4 : 3)
-                          .map((item) => (
-                            <span
-                              key={item.value}
-                              className="text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-black/20 text-white/92 truncate max-w-[175px]"
-                            >
-                              {item.label}
-                            </span>
-                          ))}
-                        {count > (isLastFullSpan ? 4 : 3) && (
-                          <span
-                            className="text-[10.5px] font-mono font-bold tabular-nums px-1.5"
-                            style={{ color: theme.badgeText }}
-                          >
-                            +{count - (isLastFullSpan ? 4 : 3)} more
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Compact Live Open Dates Strip Beneath the 5 Colored Folders */}
-            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-white/85">
-                <CalendarDays className="w-4 h-4 text-amber-300 shrink-0" />
-                <span>Next open dates:</span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {upcomingOpenDates.slice(0, 4).map((dateKey) => (
-                    <button
-                      key={dateKey}
-                      type="button"
-                      onClick={() => {
-                        playIpodSound('click');
-                        if (onOpenCalendar) {
-                          onOpenCalendar(dateKey);
-                        } else {
-                          setTourBookingForm((prev) => ({ ...prev, date: dateKey }));
-                          navigateSubView('book-me');
-                        }
-                      }}
-                      className="px-2 py-1 rounded-md bg-white/10 hover:bg-white/18 text-[11px] font-mono font-semibold text-white tabular-nums cursor-pointer transition-colors"
-                    >
-                      {formatShortDateKey(dateKey)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {onOpenCalendar && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playIpodSound('select');
-                    onOpenCalendar();
-                  }}
-                  className="text-xs font-semibold text-amber-300 hover:text-white inline-flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
-                >
-                  <span>Live Calendar</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </motion.div>
         ) : (
           /* ================================================================ */
           /* OPENED COLORED FOLDER — DIRECT OPTIONS GRID                      */
@@ -629,18 +443,24 @@ export function MenuView({
             transition={{ duration: 0.22 }}
             className="space-y-4"
           >
-            {/* Quick Colored Folder Tab Switcher Bar */}
+            {/* Quick Colored Index Tab Switcher Bar (Sorted by Service Quantity) */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-              {BOOK_ME_GROUPS.map((g) => {
+              {SORTED_BOOK_ME_GROUPS.map((g) => {
                 const t = COLORED_FOLDER_THEMES[g.id];
                 const active = g.id === selectedGroup.id;
+                const count = BOOK_ME_PRESETS.filter((p) => p.group === g.id).length;
                 return (
                   <button
                     key={g.id}
                     type="button"
-                    onClick={() => openFolder(g.id)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-all border ${
-                      active ? 'text-white shadow-md' : 'bg-white/8 text-white/75 border-white/12 hover:bg-white/14 hover:text-white'
+                    onClick={() => {
+                      playIpodSound('select');
+                      onSelectFolder(g.id);
+                    }}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-t-xl rounded-b-md text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-all border ${
+                      active
+                        ? 'text-white shadow-md'
+                        : 'bg-white/8 text-white/75 border-white/12 hover:bg-white/14 hover:text-white'
                     }`}
                     style={
                       active
@@ -648,8 +468,14 @@ export function MenuView({
                         : undefined
                     }
                   >
-                    <span className="font-mono text-[10.5px] opacity-85 tabular-nums">{g.code}</span>
-                    <span>{g.label.split(' · ')[0]}</span>
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: active ? '#FFFFFF' : t.dotColor }}
+                    />
+                    <span>{g.label.split(' · ')[0].replace(' & Advertisements', '')}</span>
+                    <span className="font-mono text-[10px] px-1.5 py-[1px] rounded bg-black/20 tabular-nums">
+                      {count}
+                    </span>
                   </button>
                 );
               })}
@@ -669,8 +495,9 @@ export function MenuView({
                     <FolderOpen className="w-4 h-4 text-white" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-white/75">
-                      Folder {selectedGroup.code} · {presetsInSelectedFolder.length} Options
+                    <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-white/80 tabular-nums">
+                      Index Tab · {presetsInSelectedFolder.length} Colored{' '}
+                      {presetsInSelectedFolder.length === 1 ? 'Page' : 'Pages'}
                     </div>
                     <h3
                       className="text-base sm:text-lg font-bold text-white leading-tight truncate"
@@ -682,20 +509,33 @@ export function MenuView({
                 </div>
               </div>
 
-              {/* Options inside this Colored Folder */}
+              {/* Colored Service Pages inside this Index Tab */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {presetsInSelectedFolder.map((preset) => (
+                {presetsInSelectedFolder.map((preset, pageIdx) => (
                   <button
                     key={preset.value}
                     type="button"
                     onClick={() => handleLaunchPreset(preset)}
-                    className="group w-full px-3.5 py-3 min-h-[64px] rounded-xl bg-white/95 hover:bg-white text-[#141311] text-left shadow-sm transition-all cursor-pointer flex items-center justify-between gap-2.5 hover:-translate-y-0.5"
+                    style={{
+                      backgroundColor: selectedTheme?.pageBg,
+                      borderColor: selectedTheme?.pageBorder,
+                      borderTopWidth: '3px',
+                      borderTopColor: selectedTheme?.tabBg,
+                    }}
+                    className="group w-full px-3.5 py-3 min-h-[72px] rounded-xl border text-[#141311] text-left shadow-[0_6px_14px_rgba(0,0,0,0.2)] transition-all cursor-pointer flex items-center justify-between gap-2.5 hover:-translate-y-0.5 hover:brightness-[1.02]"
                   >
                     <div className="min-w-0 flex-1">
+                      <div
+                        className="text-[9.5px] font-mono font-extrabold uppercase tracking-[0.12em] tabular-nums mb-0.5"
+                        style={{ color: selectedTheme?.pageTagColor }}
+                      >
+                        Page {String(pageIdx + 1).padStart(2, '0')} /{' '}
+                        {String(presetsInSelectedFolder.length).padStart(2, '0')}
+                      </div>
                       <div className="text-[13px] font-bold text-[#141311] leading-snug">
                         {preset.label}
                       </div>
-                      <div className="text-[11px] text-[#57534E] leading-snug mt-0.5 line-clamp-2">
+                      <div className="text-[11px] text-[#44403C] leading-snug mt-0.5 line-clamp-2">
                         {preset.detail}
                       </div>
                     </div>

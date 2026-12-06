@@ -21,6 +21,7 @@ export const MODAL_TO_VIEW_SLUG: Record<Exclude<ModalType, null>, string> = {
   member: 'member',
   inbox: 'inbox',
   talent: 'talent',
+  rewards: 'rewards',
 };
 
 export const VIEW_SLUG_TO_MODAL: Record<string, Exclude<ModalType, null>> = {
@@ -67,6 +68,9 @@ export const VIEW_SLUG_TO_MODAL: Record<string, Exclude<ModalType, null>> = {
   inbox: 'inbox',
   admin: 'inbox',
   owner: 'inbox',
+  rewards: 'rewards',
+  loyalty: 'rewards',
+  perks: 'rewards',
 };
 
 export const VALID_CLUB_TABS = new Set<string>([

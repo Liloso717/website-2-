@@ -5,8 +5,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
-  Briefcase,
   Camera,
   Check,
   CheckCircle2,
@@ -14,18 +12,14 @@ import {
   Copy,
   ExternalLink,
   Globe,
-  Link2,
-  Lock,
   MapPin,
   Palette,
-  Percent,
   RotateCcw,
   Share2,
   ShieldCheck,
   Sparkles,
   Star,
   Trash2,
-  TrendingUp,
   Trophy,
   User,
 } from 'lucide-react';
@@ -54,13 +48,14 @@ import {
   normalizeProfileSlug,
 } from '../services/profileLinks';
 import { ToyTone } from './ToyIconPlate';
-import { formatRelativeTime as formatReviewTime } from '../utils/formatTime';
-import { CoreMetricsReport, formatUsd } from '../utils/coreMetrics';
+import { CoreMetricsReport } from '../utils/coreMetrics';
 import {
   resolveDisplayAge,
   sanitizeAgeInput,
   setProfileAge,
 } from '../utils/profileAgeStorage';
+import { useFollowedProfiles } from '../utils/followStorage';
+import { WhoToFollowList } from './WhoToFollowList';
 
 interface InteractiveProfileCardProps {
   profile: ListenerProfile | null;
@@ -69,6 +64,7 @@ interface InteractiveProfileCardProps {
   averageRating: number;
   reviewCount: number;
   profileReviews?: ProfileReview[];
+  allProfiles?: ListenerProfile[];
   coreMetrics?: CoreMetricsReport;
   totalPoints?: number;
   ugcBookings?: UgcBooking[];
@@ -93,7 +89,6 @@ interface InteractiveProfileCardProps {
   }) => Promise<void>;
   onTriggerHaptic: (pattern?: number | number[]) => void;
 }
-
 
 function resizeAvatarFileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -134,17 +129,32 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
   averageRating,
   reviewCount,
   profileReviews = [],
+  allProfiles = [],
   coreMetrics,
   totalPoints,
   ugcBookings = [],
-  portfolioItems = [],
   onPreviewPublicProfile,
-  onReviewOtherProfiles,
-  onOpenMarketplace,
   onShowToast,
   onSaveProfile,
   onTriggerHaptic,
 }) => {
+  const { followedIds } = useFollowedProfiles();
+  const [followDrawerTab, setFollowDrawerTab] = useState<'following' | 'followers' | null>(null);
+
+  const followingProfiles = useMemo(() => {
+    const set = new Set(followedIds);
+    return allProfiles.filter((p) => set.has(p.profileId) && p.profileId !== profile?.profileId);
+  }, [allProfiles, followedIds, profile?.profileId]);
+
+  const followerProfiles = useMemo(() => {
+    return allProfiles
+      .filter((p) => p.profileId !== profile?.profileId)
+      .slice(0, 24);
+  }, [allProfiles, profile?.profileId]);
+
+  const followingCount = Math.max(followingProfiles.length, followedIds.length);
+  const followersCount = followerProfiles.length;
+
   const initialSocialStr = formatProfileSocialLinksInput(
     profile?.socialLinks,
     profile?.socialHandle
@@ -162,11 +172,6 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
   const [secondaryTalent, setSecondaryTalent] = useState(
     normalizeTalentCategory(profile?.secondaryTalent)
   );
-  const [preferredSplitInput, setPreferredSplitInput] = useState<string>(
-    profile?.preferredSplitPct && profile.preferredSplitPct > 0
-      ? String(profile.preferredSplitPct)
-      : ''
-  );
   const [bioHeadline, setBioHeadline] = useState(
     profile?.tagline || profile?.talentHeadline || ''
   );
@@ -178,12 +183,9 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [copiedProfileLink, setCopiedProfileLink] = useState(false);
-  const [showAllCardReviews, setShowAllCardReviews] = useState(false);
-  const [showAllMilestones, setShowAllMilestones] = useState(false);
   const [showScoreBreakdown, setShowScoreBreakdown] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Sync external profile changes when user isn't mid-edit
   const lastProfileStampRef = useRef<string>(profile?.updatedAt || '');
   useEffect(() => {
     const stamp = profile?.updatedAt || '';
@@ -197,11 +199,6 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
       setAgeInput(resolveDisplayAge(profile));
       setPrimaryTalent(normalizeTalentCategory(profile?.primaryTalent));
       setSecondaryTalent(normalizeTalentCategory(profile?.secondaryTalent));
-      setPreferredSplitInput(
-        profile?.preferredSplitPct && profile.preferredSplitPct > 0
-          ? String(profile.preferredSplitPct)
-          : ''
-      );
       setBioHeadline(profile?.tagline || profile?.talentHeadline || '');
       setPortfolioSocialInput(
         formatProfileSocialLinksInput(profile?.socialLinks, profile?.socialHandle)
@@ -226,49 +223,6 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
     [effectiveHandle, displayName]
   );
 
-  const myCardReviews = useMemo(() => {
-    if (!profile) return [];
-    return profileReviews.filter((r) => r.targetProfileId === profile.profileId);
-  }, [profileReviews, profile]);
-
-  const cardHighlights = useMemo(() => {
-    const milestones = coreMetrics?.milestones ?? [];
-    const unlocked = milestones.filter((m) => m.unlocked);
-    const highestUnlocked = unlocked.length > 0 ? unlocked[unlocked.length - 1] : null;
-    const nextLocked = milestones.find((m) => !m.unlocked) ?? null;
-
-    const latestBooking = ugcBookings[0];
-    const latestWork = profile
-      ? portfolioItems.find((w) => w.profileId === profile.profileId) ?? portfolioItems[0]
-      : portfolioItems[0];
-
-    const latestCollab = latestBooking
-      ? {
-          title: latestBooking.campaignTitle,
-          meta: `${latestBooking.status === 'completed' ? 'Completed' : 'In the Works'} · ${
-            latestBooking.pricingModel === 'firm'
-              ? formatUsd(latestBooking.firmPriceUsd, false)
-              : `${latestBooking.splitPercentage}% split`
-          }`,
-          isCompleted: latestBooking.status === 'completed',
-        }
-      : latestWork
-      ? {
-          title: latestWork.title,
-          meta: `${latestWork.talentCategory} · Work Proof`,
-          isCompleted: true,
-        }
-      : null;
-
-    return {
-      unlockedCount: unlocked.length,
-      totalMilestones: milestones.length,
-      highestUnlocked,
-      nextLocked,
-      latestCollab,
-    };
-  }, [coreMetrics, ugcBookings, portfolioItems, profile]);
-
   const isDirty = useMemo(() => {
     if (!profile) {
       return Boolean(displayName.trim());
@@ -287,10 +241,6 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         normalizeTalentCategory(profile.primaryTalent) ||
       normalizeTalentCategory(secondaryTalent) !==
         normalizeTalentCategory(profile.secondaryTalent) ||
-      (preferredSplitInput.trim() === ''
-        ? 0
-        : Math.max(0, Math.min(95, Math.round(Number(preferredSplitInput) || 0)))) !==
-        (profile.preferredSplitPct || 0) ||
       bioHeadline.trim() !== (profile.tagline || profile.talentHeadline || '').trim() ||
       portfolioSocialInput.trim() !== baseSocial.trim() ||
       avatarTone !== (profile.avatarTone || 'navy') ||
@@ -303,7 +253,6 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
     city,
     primaryTalent,
     secondaryTalent,
-    preferredSplitInput,
     bioHeadline,
     portfolioSocialInput,
     avatarTone,
@@ -342,11 +291,6 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
     setAgeInput(resolveDisplayAge(profile));
     setPrimaryTalent(normalizeTalentCategory(profile?.primaryTalent));
     setSecondaryTalent(normalizeTalentCategory(profile?.secondaryTalent));
-    setPreferredSplitInput(
-      profile?.preferredSplitPct && profile.preferredSplitPct > 0
-        ? String(profile.preferredSplitPct)
-        : ''
-    );
     setBioHeadline(profile?.tagline || profile?.talentHeadline || '');
     setPortfolioSocialInput(
       formatProfileSocialLinksInput(profile?.socialLinks, profile?.socialHandle)
@@ -407,10 +351,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         socialHandle: parsedSocials.socialHandle,
         primaryTalent: normalizeTalentCategory(primaryTalent),
         secondaryTalent: normalizeTalentCategory(secondaryTalent),
-        preferredSplitPct:
-          preferredSplitInput.trim() === ''
-            ? 0
-            : Math.max(0, Math.min(95, Math.round(Number(preferredSplitInput) || 0))),
+        preferredSplitPct: 0,
         talentHeadline: cleanBio.slice(0, 90),
         socialLinks: parsedSocials.socialLinks,
       });
@@ -432,20 +373,20 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
   return (
     <form
       onSubmit={handleSave}
-      aria-label="Interactive Profile Card"
-      className="relative rounded-[28px] overflow-hidden bg-white text-[#0F172A] border border-[#D8E5FB] shadow-[0_18px_44px_-16px_rgba(29,78,216,0.16)]"
+      aria-label="Edit Full Profile Card"
+      className="relative rounded-[26px] overflow-hidden bg-white text-[#0F172A] border border-slate-200/90 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.14)]"
     >
-      {/* Signature Top Card Accent Hairline */}
+      {/* Top Card Accent Hairline */}
       <div
         aria-hidden="true"
         className="h-1.5 w-full"
         style={{ background: TONE_ACCENT_BARS[avatarTone] || TONE_ACCENT_BARS.navy }}
       />
 
-      <div className="p-5 sm:p-6 space-y-5">
-        {/* Card Top Row: Photo Avatar + Direct On-Card Name / City + Right Metric Summary */}
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="flex items-start gap-4 min-w-0 flex-1">
+      <div className="p-4 sm:p-6 space-y-4">
+        {/* Identity Header: Avatar + Name / Handle / City / Age + Share Controls */}
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
             {/* Avatar Photo Tap Target */}
             <div className="relative shrink-0">
               <input
@@ -460,7 +401,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 title="Tap to upload or change photo"
                 aria-label="Upload or change profile photo"
-                className="group relative w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden border-2 border-white shadow-[0_8px_20px_rgba(37,99,235,0.2)] cursor-pointer flex items-center justify-center transition-transform active:scale-95"
+                className="group relative w-16 h-16 rounded-2xl overflow-hidden border-2 border-white shadow-[0_8px_18px_rgba(15,23,42,0.16)] cursor-pointer flex items-center justify-center transition-transform active:scale-95"
                 style={
                   avatarDataUrl
                     ? undefined
@@ -500,7 +441,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
               </button>
             </div>
 
-            {/* Direct On-Card Name + Handle + City */}
+            {/* Direct On-Card Name + Handle + City + Age */}
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5">
                 <input
@@ -523,16 +464,17 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 font-semibold">
-                {/* Direct On-Card @handle */}
-                <span className="inline-flex items-center min-w-[96px] max-w-[180px] font-mono">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 font-semibold">
+                <span className="inline-flex items-center min-w-[90px] max-w-[170px] font-mono">
                   <span className="font-extrabold text-[#2563EB] select-none">@</span>
                   <input
                     type="text"
                     maxLength={30}
                     value={handleInput}
                     onChange={(e) =>
-                      setHandleInput(e.target.value.replace(/^@+/, '').replace(/[^a-zA-Z0-9._-]/g, ''))
+                      setHandleInput(
+                        e.target.value.replace(/^@+/, '').replace(/[^a-zA-Z0-9._-]/g, '')
+                      )
                     }
                     placeholder={
                       displayName.trim()
@@ -546,7 +488,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                 <span aria-hidden="true" className="text-slate-300">
                   ·
                 </span>
-                <span className="inline-flex items-center gap-1 min-w-[120px] flex-1 max-w-[210px]">
+                <span className="inline-flex items-center gap-1 min-w-[110px] flex-1 max-w-[190px]">
                   <MapPin className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
                   <input
                     type="text"
@@ -554,7 +496,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                     maxLength={60}
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    placeholder="Add city (e.g. Atlanta, GA)"
+                    placeholder="Add city"
                     aria-label="City or Market"
                     className={`${inlineFieldClass} w-full text-xs font-semibold text-slate-700 placeholder:text-slate-400`}
                   />
@@ -562,7 +504,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                 <span aria-hidden="true" className="text-slate-300">
                   ·
                 </span>
-                <span className="inline-flex items-center gap-1 w-[74px] shrink-0">
+                <span className="inline-flex items-center gap-1 w-[68px] shrink-0">
                   <span className="text-[11px] font-semibold text-slate-400 select-none">Age</span>
                   <input
                     type="text"
@@ -578,7 +520,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                     }}
                     placeholder="—"
                     aria-label="Your age"
-                    className={`${inlineFieldClass} w-9 text-xs font-semibold text-slate-700 placeholder:text-slate-400 tabular-nums`}
+                    className={`${inlineFieldClass} w-8 text-xs font-semibold text-slate-700 placeholder:text-slate-400 tabular-nums`}
                   />
                 </span>
                 {userRank && (
@@ -590,20 +532,91 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                   </>
                 )}
               </div>
+
+              {/* Clickable Following / Followers Row */}
+              <div className="pt-1.5 flex items-center gap-4 text-xs sm:text-[13px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(4);
+                    setFollowDrawerTab((prev) => (prev === 'following' ? null : 'following'));
+                  }}
+                  aria-expanded={followDrawerTab === 'following'}
+                  className={`inline-flex items-baseline gap-1 cursor-pointer transition-colors hover:underline underline-offset-4 ${
+                    followDrawerTab === 'following' ? 'underline decoration-2 text-[#2563EB]' : ''
+                  }`}
+                >
+                  <span className="font-extrabold text-[#0F172A] tabular-nums">
+                    {followingCount.toLocaleString()}
+                  </span>
+                  <span className="font-medium text-slate-500">Following</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(4);
+                    setFollowDrawerTab((prev) => (prev === 'followers' ? null : 'followers'));
+                  }}
+                  aria-expanded={followDrawerTab === 'followers'}
+                  className={`inline-flex items-baseline gap-1 cursor-pointer transition-colors hover:underline underline-offset-4 ${
+                    followDrawerTab === 'followers' ? 'underline decoration-2 text-[#2563EB]' : ''
+                  }`}
+                >
+                  <span className="font-extrabold text-[#0F172A] tabular-nums">
+                    {followersCount.toLocaleString()}
+                  </span>
+                  <span className="font-medium text-slate-500">Followers</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Right Side Edit Hint (Metrics & Rating live in the dedicated card strip below) */}
-          <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-            <span className="text-[11px] font-medium text-slate-400">
-              Tap any line to edit card
-            </span>
+          {/* Compact Copy / Share / Preview Actions */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {profile && onPreviewPublicProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(6);
+                  onPreviewPublicProfile(profile);
+                }}
+                className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap"
+              >
+                Preview
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleCopyProfileLink()}
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              {copiedProfileLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-emerald-700">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy Link</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleShareProfileLink()}
+              aria-label="Share your TheWclubbiggs profile link"
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Share</span>
+            </button>
           </div>
         </div>
 
-        {/* Optional Card Color & Photo Removal Strip (Only shown when palette icon clicked) */}
+        {/* Optional Card Color & Photo Removal Strip */}
         {showPalette && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold text-slate-500">Card Tone</span>
               <div className="flex items-center gap-1.5">
@@ -651,71 +664,77 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
 
         {photoError && <p className="text-xs font-semibold text-rose-600">{photoError}</p>}
 
-        {/* TheWclubbiggs Branded Profile Link Bar */}
-        <div className="rounded-2xl bg-[#F4F8FF] border border-[#DCE8FC] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <Link2 className="w-4 h-4 text-[#2563EB] shrink-0" />
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500 leading-none mb-0.5">
-                {BRAND_PROFILE_LABEL} Profile Link
-              </div>
-              {profile && onPreviewPublicProfile ? (
+        {/* Expandable Following / Followers Member Drawer */}
+        {followDrawerTab && (
+          <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+            <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
-                    onTriggerHaptic(6);
-                    onPreviewPublicProfile(profile);
+                    onTriggerHaptic(4);
+                    setFollowDrawerTab('following');
                   }}
-                  title="Preview your live TheWclubbiggs profile card"
-                  className="text-xs font-mono font-bold text-[#0F172A] hover:text-[#2563EB] truncate block max-w-full text-left cursor-pointer transition-colors"
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    followDrawerTab === 'following'
+                      ? 'bg-[#0F172A] text-white'
+                      : 'text-slate-600 hover:bg-slate-200/60'
+                  }`}
                 >
-                  <span className="text-[#0F172A]">TheWclubbiggs.com/</span>
-                  <span className="text-[#2563EB]">{formatAtHandle(effectiveHandle, displayName)}</span>
+                  Following ({followingCount})
                 </button>
-              ) : (
-                <div className="text-xs font-mono font-bold text-[#0F172A] truncate">
-                  <span>TheWclubbiggs.com/</span>
-                  <span className="text-[#2563EB]">{formatAtHandle(effectiveHandle, displayName)}</span>
-                </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(4);
+                    setFollowDrawerTab('followers');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    followDrawerTab === 'followers'
+                      ? 'bg-[#0F172A] text-white'
+                      : 'text-slate-600 hover:bg-slate-200/60'
+                  }`}
+                >
+                  Followers ({followersCount})
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFollowDrawerTab(null)}
+                className="text-[11px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto">
+              <WhoToFollowList
+                profiles={followDrawerTab === 'following' ? followingProfiles : followerProfiles}
+                currentProfileId={profile?.profileId}
+                profileReviews={profileReviews}
+                ugcBookings={ugcBookings}
+                onSelectProfile={onPreviewPublicProfile}
+                title={followDrawerTab === 'following' ? 'Following' : 'Followers'}
+                subtitle={
+                  followDrawerTab === 'following'
+                    ? 'Creators and members you follow'
+                    : 'Community members following your profile'
+                }
+                emptyMessage={
+                  followDrawerTab === 'following'
+                    ? 'You are not following anyone yet. Open Followers to follow members.'
+                    : 'No followers yet.'
+                }
+                maxItems={24}
+                theme="light"
+              />
             </div>
           </div>
+        )}
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleCopyProfileLink()}
-              className="px-2.5 py-1.5 min-h-[32px] rounded-xl bg-white hover:bg-blue-50 border border-[#DCE8FC] text-[#1D4ED8] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              {copiedProfileLink ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleShareProfileLink()}
-              aria-label="Share your TheWclubbiggs profile link"
-              className="px-2.5 py-1.5 min-h-[32px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>Share</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Core Profile Stats on Card: Score · W's · Points + Badge/Milestone, Marketplace Volume & Rating, Latest Collab */}
+        {/* Quiet Single-Row Stats Strip (Replaces 6 Cluttered Stat Boxes) */}
         {coreMetrics && (
-          <div className="space-y-2.5">
-            {/* Score · W's · Points Row */}
-            <div className="grid grid-cols-3 gap-2">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2 px-3 rounded-2xl bg-slate-50 border border-slate-200/75 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -723,88 +742,47 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                   setShowScoreBreakdown((v) => !v);
                 }}
                 aria-expanded={showScoreBreakdown}
-                title="Score is evaluated by Points, Wins, Streak, Most Volume, Highest Deal, Most Deals, Creator Collabs & Brand Collabs"
-                className="rounded-2xl bg-[#F8FAFF] hover:bg-[#F1F6FF] border border-[#DCE8FC] p-3 text-left transition-colors cursor-pointer space-y-1.5"
+                className="inline-flex items-center gap-1.5 font-extrabold text-[#0F172A] hover:text-[#2563EB] cursor-pointer transition-colors tabular-nums"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                    <span>Score</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-emerald-700 truncate">
-                    {coreMetrics.scoreTierLabel}
-                  </span>
-                </div>
-                <div className="text-lg sm:text-xl font-black text-[#0F172A] tabular-nums leading-none">
-                  {clubScore}
-                  <span className="text-[11px] font-bold text-slate-400">/100</span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-white overflow-hidden border border-slate-200/60">
-                  <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                    style={{ width: `${Math.max(4, clubScore)}%` }}
-                  />
-                </div>
-                <div className="text-[9.5px] font-semibold text-slate-500 truncate">
-                  Tap for 8-factor score
-                </div>
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Score {clubScore}/100</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                    showScoreBreakdown ? 'rotate-180 text-[#2563EB]' : ''
+                  }`}
+                />
               </button>
 
-              <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    <Trophy className="w-3 h-3 text-amber-500 shrink-0" />
-                    <span>W&apos;s</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-amber-700 truncate">
-                    {coreMetrics.wsTierLabel}
-                  </span>
-                </div>
-                <div className="text-lg sm:text-xl font-black text-[#0F172A] tabular-nums leading-none">
-                  {coreMetrics.ws.toLocaleString()}
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-white overflow-hidden border border-slate-200/60">
-                  <div
-                    className="h-full rounded-full bg-amber-500 transition-all duration-500"
-                    style={{ width: `${Math.max(4, coreMetrics.wsProgressPercent)}%` }}
-                  />
-                </div>
-                <div className="text-[9.5px] font-semibold text-slate-500 truncate">
-                  Bookings completed
-                </div>
-              </div>
+              <span className="inline-flex items-center gap-1 font-bold text-slate-700 tabular-nums">
+                <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>{coreMetrics.ws.toLocaleString()} W&apos;s</span>
+              </span>
 
-              <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    <Sparkles className="w-3 h-3 text-[#2563EB] shrink-0" />
-                    <span>Points</span>
+              <span className="inline-flex items-center gap-1 font-bold text-[#1D4ED8] tabular-nums">
+                <Sparkles className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                <span>{(totalPoints ?? coreMetrics.points).toLocaleString()} Pts</span>
+              </span>
+
+              {reviewCount > 0 && (
+                <span className="inline-flex items-center gap-1 font-bold text-amber-700 tabular-nums">
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
+                  <span>
+                    {averageRating.toFixed(1)} ({reviewCount})
                   </span>
-                  <span className="text-[10px] font-bold text-[#1D4ED8] truncate">
-                    {coreMetrics.pointsTierLabel}
-                  </span>
-                </div>
-                <div className="text-lg sm:text-xl font-black text-[#007AFF] tabular-nums leading-none">
-                  {(totalPoints ?? coreMetrics.points).toLocaleString()}
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-white overflow-hidden border border-slate-200/60">
-                  <div
-                    className="h-full rounded-full bg-[#2563EB] transition-all duration-500"
-                    style={{ width: `${Math.max(4, coreMetrics.pointsProgressPercent)}%` }}
-                  />
-                </div>
-                <div className="text-[9.5px] font-semibold text-slate-500 truncate">
-                  Activity &amp; market pts
-                </div>
-              </div>
+                </span>
+              )}
+
+              <span className="ml-auto hidden sm:inline text-[11px] font-mono text-slate-400 truncate">
+                TheWclubbiggs.com/{formatAtHandle(effectiveHandle, displayName)}
+              </span>
             </div>
 
             {/* Expandable 8-Factor Score Breakdown */}
             {showScoreBreakdown && (
-              <div className="rounded-2xl bg-[#F4F8FF] border border-[#BFDBFE] p-3 space-y-2">
+              <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
-                    Score Evaluation Breakdown
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
+                    Score Breakdown
                   </span>
                   <span className="text-[11px] font-black text-[#0F172A] tabular-nums">
                     {clubScore}/100
@@ -816,7 +794,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                     return (
                       <div
                         key={factor.id}
-                        className="rounded-xl bg-white border border-[#DCE8FC] px-2.5 py-2 space-y-1"
+                        className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[10px] font-extrabold text-[#0F172A] truncate">
@@ -841,172 +819,24 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                 </div>
               </div>
             )}
-
-            {/* Badge & Highest/Latest Milestone · Marketplace Volume & Rating · Latest Collab */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {/* Badge + Highest / Latest Milestone */}
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic(4);
-                  setShowAllMilestones((v) => !v);
-                }}
-                aria-expanded={showAllMilestones}
-                className="rounded-2xl bg-[#F8FAFF] hover:bg-[#F1F6FF] border border-[#DCE8FC] p-3 text-left transition-colors cursor-pointer space-y-1"
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
-                    <Award className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      Badges {cardHighlights.unlockedCount}/{cardHighlights.totalMilestones}
-                    </span>
-                  </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                      showAllMilestones ? 'rotate-180 text-[#2563EB]' : ''
-                    }`}
-                  />
-                </div>
-                {cardHighlights.highestUnlocked ? (
-                  <>
-                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
-                      {cardHighlights.highestUnlocked.title}
-                    </div>
-                    <div className="text-[10.5px] font-semibold text-emerald-700 truncate">
-                      Highest milestone unlocked
-                    </div>
-                  </>
-                ) : cardHighlights.nextLocked ? (
-                  <>
-                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
-                      Next: {cardHighlights.nextLocked.title}
-                    </div>
-                    <div className="text-[10.5px] font-medium text-slate-500 tabular-nums truncate">
-                      {cardHighlights.nextLocked.current}/{cardHighlights.nextLocked.target} ·{' '}
-                      {coreMetrics.wsTierLabel}
-                    </div>
-                  </>
-                ) : null}
-              </button>
-
-              {/* Marketplace Volume & Rating */}
-              <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                  <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-                  <span>Marketplace</span>
-                </div>
-                <div className="text-xs font-extrabold text-[#0F172A] tabular-nums truncate">
-                  {formatUsd(coreMetrics.marketplaceVolumeUsd, false)} volume
-                </div>
-                <div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-600 tabular-nums">
-                  {reviewCount > 0 ? (
-                    <>
-                      <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
-                      <span className="font-bold text-amber-700">{averageRating.toFixed(1)}</span>
-                      <span>
-                        ({reviewCount} {reviewCount === 1 ? 'review' : 'reviews'})
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-slate-500">Awaiting 1st review</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Latest Collab */}
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic(6);
-                  onOpenMarketplace?.();
-                }}
-                className="rounded-2xl bg-[#F8FAFF] hover:bg-[#F1F6FF] border border-[#DCE8FC] p-3 text-left transition-colors cursor-pointer space-y-1"
-              >
-                <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                  <Briefcase className="w-3.5 h-3.5 shrink-0" />
-                  <span>Latest Collab</span>
-                </div>
-                {cardHighlights.latestCollab ? (
-                  <>
-                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
-                      {cardHighlights.latestCollab.title}
-                    </div>
-                    <div
-                      className={`text-[10.5px] font-semibold truncate ${
-                        cardHighlights.latestCollab.isCompleted
-                          ? 'text-emerald-700'
-                          : 'text-amber-700'
-                      }`}
-                    >
-                      {cardHighlights.latestCollab.meta}
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-xs font-extrabold text-[#0F172A] truncate">
-                      No collabs yet
-                    </div>
-                    <div className="text-[10.5px] font-bold text-[#2563EB] truncate">
-                      Open UGC Marketplace →
-                    </div>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Expandable Full Milestones Checklist right on the Profile Card */}
-            {showAllMilestones && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                {coreMetrics.milestones.map((ms) => (
-                  <div
-                    key={ms.id}
-                    className={`rounded-xl border px-3 py-2 space-y-1 ${
-                      ms.unlocked
-                        ? 'bg-[#F4F8FF] border-[#BFDBFE]'
-                        : 'bg-slate-50/80 border-slate-200/80'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11.5px] font-extrabold text-[#0F172A] truncate">
-                        {ms.title}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold tabular-nums shrink-0 ${
-                          ms.unlocked ? 'text-emerald-700' : 'text-slate-500'
-                        }`}
-                      >
-                        {ms.unlocked ? 'Unlocked' : `${ms.current}/${ms.target}`}
-                      </span>
-                    </div>
-                    <div className="h-1 w-full rounded-full bg-white overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${
-                          ms.unlocked ? 'bg-emerald-500' : 'bg-[#2563EB]'
-                        }`}
-                        style={{ width: `${ms.percent}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
-        {/* Direct On-Card Bio / Talent Headline */}
+        {/* Bio / Headline */}
         <div className="pt-3 border-t border-slate-100">
+          <div className="text-[11px] font-semibold text-slate-400 mb-0.5">Bio / Headline</div>
           <input
             type="text"
             maxLength={120}
             value={bioHeadline}
             onChange={(e) => setBioHeadline(e.target.value)}
-            placeholder="Write your bio / talent headline right here..."
+            placeholder="Write a short bio or talent headline..."
             aria-label="Bio or Talent Headline"
             className={`${inlineFieldClass} w-full text-sm font-medium text-slate-700 placeholder:text-slate-400 leading-relaxed`}
           />
         </div>
 
-        {/* Direct On-Card Primary & Secondary Talent (Clean 2-Column Editorial Row, Zero Boxes) */}
+        {/* Primary & Secondary Talent (Splits are decided during deal negotiation) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 pt-3 border-t border-slate-100">
           <div className="min-w-0">
             <div className="text-[11px] font-semibold text-slate-400">Primary Talent</div>
@@ -1037,72 +867,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
           </div>
         </div>
 
-        {/* Locked Creator Preferred Split Setting (Non-Negotiable on Deals) */}
-        <div className="pt-3 border-t border-slate-100 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0F172A]">
-              <Lock className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-              <span>Preferred Deal Split (Non-Negotiable)</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="inline-flex items-center h-8 px-2.5 rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] focus-within:border-[#2563EB]">
-                <input
-                  type="number"
-                  min={0}
-                  max={95}
-                  value={preferredSplitInput}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    if (raw === '') {
-                      setPreferredSplitInput('');
-                      return;
-                    }
-                    const clamped = Math.max(0, Math.min(95, Math.round(Number(raw) || 0)));
-                    setPreferredSplitInput(clamped === 0 ? '' : String(clamped));
-                  }}
-                  placeholder="Not set"
-                  aria-label="Creator Preferred Split Percentage"
-                  className="w-14 bg-transparent text-xs font-extrabold tabular-nums text-[#0F172A] focus:outline-none text-right"
-                />
-                <Percent className="w-3 h-3 text-[#2563EB] ml-1 shrink-0" />
-              </div>
-              {[25, 40, 50, 60, 70].map((pct) => {
-                const active = Number(preferredSplitInput) === pct;
-                return (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => {
-                      onTriggerHaptic(4);
-                      setPreferredSplitInput(active ? '' : String(pct));
-                    }}
-                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold tabular-nums cursor-pointer border transition-colors ${
-                      active
-                        ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {pct}%
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            {Number(preferredSplitInput) > 0 ? (
-              <>
-                <span className="font-bold text-[#1D4ED8]">
-                  Locked at {Math.min(95, Math.round(Number(preferredSplitInput)))}%:
-                </span>{' '}
-                Brands and other creators booking or teaming up with you on split deals cannot edit, lower, or disagree with your profile split.
-              </>
-            ) : (
-              'Set your preferred % split here so brands and other creators must honor it on every split deal and Collab Bundle.'
-            )}
-          </p>
-        </div>
-
-        {/* Direct On-Card Single Input for Work / Portfolio / Social Media */}
+        {/* Portfolio & Social Links */}
         <div className="pt-3 border-t border-slate-100 space-y-2">
           <div className="flex items-center gap-2">
             <Globe className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
@@ -1111,8 +876,8 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
               maxLength={240}
               value={portfolioSocialInput}
               onChange={(e) => setPortfolioSocialInput(e.target.value)}
-              placeholder="Tag your work / portfolio / social media (e.g. @handle, instagram.com/you)"
-              aria-label="Tag Your Work, Portfolio, or Social Media"
+              placeholder="Social or portfolio links (e.g. @handle, instagram.com/you)"
+              aria-label="Portfolio or Social Media Links"
               className={`${inlineFieldClass} w-full text-xs font-mono font-medium text-slate-800 placeholder:text-slate-400 placeholder:font-sans`}
             />
           </div>
@@ -1136,125 +901,14 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
           )}
         </div>
 
-        {/* Profile Reviews Directly on the Profile Card */}
-        <div className="pt-3 border-t border-slate-100 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-xs font-extrabold text-[#0F172A]">
-                Profile Reviews ({myCardReviews.length})
-              </span>
-              {myCardReviews.length > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 tabular-nums">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  <span>{averageRating.toFixed(1)}</span>
-                </span>
-              )}
-            </div>
-
-            {onReviewOtherProfiles && (
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic(6);
-                  onReviewOtherProfiles();
-                }}
-                className="text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline cursor-pointer"
-              >
-                Review other profiles →
-              </button>
-            )}
-          </div>
-
-          {myCardReviews.length > 0 ? (
-            <div className="space-y-2">
-              {(showAllCardReviews ? myCardReviews : myCardReviews.slice(0, 2)).map((rev) => (
-                <div
-                  key={rev.reviewId}
-                  className="rounded-2xl bg-[#F8FAFF] border border-[#E2ECFD] px-3 py-2.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {rev.reviewerAvatarDataUrl ? (
-                        <img
-                          src={rev.reviewerAvatarDataUrl}
-                          alt={rev.reviewerName}
-                          referrerPolicy="no-referrer"
-                          className="w-6 h-6 rounded-lg object-cover border border-slate-200 shrink-0"
-                        />
-                      ) : (
-                        <span
-                          className="w-6 h-6 rounded-lg text-white text-[9px] font-extrabold uppercase flex items-center justify-center shrink-0"
-                          style={{
-                            background:
-                              TONE_SWATCH_GRADIENTS[rev.reviewerAvatarTone] ||
-                              TONE_SWATCH_GRADIENTS.navy,
-                          }}
-                        >
-                          {rev.reviewerName.slice(0, 2)}
-                        </span>
-                      )}
-                      <span className="text-xs font-extrabold text-[#0F172A] truncate">
-                        {rev.reviewerName}
-                      </span>
-                      <span className="text-[11px] font-mono font-semibold text-[#2563EB] truncate">
-                        {formatAtHandle(rev.reviewerHandle, rev.reviewerName)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span
-                        className="inline-flex items-center gap-0.5"
-                        aria-label={`${rev.rating} out of 5 stars`}
-                      >
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star
-                            key={s}
-                            className={`w-3 h-3 ${
-                              s <= rev.rating
-                                ? 'text-amber-400 fill-amber-400'
-                                : 'text-slate-300'
-                            }`}
-                          />
-                        ))}
-                      </span>
-                      <span className="text-[10px] font-medium text-slate-400">
-                        {formatReviewTime(rev.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-700 leading-relaxed">{rev.comment}</p>
-                </div>
-              ))}
-
-              {myCardReviews.length > 2 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTriggerHaptic(4);
-                    setShowAllCardReviews((v) => !v);
-                  }}
-                  className="text-[11px] font-bold text-[#2563EB] hover:underline cursor-pointer"
-                >
-                  {showAllCardReviews
-                    ? 'Show fewer reviews'
-                    : `Show all ${myCardReviews.length} reviews`}
-                </button>
-              )}
-            </div>
-          ) : (
-            <p className="text-xs text-slate-500">
-              No profile reviews yet — share your {BRAND_PROFILE_LABEL} link so other members can leave a review on your card.
-            </p>
-          )}
-        </div>
-
-        {/* Card Footer Save Bar (Only shows Save / Reset when dirty or unsaved; shows Saved confirmation) */}
+        {/* Save / Reset Footer Bar */}
         {(isDirty || !profile || justSaved) && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
             <span className="text-[11.5px] font-medium text-slate-500">
               {justSaved
                 ? 'Profile card saved.'
                 : !profile
-                ? 'Type your name on the card and save to publish.'
+                ? 'Type your name and save to publish your card.'
                 : 'Unsaved edits on your card'}
             </span>
 

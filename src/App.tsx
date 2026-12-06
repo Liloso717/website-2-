@@ -153,6 +153,26 @@ import {
 import { TopHeader } from './components/TopHeader';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SiteSponsorFrameSlot } from './components/SiteSponsorFrameSlot';
+import {
+  addBonusWsToVirtualWallet,
+  computeAvailableWs,
+  formatAdFreeRemaining,
+  grantAdFreePassHours,
+  isAdFreeActive,
+  loadVirtualWallet,
+  spendWsForAdSkip,
+  subscribeVirtualWallet,
+  VirtualWalletState,
+} from './dressup/utils/virtualWallet';
+import {
+  computeLoyaltyStatus,
+  createRewardRedemptionInFirestore,
+  generateVoucherCode,
+  isTierUnlocked,
+  LoyaltyRedemptionRecord,
+  LoyaltyRewardItem,
+  saveLocalRedemption,
+} from './services/loyaltyRewards';
 
 import { GlassStarLoader } from './components/GlassStarLoader';
 import { dismissAllStudioTooltips } from './dressup/components/StudioTooltip';
@@ -189,6 +209,7 @@ import {
   MemberHubModal,
   SiteSearchModal,
   SiteIndexModal,
+  LoyaltyRewardsModal,
   FanBookingChatWidget,
   TipArtistDialog,
 } from './app/lazyComponents';
@@ -401,7 +422,8 @@ export default function App() {
 
   const [activeModal, setActiveModal] = useState<ModalType>(() => {
     if (typeof window === 'undefined') return null;
-    return parseModalFromUrl(window.location.search, window.location.hash).modal;
+    const parsed = parseModalFromUrl(window.location.search, window.location.hash).modal;
+    return parsed === 'profile' ? 'club' : parsed;
   });
   const [shopFullscreen, setShopFullscreen] = useState(false);
   const [bookingInitialSubView, setBookingInitialSubView] = useState<
@@ -421,9 +443,20 @@ export default function App() {
   );
   const [siteSponsors, setSiteSponsors] = useState<SiteSponsor[]>([]);
   const [radioAdSlots, setRadioAdSlots] = useState<RadioAdSlot[]>([]);
+  const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() =>
+    loadVirtualWallet()
+  );
+  const [sponsorAdSkippedThisSession, setSponsorAdSkippedThisSession] =
+    useState<boolean>(false);
   const [tipDialogOpen, setTipDialogOpen] = useState<boolean>(false);
   const [activeOutfitId, setActiveOutfitId] = useState<string>('copper-royale');
   const [ipodDeferredReady, setIpodDeferredReady] = useState<boolean>(false);
+
+  useEffect(() => {
+    return subscribeVirtualWallet(() => {
+      setVirtualWallet(loadVirtualWallet());
+    });
+  }, []);
 
   useEffect(() => {
     if (!isTabVisible) return;
@@ -484,8 +517,21 @@ export default function App() {
   });
   const [analyticsInitialTab, setAnalyticsInitialTab] = useState<AnalyticsSubTab>('growth');
   const [wallInitialTab, setWallInitialTab] = useState<
-    'chat' | 'deals' | 'leaderboard' | 'analytics' | 'notes' | 'forum' | 'battles' | 'mentions' | 'suggestions'
-  >('chat');
+    | 'chat'
+    | 'profile'
+    | 'deals'
+    | 'leaderboard'
+    | 'analytics'
+    | 'notes'
+    | 'forum'
+    | 'battles'
+    | 'mentions'
+    | 'suggestions'
+  >(() => {
+    if (typeof window === 'undefined') return 'chat';
+    const parsed = parseModalFromUrl(window.location.search, window.location.hash);
+    return parsed.modal === 'profile' ? 'profile' : 'chat';
+  });
   const [wallTabNavNonce, setWallTabNavNonce] = useState<number>(0);
   const [siteIndexOpen, setSiteIndexOpen] = useState<boolean>(false);
 
@@ -515,7 +561,13 @@ export default function App() {
       if (parsed.tab) {
         setClubInitialTab(parsed.tab);
       }
-      setActiveModal(parsed.modal);
+      if (parsed.modal === 'profile') {
+        setWallInitialTab('profile');
+        setWallTabNavNonce((n) => n + 1);
+        setActiveModal('club');
+      } else {
+        setActiveModal(parsed.modal);
+      }
       const nextProfileSlug = parseProfileSlugFromLocation(window.location.pathname, window.location.search);
       setSharedProfileSlug(nextProfileSlug);
       if (!nextProfileSlug) {
@@ -1097,6 +1149,41 @@ export default function App() {
     listenerProfileRef.current = listenerProfile;
   }, [listenerProfile]);
 
+  const availableWs = useMemo(
+    () => computeAvailableWs(virtualWallet, listenerProfile?.winsCount ?? 0),
+    [virtualWallet, listenerProfile?.winsCount]
+  );
+  const adFreeActive = isAdFreeActive(virtualWallet);
+  const adFreeRemainingLabel = formatAdFreeRemaining(virtualWallet);
+
+  const handleSpendWsSkipAd = useCallback(
+    (mode: 'single' | '24h', source: 'sponsor' | 'radio'): boolean => {
+      const res = spendWsForAdSkip(listenerProfile?.winsCount ?? 0, mode);
+      if (!res.ok) {
+        triggerHaptic(12);
+        showMusicToast(
+          "Not Enough W's",
+          `Need ${res.cost} W's (Balance: ${res.availableAfter.toLocaleString()} W's). Earn W's in Games & Quests.`
+        );
+        return false;
+      }
+      setVirtualWallet(res.wallet);
+      if (source === 'sponsor' || mode === '24h') {
+        setSponsorAdSkippedThisSession(true);
+      }
+      triggerHaptic(8);
+      playIpodSound('select');
+      showMusicToast(
+        mode === '24h' ? '24h Ad-Free Unlocked' : 'Ad Skipped',
+        mode === '24h'
+          ? `Spent ${res.cost} W's · All site & radio ads hidden for 24h (${res.availableAfter.toLocaleString()} W's left).`
+          : `Spent ${res.cost} W's · Ad skipped (${res.availableAfter.toLocaleString()} W's left).`
+      );
+      return true;
+    },
+    [listenerProfile?.winsCount, showMusicToast, triggerHaptic]
+  );
+
   const [leaderboard, setLeaderboard] = useState<ListenerProfile[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(true);
   const [ugcBookings, setUgcBookings] = useState<UgcBooking[]>([]);
@@ -1255,8 +1342,11 @@ export default function App() {
           case 'campaign-bundle':
           case 'shoutout':
           case 'creator-subscription':
-            setActiveModal('profile');
-            showMusicToast('Shared Creator Feature', 'Opened Book Me Services & Subscriptions.');
+            setWallInitialTab('profile');
+            setWallTabNavNonce((n) => n + 1);
+            setClubInitialTab('profile');
+            setActiveModal('club');
+            showMusicToast('Shared Creator Feature', 'Opened your Profile inside WClub Social.');
             break;
           default:
             break;
@@ -2026,6 +2116,97 @@ export default function App() {
       return true;
     },
     [finalizeAndSyncProfile]
+  );
+
+  const handleRedeemLoyaltyReward = useCallback(
+    async (reward: LoyaltyRewardItem): Promise<LoyaltyRedemptionRecord | null> => {
+      const current = listenerProfileRef.current;
+      if (!current) {
+        showMusicToast('Create Free Loyalty Card First', 'Enter your name above to claim 250 starter points.');
+        return null;
+      }
+
+      const loyaltyStatus = computeLoyaltyStatus(current);
+      if (!isTierUnlocked(loyaltyStatus.currentTier.id, reward.minTier)) {
+        triggerHaptic(12);
+        showMusicToast('Higher Tier Required', `Earn more Club Points to unlock ${reward.title}.`);
+        return null;
+      }
+
+      if (loyaltyStatus.availablePoints < reward.pointsCost) {
+        triggerHaptic(12);
+        showMusicToast(
+          'Not Enough Club Points',
+          `Need ${reward.pointsCost.toLocaleString()} pts (Balance: ${loyaltyStatus.availablePoints.toLocaleString()} pts).`
+        );
+        return null;
+      }
+
+      const existingRedeemed = current.redeemedRewardIds || [];
+      if (!reward.repeatable && existingRedeemed.includes(reward.id)) {
+        showMusicToast('Already Claimed', 'This one-time reward is already in your My Vouchers vault.');
+        return null;
+      }
+
+      const nowIso = new Date().toISOString();
+      const voucherCode = generateVoucherCode(reward.voucherPrefix);
+      const redemptionId = `red_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const record: LoyaltyRedemptionRecord = {
+        redemptionId,
+        profileId: current.profileId,
+        holderName: current.displayName || 'W Club Member',
+        holderHandle: current.handle || '@member',
+        rewardId: reward.id,
+        rewardTitle: reward.title,
+        pointsCost: reward.pointsCost,
+        voucherCode,
+        note: reward.fulfillmentNote,
+        createdAt: nowIso,
+      };
+
+      const nextAvailablePoints = Math.max(0, loyaltyStatus.availablePoints - reward.pointsCost);
+      const nextPointsSpent = (current.pointsSpent || 0) + reward.pointsCost;
+      const nextRedeemedIds = existingRedeemed.includes(reward.id)
+        ? existingRedeemed
+        : [...existingRedeemed, reward.id].slice(-30);
+
+      await finalizeAndSyncProfile(
+        {
+          ...current,
+          clubPoints: nextAvailablePoints,
+          pointsSpent: nextPointsSpent,
+          redeemedRewardIds: nextRedeemedIds,
+        },
+        undefined
+      );
+
+      saveLocalRedemption(record);
+      try {
+        await createRewardRedemptionInFirestore(record);
+      } catch {
+        // Local voucher cache already persisted even if offline
+      }
+
+      if (reward.instantWsGrant && reward.instantWsGrant > 0) {
+        const nextWallet = addBonusWsToVirtualWallet(reward.instantWsGrant);
+        setVirtualWallet(nextWallet);
+      }
+
+      if (reward.instantAdFreeHours && reward.instantAdFreeHours > 0) {
+        const nextWallet = grantAdFreePassHours(reward.instantAdFreeHours);
+        setVirtualWallet(nextWallet);
+        setSponsorAdSkippedThisSession(true);
+      }
+
+      playIpodSound('select');
+      triggerHaptic([10, 18, 12]);
+      showMusicToast(
+        `Redeemed: ${reward.title}`,
+        `Voucher ${voucherCode} saved · ${nextAvailablePoints.toLocaleString()} Club Pts left`
+      );
+      return record;
+    },
+    [finalizeAndSyncProfile, showMusicToast, triggerHaptic]
   );
 
   const handleUgcBookingCompleted = useCallback(
@@ -3610,6 +3791,11 @@ export default function App() {
         setWallTabNavNonce((n) => n + 1);
         setClubInitialTab('socialWall');
         setActiveModal('club');
+      } else if (sectionName === 'profile') {
+        setWallInitialTab('profile');
+        setWallTabNavNonce((n) => n + 1);
+        setClubInitialTab('profile');
+        setActiveModal('club');
       } else if (sectionName === 'analytics') {
         setWallInitialTab('analytics');
         setWallTabNavNonce((n) => n + 1);
@@ -3881,6 +4067,11 @@ export default function App() {
         heroScrollOpacity={heroScrollOpacity}
         hidden={Boolean(activeModal || pendingBooking || confirmedCalendarSummary || mobileMenuOpen || siteSearchOpen)}
         totalSiteVisits={totalSiteVisits}
+        availableWs={availableWs}
+        adFreeActive={adFreeActive || sponsorAdSkippedThisSession}
+        adFreeRemainingLabel={adFreeActive ? adFreeRemainingLabel : 'Skipped'}
+        onSkipSingleAd={() => handleSpendWsSkipAd('single', 'sponsor')}
+        onActivateAdFreePass={() => handleSpendWsSkipAd('24h', 'sponsor')}
         onBookSponsorSlot={() => {
           triggerHaptic(8);
           playIpodSound('select');
@@ -4112,6 +4303,7 @@ export default function App() {
                         ? 'max-w-5xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
                         : activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'club'
                         ? 'max-w-4xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
                         : 'max-w-3xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
@@ -4121,7 +4313,10 @@ export default function App() {
                   ? 'crystal-modal-surface border text-[#161D2A]'
                   : activeModal === 'calendar'
                   ? 'lg-calendar-modal border text-[#11151E]'
-                  : activeModal === 'profile' || activeModal === 'games' || activeModal === 'talent'
+                  : activeModal === 'profile' ||
+                    activeModal === 'games' ||
+                    activeModal === 'rewards' ||
+                    activeModal === 'talent'
                   ? 'profile-3d-modal border text-[#0F172A]'
                   : activeModal === 'club'
                   ? 'vip-lifeos-modal border text-[#18181B]'
@@ -4140,6 +4335,7 @@ export default function App() {
                 activeModal === 'calendar' ||
                 activeModal === 'profile' ||
                 activeModal === 'games' ||
+                activeModal === 'rewards' ||
                 activeModal === 'talent' ||
                 activeModal === 'club' ||
                 activeModal === 'Lookbook'
@@ -4154,6 +4350,7 @@ export default function App() {
               activeModal !== 'calendar' &&
               activeModal !== 'profile' &&
               activeModal !== 'games' &&
+              activeModal !== 'rewards' &&
               activeModal !== 'talent' &&
               activeModal !== 'club' &&
               activeModal !== 'Lookbook' && (
@@ -4178,7 +4375,10 @@ export default function App() {
                   ? 'crystal-header-bar'
                   : activeModal === 'calendar'
                   ? 'lg-calendar-header'
-                  : activeModal === 'profile' || activeModal === 'games' || activeModal === 'talent'
+                  : activeModal === 'profile' ||
+                    activeModal === 'games' ||
+                    activeModal === 'rewards' ||
+                    activeModal === 'talent'
                   ? 'profile-3d-header'
                   : activeModal === 'club'
                   ? 'vip-lifeos-header'
@@ -4202,6 +4402,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
@@ -4228,6 +4429,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
@@ -4245,6 +4447,7 @@ export default function App() {
                       activeModal === 'calendar' ||
                       activeModal === 'profile' ||
                       activeModal === 'games' ||
+                      activeModal === 'rewards' ||
                       activeModal === 'talent' ||
                       activeModal === 'club' ||
                       activeModal === 'Lookbook'
@@ -4256,6 +4459,8 @@ export default function App() {
                       'Stream Music'
                     ) : activeModal === 'games' ? (
                       'Games & Quests'
+                    ) : activeModal === 'rewards' ? (
+                      'Loyalty Rewards'
                     ) : activeModal === 'profile' ? (
                       'User Profile'
                     ) : activeModal === 'talent' ? (
@@ -4316,6 +4521,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
@@ -4343,6 +4549,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
@@ -4358,6 +4565,7 @@ export default function App() {
                           activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
@@ -4372,6 +4580,7 @@ export default function App() {
                           activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'talent' ||
                           activeModal === 'club' ||
                           activeModal === 'Lookbook'
@@ -4395,6 +4604,7 @@ export default function App() {
                         : activeModal === 'music' ||
                           activeModal === 'profile' ||
                           activeModal === 'games' ||
+                          activeModal === 'rewards' ||
                           activeModal === 'talent' ||
                           activeModal === 'club'
                         ? 'min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white shadow-sm font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 transition-colors'
@@ -4409,6 +4619,7 @@ export default function App() {
                         activeModal === 'music' ||
                         activeModal === 'profile' ||
                         activeModal === 'games' ||
+                        activeModal === 'rewards' ||
                         activeModal === 'talent' ||
                         activeModal === 'club'
                           ? 'text-white'
@@ -4435,6 +4646,7 @@ export default function App() {
                       activeModal === 'calendar' ||
                       activeModal === 'profile' ||
                       activeModal === 'games' ||
+                      activeModal === 'rewards' ||
                       activeModal === 'talent' ||
                       activeModal === 'club' ||
                       activeModal === 'Lookbook'
@@ -4481,6 +4693,7 @@ export default function App() {
                   defaultCustomerEmail={memberProfile?.email || currentUser?.email || ''}
                   currentUser={currentUser}
                   memberHandle={listenerProfile?.handle}
+                  profileWinsCount={listenerProfile?.winsCount ?? 0}
                   onSignInGoogle={async () => {
                     const user = await signInWithGoogleCommunity();
                     if (user && !user.isAnonymous) {
@@ -4563,7 +4776,12 @@ export default function App() {
                   onPreviewPublicProfile={handlePreviewPublicProfile}
                   renderSocialWall={
                     activeModal === 'club'
-                      ? ({ leaderboardSlot, analyticsSlot: innerAnalyticsSlot, leaderboardCount }) => (
+                      ? ({
+                          leaderboardSlot,
+                          analyticsSlot: innerAnalyticsSlot,
+                          profileSlot,
+                          leaderboardCount,
+                        }) => (
                           <SocialWallModal
                             embeddedInVip
                             activePlatformFilter={socialWallFilter}
@@ -4597,6 +4815,7 @@ export default function App() {
                             initialSectionTabKey={wallTabNavNonce}
                             leaderboardSlot={leaderboardSlot}
                             analyticsSlot={innerAnalyticsSlot}
+                            profileSlot={profileSlot}
                             leaderboardCount={leaderboardCount}
                             totalSiteVisits={totalSiteVisits}
                             activeHereNow={activeHereNow}
@@ -4643,7 +4862,9 @@ export default function App() {
                         onSetVisitorCity={handleSetVisitorCity}
                         onOpenListenerAnalytics={() => {
                           setClubInitialTab('stats');
-                          setActiveModal('profile');
+                          setWallInitialTab('profile');
+                          setWallTabNavNonce((n) => n + 1);
+                          setActiveModal('club');
                         }}
                         onNavigateModal={openModalView}
                         onTriggerHaptic={triggerHaptic}
@@ -4688,6 +4909,34 @@ export default function App() {
                   onTriggerHaptic={triggerHaptic}
                   isOfficialMember={Boolean(memberProfile)}
                   onOpenMemberSignUp={() => openModalView('member')}
+                />
+              )}
+
+              {activeModal === 'rewards' && (
+                <LoyaltyRewardsModal
+                  profile={listenerProfile}
+                  availableWs={availableWs}
+                  adFreeActive={adFreeActive}
+                  adFreeRemainingLabel={adFreeRemainingLabel}
+                  checkedInToday={checkedInToday}
+                  onDailyCheckIn={handleDailyCheckIn}
+                  onRedeemReward={handleRedeemLoyaltyReward}
+                  onQuickCreateProfile={async (displayName, handle) => {
+                    await handleSaveListenerProfile({
+                      displayName,
+                      handle,
+                      avatarTone: 'orange',
+                      tagline: 'W Club Loyalty Member',
+                      city: '',
+                      socialHandle: handle,
+                    });
+                  }}
+                  onNavigateModal={openModalView}
+                  onCopyText={(text, label) => {
+                    copyToClipboard(text, 'loyalty-code');
+                    showMusicToast(label || 'Copied', text);
+                  }}
+                  onTriggerHaptic={triggerHaptic}
                 />
               )}
 
@@ -4801,6 +5050,11 @@ export default function App() {
                     setBookingInitialSubView('radio-ads');
                     openModalView('tour');
                   }}
+                  availableWs={availableWs}
+                  adFreeActive={adFreeActive}
+                  adFreeRemainingLabel={adFreeRemainingLabel}
+                  onSkipRadioAd={() => handleSpendWsSkipAd('single', 'radio')}
+                  onActivateAdFreePass={() => handleSpendWsSkipAd('24h', 'radio')}
                   scPlaybackBlocked={scPlaybackBlocked}
                   onPauseBackgroundAudio={() => {
                     if (scWidgetRef.current) {

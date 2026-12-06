@@ -12,6 +12,7 @@ import {
   CalendarDays,
   ChevronDown,
   Gamepad2,
+  Gift,
   Inbox,
   Lock,
   User,
@@ -123,6 +124,13 @@ export const TopHeader = React.memo(function TopHeader({
           Icon: Gamepad2,
         },
         {
+          id: 'rewards',
+          label: 'Loyalty Rewards',
+          meta: 'Tiers · Perks',
+          plateTone: 'copper',
+          Icon: Gift,
+        },
+        {
           id: 'profile',
           label: isOfficialMember ? 'Profile · Member' : 'Profile',
           plateTone: 'teal',
@@ -174,10 +182,11 @@ export const TopHeader = React.memo(function TopHeader({
           pointerEvents: !mobileMenuOpen && heroScrollOpacity < 0.15 ? 'none' : 'auto',
         }}
       >
-        {/* Zone 1: Compact Brand Wordmark */}
+        {/* Zone 1: Compact Brand Wordmark + Stacked Demo / Concept Label */}
         <button
           type="button"
-          className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 bg-transparent border-0 py-1 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
+          title="Thewclubbiggs® — Interactive Demo & Concept Preview"
+          className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 flex-1 overflow-hidden bg-transparent border-0 py-0.5 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
           onClick={() => onNavigate('bio')}
         >
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0 group-hover:scale-105 transition-transform">
@@ -189,17 +198,16 @@ export const TopHeader = React.memo(function TopHeader({
               className="w-full h-full object-cover"
             />
           </span>
-          <span
-            className="text-[12.5px] min-[390px]:text-[14px] sm:text-[16px] tracking-tight text-white font-semibold leading-none whitespace-nowrap"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            Thewclubbiggs®
-          </span>
-          <span
-            title="Interactive Demo & Concept Preview"
-            className="text-[9.5px] sm:text-[10px] font-mono uppercase tracking-[0.1em] text-[#F7DF94]/90 border border-[#F7DF94]/35 bg-[#F7DF94]/10 px-1.5 py-0.5 rounded-md leading-none whitespace-nowrap shrink-0"
-          >
-            Demo
+          <span className="flex flex-col min-w-0 overflow-hidden leading-none">
+            <span
+              className="text-[12px] min-[390px]:text-[13.5px] sm:text-[15.5px] tracking-tight text-white font-semibold leading-tight truncate"
+              style={{ fontFamily: 'var(--font-heading)' }}
+            >
+              Thewclubbiggs®
+            </span>
+            <span className="text-[8.5px] sm:text-[9.5px] font-mono uppercase tracking-[0.12em] text-[#F7DF94]/90 leading-none mt-0.5 truncate">
+              Demo · Concept
+            </span>
           </span>
         </button>
 

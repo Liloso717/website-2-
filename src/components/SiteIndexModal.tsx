@@ -12,6 +12,7 @@ import {
   Camera,
   Disc3,
   Gamepad2,
+  Gift,
   Info,
   Mail,
   Map as MapIcon,
@@ -103,11 +104,11 @@ const SITE_INDEX_ITEMS: SiteIndexItem[] = [
   },
   {
     id: 'user-profile',
-    title: 'User Profile',
+    title: 'User Profile (WClub Social)',
     section: 'Account',
     description:
-      'Edit your Name, Age, Location, Bio, Primary & Secondary Talent, check your Score, and copy your TheWclubbiggs.com/@handle link.',
-    keywords: ['profile', 'bio', 'age', 'location', 'talent', 'score', 'handle', 'account'],
+      'Opens your unified Profile & 3-step onboarding directly inside WClub Social — edit Name, Age, Location, Bio, Talents, Score & posts in one spot.',
+    keywords: ['profile', 'bio', 'age', 'location', 'talent', 'score', 'handle', 'account', 'onboarding'],
     targetModal: 'profile',
     Icon: User,
     accent: '#1D4ED8',
@@ -144,6 +145,17 @@ const SITE_INDEX_ITEMS: SiteIndexItem[] = [
     targetModal: 'games',
     Icon: Gamepad2,
     accent: '#059669',
+  },
+  {
+    id: 'loyalty-rewards',
+    title: 'Loyalty Rewards Program',
+    section: 'Tiers & Perks',
+    description:
+      'Earn Club Points, level up from Bronze to Platinum Founder, claim daily check-ins, and redeem Virtual W’s, Ad-Free passes & IRL merch vouchers.',
+    keywords: ['loyalty', 'rewards', 'points', 'tiers', 'vouchers', 'perks', 'vip', 'discounts'],
+    targetModal: 'rewards',
+    Icon: Gift,
+    accent: '#B45309',
   },
   {
     id: 'artist-bio',

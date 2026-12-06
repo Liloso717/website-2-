@@ -25,18 +25,24 @@ import {
 import {
   BACKDROPS,
   CATEGORIES,
+  getItemById,
   getItemPartnerListing,
   PRESET_LOOKS,
   SUIT_COLORWAYS,
   WARDROBE_ITEMS,
 } from '../data/wardrobe';
 import { MODEL_POSES } from '../data/poses';
+import { IrlModelLook } from '../data/irlModels';
 import { AnimatePresence, motion } from 'motion/react';
 import { DripStats, getItemDripAura } from '../utils/dripMeter';
 import { useHaptics } from '../hooks/useHaptics';
 import { ItemArtwork } from './ItemArtwork';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
+import {
+  getItemWCost,
+  getItemWTier,
+} from '../utils/virtualWallet';
 import { shareFeatureLink } from '../../utils/shareFeature';
 
 type ClothingTypeFilter = MerchFilterCategory;
@@ -61,14 +67,23 @@ const CLOTHING_TYPE_OPTIONS: { id: ClothingTypeFilter; label: string }[] = [
   { id: 'pants', label: 'Pants' },
   { id: 'bundles', label: 'Bundles / Outfits / Sets' },
   { id: 'basketball-shoes', label: 'Basketball Shoes' },
+  { id: 'music-media', label: 'Vinyl · Tape · CD' },
 ];
 
-const PRICE_RANGE_OPTIONS: { id: PriceRangeFilter; label: string }[] = [
+const WS_PRICE_RANGE_OPTIONS: { id: PriceRangeFilter; label: string }[] = [
+  { id: 'all', label: "Any W's" },
+  { id: 'under-500', label: "Small ≤60 W's" },
+  { id: '500-2k', label: "Mid 61–500 W's" },
+  { id: '2k-10k', label: "High 900+ W's" },
+  { id: '10k-plus', label: "Grail 5K+ W's" },
+];
+
+const USD_PRICE_RANGE_OPTIONS: { id: PriceRangeFilter; label: string }[] = [
   { id: 'all', label: 'Any $' },
-  { id: 'under-500', label: '< $500' },
-  { id: '500-2k', label: '$500–2K' },
-  { id: '2k-10k', label: '$2K–10K' },
-  { id: '10k-plus', label: '$10K+' },
+  { id: 'under-500', label: '< $100' },
+  { id: '500-2k', label: '$100–$500' },
+  { id: '2k-10k', label: '$500–$2K' },
+  { id: '10k-plus', label: '$2K+' },
 ];
 
 function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): boolean {
@@ -114,16 +129,35 @@ function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): bo
   }
 }
 
-function matchesPriceRange(price: number, filter: PriceRangeFilter): boolean {
+function matchesPriceRange(
+  value: number,
+  filter: PriceRangeFilter,
+  pricingMode: 'ws' | 'usd'
+): boolean {
+  if (pricingMode === 'usd') {
+    switch (filter) {
+      case 'under-500':
+        return value < 100;
+      case '500-2k':
+        return value >= 100 && value <= 500;
+      case '2k-10k':
+        return value > 500 && value <= 2000;
+      case '10k-plus':
+        return value > 2000;
+      case 'all':
+      default:
+        return true;
+    }
+  }
   switch (filter) {
     case 'under-500':
-      return price < 500;
+      return value <= 60;
     case '500-2k':
-      return price >= 500 && price <= 2000;
+      return value > 60 && value <= 500;
     case '2k-10k':
-      return price > 2000 && price <= 10000;
+      return value > 500 && value < 5000;
     case '10k-plus':
-      return price > 10000;
+      return value >= 5000;
     case 'all':
     default:
       return true;
@@ -148,6 +182,11 @@ interface WardrobeTrayProps {
   dripStats?: DripStats;
   totalPrice?: number;
   onAdvertiseBrand?: () => void;
+  availableWs?: number;
+  avatarFitWCost?: number;
+  ownedAvatarItemIds?: string[];
+  pricingMode?: 'ws' | 'usd';
+  activeIrlLook?: IrlModelLook | null;
 }
 
 const CategoryIcon: React.FC<{ id: CategoryId; active?: boolean }> = ({ id, active }) => {
@@ -358,7 +397,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   dripStats,
   totalPrice,
   onAdvertiseBrand,
+  availableWs = 0,
+  avatarFitWCost = 0,
+  ownedAvatarItemIds = [],
+  pricingMode = 'ws',
+  activeIrlLook = null,
 }) => {
+  const isUsdMode = pricingMode === 'usd';
+  const priceRangeOptions = isUsdMode ? USD_PRICE_RANGE_OPTIONS : WS_PRICE_RANGE_OPTIONS;
   const haptics = useHaptics();
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const isTouchDevice = isMobileOrLowMemDevice();
@@ -382,6 +428,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   }, [activeCategory]);
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const ownedSet = useMemo(
+    () => new Set(ownedAvatarItemIds),
+    [ownedAvatarItemIds]
+  );
   const categoryLabelMap = useMemo(() => {
     const map: Record<string, string> = {};
     for (const c of CATEGORIES) {
@@ -458,7 +508,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
       );
     }
     if (priceFilter !== 'all') {
-      list = list.filter((item) => matchesPriceRange(item.price, priceFilter));
+      list = list.filter((item) =>
+        matchesPriceRange(
+          isUsdMode ? item.price : getItemWCost(item),
+          priceFilter,
+          pricingMode
+        )
+      );
     }
     if (minDripFilter > 0) {
       list = list.filter((item) => {
@@ -469,12 +525,33 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
     if (sortBy !== 'featured') {
       list = [...list].sort((a, b) => {
-        if (sortBy === 'price-asc') return a.price - b.price;
-        if (sortBy === 'price-desc') return b.price - a.price;
+        if (sortBy === 'price-asc') {
+          return isUsdMode
+            ? a.price - b.price
+            : getItemWCost(a) - getItemWCost(b);
+        }
+        if (sortBy === 'price-desc') {
+          return isUsdMode
+            ? b.price - a.price
+            : getItemWCost(b) - getItemWCost(a);
+        }
         const aStats = getItemDripAura(a);
         const bStats = getItemDripAura(b);
         if (sortBy === 'drip-desc') return bStats.dripScore - aStats.dripScore;
         return bStats.auraScore - aStats.auraScore;
+      });
+    } else if (isUsdMode) {
+      const lookOrder = new Map<string, number>();
+      if (activeIrlLook) {
+        activeIrlLook.hotspots.forEach((h, idx) => lookOrder.set(h.itemId, idx));
+      }
+      list = [...list].sort((a, b) => {
+        const aLook = lookOrder.has(a.id) ? lookOrder.get(a.id)! : 999;
+        const bLook = lookOrder.has(b.id) ? lookOrder.get(b.id)! : 999;
+        if (aLook !== bLook) return aLook - bLook;
+        const aIsIrl = a.id.startsWith('irl-') ? 0 : 1;
+        const bIsIrl = b.id.startsWith('irl-') ? 0 : 1;
+        return aIsIrl - bIsIrl;
       });
     }
 
@@ -491,7 +568,22 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
     priceFilter,
     minDripFilter,
     sortBy,
+    isUsdMode,
+    pricingMode,
+    activeIrlLook,
   ]);
+
+  const activeIrlLookItems = useMemo(() => {
+    if (!isUsdMode || !activeIrlLook) return [];
+    return activeIrlLook.hotspots
+      .map((h) => getItemById(h.itemId))
+      .filter((x): x is WardrobeItem => Boolean(x));
+  }, [isUsdMode, activeIrlLook]);
+
+  const activeIrlLookIdSet = useMemo(
+    () => new Set(activeIrlLookItems.map((i) => i.id)),
+    [activeIrlLookItems]
+  );
 
   const activeCategoryLabel =
     CATEGORIES.find((c) => c.id === activeCategory)?.label ?? 'Wardrobe';
@@ -607,11 +699,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   · +{dripStats.auraPoints.toLocaleString()}
                 </span>
               </span>
-              {typeof totalPrice === 'number' && (
-                <span className="text-[#1B1815] shrink-0">
-                  ${totalPrice.toLocaleString()}
-                </span>
-              )}
+              <span className="text-[#0D2F8A] shrink-0">
+                {isUsdMode
+                  ? `$${(totalPrice ?? 0).toLocaleString()} IRL`
+                  : avatarFitWCost > 0
+                  ? `${avatarFitWCost.toLocaleString()} W's`
+                  : `${availableWs.toLocaleString()} W's`}
+              </span>
             </div>
             <div className="mt-1 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
               <div
@@ -791,16 +885,16 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             })}
           </div>
         )}
-        {/* Exclusive Single-Brand Sponsored Slot (1/1) + Expandable Guide for Other Brands */}
+        {/* Exclusive Single-Brand Sponsored Slot (1/1) */}
         {!isCatalogFilteredView && (() => {
           const exclusiveSponsor = PRESET_LOOKS.find((p) => p.sponsored);
           if (!exclusiveSponsor) return null;
           return (
             <div className="mb-1.5 space-y-1">
-              <div className="flex items-center justify-between gap-2 py-0.5 px-0.5">
+              <div className="flex items-center justify-between gap-1.5 py-0.5 px-0.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
-                    Sponsored (1/1)
+                    Ad
                   </span>
                   <button
                     type="button"
@@ -817,7 +911,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   aria-expanded={showSponsorInfo}
                   className="shrink-0 text-[10px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  <span>{showSponsorInfo ? 'Close' : 'Claim this slot?'}</span>
+                  <span>{showSponsorInfo ? 'Close' : 'Info'}</span>
                   <ChevronDown
                     className={`w-3 h-3 transition-transform ${showSponsorInfo ? 'rotate-180' : ''}`}
                   />
@@ -1002,7 +1096,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 {/* Price Tier & Min Drip/Aura Row */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                    {PRICE_RANGE_OPTIONS.map((opt) => {
+                    {priceRangeOptions.map((opt) => {
                       const active = priceFilter === opt.id;
                       return (
                         <button
@@ -1158,16 +1252,75 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               </div>
             )}
 
+            {/* IRL Model Real Clothes Strip when IRL Model mode is active */}
+            {!isCatalogFilteredView &&
+              isUsdMode &&
+              activeIrlLook &&
+              activeIrlLookItems.length > 0 && (
+                <div className="mb-2.5 p-2 rounded-2xl bg-[#FFFDF7] border border-[#1E1B18]/18 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <img
+                        src={activeIrlLook.photoSrc}
+                        alt={activeIrlLook.title}
+                        referrerPolicy="no-referrer"
+                        style={{
+                          objectPosition: activeIrlLook.objectPosition ?? 'center 22%',
+                        }}
+                        className="w-6 h-8 rounded object-cover border border-[#1E1B18]/15 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[10.5px] font-extrabold text-[#111111] truncate leading-tight">
+                          Real Clothes · {activeIrlLook.title}
+                        </div>
+                        <div className="text-[9.5px] text-[#6D5F4D] truncate leading-tight">
+                          {activeIrlLookItems.length} IRL pieces worn by model
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-[9.5px] font-mono-tabular font-extrabold text-[#E85A1B] shrink-0">
+                      $
+                      {activeIrlLookItems
+                        .reduce((s, i) => s + i.price, 0)
+                        .toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    {activeIrlLookItems.map((irlItem) => (
+                      <button
+                        key={irlItem.id}
+                        type="button"
+                        onClick={() => onEquipItem(irlItem)}
+                        className="shrink-0 w-[92px] p-1.5 rounded-xl bg-[#FAF3E1]/75 hover:bg-white border border-[#1E1B18]/15 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="h-11 w-full flex items-center justify-center mb-1">
+                          <ItemArtwork
+                            itemId={irlItem.id}
+                            className="max-w-full max-h-full object-contain"
+                          />
+                        </div>
+                        <div className="text-[9.5px] font-bold text-[#1B1815] truncate leading-tight">
+                          {irlItem.name}
+                        </div>
+                        <div className="text-[9px] font-mono-tabular font-extrabold text-[#111111]">
+                          ${irlItem.price.toLocaleString()} IRL
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
             {!isCatalogFilteredView && (
               <div className="flex items-center justify-between mb-1.5 px-0.5">
                 <span className="text-[11px] font-extrabold text-[#1B1815] tracking-tight">
-                  {activeCategoryLabel}
+                  {isUsdMode ? `${activeCategoryLabel} · Real IRL` : activeCategoryLabel}
                   <span className="ml-1.5 font-mono-tabular font-semibold text-[#6D5F4D]">
                     ({itemsInCategory.length})
                   </span>
                 </span>
                 <span className="text-[10px] font-semibold text-[#6D5F4D]">
-                  Tap piece to try on
+                  {isUsdMode ? 'Tap piece to add IRL' : 'Tap piece to try on'}
                 </span>
               </div>
             )}
@@ -1347,7 +1500,11 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
                       <div className="w-full pt-0.5 space-y-0.5">
                         <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#0D2F8A] truncate leading-tight">
-                          {isPreOrder ? 'Pre-Order · ' : ''}
+                          {isUsdMode && activeIrlLookIdSet.has(item.id)
+                            ? 'On IRL Model · '
+                            : isPreOrder
+                            ? 'Pre-Order · '
+                            : ''}
                           {partner.brand}
                         </div>
                         <div className="text-[10.5px] font-bold text-[#1B1815] truncate leading-tight">
@@ -1358,23 +1515,82 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                             {item.tagline}
                           </div>
                         )}
-                        <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
-                          <span className="font-bold text-[#1B1815]">
-                            ${item.price.toLocaleString()}
-                          </span>
-                          <span
-                            className={`truncate ${
-                              isSoldOut
-                                ? 'text-red-600 font-bold'
-                                : isPreOrder
-                                ? 'text-amber-700 font-bold'
-                                : 'text-[#6D5F4D]'
-                            }`}
-                            title={`Drip Score ${dripScore} · Aura ${auraScore}`}
-                          >
-                            {isSoldOut ? 'Sold Out' : isPreOrder ? 'Pre-Order' : `D${dripScore}·A${auraScore}`}
-                          </span>
-                        </div>
+                        {(() => {
+                          if (isUsdMode) {
+                            return (
+                              <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
+                                <span className="font-extrabold text-[#111111]">
+                                  ${item.price.toLocaleString()}
+                                </span>
+                                <span
+                                  className={`truncate ${
+                                    isSoldOut
+                                      ? 'text-red-600 font-bold'
+                                      : isPreOrder
+                                      ? 'text-amber-700 font-bold'
+                                      : 'text-[#6D5F4D]'
+                                  }`}
+                                  title={`Drip Score ${dripScore} · Aura ${auraScore}`}
+                                >
+                                  {isSoldOut
+                                    ? 'Sold Out'
+                                    : isPreOrder
+                                    ? 'Pre-Order'
+                                    : `D${dripScore}·A${auraScore}`}
+                                </span>
+                              </div>
+                            );
+                          }
+                          const wCost = getItemWCost(item);
+                          const wTier = getItemWTier(item);
+                          const isOwned = ownedSet.has(item.id);
+                          return (
+                            <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
+                              <span
+                                className={`font-extrabold ${
+                                  isOwned
+                                    ? 'text-emerald-700'
+                                    : wTier === 'high'
+                                    ? 'text-amber-700'
+                                    : wTier === 'small'
+                                    ? 'text-teal-700'
+                                    : 'text-[#0D2F8A]'
+                                }`}
+                                title={
+                                  isOwned
+                                    ? 'Owned in Avatar Closet'
+                                    : wTier === 'high'
+                                    ? `High-priced virtual grail (${wCost.toLocaleString()} W's)`
+                                    : wTier === 'small'
+                                    ? `Small-cost virtual item (${wCost.toLocaleString()} W's)`
+                                    : `Virtual item (${wCost.toLocaleString()} W's)`
+                                }
+                              >
+                                {isOwned ? 'Owned' : `${wCost.toLocaleString()} W's`}
+                              </span>
+                              <span
+                                className={`truncate ${
+                                  isSoldOut
+                                    ? 'text-red-600 font-bold'
+                                    : isPreOrder
+                                    ? 'text-amber-700 font-bold'
+                                    : wTier === 'high'
+                                    ? 'text-amber-700 font-bold'
+                                    : 'text-[#6D5F4D]'
+                                }`}
+                                title={`Drip Score ${dripScore} · Aura ${auraScore}`}
+                              >
+                                {isSoldOut
+                                  ? 'Sold Out'
+                                  : isPreOrder
+                                  ? 'Pre-Order'
+                                  : wTier === 'high'
+                                  ? 'Grail'
+                                  : `D${dripScore}·A${auraScore}`}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   );

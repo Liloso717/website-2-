@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
+  FileText,
   Film,
   Receipt,
   RotateCw,
@@ -45,10 +46,23 @@ import {
   CompletedReceiptPayload,
   computeReceiptPricing,
   formatUsd,
-  OutfitReceiptPrinter,
   ReceiptPricingSummary,
 } from './OutfitReceiptPrinter';
+import {
+  AD_FREE_PASS_COST_WS,
+  formatWs,
+  getColorwayWCost,
+  getItemWCost,
+  getItemWTier,
+} from '../utils/virtualWallet';
 import { SafeVideoPlayer } from '../../components/SafeVideoPlayer';
+import { IRL_MODEL_LOOKS, IrlModelLook } from '../data/irlModels';
+import { IrlOrderDetailsReceipt } from './IrlOrderDetailsReceipt';
+import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
+import {
+  AvatarIrlWhereToBuyInvoice,
+  AvatarVirtualWsReceipt,
+} from './AvatarReceiptAndIrlInvoice';
 
 interface PresentModalProps {
   isOpen: boolean;
@@ -68,6 +82,16 @@ interface PresentModalProps {
   initialAngle?: ModelAngle;
   activePoseId?: ModelPoseId;
   onSelectPose?: (poseId: ModelPoseId) => void;
+  irlModelLook?: IrlModelLook | null;
+  onSelectIrlLook?: (look: IrlModelLook) => void;
+  memberDisplayName?: string;
+  availableWs?: number;
+  ownedAvatarItemIds?: string[];
+  onUnlockAvatarItems?: (itemIds: string[], totalCostWs: number) => boolean;
+  onClaimBonusWs?: () => void;
+  adFreeActive?: boolean;
+  adFreeRemainingLabel?: string;
+  onActivateAdFreePass?: () => boolean;
 }
 
 interface StorefrontLine {
@@ -93,10 +117,25 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   initialAngle = 'front',
   activePoseId = 'default',
   onSelectPose,
+  irlModelLook = null,
+  onSelectIrlLook,
+  memberDisplayName,
+  availableWs = 0,
+  ownedAvatarItemIds = [],
+  onUnlockAvatarItems,
+  onClaimBonusWs,
+  adFreeActive = false,
+  adFreeRemainingLabel = '',
+  onActivateAdFreePass,
 }) => {
   const haptics = useHaptics();
   const [presentTab, setPresentTab] = useState<
-    'storefront' | 'invoice' | 'turntable' | 'reel'
+    | 'storefront'
+    | 'virtual-receipt'
+    | 'irl-invoice'
+    | 'invoice'
+    | 'turntable'
+    | 'reel'
   >('storefront');
   const [reelError, setReelError] = useState(false);
   const [angleStep, setAngleStep] = useState(() => {
@@ -121,6 +160,17 @@ export const PresentModal: React.FC<PresentModalProps> = ({
 
   const [liveReceiptPricing, setLiveReceiptPricing] =
     useState<ReceiptPricingSummary | null>(null);
+  const [unlockNotice, setUnlockNotice] = useState<string | null>(null);
+  const [lastVirtualUnlock, setLastVirtualUnlock] = useState<{
+    itemIds: string[];
+    costWs: number;
+  } | null>(null);
+
+  const isAvatarVirtualShop = !irlModelLook;
+  const ownedSet = useMemo(
+    () => new Set(ownedAvatarItemIds),
+    [ownedAvatarItemIds]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -129,6 +179,8 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     setStorefrontBrand('all');
     setStorefrontSort('equipped');
     setLiveReceiptPricing(null);
+    setUnlockNotice(null);
+    setLastVirtualUnlock(null);
     const idx = MODEL_TURNTABLE_ANGLES.indexOf(initialAngle);
     setAngleStep(idx >= 0 ? idx : 0);
     setModalPoseId(activePoseId);
@@ -162,19 +214,21 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   }, [equippedItems]);
 
   const featuredCatalogLines = useMemo<StorefrontLine[]>(() => {
-    const featuredIds = [
-      'croc-blazer',
-      'tan-silk-shirt',
-      'croc-trousers',
-      'croc-loafers',
-      'mrbiggs-bust-chain',
-      'wayfarer-shades',
-    ];
+    const featuredIds = irlModelLook
+      ? irlModelLook.hotspots.map((h) => h.itemId)
+      : [
+          'croc-blazer',
+          'tan-silk-shirt',
+          'croc-trousers',
+          'croc-loafers',
+          'mrbiggs-bust-chain',
+          'wayfarer-shades',
+        ];
     return featuredIds
       .map((id) => getItemById(id))
       .filter((x): x is WardrobeItem => Boolean(x))
       .map((item) => ({ item, qty: 1 }));
-  }, []);
+  }, [irlModelLook]);
 
   const rawDisplayedLines =
     storefrontLines.length > 0 ? storefrontLines : featuredCatalogLines;
@@ -201,9 +255,17 @@ export const PresentModal: React.FC<PresentModalProps> = ({
             (l) => getItemPartnerListing(l.item).brand === effectiveStorefrontBrand
           );
     if (storefrontSort === 'price-asc') {
-      list.sort((a, b) => a.item.price - b.item.price);
+      list.sort((a, b) =>
+        isAvatarVirtualShop
+          ? getItemWCost(a.item) - getItemWCost(b.item)
+          : a.item.price - b.item.price
+      );
     } else if (storefrontSort === 'price-desc') {
-      list.sort((a, b) => b.item.price - a.item.price);
+      list.sort((a, b) =>
+        isAvatarVirtualShop
+          ? getItemWCost(b.item) - getItemWCost(a.item)
+          : b.item.price - a.item.price
+      );
     } else if (storefrontSort === 'drip') {
       list.sort(
         (a, b) =>
@@ -216,7 +278,12 @@ export const PresentModal: React.FC<PresentModalProps> = ({
       );
     }
     return list;
-  }, [rawDisplayedLines, effectiveStorefrontBrand, storefrontSort]);
+  }, [
+    rawDisplayedLines,
+    effectiveStorefrontBrand,
+    storefrontSort,
+    isAvatarVirtualShop,
+  ]);
 
   const handleAffiliateClickOut = (itemId: string) => {
     soundEngine.playBuyClick();
@@ -246,6 +313,12 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   const handleRotateAngle = () => {
     soundEngine.playTurntableClick();
     haptics.triggerTap();
+    if (irlModelLook && onSelectIrlLook) {
+      const idx = IRL_MODEL_LOOKS.findIndex((l) => l.id === irlModelLook.id);
+      const nextLook = IRL_MODEL_LOOKS[(idx + 1) % IRL_MODEL_LOOKS.length];
+      if (nextLook) onSelectIrlLook(nextLook);
+      return;
+    }
     if (modalPoseId !== 'default') {
       setModalPoseId('default');
       if (onSelectPose) onSelectPose('default');
@@ -285,11 +358,11 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     0
   );
   const addonsCents =
-    storefrontLines.length > 0 && effectiveStorefrontBrand === 'all'
+    !irlModelLook && storefrontLines.length > 0 && effectiveStorefrontBrand === 'all'
       ? Math.round(colorway.price * 100) + Math.round(backdrop.price * 100)
       : 0;
   const fullOrderAddonsCents =
-    storefrontLines.length > 0
+    !irlModelLook && storefrontLines.length > 0
       ? Math.round(colorway.price * 100) + Math.round(backdrop.price * 100)
       : 0;
   const addonsTotal = addonsCents / 100;
@@ -304,6 +377,69 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   const topHeaderTotal = isShowingBrandFilter
     ? brandFilteredSubtotal
     : activeReceiptPricing.totalCharged;
+
+  // Virtual W's totals for Avatar Mode shop
+  const cwKey = `cw:${colorway.id}`;
+  const unownedAvatarColorwayCost =
+    isAvatarVirtualShop &&
+    storefrontLines.length > 0 &&
+    colorway.price > 0 &&
+    !ownedSet.has(cwKey)
+      ? getColorwayWCost(colorway.price)
+      : 0;
+  const unownedAvatarLines = displayedLines.filter(
+    (l) => !ownedSet.has(l.item.id)
+  );
+  const unownedAvatarItemsCost = unownedAvatarLines.reduce(
+    (sum, l) => sum + getItemWCost(l.item),
+    0
+  );
+  const totalAvatarUnlockWs =
+    unownedAvatarItemsCost + unownedAvatarColorwayCost;
+
+  const handleUnlockSingleAvatarItem = (item: WardrobeItem) => {
+    if (!onUnlockAvatarItems) return;
+    if (ownedSet.has(item.id)) return;
+    const cost = getItemWCost(item);
+    const ok = onUnlockAvatarItems([item.id], cost);
+    if (ok) {
+      setLastVirtualUnlock({ itemIds: [item.id], costWs: cost });
+      setUnlockNotice(`Unlocked ${item.name} for ${formatWs(cost)}.`);
+    } else {
+      setUnlockNotice(
+        `Need ${formatWs(cost - availableWs)} more W's to unlock ${item.name}.`
+      );
+    }
+  };
+
+  const handleUnlockFullAvatarFit = () => {
+    if (!onUnlockAvatarItems) return;
+    const idsToUnlock = unownedAvatarLines.map((l) => l.item.id);
+    if (unownedAvatarColorwayCost > 0) idsToUnlock.push(cwKey);
+    if (idsToUnlock.length === 0) {
+      setPresentTab('virtual-receipt');
+      return;
+    }
+    const ok = onUnlockAvatarItems(idsToUnlock, totalAvatarUnlockWs);
+    if (ok) {
+      setLastVirtualUnlock({
+        itemIds: idsToUnlock,
+        costWs: totalAvatarUnlockWs,
+      });
+      setUnlockNotice(
+        `Unlocked ${idsToUnlock.length} Avatar ${
+          idsToUnlock.length === 1 ? 'piece' : 'pieces'
+        } for ${formatWs(totalAvatarUnlockWs)}.`
+      );
+      setPresentTab('virtual-receipt');
+    } else {
+      setUnlockNotice(
+        `Need ${formatWs(
+          totalAvatarUnlockWs - availableWs
+        )} more W's for the full fit.`
+      );
+    }
+  };
 
   return (
     <motion.div
@@ -340,13 +476,19 @@ export const PresentModal: React.FC<PresentModalProps> = ({
             aria-label="Catalogue views"
             className="flex items-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar h-full"
           >
-            {(
-              [
-                { id: 'storefront' as const, icon: Store, shortLabel: 'Shop', fullLabel: 'Catalogue' },
-                { id: 'invoice' as const, icon: Receipt, shortLabel: 'Receipt', fullLabel: 'Order Slip' },
-                { id: 'turntable' as const, icon: RotateCw, shortLabel: '360°', fullLabel: '360° Plate' },
-                { id: 'reel' as const, icon: Film, shortLabel: 'Reel', fullLabel: 'Runway Reel' },
-              ]
+            {(isAvatarVirtualShop
+              ? [
+                  { id: 'storefront' as const, icon: Store, shortLabel: 'Shop', fullLabel: 'Avatar Shop' },
+                  { id: 'virtual-receipt' as const, icon: Receipt, shortLabel: "W's Receipt", fullLabel: "W's Receipt" },
+                  { id: 'irl-invoice' as const, icon: FileText, shortLabel: 'IRL Buy', fullLabel: 'IRL Invoice' },
+                  { id: 'turntable' as const, icon: RotateCw, shortLabel: '360°', fullLabel: '360° Plate' },
+                  { id: 'reel' as const, icon: Film, shortLabel: 'Reel', fullLabel: 'Runway Reel' },
+                ]
+              : [
+                  { id: 'storefront' as const, icon: Store, shortLabel: 'Shop', fullLabel: 'IRL Shop' },
+                  { id: 'invoice' as const, icon: Receipt, shortLabel: 'Receipt', fullLabel: 'Order Details' },
+                  { id: 'turntable' as const, icon: RotateCw, shortLabel: 'Model', fullLabel: 'IRL Model' },
+                ]
             ).map((tab) => {
               const active = presentTab === tab.id;
               return (
@@ -396,7 +538,9 @@ export const PresentModal: React.FC<PresentModalProps> = ({
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
                 <div className="text-[11px] font-mono tabular-nums tracking-[0.14em] uppercase text-[#666159]">
-                  Issue No. {issueNumber} · Phygital Lookbook Catalogue · Nashville
+                  {isAvatarVirtualShop
+                    ? `Issue No. ${issueNumber} · Virtual Avatar Shop · W's Balance`
+                    : `Issue No. ${issueNumber} · Physical IRL Lookbook · Nashville`}
                 </div>
                 <h1 className="font-display font-extrabold text-[clamp(2rem,5vw,3.6rem)] leading-[0.95] tracking-[-0.03em] text-[#111111] mt-1.5 uppercase">
                   TheWclubbiggs<sup className="text-[0.38em] align-super font-semibold ml-0.5">®</sup>
@@ -404,32 +548,57 @@ export const PresentModal: React.FC<PresentModalProps> = ({
               </div>
 
               <div className="flex items-end gap-6 sm:gap-8 text-left sm:text-right shrink-0">
-                <div className="hidden sm:block">
-                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
-                    Colorway
-                  </div>
-                  <div className="text-xs font-semibold text-[#111111] mt-0.5">
-                    {colorway.name}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
-                    {isShowingBrandFilter
-                      ? `${effectiveStorefrontBrand} Subtotal`
-                      : presentTab === 'invoice'
-                      ? 'Total Charged · Matches Receipt'
-                      : 'Exact Issue Total · Incl. TN Tax & Logistics'}
-                  </div>
-                  <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#111111] leading-none mt-1">
-                    {formatUsd(topHeaderTotal)}
-                  </div>
-                  {!isShowingBrandFilter && (
-                    <div className="text-[10px] font-mono text-[#666159] mt-1 tabular-nums">
-                      Subtotal {formatUsd(activeReceiptPricing.subtotal)}
-                      {addonsTotal > 0 ? ` (incl. +${formatUsd(addonsTotal)} finish/set)` : ''}
+                {isAvatarVirtualShop ? (
+                  <>
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                        Your Balance
+                      </div>
+                      <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#0D2F8A] leading-none mt-1">
+                        {formatWs(availableWs)}
+                      </div>
                     </div>
-                  )}
-                </div>
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                        Avatar Fit Cost
+                      </div>
+                      <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#111111] leading-none mt-1">
+                        {totalAvatarUnlockWs > 0
+                          ? formatWs(totalAvatarUnlockWs)
+                          : 'All Owned'}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="hidden sm:block">
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                        {irlModelLook ? 'IRL Model Look' : 'Colorway'}
+                      </div>
+                      <div className="text-xs font-semibold text-[#111111] mt-0.5">
+                        {irlModelLook ? irlModelLook.title : colorway.name}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                        {isShowingBrandFilter
+                          ? `${effectiveStorefrontBrand} Subtotal`
+                          : presentTab === 'invoice'
+                          ? 'Total Charged · Matches Receipt'
+                          : 'Exact Issue Total · Incl. TN Tax & Logistics'}
+                      </div>
+                      <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#111111] leading-none mt-1">
+                        {formatUsd(topHeaderTotal)}
+                      </div>
+                      {!isShowingBrandFilter && (
+                        <div className="text-[10px] font-mono text-[#666159] mt-1 tabular-nums">
+                          Subtotal {formatUsd(activeReceiptPricing.subtotal)}
+                          {addonsTotal > 0 ? ` (incl. +${formatUsd(addonsTotal)} finish/set)` : ''}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -439,7 +608,10 @@ export const PresentModal: React.FC<PresentModalProps> = ({
             {/* LEFT PLATE COLUMN (Full Editorial Lookbook Plate on Desktop, or active in 360° / Reel tabs) */}
             <aside
               className={`lg:col-span-5 flex-col gap-4 ${
-                presentTab === 'storefront' || presentTab === 'invoice'
+                presentTab === 'storefront' ||
+                presentTab === 'virtual-receipt' ||
+                presentTab === 'irl-invoice' ||
+                presentTab === 'invoice'
                   ? 'hidden lg:flex'
                   : 'flex'
               }`}
@@ -447,14 +619,29 @@ export const PresentModal: React.FC<PresentModalProps> = ({
               {/* Full-Bleed Studio Gallery Plate */}
               <div className="relative bg-[#F1EFEA] border border-[#111111]/12 aspect-[3/4] max-h-[60vh] w-full flex flex-col justify-between overflow-hidden select-none">
                 <div className="flex items-center justify-between px-4 pt-3.5 text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159] z-20">
-                  <span>Plate 01 · {activePose.name}</span>
+                  <span>
+                    {irlModelLook
+                      ? `Plate 01 · IRL Model · ${irlModelLook.location}`
+                      : `Plate 01 · ${activePose.name}`}
+                  </span>
                   <span className="tabular-nums">
                     {equippedItems.length}{' '}
                     {equippedItems.length === 1 ? 'Piece' : 'Pieces'}
                   </span>
                 </div>
 
-                {presentTab !== 'reel' ? (
+                {presentTab !== 'reel' && irlModelLook ? (
+                  <div className="relative flex-1 min-h-0 w-full mt-2 overflow-hidden bg-[#121110]">
+                    <IrlModelDressedPhoto
+                      look={irlModelLook}
+                      equippedItems={equippedItems.filter(
+                        (eq) =>
+                          !irlModelLook.hotspots.some((h) => h.itemId === eq.itemId)
+                      )}
+                      compact
+                    />
+                  </div>
+                ) : presentTab !== 'reel' ? (
                   <div className="relative flex-1 min-h-0 w-full flex items-end justify-center px-3 pb-3">
                     {behindItems.length > 0 && (
                       <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
@@ -529,47 +716,74 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 {presentTab !== 'reel' && (
                   <div className="flex items-center justify-between px-4 py-2.5 border-t border-[#111111]/10 bg-[#F8F7F4]/90 text-[11px] z-20">
                     <span className="font-medium text-[#3D3A35] truncate">
-                      Fig. 01 — {editionTitle}
+                      {irlModelLook
+                        ? `IRL Model — ${irlModelLook.title}`
+                        : `Fig. 01 — ${editionTitle}`}
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleRotateAngle}
-                      className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] font-bold text-[#111111] hover:opacity-70 whitespace-nowrap cursor-pointer"
-                    >
-                      <RotateCw className="w-3 h-3" />
-                      <span>Rotate 360°</span>
-                    </button>
+                    {(!irlModelLook || IRL_MODEL_LOOKS.length > 1) && (
+                      <button
+                        type="button"
+                        onClick={handleRotateAngle}
+                        className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] font-bold text-[#111111] hover:opacity-70 whitespace-nowrap cursor-pointer"
+                      >
+                        <RotateCw className="w-3 h-3" />
+                        <span>{irlModelLook ? 'Next Look' : 'Rotate 360°'}</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
 
-              {/* Editorial Pose Selector Strip */}
-              {presentTab !== 'reel' && (
-                <div className="space-y-2">
-                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
-                    Pose Study
+              {/* Editorial IRL Model Look Switcher (when multiple IRL looks exist) OR Pose Study (Avatar Mode) */}
+              {presentTab !== 'reel' &&
+                (!irlModelLook || IRL_MODEL_LOOKS.length > 1) && (
+                  <div className="space-y-2">
+                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                      {irlModelLook ? 'IRL Model Looks' : 'Pose Study'}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {irlModelLook
+                        ? IRL_MODEL_LOOKS.map((look) => {
+                            const selected = look.id === irlModelLook.id;
+                            return (
+                              <button
+                                key={look.id}
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playPoseStrike();
+                                  haptics.triggerTap();
+                                  onSelectIrlLook?.(look);
+                                }}
+                                className={`px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.02em] border transition-colors whitespace-nowrap cursor-pointer ${
+                                  selected
+                                    ? 'bg-[#111111] border-[#111111] text-white'
+                                    : 'bg-white border-[#111111]/18 text-[#3D3A35] hover:border-[#111111]'
+                                }`}
+                              >
+                                {look.shortLabel}
+                              </button>
+                            );
+                          })
+                        : MODEL_POSES.slice(0, 6).map((pose) => {
+                            const selected = pose.id === modalPoseId;
+                            return (
+                              <button
+                                key={pose.id}
+                                type="button"
+                                onClick={() => handleModalPoseSelect(pose.id)}
+                                className={`px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.02em] border transition-colors whitespace-nowrap cursor-pointer ${
+                                  selected
+                                    ? 'bg-[#111111] border-[#111111] text-white'
+                                    : 'bg-white border-[#111111]/18 text-[#3D3A35] hover:border-[#111111]'
+                                }`}
+                              >
+                                {pose.name}
+                              </button>
+                            );
+                          })}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {MODEL_POSES.slice(0, 6).map((pose) => {
-                      const selected = pose.id === modalPoseId;
-                      return (
-                        <button
-                          key={pose.id}
-                          type="button"
-                          onClick={() => handleModalPoseSelect(pose.id)}
-                          className={`px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.02em] border transition-colors whitespace-nowrap cursor-pointer ${
-                            selected
-                              ? 'bg-[#111111] border-[#111111] text-white'
-                              : 'bg-white border-[#111111]/18 text-[#3D3A35] hover:border-[#111111]'
-                          }`}
-                        >
-                          {pose.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                )}
 
               {/* Editorial Plate Specification Table */}
               <div className="border-t border-[#111111]/15 pt-3.5 grid grid-cols-3 gap-3 text-left">
@@ -620,90 +834,185 @@ export const PresentModal: React.FC<PresentModalProps> = ({
               </div>
             </aside>
 
-            {/* RIGHT EDITORIAL CATALOGUE SPREAD (or Order Slip Printer) */}
+            {/* RIGHT EDITORIAL CATALOGUE SPREAD (or Receipt / Invoice) */}
             <div
               className={`lg:col-span-7 flex-col ${
-                presentTab === 'storefront' || presentTab === 'invoice'
+                presentTab === 'storefront' ||
+                presentTab === 'virtual-receipt' ||
+                presentTab === 'irl-invoice' ||
+                presentTab === 'invoice'
                   ? 'flex'
                   : 'hidden lg:flex'
               }`}
             >
-              {presentTab === 'invoice' ? (
+              {isAvatarVirtualShop && presentTab === 'virtual-receipt' ? (
                 <div className="flex flex-col items-center">
-                  <OutfitReceiptPrinter
+                  <AvatarVirtualWsReceipt
                     colorway={colorway}
-                    backdrop={backdrop}
-                    equippedItems={equippedItems}
                     catalogLines={rawDisplayedLines}
+                    hasEquippedItems={storefrontLines.length > 0}
+                    memberDisplayName={memberDisplayName}
+                    availableWs={availableWs}
+                    ownedAvatarItemIds={ownedAvatarItemIds}
+                    lastUnlockedIds={lastVirtualUnlock?.itemIds}
+                    lastUnlockedCostWs={lastVirtualUnlock?.costWs}
+                    onUnlockAvatarItems={onUnlockAvatarItems}
+                    onClaimBonusWs={onClaimBonusWs}
+                    onOpenIrlInvoice={() => setPresentTab('irl-invoice')}
+                    onBackToShop={() => setPresentTab('storefront')}
+                  />
+                </div>
+              ) : isAvatarVirtualShop && presentTab === 'irl-invoice' ? (
+                <div className="flex flex-col items-center">
+                  <AvatarIrlWhereToBuyInvoice
+                    editionTitle={editionTitle}
+                    catalogLines={rawDisplayedLines}
+                    selectedSizes={selectedSizes}
+                    onChangeSize={(itemId, sz) =>
+                      setSelectedSizes((prev) => ({ ...prev, [itemId]: sz }))
+                    }
+                    clickedOutIds={clickedOutIds}
+                    onAffiliateClickOut={handleAffiliateClickOut}
+                    memberDisplayName={memberDisplayName}
+                    onOrderPlaced={onOrderPlaced}
+                    onViewOnRack={onViewOnRack}
+                    onOpenVirtualReceipt={() => setPresentTab('virtual-receipt')}
+                    onBackToShop={() => setPresentTab('storefront')}
+                  />
+                </div>
+              ) : presentTab === 'invoice' && irlModelLook ? (
+                <div className="flex flex-col items-center">
+                  <IrlOrderDetailsReceipt
+                    irlModelLook={irlModelLook}
+                    catalogLines={rawDisplayedLines}
+                    selectedSizes={selectedSizes}
+                    onChangeSize={(itemId, sz) =>
+                      setSelectedSizes((prev) => ({ ...prev, [itemId]: sz }))
+                    }
+                    defaultCustomerName={memberDisplayName}
                     onPricingChange={setLiveReceiptPricing}
                     onOrderPlaced={onOrderPlaced}
                     onViewOnRack={onViewOnRack}
-                    onCancel={() => setPresentTab('storefront')}
+                    onBack={() => setPresentTab('storefront')}
                   />
                 </div>
               ) : (
                 <section aria-label="Editorial magazine shopping catalogue" className="space-y-6">
-                  {/* Mobile-Only Editorial Inset Plate (Sharp Gallery Frame, Zero Cramped Pills) */}
+                  {/* Mobile-Only Editorial Inset Plate (IRL Model Photo in IRL Mode; Virtual Avatar in Avatar Mode) */}
                   <div className="lg:hidden grid grid-cols-[104px_1fr] gap-4 pb-5 border-b border-[#111111]/15 items-stretch">
                     <button
                       type="button"
                       onClick={() => setPresentTab('turntable')}
-                      aria-label="Inspect full 360 degree styled plate"
-                      className="relative bg-[#F1EFEA] border border-[#111111]/15 aspect-[3/4] w-full flex items-end justify-center p-1.5 overflow-hidden cursor-pointer"
+                      aria-label={
+                        irlModelLook
+                          ? `Inspect full ${irlModelLook.title} IRL model photo`
+                          : 'Inspect full 360 degree styled plate'
+                      }
+                      className={`relative border border-[#111111]/15 aspect-[3/4] w-full flex items-end justify-center overflow-hidden cursor-pointer ${
+                        irlModelLook ? 'bg-[#121110] p-0' : 'bg-[#F1EFEA] p-1.5'
+                      }`}
                     >
-                      <VirtualTryOnHeroCanvas
-                        equippedItems={equippedItems}
-                        colorwayId={colorway.id}
-                        digitalTwin={digitalTwin}
-                        angle={activeAngle}
-                        poseId={modalPoseId}
-                        alt="Styled magazine look plate"
-                        className="h-full w-full"
-                      />
+                      {irlModelLook ? (
+                        <IrlModelDressedPhoto
+                          look={irlModelLook}
+                          equippedItems={equippedItems.filter(
+                            (eq) =>
+                              !irlModelLook.hotspots.some(
+                                (h) => h.itemId === eq.itemId
+                              )
+                          )}
+                          compact
+                        />
+                      ) : (
+                        <VirtualTryOnHeroCanvas
+                          equippedItems={equippedItems}
+                          colorwayId={colorway.id}
+                          digitalTwin={digitalTwin}
+                          angle={activeAngle}
+                          poseId={modalPoseId}
+                          alt="Styled magazine look plate"
+                          className="h-full w-full"
+                        />
+                      )}
                     </button>
 
                     <div className="min-w-0 flex flex-col justify-between py-0.5">
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
-                            Fig. 01 · {activePose.name}
+                          <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159] truncate">
+                            {irlModelLook
+                              ? `IRL Model · ${irlModelLook.shortLabel}`
+                              : `Fig. 01 · ${activePose.name}`}
                           </span>
                           <button
                             type="button"
                             onClick={() => setPresentTab('turntable')}
                             className="text-[11px] font-semibold text-[#111111] underline underline-offset-4 whitespace-nowrap cursor-pointer"
                           >
-                            360° Plate
+                            {irlModelLook ? 'Full Photo' : '360° Plate'}
                           </button>
                         </div>
-                        <div className="text-sm font-bold text-[#111111] mt-1 leading-snug">
-                          {editionTitle}
+                        <div className="text-sm font-bold text-[#111111] mt-1 leading-snug truncate">
+                          {irlModelLook ? irlModelLook.title : editionTitle}
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums text-[#666159] mt-0.5">
-                          Drip {dripStats.score >= 95 ? 'MAX' : dripStats.score} · Aura{' '}
-                          {dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
+                        <div className="text-[11px] font-mono tabular-nums text-[#666159] mt-0.5 truncate">
+                          {irlModelLook
+                            ? irlModelLook.location
+                            : `Drip ${
+                                dripStats.score >= 95 ? 'MAX' : dripStats.score
+                              } · Aura ${
+                                dripStats.aura >= 95 ? 'MAX' : dripStats.aura
+                              }`}
                         </div>
                       </div>
 
-                      <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                        {MODEL_POSES.slice(0, 5).map((pose) => {
-                          const selected = pose.id === modalPoseId;
-                          return (
-                            <button
-                              key={pose.id}
-                              type="button"
-                              onClick={() => handleModalPoseSelect(pose.id)}
-                              className={`px-2.5 py-1 text-[10.5px] font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
-                                selected
-                                  ? 'bg-[#111111] border-[#111111] text-white'
-                                  : 'bg-white border-[#111111]/20 text-[#3D3A35]'
-                              }`}
-                            >
-                              {pose.name}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      {(!irlModelLook || IRL_MODEL_LOOKS.length > 1) ? (
+                        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                          {irlModelLook
+                            ? IRL_MODEL_LOOKS.map((look) => {
+                                const selected = look.id === irlModelLook.id;
+                                return (
+                                  <button
+                                    key={look.id}
+                                    type="button"
+                                    onClick={() => {
+                                      soundEngine.playPoseStrike();
+                                      haptics.triggerTap();
+                                      onSelectIrlLook?.(look);
+                                    }}
+                                    className={`px-2.5 py-1 text-[10.5px] font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
+                                      selected
+                                        ? 'bg-[#111111] border-[#111111] text-white'
+                                        : 'bg-white border-[#111111]/20 text-[#3D3A35]'
+                                    }`}
+                                  >
+                                    {look.shortLabel}
+                                  </button>
+                                );
+                              })
+                            : MODEL_POSES.slice(0, 5).map((pose) => {
+                                const selected = pose.id === modalPoseId;
+                                return (
+                                  <button
+                                    key={pose.id}
+                                    type="button"
+                                    onClick={() => handleModalPoseSelect(pose.id)}
+                                    className={`px-2.5 py-1 text-[10.5px] font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
+                                      selected
+                                        ? 'bg-[#111111] border-[#111111] text-white'
+                                        : 'bg-white border-[#111111]/20 text-[#3D3A35]'
+                                    }`}
+                                  >
+                                    {pose.name}
+                                  </button>
+                                );
+                              })}
+                        </div>
+                      ) : (
+                        <div className="mt-2.5 text-[11px] text-[#57524A] leading-snug">
+                          {irlModelLook.hotspots.length} physical pieces · Ready to ship IRL
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -721,13 +1030,13 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                             : 'Editorial Archive Selection'}
                         </div>
                         <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-[-0.02em] text-[#111111] mt-1 [text-wrap:balance]">
-                          {storefrontLines.length > 0
-                            ? 'Shop the Styled Issue'
-                            : 'Order From the Archive'}
+                          {irlModelLook
+                            ? `Buy IRL · ${irlModelLook.title}`
+                            : "Avatar Fit Shop · Virtual W's"}
                         </h2>
                       </div>
 
-                      {affiliateClicksTotal > 0 && (
+                      {!isAvatarVirtualShop && affiliateClicksTotal > 0 && (
                         <div className="text-[11px] font-mono tabular-nums text-[#4B463F]">
                           {affiliateClicksTotal} house{' '}
                           {affiliateClicksTotal === 1 ? 'order link' : 'order links'} opened
@@ -735,10 +1044,37 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       )}
                     </div>
 
+                    {unlockNotice && isAvatarVirtualShop && (
+                      <div className="px-3.5 py-2.5 bg-[#EFF5FF] border border-[#0D2F8A]/30 text-xs font-semibold text-[#0D2F8A] flex flex-wrap items-center justify-between gap-2">
+                        <span>{unlockNotice}</span>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playCategorySwitch();
+                              setPresentTab('virtual-receipt');
+                            }}
+                            className="text-[11px] font-bold underline cursor-pointer"
+                          >
+                            View W&apos;s Receipt
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setUnlockNotice(null)}
+                            className="text-[11px] font-semibold text-[#57524A] hover:text-[#111111] cursor-pointer"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Crisp Hairline Utility Strip (Clean Metadata + Filter & Sort) */}
                     <div className="flex flex-wrap items-center justify-between gap-3 py-2.5 border-y border-[#111111]/15">
                       <div className="text-xs text-[#57524A]">
-                        Select size and order directly off the page.
+                        {isAvatarVirtualShop
+                          ? "Unlock virtual pieces with W's for a Virtual Receipt, or open the IRL Invoice to see where to buy each piece."
+                          : 'Select size and order physical IRL clothes directly.'}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -776,14 +1112,18 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           <option value="equipped">Order: Editorial</option>
                           <option value="drip">Sort: Top Drip</option>
                           <option value="aura">Sort: Top Aura</option>
-                          <option value="price-asc">Price: Low to High</option>
-                          <option value="price-desc">Price: High to Low</option>
+                          <option value="price-asc">
+                            {isAvatarVirtualShop ? "W's: Low to High" : 'Price: Low to High'}
+                          </option>
+                          <option value="price-desc">
+                            {isAvatarVirtualShop ? "W's: High to Low" : 'Price: High to Low'}
+                          </option>
                         </select>
                       </div>
                     </div>
                   </div>
 
-                  {/* Numbered Magazine Catalogue Lots (Clean Hairline Separators, Zero Box-In-Box Clutter) */}
+                  {/* Numbered Magazine Catalogue Lots */}
                   <div className="divide-y divide-[#111111]/15 border-b border-[#111111]/15">
                     {displayedLines.map(({ item, qty }, index) => {
                       const listing = getItemPartnerListing(item);
@@ -794,6 +1134,16 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       const isDirectHouse =
                         listing.fulfillmentType === 'phygital-direct';
                       const lotNumber = String(index + 1).padStart(2, '0');
+                      const wCost = getItemWCost(item);
+                      const wTier = getItemWTier(item);
+                      const wTierLabel =
+                        wTier === 'small'
+                          ? 'Small-Cost Virtual'
+                          : wTier === 'high'
+                          ? 'High-Priced Grail'
+                          : 'Mid-Tier Virtual';
+                      const isOwnedAvatarPiece = ownedSet.has(item.id);
+                      const canAffordPiece = availableWs >= wCost;
 
                       return (
                         <article
@@ -811,7 +1161,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                             />
                           </div>
 
-                          {/* Editorial Specimen Spec & Direct Purchase Module */}
+                          {/* Editorial Specimen Spec & Purchase Module */}
                           <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
                             <div>
                               <div className="flex items-baseline justify-between gap-3">
@@ -820,11 +1170,31 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                   <span aria-hidden="true" className="mx-1.5">
                                     ·
                                   </span>
-                                  <span>{listing.retailer}</span>
+                                  <span>
+                                    {isAvatarVirtualShop
+                                      ? wTierLabel
+                                      : listing.retailer}
+                                  </span>
                                 </div>
-                                <span className="font-mono tabular-nums text-base sm:text-lg font-bold text-[#111111] shrink-0">
-                                  ${(item.price * qty).toLocaleString()}
-                                </span>
+                                {isAvatarVirtualShop ? (
+                                  <span
+                                    className={`font-mono tabular-nums text-base sm:text-lg font-bold shrink-0 ${
+                                      isOwnedAvatarPiece
+                                        ? 'text-emerald-700'
+                                        : wTier === 'high'
+                                        ? 'text-amber-700'
+                                        : wTier === 'small'
+                                        ? 'text-teal-700'
+                                        : 'text-[#0D2F8A]'
+                                    }`}
+                                  >
+                                    {isOwnedAvatarPiece ? 'Owned' : formatWs(wCost)}
+                                  </span>
+                                ) : (
+                                  <span className="font-mono tabular-nums text-base sm:text-lg font-bold text-[#111111] shrink-0">
+                                    ${(item.price * qty).toLocaleString()}
+                                  </span>
+                                )}
                               </div>
 
                               <h3 className="font-display font-bold text-base sm:text-lg text-[#111111] leading-snug mt-0.5">
@@ -841,127 +1211,306 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                   Aura {auraScore}
                                 </span>
                                 <span aria-hidden="true">·</span>
-                                <span>{listing.stockLabel}</span>
+                                <span>
+                                  {isAvatarVirtualShop
+                                    ? isOwnedAvatarPiece
+                                      ? 'Unlocked in Avatar Closet'
+                                      : wTier === 'high'
+                                      ? "Luxury virtual grail · W's balance"
+                                      : wTier === 'small'
+                                      ? "Small-cost virtual piece · W's balance"
+                                      : "Unlock with virtual W's"
+                                    : listing.stockLabel}
+                                </span>
                               </div>
                             </div>
 
-                            {/* Size Selection + Crisp Magazine Purchase Action */}
-                            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                              <div
-                                className="flex flex-wrap items-center gap-1.5"
-                                role="group"
-                                aria-label={`Select size for ${item.name}`}
-                              >
-                                <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#666159] mr-1">
-                                  Size
-                                </span>
-                                {listing.sizes.map((sz) => (
-                                  <button
-                                    key={sz}
-                                    type="button"
-                                    onClick={() => {
-                                      soundEngine.playTick();
-                                      haptics.triggerTap();
-                                      setSelectedSizes((prev) => ({
-                                        ...prev,
-                                        [item.id]: sz,
-                                      }));
-                                    }}
-                                    className={`min-w-[32px] h-8 px-2 border text-[11px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
-                                      chosenSize === sz
-                                        ? 'bg-[#111111] border-[#111111] text-white'
-                                        : 'bg-white border-[#111111]/20 text-[#2E2B27] hover:border-[#111111]'
-                                    }`}
-                                  >
-                                    {sz}
-                                  </button>
-                                ))}
-                              </div>
-
-                              {isDirectHouse ? (
+                            {/* Action Row: Virtual W's Unlock (Avatar Mode) OR Size + IRL Checkout (IRL Model Mode) */}
+                            {isAvatarVirtualShop ? (
+                              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    soundEngine.playBuyClick();
-                                    haptics.triggerBuy();
-                                    setPresentTab('invoice');
+                                    soundEngine.playCategorySwitch();
+                                    setPresentTab('irl-invoice');
                                   }}
-                                  className="h-9 px-4 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                                  className="text-[11px] font-mono text-[#57524A] hover:text-[#111111] underline underline-offset-2 cursor-pointer text-left"
                                 >
-                                  <ShoppingBag className="w-3.5 h-3.5" />
-                                  <span>Order Direct</span>
+                                  IRL: {listing.retailer} · {formatUsd(item.price)}
                                 </button>
-                              ) : (
-                                <a
-                                  href={listing.affiliateUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => handleAffiliateClickOut(item.id)}
-                                  className={`h-9 px-4 text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
-                                    wasClicked
-                                      ? 'bg-white text-[#111111] border-[#111111]'
-                                      : 'bg-[#111111] hover:bg-[#2A2825] text-white border-[#111111]'
-                                  }`}
+                                {isOwnedAvatarPiece ? (
+                                  <span className="h-9 px-4 bg-emerald-50 border border-emerald-600/35 text-emerald-800 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>Owned</span>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUnlockSingleAvatarItem(item)}
+                                    className={`h-9 px-4 text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                                      canAffordPiece
+                                        ? 'bg-[#0D2F8A] hover:bg-[#092166] text-white'
+                                        : 'bg-[#E5E1D8] text-[#57524A] hover:bg-[#DAD4C8]'
+                                    }`}
+                                  >
+                                    <ShoppingBag className="w-3.5 h-3.5" />
+                                    <span>Unlock · {formatWs(wCost)}</span>
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                                <div
+                                  className="flex flex-wrap items-center gap-1.5"
+                                  role="group"
+                                  aria-label={`Select size for ${item.name}`}
                                 >
-                                  {wasClicked ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Opened {listing.retailer}</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span>Purchase IRL</span>
-                                      <ArrowUpRight className="w-3.5 h-3.5" />
-                                    </>
-                                  )}
-                                </a>
-                              )}
-                            </div>
+                                  <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#666159] mr-1">
+                                    Size
+                                  </span>
+                                  {listing.sizes.map((sz) => (
+                                    <button
+                                      key={sz}
+                                      type="button"
+                                      onClick={() => {
+                                        soundEngine.playTick();
+                                        haptics.triggerTap();
+                                        setSelectedSizes((prev) => ({
+                                          ...prev,
+                                          [item.id]: sz,
+                                        }));
+                                      }}
+                                      className={`min-w-[32px] h-8 px-2 border text-[11px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
+                                        chosenSize === sz
+                                          ? 'bg-[#111111] border-[#111111] text-white'
+                                          : 'bg-white border-[#111111]/20 text-[#2E2B27] hover:border-[#111111]'
+                                      }`}
+                                    >
+                                      {sz}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                {isDirectHouse ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      soundEngine.playBuyClick();
+                                      haptics.triggerBuy();
+                                      setPresentTab('invoice');
+                                    }}
+                                    className="h-9 px-4 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                                  >
+                                    <ShoppingBag className="w-3.5 h-3.5" />
+                                    <span>Order Direct</span>
+                                  </button>
+                                ) : (
+                                  <a
+                                    href={listing.affiliateUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => handleAffiliateClickOut(item.id)}
+                                    className={`h-9 px-4 text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
+                                      wasClicked
+                                        ? 'bg-white text-[#111111] border-[#111111]'
+                                        : 'bg-[#111111] hover:bg-[#2A2825] text-white border-[#111111]'
+                                    }`}
+                                  >
+                                    {wasClicked ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Opened {listing.retailer}</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span>Purchase IRL</span>
+                                        <ArrowUpRight className="w-3.5 h-3.5" />
+                                      </>
+                                    )}
+                                  </a>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </article>
                       );
                     })}
                   </div>
 
-                  {/* Magazine Tear-Out Mail-Order Slip Footer */}
-                  <div className="border border-dashed border-[#111111]/40 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#666159]">
-                        Tear-Out Mail Order Slip · Issue {issueNumber}
+                  {/* Footer CTA: Virtual W's Full Fit Unlock (Avatar Mode) OR IRL Tear-Out Mail Order Slip (IRL Model Mode) */}
+                  {isAvatarVirtualShop ? (
+                    <div className="space-y-3">
+                      <div className="border border-[#0D2F8A]/30 bg-white p-4 sm:p-5 space-y-3.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="space-y-1">
+                            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#0D2F8A]">
+                              Avatar Virtual Balance · {formatWs(availableWs)}
+                            </div>
+                            <p className="text-xs sm:text-[13px] text-[#2F2C28] leading-relaxed max-w-md">
+                              Unlock pieces with virtual{' '}
+                              <span className="font-semibold text-[#111111]">W&apos;s</span>{' '}
+                              to get your{' '}
+                              <span className="font-semibold text-[#111111]">
+                                Virtual W&apos;s Receipt
+                              </span>
+                              , or open the{' '}
+                              <span className="font-semibold text-[#111111]">
+                                IRL Invoice
+                              </span>{' '}
+                              for verified stores &amp; links to buy them in real life.
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {onClaimBonusWs && availableWs < totalAvatarUnlockWs && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onClaimBonusWs();
+                                  setUnlockNotice("Claimed +150 W's virtual bonus.");
+                                }}
+                                className="h-11 px-4 bg-[#FAF3E1] hover:bg-[#EFE4C8] border border-[#111111]/25 text-[#111111] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                              >
+                                +150 W&apos;s Bonus
+                              </button>
+                            )}
+                            {totalAvatarUnlockWs > 0 ? (
+                              <button
+                                type="button"
+                                onClick={handleUnlockFullAvatarFit}
+                                className="h-11 px-5 bg-[#0D2F8A] hover:bg-[#092166] text-white text-xs font-semibold tracking-[0.06em] uppercase inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                              >
+                                <ShoppingBag className="w-4 h-4" />
+                                <span>Unlock Fit · {formatWs(totalAvatarUnlockWs)}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playCategorySwitch();
+                                  setPresentTab('virtual-receipt');
+                                }}
+                                className="h-11 px-5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-600/35 text-emerald-800 text-xs font-bold uppercase tracking-[0.06em] inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+                              >
+                                <Check className="w-4 h-4" />
+                                <span>Full Fit Owned · View Receipt</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Dual Document Bar: Virtual W's Receipt + IRL Where-to-Buy Invoice */}
+                        <div className="pt-3 border-t border-[#111111]/12 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playCategorySwitch();
+                              haptics.triggerTap();
+                              setPresentTab('virtual-receipt');
+                            }}
+                            className="h-10 px-4 border border-[#0D2F8A]/35 hover:border-[#0D2F8A] bg-[#EFF5FF] text-[#0D2F8A] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Receipt className="w-4 h-4" />
+                            <span>Virtual Receipt (W&apos;s)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playCategorySwitch();
+                              haptics.triggerTap();
+                              setPresentTab('irl-invoice');
+                            }}
+                            className="h-10 px-4 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <FileText className="w-4 h-4" />
+                            <span>IRL Invoice · Where to Buy</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <p className="text-xs sm:text-[13px] text-[#2F2C28] leading-relaxed max-w-md">
-                        Partner orders credit{' '}
-                        <span className="font-semibold text-[#111111]">
-                          TheWclubbiggs
-                        </span>{' '}
-                        automatically, or tear out and print an archival IRL Order Slip for the 3D Rack.
-                      </p>
-                      {totalPrice > 0 && (
-                        <p className="text-[11px] font-mono text-[#4B463F] tabular-nums pt-0.5">
-                          <span className="font-bold text-[#111111]">
-                            ${totalPrice.toLocaleString()}
-                          </span>{' '}
-                          in merch support equals{' '}
-                          <span className="font-bold text-[#111111]">
-                            ~{Math.round(totalPrice / 0.004).toLocaleString()} paid streams
-                          </span>
-                        </p>
+
+                      {onActivateAdFreePass && (
+                        <div className="border border-[#111111]/15 bg-[#F4F1EA] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="text-xs text-[#2F2C28]">
+                            <span className="font-bold text-[#111111]">
+                              Ad-Free Pass (Visual &amp; Audio Ad Breaks)
+                            </span>
+                            <span className="text-[#57524A] ml-1.5">
+                              {adFreeActive
+                                ? `Active${adFreeRemainingLabel ? ` · ${adFreeRemainingLabel}` : ''}`
+                                : 'Skip visual and audio ad breaks across the club for 24 hours.'}
+                            </span>
+                          </div>
+                          {adFreeActive ? (
+                            <span className="h-9 px-3.5 bg-emerald-50 border border-emerald-600/35 text-emerald-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Ad-Free Active</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ok = onActivateAdFreePass();
+                                if (ok) {
+                                  setUnlockNotice(
+                                    `24h Ad-Free Pass activated for ${formatWs(AD_FREE_PASS_COST_WS)}.`
+                                  );
+                                } else {
+                                  setUnlockNotice(
+                                    `Need ${formatWs(
+                                      AD_FREE_PASS_COST_WS - availableWs
+                                    )} more W's for the 24h Ad-Free Pass.`
+                                  );
+                                }
+                              }}
+                              className="h-9 px-4 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                            >
+                              Skip All Ads 24h · {formatWs(AD_FREE_PASS_COST_WS)}
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
+                  ) : (
+                    <div className="border border-dashed border-[#111111]/40 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#666159]">
+                          Tear-Out Mail Order Slip · Issue {issueNumber}
+                        </div>
+                        <p className="text-xs sm:text-[13px] text-[#2F2C28] leading-relaxed max-w-md">
+                          Partner orders credit{' '}
+                          <span className="font-semibold text-[#111111]">
+                            TheWclubbiggs
+                          </span>{' '}
+                          automatically, or tear out and print an archival IRL Order Slip for the 3D Rack.
+                        </p>
+                        {totalPrice > 0 && (
+                          <p className="text-[11px] font-mono text-[#4B463F] tabular-nums pt-0.5">
+                            <span className="font-bold text-[#111111]">
+                              ${totalPrice.toLocaleString()}
+                            </span>{' '}
+                            in merch support equals{' '}
+                            <span className="font-bold text-[#111111]">
+                              ~{Math.round(totalPrice / 0.004).toLocaleString()} paid streams
+                            </span>
+                          </p>
+                        )}
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playBuyClick();
-                        haptics.triggerBuy();
-                        setPresentTab('invoice');
-                      }}
-                      className="h-11 px-5 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold tracking-[0.06em] uppercase inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                    >
-                      <Receipt className="w-4 h-4" />
-                      <span>Print Order Slip</span>
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playBuyClick();
+                          haptics.triggerBuy();
+                          setPresentTab('invoice');
+                        }}
+                        className="h-11 px-5 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold tracking-[0.06em] uppercase inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Receipt className="w-4 h-4" />
+                        <span>View Order Details</span>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Mobile Editorial Footer Actions */}
                   <div className="lg:hidden flex items-center gap-2.5 pt-1">

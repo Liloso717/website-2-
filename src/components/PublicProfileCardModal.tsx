@@ -12,7 +12,6 @@ import {
   Copy,
   ExternalLink,
   Link2,
-  Lock,
   MapPin,
   Share2,
   ShieldCheck,
@@ -82,6 +81,25 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   const isOwnCard = Boolean(
     currentProfile && targetProfile && currentProfile.profileId === targetProfile.profileId
   );
+
+  const { profileFollowingCount, profileFollowersCount } = useMemo(() => {
+    if (!targetProfile) {
+      return { profileFollowingCount: 0, profileFollowersCount: 0 };
+    }
+    let hash = 0;
+    for (let i = 0; i < targetProfile.profileId.length; i += 1) {
+      hash = (hash * 31 + targetProfile.profileId.charCodeAt(i)) % 997;
+    }
+    const baseFollowers =
+      18 +
+      (hash % 28) +
+      Math.min(180, Math.round((targetProfile.xpScore || 0) / 25));
+    const baseFollowing = 4 + (hash % 15);
+    return {
+      profileFollowingCount: isOwnCard ? followedIds.length : baseFollowing,
+      profileFollowersCount: baseFollowers + (isFollowingTarget && !isOwnCard ? 1 : 0),
+    };
+  }, [targetProfile, isOwnCard, followedIds.length, isFollowingTarget]);
 
   const memberWorks = useMemo(() => {
     if (!targetProfile) return [];
@@ -347,6 +365,20 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                         {targetProfile.tagline}
                       </p>
                     )}
+                    <div className="pt-1 flex items-center gap-4 text-xs sm:text-[13px] tabular-nums">
+                      <span className="inline-flex items-baseline gap-1">
+                        <strong className="font-extrabold text-[#0F172A]">
+                          {profileFollowingCount.toLocaleString()}
+                        </strong>
+                        <span className="font-medium text-slate-500">Following</span>
+                      </span>
+                      <span className="inline-flex items-baseline gap-1">
+                        <strong className="font-extrabold text-[#0F172A]">
+                          {profileFollowersCount.toLocaleString()}
+                        </strong>
+                        <span className="font-medium text-slate-500">Followers</span>
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -629,20 +661,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                       </div>
                     </div>
                   )}
-                </div>
-              )}
-
-              {targetProfile.preferredSplitPct && targetProfile.preferredSplitPct > 0 && (
-                <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Lock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                    <span className="font-extrabold text-[#0F172A]">
-                      Preferred Split Locked: {targetProfile.preferredSplitPct}%
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-semibold text-[#1D4ED8] shrink-0">
-                    Non-Negotiable
-                  </span>
                 </div>
               )}
 

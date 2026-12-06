@@ -9,20 +9,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Folder,
-  Globe2,
+  List,
   MapPin,
-  Mic2,
   Palette,
   Plus,
-  Radio,
   Search,
   Shuffle,
-  Sparkles,
   Tag,
-  Ticket,
   Trash2,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { BIZ_CONTACT, submitEventTicketBooking } from '../../services/community';
@@ -35,6 +29,7 @@ import { playIpodSound } from '../../utils/ipodSounds';
 import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import { formatShortDateKey, shiftDateKey, toLocalDateKey } from './bookingDates';
 import { BOOK_ME_GROUPS, BOOK_ME_PRESETS } from './bookingPresets';
+import { ChromeBinderClipSvg, SilverPaperclipSvg } from './PaperDecor';
 import type { BookingSubView, BookMeGroupId } from './types';
 
 type CardThemeId = 'emerald' | 'cobalt' | 'terracotta' | 'plum' | 'ochre' | 'charcoal';
@@ -362,8 +357,131 @@ export interface SimpleBookMeViewProps {
     type: string;
     notes: string;
   };
-  onOpenFullDirectory?: () => void;
+  onOpenFolder?: (folderId: BookMeGroupId) => void;
+  onOpenFullList?: () => void;
+  externalQuickBookNonce?: number;
 }
+
+const FOLDER_STRIP_COLORS: Record<
+  BookMeGroupId,
+  {
+    tab: string;
+    gradient: string;
+    edge: string;
+    pageLight: string;
+    pageMid: string;
+    pageRim: string;
+    pageShadow: string;
+    label: string;
+    shortLabel: string;
+    liftPx: number;
+    tiltDeg: number;
+  }
+> = {
+  ads: {
+    tab: '#D95324',
+    gradient: 'linear-gradient(180deg, #EA6332 0%, #C84418 62%, #9A2F0C 100%)',
+    edge: 'rgba(255, 214, 194, 0.6)',
+    pageLight: '#FDBA8C',
+    pageMid: '#F59256',
+    pageRim: '#FFEDD5',
+    pageShadow: 'rgba(124, 38, 12, 0.55)',
+    label: 'Ad Slots',
+    shortLabel: 'Ads',
+    liftPx: 2,
+    tiltDeg: -1.6,
+  },
+  sponsorships: {
+    tab: '#CA8A04',
+    gradient: 'linear-gradient(180deg, #EAB308 0%, #CA8A04 62%, #9A6404 100%)',
+    edge: 'rgba(254, 249, 195, 0.72)',
+    pageLight: '#FEF08A',
+    pageMid: '#FACC15',
+    pageRim: '#FEFCE8',
+    pageShadow: 'rgba(133, 77, 14, 0.52)',
+    label: 'Sponsors',
+    shortLabel: 'Sponsors',
+    liftPx: 7,
+    tiltDeg: -0.7,
+  },
+  partnerships: {
+    tab: '#7C3AED',
+    gradient: 'linear-gradient(180deg, #8F54F8 0%, #6D28D9 62%, #4E1B9E 100%)',
+    edge: 'rgba(233, 213, 255, 0.6)',
+    pageLight: '#DDD6FE',
+    pageMid: '#B794F6',
+    pageRim: '#F5F3FF',
+    pageShadow: 'rgba(76, 29, 149, 0.52)',
+    label: 'Partners',
+    shortLabel: 'Partners',
+    liftPx: 11,
+    tiltDeg: 0,
+  },
+  collabs: {
+    tab: '#2563EB',
+    gradient: 'linear-gradient(180deg, #3D7BF5 0%, #1D4ED8 62%, #173A9E 100%)',
+    edge: 'rgba(219, 234, 254, 0.64)',
+    pageLight: '#BFDBFE',
+    pageMid: '#7BB3FA',
+    pageRim: '#EFF6FF',
+    pageShadow: 'rgba(29, 78, 216, 0.52)',
+    label: 'Collabs',
+    shortLabel: 'Collabs',
+    liftPx: 7,
+    tiltDeg: 0.7,
+  },
+  'book-me': {
+    tab: '#16A34A',
+    gradient: 'linear-gradient(180deg, #27B85C 0%, #15803D 62%, #0F5C2B 100%)',
+    edge: 'rgba(220, 252, 231, 0.6)',
+    pageLight: '#BBF7D0',
+    pageMid: '#6EE79B',
+    pageRim: '#F0FDF4',
+    pageShadow: 'rgba(20, 83, 45, 0.52)',
+    label: 'Book Me',
+    shortLabel: 'Book Me',
+    liftPx: 2,
+    tiltDeg: 1.6,
+  },
+};
+
+const SORTED_FOLDER_SECTIONS = (() => {
+  const withItems = BOOK_ME_GROUPS.map((group) => ({
+    group,
+    items: BOOK_ME_PRESETS.filter((p) => p.group === group.id),
+  })).sort((a, b) => a.items.length - b.items.length);
+
+  // Compute exact vertical stack positions so every index tab is followed
+  // immediately by its exact quantity of individual colored service pages.
+  let cursorY = 44; // top edge of the first colored divider sheet
+  const tabLeftPercents = ['1.5%', '21%', '40.5%', '60%', '79%'];
+  const tabWidths = ['20%', '20%', '20%', '20%', '19.5%'];
+
+  const sections = withItems.map((entry, idx) => {
+    const count = entry.items.length;
+    const pageStepPx = count >= 10 ? 4 : count >= 4 ? 5 : 6;
+    const dividerTopPx = cursorY;
+    const tabTopPx = dividerTopPx - 23;
+    const firstPageTopPx = dividerTopPx + 5;
+    const lastPageTopPx = firstPageTopPx + Math.max(0, count - 1) * pageStepPx;
+    cursorY = lastPageTopPx + 14;
+
+    return {
+      ...entry,
+      count,
+      idx,
+      pageStepPx,
+      dividerTopPx,
+      tabTopPx,
+      firstPageTopPx,
+      tabLeft: tabLeftPercents[idx] || '1.5%',
+      tabWidth: tabWidths[idx] || '19.5%',
+    };
+  });
+
+  const frontPocketTopPx = cursorY + 2;
+  return { sections, frontPocketTopPx };
+})();
 
 export function SimpleBookMeView({
   availabilityByDate,
@@ -373,7 +491,9 @@ export function SimpleBookMeView({
   setPendingBooking,
   setTourBookingForm,
   tourBookingForm,
-  onOpenFullDirectory,
+  onOpenFolder,
+  onOpenFullList,
+  externalQuickBookNonce = 0,
 }: SimpleBookMeViewProps) {
   const [savedBookings, setSavedBookings] = useState<SavedBookingCard[]>(() =>
     loadSavedBookings()
@@ -381,6 +501,7 @@ export function SimpleBookMeView({
 
   // Sheet open/close + active inline step
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [hoveredFolderId, setHoveredFolderId] = useState<BookMeGroupId | null>(null);
   const [step, setStep] = useState<EditorStep>('overview');
   const [linkedRoute, setLinkedRoute] = useState<BookingSubView | undefined>(undefined);
 
@@ -454,6 +575,13 @@ export function SimpleBookMeView({
     setStep('overview');
     setSheetOpen(true);
   };
+
+  useEffect(() => {
+    if (externalQuickBookNonce > 0) {
+      openBlankComposer();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalQuickBookNonce]);
 
   const openPresetComposer = (preset: QuickPresetTile) => {
     playIpodSound('select');
@@ -636,235 +764,376 @@ export function SimpleBookMeView({
       ? `${contactName.trim() || currentUser?.displayName} · Add city`
       : 'Add city & contact';
 
+  const handleOpenFolder = (folderId: BookMeGroupId) => {
+    playIpodSound('select');
+    onOpenFolder?.(folderId);
+  };
+
   return (
-    <div className="rounded-[24px] bg-[#F5F4F0] text-[#141311] p-3.5 sm:p-5 shadow-[0_18px_48px_rgba(0,0,0,0.38)] border border-black/5">
-      {/* Compact Header with Instant Above-the-Fold Quick Booking CTA */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 sm:mb-4">
-        <div className="min-w-0">
-          <h2
-            className="text-xl sm:text-[26px] font-bold tracking-tight text-[#141311] leading-none"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            Book Me
-          </h2>
-          <p className="text-[11.5px] sm:text-xs text-[#57534E] mt-1">
-            Tap <span className="font-semibold text-[#141311]">Quick Booking</span> or any card below.
-          </p>
-        </div>
+    <>
+      {/* ================================================================== */}
+      {/* SINGLE BOOK ME HUB: BIG FOLDER (QUICK BOOKING · 5 FOLDERS · LIST)  */}
+      {/* ================================================================== */}
+      <div
+        className="relative rounded-[26px] overflow-hidden p-4 sm:p-6 pb-20 sm:pb-7 animate-fadeIn border border-white/10"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 10%, #24211D 0%, #141311 62%, #0B0A09 100%)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 22px 52px rgba(0,0,0,0.48)',
+        }}
+      >
+        {/* Receipt Confirmation (shown right after a Quick Booking succeeds) */}
+        {activeReceipt && (
+          <div className="mb-5">
+            <CrumpleReceipt
+              receipt={activeReceipt}
+              actionLabel="Done"
+              onAction={() => setActiveReceipt(null)}
+            />
+          </div>
+        )}
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={openBlankComposer}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#141311] hover:bg-[#292524] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-            <span>Quick Booking</span>
-          </button>
-
-          {onOpenFullDirectory && (
-            <button
-              type="button"
-              onClick={() => {
-                playIpodSound('click');
-                onOpenFullDirectory();
-              }}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/10 text-xs font-semibold text-[#141311] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <Folder className="w-3.5 h-3.5 text-[#B83E14]" />
-              <span>5 Folders</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Receipt Confirmation (shown right after a booking succeeds) */}
-      {activeReceipt && (
-        <div className="mb-4">
-          <CrumpleReceipt
-            receipt={activeReceipt}
-            actionLabel="Done"
-            onAction={() => setActiveReceipt(null)}
-          />
-        </div>
-      )}
-
-      {/* Bento Tile Grid — Quick Booking First (Zero Scrolling Needed) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
-        {/* + Create Custom Quick Booking Tile — First Slot Above the Fold */}
-        <button
-          type="button"
-          onClick={openBlankComposer}
-          aria-label="Start Quick Booking"
-          className="rounded-[20px] bg-white hover:bg-[#FAF9F6] border-2 border-dashed border-[#141311]/30 hover:border-[#141311] text-[#141311] p-3.5 min-h-[124px] sm:min-h-[152px] flex flex-col items-center justify-center gap-1.5 shadow-[0_4px_14px_rgba(20,19,17,0.06)] active:scale-[0.98] transition-all cursor-pointer"
+        {/* 3D Big Manila Folder with 5 Sorted Colored Index Tabs + Colored Service Pages Inside */}
+        <div
+          className="relative mt-2 max-w-[680px] mx-auto"
+          style={{
+            paddingTop: `${SORTED_FOLDER_SECTIONS.frontPocketTopPx}px`,
+            perspective: '1200px',
+          }}
         >
-          <span className="w-10 h-10 rounded-full bg-[#141311] text-white flex items-center justify-center shadow-xs">
-            <Plus className="w-5 h-5" strokeWidth={2.4} />
-          </span>
-          <span className="text-xs sm:text-[13px] font-bold text-[#141311]">Quick Booking</span>
-          <span className="text-[10.5px] text-[#78716C] tabular-nums">
-            All {FULL_BOOKING_SERVICES.length} services
-          </span>
-        </button>
+          {/* Layer 0: Rear Big Manila Folder Back Wall (Encloses All Colored Tabs & Service Pages Inside) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-1 sm:inset-x-1.5 top-[12px] -bottom-2 rounded-[26px] z-0"
+            style={{
+              backgroundColor: '#A9804E',
+              backgroundImage:
+                'radial-gradient(rgba(60, 34, 14, 0.14) 0.75px, transparent 0.75px), linear-gradient(180deg, #BA915E 0%, #9A7141 42%, #7A562F 100%)',
+              backgroundSize: '16px 16px, 100% 100%',
+              borderTop: '1.5px solid rgba(255, 240, 210, 0.42)',
+              borderLeft: '1px solid rgba(255, 236, 204, 0.25)',
+              borderRight: '1px solid rgba(58, 34, 14, 0.45)',
+              boxShadow: 'inset 0 2px 6px rgba(255, 245, 224, 0.2), 0 28px 54px rgba(0, 0, 0, 0.62)',
+            }}
+          >
+            {/* Classic Top-Left Manila Back-Flap Ear */}
+            <div
+              className="absolute -top-3.5 left-4 h-4 w-32 sm:w-44 rounded-t-xl flex items-center px-3"
+              style={{
+                background: 'linear-gradient(180deg, #C79F6B 0%, #B78E5B 100%)',
+                borderTop: '1.5px solid rgba(255, 244, 220, 0.5)',
+                borderLeft: '1px solid rgba(255, 240, 210, 0.32)',
+                borderRight: '1px solid rgba(72, 43, 18, 0.35)',
+              }}
+            >
+              <span className="text-[8.5px] sm:text-[9px] font-mono font-bold tracking-[0.12em] uppercase text-[#3A220D]/85 truncate">
+                Sorted Tabs · 2→14 Pages
+              </span>
+            </div>
+            {/* Inner Dark Folder Well Shadow Behind the Colored Divider & Page Stack */}
+            <div className="absolute inset-x-2 top-2 bottom-2 rounded-[20px] bg-black/22 shadow-[inset_0_8px_18px_rgba(0,0,0,0.42)]" />
+          </div>
 
-        {/* User's Saved Bookings */}
-        {savedBookings.map((item) => {
-          const cardTheme = THEME_MAP[item.theme] || CARD_THEMES[0];
-          return (
-            <motion.button
-              key={item.id}
+          {/* Layers 1–5: Sorted Colored Index Tabs, Each Followed by Its Exact Colored Quantity of Service Pages */}
+          <div role="group" aria-label="Sorted Colored Index Tabs and Service Pages">
+            {SORTED_FOLDER_SECTIONS.sections.map((section) => {
+              const { group, items, count, idx, pageStepPx, dividerTopPx, tabTopPx, firstPageTopPx, tabLeft, tabWidth } =
+                section;
+              const tabStyle = FOLDER_STRIP_COLORS[group.id];
+              const isHovered = hoveredFolderId === group.id;
+              const baseZ = 10 + idx * 20;
+
+              return (
+                <div key={group.id} className="pointer-events-none">
+                  {/* 1. Colored Index Tab Ear + Divider Sheet */}
+                  <motion.div
+                    animate={{ y: isHovered ? -8 : 0 }}
+                    transition={{ type: 'spring', stiffness: 430, damping: 26 }}
+                    style={{
+                      top: `${tabTopPx}px`,
+                      zIndex: baseZ,
+                    }}
+                    className="pointer-events-none absolute inset-x-3 sm:inset-x-4 h-[78px]"
+                  >
+                    {/* Sculpted Index-Tab Ear (Staggered Left-to-Right in Sorted Service Count Order) */}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenFolder(group.id)}
+                      onMouseEnter={() => setHoveredFolderId(group.id)}
+                      onMouseLeave={() =>
+                        setHoveredFolderId((prev) => (prev === group.id ? null : prev))
+                      }
+                      onFocus={() => setHoveredFolderId(group.id)}
+                      onBlur={() =>
+                        setHoveredFolderId((prev) => (prev === group.id ? null : prev))
+                      }
+                      aria-label={`Open ${group.label} index tab (${count} colored service pages)`}
+                      style={{
+                        left: tabLeft,
+                        width: tabWidth,
+                        background: tabStyle.gradient,
+                        borderTop: `1.5px solid ${tabStyle.edge}`,
+                        borderLeft: `1px solid ${tabStyle.edge}`,
+                        borderRight: '1px solid rgba(0, 0, 0, 0.28)',
+                        boxShadow:
+                          'inset 0 1px 0 rgba(255,255,255,0.45), 0 -3px 10px rgba(0,0,0,0.34)',
+                      }}
+                      className="pointer-events-auto absolute top-0 h-[27px] rounded-t-[10px] sm:rounded-t-[12px] px-1.5 sm:px-2.5 flex items-center justify-between gap-1 text-white cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-white"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-gradient-to-b from-white/30 to-transparent"
+                      />
+                      <span className="relative z-10 text-[9px] sm:text-[10.5px] font-extrabold leading-none truncate drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">
+                        <span className="sm:hidden">{tabStyle.shortLabel}</span>
+                        <span className="hidden sm:inline">{tabStyle.label}</span>
+                      </span>
+                      <span className="relative z-10 text-[9px] sm:text-[10px] font-mono font-extrabold text-white/95 bg-black/22 px-1 py-[1px] rounded tabular-nums shrink-0 leading-none">
+                        {count}
+                      </span>
+                    </button>
+
+                    {/* Full-Width Colored Index Divider Bar */}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenFolder(group.id)}
+                      onMouseEnter={() => setHoveredFolderId(group.id)}
+                      onMouseLeave={() =>
+                        setHoveredFolderId((prev) => (prev === group.id ? null : prev))
+                      }
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      style={{
+                        top: `${dividerTopPx - tabTopPx}px`,
+                        background: tabStyle.gradient,
+                        borderTop: `1.5px solid ${tabStyle.edge}`,
+                        borderLeft: `1px solid ${tabStyle.edge}`,
+                        borderRight: '1px solid rgba(0, 0, 0, 0.3)',
+                        boxShadow:
+                          'inset 0 1px 0 rgba(255,255,255,0.35), 0 -3px 10px rgba(0,0,0,0.34)',
+                      }}
+                      className="pointer-events-auto absolute inset-x-0 bottom-0 rounded-t-[12px] cursor-pointer overflow-hidden"
+                    >
+                      <span className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-gradient-to-b from-white/25 to-transparent" />
+                    </button>
+                  </motion.div>
+
+                  {/* 2. Exact Colored Quantity of Service Pages Filed Directly Under This Index Tab */}
+                  {items.map((preset, pageIdx) => {
+                    const pageTop = firstPageTopPx + pageIdx * pageStepPx;
+                    const isEven = pageIdx % 2 === 0;
+                    return (
+                      <motion.button
+                        key={preset.value}
+                        type="button"
+                        onClick={() => handleOpenFolder(group.id)}
+                        onMouseEnter={() => setHoveredFolderId(group.id)}
+                        onMouseLeave={() =>
+                          setHoveredFolderId((prev) => (prev === group.id ? null : prev))
+                        }
+                        tabIndex={-1}
+                        title={`${tabStyle.label} · Page ${pageIdx + 1}/${count}: ${preset.label}`}
+                        aria-label={`${tabStyle.label} page ${pageIdx + 1} of ${count}: ${preset.label}`}
+                        animate={{
+                          y: isHovered ? -5 - Math.min(pageIdx, 5) * 0.6 : 0,
+                        }}
+                        transition={{ type: 'spring', stiffness: 430, damping: 27 }}
+                        style={{
+                          top: `${pageTop}px`,
+                          zIndex: baseZ + 1 + pageIdx,
+                          background: isEven
+                            ? `linear-gradient(180deg, ${tabStyle.pageRim} 0%, ${tabStyle.pageLight} 24%, ${tabStyle.pageMid} 100%)`
+                            : `linear-gradient(180deg, ${tabStyle.pageLight} 0%, ${tabStyle.pageMid} 42%, ${tabStyle.tab} 100%)`,
+                          borderTop: `1px solid ${tabStyle.pageRim}`,
+                          borderLeft: `1px solid ${tabStyle.edge}`,
+                          borderRight: `1px solid ${tabStyle.pageShadow}`,
+                          boxShadow: `0 -1.5px 2px ${tabStyle.pageShadow}, inset 0 1px 0 rgba(255,255,255,0.55)`,
+                        }}
+                        className="pointer-events-auto absolute inset-x-[15px] sm:inset-x-[20px] h-[30px] rounded-t-[8px] cursor-pointer overflow-hidden"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-white/55"
+                        />
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Tactile Silver Paperclip & Chrome Binder Clip Hardware on the Front Flap */}
+          <SilverPaperclipSvg
+            className="absolute right-7 sm:right-12 w-7 sm:w-8 h-14 sm:h-16 z-[130] -rotate-[7deg]"
+            style={{ top: `${SORTED_FOLDER_SECTIONS.frontPocketTopPx - 18}px` }}
+          />
+          <ChromeBinderClipSvg
+            className="hidden sm:block absolute -right-5 w-14 h-12 z-[130] rotate-[4deg]"
+            style={{ top: `${SORTED_FOLDER_SECTIONS.frontPocketTopPx + 42}px` }}
+          />
+
+          {/* Front Layer: Sculpted 3D Big Manila Folder Front Pocket Cover */}
+          <div
+            className="relative z-[120] rounded-[24px] p-5 sm:p-7 text-[#1E140B] overflow-hidden"
+            style={{
+              backgroundColor: '#CFA874',
+              backgroundImage:
+                'radial-gradient(rgba(72, 43, 18, 0.11) 0.75px, transparent 0.75px), radial-gradient(rgba(255, 244, 222, 0.17) 0.65px, transparent 0.65px), linear-gradient(155deg, #E2C59B 0%, #D0A974 48%, #B98E57 100%)',
+              backgroundSize: '15px 15px, 24px 24px, 100% 100%',
+              backgroundPosition: '0 0, 8px 10px, 0 0',
+              borderTop: '1.5px solid rgba(255, 248, 232, 0.68)',
+              borderLeft: '1px solid rgba(255, 244, 224, 0.42)',
+              borderRight: '1px solid rgba(90, 58, 28, 0.25)',
+              borderBottom: '2px solid rgba(72, 43, 18, 0.35)',
+              transform: 'rotateX(-2.2deg)',
+              transformOrigin: 'bottom center',
+              boxShadow:
+                'inset 0 2px 0 rgba(255, 249, 236, 0.58), 0 -10px 24px rgba(0, 0, 0, 0.34), 0 24px 48px rgba(0, 0, 0, 0.52)',
+            }}
+          >
+            {/* Embossed Front-Pocket Fold Crease */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-3.5 h-px bg-[#5C3D1E]/18"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-[15px] h-px bg-white/30"
+            />
+
+            <div className="relative z-10 space-y-4">
+              {/* Quiet Metadata + Editorial Headline */}
+              <div className="space-y-1 pr-8">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-[#4A311A]/85 tabular-nums">
+                  <span>Quick Booking</span>
+                  <span aria-hidden="true">·</span>
+                  <span>5 Tabbed Folders</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{FULL_BOOKING_SERVICES.length} Services</span>
+                </div>
+                <h2
+                  className="text-2xl sm:text-[32px] font-extrabold tracking-tight text-[#1A120A] leading-none"
+                  style={{ fontFamily: 'var(--font-heading)' }}
+                >
+                  Book Me
+                </h2>
+                <p className="text-xs text-[#3B2614]/90 leading-relaxed pt-0.5">
+                  Start Quick Booking below, pull a colored folder tab above, or open the Full List.
+                </p>
+              </div>
+
+              {/* Quick Booking + Colored Book Me Cards Grid Directly on the Big Folder */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                {/* + Quick Booking Tile — First Slot */}
+                <button
+                  type="button"
+                  onClick={openBlankComposer}
+                  aria-label="Start Quick Booking"
+                  className="rounded-[20px] p-3.5 min-h-[120px] sm:min-h-[146px] flex flex-col items-center justify-center gap-1.5 bg-[#FAF7EE] hover:bg-white border-2 border-dashed border-[#3A2512]/35 hover:border-[#141311] text-[#141311] shadow-[0_8px_18px_rgba(38,22,8,0.16)] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <span className="w-10 h-10 rounded-full bg-[#141311] text-white flex items-center justify-center shadow-xs">
+                    <Plus className="w-5 h-5" strokeWidth={2.4} />
+                  </span>
+                  <span className="text-xs sm:text-[13px] font-bold text-[#141311]">
+                    Quick Booking
+                  </span>
+                  <span className="text-[10.5px] text-[#78716C] tabular-nums">
+                    All {FULL_BOOKING_SERVICES.length} services
+                  </span>
+                </button>
+
+                {/* User's Saved Bookings */}
+                {savedBookings.map((item) => {
+                  const cardTheme = THEME_MAP[item.theme] || CARD_THEMES[0];
+                  return (
+                    <motion.button
+                      key={item.id}
+                      type="button"
+                      layout
+                      initial={{ opacity: 0, scale: 0.94 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.22 }}
+                      onClick={() => {
+                        playIpodSound('click');
+                        setSelectedSavedCard(item);
+                      }}
+                      className={`relative overflow-hidden rounded-[20px] ${cardTheme.bgClass} text-white p-3.5 sm:p-4 min-h-[120px] sm:min-h-[146px] flex flex-col justify-between text-left shadow-[0_10px_22px_rgba(20,19,17,0.22)] active:scale-[0.98] transition-transform cursor-pointer group`}
+                    >
+                      <CardPatternArtwork themeId={item.theme} />
+
+                      <div className="relative z-10 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold tracking-wide text-white/90 tabular-nums">
+                          {formatCountdownLabel(item.date)}
+                        </span>
+                        <span className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                          <Check className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 mt-auto pt-3">
+                        <div className="text-sm sm:text-[16px] font-bold leading-snug line-clamp-2">
+                          {item.service}
+                        </div>
+                        <div className="text-[11px] text-white/85 mt-0.5 truncate tabular-nums">
+                          {formatShortDateKey(item.date)} · {item.budget}
+                        </div>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+
+                {/* All 6 Colored Quick Preset Booking Cards */}
+                {QUICK_PRESET_TILES.map((preset) => {
+                  const cardTheme = THEME_MAP[preset.theme];
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => openPresetComposer(preset)}
+                      className={`relative overflow-hidden rounded-[20px] ${cardTheme.bgClass} text-white p-3.5 sm:p-4 min-h-[120px] sm:min-h-[146px] flex flex-col justify-between text-left shadow-[0_10px_22px_rgba(20,19,17,0.22)] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer`}
+                    >
+                      <CardPatternArtwork themeId={preset.theme} />
+
+                      <div className="relative z-10 flex items-center justify-end">
+                        <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                          <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.3} />
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 mt-auto pt-3">
+                        <div className="text-sm sm:text-[16px] font-bold leading-snug">
+                          {preset.title}
+                        </div>
+                        <div className="text-[11px] text-white/85 mt-0.5 truncate">
+                          {preset.subtitle}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Option 3: Glossy Full List Button Below the Big Folder */}
+        {onOpenFullList && (
+          <div className="mt-5 max-w-[680px] mx-auto flex items-center justify-center">
+            <button
               type="button"
-              layout
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.22 }}
               onClick={() => {
                 playIpodSound('click');
-                setSelectedSavedCard(item);
+                onOpenFullList();
               }}
-              className={`relative overflow-hidden rounded-[20px] ${cardTheme.bgClass} text-white p-3.5 sm:p-4 min-h-[124px] sm:min-h-[152px] flex flex-col justify-between text-left shadow-[0_8px_20px_rgba(20,19,17,0.14)] active:scale-[0.98] transition-transform cursor-pointer group`}
+              className="glossy-gold rounded-full min-h-[46px] px-6 py-2.5 text-sm font-bold tracking-tight inline-flex items-center justify-center gap-2.5 whitespace-nowrap cursor-pointer"
             >
-              <CardPatternArtwork themeId={item.theme} />
-
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold tracking-wide text-white/90 tabular-nums">
-                  {formatCountdownLabel(item.date)}
-                </span>
-                <span className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                  <Check className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
-                </span>
-              </div>
-
-              <div className="relative z-10 mt-auto pt-3">
-                <div className="text-sm sm:text-[16px] font-bold leading-snug line-clamp-2">
-                  {item.service}
-                </div>
-                <div className="text-[11px] text-white/85 mt-0.5 truncate tabular-nums">
-                  {formatShortDateKey(item.date)} · {item.budget}
-                </div>
-              </div>
-            </motion.button>
-          );
-        })}
-
-        {/* Quick Preset Booking Tiles */}
-        {QUICK_PRESET_TILES.map((preset) => {
-          const cardTheme = THEME_MAP[preset.theme];
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => openPresetComposer(preset)}
-              className={`relative overflow-hidden rounded-[20px] ${cardTheme.bgClass} text-white p-3.5 sm:p-4 min-h-[124px] sm:min-h-[152px] flex flex-col justify-between text-left shadow-[0_8px_20px_rgba(20,19,17,0.12)] hover:brightness-105 active:scale-[0.98] transition-all cursor-pointer`}
-            >
-              <CardPatternArtwork themeId={preset.theme} />
-
-              <div className="relative z-10 flex items-center justify-end">
-                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                  <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.3} />
-                </span>
-              </div>
-
-              <div className="relative z-10 mt-auto pt-3">
-                <div className="text-sm sm:text-[16px] font-bold leading-snug">
-                  {preset.title}
-                </div>
-                <div className="text-[11px] text-white/85 mt-0.5 truncate">
-                  {preset.subtitle}
-                </div>
-              </div>
+              <List className="w-4 h-4 text-[#161006]" strokeWidth={2.4} />
+              <span>Full List ({BOOK_ME_PRESETS.length})</span>
+              <ArrowRight className="w-4 h-4 text-[#161006]/80" strokeWidth={2.4} />
             </button>
-          );
-        })}
-      </div>
-
-      {/* Quiet Specialty Builders Strip (single-line scroll on mobile, preserves all specialized tools) */}
-      <div className="mt-5 pt-4 border-t border-black/8">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('select');
-              navigateSubView('radio-ads');
-            }}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/8 text-xs font-semibold text-[#1C1917] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Radio className="w-3.5 h-3.5 text-[#B83E14]" />
-            <span>Radio Ads</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('select');
-              navigateSubView('sponsor');
-            }}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/8 text-xs font-semibold text-[#1C1917] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#9A630B]" />
-            <span>Site Sponsor</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('select');
-              navigateSubView('tickets');
-            }}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/8 text-xs font-semibold text-[#1C1917] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Ticket className="w-3.5 h-3.5 text-[#1D4ED8]" />
-            <span>Tour & Tickets</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('select');
-              navigateSubView('virtual-ambassador');
-            }}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/8 text-xs font-semibold text-[#1C1917] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <UserCheck className="w-3.5 h-3.5 text-[#6422B8]" />
-            <span>Virtual Closet</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('select');
-              navigateSubView('irl-ambassador');
-            }}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/8 text-xs font-semibold text-[#1C1917] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Mic2 className="w-3.5 h-3.5 text-[#12633D]" />
-            <span>IRL Ambassador</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('select');
-              navigateSubView('collab');
-            }}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/8 text-xs font-semibold text-[#1C1917] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <ArrowRight className="w-3.5 h-3.5 text-[#141311]" />
-            <span>Collabs Studio</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('select');
-              navigateSubView('tour-map');
-            }}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-[#ECEAE3] border border-black/8 text-xs font-semibold text-[#1C1917] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Globe2 className="w-3.5 h-3.5 text-[#1D4ED8]" />
-            <span>3D Tour Globe</span>
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* ================================================================== */}
@@ -1756,6 +2025,6 @@ export function SimpleBookMeView({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

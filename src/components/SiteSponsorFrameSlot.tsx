@@ -5,8 +5,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Plus, Users, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, FastForward, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { SiteSponsor, SiteSponsorAccent } from '../types';
+import {
+  AD_FREE_PASS_COST_WS,
+  SKIP_SINGLE_AD_COST_WS,
+} from '../dressup/utils/virtualWallet';
 
 export interface SponsorAccentPalette {
   id: SiteSponsorAccent;
@@ -314,6 +318,11 @@ interface SiteSponsorFrameSlotProps {
   heroScrollOpacity: number;
   hidden?: boolean;
   totalSiteVisits?: number;
+  availableWs?: number;
+  adFreeActive?: boolean;
+  adFreeRemainingLabel?: string;
+  onSkipSingleAd?: () => boolean;
+  onActivateAdFreePass?: () => boolean;
   onBookSponsorSlot: () => void;
 }
 
@@ -322,6 +331,11 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
   heroScrollOpacity,
   hidden = false,
   totalSiteVisits,
+  availableWs = 0,
+  adFreeActive = false,
+  adFreeRemainingLabel = '',
+  onSkipSingleAd,
+  onActivateAdFreePass,
   onBookSponsorSlot,
 }: SiteSponsorFrameSlotProps) {
   const activeSponsors = sponsors.filter((s) => s.active !== false);
@@ -384,86 +398,126 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
         </div>
       )}
 
-      {/* Mobile (< md): Compact Top-Left Sponsor Chip that stays completely clear of the Hero Model */}
-      <AnimatePresence mode="wait">
-        {!mobileExpanded && (
-          <motion.button
-            key="sponsor-chip-collapsed"
-            type="button"
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.92 }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-            onClick={() => setMobileExpanded(true)}
-            aria-expanded={false}
-            aria-label={
-              currentSponsor
-                ? `Expand sponsor ${currentSponsor.brandName}`
-                : 'Expand official sponsor slot'
-            }
-            className="md:hidden inline-flex items-center gap-1.5 max-w-full px-2 py-1 rounded-lg bg-[#0F0C0A]/82 border text-[10px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.34)] cursor-pointer"
-            style={{ borderColor: palette.frameBorder }}
-          >
-            <span
-              className="w-4 h-4 rounded-[5px] shrink-0 flex items-center justify-center text-[8px] font-black overflow-hidden"
-              style={{ background: palette.logoBg, color: palette.logoText }}
-            >
-              {currentSponsor?.logoDataUrl ? (
-                <img
-                  src={currentSponsor.logoDataUrl}
-                  alt={currentSponsor.brandName}
-                  className="w-full h-full object-cover"
-                />
-              ) : currentSponsor ? (
-                getBrandInitials(currentSponsor.brandName)
-              ) : (
-                <Plus className="w-2.5 h-2.5" strokeWidth={2.6} />
-              )}
-            </span>
-            <span className="truncate max-w-[82px]">
-              {currentSponsor ? currentSponsor.brandName : 'Sponsor Slot'}
-            </span>
-            <ChevronDown className="w-3 h-3 text-white/65 shrink-0" strokeWidth={2.4} />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {/* Ad-Free / Skipped State: Keep hero clean and show a tiny non-intrusive status chip */}
+      {adFreeActive ? (
+        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F1B15]/82 backdrop-blur-md border border-emerald-400/35 text-[10px] font-mono text-emerald-200 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
+          <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
+          <span className="font-semibold">Ad-Free</span>
+          {adFreeRemainingLabel && (
+            <span className="text-emerald-200/75">· {adFreeRemainingLabel}</span>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Mobile (< md): Compact Top-Left Sponsor Chip that stays completely clear of the Hero Model */}
+          <AnimatePresence mode="wait">
+            {!mobileExpanded && (
+              <motion.button
+                key="sponsor-chip-collapsed"
+                type="button"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                whileTap={{ scale: 0.95 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                onClick={() => setMobileExpanded(true)}
+                aria-expanded={false}
+                aria-label={
+                  currentSponsor
+                    ? `Expand sponsor ${currentSponsor.brandName}`
+                    : 'Expand official sponsor slot'
+                }
+                className="md:hidden inline-flex items-center gap-1.5 max-w-full px-2 py-1 rounded-lg bg-[#0F0C0A]/82 border text-[10px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.34)] cursor-pointer"
+                style={{ borderColor: palette.frameBorder }}
+              >
+                <span
+                  className="w-4 h-4 rounded-[5px] shrink-0 flex items-center justify-center text-[8px] font-black overflow-hidden"
+                  style={{ background: palette.logoBg, color: palette.logoText }}
+                >
+                  {currentSponsor?.logoDataUrl ? (
+                    <img
+                      src={currentSponsor.logoDataUrl}
+                      alt={currentSponsor.brandName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : currentSponsor ? (
+                    getBrandInitials(currentSponsor.brandName)
+                  ) : (
+                    <Plus className="w-2.5 h-2.5" strokeWidth={2.6} />
+                  )}
+                </span>
+                <span className="truncate max-w-[82px]">
+                  {currentSponsor ? currentSponsor.brandName : 'Sponsor Slot'}
+                </span>
+                <ChevronDown className="w-3 h-3 text-white/65 shrink-0" strokeWidth={2.4} />
+              </motion.button>
+            )}
+          </AnimatePresence>
 
-      {/* Full Sponsor Frame Card: Always visible in empty left margin on md+, expandable on mobile */}
-      <div className={`${mobileExpanded ? 'block' : 'hidden md:block'} w-full relative`}>
-        {mobileExpanded && (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setMobileExpanded(false)}
-            aria-label="Minimize sponsor slot"
-            title="Minimize to view hero"
-            className="md:hidden absolute -top-2.5 -right-2 z-30 w-5 h-5 rounded-full bg-[#14110E] border border-white/25 text-white/85 hover:text-white inline-flex items-center justify-center shadow-md cursor-pointer"
-          >
-            <X className="w-3 h-3" strokeWidth={2.6} />
-          </motion.button>
-        )}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentSponsor?.sponsorId || 'empty-sponsor'}
-            initial={{ opacity: 0, y: 6, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.985 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <SponsorFrameCard
-              sponsor={currentSponsor}
-              sponsorCount={activeSponsors.length}
-              activeIndex={activeIndex}
-              onPrev={() =>
-                setActiveIndex((prev) => (prev - 1 + activeSponsors.length) % activeSponsors.length)
-              }
-              onNext={() => setActiveIndex((prev) => (prev + 1) % activeSponsors.length)}
-              onBookSlot={onBookSponsorSlot}
-            />
-          </motion.div>
-        </AnimatePresence>
-      </div>
+          {/* Full Sponsor Frame Card: Always visible in empty left margin on md+, expandable on mobile */}
+          <div className={`${mobileExpanded ? 'block' : 'hidden md:block'} w-full relative space-y-1`}>
+            {mobileExpanded && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => setMobileExpanded(false)}
+                aria-label="Minimize sponsor slot"
+                title="Minimize to view hero"
+                className="md:hidden absolute -top-2.5 -right-2 z-30 w-5 h-5 rounded-full bg-[#14110E] border border-white/25 text-white/85 hover:text-white inline-flex items-center justify-center shadow-md cursor-pointer"
+              >
+                <X className="w-3 h-3" strokeWidth={2.6} />
+              </motion.button>
+            )}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentSponsor?.sponsorId || 'empty-sponsor'}
+                initial={{ opacity: 0, y: 6, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.985 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <SponsorFrameCard
+                  sponsor={currentSponsor}
+                  sponsorCount={activeSponsors.length}
+                  activeIndex={activeIndex}
+                  onPrev={() =>
+                    setActiveIndex((prev) => (prev - 1 + activeSponsors.length) % activeSponsors.length)
+                  }
+                  onNext={() => setActiveIndex((prev) => (prev + 1) % activeSponsors.length)}
+                  onBookSlot={onBookSponsorSlot}
+                />
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Spend Virtual W's to Skip Ad / Go Ad-Free */}
+            {(onSkipSingleAd || onActivateAdFreePass) && (
+              <div className="flex items-center justify-between gap-1 px-0.5">
+                {onSkipSingleAd && (
+                  <button
+                    type="button"
+                    onClick={() => onSkipSingleAd()}
+                    title={`Spend ${SKIP_SINGLE_AD_COST_WS} W's to skip this ad (Balance: ${availableWs.toLocaleString()} W's)`}
+                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-white/15 text-[9.5px] font-mono font-semibold text-white/85 hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <FastForward className="w-2.5 h-2.5 text-[#F3D98B]" />
+                    <span>Skip Ad · {SKIP_SINGLE_AD_COST_WS} W&apos;s</span>
+                  </button>
+                )}
+                {onActivateAdFreePass && (
+                  <button
+                    type="button"
+                    onClick={() => onActivateAdFreePass()}
+                    title={`Spend ${AD_FREE_PASS_COST_WS} W's for 24h Ad-Free across the whole site (Balance: ${availableWs.toLocaleString()} W's)`}
+                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-[#F3D98B]/30 text-[9.5px] font-mono font-semibold text-[#F3D98B] hover:text-[#FFF3C4] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <span>24h Ad-Free · {AD_FREE_PASS_COST_WS} W&apos;s</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </motion.aside>
   );
 });

@@ -19,11 +19,17 @@ import {
   Radio,
   ExternalLink,
   Cloud,
+  FastForward,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   SOUNDCLOUD_ALL_109_TRACKS,
   SoundCloudTrackItem,
 } from '../data/soundcloudPlaylist';
+import {
+  AD_FREE_PASS_COST_WS,
+  SKIP_SINGLE_AD_COST_WS,
+} from '../dressup/utils/virtualWallet';
 import { RadioAdSlot, SongRatingMap, WheelSpinResult } from '../types';
 import { AlbumCrateBrowser } from './AlbumCrateBrowser';
 import { ModalStaggerItem } from './ModalStagger';
@@ -104,6 +110,11 @@ interface MusicPlayerModalProps {
   onExpandIpodWidget?: () => void;
   radioAdSlots?: RadioAdSlot[];
   onOpenRadioAdSlots?: () => void;
+  availableWs?: number;
+  adFreeActive?: boolean;
+  adFreeRemainingLabel?: string;
+  onSkipRadioAd?: () => boolean;
+  onActivateAdFreePass?: () => boolean;
   scPlaybackBlocked?: boolean;
   onPauseBackgroundAudio?: () => void;
 }
@@ -147,9 +158,16 @@ export function MusicPlayerModal({
   onBringUpIpod,
   radioAdSlots = [],
   onOpenRadioAdSlots,
+  availableWs = 0,
+  adFreeActive = false,
+  adFreeRemainingLabel = '',
+  onSkipRadioAd,
+  onActivateAdFreePass,
   scPlaybackBlocked = false,
   onPauseBackgroundAudio,
 }: MusicPlayerModalProps) {
+  const [skippedRadioAdInSession, setSkippedRadioAdInSession] =
+    React.useState(false);
   const allCatalog =
     catalogTracks && catalogTracks.length > 0 ? catalogTracks : SOUNDCLOUD_ALL_109_TRACKS;
 
@@ -491,68 +509,126 @@ export function MusicPlayerModal({
         )}
       </section>
 
-      {/* 2B. COMPACT ON-AIR RADIO AD SLOT STRIP (Hourly · Daily · Weekly) */}
-      <section
-        aria-label="On-Air Radio Ad Slot"
-        className="crystal-card rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-3"
-      >
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F14C1A] to-[#FF8E24] text-white inline-flex items-center justify-center shrink-0 shadow-sm">
-            <Radio className="w-4 h-4" strokeWidth={2.3} />
-          </span>
-          {activeRadioAd ? (
+      {/* 2B. COMPACT ON-AIR RADIO AD SLOT STRIP (Spend W's to Skip Ads or Go Ad-Free) */}
+      {adFreeActive || skippedRadioAdInSession ? (
+        <section
+          aria-label="Ad-Free Radio Active"
+          className="crystal-card rounded-[20px] px-3.5 py-2.5 flex items-center justify-between gap-3 border border-emerald-500/30 bg-emerald-50/70"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white inline-flex items-center justify-center shrink-0 shadow-sm">
+              <ShieldCheck className="w-4 h-4" strokeWidth={2.3} />
+            </span>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#E8531E] truncate">
-                <span>On-Air Radio Ad</span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {activeRadioAd.slotPlan} ({activeRadioAd.durationUnits}
-                  {activeRadioAd.slotPlan === 'Hourly'
-                    ? 'h'
-                    : activeRadioAd.slotPlan === 'Daily'
-                    ? 'd'
-                    : 'w'}
-                  )
-                </span>
+              <div className="text-[11px] font-bold text-emerald-900 truncate">
+                {adFreeActive ? 'Ad-Free Active (24h Pass)' : 'Radio Ad Skipped'}
+                {adFreeActive && adFreeRemainingLabel ? ` · ${adFreeRemainingLabel}` : ''}
               </div>
-              <div className="text-xs sm:text-[13px] text-[#141B27] truncate">
-                <strong className="font-semibold">{activeRadioAd.stationOrBrand}</strong>
-                <span className="text-slate-600"> — {activeRadioAd.adCopy}</span>
-                {activeRadioAd.websiteUrl && (
-                  <a
-                    href={activeRadioAd.websiteUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-0.5 ml-1.5 text-[#1D4ED8] hover:underline font-medium"
-                  >
-                    <span>Visit</span>
-                    <ExternalLink className="w-2.5 h-2.5" />
-                  </a>
-                )}
+              <div className="text-[11px] text-emerald-700/85 truncate">
+                Uninterrupted listening · Balance: {availableWs.toLocaleString()} W&apos;s
               </div>
             </div>
-          ) : (
-            <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-semibold text-[#141B27] truncate">
-                Radio On-Air Ad Slots Available
-              </div>
-              <div className="text-[11px] text-slate-500 truncate">
-                Hourly · Daily · Weekly · Choose your own budget
-              </div>
-            </div>
+          </div>
+          {!adFreeActive && onActivateAdFreePass && (
+            <button
+              type="button"
+              onClick={() => onActivateAdFreePass()}
+              className="h-8 px-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              24h Ad-Free · {AD_FREE_PASS_COST_WS} W&apos;s
+            </button>
           )}
-        </div>
+        </section>
+      ) : (
+        <section
+          aria-label="On-Air Radio Ad Slot"
+          className="crystal-card rounded-[20px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F14C1A] to-[#FF8E24] text-white inline-flex items-center justify-center shrink-0 shadow-sm">
+              <Radio className="w-4 h-4" strokeWidth={2.3} />
+            </span>
+            {activeRadioAd ? (
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#E8531E] truncate">
+                  <span>On-Air Radio Ad</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {activeRadioAd.slotPlan} ({activeRadioAd.durationUnits}
+                    {activeRadioAd.slotPlan === 'Hourly'
+                      ? 'h'
+                      : activeRadioAd.slotPlan === 'Daily'
+                      ? 'd'
+                      : 'w'}
+                    )
+                  </span>
+                </div>
+                <div className="text-xs sm:text-[13px] text-[#141B27] truncate">
+                  <strong className="font-semibold">{activeRadioAd.stationOrBrand}</strong>
+                  <span className="text-slate-600"> — {activeRadioAd.adCopy}</span>
+                  {activeRadioAd.websiteUrl && (
+                    <a
+                      href={activeRadioAd.websiteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-0.5 ml-1.5 text-[#1D4ED8] hover:underline font-medium"
+                    >
+                      <span>Visit</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold text-[#141B27] truncate">
+                  Radio On-Air Ad Slots Available
+                </div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  Skip ads with your W&apos;s ({availableWs.toLocaleString()} W&apos;s) or book a slot
+                </div>
+              </div>
+            )}
+          </div>
 
-        {onOpenRadioAdSlots && (
-          <button
-            type="button"
-            onClick={onOpenRadioAdSlots}
-            className="crystal-btn-orange h-8 px-3 rounded-full text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Buy Ad Slot
-          </button>
-        )}
-      </section>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {onSkipRadioAd && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onSkipRadioAd()) {
+                    setSkippedRadioAdInSession(true);
+                  }
+                }}
+                title={`Spend ${SKIP_SINGLE_AD_COST_WS} W's to skip this radio ad`}
+                className="h-8 px-2.5 rounded-full bg-[#0D2F8A] hover:bg-[#092166] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <FastForward className="w-3 h-3" />
+                <span>Skip · {SKIP_SINGLE_AD_COST_WS} W&apos;s</span>
+              </button>
+            )}
+            {onActivateAdFreePass && (
+              <button
+                type="button"
+                onClick={() => onActivateAdFreePass()}
+                title={`Spend ${AD_FREE_PASS_COST_WS} W's to skip all ads for 24h`}
+                className="h-8 px-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-amber-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <span>Ad-Free · {AD_FREE_PASS_COST_WS} W&apos;s</span>
+              </button>
+            )}
+            {onOpenRadioAdSlots && (
+              <button
+                type="button"
+                onClick={onOpenRadioAdSlots}
+                className="crystal-btn-orange h-8 px-3 rounded-full text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Buy Ad Slot
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* 3. CLEAN CRYSTAL SEARCH BAR */}
       <div className="crystal-search-shell rounded-full flex items-center h-11 overflow-hidden">

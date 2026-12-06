@@ -435,21 +435,23 @@ export function TheWclubbiggsPaperRollReceipt({
           >
             {/* Paper Body Between Upper & Lower Steel Bars */}
             <div className={`px-3.5 sm:px-4 ${compact ? 'pt-3 pb-3.5' : 'pt-4 pb-4'} space-y-2.5 relative`}>
-              {/* Merchant Address / Identity Header (matches Granada street block in reference) */}
+              {/* Merchant Demo Address & Phone Header */}
               <div className="pb-2.5 border-b border-dotted border-[#232520]/45">
                 <div className="text-[8.5px] font-extrabold uppercase tracking-[0.11em] leading-[1.45] text-[#1A1C18]">
-                  THEWCLUBBIGGS LLC · NASHVILLE, TN
+                  THEWCLUBBIGGS LLC · DEMO RECEIPT
                   <br />
-                  {receipt.title} · {receipt.dateLabel}
+                  717 DEMO AVE, STE 100 · SAMPLE CITY, TN 00000
                   <br />
-                  BIGGS717O@GMAIL.COM · #{receipt.receiptNumber}
+                  TEL: (555) 014-7170 (DEMO)
+                  <br />
+                  {receipt.title} · {receipt.dateLabel} · #{receipt.receiptNumber}
                 </div>
               </div>
 
-              {/* Field 1: Client / Name */}
+              {/* Field 1: Client / Recipient (Demo Address & Phone) */}
               <div className="pb-2 border-b border-dotted border-[#232520]/45">
                 <div className="text-[7.5px] uppercase tracking-[0.16em] text-[#55584F]">
-                  CLIENT / NAME
+                  CLIENT / RECIPIENT
                 </div>
                 <div className="text-[11px] font-bold text-[#141612] truncate mt-0.5">
                   {receipt.customerName}
@@ -459,6 +461,9 @@ export function TheWclubbiggsPaperRollReceipt({
                     {receipt.customerEmail}
                   </div>
                 )}
+                <div className="text-[8px] text-[#4C4F47] leading-snug mt-0.5">
+                  404 Sample Ln, Demo City, TN 00000 · (555) 019-2834 (Demo)
+                </div>
               </div>
 
               {/* Field 2: Booking Category & Line Items */}
@@ -654,10 +659,11 @@ export function CrumpleReceipt({
   const handleCopyRef = (e: React.MouseEvent) => {
     e.stopPropagation();
     const lines = [
-      `TheWclubbiggs LLC — Booking Confirmed`,
+      `TheWclubbiggs LLC — Demo Receipt`,
+      `717 Demo Ave, Ste 100, Sample City, TN 00000 · Tel: (555) 014-7170 (Demo)`,
       `Ref: #${receipt.receiptNumber}`,
       `Type: ${receipt.category}`,
-      `Client: ${receipt.customerName}`,
+      `Client: ${receipt.customerName} · (555) 019-2834 (Demo)`,
       `Date: ${receipt.dateLabel}`,
       `Total: ${receipt.totalAmount}`,
     ];

@@ -51,6 +51,7 @@ export interface MerchOrderRecord {
 type StoreFilterKey =
   | 'all'
   | 'wcb'
+  | 'music-media'
   | 'fits'
   | 'headwear'
   | 'shades'
@@ -61,6 +62,7 @@ type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'in-stock';
 
 const STORE_FILTERS: { id: StoreFilterKey; label: string }[] = [
   { id: 'all', label: 'All Pieces' },
+  { id: 'music-media', label: 'IRL Vinyl · CD · Tape' },
   { id: 'wcb', label: 'W Club Merch' },
   { id: 'fits', label: 'Apparel & Fits' },
   { id: 'headwear', label: 'Headwear' },
@@ -130,6 +132,10 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
     const list = WARDROBE_ITEMS.filter((item) => {
       if (activeFilter === 'wcb') {
         if (!item.id.startsWith('wcb-') && item.merchCategory === undefined) {
+          return false;
+        }
+      } else if (activeFilter === 'music-media') {
+        if (item.merchCategory !== 'music-media') {
           return false;
         }
       } else if (activeFilter !== 'all' && item.category !== activeFilter) {

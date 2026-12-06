@@ -6,7 +6,9 @@
 import {
   Brain,
   ChevronRight,
+  Gift,
   ListOrdered,
+  Shirt,
   TrendingUp,
   Zap,
 } from 'lucide-react';
@@ -29,10 +31,13 @@ interface GamesHubStudioProps {
 }
 
 export function GamesHubStudio({
+  clubPoints,
   completedTaskCount,
   completedQuestCount,
   recentTop10Count,
   onOpenGame,
+  onNavigateModal,
+  onTriggerHaptic,
 }: GamesHubStudioProps) {
   const tasksFill = Math.min(
     100,
@@ -68,8 +73,41 @@ export function GamesHubStudio({
         </div>
       </div>
 
-      {/* CLEAN 2x2 COMPACT GAME MODE CARDS */}
+      {/* CLEAN GAME MODE CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Dress-Up Game (Full-Width Featured Card) */}
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(8);
+            onNavigateModal('shop');
+          }}
+          className="group sm:col-span-2 rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+              style={{ background: 'linear-gradient(145deg, #F59E0B 0%, #EA580C 100%)' }}
+            >
+              <Shirt className="w-5 h-5" strokeWidth={2.4} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                Dress-Up Game
+              </h3>
+              <p className="text-xs text-slate-500 truncate">
+                Style outfits in Fitcheck Studio, save looks &amp; post to WClub Social
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden min-[400px]:inline text-[11px] font-bold text-orange-600">
+              Play Now
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-orange-600 transition-colors shrink-0" />
+          </div>
+        </button>
+
         {/* Tasks */}
         <button
           type="button"
@@ -199,6 +237,36 @@ export function GamesHubStudio({
 
           <div className="text-[11px] font-bold text-rose-600 tabular-nums">
             {recentTop10Count} charts live
+          </div>
+        </button>
+
+        {/* Loyalty Rewards Program (Full-Width Card) */}
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(8);
+            onNavigateModal('rewards');
+          }}
+          className="group sm:col-span-2 rounded-[22px] bg-[#0F172A] hover:bg-slate-800 border border-slate-800 p-4 text-left cursor-pointer transition-colors flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-11 h-11 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+              <Gift className="w-5 h-5" strokeWidth={2.4} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-white truncate">
+                Loyalty Rewards Program
+              </h3>
+              <p className="text-xs text-slate-300 truncate">
+                Redeem Club Points for Virtual W&apos;s, 24h Ad-Free Passes &amp; IRL Merch Vouchers
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-extrabold text-amber-300 tabular-nums whitespace-nowrap">
+              {clubPoints.toLocaleString()} pts
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-amber-300 transition-colors shrink-0" />
           </div>
         </button>
       </div>

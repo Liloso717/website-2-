@@ -138,6 +138,8 @@ export default defineConfig(() => {
     },
     build: {
       sourcemap: false,
+      emptyOutDir: true,
+      reportCompressedSize: false,
       rolldownOptions: {
         output: {
           manualChunks(id) {

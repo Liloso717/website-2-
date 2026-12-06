@@ -160,6 +160,7 @@ interface ListenerClubModalProps {
   renderSocialWall?: (slots: {
     leaderboardSlot: React.ReactNode;
     analyticsSlot?: React.ReactNode;
+    profileSlot?: React.ReactNode;
     leaderboardCount: number;
   }) => React.ReactNode;
 }
@@ -314,6 +315,15 @@ export function ListenerClubModal({
       }
     } else if (viewMode === 'vip') {
       setVipSubView(initialTab === 'talentMarket' ? 'talent' : 'social');
+      if (
+        initialTab === 'stats' ||
+        initialTab === 'wrapped' ||
+        initialTab === 'achievements'
+      ) {
+        setProfileSubView(initialTab);
+      } else {
+        setProfileSubView('menu');
+      }
     }
   }, [viewMode, initialTab]);
 
@@ -816,6 +826,54 @@ export function ListenerClubModal({
     return 0;
   };
 
+  const isProfileDetailActive =
+    (isUserProfileMode || (isVipClubMode && vipSubView === 'social')) &&
+    profileSubView !== 'menu';
+
+  const embeddedSocialProfileSlot = (
+    <UserProfileTwoStep
+      profile={profile}
+      levelInfo={levelInfo}
+      xpScore={xpScore}
+      clubPoints={clubPoints}
+      quizPoints={quizPoints}
+      reviewsCount={reviewsCount}
+      effectiveListenSeconds={effectiveListenSeconds}
+      effectiveTracksPlayed={effectiveTracksPlayed}
+      savedTrackCount={savedTrackCount}
+      savedTrackIds={savedTrackIds}
+      unlockedAchievementIds={unlockedAchievementIds}
+      userRank={userRank}
+      dailyActivityData={dailyActivityData}
+      thirtyDayActivityData={thirtyDayActivityData}
+      activityDays={activityDays}
+      onChangeActivityDays={setActivityDays}
+      songRatings={songRatings}
+      recentTop10Lists={recentTop10Lists}
+      allCatalog={allCatalog}
+      trackListenMap={trackListenMap}
+      currentTrackTitle={currentTrackTitle}
+      checkedInToday={checkedInToday}
+      onDailyCheckIn={onDailyCheckIn}
+      isOfficialMember={isOfficialMember}
+      memberTier={memberTier}
+      portfolioItems={portfolioItems}
+      profileReviews={profileReviews}
+      allProfiles={leaderboard}
+      ugcBookings={ugcBookings}
+      onClaimReferralCode={onClaimReferralCode}
+      onSaveProfile={onSaveProfile}
+      onOpenSection={(section) => navigateProfileSubView(section)}
+      onNavigateModal={onNavigateModal}
+      onPlayTrackIndex={onPlayTrackIndex}
+      onTriggerHaptic={onTriggerHaptic}
+      onShowToast={onShowToast}
+      onPreviewPublicProfile={onPreviewPublicProfile}
+      embeddedInSocial
+      onOpenSocialFeed={() => onNavigateModal('club')}
+    />
+  );
+
   return (
     <div ref={containerRef} className="space-y-4 animate-fadeIn">
       {/* Header & Main Hub: Two-Step User Profile vs Games & Quests vs Sorted Life OS VIP */}
@@ -950,43 +1008,62 @@ export function ListenerClubModal({
               onTriggerHaptic={onTriggerHaptic}
             />
           ) : vipSubView === 'social' ? (
-            <div className="rounded-[22px] bg-white/82 backdrop-blur-md border border-white/90 px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] flex flex-wrap items-center justify-between gap-2.5 animate-fadeIn">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-extrabold tracking-tight text-[#141729]">
-                    The WClub Biggs VIP
-                  </span>
-                  <span className="text-[11px] font-semibold text-teal-700">
-                    · WClub Social Mini-Ecosystem
-                  </span>
+            isProfileDetailActive ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 animate-fadeIn">
+                <button
+                  type="button"
+                  onClick={() => navigateProfileSubView('menu')}
+                  className="pl-2.5 pr-4 py-2 min-h-[40px] rounded-full bg-white hover:bg-slate-100 text-[#0F172A] border border-slate-200 shadow-xs text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4 text-[#0F172A]" strokeWidth={2.6} />
+                  <span>Back to Profile</span>
+                </button>
+
+                <span className="text-xs font-bold tracking-tight text-slate-700">
+                  {profileSubView === 'stats' && 'Listener Music Analytics'}
+                  {profileSubView === 'wrapped' && 'Wrapped Card'}
+                  {profileSubView === 'achievements' && 'Levels & Badges'}
+                </span>
+              </div>
+            ) : (
+              <div className="rounded-[22px] bg-white/82 backdrop-blur-md border border-white/90 px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] flex flex-wrap items-center justify-between gap-2.5 animate-fadeIn">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-extrabold tracking-tight text-[#141729]">
+                      The WClub Biggs VIP
+                    </span>
+                    <span className="text-[11px] font-semibold text-teal-700">
+                      · WClub Social Mini-Ecosystem
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-slate-600 leading-snug mt-0.5">
+                    Everything in one spot: For You, User Profile &amp; Onboarding, Talent &amp; Deals, and Analytics.
+                  </p>
                 </div>
-                <p className="text-[11.5px] text-slate-600 leading-snug mt-0.5">
-                  Everything in one spot: community feed, Talent &amp; Deals, live chat, Leaderboards, and Analytics.
-                </p>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic(6);
+                      onNavigateModal('profile');
+                    }}
+                    className="h-8 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    {profile ? 'My Profile' : 'Quick Profile Setup'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic(6);
+                      onNavigateModal('music');
+                    }}
+                    className="h-8 px-3 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    Stream Music
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTriggerHaptic(6);
-                    onNavigateModal('profile');
-                  }}
-                  className="h-8 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors"
-                >
-                  {profile ? 'My Profile' : 'Quick Profile Setup'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTriggerHaptic(6);
-                    onNavigateModal('music');
-                  }}
-                  className="h-8 px-3 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer transition-colors"
-                >
-                  Stream Music
-                </button>
-              </div>
-            </div>
+            )
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/60 animate-fadeIn">
               <button
@@ -1022,9 +1099,15 @@ export function ListenerClubModal({
         </div>
       )}
 
-      {/* EMBEDDED WCLUB SOCIAL MINI-ECOSYSTEM (Includes Leaderboards & Analytics) */}
+      {/* EMBEDDED WCLUB SOCIAL MINI-ECOSYSTEM (Includes Unified Profile & Onboarding, Leaderboards & Analytics) */}
       {isVipClubMode && vipSubView === 'social' && (
-        <div className="rounded-[30px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-hidden animate-fadeIn">
+        <div
+          className={
+            isProfileDetailActive
+              ? 'hidden'
+              : 'rounded-[30px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-hidden animate-fadeIn'
+          }
+        >
           {renderSocialWall
             ? renderSocialWall({
                 leaderboardSlot: (
@@ -1044,6 +1127,7 @@ export function ListenerClubModal({
                   />
                 ),
                 analyticsSlot,
+                profileSlot: embeddedSocialProfileSlot,
                 leaderboardCount: leaderboard.length,
               })
             : socialWallSlot || (
@@ -1411,8 +1495,7 @@ export function ListenerClubModal({
 
       <div
         className={
-          (isUserProfileMode && profileSubView !== 'menu') ||
-          (isGamesMode && gamesSubView !== 'menu')
+          isProfileDetailActive || (isGamesMode && gamesSubView !== 'menu')
             ? 'rounded-3xl bg-[#111216] text-white p-4 sm:p-5 border border-slate-200/70 shadow-xl space-y-4'
             : 'space-y-4'
         }
@@ -1421,7 +1504,7 @@ export function ListenerClubModal({
       {/* 30-Day Habit Tracker now lives inline in frosted glass directly on UserProfileTwoStep */}
 
       {/* USER PROFILE SECTION 1: PERSONAL STATS & RECHARTS MILESTONES */}
-      {isUserProfileMode && profileSubView === 'stats' && (() => {
+      {isProfileDetailActive && profileSubView === 'stats' && (() => {
         const storedListenMap =
           trackListenMap && Object.keys(trackListenMap).length > 0
             ? trackListenMap
@@ -1863,7 +1946,7 @@ export function ListenerClubModal({
       })()}
 
       {/* USER PROFILE SECTION 2: WRAPPED ARCHIVE FOLDER */}
-      {isUserProfileMode && profileSubView === 'wrapped' && (
+      {isProfileDetailActive && profileSubView === 'wrapped' && (
         <WrappedArchiveFolder
           profile={profile}
           effectiveListenSeconds={effectiveListenSeconds}
@@ -2183,7 +2266,7 @@ export function ListenerClubModal({
       )}
 
       {/* USER PROFILE SECTION 4: LEVELS & BADGES */}
-      {isUserProfileMode && profileSubView === 'achievements' && (
+      {isProfileDetailActive && profileSubView === 'achievements' && (
         <section
           id="profile-section-achievements"
           className="rounded-2xl border border-white/15 bg-black/35 p-3.5 sm:p-4 space-y-4 animate-fadeIn"

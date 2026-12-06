@@ -50,7 +50,9 @@ import {
 } from './data/rackOrders';
 import { SavedCustomLook } from './data/lookbook';
 import type { CompletedReceiptPayload } from './components/OutfitReceiptPrinter';
-import type { StageFormation } from './components/FitQueueStage';
+import type { ModelViewMode, StageFormation } from './components/FitQueueStage';
+import type { IrlCheckoutSelection } from './components/IrlModelStage';
+import { IRL_MODEL_LOOKS, IrlModelLook } from './data/irlModels';
 import { CrayonSvgDefs, CrayonTileButton } from './components/CrayonTileButton';
 import { StudioTooltip, dismissAllStudioTooltips } from './components/StudioTooltip';
 import { ContextNavTip } from './components/ContextNavTip';
@@ -60,6 +62,18 @@ import { calculateDripStats } from './utils/dripMeter';
 import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
 import { MODEL_TURNTABLE_ANGLES } from './utils/modelBaseExtractor';
 import { isMobileOrLowMemDevice } from './utils/mobilePerf';
+import {
+  computeAvailableWs,
+  formatAdFreeRemaining,
+  getColorwayWCost,
+  getItemWCost,
+  isAdFreeActive,
+  loadVirtualWallet,
+  saveVirtualWallet,
+  spendWsForAdSkip,
+  subscribeVirtualWallet,
+  VirtualWalletState,
+} from './utils/virtualWallet';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 const DryCleaningRackStudio = lazyWithRetry(() =>
@@ -136,6 +150,7 @@ export interface DressUpStudioProps {
   memberEmail?: string;
   memberHandle?: string;
   onSignInGoogle?: () => Promise<void>;
+  profileWinsCount?: number;
 }
 
 export function DressUpStudio({
@@ -149,6 +164,7 @@ export function DressUpStudio({
   memberDisplayName,
   memberEmail,
   memberHandle,
+  profileWinsCount = 0,
 }: DressUpStudioProps = {}) {
   const initialSharedFit = useMemo(() => {
     if (typeof window === 'undefined') return null;
@@ -186,6 +202,15 @@ export function DressUpStudio({
   );
   const [isWardrobeOpen, setIsWardrobeOpen] = useState(true);
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
+  const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
+  const [activeIrlLookId, setActiveIrlLookId] = useState<string>(
+    () => IRL_MODEL_LOOKS[0].id
+  );
+  const [presentIrlContext, setPresentIrlContext] = useState<{
+    look: IrlModelLook;
+    items: EquippedItem[];
+    totalPrice: number;
+  } | null>(null);
   const [turntableStep, setTurntableStep] = useState(0);
   const [activePoseId, setActivePoseId] = useState<ModelPoseId>('default');
   const [resetOutfitSignal, setResetOutfitSignal] = useState(0);
@@ -413,9 +438,9 @@ export function DressUpStudio({
 
   const [rackOrders, setRackOrders] = useState<RackOrderCard[]>(() => {
     try {
-      const savedV8 = window.localStorage.getItem('webstepper_rack_ledger_v8');
-      if (savedV8) {
-        const parsed = JSON.parse(savedV8);
+      const savedV9 = window.localStorage.getItem('webstepper_rack_ledger_v9');
+      if (savedV9) {
+        const parsed = JSON.parse(savedV9);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const normalized = parsed.map(
             (o: Partial<RackOrderCard>, idx: number) => {
@@ -442,10 +467,10 @@ export function DressUpStudio({
           return sortOrdersByLogisticsStage(normalized);
         }
       }
-      // Preserve any custom user-placed site orders from v7 alongside upgraded clothing orders
-      const savedV7 = window.localStorage.getItem('webstepper_rack_ledger_v7');
-      if (savedV7) {
-        const parsed = JSON.parse(savedV7);
+      // Preserve any custom user-placed site orders from v8 alongside upgraded IRL clothing orders
+      const savedV8 = window.localStorage.getItem('webstepper_rack_ledger_v8');
+      if (savedV8) {
+        const parsed = JSON.parse(savedV8);
         if (Array.isArray(parsed)) {
           const customUserOrders = parsed.filter(
             (o: Partial<RackOrderCard>) =>
@@ -473,13 +498,37 @@ export function DressUpStudio({
   useEffect(() => {
     try {
       window.localStorage.setItem(
-        'webstepper_rack_ledger_v8',
+        'webstepper_rack_ledger_v9',
         JSON.stringify(rackOrders)
       );
     } catch {
       // Ignore storage write errors
     }
   }, [rackOrders]);
+
+  // Avatar Mode Virtual W's Wallet (Avatar model shop uses virtual W's balance; IRL Model mode uses real USD)
+  const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() =>
+    loadVirtualWallet()
+  );
+
+  useEffect(() => {
+    return subscribeVirtualWallet(() => {
+      setVirtualWallet(loadVirtualWallet());
+    });
+  }, []);
+
+  const availableWs = useMemo(
+    () => computeAvailableWs(virtualWallet, profileWinsCount),
+    [virtualWallet, profileWinsCount]
+  );
+
+  const adFreeActive = isAdFreeActive(virtualWallet);
+  const adFreeRemainingLabel = formatAdFreeRemaining(virtualWallet);
+
+  const ownedAvatarItemSet = useMemo(
+    () => new Set(virtualWallet.ownedItemIds),
+    [virtualWallet.ownedItemIds]
+  );
 
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
     try {
@@ -595,6 +644,74 @@ export function DressUpStudio({
     }
     return BASE_FIGURE_PRICE + colorway.price + backdrop.price;
   }, [equippedItems, colorway.price, backdrop.price]);
+
+  const avatarFitWCost = useMemo(() => {
+    const uniqueIds = new Set<string>();
+    let sum = 0;
+    for (const eq of equippedItems) {
+      if (uniqueIds.has(eq.itemId)) continue;
+      uniqueIds.add(eq.itemId);
+      if (ownedAvatarItemSet.has(eq.itemId)) continue;
+      const meta = getItemById(eq.itemId);
+      if (meta) sum += getItemWCost(meta);
+    }
+    const cwKey = `cw:${colorway.id}`;
+    if (colorway.price > 0 && !ownedAvatarItemSet.has(cwKey)) {
+      sum += getColorwayWCost(colorway.price);
+    }
+    return sum;
+  }, [equippedItems, ownedAvatarItemSet, colorway.id, colorway.price]);
+
+  const handleUnlockAvatarItems = useCallback(
+    (itemIds: string[], totalCostWs: number): boolean => {
+      const normalizedCost = Math.max(0, Math.round(totalCostWs));
+      const latest = loadVirtualWallet();
+      const latestAvailable = computeAvailableWs(latest, profileWinsCount);
+      if (normalizedCost > latestAvailable) {
+        return false;
+      }
+      const merged = new Set(latest.ownedItemIds);
+      for (const id of itemIds) {
+        merged.add(id);
+      }
+      const nextWallet: VirtualWalletState = {
+        ...latest,
+        spentWs: latest.spentWs + normalizedCost,
+        ownedItemIds: Array.from(merged),
+      };
+      saveVirtualWallet(nextWallet);
+      setVirtualWallet(nextWallet);
+      soundEngine.playBling();
+      haptics.triggerBuy();
+      return true;
+    },
+    [profileWinsCount, haptics]
+  );
+
+  const handleClaimBonusWs = useCallback(() => {
+    const latest = loadVirtualWallet();
+    const nextWallet: VirtualWalletState = {
+      ...latest,
+      bonusWs: latest.bonusWs + 150,
+    };
+    saveVirtualWallet(nextWallet);
+    setVirtualWallet(nextWallet);
+    soundEngine.playBling();
+    haptics.triggerEquip();
+  }, [haptics]);
+
+  const handleSpendWsSkipAdInStudio = useCallback(
+    (mode: 'single' | '24h'): boolean => {
+      const res = spendWsForAdSkip(profileWinsCount, mode);
+      if (res.ok) {
+        setVirtualWallet(res.wallet);
+        soundEngine.playBling();
+        haptics.triggerBuy();
+      }
+      return res.ok;
+    },
+    [profileWinsCount, haptics]
+  );
 
   const dripStats = useMemo(
     () => calculateDripStats(equippedItems, colorwayId, backdropId, totalPrice),
@@ -780,10 +897,87 @@ export function DressUpStudio({
   };
 
   const handleOpenPresent = () => {
+    if (modelViewMode === 'irl') {
+      const activeLook =
+        IRL_MODEL_LOOKS.find((l) => l.id === activeIrlLookId) ??
+        IRL_MODEL_LOOKS[0];
+      handleBuyIrlItems({
+        look: activeLook,
+        itemIds: activeLook.hotspots.map((h) => h.itemId),
+      });
+      return;
+    }
+    setPresentIrlContext(null);
     setIsPresentOpen(true);
     haptics.triggerBuy();
     soundEngine.playPresentFanfare();
   };
+
+  const handleBuyIrlItems = useCallback(
+    (selection: IrlCheckoutSelection) => {
+      const builtItems = selection.itemIds
+        .map((id, idx) => {
+          const meta = getItemById(id);
+          return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+        })
+        .filter((x): x is EquippedItem => x !== null);
+      const sum = builtItems.reduce((acc, eq) => {
+        const meta = getItemById(eq.itemId);
+        return acc + (meta?.price ?? 0);
+      }, 0);
+      setActiveIrlLookId(selection.look.id);
+      setPresentIrlContext({
+        look: selection.look,
+        items: builtItems,
+        totalPrice: sum,
+      });
+      setIsPresentOpen(true);
+      haptics.triggerBuy();
+      soundEngine.playPresentFanfare();
+    },
+    [haptics, viewMode]
+  );
+
+  const handleSwitchPresentIrlLook = useCallback(
+    (nextLook: IrlModelLook) => {
+      setActiveIrlLookId(nextLook.id);
+      const builtItems = nextLook.hotspots
+        .map((h, idx) => {
+          const meta = getItemById(h.itemId);
+          return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+        })
+        .filter((x): x is EquippedItem => x !== null);
+      const sum = builtItems.reduce((acc, eq) => {
+        const meta = getItemById(eq.itemId);
+        return acc + (meta?.price ?? 0);
+      }, 0);
+      setPresentIrlContext({
+        look: nextLook,
+        items: builtItems,
+        totalPrice: sum,
+      });
+    },
+    [viewMode]
+  );
+
+  const handleTryIrlLookOnAvatar = useCallback(
+    (itemIds: string[]) => {
+      pushHistory();
+      const built = itemIds
+        .map((id, idx) => {
+          const meta = getItemById(id);
+          return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+        })
+        .filter((x): x is EquippedItem => x !== null);
+      setEquippedItems(built);
+      setModelViewMode('avatar');
+      setStageFormation('queue');
+      setIsWardrobeOpen(true);
+      haptics.triggerEquip();
+      soundEngine.playShuffle();
+    },
+    [haptics, pushHistory, viewMode]
+  );
 
   const handleLoadOrderToDressUp = useCallback(
     (order: RackOrderCard) => {
@@ -1045,12 +1239,15 @@ export function DressUpStudio({
         {isPresentOpen && (
           <PresentModal
             isOpen={isPresentOpen}
-            onClose={() => setIsPresentOpen(false)}
+            onClose={() => {
+              setIsPresentOpen(false);
+              setPresentIrlContext(null);
+            }}
             viewMode={viewMode}
             colorway={colorway}
             backdrop={backdrop}
-            equippedItems={equippedItems}
-            totalPrice={totalPrice}
+            equippedItems={presentIrlContext ? presentIrlContext.items : equippedItems}
+            totalPrice={presentIrlContext ? presentIrlContext.totalPrice : totalPrice}
             dripStats={dripStats}
             muted={muted}
             onToggleMute={handleToggleMute}
@@ -1064,6 +1261,16 @@ export function DressUpStudio({
             }
             activePoseId={activePoseId}
             onSelectPose={handleSelectPose}
+            irlModelLook={presentIrlContext ? presentIrlContext.look : null}
+            onSelectIrlLook={handleSwitchPresentIrlLook}
+            memberDisplayName={memberDisplayName}
+            availableWs={availableWs}
+            ownedAvatarItemIds={virtualWallet.ownedItemIds}
+            onUnlockAvatarItems={handleUnlockAvatarItems}
+            onClaimBonusWs={handleClaimBonusWs}
+            adFreeActive={adFreeActive}
+            adFreeRemainingLabel={adFreeRemainingLabel}
+            onActivateAdFreePass={() => handleSpendWsSkipAdInStudio('24h')}
           />
         )}
 
@@ -1522,13 +1729,31 @@ export function DressUpStudio({
                     }
                     handleOpenPresent();
                   }}
+                  modelViewMode={modelViewMode}
+                  onChangeModelViewMode={(next) => {
+                    setIsToolsMenuOpen(false);
+                    setModelViewMode(next);
+                    if (next === 'irl') {
+                      setStageFormation('queue');
+                      if (activeCategory === 'poses' || activeCategory === 'stage') {
+                        setActiveCategory('fits');
+                      }
+                    }
+                  }}
+                  activeIrlLookId={activeIrlLookId}
+                  onSelectIrlLookId={setActiveIrlLookId}
+                  onBuyIrlItems={handleBuyIrlItems}
+                  onTryIrlLookOnAvatar={handleTryIrlLookOnAvatar}
+                  availableWs={availableWs}
+                  avatarFitWCost={avatarFitWCost}
+                  ownedAvatarItemIds={virtualWallet.ownedItemIds}
                 />
               </Suspense>
             </motion.main>
           )}
         </AnimatePresence>
 
-        {/* Minimal Icon-First Bottom Bar (Single-Row Thumb-Friendly on Mobile + Desktop) */}
+        {/* Minimal Icon-First Bottom Bar (Identical in both Avatar and IRL Model modes) */}
         {studioMode === 'queue' && (
           <footer className="relative flex items-center justify-between gap-2 pt-1 shrink-0 min-w-0">
             {/* Bottom-Left: Unified Wardrobe | Stage Pill Switcher + Live Runway Lineup + Studio Tools */}

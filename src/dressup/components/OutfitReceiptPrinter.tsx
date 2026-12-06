@@ -347,12 +347,13 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     });
   }, [allLineItems]);
 
-  // Billing, payment, promo & shipping/logistics details
-  const [customerName, setCustomerName] = useState('Jane Doe');
+  // Billing, payment, promo & shipping/logistics details (fictional demo defaults)
+  const [customerName, setCustomerName] = useState('Jane Sample (Demo)');
+  const [customerPhone, setCustomerPhone] = useState('(555) 014-7170');
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_OPTIONS[0]);
   const [promoApplied, setPromoApplied] = useState(true);
   const [shippingDestination, setShippingDestination] = useState(
-    'Nashville, TN 37203'
+    '717 Demo Ave, Suite 100, Sample City, TN 00000'
   );
   const [shippingCarrier, setShippingCarrier] = useState(
     DEFAULT_SHIPPING_CARRIER
@@ -554,8 +555,10 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     }
 
     const sigDataUrl = sigCanvasRef.current?.toDataURL('image/png') || '';
-    const cleanCustomer = customerName.trim() || 'Jane Doe';
-    const cleanDest = shippingDestination.trim() || 'Nashville, TN 37203';
+    const cleanCustomer = customerName.trim() || 'Jane Sample (Demo)';
+    const cleanDest =
+      shippingDestination.trim() ||
+      '717 Demo Ave, Suite 100, Sample City, TN 00000';
 
     const payload: CompletedReceiptPayload = {
       receiptNo: orderCode,
@@ -597,7 +600,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
     try {
       const width = 820;
       const itemBlockHeight = selectedItems.length * 64;
-      const height = 1140 + itemBlockHeight;
+      const height = 1190 + itemBlockHeight;
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
@@ -630,8 +633,13 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
 
       ctx.font = '400 22px "Space Mono", monospace';
       ctx.fillStyle = '#2B2926';
-      ctx.fillText('Order Confirmation', width / 2, y);
-      y += 32;
+      ctx.fillText('Order Confirmation (Demo)', width / 2, y);
+      y += 26;
+
+      ctx.font = '400 15px "Space Mono", monospace';
+      ctx.fillStyle = '#5C5851';
+      ctx.fillText('717 Demo Ave, Ste 100, Sample City, TN 00000 · (555) 014-7170', width / 2, y);
+      y += 28;
 
       drawRule(eqRule);
       y += 38;
@@ -674,6 +682,8 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
       ctx.fillStyle = '#181715';
       ctx.font = '400 17px "Space Mono", monospace';
       ctx.fillText(`Ship To: ${purchasedPayload.shippingDestination}`, pad, y);
+      y += 26;
+      ctx.fillText(`Phone (Demo): ${customerPhone.trim() || '(555) 014-7170'}`, pad, y);
       y += 26;
       ctx.fillText(`Carrier: ${purchasedPayload.shippingCarrier}`, pad, y);
       ctx.textAlign = 'right';
@@ -849,7 +859,10 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                 {headerCollabTitle}
               </h3>
               <p className="text-[11px] sm:text-[12.5px] font-semibold tracking-[0.04em] text-[#2F2D29]">
-                Order Confirmation
+                Order Confirmation · Demo
+              </p>
+              <p className="text-[10px] text-[#5C5851]">
+                717 Demo Ave, Ste 100, Sample City, TN 00000 · (555) 014-7170 (Demo)
               </p>
             </div>
             <AsciiRule char="=" />
@@ -901,10 +914,17 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                 </span>
               </div>
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px] sm:text-[11px]">
-                <div className="min-w-0 break-words">
-                  <span className="text-[#5C5851]">Ship To: </span>
+                <div className="min-w-0 break-words min-[420px]:col-span-2">
+                  <span className="text-[#5C5851]">Ship To (Demo): </span>
                   <span className="text-[#111111]">
-                    {shippingDestination.trim() || 'Nashville, TN 37203'}
+                    {shippingDestination.trim() ||
+                      '717 Demo Ave, Suite 100, Sample City, TN 00000'}
+                  </span>
+                </div>
+                <div className="min-w-0 break-words">
+                  <span className="text-[#5C5851]">Tel (Demo): </span>
+                  <span className="text-[#111111]">
+                    {customerPhone.trim() || '(555) 014-7170'}
                   </span>
                 </div>
                 <div className="min-w-0 min-[420px]:text-right break-words">
@@ -1063,9 +1083,25 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                       type="text"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Billed To (Full Name)"
+                      placeholder="Billed To (Demo Name)"
                       aria-label="Billed To name"
                       className="w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    />
+                    <input
+                      type="text"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="(555) 014-7170 (Demo)"
+                      aria-label="Demo telephone number"
+                      className="w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
+                    />
+                    <input
+                      type="text"
+                      value={shippingDestination}
+                      onChange={(e) => setShippingDestination(e.target.value)}
+                      placeholder="717 Demo Ave, Suite 100, Sample City, TN 00000"
+                      aria-label="Demo shipping address"
+                      className="sm:col-span-2 w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
                     />
                     <select
                       value={paymentMethod}
@@ -1079,14 +1115,6 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="text"
-                      value={shippingDestination}
-                      onChange={(e) => setShippingDestination(e.target.value)}
-                      placeholder="Ship To: Street, City, State ZIP"
-                      aria-label="Shipping destination"
-                      className="w-full px-2.5 py-2 bg-white border border-[#D4CFC4] text-[12px] text-[#141210] focus:outline-none focus:border-[#141210]"
-                    />
                     <select
                       value={shippingCarrier}
                       onChange={(e) => setShippingCarrier(e.target.value)}

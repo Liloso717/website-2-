@@ -25,6 +25,7 @@ export type ModalType =
   | 'member'
   | 'inbox'
   | 'talent'
+  | 'rewards'
   | null;
 
 export type PlatformFilter = 'all' | 'x' | 'instagram' | 'tiktok' | 'youtube';

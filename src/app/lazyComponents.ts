@@ -109,3 +109,9 @@ export const SiteIndexModal = lazyWithRetry(() =>
     default: m.SiteIndexModal,
   }))
 );
+
+export const LoyaltyRewardsModal = lazyWithRetry(() =>
+  import('../components/LoyaltyRewardsModal').then((m) => ({
+    default: m.LoyaltyRewardsModal,
+  }))
+);

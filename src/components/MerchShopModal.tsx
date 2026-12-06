@@ -31,6 +31,7 @@ interface MerchShopModalProps {
   defaultCustomerEmail?: string;
   currentUser?: { uid: string; displayName?: string | null } | null;
   memberHandle?: string;
+  profileWinsCount?: number;
   onSignInGoogle?: () => Promise<void>;
 }
 
@@ -44,6 +45,7 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
   defaultCustomerEmail,
   currentUser,
   memberHandle,
+  profileWinsCount = 0,
   onSignInGoogle,
 }) => {
   return (
@@ -70,6 +72,7 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
             memberDisplayName={defaultCustomerName}
             memberEmail={defaultCustomerEmail}
             memberHandle={memberHandle}
+            profileWinsCount={profileWinsCount}
             onSignInGoogle={onSignInGoogle}
           />
         </Suspense>

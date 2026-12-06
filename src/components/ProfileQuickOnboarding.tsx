@@ -50,6 +50,7 @@ interface ProfileQuickOnboardingProps {
   onSkip: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
   onShowToast?: (title: string, subtitle?: string) => void;
+  embeddedInSocial?: boolean;
 }
 
 const STEP_META = [
@@ -110,6 +111,7 @@ export function ProfileQuickOnboarding({
   onSkip,
   onTriggerHaptic,
   onShowToast,
+  embeddedInSocial = false,
 }: ProfileQuickOnboardingProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
@@ -194,7 +196,6 @@ export function ProfileQuickOnboarding({
         primaryTalent: primaryTalent.trim() || undefined,
         secondaryTalent: secondaryTalent.trim() || undefined,
         availableForHire: profile?.availableForHire ?? Boolean(primaryTalent.trim()),
-        preferredSplitPct: profile?.preferredSplitPct ?? 20,
         socialLinks: profile?.socialLinks,
       });
 
@@ -533,7 +534,13 @@ export function ProfileQuickOnboarding({
                 className="h-10 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors shadow-sm"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{saving ? 'Saving...' : 'Save & Open WClub Social'}</span>
+                <span>
+                  {saving
+                    ? 'Saving...'
+                    : embeddedInSocial
+                    ? 'Save & Go to Feed'
+                    : 'Save & Open WClub Social'}
+                </span>
               </button>
             </div>
           )}

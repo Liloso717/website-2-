@@ -6,14 +6,20 @@ import { playIpodSound } from '../../utils/ipodSounds';
 /* Tactile Folder Hardware & Hand-Torn Paper Primitives                       */
 /* -------------------------------------------------------------------------- */
 
-export function SilverPaperclipSvg({ className = '' }: { className?: string }) {
+export function SilverPaperclipSvg({
+  className = '',
+  style,
+}: {
+  className?: string;
+  style?: React.CSSProperties;
+}) {
   return (
     <svg
       viewBox="0 0 56 124"
       fill="none"
       aria-hidden="true"
       className={`pointer-events-none select-none ${className}`}
-      style={{ filter: 'drop-shadow(2px 4px 4px rgba(0, 0, 0, 0.32))' }}
+      style={{ filter: 'drop-shadow(2px 4px 4px rgba(0, 0, 0, 0.32))', ...style }}
     >
       <defs>
         <linearGradient id="paperclip-metal" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -41,14 +47,20 @@ export function SilverPaperclipSvg({ className = '' }: { className?: string }) {
   );
 }
 
-export function ChromeBinderClipSvg({ className = '' }: { className?: string }) {
+export function ChromeBinderClipSvg({
+  className = '',
+  style,
+}: {
+  className?: string;
+  style?: React.CSSProperties;
+}) {
   return (
     <svg
       viewBox="0 0 112 96"
       fill="none"
       aria-hidden="true"
       className={`pointer-events-none select-none ${className}`}
-      style={{ filter: 'drop-shadow(-2px 6px 8px rgba(0, 0, 0, 0.4))' }}
+      style={{ filter: 'drop-shadow(-2px 6px 8px rgba(0, 0, 0, 0.4))', ...style }}
     >
       <defs>
         <linearGradient id="binder-body" x1="0%" y1="0%" x2="0%" y2="100%">

@@ -17,6 +17,9 @@ interface VirtualTryOnHeroCanvasProps {
   alt?: string;
   className?: string;
   showFitSweep?: boolean;
+  enableNedo3D?: boolean;
+  turntableDeg?: number;
+  settlePulse?: number;
 }
 
 /**

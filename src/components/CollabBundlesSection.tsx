@@ -232,29 +232,22 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
   const [openToCoSponsors, setOpenToCoSponsors] = useState(true);
   const [maxCoSponsors, setMaxCoSponsors] = useState(3);
   const [coSponsorBuyInInput, setCoSponsorBuyInInput] = useState('350');
-  const [draftMembers, setDraftMembers] = useState<CollabBundleMember[]>(() => {
-    const leadLocked =
-      currentProfile?.preferredSplitPct && currentProfile.preferredSplitPct > 0
-        ? Math.max(1, Math.min(95, Math.round(currentProfile.preferredSplitPct)))
-        : null;
-    return [
-      {
-        id: 'draft-lead',
-        name: currentProfile?.displayName || 'Lead Creator',
-        handle: currentProfile?.handle || '@mrbiggs717o',
-        role: currentProfile?.primaryTalent || 'Lead Creator',
-        splitPct: leadLocked ?? 50,
-        lockedPreferredSplit: Boolean(leadLocked),
-      },
-      {
-        id: 'draft-partner',
-        name: '',
-        handle: '',
-        role: 'Co-Creator / Video / Styling',
-        splitPct: leadLocked ? Math.max(1, 100 - leadLocked) : 50,
-      },
-    ];
-  });
+  const [draftMembers, setDraftMembers] = useState<CollabBundleMember[]>(() => [
+    {
+      id: 'draft-lead',
+      name: currentProfile?.displayName || 'Lead Creator',
+      handle: currentProfile?.handle || '@mrbiggs717o',
+      role: currentProfile?.primaryTalent || 'Lead Creator',
+      splitPct: 50,
+    },
+    {
+      id: 'draft-partner',
+      name: '',
+      handle: '',
+      role: 'Co-Creator / Video / Styling',
+      splitPct: 50,
+    },
+  ]);
 
   // Spectating Brand Participation Drawer State
   const [participateBundleId, setParticipateBundleId] = useState<string | null>(null);
@@ -331,25 +324,12 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
       .filter((m) => m.name.trim() || m.handle.trim())
       .map((m, idx) => {
         const cleanHandle = normalizeHandle(m.handle, m.name);
-        const matched =
-          (currentProfile &&
-            currentProfile.handle.toLowerCase() === cleanHandle.toLowerCase() &&
-            currentProfile) ||
-          profiles.find((p) => p.handle.toLowerCase() === cleanHandle.toLowerCase()) ||
-          null;
-        const profileLockedPct =
-          matched?.preferredSplitPct && matched.preferredSplitPct > 0
-            ? Math.max(1, Math.min(95, Math.round(matched.preferredSplitPct)))
-            : null;
-        const isLocked = Boolean(m.lockedPreferredSplit || profileLockedPct);
         return {
           id: m.id || `m_${Date.now()}_${idx}`,
           name: m.name.trim() || m.handle.replace(/^@/, ''),
           handle: cleanHandle,
           role: m.role.trim() || 'Collaborator',
-          splitPct:
-            profileLockedPct ?? Math.max(1, Math.min(95, Math.round(Number(m.splitPct) || 0))),
-          ...(isLocked ? { lockedPreferredSplit: true } : {}),
+          splitPct: Math.max(1, Math.min(95, Math.round(Number(m.splitPct) || 0))),
         };
       });
 
@@ -358,26 +338,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
       return;
     }
 
-    const lockedSum = cleanMembers
-      .filter((m) => m.lockedPreferredSplit)
-      .reduce((s, m) => s + m.splitPct, 0);
-    const unlockedCount = cleanMembers.filter((m) => !m.lockedPreferredSplit).length;
-    if (lockedSum > 100 || (unlockedCount > 0 && lockedSum + unlockedCount > 100)) {
-      onShowToast?.(
-        'Locked Creator Splits Exceed 100%',
-        'Creators’ preferred profile splits are non-negotiable and cannot be reduced.'
-      );
-      return;
-    }
-
     const totalPct = cleanMembers.reduce((s, m) => s + m.splitPct, 0);
-    if (unlockedCount === 0 && totalPct !== 100) {
-      onShowToast?.(
-        'Locked Splits Must Total 100%',
-        `Combined locked creator splits currently equal ${totalPct}%.`
-      );
-      return;
-    }
     const normalizedMembers =
       totalPct === 100 ? cleanMembers : distributeEqualSplits(cleanMembers);
 
@@ -468,40 +429,12 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
     }
 
     const cleanJoinHandle = normalizeHandle(joinCreatorHandle, joinCreatorName);
-    const matchedProfile =
-      (currentProfile &&
-        currentProfile.handle.toLowerCase() === cleanJoinHandle.toLowerCase() &&
-        currentProfile) ||
-      profiles.find((p) => p.handle.toLowerCase() === cleanJoinHandle.toLowerCase()) ||
-      null;
-    const joinLockedPct =
-      matchedProfile?.preferredSplitPct && matchedProfile.preferredSplitPct > 0
-        ? Math.max(1, Math.min(95, Math.round(matchedProfile.preferredSplitPct)))
-        : null;
-
-    const existingLockedSum = teamUpTargetBundle.members
-      .filter((m) => m.lockedPreferredSplit)
-      .reduce((sum, m) => sum + m.splitPct, 0);
-    const nextLockedSum = existingLockedSum + (joinLockedPct || 0);
-    const nextUnlockedCount =
-      teamUpTargetBundle.members.filter((m) => !m.lockedPreferredSplit).length +
-      (joinLockedPct ? 0 : 1);
-
-    if (nextLockedSum > 100 || (nextUnlockedCount > 0 && nextLockedSum + nextUnlockedCount > 100)) {
-      onShowToast?.(
-        'Cannot Override Locked Creator Splits',
-        'Combined non-negotiable profile splits would exceed 100%.'
-      );
-      return;
-    }
-
     const newMember: CollabBundleMember = {
       id: `join_${Date.now().toString(36)}`,
       name: joinCreatorName.trim(),
       handle: cleanJoinHandle,
       role: joinCreatorRole.trim() || 'Collaborator',
-      splitPct: joinLockedPct ?? 0,
-      ...(joinLockedPct ? { lockedPreferredSplit: true } : {}),
+      splitPct: 0,
     };
 
     const nextList = bundles.map((b) => {
@@ -514,9 +447,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
     onTriggerHaptic(10);
     onShowToast?.(
       'Teamed Up on Collab Bundle',
-      joinLockedPct
-        ? `${newMember.handle} joined with locked ${joinLockedPct}% profile split`
-        : `${newMember.handle} joined ${teamUpTargetBundle.title}`
+      `${newMember.handle} joined ${teamUpTargetBundle.title}`
     );
     setTeamUpBundleId(null);
   };
@@ -756,10 +687,6 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                     onClick={() => {
                       if (draftMembers.length >= 5) return;
                       if (draftMembers.some((m) => m.handle.toLowerCase() === p.handle.toLowerCase())) return;
-                      const pLocked =
-                        p.preferredSplitPct && p.preferredSplitPct > 0
-                          ? Math.max(1, Math.min(95, Math.round(p.preferredSplitPct)))
-                          : null;
                       const emptyIdx = draftMembers.findIndex((m) => !m.name.trim() && !m.handle.trim());
                       if (emptyIdx >= 0) {
                         setDraftMembers((prev) =>
@@ -771,8 +698,6 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                                     name: p.displayName,
                                     handle: p.handle,
                                     role: p.primaryTalent || 'Creator',
-                                    splitPct: pLocked ?? m.splitPct,
-                                    lockedPreferredSplit: Boolean(pLocked),
                                   }
                                 : m
                             )
@@ -787,8 +712,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                               name: p.displayName,
                               handle: p.handle,
                               role: p.primaryTalent || 'Creator',
-                              splitPct: pLocked ?? 0,
-                              ...(pLocked ? { lockedPreferredSplit: true } : {}),
+                              splitPct: 0,
                             },
                           ])
                         );
@@ -797,7 +721,6 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                     className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-[10.5px] font-semibold text-slate-700 shrink-0 cursor-pointer"
                   >
                     + {p.handle}
-                    {p.preferredSplitPct && p.preferredSplitPct > 0 ? ` (${p.preferredSplitPct}% 🔒)` : ''}
                   </button>
                 ))}
               </div>

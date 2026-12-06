@@ -75,7 +75,8 @@ export type MerchFilterCategory =
   | 'shorts'
   | 'pants'
   | 'bundles'
-  | 'basketball-shoes';
+  | 'basketball-shoes'
+  | 'music-media';
 
 export type WardrobeAvailability = 'in_stock' | 'pre_order' | 'sold_out';
 

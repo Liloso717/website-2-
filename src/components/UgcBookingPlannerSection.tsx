@@ -135,30 +135,17 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
     return d.toISOString().slice(0, 10);
   });
   const [extraParticipants, setExtraParticipants] = useState('');
-  const lockedPreferredSplit =
-    creator.preferredSplitPct && creator.preferredSplitPct > 0
-      ? Math.max(1, Math.min(95, Math.round(creator.preferredSplitPct)))
-      : null;
-
   const [pricingModel, setPricingModel] = useState<UgcPricingModel>('firm');
   const [firmPriceUsd, setFirmPriceUsd] = useState(
     initialPreset ? String(initialPreset.priceUsd) : '450'
   );
-  const [splitPercentage, setSplitPercentage] = useState(
-    lockedPreferredSplit ? String(lockedPreferredSplit) : '25'
-  );
+  const [splitPercentage, setSplitPercentage] = useState('25');
   const [estimatedValueUsd, setEstimatedValueUsd] = useState('2000');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sharedBookingLink, setSharedBookingLink] = useState(false);
 
-  useEffect(() => {
-    if (lockedPreferredSplit) {
-      setSplitPercentage(String(lockedPreferredSplit));
-    }
-  }, [lockedPreferredSplit]);
-
-  const effectiveSplitPercentage = lockedPreferredSplit ?? (Number(splitPercentage) || 25);
+  const effectiveSplitPercentage = Math.max(1, Math.min(95, Math.round(Number(splitPercentage) || 25)));
 
   const applyPreset = (preset: BookingServicePreset) => {
     onTriggerHaptic(5);
@@ -225,11 +212,6 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
           : ' · VIP Single Agency Fee Only'
       }]`;
 
-      const lockedSplitNote =
-        pricingModel === 'percentage_split' && lockedPreferredSplit
-          ? ` [Creator Preferred Split Locked: ${lockedPreferredSplit}% · Non-Negotiable]`
-          : '';
-
       const created = await createUgcBooking({
         bookingRole,
         ownerName: ownerName.trim(),
@@ -240,12 +222,12 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
         creatorHandle: creator.handle,
         extraParticipants: extras,
         campaignTitle: campaignTitle.trim(),
-        campaignDetails: `${campaignDetails.trim()}${lockedSplitNote} ${depositSummaryNote}`,
+        campaignDetails: `${campaignDetails.trim()} ${depositSummaryNote}`,
         deliverables: deliverables.trim(),
         eventDate,
         pricingModel,
         firmPriceUsd: Number(firmPriceUsd) || 0,
-        splitPercentage: lockedPreferredSplit ?? (Number(splitPercentage) || 0),
+        splitPercentage: Number(splitPercentage) || 0,
         estimatedValueUsd: Number(estimatedValueUsd) || 0,
         isVipBrand: isVipMember,
       });
@@ -536,18 +518,6 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
               </div>
             </div>
 
-            {lockedPreferredSplit && (
-              <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-2 text-[11px] font-semibold text-[#1E3A8A] flex items-start gap-2">
-                <Lock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0 mt-0.5" />
-                <span>
-                  <strong className="font-extrabold">
-                    {creator.displayName} locked their preferred split at {lockedPreferredSplit}%.
-                  </strong>{' '}
-                  On split deals, brands and creators must honor this rate — it cannot be lowered, countered, or disagreed with.
-                </span>
-              </div>
-            )}
-
             {pricingModel === 'firm' ? (
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -567,33 +537,16 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    {lockedPreferredSplit
-                      ? 'Creator Preferred Split (Locked)'
-                      : 'Creator Revenue Split (%)'}
+                    Negotiated Revenue Split (%)
                   </label>
-                  {lockedPreferredSplit ? (
-                    <div
-                      aria-label={`Locked Creator Split ${lockedPreferredSplit}%`}
-                      className="w-full h-10 px-3 rounded-xl bg-slate-100 border border-[#BFDBFE] flex items-center justify-between text-sm font-extrabold tabular-nums text-[#0F172A] select-none cursor-not-allowed"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <Lock className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                        <span>{lockedPreferredSplit}%</span>
-                      </span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">
-                        Non-Negotiable
-                      </span>
-                    </div>
-                  ) : (
-                    <input
-                      type="number"
-                      min={1}
-                      max={95}
-                      value={splitPercentage}
-                      onChange={(e) => setSplitPercentage(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-sm font-extrabold tabular-nums text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
-                    />
-                  )}
+                  <input
+                    type="number"
+                    min={1}
+                    max={95}
+                    value={splitPercentage}
+                    onChange={(e) => setSplitPercentage(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-sm font-extrabold tabular-nums text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
+                  />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -635,7 +588,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                 <span>
                   {pricingModel === 'firm'
                     ? 'Booking Gross Value'
-                    : `Projected Creator Share (${effectiveSplitPercentage}%${lockedPreferredSplit ? ' Locked' : ''})`}
+                    : `Projected Creator Share (${effectiveSplitPercentage}%)`}
                 </span>
                 <span className="font-bold text-[#0F172A]">
                   {formatUsd(feeSummary.grossValueUsd)}

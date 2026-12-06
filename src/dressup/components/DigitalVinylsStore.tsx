@@ -494,11 +494,11 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                 <Equal className="w-3.5 h-3.5 text-white" strokeWidth={2.8} />
               </span>
               <span className="tracking-wide uppercase text-[11px] font-bold text-white/90">
-                Shop &amp; Support · Digital Storefront
+                Shop &amp; Support · IRL Merch &amp; Music
               </span>
             </div>
             <p className="text-[11.5px] text-white/55 mt-1">
-              Built for shoppers &amp; supporters—browse individual pieces, Digital Vinyls, or support directly without games or music.
+              Shop IRL apparel, physical 12&quot; Vinyl LPs, CDs &amp; Cassette Tapes (shipped to your door), plus Digital Vinyls.
             </p>
           </div>
 
@@ -578,7 +578,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
               }`}
             >
               <Disc3 className="w-4 h-4 shrink-0" />
-              <span className="tabular-nums">Digital Vinyls ({DIGITAL_VINYL_DROPS.length})</span>
+              <span className="tabular-nums">IRL &amp; Digital Music</span>
             </button>
 
             <button
@@ -937,8 +937,103 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
             </form>
           </div>
         ) : (
-          /* SECTION 2: DIGITAL VINYLS COLLECTOR VIEW */
-          <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-6 lg:gap-10 items-center">
+          /* SECTION 2: IRL PHYSICAL VINYL, CD & CASSETTE TAPE + DIGITAL VINYLS */
+          <div className="space-y-8">
+            {/* IRL PHYSICAL MUSIC PRESSINGS (SHIPS TO YOUR DOOR) */}
+            <section className="rounded-[24px] bg-[#18181D] border border-white/10 p-4 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#F7DF94]">
+                    IRL Physical Editions · Ships Worldwide
+                  </div>
+                  <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white mt-0.5">
+                    Physical Vinyl, CD &amp; Cassette Tape
+                  </h2>
+                  <p className="text-xs text-white/60 mt-1">
+                    Real physical formats shipped by TheWclubbiggs LLC — add straight to your Bag.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTick();
+                    setShowBag(true);
+                  }}
+                  className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/18 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>View Bag ({bagItemCount})</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {WARDROBE_ITEMS.filter((item) => item.merchCategory === 'music-media').map(
+                  (item) => {
+                    const listing = getItemPartnerListing(item);
+                    const defaultEdition = listing.sizes[0] || 'Standard';
+                    const inBagEntry = bag.find((b) => b.itemId === item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-2xl bg-[#111114] border border-white/10 p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-3">
+                          <div className="h-32 rounded-xl bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/8 flex items-center justify-center p-3">
+                            <ItemArtwork itemId={item.id} className="w-full h-full max-w-[140px]" />
+                          </div>
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10.5px] font-mono uppercase tracking-wider text-emerald-400">
+                                {listing.stockLabel}
+                              </span>
+                              <span className="text-sm font-extrabold text-white tabular-nums">
+                                ${item.price}
+                              </span>
+                            </div>
+                            <h3 className="text-sm font-bold text-white mt-1 leading-snug">
+                              {item.name}
+                            </h3>
+                            <p className="text-[11.5px] text-white/60 mt-1 leading-relaxed">
+                              {item.tagline}
+                            </p>
+                            <div className="text-[11px] text-white/45 mt-1.5">
+                              Editions: {listing.sizes.join(' · ')}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playTick();
+                              haptics.triggerTap();
+                              handleAddToBag(item, defaultEdition);
+                            }}
+                            className="flex-1 min-h-[40px] px-3 rounded-xl bg-white hover:bg-white/90 text-[#111113] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            {inBagEntry ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-700" strokeWidth={2.8} />
+                                <span>Add Another ({inBagEntry.qty} in Bag)</span>
+                              </>
+                            ) : (
+                              <>
+                                <ShoppingBag className="w-3.5 h-3.5" />
+                                <span>Add IRL to Bag · ${item.price}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+                )}
+              </div>
+            </section>
+
+            {/* DIGITAL VINYLS COLLECTOR SHOWCASE */}
+            <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-6 lg:gap-10 items-center pt-2 border-t border-white/10">
             {/* LEFT / TOP: Headline + Layered Vinyl Sleeve & Spinning Metallic Disc */}
             <div className="flex flex-col items-center text-center">
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -1349,6 +1444,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                 </form>
               )}
             </div>
+          </div>
           </div>
         )}
       </div>

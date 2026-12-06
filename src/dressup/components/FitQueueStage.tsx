@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { Camera, ShoppingBag, Sparkles } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -39,8 +39,12 @@ import { lazyWithRetry } from '../../utils/lazyWithRetry';
 const RunwayLineupStage = lazyWithRetry(() =>
   import('./RunwayLineupStage').then((m) => ({ default: m.RunwayLineupStage }))
 );
+import { IRL_MODEL_LOOKS } from '../data/irlModels';
+import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
+import type { IrlCheckoutSelection } from './IrlModelStage';
 
 export type StageFormation = 'queue' | 'rollcall';
+export type ModelViewMode = 'avatar' | 'irl';
 
 interface QueueLook {
   id: string;
@@ -89,6 +93,15 @@ interface FitQueueStageProps {
   onAdvertiseBrand?: () => void;
   onOpenShopFit?: () => void;
   onShopRunwayLook?: (look: RunwayQueueLook) => void;
+  modelViewMode: ModelViewMode;
+  onChangeModelViewMode: (next: ModelViewMode) => void;
+  activeIrlLookId: string;
+  onSelectIrlLookId: (lookId: string) => void;
+  onBuyIrlItems: (selection: IrlCheckoutSelection) => void;
+  onTryIrlLookOnAvatar: (itemIds: string[]) => void;
+  availableWs?: number;
+  avatarFitWCost?: number;
+  ownedAvatarItemIds?: string[];
 }
 
 function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
@@ -153,6 +166,15 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onAdvertiseBrand,
   onOpenShopFit,
   onShopRunwayLook,
+  modelViewMode,
+  onChangeModelViewMode,
+  activeIrlLookId,
+  onSelectIrlLookId,
+  onBuyIrlItems,
+  onTryIrlLookOnAvatar: _onTryIrlLookOnAvatar,
+  availableWs = 0,
+  avatarFitWCost = 0,
+  ownedAvatarItemIds = [],
 }) => {
   const [queuePos, setQueuePos] = useState(0);
   const [isDraggingLine, setIsDraggingLine] = useState(false);
@@ -239,6 +261,54 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const maxIndex = queueLooks.length - 1;
   const activeIndex = Math.max(0, Math.min(maxIndex, Math.round(queuePos)));
   const activeLook = queueLooks[activeIndex] ?? queueLooks[0];
+  const activeIrlLook = useMemo(
+    () =>
+      IRL_MODEL_LOOKS.find((look) => look.id === activeIrlLookId) ??
+      IRL_MODEL_LOOKS[0],
+    [activeIrlLookId]
+  );
+  const irlCheckoutItemIds = useMemo(() => {
+    const equippedMetas = liveEquippedItems
+      .map((eq) => getItemById(eq.itemId))
+      .filter((m): m is WardrobeItem => Boolean(m && m.availability !== 'sold_out'));
+
+    if (equippedMetas.length === 0) {
+      return activeIrlLook.hotspots.map((h) => h.itemId);
+    }
+
+    const occupiedSlots = new Set(
+      equippedMetas.filter((m) => m.slot !== 'free').map((m) => m.slot)
+    );
+    const merged: string[] = [];
+    const seen = new Set<string>();
+
+    // Start with the user's selected pieces on the IRL model so they appear first
+    for (const m of equippedMetas) {
+      if (!seen.has(m.id)) {
+        seen.add(m.id);
+        merged.push(m.id);
+      }
+    }
+    // Keep remaining Broadway IRL base pieces whose slots weren't replaced
+    for (const h of activeIrlLook.hotspots) {
+      if (seen.has(h.itemId)) continue;
+      const baseMeta = getItemById(h.itemId);
+      if (baseMeta && baseMeta.slot !== 'free' && occupiedSlots.has(baseMeta.slot)) {
+        continue;
+      }
+      seen.add(h.itemId);
+      merged.push(h.itemId);
+    }
+    return merged;
+  }, [liveEquippedItems, activeIrlLook]);
+  const irlCheckoutTotalUsd = useMemo(
+    () =>
+      irlCheckoutItemIds.reduce((sum, id) => {
+        const meta = getItemById(id);
+        return sum + (meta?.price ?? 0);
+      }, 0),
+    [irlCheckoutItemIds]
+  );
 
   const railItems = useMemo(() => {
     const activeSet = new Set(activeLook.itemIds);
@@ -650,9 +720,183 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     return () => anim.cancel();
   }, [posePulse, prefersReducedMotion]);
 
+  const renderStageToolbar = () => (
+    <div className="shrink-0 flex items-center justify-between gap-2 px-0.5">
+      <div
+        role="group"
+        aria-label="Switch between Avatar mode and IRL Model mode"
+        className="p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            if (modelViewMode !== 'avatar') {
+              onTickSound();
+              onChangeModelViewMode('avatar');
+            }
+          }}
+          aria-pressed={modelViewMode === 'avatar'}
+          className={`h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            modelViewMode === 'avatar'
+              ? 'bg-[#111111] text-white'
+              : 'text-[#3F3A34] hover:text-[#111111]'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>Avatar</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (modelViewMode !== 'irl') {
+              onTickSound();
+              onChangeModelViewMode('irl');
+            }
+          }}
+          aria-pressed={modelViewMode === 'irl'}
+          className={`h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            modelViewMode === 'irl'
+              ? 'bg-[#111111] text-white'
+              : 'text-[#3F3A34] hover:text-[#111111]'
+          }`}
+        >
+          <Camera className="w-3.5 h-3.5 shrink-0" />
+          <span>IRL Model</span>
+        </button>
+      </div>
+
+      {modelViewMode === 'avatar' &&
+      onOpenShopFit &&
+      formation !== 'rollcall' ? (
+        <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+          <div
+            className="h-9 px-2.5 sm:px-3 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-1 text-[11px] font-mono-tabular font-extrabold text-[#111111] whitespace-nowrap shrink-0"
+            title="Virtual W's balance for Avatar mode shop"
+          >
+            <span className="text-[#0D2F8A]">{availableWs.toLocaleString()}</span>
+            <span className="text-[#5C554C]">W&apos;s</span>
+          </div>
+          <StudioTooltip
+            label="Avatar Shop (Virtual W's)"
+            hint="Unlock equipped Avatar pieces using your virtual W's balance"
+            placement="bottom"
+          >
+            <button
+              type="button"
+              onClick={onOpenShopFit}
+              className="sims4-btn-confirm h-9 px-3 sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+              <span>
+                {avatarFitWCost > 0
+                  ? `Unlock · ${avatarFitWCost.toLocaleString()} W's`
+                  : liveEquippedItems.length > 0
+                  ? 'Fit Owned'
+                  : "Shop · W's"}
+              </span>
+            </button>
+          </StudioTooltip>
+        </div>
+      ) : modelViewMode === 'irl' && formation !== 'rollcall' ? (
+        <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+          {IRL_MODEL_LOOKS.length > 1 && (
+            <div
+              role="tablist"
+              aria-label="Select IRL model photo"
+              className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 shrink-0"
+            >
+              {IRL_MODEL_LOOKS.map((look) => {
+                const active = look.id === activeIrlLook.id;
+                return (
+                  <button
+                    key={look.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      onTickSound();
+                      onSelectIrlLookId(look.id);
+                    }}
+                    className={`h-7 px-2.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#111111] text-white'
+                        : 'text-[#4F4840] hover:text-[#111111]'
+                    }`}
+                  >
+                    {look.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <StudioTooltip
+            label="Buy IRL Fit (USD)"
+            hint="Purchase real physical clothing items in USD"
+            placement="bottom"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                onBuyIrlItems({
+                  look: activeIrlLook,
+                  itemIds: irlCheckoutItemIds,
+                })
+              }
+              className="sims4-btn-confirm h-9 px-3 sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+              <span>Buy IRL · ${irlCheckoutTotalUsd.toLocaleString()}</span>
+            </button>
+          </StudioTooltip>
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="flex-1 md:min-h-0 flex flex-col justify-between gap-2">
-      {/* Pure Hero-First Stage (ZERO HUD buttons, ZERO words blocking hero) + Seamless Non-Overlapping Wardrobe */}
+      {renderStageToolbar()}
+
+      {/* Mobile IRL Model Look Switcher (only shown when multiple IRL looks exist) */}
+      {modelViewMode === 'irl' &&
+        formation !== 'rollcall' &&
+        IRL_MODEL_LOOKS.length > 1 && (
+          <div className="sm:hidden shrink-0 flex items-center justify-between gap-2 px-0.5">
+            <div
+              role="tablist"
+              aria-label="Select IRL model photo"
+              className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15"
+            >
+              {IRL_MODEL_LOOKS.map((look) => {
+                const active = look.id === activeIrlLook.id;
+                return (
+                  <button
+                    key={look.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      onTickSound();
+                      onSelectIrlLookId(look.id);
+                    }}
+                    className={`h-7 px-2.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#111111] text-white'
+                        : 'text-[#4F4840] hover:text-[#111111]'
+                    }`}
+                  >
+                    {look.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-[10.5px] font-bold text-[#5E5242] truncate">
+              {activeIrlLook.title}
+            </span>
+          </div>
+        )}
+
+      {/* Pure Unobstructed Hero-First Stage (ZERO HUD buttons over the model) + Non-Overlapping Wardrobe */}
       <div className="relative flex-1 md:min-h-0 flex flex-col md:flex-row gap-2.5 md:overflow-hidden">
         <div
           ref={stageContainerRef}
@@ -685,8 +929,15 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               : 'cursor-grab'
           }`}
         >
-          {/* RUNWAY CAROUSEL MODE: Full-Priority Center Hero on Interactive Brushed-Chrome Turntable Pedestal */}
-          {formation === 'queue' && (
+          {/* RUNWAY CAROUSEL MODE: Full-Priority Center Hero (Virtual Avatar or IRL Model with live dressed clothing) */}
+          {formation === 'queue' && modelViewMode === 'irl' && (
+            <IrlModelDressedPhoto
+              look={activeIrlLook}
+              equippedItems={liveEquippedItems}
+            />
+          )}
+
+          {formation === 'queue' && modelViewMode === 'avatar' && (
             <>
               {/* Soft Studio Spotlight & Ambient Aura Halo (Zero Hero Clutter) */}
               <div
@@ -852,6 +1103,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         digitalTwin={look.isUserLive ? digitalTwin : null}
                         angle={lookAngle}
                         poseId={isServed ? activePoseId : 'default'}
+                        enableNedo3D={isServed}
+                        turntableDeg={isServed ? pedestalDeg : 0}
+                        settlePulse={isServed ? equipPulse + posePulse : 0}
                         alt={
                           look.isUserLive && digitalTwin
                             ? `${digitalTwin.name} virtual try-on`
@@ -926,30 +1180,6 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               />
             </Suspense>
           )}
-
-          {/* Shop Fit CTA Positioned Right Beside the Turntable Model (Runway Lineup has its own dedicated Shop Panel) */}
-          {onOpenShopFit && formation !== 'rollcall' && (
-            <div
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              className="absolute z-[36] bottom-2.5 right-2.5 sm:bottom-4 sm:right-4"
-            >
-              <StudioTooltip
-                label="Shop This Fit IRL"
-                hint="Partner brand links or signed thermal receipt"
-                placement="top"
-              >
-                <button
-                  type="button"
-                  onClick={onOpenShopFit}
-                  className="sims4-btn-confirm h-9 sm:h-10 px-3.5 sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shadow-[0_6px_18px_rgba(27,24,21,0.22)]"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 stroke-[2.5]" />
-                  <span>Shop Fit</span>
-                </button>
-              </StudioTooltip>
-            </div>
-          )}
         </div>
 
         {/* Non-Overlapping Wardrobe Drawer (Beside Hero on Desktop, Spacious Scrollable Bottom Sheet on Mobile) */}
@@ -991,6 +1221,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 dripStats={dripStats}
                 totalPrice={totalPrice}
                 onAdvertiseBrand={onAdvertiseBrand}
+                availableWs={availableWs}
+                avatarFitWCost={avatarFitWCost}
+                ownedAvatarItemIds={ownedAvatarItemIds}
+                pricingMode={modelViewMode === 'irl' ? 'usd' : 'ws'}
+                activeIrlLook={modelViewMode === 'irl' ? activeIrlLook : null}
               />
             </motion.aside>
           )}

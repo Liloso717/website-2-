@@ -955,6 +955,173 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
         </svg>
       );
 
+    case 'wcb-vinyl-lp':
+      return (
+        <svg viewBox="0 0 180 140" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="wcbVinylDisc" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#1E1B18" />
+              <stop offset="48%" stopColor="#0E0D0C" />
+              <stop offset="68%" stopColor="#2A2623" />
+              <stop offset="100%" stopColor="#0B0A09" />
+            </radialGradient>
+            <linearGradient id="wcbVinylSleeve" x1="16" y1="18" x2="108" y2="122" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#2B1C12" />
+              <stop offset="55%" stopColor="#17120E" />
+              <stop offset="100%" stopColor="#0E0C0A" />
+            </linearGradient>
+          </defs>
+          {/* Peeking 12" Vinyl Disc */}
+          <circle cx="114" cy="70" r="49" fill="url(#wcbVinylDisc)" stroke="#181412" strokeWidth="3.5" />
+          <circle cx="114" cy="70" r="41" stroke="#3F3A36" strokeWidth="1.2" opacity="0.7" />
+          <circle cx="114" cy="70" r="33" stroke="#3F3A36" strokeWidth="1.2" opacity="0.6" />
+          <circle cx="114" cy="70" r="25" stroke="#3F3A36" strokeWidth="1.1" opacity="0.5" />
+          {/* Gold Center Label */}
+          <circle cx="114" cy="70" r="16" fill="#E5C158" stroke="#181412" strokeWidth="2.5" />
+          <text x="114" y="73" textAnchor="middle" fill="#181412" fontSize="8" fontWeight="900">717</text>
+          <circle cx="114" cy="70" r="3" fill="#181412" />
+          {/* Gatefold Sleeve */}
+          <rect x="16" y="18" width="96" height="104" rx="8" fill="url(#wcbVinylSleeve)" stroke="#D4AF37" strokeWidth="3.2" />
+          <rect x="26" y="29" width="76" height="54" rx="5" fill="#FAF3E1" stroke="#D4AF37" strokeWidth="1.8" />
+          <text x="64" y="53" textAnchor="middle" fill="#181412" fontSize="11" fontWeight="900">W CLUB</text>
+          <text x="64" y="67" textAnchor="middle" fill="#B87314" fontSize="8.5" fontWeight="800">12&quot; VINYL LP</text>
+          <text x="64" y="102" textAnchor="middle" fill="#F3D98B" fontSize="8" fontWeight="700" letterSpacing="1.4">180G PRESSING</text>
+        </svg>
+      );
+
+    case 'wcb-cassette-tape':
+      return (
+        <svg viewBox="0 0 180 130" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="wcbCassetteShell" x1="18" y1="20" x2="162" y2="112" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#2C2A29" />
+              <stop offset="50%" stopColor="#171615" />
+              <stop offset="100%" stopColor="#0E0D0C" />
+            </linearGradient>
+          </defs>
+          {/* Outer Cassette Shell */}
+          <rect x="16" y="20" width="148" height="92" rx="10" fill="url(#wcbCassetteShell)" stroke="#181412" strokeWidth="4" />
+          {/* Corner Screws */}
+          <circle cx="26" cy="30" r="2.6" fill="#94A3B8" />
+          <circle cx="154" cy="30" r="2.6" fill="#94A3B8" />
+          <circle cx="26" cy="102" r="2.6" fill="#94A3B8" />
+          <circle cx="154" cy="102" r="2.6" fill="#94A3B8" />
+          {/* Cream Label Strip */}
+          <rect x="28" y="30" width="124" height="50" rx="5" fill="#FAF3E1" stroke="#D4AF37" strokeWidth="2.2" />
+          <rect x="28" y="30" width="124" height="14" rx="3" fill="#C84B1C" />
+          <text x="90" y="40.5" textAnchor="middle" fill="#FFFFFF" fontSize="8.5" fontWeight="900" letterSpacing="1.2">THE W CLUB · SIDE A</text>
+          {/* Tape Window & Dual Reels */}
+          <rect x="44" y="49" width="92" height="24" rx="12" fill="#181412" stroke="#475569" strokeWidth="1.8" />
+          <circle cx="62" cy="61" r="8" fill="#FAF3E1" stroke="#D4AF37" strokeWidth="2" />
+          <circle cx="62" cy="61" r="3" fill="#181412" />
+          <circle cx="118" cy="61" r="8" fill="#FAF3E1" stroke="#D4AF37" strokeWidth="2" />
+          <circle cx="118" cy="61" r="3" fill="#181412" />
+          <rect x="74" y="55" width="32" height="12" rx="2" fill="#334155" />
+          {/* Bottom Capstan Trapezoid */}
+          <path d="M44 112L52 90H128L136 112H44Z" fill="#272422" stroke="#57534E" strokeWidth="2" />
+          <circle cx="64" cy="102" r="3.5" fill="#0B0A09" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="116" cy="102" r="3.5" fill="#0B0A09" stroke="#94A3B8" strokeWidth="1.5" />
+        </svg>
+      );
+
+    case 'wcb-collector-cd':
+      return (
+        <svg viewBox="0 0 180 140" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="wcbCdSheen" x1="68" y1="22" x2="156" y2="118" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#F8FAFC" />
+              <stop offset="28%" stopColor="#BAE6FD" />
+              <stop offset="52%" stopColor="#FDE68A" />
+              <stop offset="76%" stopColor="#DDD6FE" />
+              <stop offset="100%" stopColor="#E2E8F0" />
+            </linearGradient>
+          </defs>
+          {/* Peeking Iridescent Compact Disc */}
+          <circle cx="115" cy="70" r="46" fill="url(#wcbCdSheen)" stroke="#334155" strokeWidth="3" />
+          <circle cx="115" cy="70" r="36" stroke="#FFFFFF" strokeWidth="1.6" opacity="0.7" />
+          <circle cx="115" cy="70" r="15" fill="#CBD5E1" stroke="#475569" strokeWidth="2" />
+          <circle cx="115" cy="70" r="7" fill="#FFFFFF" stroke="#334155" strokeWidth="2" />
+          {/* Clear Jewel Case Front Cover */}
+          <rect x="18" y="20" width="96" height="100" rx="7" fill="#111827" stroke="#CBD5E1" strokeWidth="3.2" />
+          {/* Left Spine Ridges */}
+          <rect x="20" y="22" width="12" height="96" rx="3" fill="#E2E8F0" />
+          <path d="M24 32V108M28 32V108" stroke="#94A3B8" strokeWidth="1.4" />
+          {/* Cover Artwork */}
+          <rect x="36" y="29" width="70" height="82" rx="4" fill="#1E293B" stroke="#E5C158" strokeWidth="1.8" />
+          <text x="71" y="59" textAnchor="middle" fill="#FFFFFF" fontSize="10.5" fontWeight="900">W CLUB</text>
+          <text x="71" y="73" textAnchor="middle" fill="#F7DF94" fontSize="8" fontWeight="800">COLLECTOR CD</text>
+          <text x="71" y="96" textAnchor="middle" fill="#94A3B8" fontSize="7" fontWeight="700">DIGITAL AUDIO</text>
+        </svg>
+      );
+
+    case 'irl-broadway-bandana':
+      return (
+        <svg viewBox="0 0 180 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22 66C36 32 144 32 158 66C146 80 120 84 90 84C60 84 34 80 22 66Z" fill="#6F5438" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M36 60C54 44 126 44 144 60" stroke="#D8B683" strokeWidth="4" strokeDasharray="6 6" strokeLinecap="round" />
+          <path d="M46 72C66 64 114 64 134 72" stroke="#241B14" strokeWidth="3.5" strokeLinecap="round" />
+          <circle cx="90" cy="58" r="8" fill="#E8D2A6" stroke="#181412" strokeWidth="2.5" />
+          <circle cx="62" cy="61" r="4.5" fill="#E8D2A6" />
+          <circle cx="118" cy="61" r="4.5" fill="#E8D2A6" />
+        </svg>
+      );
+
+    case 'irl-stone-zip-hoodie':
+      return (
+        <svg viewBox="0 0 180 150" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M62 24C62 12 118 12 118 24L154 42L168 116L146 120L132 70V132H48V70L34 120L12 116L26 42L62 24Z" fill="#9A9185" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M68 24C74 42 106 42 112 24" fill="#776E64" stroke="#181412" strokeWidth="3" />
+          <path d="M90 36V132" stroke="#2B2621" strokeWidth="3.5" />
+          <path d="M90 42V128" stroke="#D6CEC2" strokeWidth="1.5" strokeDasharray="3 3" />
+          <path d="M56 96H82V122H56V96ZM98 96H124V122H98V96Z" fill="#8A8175" stroke="#181412" strokeWidth="2.5" />
+        </svg>
+      );
+
+    case 'irl-waffle-knit-top':
+      return (
+        <svg viewBox="0 0 180 150" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M64 20L24 38L12 112L32 116L48 66V128H132V66L148 116L168 112L156 38L116 20C106 34 74 34 64 20Z" fill="#A69F95" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M48 114H132V128H48V114Z" fill="#5D5148" stroke="#181412" strokeWidth="3" />
+          <path d="M58 52H122M58 66H122M58 80H122M58 94H122" stroke="#857E74" strokeWidth="1.6" strokeDasharray="4 4" />
+          <path d="M74 26L90 40L106 26" stroke="#181412" strokeWidth="3" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'irl-leather-belt':
+      return (
+        <svg viewBox="0 0 180 110" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="16" y="42" width="120" height="26" rx="5" fill="#6F4428" stroke="#181412" strokeWidth="4" />
+          <path d="M24 55H124" stroke="#9B6844" strokeWidth="2" strokeDasharray="5 5" />
+          <rect x="128" y="36" width="34" height="38" rx="6" fill="#CBD5E1" stroke="#181412" strokeWidth="4" />
+          <rect x="136" y="44" width="18" height="22" rx="3" fill="#FAF3E1" stroke="#181412" strokeWidth="2.5" />
+          <path d="M128 55H148" stroke="#181412" strokeWidth="4" strokeLinecap="round" />
+          <circle cx="46" cy="55" r="2.8" fill="#181412" />
+          <circle cx="64" cy="55" r="2.8" fill="#181412" />
+          <circle cx="82" cy="55" r="2.8" fill="#181412" />
+        </svg>
+      );
+
+    case 'irl-lightwash-denim':
+      return (
+        <svg viewBox="0 0 150 160" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 16H114L124 146H86L75 68L64 146H26L36 16Z" fill="#8FB4D8" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M36 30H114" stroke="#53789C" strokeWidth="3" />
+          <path d="M75 16V56" stroke="#53789C" strokeWidth="2.8" />
+          <path d="M40 34C48 46 56 46 62 34M88 34C94 46 102 46 110 34" stroke="#53789C" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M42 74L56 76M94 74L108 76M36 112L54 114M96 112L114 114" stroke="#C7DFF5" strokeWidth="3" strokeLinecap="round" opacity="0.85" />
+        </svg>
+      );
+
+    case 'irl-suede-boots':
+      return (
+        <svg viewBox="0 0 170 130" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M38 22H82V68L130 76C144 79 152 88 152 98V104H30V32C30 26 33 22 38 22Z" fill="#735843" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M30 98H152V110C152 114 148 117 142 117H36C32 117 30 114 30 109V98Z" fill="#27221E" stroke="#181412" strokeWidth="4" />
+          <path d="M46 40H74M46 54H74" stroke="#523C2C" strokeWidth="3" strokeLinecap="round" />
+          <path d="M84 74C96 80 106 88 116 92" stroke="#9B7C64" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      );
+
     case 'glint-burst':
     default:
       return (

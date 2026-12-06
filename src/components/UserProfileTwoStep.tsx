@@ -13,6 +13,7 @@ import {
   Coins,
   Crown,
   Disc3,
+  Gift,
   Music,
   Play,
   Sparkles,
@@ -119,6 +120,8 @@ interface UserProfileTwoStepProps {
   onTriggerHaptic: (pattern?: number | number[]) => void;
   onShowToast?: (title: string, subtitle?: string) => void;
   onPreviewPublicProfile?: (profile: ListenerProfile) => void;
+  embeddedInSocial?: boolean;
+  onOpenSocialFeed?: () => void;
 }
 
 function buildSmoothSplinePath(pts: { x: number; y: number }[]): string {
@@ -145,6 +148,7 @@ export function UserProfileTwoStep({
   profile,
   levelInfo,
   xpScore,
+  clubPoints,
   effectiveListenSeconds,
   effectiveTracksPlayed,
   savedTrackCount,
@@ -173,12 +177,15 @@ export function UserProfileTwoStep({
   onTriggerHaptic,
   onShowToast,
   onPreviewPublicProfile,
+  embeddedInSocial = false,
+  onOpenSocialFeed,
 }: UserProfileTwoStepProps) {
   const [activeDomain, setActiveDomain] = useState<ProfileDomain>('ugc');
   const [activeUgcTab, setActiveUgcTab] = useState<UgcCategoryTab>('overview');
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
   const [selectedHabitDayKey, setSelectedHabitDayKey] = useState<string | null>(null);
   const [showQuickSetup, setShowQuickSetup] = useState<boolean>(() => !profile);
+  const [showCreatorTools, setShowCreatorTools] = useState<boolean>(() => !embeddedInSocial);
   const pendingAgeRef = useRef<string>('');
   const profileCardRef = useRef<HTMLDivElement | null>(null);
   const habitSectionRef = useRef<HTMLDivElement | null>(null);
@@ -452,51 +459,81 @@ export function UserProfileTwoStep({
         loadStage >= 1 ? 'opacity-100' : 'opacity-0'
       }`}
     >
-      {/* STRAIGHT-TO-THE-POINT ORIENTATION BAR */}
-      <div className="rounded-2xl bg-slate-50 border border-slate-200/85 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <div className="text-xs font-bold text-slate-900">
-            {profile ? `Welcome back, ${profile.displayName}` : 'Set up your WClub Profile in 30 seconds'}
+      {/* ORIENTATION BAR — Compact single-row when embedded in WClub Social */}
+      {embeddedInSocial ? (
+        profile ? (
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[#111111] truncate">
+                Edit Profile &amp; Creator Hub
+              </div>
+              <p className="text-xs text-neutral-500 truncate">
+                Update your card, UGC stats, and music profile.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowQuickSetup((prev) => !prev);
+                onTriggerHaptic(6);
+              }}
+              className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors border ${
+                showQuickSetup
+                  ? 'bg-[#111111] text-white border-[#111111]'
+                  : 'bg-white hover:bg-neutral-100 text-[#111111] border-neutral-200'
+              }`}
+            >
+              {showQuickSetup ? 'Hide Setup' : 'Quick Setup'}
+            </button>
           </div>
-          <p className="text-[11px] text-slate-600 leading-snug">
-            Your card appears in WClub Social, Talent &amp; Deals, and Leaderboards — edit inline below or use Quick Setup.
-          </p>
+        ) : null
+      ) : (
+        <div className="rounded-2xl bg-slate-50 border border-slate-200/85 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-slate-900">
+              {profile ? `Welcome back, ${profile.displayName}` : 'Set up your WClub Profile in 30 seconds'}
+            </div>
+            <p className="text-[11px] text-slate-600 leading-snug">
+              Your card appears in WClub Social, Talent &amp; Deals, and Leaderboards — edit inline below or use Quick Setup.
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setShowQuickSetup((prev) => !prev);
+                onTriggerHaptic(6);
+              }}
+              className={`h-8 px-3 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors border ${
+                showQuickSetup
+                  ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                  : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
+              }`}
+            >
+              <Sparkles className="w-3 h-3 text-teal-500" />
+              <span>{showQuickSetup ? 'Hide Setup' : 'Quick Setup'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(8);
+                onNavigateModal('club');
+              }}
+              className="h-8 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span>WClub Social</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setShowQuickSetup((prev) => !prev);
-              onTriggerHaptic(6);
-            }}
-            className={`h-8 px-3 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors border ${
-              showQuickSetup
-                ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
-            }`}
-          >
-            <Sparkles className="w-3 h-3 text-teal-500" />
-            <span>{showQuickSetup ? 'Hide Setup' : 'Quick Setup'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic(8);
-              onNavigateModal('club');
-            }}
-            className="h-8 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
-          >
-            <span>WClub Social</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* EASY 3-STEP PROFILE ONBOARDING WIZARD */}
       {showQuickSetup && (
         <div className={revealClass(1, 'translate-y-2')}>
           <ProfileQuickOnboarding
             profile={profile}
+            embeddedInSocial={embeddedInSocial}
             onSaveProfile={onSaveProfile}
             onAgePendingSave={(nextAge) => {
               pendingAgeRef.current = nextAge;
@@ -504,7 +541,11 @@ export function UserProfileTwoStep({
             onDone={(goToVipSocial) => {
               setShowQuickSetup(false);
               if (goToVipSocial) {
-                onNavigateModal('club');
+                if (onOpenSocialFeed) {
+                  onOpenSocialFeed();
+                } else {
+                  onNavigateModal('club');
+                }
               }
             }}
             onSkip={() => setShowQuickSetup(false)}
@@ -514,6 +555,9 @@ export function UserProfileTwoStep({
         </div>
       )}
 
+      {/* Hide heavy hub cards during initial embedded onboarding until profile is created or setup skipped */}
+      {(!embeddedInSocial || Boolean(profile) || !showQuickSetup) && (
+      <>
       {/* ===================================================================== */}
       {/* INTERACTIVE PROFILE CARD — EDIT DIRECTLY ON THE CARD (ZERO BOXES)     */}
       {/* ===================================================================== */}
@@ -525,6 +569,7 @@ export function UserProfileTwoStep({
           averageRating={myRatingStats.average}
           reviewCount={myRatingStats.count}
           profileReviews={profileReviews}
+          allProfiles={allProfiles}
           coreMetrics={coreMetrics}
           totalPoints={totalCorePoints}
           ugcBookings={ugcBookings}
@@ -748,53 +793,107 @@ export function UserProfileTwoStep({
                 </div>
               </div>
 
-              {/* OPTIONAL PAID MEMBER 1-LINE BAR */}
-              <div className="rounded-2xl bg-[#0F172A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Crown className="w-4 h-4 text-amber-300 shrink-0" />
-                  <span className="text-xs font-bold text-white/95 truncate">
-                    {isOfficialMember
-                      ? `Member Active · ${memberTier || 'All-Access'}`
-                      : 'Member Pass · Lower UGC Fees & Vault Access'}
+              {/* UNIFIED LOYALTY REWARDS MEMBERSHIP CARD (Being a Member = Loyalty Rewards) */}
+              <div
+                className={`rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 ${
+                  embeddedInSocial
+                    ? 'bg-[#111111] text-white'
+                    : 'bg-[#0F172A] text-white border border-slate-800 shadow-xs'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-300/25 flex items-center justify-center shrink-0">
+                    {isOfficialMember ? (
+                      <Crown className="w-4 h-4 text-amber-300" />
+                    ) : (
+                      <Gift className="w-4 h-4 text-amber-300" />
+                    )}
                   </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="text-xs sm:text-[13px] font-extrabold text-white truncate">
+                        {isOfficialMember
+                          ? `Loyalty Rewards Member · ${memberTier || 'All-Access'}`
+                          : 'Loyalty Rewards Membership'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-white/70 truncate tabular-nums mt-0.5">
+                      {clubPoints.toLocaleString()} Club Pts available ·{' '}
+                      {isOfficialMember ? 'Member perks & vault active' : 'Lower UGC fees, tiers & vault perks'}
+                    </div>
+                  </div>
                 </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic(8);
+                      onNavigateModal('rewards');
+                    }}
+                    className="px-3 py-2 min-h-[36px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                  >
+                    <span>Rewards &amp; Tiers</span>
+                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.6} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic(8);
+                      onNavigateModal('member');
+                    }}
+                    className="px-3 py-2 min-h-[36px] rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                  >
+                    <span>{isOfficialMember ? 'Vault' : 'Join'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* COLLAPSIBLE SERVICES, SUBSCRIPTIONS & REFERRAL HUB WHEN EMBEDDED */}
+              {embeddedInSocial && (
                 <button
                   type="button"
                   onClick={() => {
-                    onTriggerHaptic(8);
-                    onNavigateModal('member');
+                    onTriggerHaptic(5);
+                    setShowCreatorTools((prev) => !prev);
                   }}
-                  className="px-3.5 py-2 min-h-[38px] rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+                  className="w-full min-h-[42px] px-4 py-2.5 rounded-2xl bg-white hover:bg-neutral-50 border border-neutral-200/80 text-xs font-bold text-[#111111] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
-                  <span>{isOfficialMember ? 'Open Vault' : 'Member Pass'}</span>
-                  <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.6} />
+                  <span>Services, Subscriptions &amp; Referrals</span>
+                  <span className="text-neutral-500 font-semibold">
+                    {showCreatorTools ? 'Hide' : 'Manage'}
+                  </span>
                 </button>
-              </div>
-
-              {/* PROFILE QUICK FACTS, BOOK ME SERVICES (BUNDLES · SHOUTOUTS · MODEL/FITTING/HAIR) & CREATOR SUBSCRIPTIONS */}
-              {profile && (
-                <CreatorServicesAndSubsSection
-                  targetProfile={profile}
-                  currentProfile={profile}
-                  isOwner
-                  isVipMember={isOfficialMember}
-                  onTriggerHaptic={onTriggerHaptic}
-                  onShowToast={onShowToast}
-                />
               )}
 
-              {/* UGC BOOKING PLANNER & REFERRAL HUB */}
-              <ProfileProgressPhotoBox
-                profile={profile}
-                profileReviews={profileReviews}
-                portfolioItems={portfolioItems}
-                ugcBookings={ugcBookings}
-                isOfficialMember={isOfficialMember}
-                onClaimReferralCode={onClaimReferralCode}
-                onNavigateModal={onNavigateModal}
-                onTriggerHaptic={onTriggerHaptic}
-                onShowToast={onShowToast}
-              />
+              {showCreatorTools && (
+                <>
+                  {/* PROFILE QUICK FACTS, BOOK ME SERVICES & CREATOR SUBSCRIPTIONS */}
+                  {profile && (
+                    <CreatorServicesAndSubsSection
+                      targetProfile={profile}
+                      currentProfile={profile}
+                      isOwner
+                      isVipMember={isOfficialMember}
+                      onTriggerHaptic={onTriggerHaptic}
+                      onShowToast={onShowToast}
+                    />
+                  )}
+
+                  {/* UGC BOOKING PLANNER & REFERRAL HUB */}
+                  <ProfileProgressPhotoBox
+                    profile={profile}
+                    profileReviews={profileReviews}
+                    portfolioItems={portfolioItems}
+                    ugcBookings={ugcBookings}
+                    isOfficialMember={isOfficialMember}
+                    onClaimReferralCode={onClaimReferralCode}
+                    onNavigateModal={onNavigateModal}
+                    onTriggerHaptic={onTriggerHaptic}
+                    onShowToast={onShowToast}
+                  />
+                </>
+              )}
             </div>
           )}
 
@@ -1316,6 +1415,8 @@ export function UserProfileTwoStep({
             </button>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

@@ -96,8 +96,10 @@ export function TourModal({
   const [availabilityByDate, setAvailabilityByDate] = useState<
     Record<string, BookingAvailabilitySlot>
   >({});
-  const [showFullDirectory, setShowFullDirectory] = useState<boolean>(false);
-  const [menuShowAllOptions, setMenuShowAllOptions] = useState<boolean>(false);
+  const [bookMeHubView, setBookMeHubView] = useState<'intro-folder' | 'folder' | 'full-list'>(
+    'intro-folder'
+  );
+  const [selectedMenuFolderId, setSelectedMenuFolderId] = useState<BookMeGroupId>('ads');
   const [activeGroupFilter, setActiveGroupFilter] = useState<'all' | BookMeGroupId>('all');
   const [serviceQuery, setServiceQuery] = useState('');
   const [serviceSort, setServiceSort] = useState<'featured' | 'az'>('featured');
@@ -395,11 +397,11 @@ export function TourModal({
     <div ref={containerRef} className="space-y-2.5 sm:space-y-3 animate-fadeIn">
       {/* Top Bar: Compact Single-Row Navigation & Calendar Utilities */}
       <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-0.5">
-        {subView === 'menu' && !showFullDirectory ? (
+        {subView === 'menu' && bookMeHubView === 'intro-folder' ? (
           <div className="hidden sm:flex items-center gap-1.5 text-xs text-white/75 shrink-0">
             <Calendar className="w-3.5 h-3.5 text-[#E9DFC9] shrink-0" />
             <span className="font-medium tracking-wide whitespace-nowrap">
-              Quick Booking &amp; Direct Inquiries
+              Quick Booking · 5 Folders · Full List
             </span>
           </div>
         ) : (
@@ -410,7 +412,7 @@ export function TourModal({
               if (subView !== 'menu') {
                 navigateSubView('menu');
               } else {
-                setShowFullDirectory(false);
+                setBookMeHubView('intro-folder');
               }
             }}
             className="px-3 py-1.5 min-h-[36px] rounded-lg bg-[#F4F1EA] hover:bg-white text-[#1A1715] text-xs font-semibold shadow-sm border border-[#D8D1C4] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
@@ -502,10 +504,9 @@ export function TourModal({
       )}
 
       {/* ==================================================================== */}
-      {/* STEP 1: SIMPLE BOOK ME (BENTO CARDS + INLINE CONVERSATIONAL SHEET)   */}
-      {/*         WITH FULL LIST / 5 COLORED FOLDERS DIRECTORY                 */}
+      {/* STEP 1: BIG FOLDER HUB (QUICK BOOKING · 5 FOLDERS · FULL LIST)       */}
       {/* ==================================================================== */}
-      {subView === 'menu' && !showFullDirectory && (
+      {subView === 'menu' && bookMeHubView === 'intro-folder' && (
         <SimpleBookMeView
           availabilityByDate={availabilityByDate}
           currentUser={currentUser}
@@ -514,15 +515,25 @@ export function TourModal({
           setPendingBooking={setPendingBooking}
           setTourBookingForm={setTourBookingForm}
           tourBookingForm={tourBookingForm}
-          onOpenFullDirectory={() => setShowFullDirectory(true)}
+          onOpenFolder={(folderId) => {
+            setSelectedMenuFolderId(folderId);
+            setBookMeHubView('folder');
+          }}
+          onOpenFullList={() => {
+            setBookMeHubView('full-list');
+          }}
         />
       )}
 
-      {subView === 'menu' && showFullDirectory && (
+      {/* ==================================================================== */}
+      {/* OPTION 2 (OPENED COLORED FOLDER) OR OPTION 3 (FULL LIST DIRECTORY)   */}
+      {/* ==================================================================== */}
+      {subView === 'menu' && (bookMeHubView === 'folder' || bookMeHubView === 'full-list') && (
         <MenuView
+          mode={bookMeHubView}
+          activeFolderId={selectedMenuFolderId}
+          onSelectFolder={setSelectedMenuFolderId}
           activeGroupFilter={activeGroupFilter}
-          showFullList={menuShowAllOptions}
-          setShowFullList={setMenuShowAllOptions}
           navigateSubView={navigateSubView}
           onOpenCalendar={onOpenCalendar}
           serviceQuery={serviceQuery}

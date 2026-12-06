@@ -14,7 +14,6 @@ import {
   Film,
   Globe,
   Link2,
-  Lock,
   MapPin,
   Music,
   Plus,
@@ -976,13 +975,6 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                     </p>
                   )}
 
-                  {creator.preferredSplitPct && creator.preferredSplitPct > 0 ? (
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg px-2 py-1 tabular-nums">
-                      <Lock className="w-3 h-3 shrink-0" />
-                      <span>{creator.preferredSplitPct}% Split Locked · Non-Negotiable</span>
-                    </div>
-                  ) : null}
-
                   {/* Work Sample Thumbnails Preview */}
                   {creator.works.length > 0 && (
                     <div className="grid grid-cols-2 gap-2">
@@ -1556,18 +1548,6 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               </div>
             )}
 
-            {selectedCreator.preferredSplitPct && selectedCreator.preferredSplitPct > 0 ? (
-              <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="inline-flex items-center gap-1.5 font-extrabold text-[#0F172A]">
-                  <Lock className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
-                  <span>Preferred Deal Split Locked: {selectedCreator.preferredSplitPct}%</span>
-                </div>
-                <span className="text-[11px] font-semibold text-[#1D4ED8]">
-                  Non-Negotiable · Brands &amp; creators must honor
-                </span>
-              </div>
-            ) : null}
-
             {/* Tagged Social Media Proof Strip */}
             {selectedCreator.socialLinks.length > 0 && (
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
@@ -1611,11 +1591,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                     className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
                   >
                     <Briefcase className="w-3.5 h-3.5" />
-                    <span>
-                      {selectedCreator.preferredSplitPct && selectedCreator.preferredSplitPct > 0
-                        ? `Book (${selectedCreator.preferredSplitPct}% Split Locked)`
-                        : 'Book Creator'}
-                    </span>
+                    <span>Book Creator</span>
                   </button>
                   <button
                     type="button"

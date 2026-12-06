@@ -509,7 +509,476 @@ function drawPressedSuitOnHanger(
 }
 
 /**
- * Paints the order's actual purchased clothing & accessories hanging INSIDE the
+ * Draws realistic physical IRL streetwear & archival garments on the dry-cleaner hanger
+ * (Washed Stone Zip Hoodie, Waffle Knit Crew, Heavyweight Boxy Tee, Imprint Long Sleeve,
+ * Archive Leather Bomber, Light-Wash Bootcut Jeans, Studio Mesh Shorts, Cashmere Scarf,
+ * Suede Work Boots, W717 High-Tops, Paisley Bandana, Chestnut Leather Belt).
+ */
+function drawIrlBottomsOnHanger(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  itemId: string
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 8;
+
+  if (itemId === 'irl-lightwash-denim') {
+    const denimGrad = ctx.createLinearGradient(w * 0.24, 520, w * 0.76, 955);
+    denimGrad.addColorStop(0, '#9EC0DF');
+    denimGrad.addColorStop(0.45, '#7EA4CA');
+    denimGrad.addColorStop(0.75, '#B2CCE4');
+    denimGrad.addColorStop(1, '#6C90B6');
+    ctx.fillStyle = denimGrad;
+
+    // Waistband + left & right bootcut legs
+    ctx.beginPath();
+    ctx.moveTo(w * 0.27, 520);
+    ctx.lineTo(w * 0.73, 520);
+    ctx.lineTo(w * 0.78, 945);
+    ctx.lineTo(w * 0.54, 945);
+    ctx.lineTo(w * 0.5, 650);
+    ctx.lineTo(w * 0.46, 945);
+    ctx.lineTo(w * 0.22, 945);
+    ctx.closePath();
+    ctx.fill();
+
+    // Denim contrast stitching, fly, pockets & thigh fade
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.36, 710, 44, 120, 0.05, 0, Math.PI * 2);
+    ctx.ellipse(w * 0.64, 710, 44, 120, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#C99658';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.275, 546);
+    ctx.lineTo(w * 0.725, 546);
+    ctx.moveTo(w * 0.5, 546);
+    ctx.lineTo(w * 0.5, 636);
+    ctx.moveTo(w * 0.23, 932);
+    ctx.lineTo(w * 0.455, 932);
+    ctx.moveTo(w * 0.545, 932);
+    ctx.lineTo(w * 0.77, 932);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Front pocket scoops & rivets
+    ctx.strokeStyle = 'rgba(54, 82, 114, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.28, 566);
+    ctx.quadraticCurveTo(w * 0.34, 608, w * 0.41, 550);
+    ctx.moveTo(w * 0.72, 566);
+    ctx.quadraticCurveTo(w * 0.66, 608, w * 0.59, 550);
+    ctx.stroke();
+  } else if (itemId === 'wcb-mesh-shorts') {
+    const shortGrad = ctx.createLinearGradient(w * 0.24, 535, w * 0.76, 815);
+    shortGrad.addColorStop(0, '#272930');
+    shortGrad.addColorStop(0.55, '#14161B');
+    shortGrad.addColorStop(1, '#2D3038');
+    ctx.fillStyle = shortGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.26, 535);
+    ctx.lineTo(w * 0.74, 535);
+    ctx.lineTo(w * 0.78, 805);
+    ctx.lineTo(w * 0.53, 805);
+    ctx.lineTo(w * 0.5, 680);
+    ctx.lineTo(w * 0.47, 805);
+    ctx.lineTo(w * 0.22, 805);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ribbed athletic waistband & gold drawcord + side stripe
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#3A3D46';
+    ctx.fillRect(w * 0.26, 535, w * 0.48, 34);
+    ctx.strokeStyle = '#E5C158';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.47, 555);
+    ctx.lineTo(w * 0.44, 635);
+    ctx.moveTo(w * 0.53, 555);
+    ctx.lineTo(w * 0.56, 635);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(229, 193, 88, 0.55)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.265, 576);
+    ctx.lineTo(w * 0.232, 798);
+    ctx.moveTo(w * 0.735, 576);
+    ctx.lineTo(w * 0.768, 798);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawIrlTopOnHanger(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  itemId: string
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+  ctx.shadowBlur = 20;
+  ctx.shadowOffsetY = 9;
+
+  if (itemId === 'irl-waffle-knit-top') {
+    const knitGrad = ctx.createLinearGradient(w * 0.14, 110, w * 0.86, 620);
+    knitGrad.addColorStop(0, '#C7BEB2');
+    knitGrad.addColorStop(0.5, '#ADA294');
+    knitGrad.addColorStop(1, '#988D7F');
+    ctx.fillStyle = knitGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.37, 102);
+    ctx.quadraticCurveTo(w * 0.5, 134, w * 0.63, 102);
+    ctx.lineTo(w * 0.88, 174);
+    ctx.lineTo(w * 0.92, 595);
+    ctx.lineTo(w * 0.79, 600);
+    ctx.lineTo(w * 0.76, 330);
+    ctx.lineTo(w * 0.75, 625);
+    ctx.lineTo(w * 0.25, 625);
+    ctx.lineTo(w * 0.24, 330);
+    ctx.lineTo(w * 0.21, 600);
+    ctx.lineTo(w * 0.08, 595);
+    ctx.lineTo(w * 0.12, 174);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle waffle knit grid texture & ribbed collar/hem
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(72, 62, 52, 0.12)';
+    ctx.lineWidth = 2;
+    for (let y = 160; y < 610; y += 20) {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.25, y);
+      ctx.lineTo(w * 0.75, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#6D6255';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.37, 106);
+    ctx.quadraticCurveTo(w * 0.5, 140, w * 0.63, 106);
+    ctx.stroke();
+    ctx.fillStyle = '#8F8476';
+    ctx.fillRect(w * 0.25, 600, w * 0.5, 25);
+  } else if (itemId === 'wcb-heavy-tee') {
+    const teeGrad = ctx.createLinearGradient(w * 0.14, 105, w * 0.86, 615);
+    teeGrad.addColorStop(0, '#2B2826');
+    teeGrad.addColorStop(0.5, '#1B1918');
+    teeGrad.addColorStop(1, '#262321');
+    ctx.fillStyle = teeGrad;
+
+    // Boxy heavyweight short-sleeve tee
+    ctx.beginPath();
+    ctx.moveTo(w * 0.37, 102);
+    ctx.quadraticCurveTo(w * 0.5, 136, w * 0.63, 102);
+    ctx.lineTo(w * 0.9, 182);
+    ctx.lineTo(w * 0.84, 355);
+    ctx.lineTo(w * 0.74, 336);
+    ctx.lineTo(w * 0.74, 622);
+    ctx.lineTo(w * 0.26, 622);
+    ctx.lineTo(w * 0.26, 336);
+    ctx.lineTo(w * 0.16, 355);
+    ctx.lineTo(w * 0.1, 182);
+    ctx.closePath();
+    ctx.fill();
+
+    // Chest crest graphic print
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#E5C158';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(w * 0.36, 232, w * 0.28, 128);
+    ctx.fillStyle = '#F5E4BC';
+    ctx.font = '800 32px "Bricolage Grotesque", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('W CLUB', w * 0.5, 282);
+    ctx.font = '700 15px "Space Mono", monospace';
+    ctx.fillStyle = '#E5C158';
+    ctx.fillText('717 HEAVY 300GSM', w * 0.5, 324);
+  } else if (itemId === 'wcb-long-sleeve') {
+    const lsGrad = ctx.createLinearGradient(w * 0.1, 105, w * 0.9, 625);
+    lsGrad.addColorStop(0, '#EAE3D5');
+    lsGrad.addColorStop(0.5, '#DDD4C3');
+    lsGrad.addColorStop(1, '#CFC5B3');
+    ctx.fillStyle = lsGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.37, 102);
+    ctx.quadraticCurveTo(w * 0.5, 134, w * 0.63, 102);
+    ctx.lineTo(w * 0.88, 174);
+    ctx.lineTo(w * 0.92, 608);
+    ctx.lineTo(w * 0.8, 612);
+    ctx.lineTo(w * 0.76, 336);
+    ctx.lineTo(w * 0.75, 628);
+    ctx.lineTo(w * 0.25, 628);
+    ctx.lineTo(w * 0.24, 336);
+    ctx.lineTo(w * 0.2, 612);
+    ctx.lineTo(w * 0.08, 608);
+    ctx.lineTo(w * 0.12, 174);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cultural Imprint chest + sleeve typography
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#1B1815';
+    ctx.font = '800 22px "Space Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('CULTURAL IMPRINT', w * 0.5, 290);
+    ctx.fillStyle = '#8F6A2E';
+    ctx.font = '700 13px "Space Mono", monospace';
+    ctx.fillText('NASHVILLE · ARCHIVE RUN', w * 0.5, 318);
+  }
+  ctx.restore();
+}
+
+function drawIrlOuterOnHanger(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  itemId: string
+) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.34)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 10;
+
+  if (itemId === 'irl-stone-zip-hoodie') {
+    const hoodieGrad = ctx.createLinearGradient(w * 0.08, 90, w * 0.92, 650);
+    hoodieGrad.addColorStop(0, '#9E978E');
+    hoodieGrad.addColorStop(0.42, '#7D766D');
+    hoodieGrad.addColorStop(0.75, '#666058');
+    hoodieGrad.addColorStop(1, '#827B72');
+    ctx.fillStyle = hoodieGrad;
+
+    // Hood behind collar
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, 118, 128, 56, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Heavyweight drop-shoulder hoodie torso + full sleeves
+    ctx.beginPath();
+    ctx.moveTo(w * 0.36, 100);
+    ctx.lineTo(w * 0.11, 174);
+    ctx.quadraticCurveTo(w * 0.07, 198, w * 0.068, 256);
+    ctx.lineTo(w * 0.064, 636);
+    ctx.lineTo(w * 0.2, 640);
+    ctx.lineTo(w * 0.225, 365);
+    ctx.lineTo(w * 0.22, 668);
+    ctx.lineTo(w * 0.78, 668);
+    ctx.lineTo(w * 0.775, 365);
+    ctx.lineTo(w * 0.8, 640);
+    ctx.lineTo(w * 0.936, 636);
+    ctx.lineTo(w * 0.932, 256);
+    ctx.quadraticCurveTo(w * 0.93, 198, w * 0.89, 174);
+    ctx.lineTo(w * 0.64, 100);
+    ctx.closePath();
+    ctx.fill();
+
+    // Metal full-zip track, drawstrings, kangaroo pockets & ribbed cuffs/hem
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#5B554E';
+    ctx.fillRect(w * 0.22, 634, w * 0.56, 34);
+    ctx.fillRect(w * 0.064, 604, w * 0.136, 34);
+    ctx.fillRect(w * 0.8, 604, w * 0.136, 34);
+
+    // Brushed metal center zipper
+    ctx.strokeStyle = '#D5D8DC';
+    ctx.lineWidth = 6;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 138);
+    ctx.lineTo(w * 0.5, 664);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Split kangaroo pockets
+    ctx.fillStyle = 'rgba(42, 38, 34, 0.28)';
+    ctx.beginPath();
+    ctx.roundRect(w * 0.26, 470, w * 0.21, 132, 12);
+    ctx.roundRect(w * 0.53, 470, w * 0.21, 132, 12);
+    ctx.fill();
+
+    // Cotton hood drawstrings
+    ctx.strokeStyle = '#DDD6CC';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.45, 134);
+    ctx.lineTo(w * 0.44, 245);
+    ctx.moveTo(w * 0.55, 134);
+    ctx.lineTo(w * 0.56, 245);
+    ctx.stroke();
+  } else if (itemId === 'wcb-archive-bomber') {
+    const bomberGrad = ctx.createLinearGradient(w * 0.08, 100, w * 0.92, 650);
+    bomberGrad.addColorStop(0, '#2C2B30');
+    bomberGrad.addColorStop(0.4, '#151518');
+    bomberGrad.addColorStop(0.75, '#0D0D10');
+    bomberGrad.addColorStop(1, '#26252B');
+    ctx.fillStyle = bomberGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(w * 0.37, 106);
+    ctx.lineTo(w * 0.12, 176);
+    ctx.quadraticCurveTo(w * 0.075, 200, w * 0.072, 260);
+    ctx.lineTo(w * 0.072, 628);
+    ctx.lineTo(w * 0.205, 632);
+    ctx.lineTo(w * 0.23, 360);
+    ctx.lineTo(w * 0.225, 646);
+    ctx.lineTo(w * 0.775, 646);
+    ctx.lineTo(w * 0.77, 360);
+    ctx.lineTo(w * 0.795, 632);
+    ctx.lineTo(w * 0.928, 628);
+    ctx.lineTo(w * 0.928, 260);
+    ctx.quadraticCurveTo(w * 0.925, 200, w * 0.88, 176);
+    ctx.lineTo(w * 0.63, 106);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ribbed bomber collar, gold zipper, leather sheen & chest W crest
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = '#3F3D45';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.37, 112);
+    ctx.quadraticCurveTo(w * 0.5, 146, w * 0.63, 112);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#E5C158';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 134);
+    ctx.lineTo(w * 0.5, 640);
+    ctx.stroke();
+
+    ctx.fillStyle = '#E5C158';
+    ctx.font = '800 34px "Bricolage Grotesque", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('W', w * 0.64, 286);
+  } else if (itemId === 'wcb-cashmere-scarf') {
+    const scarfGrad = ctx.createLinearGradient(w * 0.3, 120, w * 0.7, 680);
+    scarfGrad.addColorStop(0, '#6B4429');
+    scarfGrad.addColorStop(0.5, '#4A2D18');
+    scarfGrad.addColorStop(1, '#784E30');
+    ctx.fillStyle = scarfGrad;
+
+    // Draped cashmere scarf over collar shoulders
+    ctx.beginPath();
+    ctx.roundRect(w * 0.33, 120, 126, 470, 18);
+    ctx.roundRect(w * 0.51, 120, 126, 440, 18);
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = 'rgba(229, 193, 88, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(w * 0.35, 480, 96, 66);
+    ctx.fillStyle = '#F5E4BC';
+    ctx.font = '800 22px "Bricolage Grotesque", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('WCB', w * 0.35 + 48, 520);
+  }
+  ctx.restore();
+}
+
+function drawIrlPouchItemIcon(
+  ctx: CanvasRenderingContext2D,
+  itemId: string,
+  cx: number,
+  cy: number
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (itemId === 'irl-suede-boots') {
+    // Rugged weathered suede pull-on boot silhouette
+    ctx.fillStyle = '#7A5638';
+    ctx.beginPath();
+    ctx.roundRect(-42, -56, 54, 82, 10);
+    ctx.roundRect(-42, 4, 96, 40, 14);
+    ctx.fill();
+    ctx.fillStyle = '#2B1F16';
+    ctx.fillRect(-44, 34, 100, 16);
+  } else if (itemId === 'wcb-hoop-shoes') {
+    // High-top court sneaker silhouette
+    ctx.fillStyle = '#1B1815';
+    ctx.beginPath();
+    ctx.roundRect(-46, -50, 56, 76, 10);
+    ctx.roundRect(-46, 0, 102, 38, 14);
+    ctx.fill();
+    ctx.fillStyle = '#E5C158';
+    ctx.fillRect(-28, -22, 34, 12);
+    ctx.fillStyle = '#F8F5EE';
+    ctx.fillRect(-48, 30, 106, 14);
+  } else if (itemId === 'irl-broadway-bandana') {
+    // Folded earth-tone paisley bandana
+    ctx.fillStyle = '#7D4E34';
+    ctx.beginPath();
+    ctx.roundRect(-52, -32, 104, 64, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#F3E5D0';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-42, -22, 84, 44);
+    ctx.fillStyle = '#F3E5D0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (itemId === 'irl-leather-belt') {
+    // Coiled chestnut leather belt + steel buckle
+    ctx.strokeStyle = '#6D3E20';
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 44, 24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillRect(28, -12, 24, 30);
+  } else if (itemId === 'wcb-ribbed-socks') {
+    // Pair of ribbed crew socks
+    ctx.fillStyle = '#F5F0E6';
+    ctx.beginPath();
+    ctx.roundRect(-34, -48, 28, 72, 8);
+    ctx.roundRect(-34, 12, 46, 22, 10);
+    ctx.roundRect(6, -42, 28, 72, 8);
+    ctx.roundRect(6, 18, 46, 22, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#1B1815';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-34, -30);
+    ctx.lineTo(-6, -30);
+    ctx.moveTo(6, -24);
+    ctx.lineTo(34, -24);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const IRL_VECTOR_OUTERS = new Set([
+  'irl-stone-zip-hoodie',
+  'wcb-archive-bomber',
+  'wcb-cashmere-scarf',
+]);
+const IRL_VECTOR_TOPS = new Set([
+  'irl-waffle-knit-top',
+  'wcb-heavy-tee',
+  'wcb-long-sleeve',
+]);
+const IRL_VECTOR_BOTTOMS = new Set(['irl-lightwash-denim', 'wcb-mesh-shorts']);
+const IRL_VECTOR_POUCH_ITEMS = new Set([
+  'irl-suede-boots',
+  'wcb-hoop-shoes',
+  'irl-broadway-bandana',
+  'irl-leather-belt',
+  'wcb-ribbed-socks',
+]);
+
+/**
+ * Paints the order's actual purchased IRL clothing & accessories hanging INSIDE the
  * clear garment sleeve onto a transparent canvas texture.
  */
 export function paintGarmentInteriorCanvas(
@@ -532,7 +1001,7 @@ export function paintGarmentInteriorCanvas(
   traceGarmentSleevePath(ctx, w, h, 8);
   ctx.clip();
 
-  // Classify purchased items by slot so every piece hangs where it belongs IRL
+  // Classify purchased IRL items by slot so every garment hangs where it belongs IRL
   const purchasedMetas = order.itemIds
     .map((id) => ({ id, meta: getItemById(id), img: itemImages.get(id) ?? null }))
     .filter((entry) => Boolean(entry.meta));
@@ -546,8 +1015,15 @@ export function paintGarmentInteriorCanvas(
   const trouserItem = purchasedMetas.find(
     (p) => p.id === 'croc-trousers' && p.img
   );
+
+  const irlVectorOuter = purchasedMetas.find((p) => IRL_VECTOR_OUTERS.has(p.id));
+  const irlVectorTop = purchasedMetas.find((p) => IRL_VECTOR_TOPS.has(p.id));
+  const irlVectorBottoms = purchasedMetas.find((p) =>
+    IRL_VECTOR_BOTTOMS.has(p.id)
+  );
+
   const shoeItem = purchasedMetas.find(
-    (p) => p.meta?.slot === 'shoes' && p.img
+    (p) => p.meta?.slot === 'shoes' && (p.img || IRL_VECTOR_POUCH_ITEMS.has(p.id))
   );
   const chainItem = purchasedMetas.find(
     (p) => p.meta?.slot === 'chain' && p.img
@@ -561,35 +1037,57 @@ export function paintGarmentInteriorCanvas(
   if (outerItem) placedIds.add(outerItem.id);
   if (shirtItem) placedIds.add(shirtItem.id);
   if (trouserItem) placedIds.add(trouserItem.id);
+  if (irlVectorOuter) placedIds.add(irlVectorOuter.id);
+  if (irlVectorTop) placedIds.add(irlVectorTop.id);
+  if (irlVectorBottoms) placedIds.add(irlVectorBottoms.id);
   if (shoeItem) placedIds.add(shoeItem.id);
   if (chainItem) placedIds.add(chainItem.id);
   if (eyewearItem) placedIds.add(eyewearItem.id);
   if (hatItem) placedIds.add(hatItem.id);
 
-  // 1. Base pressed suit / shirt / trousers on hanger (always provides authentic silhouette behind accessories)
-  drawPressedSuitOnHanger(
-    ctx,
-    w,
-    h,
-    order.colorwayId,
-    Boolean(outerItem),
-    Boolean(shirtItem),
-    Boolean(trouserItem)
+  const hasCustomOuter = Boolean(outerItem || irlVectorOuter);
+  const hasCustomTop = Boolean(shirtItem || irlVectorTop);
+  const isCasualIrlOutfit = Boolean(
+    irlVectorOuter || irlVectorTop || irlVectorBottoms
   );
 
-  // 2. Real extracted photorealistic trousers draped over lower hanger bar
+  // 1. Base pressed suit / shirt / trousers on hanger only for tailored pieces not already drawn
+  if (!isCasualIrlOutfit) {
+    drawPressedSuitOnHanger(
+      ctx,
+      w,
+      h,
+      order.colorwayId,
+      Boolean(outerItem),
+      Boolean(shirtItem),
+      Boolean(trouserItem)
+    );
+  } else {
+    // If casual IRL order only has bottoms (e.g. boots + jeans), hang a crisp neutral tee above
+    if (!hasCustomTop && !hasCustomOuter) {
+      drawIrlTopOnHanger(ctx, w, 'irl-waffle-knit-top');
+    }
+  }
+
+  // 2. IRL Bottoms (photorealistic croc trousers OR light-wash bootcut denim / mesh shorts)
   if (trouserItem?.img) {
     drawContainedImage(ctx, trouserItem.img, w * 0.5, 760, 440, 490, true);
+  } else if (irlVectorBottoms) {
+    drawIrlBottomsOnHanger(ctx, w, irlVectorBottoms.id);
   }
 
-  // 3. Real extracted photorealistic dress shirt centered on hanger collar
+  // 3. IRL Shirts & Knits (photorealistic silk shirt OR waffle knit / heavyweight tee / long sleeve)
   if (shirtItem?.img) {
     drawContainedImage(ctx, shirtItem.img, w * 0.5, 325, 360, 400, true);
+  } else if (irlVectorTop) {
+    drawIrlTopOnHanger(ctx, w, irlVectorTop.id);
   }
 
-  // 4. Real extracted photorealistic blazer draped over hanger shoulders
+  // 4. IRL Outerwear (photorealistic croc blazer OR washed stone zip hoodie / leather bomber / cashmere scarf)
   if (outerItem?.img) {
     drawContainedImage(ctx, outerItem.img, w * 0.5, 375, 670, 560, true);
+  } else if (irlVectorOuter) {
+    drawIrlOuterOnHanger(ctx, w, irlVectorOuter.id);
   }
 
   // 5. Real draped chain hanging right around the collar neckline
@@ -615,47 +1113,29 @@ export function paintGarmentInteriorCanvas(
     ctx.restore();
   }
 
-  // 8. Remaining purchased pieces (watches, rings, fur stole, wings, bags, boombox, cash props)
+  // 8. Remaining IRL pieces (boots, sneakers, loafers, bandana, leather belt, crew socks)
   // packed visibly inside a clear inner garment zip-pouch near the lower portion of the bag
   const extraItems = purchasedMetas.filter(
-    (p) => !placedIds.has(p.id) && p.img
+    (p) => !placedIds.has(p.id) && (p.img || IRL_VECTOR_POUCH_ITEMS.has(p.id))
   );
-
-  // If fur-stole or chrome-wings is in extras, drape it right across the shoulders!
-  const shoulderExtra = extraItems.find(
-    (p) => p.id === 'fur-stole' || p.id === 'chrome-wings'
-  );
-  if (shoulderExtra?.img) {
-    drawContainedImage(
-      ctx,
-      shoulderExtra.img,
-      w * 0.5,
-      shoulderExtra.id === 'fur-stole' ? 215 : 310,
-      shoulderExtra.id === 'fur-stole' ? 540 : 620,
-      280,
-      true
-    );
-  }
 
   const pouchItems = [
-    ...extraItems.filter((p) => p !== shoulderExtra),
+    ...extraItems,
     ...(shoeItem ? [shoeItem] : []),
   ].slice(0, 4);
 
   if (pouchItems.length > 0) {
-    // Translucent inner zip-pouch compartment at lower hem of the clear garment sleeve
     const pouchY = 678;
     const pouchH = 212;
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.roundRect(62, pouchY, w - 124, pouchH, 16);
     ctx.fill();
     ctx.stroke();
 
-    // Inner zip track line
     ctx.setLineDash([8, 6]);
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
     ctx.lineWidth = 2;
@@ -667,40 +1147,43 @@ export function paintGarmentInteriorCanvas(
 
     const slotW = (w - 160) / pouchItems.length;
     pouchItems.forEach((entry, idx) => {
-      if (!entry.img) return;
       const cx = 80 + slotW * (idx + 0.5);
-      drawContainedImage(
-        ctx,
-        entry.img,
-        cx,
-        pouchY + pouchH * 0.54,
-        Math.min(200, slotW - 14),
-        162,
-        true
-      );
+      if (entry.img) {
+        drawContainedImage(
+          ctx,
+          entry.img,
+          cx,
+          pouchY + pouchH * 0.54,
+          Math.min(200, slotW - 14),
+          162,
+          true
+        );
+      } else if (IRL_VECTOR_POUCH_ITEMS.has(entry.id)) {
+        drawIrlPouchItemIcon(ctx, entry.id, cx, pouchY + pouchH * 0.56);
+      }
     });
     ctx.restore();
   }
 
-  // 9. Clean lower inside-sleeve item manifest strip so purchased pieces are unmistakable
+  // 9. Clean lower inside-sleeve item manifest strip so physical IRL clothes are unmistakable
   const itemNames = purchasedMetas
     .map((p) => p.meta?.name)
     .filter((n): n is string => Boolean(n));
   if (itemNames.length > 0) {
     ctx.save();
-    ctx.fillStyle = 'rgba(248, 252, 255, 0.86)';
+    ctx.fillStyle = 'rgba(248, 252, 255, 0.9)';
     ctx.fillRect(54, h - 98, w - 108, 52);
     ctx.strokeStyle = 'rgba(7, 34, 107, 0.35)';
     ctx.lineWidth = 2;
     ctx.strokeRect(54, h - 98, w - 108, 52);
 
     ctx.fillStyle = '#07226B';
-    ctx.font = '700 16px "Space Mono", monospace';
+    ctx.font = '700 15px "Space Mono", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const manifestText = `INSIDE (${itemNames.length}): ${itemNames
+    const manifestText = `IRL CLOTHES (${itemNames.length}): ${itemNames
       .slice(0, 3)
-      .join(' · ')}`.slice(0, 48);
+      .join(' · ')}`.slice(0, 50);
     ctx.fillText(manifestText.toUpperCase(), w / 2, h - 72);
     ctx.restore();
   }
@@ -798,8 +1281,8 @@ export function paintPolySleeveFrontCanvas(
   ctx.fillText('TAILORING', bandX + 104, bandY + 136);
   ctx.fillStyle = '#07226B';
   ctx.font = '700 14px "Space Mono", monospace';
-  ctx.fillText('CROC & SILK', bandX + 104, bandY + 168);
-  ctx.fillText('EXPERTS', bandX + 104, bandY + 186);
+  ctx.fillText('IRL CLOTHES', bandX + 104, bandY + 168);
+  ctx.fillText('PRESSED FIT', bandX + 104, bandY + 186);
 
   ctx.fillStyle = '#166534';
   ctx.font = '800 18px "Space Mono", monospace';

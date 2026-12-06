@@ -16,14 +16,12 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Compass,
   Copy,
   Crown,
   Disc3,
   Flame,
   Globe,
   Heart,
-  ImagePlus,
   KeyRound,
   Lightbulb,
   Link2,
@@ -149,6 +147,7 @@ interface SocialWallModalProps {
   talentMarketSlot?: React.ReactNode;
   leaderboardSlot?: React.ReactNode;
   analyticsSlot?: React.ReactNode;
+  profileSlot?: React.ReactNode;
   leaderboardCount?: number;
   totalSiteVisits?: number;
   activeHereNow?: number;
@@ -210,6 +209,7 @@ const OFFICIAL_ANNOUNCEMENTS: OfficialAnnouncement[] = [
 
 export type WallSectionTab =
   | 'chat'
+  | 'profile'
   | 'deals'
   | 'leaderboard'
   | 'analytics'
@@ -445,6 +445,7 @@ export function SocialWallModal({
   talentMarketSlot,
   leaderboardSlot,
   analyticsSlot,
+  profileSlot,
   leaderboardCount = 0,
   totalSiteVisits = 0,
   activeHereNow = 1,
@@ -452,24 +453,50 @@ export function SocialWallModal({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { followedIds } = useFollowedProfiles();
   const [sectionTab, setSectionTab] = useState<WallSectionTab>(() => {
-    if (initialSectionTab === 'mentions' || initialSectionTab === 'deals') return 'chat';
+    if (
+      initialSectionTab === 'mentions' ||
+      initialSectionTab === 'deals' ||
+      initialSectionTab === 'profile'
+    ) {
+      return 'chat';
+    }
     if (initialSectionTab) return initialSectionTab;
     return 'chat';
   });
   const [chatSubView, setChatSubView] = useState<
     'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
   >(
-    initialSectionTab === 'mentions'
+    initialSectionTab === 'profile'
+      ? 'profile'
+      : initialSectionTab === 'mentions'
       ? 'mentions'
       : initialSectionTab === 'deals'
       ? 'deals'
       : 'feed'
   );
+  const [ownProfileResetNonce, setOwnProfileResetNonce] = useState<number>(0);
+  const [feedTab, setFeedTab] = useState<'for-you'>('for-you');
   const [forumSubView, setForumSubView] = useState<'discussions' | 'announcements'>('discussions');
   const [showAppMenu, setShowAppMenu] = useState(false);
   const [fitComposerOpen, setFitComposerOpen] = useState(false);
 
+  const openSocialProfileTab = () => {
+    setSectionTab('chat');
+    setChatSubView('profile');
+    setShowAppMenu(false);
+    setOwnProfileResetNonce((n) => n + 1);
+    onTriggerHaptic(6);
+    const scrollParent = containerRef.current?.closest('.editorial-modal-surface');
+    if (scrollParent) {
+      scrollParent.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const navigateWallSubView = (next: WallSectionTab) => {
+    if (next === 'profile') {
+      openSocialProfileTab();
+      return;
+    }
     setSectionTab(next);
     setShowAppMenu(false);
     onTriggerHaptic(8);
@@ -480,7 +507,12 @@ export function SocialWallModal({
   };
 
   useEffect(() => {
-    if (initialSectionTab === 'mentions') {
+    if (initialSectionTab === 'profile') {
+      setSectionTab('chat');
+      setChatSubView('profile');
+      setShowAppMenu(false);
+      setOwnProfileResetNonce((n) => n + 1);
+    } else if (initialSectionTab === 'mentions') {
       setSectionTab('chat');
       setChatSubView('mentions');
     } else if (initialSectionTab === 'deals') {
@@ -1084,33 +1116,6 @@ export function SocialWallModal({
       ? 'Music Battles'
       : 'Feedback & Votes';
 
-  const sectionGuideText =
-    sectionTab === 'chat'
-      ? chatSubView === 'deals'
-        ? 'Browse verified creators, pitch collabs, and book brand deals.'
-        : chatSubView === 'feed'
-        ? 'Community feed — photos, videos, Game & IRL fits, and live collab drops.'
-        : isSocialProfileMode
-        ? 'Your WClub Social card — bio, age, city, talents, score, and posts.'
-        : chatSubView === 'room'
-        ? activeCustomGroup
-          ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} group · ${activeCustomGroup.memberCount} member${activeCustomGroup.memberCount === 1 ? '' : 's'} · hosted by ${activeCustomGroup.creatorHandle}`
-          : 'Live community group chat and creator rooms — tap @ to mention members.'
-        : chatSubView === 'announcements'
-        ? 'Official drops, booking windows, and pinned club updates.'
-        : 'Every @mention and reply directed to your handle.'
-      : sectionTab === 'leaderboard'
-      ? 'Top members ranked live by Score, Points, and W’s — tap any member to inspect their card.'
-      : sectionTab === 'analytics'
-      ? `Artist music charts, site visits (${totalSiteVisits.toLocaleString()}), and ${activeHereNow} active listener${activeHereNow === 1 ? '' : 's'} now.`
-      : sectionTab === 'notes'
-      ? `${wallNotes.length} pinned community wall notes and track shoutouts.`
-      : sectionTab === 'forum'
-      ? `${forumThreads.length} open community discussion threads.`
-      : sectionTab === 'battles'
-      ? `${musicBattles.length} head-to-head track matchups — vote for your pick.`
-      : `${suggestions.length} listener ideas & feature votes.`;
-
   const isHomeFeedActive = sectionTab === 'chat' && (chatSubView === 'feed' || chatSubView === 'deals');
 
   return (
@@ -1188,112 +1193,57 @@ export function SocialWallModal({
         </button>
       </header>
 
-      {/* WCLUB SOCIAL MINI-ECOSYSTEM SWITCHER (Feed · Talent & Deals · Chat · Leaderboards · Analytics · Profile) */}
-      <div className="px-3.5 pb-2 border-b border-neutral-100 space-y-2">
-        <div
-          role="tablist"
-          aria-label="WClub Social ecosystem sections"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
-        >
-          {(
-            [
-              {
-                id: 'feed',
-                label: 'For You',
-                active: sectionTab === 'chat' && chatSubView === 'feed',
-                Icon: Flame,
-                onClick: () => {
-                  setSectionTab('chat');
-                  setChatSubView('feed');
-                  setShowAppMenu(false);
-                  onTriggerHaptic(5);
-                },
+      {/* CLEAN 2-TAB BAR: FOR YOU · PROFILE */}
+      <div
+        role="tablist"
+        aria-label="WClub Social tabs"
+        className="grid grid-cols-2 border-b border-neutral-100 bg-white"
+      >
+        {(
+          [
+            {
+              id: 'for-you',
+              label: 'For You',
+              active: sectionTab === 'chat' && chatSubView === 'feed',
+              onClick: () => {
+                setSectionTab('chat');
+                setChatSubView('feed');
+                setFeedTab('for-you');
+                setShowAppMenu(false);
+                onTriggerHaptic(5);
               },
-              {
-                id: 'deals',
-                label: 'Talent & Deals',
-                active: sectionTab === 'chat' && chatSubView === 'deals',
-                Icon: Briefcase,
-                onClick: () => {
-                  setSectionTab('chat');
-                  setChatSubView('deals');
-                  setShowAppMenu(false);
-                  onTriggerHaptic(5);
-                },
+            },
+            {
+              id: 'profile',
+              label: 'Profile',
+              active: sectionTab === 'chat' && isSocialProfileMode,
+              onClick: () => {
+                openSocialProfileTab();
               },
-              {
-                id: 'chat',
-                label: 'Chat',
-                active: sectionTab === 'chat' && (chatSubView === 'room' || chatSubView === 'announcements' || chatSubView === 'mentions'),
-                Icon: MessageSquare,
-                onClick: () => {
-                  setSectionTab('chat');
-                  setChatSubView('room');
-                  setShowAppMenu(false);
-                  onTriggerHaptic(5);
-                },
-              },
-              ...(leaderboardSlot
-                ? [
-                    {
-                      id: 'leaderboard',
-                      label: 'Leaderboards',
-                      active: sectionTab === 'leaderboard',
-                      Icon: Trophy,
-                      onClick: () => navigateWallSubView('leaderboard'),
-                    },
-                  ]
-                : []),
-              ...(analyticsSlot
-                ? [
-                    {
-                      id: 'analytics',
-                      label: 'Analytics',
-                      active: sectionTab === 'analytics',
-                      Icon: BarChart3,
-                      onClick: () => navigateWallSubView('analytics'),
-                    },
-                  ]
-                : []),
-              {
-                id: 'profile',
-                label: 'Profile',
-                active: sectionTab === 'chat' && isSocialProfileMode,
-                Icon: User,
-                onClick: () => {
-                  setSectionTab('chat');
-                  setChatSubView('profile');
-                  setShowAppMenu(false);
-                  onTriggerHaptic(5);
-                },
-              },
-            ] as const
-          ).map(({ id, label, active, Icon, onClick }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={onClick}
-              className={`min-h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors border ${
-                active
-                  ? 'bg-[#111111] text-white border-[#111111]'
-                  : 'bg-[#F5F6F8] hover:bg-neutral-200/75 text-neutral-700 border-transparent'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Plain-English "What You're Seeing" 1-Line Guide */}
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#F7F8FA] border border-neutral-200/70">
-          <p className="text-[11px] text-neutral-600 leading-snug">
-            <span className="font-bold text-[#111111]">{sectionTitle}:</span>{' '}
-            {sectionGuideText}
-          </p>
-        </div>
+            },
+          ] as const
+        ).map(({ id, label, active, onClick }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={onClick}
+            className={`relative py-3 text-[13px] font-bold text-center cursor-pointer transition-colors ${
+              active
+                ? 'text-[#0F1419]'
+                : 'text-neutral-500 hover:bg-neutral-50 hover:text-[#0F1419]'
+            }`}
+          >
+            <span>{label}</span>
+            {active && (
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-[3px] rounded-full bg-[#0F1419]"
+              />
+            )}
+          </button>
+        ))}
       </div>
 
       {/* CLEAN SLIDE-DOWN CHANNELS DRAWER (All Mini-Ecosystem Rooms Integrated Inside WClub Social) */}
@@ -1310,11 +1260,12 @@ export function SocialWallModal({
                   id: 'feed',
                   label: 'For You',
                   meta: 'Pics, videos & fits',
-                  active: sectionTab === 'chat' && chatSubView === 'feed',
+                  active: sectionTab === 'chat' && chatSubView === 'feed' && feedTab === 'for-you',
                   Icon: Flame,
                   onClick: () => {
                     setSectionTab('chat');
                     setChatSubView('feed');
+                    setFeedTab('for-you');
                     setShowAppMenu(false);
                     onTriggerHaptic(5);
                   },
@@ -1508,6 +1459,7 @@ export function SocialWallModal({
           chatSubView === 'profile' ? (
             <VipSocialFeedPanel
               mode={chatSubView}
+              feedView={feedTab}
               onChangeMode={(next) => {
                 setChatSubView(next);
                 onTriggerHaptic(6);
@@ -1526,6 +1478,8 @@ export function SocialWallModal({
               onTriggerHaptic={onTriggerHaptic}
               onRecordCommunityAction={onRecordCommunityAction}
               talentMarketSlot={talentMarketSlot}
+              userProfileSlot={profileSlot}
+              ownProfileResetKey={ownProfileResetNonce}
             />
           ) : chatSubView === 'announcements' ? (
             <div className="space-y-3 animate-fadeIn">
@@ -1550,8 +1504,12 @@ export function SocialWallModal({
                       <button
                         type="button"
                         onClick={() => {
-                          onNavigateModal(ann.ctaModal!);
-                          onTriggerHaptic(8);
+                          if (ann.ctaModal === 'profile') {
+                            openSocialProfileTab();
+                          } else {
+                            onNavigateModal(ann.ctaModal!);
+                            onTriggerHaptic(8);
+                          }
                         }}
                         className={`lg-pill ${ann.ctaVariant || 'lg-obsidian'} px-4 py-2 min-h-[38px] text-xs font-semibold cursor-pointer gap-1.5 whitespace-nowrap`}
                       >
@@ -1591,7 +1549,7 @@ export function SocialWallModal({
                   </span>
                   <button
                     type="button"
-                    onClick={() => onNavigateModal('profile')}
+                    onClick={openSocialProfileTab}
                     className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                   >
                     Open User Profile
@@ -1847,7 +1805,7 @@ export function SocialWallModal({
                         <span>Create your User Profile first to host a group chat.</span>
                         <button
                           type="button"
-                          onClick={() => onNavigateModal('profile')}
+                          onClick={openSocialProfileTab}
                           className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                         >
                           Open User Profile
@@ -2469,7 +2427,7 @@ export function SocialWallModal({
                   <span>Create a User Profile to join the live group chat.</span>
                   <button
                     type="button"
-                    onClick={() => onNavigateModal('profile')}
+                    onClick={openSocialProfileTab}
                     className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                   >
                     Open User Profile
@@ -2638,7 +2596,7 @@ export function SocialWallModal({
                 <span>Create a User Profile to pin notes on the wall.</span>
                 <button
                   type="button"
-                  onClick={() => onNavigateModal('profile')}
+                  onClick={openSocialProfileTab}
                   className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                 >
                   Open User Profile
@@ -2857,7 +2815,7 @@ export function SocialWallModal({
                     <span>Create a User Profile to post replies.</span>
                     <button
                       type="button"
-                      onClick={() => onNavigateModal('profile')}
+                      onClick={openSocialProfileTab}
                       className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                     >
                       Open User Profile
@@ -3007,7 +2965,7 @@ export function SocialWallModal({
                             <span>Create a User Profile to start a forum topic.</span>
                             <button
                               type="button"
-                              onClick={() => onNavigateModal('profile')}
+                              onClick={openSocialProfileTab}
                               className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                             >
                               Open User Profile
@@ -3367,7 +3325,7 @@ export function SocialWallModal({
                     <span>Create a User Profile to submit feedback.</span>
                     <button
                       type="button"
-                      onClick={() => onNavigateModal('profile')}
+                      onClick={openSocialProfileTab}
                       className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                     >
                       Open User Profile
@@ -3498,113 +3456,12 @@ export function SocialWallModal({
 
       {/* EMBEDDED ARTIST MUSIC & SITE ANALYTICS INSIDE WCLUB SOCIAL MINI-ECOSYSTEM */}
       {sectionTab === 'analytics' && analyticsSlot && (
-        <div className="p-3 sm:p-4 pb-20 animate-fadeIn">
+        <div className="p-3 sm:p-4 pb-10 animate-fadeIn">
           <div className="rounded-3xl bg-[#111216] text-white p-3.5 sm:p-5 border border-slate-200/70 shadow-lg">
             {analyticsSlot}
           </div>
         </div>
       )}
-
-      {/* SIGNATURE FLOATING CIRCULAR BOTTOM DOCK (Explore · Post Fit · Group Chat · Profile Avatar) */}
-      <nav
-        aria-label="WClub Social navigation"
-        className="sticky bottom-3 z-20 px-4 pb-3 pt-1 flex items-center justify-between gap-3 pointer-events-none"
-      >
-        <div className="flex items-center gap-2.5 pointer-events-auto">
-          <button
-            type="button"
-            aria-label="Explore Feed"
-            onClick={() => {
-              onTriggerHaptic(5);
-              setShowAppMenu(false);
-              setSectionTab('chat');
-              setChatSubView('feed');
-            }}
-            className={`w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all shadow-[0_8px_24px_rgba(0,0,0,0.12)] border ${
-              isHomeFeedActive && !fitComposerOpen
-                ? 'bg-white text-[#111111] border-neutral-200 scale-105'
-                : 'bg-white/92 text-neutral-500 hover:text-[#111111] border-neutral-200/80'
-            }`}
-          >
-            <Compass
-              className="w-5 h-5"
-              fill={isHomeFeedActive && !fitComposerOpen ? 'currentColor' : 'none'}
-            />
-          </button>
-
-          <button
-            type="button"
-            aria-label="Post Dress-Up Fit or IRL Fit"
-            onClick={() => {
-              onTriggerHaptic(6);
-              setShowAppMenu(false);
-              setSectionTab('chat');
-              setChatSubView('feed');
-              setFitComposerOpen((prev) => !prev);
-            }}
-            className={`w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all shadow-[0_8px_24px_rgba(0,0,0,0.12)] border ${
-              fitComposerOpen
-                ? 'bg-[#111111] text-white border-[#111111] scale-105'
-                : 'bg-white/92 text-neutral-600 hover:text-[#111111] border-neutral-200/80'
-            }`}
-          >
-            <ImagePlus className="w-5 h-5" />
-          </button>
-
-          <button
-            type="button"
-            aria-label="Group Chat Messages"
-            onClick={() => {
-              onTriggerHaptic(5);
-              setShowAppMenu(false);
-              setFitComposerOpen(false);
-              setSectionTab('chat');
-              setChatSubView('room');
-            }}
-            className={`relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all shadow-[0_8px_24px_rgba(0,0,0,0.12)] border ${
-              isMessagesMode
-                ? 'bg-[#111111] text-white border-[#111111] scale-105'
-                : 'bg-white/92 text-neutral-600 hover:text-[#111111] border-neutral-200/80'
-            }`}
-          >
-            <MessageCircle className="w-5 h-5" />
-            {unreadMentionCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
-                {unreadMentionCount}
-              </span>
-            )}
-          </button>
-        </div>
-
-        <button
-          type="button"
-          aria-label="Your Social Profile"
-          onClick={() => {
-            onTriggerHaptic(5);
-            setShowAppMenu(false);
-            setFitComposerOpen(false);
-            setSectionTab('chat');
-            setChatSubView('profile');
-          }}
-          className={`pointer-events-auto w-12 h-12 rounded-full p-[2px] cursor-pointer transition-transform shadow-[0_8px_24px_rgba(0,0,0,0.14)] ${
-            isSocialProfileMode
-              ? 'bg-[#111111] scale-105'
-              : 'bg-white hover:scale-105'
-          }`}
-        >
-          <div className="w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-neutral-900 text-white text-xs font-bold">
-            {listenerProfile?.avatarDataUrl ? (
-              <img
-                src={listenerProfile.avatarDataUrl}
-                alt={listenerProfile.displayName}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <span>{(listenerProfile?.displayName || 'W').slice(0, 2).toUpperCase()}</span>
-            )}
-          </div>
-        </button>
-      </nav>
     </div>
   );
 }
