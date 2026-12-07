@@ -859,7 +859,7 @@ export function UserProfileTwoStep({
                   }}
                   className="w-full min-h-[42px] px-4 py-2.5 rounded-2xl bg-white hover:bg-neutral-50 border border-neutral-200/80 text-xs font-bold text-[#111111] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
-                  <span>Services, Subscriptions &amp; Referrals</span>
+                  <span>Referrals &amp; UGC Planner</span>
                   <span className="text-neutral-500 font-semibold">
                     {showCreatorTools ? 'Hide' : 'Manage'}
                   </span>
@@ -868,8 +868,8 @@ export function UserProfileTwoStep({
 
               {showCreatorTools && (
                 <>
-                  {/* PROFILE QUICK FACTS, BOOK ME SERVICES & CREATOR SUBSCRIPTIONS */}
-                  {profile && (
+                  {/* BOOK ME SERVICES & CREATOR SUBSCRIPTIONS (not shown inside WClub Social) */}
+                  {profile && !embeddedInSocial && (
                     <CreatorServicesAndSubsSection
                       targetProfile={profile}
                       currentProfile={profile}
