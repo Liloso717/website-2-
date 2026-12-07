@@ -9,7 +9,7 @@ import {
   type CollabOffer,
   type DirectThread,
 } from '../services/collabDeals';
-import { DirectThreadView } from './CollabOffersBoard';
+import { CollabStatusBadge, DirectThreadView, useLatestCollabOffers } from './CollabOffersBoard';
 import { ensureGuestAuth } from '../firebase';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -555,6 +555,7 @@ export function SocialWallModal({
   const [myAuthUid, setMyAuthUid] = useState<string | null>(null);
   const [dmThreads, setDmThreads] = useState<DirectThread[]>([]);
   const [activeDmThread, setActiveDmThread] = useState<DirectThread | null>(null);
+  const railOffers = useLatestCollabOffers(3);
   const [customGroupMessages, setCustomGroupMessages] = useState<CommunityChatMessage[]>([]);
   const [unlockedPrivateIds, setUnlockedPrivateIds] = useState<string[]>(() =>
     loadUnlockedPrivateGroupIds()
@@ -1188,11 +1189,231 @@ export function SocialWallModal({
 
   const isHomeFeedActive = sectionTab === 'chat' && (chatSubView === 'feed' || chatSubView === 'deals');
 
+  // ---------------------------------------------------------------------------
+  // Twitter-style navigation (left sidebar on wide screens, drawer on phones)
+  // ---------------------------------------------------------------------------
+  const socialNavItems: Array<{
+    id: string;
+    label: string;
+    meta: string;
+    active: boolean;
+    Icon: React.ComponentType<{ className?: string }>;
+    onClick: () => void;
+  }> = [
+        {
+          id: 'feed',
+          label: 'For You',
+          meta: 'Pics, videos & fits',
+          active: sectionTab === 'chat' && chatSubView === 'feed' && feedTab === 'for-you',
+          Icon: Flame,
+          onClick: () => {
+            setSectionTab('chat');
+            setChatSubView('feed');
+            setFeedTab('for-you');
+            setShowAppMenu(false);
+            onTriggerHaptic(5);
+          },
+        },
+        {
+          id: 'deals',
+          label: 'Talent & Deals',
+          meta: 'Market & collabs',
+          active: sectionTab === 'chat' && chatSubView === 'deals',
+          Icon: Briefcase,
+          onClick: () => {
+            setSectionTab('chat');
+            setChatSubView('deals');
+            setShowAppMenu(false);
+            onTriggerHaptic(5);
+          },
+        },
+        {
+          id: 'room',
+          label: 'Messages',
+          meta: dmThreads.length
+            ? `${dmThreads.length} private · groups`
+            : 'Private & group chats',
+          active: sectionTab === 'chat' && chatSubView === 'room',
+          Icon: MessageSquare,
+          onClick: () => {
+            setSectionTab('chat');
+            setChatSubView('room');
+            setShowAppMenu(false);
+            onTriggerHaptic(5);
+          },
+        },
+        ...(leaderboardSlot
+          ? [
+              {
+                id: 'leaderboard',
+                label: 'Leaderboards',
+                meta: `${leaderboardCount || leaderboardProfiles.length} ranked`,
+                active: sectionTab === 'leaderboard',
+                Icon: Trophy,
+                onClick: () => navigateWallSubView('leaderboard'),
+              },
+            ]
+          : []),
+        ...(analyticsSlot
+          ? [
+              {
+                id: 'analytics',
+                label: 'Analytics',
+                meta: `${totalSiteVisits.toLocaleString()} visits`,
+                active: sectionTab === 'analytics',
+                Icon: BarChart3,
+                onClick: () => navigateWallSubView('analytics'),
+              },
+            ]
+          : []),
+        {
+          id: 'notes',
+          label: 'Wall Notes',
+          meta: `${wallNotes.length} pinned`,
+          active: sectionTab === 'notes',
+          Icon: StickyNote,
+          onClick: () => navigateWallSubView('notes'),
+        },
+        {
+          id: 'forum',
+          label: 'Forum & Votes',
+          meta: `${forumThreads.length + suggestions.length} posts`,
+          active: sectionTab === 'forum',
+          Icon: MessagesSquare,
+          onClick: () => navigateWallSubView('forum'),
+        },
+        {
+          id: 'battles',
+          label: 'Music Battles',
+          meta: `${musicBattles.length} matchups`,
+          active: sectionTab === 'battles',
+          Icon: Swords,
+          onClick: () => navigateWallSubView('battles'),
+        },
+  ];
+
+  const renderSocialNav = () => (
+    <nav aria-label="WClub Social sections" className="flex flex-col gap-0.5">
+      {socialNavItems.map(({ id, label, meta, active, Icon, onClick }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={onClick}
+          aria-current={active ? 'page' : undefined}
+          className={`w-full px-3 py-2.5 rounded-full text-left flex items-center gap-3 cursor-pointer transition-colors ${
+            active ? 'bg-[#111111] text-white' : 'hover:bg-neutral-100 text-[#111111]'
+          }`}
+        >
+          <Icon className="w-5 h-5 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-bold leading-tight truncate">{label}</span>
+            <span
+              className={`block text-xs truncate tabular-nums ${active ? 'text-white/70' : 'text-neutral-500'}`}
+            >
+              {meta}
+            </span>
+          </span>
+        </button>
+      ))}
+    </nav>
+  );
+
+  const openDealsView = () => {
+    setSectionTab('chat');
+    setChatSubView('deals');
+    setShowAppMenu(false);
+    onTriggerHaptic(5);
+  };
+
+  const activeDealsCount = ugcBookings.filter((b) => b.status !== 'completed').length;
+
+  const renderSocialRail = () => (
+    <div className="space-y-3">
+      {/* Analytics */}
+      <section aria-label="Analytics" className="rounded-[20px] bg-[#F7F7F8] border border-neutral-200/80 p-3.5 space-y-2.5">
+        <h4 className="text-[15px] font-extrabold text-[#111111]">Analytics</h4>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: 'Live now', value: activeHereNow },
+            { label: 'Site visits', value: totalSiteVisits },
+            { label: 'Creators', value: leaderboardCount || leaderboardProfiles.length },
+            { label: 'Forum posts', value: forumThreads.length + suggestions.length },
+          ].map((stat) => (
+            <div key={stat.label} className="rounded-xl bg-white border border-neutral-200/70 px-3 py-2">
+              <div className="text-lg font-extrabold tabular-nums text-[#111111] leading-tight">
+                {Number(stat.value || 0).toLocaleString()}
+              </div>
+              <div className="text-xs text-neutral-500">{stat.label}</div>
+            </div>
+          ))}
+        </div>
+        {analyticsSlot && (
+          <button
+            type="button"
+            onClick={() => navigateWallSubView('analytics')}
+            className="text-sm font-semibold text-[#007AFF] cursor-pointer"
+          >
+            Full analytics →
+          </button>
+        )}
+      </section>
+
+      {/* UGC Marketplace */}
+      <section aria-label="UGC Marketplace" className="rounded-[20px] bg-[#F7F7F8] border border-neutral-200/80 p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-[15px] font-extrabold text-[#111111]">UGC Marketplace</h4>
+          <span className="text-xs text-neutral-500 tabular-nums">{activeDealsCount} active deals</span>
+        </div>
+        {railOffers.length === 0 ? (
+          <p className="text-sm text-neutral-500">No collab offers yet. Post one from the feed with + Offer.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {railOffers.map((offer) => (
+              <li key={offer.offerId}>
+                <button
+                  type="button"
+                  onClick={openDealsView}
+                  className="w-full text-left rounded-xl bg-white border border-neutral-200/70 hover:border-neutral-300 px-3 py-2 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#111111] truncate">{offer.title}</span>
+                    <CollabStatusBadge status={offer.status} />
+                  </div>
+                  <div className="text-xs text-neutral-500 truncate">
+                    {offer.authorHandle}
+                    {offer.budgetLabel ? ` · ${offer.budgetLabel}` : ''}
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button
+          type="button"
+          onClick={openDealsView}
+          className="w-full min-h-[40px] rounded-full bg-[#111111] hover:bg-black text-white text-sm font-bold cursor-pointer"
+        >
+          Open Marketplace
+        </button>
+      </section>
+    </div>
+  );
+
   return (
     <div
       ref={containerRef}
-      className="relative rounded-[28px] bg-white text-[#111111] animate-fadeIn overflow-hidden"
+      className="@container relative rounded-[28px] bg-white text-[#111111] animate-fadeIn overflow-hidden"
     >
+      <div className="flex items-start">
+      {/* WIDE: left sidebar with every Social section */}
+      <aside className="hidden @3xl:block w-60 shrink-0 self-stretch border-r border-neutral-100 p-3">
+        <div className="sticky top-3 space-y-3">
+          <div className="px-3 pt-1 text-lg font-extrabold text-[#111111]">WClub Social</div>
+          {renderSocialNav()}
+        </div>
+      </aside>
+
+      <div className="flex-1 min-w-0">
       {/* MINIMALIST MINI-APP TOP BAR: [Menu]   [★ Starburst]   [Bell] */}
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-3">
         <button
@@ -1203,7 +1424,7 @@ export function SocialWallModal({
           }}
           aria-label="Open WClub Social channels"
           aria-expanded={showAppMenu}
-          className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+          className={`@3xl:invisible w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
             showAppMenu
               ? 'bg-[#111111] text-white'
               : 'bg-[#F4F4F6] hover:bg-neutral-200/80 text-[#111111]'
@@ -1317,131 +1538,35 @@ export function SocialWallModal({
       </div>
 
       {/* CLEAN SLIDE-DOWN CHANNELS DRAWER (All Mini-Ecosystem Rooms Integrated Inside WClub Social) */}
+      {/* PHONE: Twitter-style slide-out drawer with every Social section + analytics & marketplace */}
       {showAppMenu && (
-        <div className="mx-4 mt-2.5 mb-3 rounded-[24px] bg-[#F7F7F8] border border-neutral-200/90 p-2.5 animate-fadeIn space-y-2">
-          <div className="px-2 pt-1 flex items-center justify-between">
-            <span className="text-xs font-bold text-[#111111]">WClub Social Ecosystem</span>
-            <span className="text-[12px] font-medium text-neutral-500">All VIP spaces in one hub</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            {(
-              [
-                {
-                  id: 'feed',
-                  label: 'For You',
-                  meta: 'Pics, videos & fits',
-                  active: sectionTab === 'chat' && chatSubView === 'feed' && feedTab === 'for-you',
-                  Icon: Flame,
-                  onClick: () => {
-                    setSectionTab('chat');
-                    setChatSubView('feed');
-                    setFeedTab('for-you');
-                    setShowAppMenu(false);
-                    onTriggerHaptic(5);
-                  },
-                },
-                {
-                  id: 'deals',
-                  label: 'Talent & Deals',
-                  meta: 'Market & collabs',
-                  active: sectionTab === 'chat' && chatSubView === 'deals',
-                  Icon: Briefcase,
-                  onClick: () => {
-                    setSectionTab('chat');
-                    setChatSubView('deals');
-                    setShowAppMenu(false);
-                    onTriggerHaptic(5);
-                  },
-                },
-                {
-                  id: 'room',
-                  label: 'Messages',
-                  meta: dmThreads.length
-                    ? `${dmThreads.length} private · groups`
-                    : 'Private & group chats',
-                  active: sectionTab === 'chat' && chatSubView === 'room',
-                  Icon: MessageSquare,
-                  onClick: () => {
-                    setSectionTab('chat');
-                    setChatSubView('room');
-                    setShowAppMenu(false);
-                    onTriggerHaptic(5);
-                  },
-                },
-                ...(leaderboardSlot
-                  ? [
-                      {
-                        id: 'leaderboard',
-                        label: 'Leaderboards',
-                        meta: `${leaderboardCount || leaderboardProfiles.length} ranked`,
-                        active: sectionTab === 'leaderboard',
-                        Icon: Trophy,
-                        onClick: () => navigateWallSubView('leaderboard'),
-                      },
-                    ]
-                  : []),
-                ...(analyticsSlot
-                  ? [
-                      {
-                        id: 'analytics',
-                        label: 'Analytics',
-                        meta: `${totalSiteVisits.toLocaleString()} visits`,
-                        active: sectionTab === 'analytics',
-                        Icon: BarChart3,
-                        onClick: () => navigateWallSubView('analytics'),
-                      },
-                    ]
-                  : []),
-                {
-                  id: 'notes',
-                  label: 'Wall Notes',
-                  meta: `${wallNotes.length} pinned`,
-                  active: sectionTab === 'notes',
-                  Icon: StickyNote,
-                  onClick: () => navigateWallSubView('notes'),
-                },
-                {
-                  id: 'forum',
-                  label: 'Forum & Votes',
-                  meta: `${forumThreads.length + suggestions.length} posts`,
-                  active: sectionTab === 'forum',
-                  Icon: MessagesSquare,
-                  onClick: () => navigateWallSubView('forum'),
-                },
-                {
-                  id: 'battles',
-                  label: 'Music Battles',
-                  meta: `${musicBattles.length} matchups`,
-                  active: sectionTab === 'battles',
-                  Icon: Swords,
-                  onClick: () => navigateWallSubView('battles'),
-                },
-              ] as const
-            ).map(({ id, label, meta, active, Icon, onClick }) => (
+        <div
+          className="@3xl:hidden absolute inset-0 z-40 flex animate-fadeIn"
+          role="dialog"
+          aria-modal="true"
+          aria-label="WClub Social menu"
+        >
+          <div className="w-[86%] max-w-[340px] h-full bg-white shadow-2xl overflow-y-auto p-3 pb-8 space-y-4">
+            <div className="flex items-center justify-between px-1 pt-1">
+              <span className="text-base font-extrabold text-[#111111]">WClub Social</span>
               <button
-                key={id}
                 type="button"
-                onClick={onClick}
-                className={`px-3 py-2.5 rounded-2xl text-left flex items-center gap-2.5 cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[#111111] text-white'
-                    : 'bg-white hover:bg-neutral-100 text-[#111111] border border-neutral-200/70'
-                }`}
+                onClick={() => setShowAppMenu(false)}
+                aria-label="Close menu"
+                className="w-10 h-10 rounded-full hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-xs font-bold leading-tight truncate">{label}</div>
-                  <div
-                    className={`text-[12px] truncate tabular-nums ${
-                      active ? 'text-white/70' : 'text-neutral-500'
-                    }`}
-                  >
-                    {meta}
-                  </div>
-                </div>
+                <X className="w-5 h-5" />
               </button>
-            ))}
+            </div>
+            {renderSocialNav()}
+            {renderSocialRail()}
           </div>
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setShowAppMenu(false)}
+            className="flex-1 bg-black/40 cursor-default"
+          />
         </div>
       )}
 
@@ -3594,6 +3719,13 @@ export function SocialWallModal({
           </div>
         </div>
       )}
+      </div>
+
+      {/* WIDE: right sidebar with analytics & UGC marketplace */}
+      <aside className="hidden @5xl:block w-72 shrink-0 self-stretch border-l border-neutral-100 p-3">
+        <div className="sticky top-3">{renderSocialRail()}</div>
+      </aside>
+      </div>
     </div>
   );
 }

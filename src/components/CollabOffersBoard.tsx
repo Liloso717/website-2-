@@ -63,14 +63,6 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
   const [notice, setNotice] = useState<string | null>(null);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
 
-  // Post form
-  const [showForm, setShowForm] = useState(false);
-  const [title, setTitle] = useState('');
-  const [lookingFor, setLookingFor] = useState('');
-  const [budget, setBudget] = useState('');
-  const [details, setDetails] = useState('');
-  const [posting, setPosting] = useState(false);
-
   useEffect(() => subscribeCollabOffers(setOffers), []);
 
   useEffect(() => {
@@ -93,38 +85,6 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
     () => (filter === 'all' ? offers : offers.filter((o) => o.status === filter)),
     [offers, filter]
   );
-
-  const handlePost = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!listenerProfile) {
-      setNotice('Create your WClub profile first to post an offer.');
-      return;
-    }
-    if (title.trim().length < 3) {
-      setNotice('Give your offer a title (3+ characters).');
-      return;
-    }
-    setPosting(true);
-    const created = await postCollabOffer({
-      profile: listenerProfile,
-      title,
-      details,
-      lookingFor,
-      budgetLabel: budget,
-    });
-    setPosting(false);
-    if (created) {
-      onTriggerHaptic([10, 22, 12]);
-      setTitle('');
-      setLookingFor('');
-      setBudget('');
-      setDetails('');
-      setShowForm(false);
-      setNotice('Offer posted.');
-    } else {
-      setNotice('Could not post right now. Try again in a moment.');
-    }
-  };
 
   const handleStatus = async (offer: CollabOffer, status: CollabOfferStatus) => {
     if (offer.status === status) return;
@@ -185,17 +145,9 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="text-base font-bold text-[#111111]">Collab Offers</h4>
-          <p className="text-xs text-neutral-500">Post a deal, track its status, negotiate in Messages.</p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowForm((v) => !v)}
-            className="min-h-[40px] px-3.5 rounded-full bg-[#111111] hover:bg-black text-white text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            <span>{showForm ? 'Cancel' : 'Post Offer'}</span>
-          </button>
+          <p className="text-xs text-neutral-500">
+            Post offers from the WClub Social feed. Track status and negotiate in Messages.
+          </p>
         </div>
       </div>
 
@@ -205,51 +157,6 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
         </div>
       )}
 
-      {showForm && (
-        <form
-          onSubmit={handlePost}
-          className="rounded-[22px] border border-neutral-200/80 bg-[#FAFAFB] p-4 space-y-2.5"
-        >
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={80}
-            placeholder="Offer title (e.g. Music video cameo)"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
-              value={lookingFor}
-              onChange={(e) => setLookingFor(e.target.value)}
-              maxLength={80}
-              placeholder="Looking for (e.g. Videographer)"
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
-            />
-            <input
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-              maxLength={40}
-              placeholder="Budget (e.g. $300 or 20% split)"
-              className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
-            />
-          </div>
-          <textarea
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-            maxLength={600}
-            rows={3}
-            placeholder="Details: what, when, deliverables"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm resize-none"
-          />
-          <button
-            type="submit"
-            disabled={posting}
-            className="w-full min-h-[44px] rounded-xl bg-[#111111] text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
-          >
-            {posting ? 'Posting…' : 'Post Collab Offer'}
-          </button>
-        </form>
-      )}
 
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Filter by deal status">
         {[{ id: 'all' as const, label: 'All' }, ...COLLAB_OFFER_STATUSES].map((s) => (
@@ -508,8 +415,14 @@ export const CollabDealFeedCard: React.FC<{
   offer: CollabOffer;
   onOpenDeals: () => void;
   onTriggerHaptic?: (pattern?: number | number[]) => void;
-}> = ({ offer, onOpenDeals, onTriggerHaptic }) => {
+  myUid?: string | null;
+  myProfileId?: string | null;
+}> = ({ offer, onOpenDeals, onTriggerHaptic, myUid, myProfileId }) => {
   const isNew = !offer.updatedAt || offer.updatedAt === offer.createdAt;
+  const isOwner = Boolean(
+    (myUid && offer.ownerUid === myUid) || (myProfileId && offer.authorProfileId === myProfileId)
+  );
+  const [savingStatus, setSavingStatus] = useState(false);
   return (
     <article className="px-4 py-4 bg-white">
       <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -545,16 +458,164 @@ export const CollabDealFeedCard: React.FC<{
           {offer.details}
         </p>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          onTriggerHaptic?.(6);
-          onOpenDeals();
-        }}
-        className="mt-2.5 min-h-[38px] px-4 rounded-full bg-[#111111] hover:bg-black text-white text-sm font-bold cursor-pointer"
-      >
-        View in Talent &amp; Deals
-      </button>
+      {isOwner ? (
+        <div className="mt-2.5">
+          <div className="text-xs font-semibold text-neutral-500 mb-1.5">Update deal status</div>
+          <div className="flex flex-wrap gap-1.5">
+            {COLLAB_OFFER_STATUSES.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                disabled={savingStatus}
+                aria-pressed={offer.status === st.id}
+                onClick={async () => {
+                  if (offer.status === st.id) return;
+                  setSavingStatus(true);
+                  await updateCollabOfferStatus(offer.offerId, st.id);
+                  setSavingStatus(false);
+                  onTriggerHaptic?.(6);
+                }}
+                className={`min-h-[36px] px-3 rounded-full text-xs font-bold border cursor-pointer disabled:opacity-60 ${
+                  offer.status === st.id ? STATUS_STYLE[st.id] : 'bg-white text-neutral-600 border-neutral-200'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic?.(6);
+            onOpenDeals();
+          }}
+          className="mt-2.5 min-h-[38px] px-4 rounded-full bg-[#111111] hover:bg-black text-white text-sm font-bold cursor-pointer"
+        >
+          Message or Negotiate
+        </button>
+      )}
     </article>
   );
 };
+
+// ---------------------------------------------------------------------------
+// Offer composer (lives in the WClub Social feed)
+// ---------------------------------------------------------------------------
+
+export function useMyAuthUid(): string | null {
+  const [uid, setUid] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    ensureGuestAuth().then((u) => {
+      if (!cancelled && u) setUid(u);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return uid;
+}
+
+export const CollabOfferComposer: React.FC<{
+  listenerProfile: ListenerProfile | null;
+  onTriggerHaptic: (pattern?: number | number[]) => void;
+  onDone: () => void;
+}> = ({ listenerProfile, onTriggerHaptic, onDone }) => {
+  const [title, setTitle] = useState('');
+  const [lookingFor, setLookingFor] = useState('');
+  const [budget, setBudget] = useState('');
+  const [details, setDetails] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!listenerProfile) {
+      setError('Create your WClub profile first to post an offer.');
+      return;
+    }
+    if (title.trim().length < 3) {
+      setError('Give your offer a title (3+ characters).');
+      return;
+    }
+    setPosting(true);
+    setError(null);
+    const created = await postCollabOffer({
+      profile: listenerProfile,
+      title,
+      details,
+      lookingFor,
+      budgetLabel: budget,
+    });
+    setPosting(false);
+    if (created) {
+      onTriggerHaptic([10, 22, 12]);
+      onDone();
+    } else {
+      setError('Could not post right now. Try again in a moment.');
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="px-4 py-3 border-b border-neutral-100 bg-[#FAFAFB] space-y-2.5">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-bold text-[#111111]">New Collab Offer</span>
+        <button
+          type="button"
+          onClick={onDone}
+          aria-label="Close offer form"
+          className="w-9 h-9 rounded-full hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        maxLength={80}
+        placeholder="Offer title (e.g. Music video cameo)"
+        className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <input
+          value={lookingFor}
+          onChange={(e) => setLookingFor(e.target.value)}
+          maxLength={80}
+          placeholder="Looking for (e.g. Videographer)"
+          className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
+        />
+        <input
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+          maxLength={40}
+          placeholder="Budget (e.g. $300 or 20% split)"
+          className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
+        />
+      </div>
+      <textarea
+        value={details}
+        onChange={(e) => setDetails(e.target.value)}
+        maxLength={600}
+        rows={3}
+        placeholder="Details: what, when, deliverables"
+        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm resize-none"
+      />
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <button
+        type="submit"
+        disabled={posting}
+        className="w-full min-h-[44px] rounded-xl bg-[#111111] text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
+      >
+        {posting ? 'Posting…' : 'Post Collab Offer'}
+      </button>
+    </form>
+  );
+};
+
+export const CollabStatusBadge: React.FC<{ status: CollabOfferStatus }> = ({ status }) => (
+  <span className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLE[status]}`}>
+    {statusLabel(status)}
+  </span>
+);
