@@ -39,7 +39,6 @@ import {
 } from '../services/profileLinks';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileFeedSection } from './ProfileFeedSection';
-import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
 import { useFollowedProfiles } from '../utils/followStorage';
 import { resolveDisplayAge } from '../utils/profileAgeStorage';
 
@@ -731,15 +730,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                 onShowToast={onShowToast}
               />
 
-              {/* Profile Quick Facts, Book Me Services (Bundles · Shoutouts · Paid Model · Fitting · Hair Model) & Monthly Subscriptions */}
-              <CreatorServicesAndSubsSection
-                targetProfile={targetProfile}
-                currentProfile={currentProfile}
-                isOwner={Boolean(currentProfile && currentProfile.profileId === targetProfile.profileId)}
-                isVipMember={isVipMember}
-                onTriggerHaptic={onTriggerHaptic}
-                onShowToast={onShowToast}
-              />
 
               {/* Profile Reviews directly on the Branded Profile Card */}
               <ProfileReviewsSection
