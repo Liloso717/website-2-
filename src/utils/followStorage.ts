@@ -1,3 +1,4 @@
+import { recordProfileInsight } from '../services/profileInsights';
 import { useCallback, useEffect, useState } from 'react';
 
 const FOLLOW_STORAGE_KEY = 'biggs_followed_profiles_v1';
@@ -46,7 +47,12 @@ export function useFollowedProfiles() {
   const toggleFollow = useCallback((profileId: string) => {
     const updated = toggleFollowedProfileId(profileId);
     setFollowedIds(updated);
-    return updated.includes(profileId);
+    const nowFollowing = updated.includes(profileId);
+    void recordProfileInsight({
+      targetProfileId: profileId,
+      field: nowFollowing ? 'follows' : 'unfollows',
+    });
+    return nowFollowing;
   }, []);
 
   return { followedIds, toggleFollow };

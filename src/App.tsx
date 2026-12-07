@@ -1235,6 +1235,11 @@ export default function App() {
 
   // Gate heavy real-time Firestore subscriptions until user opens a community/profile/club/games/analytics/talent modal
   // so initial hero load and 360° scroll rotation have zero background listener re-renders.
+  // Site & music analytics live in the artist bio (old links/URLs included)
+  useEffect(() => {
+    if (activeModal === 'analytics') setActiveModal('bio');
+  }, [activeModal]);
+
   const needsCommunityLiveSync =
     activeModal === 'bio' ||
     activeModal === 'club' ||
@@ -3788,10 +3793,8 @@ export default function App() {
         setClubInitialTab('profile');
         setActiveModal('club');
       } else if (sectionName === 'analytics') {
-        setWallInitialTab('analytics');
-        setWallTabNavNonce((n) => n + 1);
-        setClubInitialTab('socialWall');
-        setActiveModal('club');
+        // Site & music analytics live in the artist bio now
+        setActiveModal('bio');
       } else if (sectionName === 'talent') {
         setWallInitialTab('deals');
         setWallTabNavNonce((n) => n + 1);

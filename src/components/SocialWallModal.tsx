@@ -521,7 +521,7 @@ export function SocialWallModal({
 
   // Music Battles were removed: old links open the Social feed
   useEffect(() => {
-    if (sectionTab === 'battles') {
+    if (sectionTab === 'battles' || (sectionTab === 'analytics' && !analyticsSlot)) {
       setSectionTab('chat');
       setChatSubView('feed');
     }

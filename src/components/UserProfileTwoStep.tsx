@@ -46,6 +46,7 @@ import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileProgressPhotoBox } from './ProfileProgressPhotoBox';
 import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
 import { UserUgcAnalyticsDashboard } from './UserUgcAnalyticsDashboard';
+import { ProfileInsightsCard } from './ProfileInsightsCard';
 import { ProfileQuickOnboarding } from './ProfileQuickOnboarding';
 import { setProfileAge } from '../utils/profileAgeStorage';
 import { ToyTone } from './ToyIconPlate';
@@ -867,6 +868,9 @@ export function UserProfileTwoStep({
           )}
 
           {/* UGC SUB-TAB 2: DEDICATED USER PROFILE UGC ANALYTICS DASHBOARD */}
+          {activeUgcTab === 'analytics' && profile?.profileId && (
+            <ProfileInsightsCard profileId={profile.profileId} />
+          )}
           {activeUgcTab === 'analytics' && (
             <UserUgcAnalyticsDashboard
               profile={profile}
