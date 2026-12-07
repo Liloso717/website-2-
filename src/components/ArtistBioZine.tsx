@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { TwitterFeedEmbed } from './TwitterFeedEmbed';
 import {
   Aperture,
   ArrowUpRight,
@@ -1166,6 +1167,9 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
             </button>
           </div>
         )}
+
+        {/* Live X (Twitter) feed — right before the resume / creative credits */}
+        <TwitterFeedEmbed handle="biggs717o" />
 
         {/* ==================================================================== */}
         {/* OFFICIAL LINKEDIN & CREATIVE CREDITS (NO PERSONAL RESUME INFO)       */}
