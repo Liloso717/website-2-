@@ -483,3 +483,76 @@ export const DirectThreadView: React.FC<{
 };
 
 export default CollabOffersBoard;
+
+// ---------------------------------------------------------------------------
+// Home-feed strip: latest collab offers & deal status changes (live)
+// ---------------------------------------------------------------------------
+
+export const CollabDealsFeedStrip: React.FC<{
+  onOpenDeals: () => void;
+  onTriggerHaptic?: (pattern?: number | number[]) => void;
+}> = ({ onOpenDeals, onTriggerHaptic }) => {
+  const [offers, setOffers] = useState<CollabOffer[]>([]);
+  useEffect(() => subscribeCollabOffers(setOffers), []);
+
+  const latest = useMemo(
+    () =>
+      [...offers]
+        .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt))
+        .slice(0, 8),
+    [offers]
+  );
+
+  if (latest.length === 0) return null;
+
+  return (
+    <section aria-label="Latest collabs and deals" className="px-4 py-3.5 space-y-2.5 bg-[#FAFAFB]">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-[#111111]">Latest Collabs &amp; Deals</h4>
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic?.(5);
+            onOpenDeals();
+          }}
+          className="text-sm font-semibold text-[#007AFF] cursor-pointer"
+        >
+          See all
+        </button>
+      </div>
+      <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+        {latest.map((offer) => {
+          const isNew = !offer.updatedAt || offer.updatedAt === offer.createdAt;
+          return (
+            <button
+              key={offer.offerId}
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(6);
+                onOpenDeals();
+              }}
+              className="w-[230px] shrink-0 text-left rounded-[20px] border border-neutral-200/80 bg-white p-3.5 space-y-1.5 hover:border-neutral-300 cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-neutral-500 truncate">
+                  {isNew ? 'New offer' : `Now ${statusLabel(offer.status)}`} ·{' '}
+                  {timeAgo(offer.updatedAt || offer.createdAt)}
+                </span>
+                <span
+                  className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded-full border ${STATUS_STYLE[offer.status]}`}
+                >
+                  {statusLabel(offer.status)}
+                </span>
+              </div>
+              <div className="text-sm font-bold text-[#111111] line-clamp-2 leading-snug">{offer.title}</div>
+              <div className="text-xs text-neutral-500 truncate">
+                {offer.authorHandle}
+                {offer.budgetLabel ? ` · ${offer.budgetLabel}` : ''}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+};

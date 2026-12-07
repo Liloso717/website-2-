@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CollabOffersBoard } from './CollabOffersBoard';
+import { CollabDealsFeedStrip, CollabOffersBoard } from './CollabOffersBoard';
 import type { CollabOffer, DirectThread } from '../services/collabDeals';
 import {
   ArrowLeft,
@@ -2098,6 +2098,11 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
       {/* Clean X-Style Live Stream */}
       <div className="max-h-[64dvh] overflow-y-auto divide-y divide-neutral-100 pb-10">
+        {/* Live collab offers & deal status updates */}
+        <CollabDealsFeedStrip
+          onOpenDeals={() => onChangeMode('deals')}
+          onTriggerHaptic={onTriggerHaptic}
+        />
         {feedStreamPosts.length === 0 ? (
           <div className="py-12 px-6 text-center space-y-2">
             <MessageSquare className="w-7 h-7 text-neutral-300 mx-auto" />
