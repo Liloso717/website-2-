@@ -18,7 +18,6 @@ import {
   postDirectMessage,
   subscribeCollabOffers,
   subscribeDirectMessages,
-  subscribeMyDirectThreads,
   updateCollabOfferStatus,
 } from '../services/collabDeals';
 
@@ -48,23 +47,19 @@ interface CollabOffersBoardProps {
   onTriggerHaptic: (pattern?: number | number[]) => void;
   /** Opens a private group chat to negotiate this offer (handled by WClub Social). */
   onStartGroupNegotiation?: (offer: CollabOffer) => Promise<void> | void;
+  /** Opens a private 1:1 thread in WClub Social > Messages (the one inbox). */
+  onOpenDirectThread?: (thread: DirectThread) => void;
 }
-
-type View =
-  | { name: 'board' }
-  | { name: 'inbox' }
-  | { name: 'thread'; thread: DirectThread };
 
 export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
   listenerProfile,
   onTriggerHaptic,
   onStartGroupNegotiation,
+  onOpenDirectThread,
 }) => {
   const [offers, setOffers] = useState<CollabOffer[]>([]);
   const [filter, setFilter] = useState<'all' | CollabOfferStatus>('all');
-  const [view, setView] = useState<View>({ name: 'board' });
   const [myUid, setMyUid] = useState<string | null>(null);
-  const [threads, setThreads] = useState<DirectThread[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
 
@@ -79,16 +74,12 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
   useEffect(() => subscribeCollabOffers(setOffers), []);
 
   useEffect(() => {
-    let unsub: (() => void) | undefined;
     let cancelled = false;
     ensureGuestAuth().then((uid) => {
-      if (cancelled || !uid) return;
-      setMyUid(uid);
-      unsub = subscribeMyDirectThreads(uid, setThreads);
+      if (!cancelled && uid) setMyUid(uid);
     });
     return () => {
       cancelled = true;
-      unsub?.();
     };
   }, []);
 
@@ -162,7 +153,7 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
     setBusyOfferId(null);
     if (res.ok) {
       onTriggerHaptic(8);
-      setView({ name: 'thread', thread: res.thread });
+      onOpenDirectThread?.(res.thread);
     } else if (res.reason === 'recipient-unavailable') {
       setNotice(`${offer.authorHandle} can't receive messages yet. Try a group chat instead.`);
     } else {
@@ -186,78 +177,6 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
     }
   };
 
-  const otherName = (t: DirectThread) => {
-    const i = t.participantUids[0] === myUid ? 1 : 0;
-    return { name: t.participantNames[i], handle: t.participantHandles[i] };
-  };
-
-  // ---------------------------------------------------------------------
-  // Thread view
-  // ---------------------------------------------------------------------
-  if (view.name === 'thread' && listenerProfile) {
-    return (
-      <DirectThreadView
-        thread={view.thread}
-        me={listenerProfile}
-        other={otherName(view.thread)}
-        onBack={() => setView({ name: threads.length ? 'inbox' : 'board' })}
-        onTriggerHaptic={onTriggerHaptic}
-      />
-    );
-  }
-
-  // ---------------------------------------------------------------------
-  // Inbox view
-  // ---------------------------------------------------------------------
-  if (view.name === 'inbox') {
-    return (
-      <section className="rounded-[22px] border border-neutral-200/80 bg-white overflow-hidden">
-        <header className="flex items-center gap-2 px-4 py-3 border-b border-neutral-100">
-          <button
-            type="button"
-            onClick={() => setView({ name: 'board' })}
-            aria-label="Back to offers"
-            className="w-10 h-10 -ml-2 rounded-full hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <h4 className="text-base font-bold">Messages</h4>
-        </header>
-        {threads.length === 0 ? (
-          <p className="p-5 text-sm text-neutral-500">
-            No conversations yet. Tap <strong>Message</strong> on an offer to start negotiating.
-          </p>
-        ) : (
-          <ul className="divide-y divide-neutral-100">
-            {threads.map((t) => {
-              const o = otherName(t);
-              return (
-                <li key={t.threadId}>
-                  <button
-                    type="button"
-                    onClick={() => setView({ name: 'thread', thread: t })}
-                    className="w-full text-left px-4 py-3.5 hover:bg-neutral-50 cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold truncate">{o.name}</span>
-                      <span className="text-xs text-neutral-400 shrink-0">{timeAgo(t.lastMessageAt)}</span>
-                    </div>
-                    {t.offerTitle && (
-                      <div className="text-xs font-semibold text-amber-700 truncate">Re: {t.offerTitle}</div>
-                    )}
-                    <div className="text-sm text-neutral-500 truncate">
-                      {t.lastMessagePreview || `Say hi to ${o.handle}`}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-    );
-  }
-
   // ---------------------------------------------------------------------
   // Board view
   // ---------------------------------------------------------------------
@@ -266,17 +185,9 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="text-base font-bold text-[#111111]">Collab Offers</h4>
-          <p className="text-xs text-neutral-500">Post a deal, track its status, negotiate in chat.</p>
+          <p className="text-xs text-neutral-500">Post a deal, track its status, negotiate in Messages.</p>
         </div>
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setView({ name: 'inbox' })}
-            className="min-h-[40px] px-3.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[#111111] text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>Messages{threads.length ? ` (${threads.length})` : ''}</span>
-          </button>
           <button
             type="button"
             onClick={() => setShowForm((v) => !v)}
@@ -467,11 +378,11 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
 // 1:1 thread
 // ---------------------------------------------------------------------------
 
-const DirectThreadView: React.FC<{
+export const DirectThreadView: React.FC<{
   thread: DirectThread;
   me: ListenerProfile;
   other: { name: string; handle: string };
-  onBack: () => void;
+  onBack?: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
 }> = ({ thread, me, other, onBack, onTriggerHaptic }) => {
   const [messages, setMessages] = useState<DirectMessage[]>([]);
@@ -503,14 +414,16 @@ const DirectThreadView: React.FC<{
   return (
     <section className="rounded-[22px] border border-neutral-200/80 bg-white overflow-hidden flex flex-col max-h-[70dvh]">
       <header className="flex items-center gap-2 px-4 py-3 border-b border-neutral-100 shrink-0">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back"
-          className="w-10 h-10 -ml-2 rounded-full hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back"
+            className="w-10 h-10 -ml-2 rounded-full hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        )}
         <div className="min-w-0">
           <div className="text-base font-bold truncate">{other.name}</div>
           <div className="text-xs text-neutral-500 truncate">

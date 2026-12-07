@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CollabOffersBoard } from './CollabOffersBoard';
-import type { CollabOffer } from '../services/collabDeals';
+import type { CollabOffer, DirectThread } from '../services/collabDeals';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -225,6 +225,8 @@ export interface VipSocialFeedPanelProps {
   ownProfileResetKey?: number;
   /** Start a private group chat to negotiate a collab offer. */
   onStartOfferGroupNegotiation?: (offer: CollabOffer) => Promise<void> | void;
+  /** Open a private 1:1 thread in WClub Social > Messages. */
+  onOpenDirectThread?: (thread: DirectThread) => void;
 }
 
 export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
@@ -248,6 +250,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   userProfileSlot,
   ownProfileResetKey = 0,
   onStartOfferGroupNegotiation,
+  onOpenDirectThread,
 }) => {
   const { followedIds, toggleFollow } = useFollowedProfiles();
   const isFollowing = (profileId: string) => followedIds.includes(profileId);
@@ -1426,6 +1429,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             listenerProfile={listenerProfile}
             onTriggerHaptic={onTriggerHaptic}
             onStartGroupNegotiation={onStartOfferGroupNegotiation}
+            onOpenDirectThread={onOpenDirectThread}
           />
 
           {/* Active Deals Summary */}
