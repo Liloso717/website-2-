@@ -52,7 +52,6 @@ import {
   computeTopTrackFromMap,
   computeXpScore,
   createNewProfileId,
-  ensureAndSubscribeMusicBattles,
   evaluateUnlockedAchievements,
   fetchDailySiteStatsHistory,
   fetchListenerProfileById,
@@ -1451,7 +1450,7 @@ export default function App() {
     };
   }, [isTabVisible]);
 
-  // Daily visit history, music battles, and recent Top 10s subscriptions
+  // Daily visit history and recent Top 10s subscriptions
   // Only attached when community / analytics / profile / games modals are open.
   useEffect(() => {
     if (!needsCommunityLiveSync) return;
@@ -1468,12 +1467,10 @@ export default function App() {
         return next;
       });
     });
-    const unsubBattles = ensureAndSubscribeMusicBattles((battles) => setMusicBattles(battles));
     const unsubTop10 = subscribeRecentTop10Lists((lists) => setRecentTop10Lists(lists));
 
     return () => {
       unsubTodayDaily();
-      unsubBattles();
       unsubTop10();
     };
   }, [needsCommunityLiveSync]);
