@@ -382,7 +382,15 @@ export const HeroTurntableStage = React.memo(
 
     const showVideoElement =
       pageAppeared && secondaryMediaReady && allowVideoArc && (!isMobileScreen || mobileVideoReady || videoActive);
-    const videoSrc = isMobileScreen
+    // Pick the hero video once per device, not per current width: a phone turned
+    // sideways (often wider than 768px) must keep the small mobile file instead of
+    // switching to the 1.8 MB desktop video mid-visit.
+    const [useMobileVideo] = useState<boolean>(() => {
+      if (typeof window === 'undefined') return true;
+      const shortSide = Math.min(window.screen?.width ?? Infinity, window.screen?.height ?? Infinity);
+      return isMobileScreen || shortSide < 768;
+    });
+    const videoSrc = useMobileVideo
       ? '/assets/aistudio/hero_scrub_mobile.mp4'
       : '/assets/aistudio/hero_scrub.mp4';
 
