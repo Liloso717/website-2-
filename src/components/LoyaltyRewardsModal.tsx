@@ -690,8 +690,8 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
             {
               id: 'social',
               title: 'Post & Vote in WClub Social',
-              meta: '+150 pts · For You & Community Battles',
-              description: 'Share updates on WClub Social and vote in live song matchups.',
+              meta: '+150 pts · For You & Forum Votes',
+              description: 'Share updates on WClub Social and vote on ideas in the Forum.',
               actionLabel: 'WClub Social',
               disabled: false,
               Icon: Sparkles,
