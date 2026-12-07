@@ -483,3 +483,78 @@ export const DirectThreadView: React.FC<{
 };
 
 export default CollabOffersBoard;
+
+// ---------------------------------------------------------------------------
+// Home feed: collab offers & deal status changes as regular feed posts (live)
+// ---------------------------------------------------------------------------
+
+/** Latest collab offers, newest change first (new offers and status updates). */
+export function useLatestCollabOffers(max = 6): CollabOffer[] {
+  const [offers, setOffers] = useState<CollabOffer[]>([]);
+  useEffect(() => subscribeCollabOffers(setOffers), []);
+  return useMemo(
+    () =>
+      [...offers]
+        .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt))
+        .slice(0, max),
+    [offers, max]
+  );
+}
+
+export const collabOfferActivityAt = (o: CollabOffer) => o.updatedAt || o.createdAt;
+
+/** One collab update shown as a full-width post in the WClub Social feed. */
+export const CollabDealFeedCard: React.FC<{
+  offer: CollabOffer;
+  onOpenDeals: () => void;
+  onTriggerHaptic?: (pattern?: number | number[]) => void;
+}> = ({ offer, onOpenDeals, onTriggerHaptic }) => {
+  const isNew = !offer.updatedAt || offer.updatedAt === offer.createdAt;
+  return (
+    <article className="px-4 py-4 bg-white">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="text-xs font-semibold text-neutral-500 truncate">
+          {isNew
+            ? `${offer.authorHandle} posted a collab offer`
+            : `${offer.authorHandle}'s collab is now ${statusLabel(offer.status)}`}{' '}
+          · {timeAgo(collabOfferActivityAt(offer))}
+        </span>
+        <span
+          className={`shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full border ${STATUS_STYLE[offer.status]}`}
+        >
+          {statusLabel(offer.status)}
+        </span>
+      </div>
+      <h4 className="text-[15px] font-bold text-[#111111] leading-snug">{offer.title}</h4>
+      {(offer.lookingFor || offer.budgetLabel) && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+          {offer.lookingFor && (
+            <span className="px-2.5 py-1 rounded-full bg-[#F5F5F7] text-neutral-700">
+              Looking for: {offer.lookingFor}
+            </span>
+          )}
+          {offer.budgetLabel && (
+            <span className="px-2.5 py-1 rounded-full bg-[#F5F5F7] font-bold text-[#111111]">
+              {offer.budgetLabel}
+            </span>
+          )}
+        </div>
+      )}
+      {offer.details && (
+        <p className="mt-1.5 text-sm text-neutral-700 line-clamp-3 whitespace-pre-line break-words">
+          {offer.details}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          onTriggerHaptic?.(6);
+          onOpenDeals();
+        }}
+        className="mt-2.5 min-h-[38px] px-4 rounded-full bg-[#111111] hover:bg-black text-white text-sm font-bold cursor-pointer"
+      >
+        View in Talent &amp; Deals
+      </button>
+    </article>
+  );
+};
