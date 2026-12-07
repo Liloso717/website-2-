@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { startOfferGroupNegotiation, type CollabOffer } from '../services/collabDeals';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -889,6 +890,24 @@ export function SocialWallModal({
     }
   };
 
+  // Collab Offers → private group chat to negotiate, with the offer's author invited
+  const handleStartOfferGroupNegotiation = async (offer: CollabOffer) => {
+    if (!listenerProfile) return;
+    const created = await startOfferGroupNegotiation({ profile: listenerProfile, offer });
+    const nextUnlocked = Array.from(new Set([...unlockedPrivateIds, created.roomId]));
+    setUnlockedPrivateIds(nextUnlocked);
+    saveUnlockedPrivateGroupIds(nextUnlocked);
+    await dispatchMentionsForText(
+      'chat',
+      `${offer.authorHandle} invited you to private deal chat "${created.name}"${
+        created.inviteCode ? ` · code ${created.inviteCode}` : ''
+      }`
+    ).catch(() => {});
+    setActiveGroupId(created.roomId);
+    setChatSubView('room');
+    onTriggerHaptic([10, 22, 12]);
+  };
+
   const handleJoinByInviteCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedCode = joinCodeDraft.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1480,6 +1499,7 @@ export function SocialWallModal({
               talentMarketSlot={talentMarketSlot}
               userProfileSlot={profileSlot}
               ownProfileResetKey={ownProfileResetNonce}
+              onStartOfferGroupNegotiation={handleStartOfferGroupNegotiation}
             />
           ) : chatSubView === 'announcements' ? (
             <div className="space-y-3 animate-fadeIn">
