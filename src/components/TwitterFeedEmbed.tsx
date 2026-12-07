@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Heart, MessageCircle, Repeat2 } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -7,7 +7,26 @@ declare global {
   }
 }
 
+interface TweetItem {
+  id: string;
+  author: string;
+  handle: string;
+  text: string;
+  createdAt: string;
+  url: string;
+  likes: string;
+  replies: string;
+  reposts: string;
+  mediaUrl?: string;
+  avatarUrl?: string;
+}
+
+interface TwitterFeedResponse {
+  tweets?: TweetItem[];
+}
+
 const WIDGETS_SRC = 'https://platform.twitter.com/widgets.js';
+const EMBED_TIMEOUT_MS = 8000;
 
 /** Load X's widget script once, only when needed. */
 function loadTwitterWidgets(): Promise<void> {
@@ -27,44 +46,47 @@ function loadTwitterWidgets(): Promise<void> {
   });
 }
 
+function formatTweetDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+type FeedStatus = 'idle' | 'loading-posts' | 'posts' | 'loading-embed' | 'embed' | 'fallback';
+
 interface TwitterFeedEmbedProps {
   handle: string;
   height?: number;
 }
 
 /**
- * Embedded X (Twitter) timeline. The X script loads only when the card scrolls
- * near the screen, and a plain "Open on X" link is always shown in case X
- * blocks the embed (privacy blockers, logged-out limits).
+ * X (Twitter) feed card. Loads only when it scrolls near the screen.
+ * 1) Shows posts from the site's own /api/twitter-feed as native cards.
+ * 2) If there are none, tries X's embedded timeline.
+ * 3) If that doesn't render within a few seconds (logged-out limits, blockers),
+ *    shows a clear "Open on X" card — never an empty black box.
  */
 export const TwitterFeedEmbed: React.FC<TwitterFeedEmbedProps> = ({ handle, height = 520 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  const rootRef = useRef<HTMLElement>(null);
+  const embedRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<FeedStatus>('idle');
+  const [tweets, setTweets] = useState<TweetItem[]>([]);
   const profileUrl = `https://x.com/${handle}`;
 
+  // Start when the card nears the screen
   useEffect(() => {
-    const el = containerRef.current;
+    const el = rootRef.current;
     if (!el || status !== 'idle') return;
-
-    const start = () => {
-      setStatus('loading');
-      loadTwitterWidgets()
-        .then(() => {
-          window.twttr?.widgets?.load(el);
-          setStatus('ready');
-        })
-        .catch(() => setStatus('failed'));
-    };
-
+    const begin = () => setStatus('loading-posts');
     if (typeof IntersectionObserver === 'undefined') {
-      start();
+      begin();
       return;
     }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           io.disconnect();
-          start();
+          begin();
         }
       },
       { rootMargin: '300px 0px' }
@@ -73,8 +95,77 @@ export const TwitterFeedEmbed: React.FC<TwitterFeedEmbedProps> = ({ handle, heig
     return () => io.disconnect();
   }, [status]);
 
+  // Step 1: the site's own feed
+  useEffect(() => {
+    if (status !== 'loading-posts') return;
+    let cancelled = false;
+    fetch('/api/twitter-feed', { signal: AbortSignal.timeout?.(9000) })
+      .then((res) => (res.ok ? (res.json() as Promise<TwitterFeedResponse>) : null))
+      .then((data) => {
+        if (cancelled) return;
+        const list = (data?.tweets ?? []).filter((t) => t && t.id && t.text !== undefined);
+        if (list.length > 0) {
+          setTweets(list.slice(0, 8));
+          setStatus('posts');
+        } else {
+          setStatus('loading-embed');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStatus('loading-embed');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
+
+  // Step 2: X's embedded timeline, with a render check
+  useEffect(() => {
+    if (status !== 'loading-embed') return;
+    const el = embedRef.current;
+    if (!el) return;
+    let cancelled = false;
+    let poll: number | undefined;
+
+    const rendered = () => {
+      const frame = el.querySelector('iframe');
+      return Boolean(frame && frame.offsetHeight > 80);
+    };
+
+    const deadline = window.setTimeout(() => {
+      if (poll) window.clearInterval(poll);
+      if (!cancelled) setStatus(rendered() ? 'embed' : 'fallback');
+    }, EMBED_TIMEOUT_MS);
+
+    loadTwitterWidgets()
+      .then(() => {
+        if (cancelled) return;
+        window.twttr?.widgets?.load(el);
+        poll = window.setInterval(() => {
+          if (rendered()) {
+            window.clearInterval(poll);
+            window.clearTimeout(deadline);
+            if (!cancelled) setStatus('embed');
+          }
+        }, 400);
+      })
+      .catch(() => {
+        window.clearTimeout(deadline);
+        if (!cancelled) setStatus('fallback');
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(deadline);
+      if (poll) window.clearInterval(poll);
+    };
+  }, [status]);
+
+  const showEmbed = status === 'loading-embed' || status === 'embed';
+
   return (
     <section
+      ref={rootRef}
       aria-label={`@${handle} on X`}
       className="rounded-2xl border border-white/15 bg-[#0B0B0D] overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.45)]"
     >
@@ -99,8 +190,78 @@ export const TwitterFeedEmbed: React.FC<TwitterFeedEmbedProps> = ({ handle, heig
         </a>
       </div>
 
-      <div ref={containerRef} className="relative bg-black" style={{ minHeight: status === 'failed' ? undefined : height }}>
-        {status !== 'failed' && (
+      {(status === 'idle' || status === 'loading-posts') && (
+        <div className="p-5 space-y-3" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-20 rounded-xl bg-white/[0.06] animate-pulse" />
+          ))}
+        </div>
+      )}
+
+      {status === 'posts' && (
+        <ul className="divide-y divide-white/10 max-h-[560px] overflow-y-auto">
+          {tweets.map((t) => (
+            <li key={t.id}>
+              <a
+                href={t.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block px-4 sm:px-5 py-4 hover:bg-white/[0.04] transition-colors"
+              >
+                <div className="flex items-center gap-2.5 mb-2">
+                  {t.avatarUrl ? (
+                    <img
+                      src={t.avatarUrl}
+                      alt=""
+                      loading="lazy"
+                      className="w-9 h-9 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <span className="w-9 h-9 rounded-full bg-white/10 shrink-0" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-white truncate">{t.author}</div>
+                    <div className="text-xs text-white/60 truncate">
+                      {t.handle} · {formatTweetDate(t.createdAt)}
+                    </div>
+                  </div>
+                </div>
+                {t.text && (
+                  <p className="text-[15px] leading-relaxed text-white/90 whitespace-pre-line break-words">
+                    {t.text}
+                  </p>
+                )}
+                {t.mediaUrl && (
+                  <img
+                    src={t.mediaUrl}
+                    alt=""
+                    loading="lazy"
+                    className="mt-3 w-full max-h-80 object-cover rounded-xl border border-white/10"
+                  />
+                )}
+                <div className="mt-3 flex items-center gap-5 text-xs text-white/60 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MessageCircle className="w-4 h-4" /> {t.replies}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Repeat2 className="w-4 h-4" /> {t.reposts}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Heart className="w-4 h-4" /> {t.likes}
+                  </span>
+                </div>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {showEmbed && (
+        <div
+          ref={embedRef}
+          className="relative bg-black"
+          style={{ minHeight: status === 'embed' ? undefined : 160 }}
+        >
           <a
             className="twitter-timeline"
             data-theme="dark"
@@ -111,22 +272,23 @@ export const TwitterFeedEmbed: React.FC<TwitterFeedEmbedProps> = ({ handle, heig
           >
             <span className="block p-5 text-sm text-white/70">Loading posts from @{handle}…</span>
           </a>
-        )}
-        {status === 'failed' && (
-          <div className="p-5 text-sm text-white/75 space-y-3">
-            <p>Posts couldn&apos;t load here. See them on X instead.</p>
-            <a
-              href={profileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-white text-black text-sm font-bold"
-            >
-              Open @{handle} on X
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {status === 'fallback' && (
+        <div className="p-5 sm:p-6 text-center space-y-3">
+          <p className="text-[15px] text-white/85">See my latest posts on X.</p>
+          <a
+            href={profileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full bg-white text-black text-sm font-bold hover:bg-white/90 transition-colors"
+          >
+            Open @{handle} on X
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+      )}
     </section>
   );
 };
