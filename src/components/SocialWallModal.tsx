@@ -3,7 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { startOfferGroupNegotiation, type CollabOffer } from '../services/collabDeals';
+import {
+  startOfferGroupNegotiation,
+  subscribeMyDirectThreads,
+  type CollabOffer,
+  type DirectThread,
+} from '../services/collabDeals';
+import { DirectThreadView } from './CollabOffersBoard';
+import { ensureGuestAuth } from '../firebase';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -531,6 +538,10 @@ export function SocialWallModal({
   const [chatMessages, setChatMessages] = useState<CommunityChatMessage[]>([]);
   const [creatorGroups, setCreatorGroups] = useState<CreatorGroupChat[]>([]);
   const [activeGroupId, setActiveGroupId] = useState<string>('main');
+  // Private 1:1 threads live in the same Messages area as group chats
+  const [myAuthUid, setMyAuthUid] = useState<string | null>(null);
+  const [dmThreads, setDmThreads] = useState<DirectThread[]>([]);
+  const [activeDmThread, setActiveDmThread] = useState<DirectThread | null>(null);
   const [customGroupMessages, setCustomGroupMessages] = useState<CommunityChatMessage[]>([]);
   const [unlockedPrivateIds, setUnlockedPrivateIds] = useState<string[]>(() =>
     loadUnlockedPrivateGroupIds()
@@ -903,9 +914,36 @@ export function SocialWallModal({
         created.inviteCode ? ` · code ${created.inviteCode}` : ''
       }`
     ).catch(() => {});
+    setActiveDmThread(null);
     setActiveGroupId(created.roomId);
     setChatSubView('room');
     onTriggerHaptic([10, 22, 12]);
+  };
+
+  useEffect(() => {
+    let unsub: (() => void) | undefined;
+    let cancelled = false;
+    ensureGuestAuth().then((uid) => {
+      if (cancelled || !uid) return;
+      setMyAuthUid(uid);
+      unsub = subscribeMyDirectThreads(uid, setDmThreads);
+    });
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, []);
+
+  const dmOther = (t: DirectThread) => {
+    const i = t.participantUids[0] === myAuthUid ? 1 : 0;
+    return { name: t.participantNames[i] || 'Creator', handle: t.participantHandles[i] || '' };
+  };
+
+  const openDirectThreadInMessages = (thread: DirectThread) => {
+    setActiveDmThread(thread);
+    setSectionTab('chat');
+    setChatSubView('room');
+    onTriggerHaptic(8);
   };
 
   const handleJoinByInviteCode = async (e: React.FormEvent) => {
@@ -1304,8 +1342,10 @@ export function SocialWallModal({
                 },
                 {
                   id: 'room',
-                  label: 'Group Chat',
-                  meta: `${chatMessages.length} msgs`,
+                  label: 'Messages',
+                  meta: dmThreads.length
+                    ? `${dmThreads.length} private · groups`
+                    : 'Private & group chats',
                   active: sectionTab === 'chat' && chatSubView === 'room',
                   Icon: MessageSquare,
                   onClick: () => {
@@ -1416,7 +1456,7 @@ export function SocialWallModal({
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            <span>Group Chat ({chatMessages.length})</span>
+            <span>Messages{dmThreads.length ? ` (${dmThreads.length})` : ''}</span>
           </button>
 
           <button
@@ -1500,6 +1540,7 @@ export function SocialWallModal({
               userProfileSlot={profileSlot}
               ownProfileResetKey={ownProfileResetNonce}
               onStartOfferGroupNegotiation={handleStartOfferGroupNegotiation}
+              onOpenDirectThread={openDirectThreadInMessages}
             />
           ) : chatSubView === 'announcements' ? (
             <div className="space-y-3 animate-fadeIn">
@@ -1661,12 +1702,13 @@ export function SocialWallModal({
                   <button
                     type="button"
                     onClick={() => {
+                      setActiveDmThread(null);
                       setActiveGroupId('main');
                       setShowInviteInput(false);
                       onTriggerHaptic(6);
                     }}
                     className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all border ${
-                      activeGroupId === 'main'
+                      !activeDmThread && activeGroupId === 'main'
                         ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
                         : 'bg-[#F2F5FB] text-slate-700 border-slate-200/80 hover:bg-slate-200/70'
                     }`}
@@ -1675,14 +1717,42 @@ export function SocialWallModal({
                     <span>The W Club</span>
                   </button>
 
+                  {/* Private 1:1 chats (from Talent & Deals offers or profiles) */}
+                  {dmThreads.map((t) => {
+                    const o = dmOther(t);
+                    const isSelected = activeDmThread?.threadId === t.threadId;
+                    return (
+                      <button
+                        key={t.threadId}
+                        type="button"
+                        onClick={() => {
+                          setActiveDmThread(t);
+                          setShowInviteInput(false);
+                          setShowCreateGroupForm(false);
+                          onTriggerHaptic(6);
+                        }}
+                        className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-all border ${
+                          isSelected
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                        }`}
+                        aria-label={`Private chat with ${o.name}`}
+                      >
+                        <AtSign className="w-3 h-3 shrink-0" strokeWidth={2.4} />
+                        <span className="max-w-[140px] truncate">{o.name}</span>
+                      </button>
+                    );
+                  })}
+
                   {visibleCreatorGroups.map((group) => {
-                    const isSelected = activeGroupId === group.roomId;
+                    const isSelected = !activeDmThread && activeGroupId === group.roomId;
                     const isPriv = group.visibility === 'private';
                     return (
                       <button
                         key={group.roomId}
                         type="button"
                         onClick={() => {
+                          setActiveDmThread(null);
                           setActiveGroupId(group.roomId);
                           setShowInviteInput(false);
                           setShowCreateGroupForm(false);
@@ -2006,453 +2076,464 @@ export function SocialWallModal({
                 )}
               </div>
 
-              {/* Active Room Stage Header: Voice Chat Morph for Main Room OR Creator Group Banner */}
-              {activeCustomGroup ? (
-                <div
-                  className={`rounded-[20px] p-3.5 border space-y-2.5 ${
-                    activeCustomGroup.visibility === 'private'
-                      ? 'bg-[#F8F5FF] border-violet-200/80'
-                      : 'bg-[#F3F8FF] border-blue-200/80'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-bold uppercase tracking-wide ${
-                            activeCustomGroup.visibility === 'private'
-                              ? 'bg-violet-600 text-white'
-                              : 'bg-[#007AFF] text-white'
-                          }`}
-                        >
-                          {activeCustomGroup.visibility === 'private' ? (
-                            <Lock className="w-2.5 h-2.5" />
-                          ) : (
-                            <Globe className="w-2.5 h-2.5" />
-                          )}
-                          <span>{activeCustomGroup.visibility}</span>
-                        </span>
-                        <span className="text-[13px] font-semibold text-slate-600">
-                          {activeCustomGroup.category}
-                        </span>
-                        <span aria-hidden="true" className="text-slate-300">
-                          ·
-                        </span>
-                        <span className="text-[13px] text-slate-500 tabular-nums">
-                          {activeCustomGroup.memberCount}{' '}
-                          {activeCustomGroup.memberCount === 1 ? 'member' : 'members'}
-                        </span>
-                      </div>
-                      <h4 className="text-sm font-extrabold text-slate-900 mt-1 truncate">
-                        {activeCustomGroup.name}
-                      </h4>
-                      {activeCustomGroup.description && (
-                        <p className="text-xs text-slate-600 mt-0.5 leading-snug">
-                          {activeCustomGroup.description}
-                        </p>
-                      )}
-                      <div className="text-[13px] text-slate-500 mt-1">
-                        Hosted by{' '}
-                        <strong className="text-slate-700">
-                          {activeCustomGroup.creatorName}
-                        </strong>{' '}
-                        ({activeCustomGroup.creatorHandle})
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      {activeCustomGroup.visibility === 'private' &&
-                        activeCustomGroup.inviteCode && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyGroupInviteCode(activeCustomGroup.inviteCode!)
-                            }
-                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-[13px] font-mono font-bold text-violet-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                            title="Copy private group invite code"
-                          >
-                            {copiedInviteCode ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-600" />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3 text-violet-600" />
-                                <span>Code: {activeCustomGroup.inviteCode}</span>
-                              </>
-                            )}
-                          </button>
-                        )}
-
-                      {listenerProfile &&
-                        (activeCustomGroup.creatorProfileId === listenerProfile.profileId ||
-                          activeCustomGroup.visibility === 'public') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowInviteInput((prev) => !prev);
-                              onTriggerHaptic(6);
-                            }}
-                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[13px] font-bold text-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <UserPlus className="w-3.5 h-3.5 text-[#007AFF]" />
-                            <span>Invite</span>
-                          </button>
-                        )}
-
-                      {listenerProfile &&
-                        activeCustomGroup.visibility === 'public' &&
-                        myNormalizedHandle &&
-                        !(activeCustomGroup.memberHandles || []).includes(myNormalizedHandle) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              addMembersToCreatorGroupChat(activeCustomGroup, [
-                                myNormalizedHandle,
-                              ]).catch(() => {});
-                              onTriggerHaptic([8, 16]);
-                            }}
-                            className="px-3 py-1.5 min-h-[34px] rounded-xl bg-[#007AFF] hover:bg-[#0066DD] text-white text-[13px] font-bold cursor-pointer transition-colors"
-                          >
-                            Join Group
-                          </button>
-                        )}
-                    </div>
-                  </div>
-
-                  {/* Quick Invite @handle Bar */}
-                  {showInviteInput && (
-                    <form
-                      onSubmit={handleInviteMemberToActiveGroup}
-                      className="flex items-center gap-2 pt-2 border-t border-slate-200/70 animate-fadeIn"
-                    >
-                      <input
-                        type="text"
-                        value={inviteHandleDraft}
-                        onChange={(e) => setInviteHandleDraft(e.target.value)}
-                        placeholder="Add @handle(s) to this group..."
-                        className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={invitingMember || !inviteHandleDraft.trim()}
-                        className="px-3 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
-                      >
-                        {invitingMember ? 'Adding...' : 'Add Member'}
-                      </button>
-                    </form>
-                  )}
-
-                  {/* Member Handles Preview */}
-                  {activeCustomGroup.memberHandles && activeCustomGroup.memberHandles.length > 0 && (
-                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-[12px] text-slate-500">
-                      <span className="font-semibold text-slate-600">Members:</span>
-                      {activeCustomGroup.memberHandles.slice(0, 8).map((h) => (
-                        <span
-                          key={h}
-                          className="px-2 py-0.5 rounded-full bg-white/85 border border-slate-200/70 text-slate-700 font-medium"
-                        >
-                          {h}
-                        </span>
-                      ))}
-                      {activeCustomGroup.memberHandles.length > 8 && (
-                        <span className="text-slate-400">
-                          +{activeCustomGroup.memberHandles.length - 8} more
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
+              {activeDmThread && listenerProfile ? (
+                <DirectThreadView
+                  thread={activeDmThread}
+                  me={listenerProfile}
+                  other={dmOther(activeDmThread)}
+                  onTriggerHaptic={onTriggerHaptic}
+                />
               ) : (
-                /* Shared-Surface Voice Chat Morph Stage (unclipped) */
-                <div className="overflow-visible relative z-20">
-                  <VoiceChatMorphCard
-                    listenerProfile={listenerProfile}
-                    leaderboardProfiles={leaderboardProfiles}
-                    chatMessages={chatMessages}
-                    currentTrackTitle={currentTrackTitle}
-                    onTriggerHaptic={onTriggerHaptic}
-                  />
-                </div>
-              )}
+                <>
+                {/* Active Room Stage Header: Voice Chat Morph for Main Room OR Creator Group Banner */}
+                {activeCustomGroup ? (
+                  <div
+                    className={`rounded-[20px] p-3.5 border space-y-2.5 ${
+                      activeCustomGroup.visibility === 'private'
+                        ? 'bg-[#F8F5FF] border-violet-200/80'
+                        : 'bg-[#F3F8FF] border-blue-200/80'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-bold uppercase tracking-wide ${
+                              activeCustomGroup.visibility === 'private'
+                                ? 'bg-violet-600 text-white'
+                                : 'bg-[#007AFF] text-white'
+                            }`}
+                          >
+                            {activeCustomGroup.visibility === 'private' ? (
+                              <Lock className="w-2.5 h-2.5" />
+                            ) : (
+                              <Globe className="w-2.5 h-2.5" />
+                            )}
+                            <span>{activeCustomGroup.visibility}</span>
+                          </span>
+                          <span className="text-[13px] font-semibold text-slate-600">
+                            {activeCustomGroup.category}
+                          </span>
+                          <span aria-hidden="true" className="text-slate-300">
+                            ·
+                          </span>
+                          <span className="text-[13px] text-slate-500 tabular-nums">
+                            {activeCustomGroup.memberCount}{' '}
+                            {activeCustomGroup.memberCount === 1 ? 'member' : 'members'}
+                          </span>
+                        </div>
+                        <h4 className="text-sm font-extrabold text-slate-900 mt-1 truncate">
+                          {activeCustomGroup.name}
+                        </h4>
+                        {activeCustomGroup.description && (
+                          <p className="text-xs text-slate-600 mt-0.5 leading-snug">
+                            {activeCustomGroup.description}
+                          </p>
+                        )}
+                        <div className="text-[13px] text-slate-500 mt-1">
+                          Hosted by{' '}
+                          <strong className="text-slate-700">
+                            {activeCustomGroup.creatorName}
+                          </strong>{' '}
+                          ({activeCustomGroup.creatorHandle})
+                        </div>
+                      </div>
 
-              {/* iMessage Group Chat Stream */}
-              <div className="h-[320px] sm:h-[370px] overflow-y-auto rounded-[24px] bg-white border border-slate-200/80 px-3 sm:px-4 py-3.5 space-y-2 shadow-inner">
-                <div className="text-center pb-1.5">
-                  <span className="text-[13px] font-medium text-slate-400">
-                    {activeCustomGroup
-                      ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} Group · ${activeCustomGroup.name}`
-                      : 'iMessage · Today'}
-                  </span>
-                </div>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {activeCustomGroup.visibility === 'private' &&
+                          activeCustomGroup.inviteCode && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyGroupInviteCode(activeCustomGroup.inviteCode!)
+                              }
+                              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-[13px] font-mono font-bold text-violet-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              title="Copy private group invite code"
+                            >
+                              {copiedInviteCode ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3 text-violet-600" />
+                                  <span>Code: {activeCustomGroup.inviteCode}</span>
+                                </>
+                              )}
+                            </button>
+                          )}
 
-                {displayedMessages.length === 0 ? (
-                  <div className="h-[230px] flex flex-col items-center justify-center text-center px-4 text-slate-500 space-y-2.5">
-                    <span className="w-11 h-11 rounded-full bg-[#007AFF]/10 text-[#007AFF] inline-flex items-center justify-center">
-                      {activeCustomGroup?.visibility === 'private' ? (
-                        <Lock className="w-5 h-5 text-violet-600" strokeWidth={2.2} />
-                      ) : (
-                        <MessageSquare className="w-5 h-5" strokeWidth={2.2} />
-                      )}
-                    </span>
-                    <div className="text-sm font-semibold text-slate-900">
-                      {activeCustomGroup
-                        ? `Welcome to ${activeCustomGroup.name}`
-                        : 'Start the group chat'}
+                        {listenerProfile &&
+                          (activeCustomGroup.creatorProfileId === listenerProfile.profileId ||
+                            activeCustomGroup.visibility === 'public') && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowInviteInput((prev) => !prev);
+                                onTriggerHaptic(6);
+                              }}
+                              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[13px] font-bold text-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <UserPlus className="w-3.5 h-3.5 text-[#007AFF]" />
+                              <span>Invite</span>
+                            </button>
+                          )}
+
+                        {listenerProfile &&
+                          activeCustomGroup.visibility === 'public' &&
+                          myNormalizedHandle &&
+                          !(activeCustomGroup.memberHandles || []).includes(myNormalizedHandle) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                addMembersToCreatorGroupChat(activeCustomGroup, [
+                                  myNormalizedHandle,
+                                ]).catch(() => {});
+                                onTriggerHaptic([8, 16]);
+                              }}
+                              className="px-3 py-1.5 min-h-[34px] rounded-xl bg-[#007AFF] hover:bg-[#0066DD] text-white text-[13px] font-bold cursor-pointer transition-colors"
+                            >
+                              Join Group
+                            </button>
+                          )}
+                      </div>
                     </div>
-                    <p className="text-xs max-w-xs text-slate-500">
-                      {activeCustomGroup
-                        ? activeCustomGroup.visibility === 'private'
-                          ? 'Drop the first message or share the private invite code above to bring creators in.'
-                          : 'Kick off the conversation in this public creator group chat.'
-                        : 'Send a message below to talk live with listeners or drop a track request for mrbiggs717o.'}
-                    </p>
+
+                    {/* Quick Invite @handle Bar */}
+                    {showInviteInput && (
+                      <form
+                        onSubmit={handleInviteMemberToActiveGroup}
+                        className="flex items-center gap-2 pt-2 border-t border-slate-200/70 animate-fadeIn"
+                      >
+                        <input
+                          type="text"
+                          value={inviteHandleDraft}
+                          onChange={(e) => setInviteHandleDraft(e.target.value)}
+                          placeholder="Add @handle(s) to this group..."
+                          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={invitingMember || !inviteHandleDraft.trim()}
+                          className="px-3 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
+                        >
+                          {invitingMember ? 'Adding...' : 'Add Member'}
+                        </button>
+                      </form>
+                    )}
+
+                    {/* Member Handles Preview */}
+                    {activeCustomGroup.memberHandles && activeCustomGroup.memberHandles.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-[12px] text-slate-500">
+                        <span className="font-semibold text-slate-600">Members:</span>
+                        {activeCustomGroup.memberHandles.slice(0, 8).map((h) => (
+                          <span
+                            key={h}
+                            className="px-2 py-0.5 rounded-full bg-white/85 border border-slate-200/70 text-slate-700 font-medium"
+                          >
+                            {h}
+                          </span>
+                        ))}
+                        {activeCustomGroup.memberHandles.length > 8 && (
+                          <span className="text-slate-400">
+                            +{activeCustomGroup.memberHandles.length - 8} more
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  displayedMessages.map((msg, idx) => {
-                    const isMine = listenerProfile?.profileId === msg.profileId;
-                    const prevMsg = idx > 0 ? displayedMessages[idx - 1] : null;
-                    const isSameSenderAsPrev =
-                      prevMsg !== null &&
-                      prevMsg.profileId === msg.profileId &&
-                      prevMsg.authorName === msg.authorName;
-                    const avatarUrl = resolveAvatarUrl(msg.profileId, msg.authorHandle);
-                    const tapback = chatTapbacks[msg.id];
-                    const showTapbackPicker = activeTapbackMsgId === msg.id;
+                  /* Shared-Surface Voice Chat Morph Stage (unclipped) */
+                  <div className="overflow-visible relative z-20">
+                    <VoiceChatMorphCard
+                      listenerProfile={listenerProfile}
+                      leaderboardProfiles={leaderboardProfiles}
+                      chatMessages={chatMessages}
+                      currentTrackTitle={currentTrackTitle}
+                      onTriggerHaptic={onTriggerHaptic}
+                    />
+                  </div>
+                )}
 
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${isMine ? 'items-end' : 'items-start'} ${
-                          isSameSenderAsPrev ? 'mt-0.5' : 'mt-2.5'
-                        }`}
-                      >
-                        {/* Group Chat Sender Label (shown once per message cluster for received messages) */}
-                        {!isMine && !isSameSenderAsPrev && (
-                          <div className="flex items-center gap-1.5 text-[13px] text-slate-400 ml-9 mb-1">
-                            <span className="font-semibold text-slate-600">{msg.authorName}</span>
-                            <span>{msg.authorHandle}</span>
-                            {msg.streakDays > 0 && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-orange-500 font-medium tabular-nums">
-                                  {msg.streakDays}d
-                                </span>
-                              </>
-                            )}
-                            <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{formatRelativeTime(msg.createdAt)}</span>
-                          </div>
+                {/* iMessage Group Chat Stream */}
+                <div className="h-[320px] sm:h-[370px] overflow-y-auto rounded-[24px] bg-white border border-slate-200/80 px-3 sm:px-4 py-3.5 space-y-2 shadow-inner">
+                  <div className="text-center pb-1.5">
+                    <span className="text-[13px] font-medium text-slate-400">
+                      {activeCustomGroup
+                        ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} Group · ${activeCustomGroup.name}`
+                        : 'iMessage · Today'}
+                    </span>
+                  </div>
+
+                  {displayedMessages.length === 0 ? (
+                    <div className="h-[230px] flex flex-col items-center justify-center text-center px-4 text-slate-500 space-y-2.5">
+                      <span className="w-11 h-11 rounded-full bg-[#007AFF]/10 text-[#007AFF] inline-flex items-center justify-center">
+                        {activeCustomGroup?.visibility === 'private' ? (
+                          <Lock className="w-5 h-5 text-violet-600" strokeWidth={2.2} />
+                        ) : (
+                          <MessageSquare className="w-5 h-5" strokeWidth={2.2} />
                         )}
+                      </span>
+                      <div className="text-sm font-semibold text-slate-900">
+                        {activeCustomGroup
+                          ? `Welcome to ${activeCustomGroup.name}`
+                          : 'Start the group chat'}
+                      </div>
+                      <p className="text-xs max-w-xs text-slate-500">
+                        {activeCustomGroup
+                          ? activeCustomGroup.visibility === 'private'
+                            ? 'Drop the first message or share the private invite code above to bring creators in.'
+                            : 'Kick off the conversation in this public creator group chat.'
+                          : 'Send a message below to talk live with listeners or drop a track request for mrbiggs717o.'}
+                      </p>
+                    </div>
+                  ) : (
+                    displayedMessages.map((msg, idx) => {
+                      const isMine = listenerProfile?.profileId === msg.profileId;
+                      const prevMsg = idx > 0 ? displayedMessages[idx - 1] : null;
+                      const isSameSenderAsPrev =
+                        prevMsg !== null &&
+                        prevMsg.profileId === msg.profileId &&
+                        prevMsg.authorName === msg.authorName;
+                      const avatarUrl = resolveAvatarUrl(msg.profileId, msg.authorHandle);
+                      const tapback = chatTapbacks[msg.id];
+                      const showTapbackPicker = activeTapbackMsgId === msg.id;
 
+                      return (
                         <div
-                          className={`flex items-end gap-2 max-w-[88%] sm:max-w-[78%] ${
-                            isMine ? 'flex-row-reverse' : 'flex-row'
+                          key={msg.id}
+                          className={`flex flex-col ${isMine ? 'items-end' : 'items-start'} ${
+                            isSameSenderAsPrev ? 'mt-0.5' : 'mt-2.5'
                           }`}
                         >
-                          {/* Bottom-aligned circular avatar on received messages (authentic iMessage group chat) */}
-                          {!isMine && (
-                            <div className="w-7 shrink-0">
-                              <MemberAvatar
-                                name={msg.authorName}
-                                avatarDataUrl={avatarUrl}
-                                tone={msg.avatarTone || 'navy'}
-                                size="sm"
-                              />
+                          {/* Group Chat Sender Label (shown once per message cluster for received messages) */}
+                          {!isMine && !isSameSenderAsPrev && (
+                            <div className="flex items-center gap-1.5 text-[13px] text-slate-400 ml-9 mb-1">
+                              <span className="font-semibold text-slate-600">{msg.authorName}</span>
+                              <span>{msg.authorHandle}</span>
+                              {msg.streakDays > 0 && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-orange-500 font-medium tabular-nums">
+                                    {msg.streakDays}d
+                                  </span>
+                                </>
+                              )}
+                              <span aria-hidden="true">·</span>
+                              <span className="tabular-nums">{formatRelativeTime(msg.createdAt)}</span>
                             </div>
                           )}
 
-                          <div className="relative group/bubble min-w-0">
-                            {/* Floating Tapback Picker */}
-                            {showTapbackPicker && (
-                              <div
-                                className={`absolute -top-11 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200 shadow-lg animate-fadeIn ${
-                                  isMine ? 'right-0' : 'left-0'
-                                }`}
-                              >
-                                {CHAT_TAPBACKS.map((emoji) => (
-                                  <button
-                                    key={emoji}
-                                    type="button"
-                                    onClick={() => toggleChatTapback(msg.id, emoji)}
-                                    className={`w-7 h-7 rounded-full flex items-center justify-center text-sm cursor-pointer transition-transform hover:scale-115 ${
-                                      tapback === emoji ? 'bg-[#007AFF]/15' : 'hover:bg-slate-100'
-                                    }`}
-                                  >
-                                    {emoji}
-                                  </button>
-                                ))}
+                          <div
+                            className={`flex items-end gap-2 max-w-[88%] sm:max-w-[78%] ${
+                              isMine ? 'flex-row-reverse' : 'flex-row'
+                            }`}
+                          >
+                            {/* Bottom-aligned circular avatar on received messages (authentic iMessage group chat) */}
+                            {!isMine && (
+                              <div className="w-7 shrink-0">
+                                <MemberAvatar
+                                  name={msg.authorName}
+                                  avatarDataUrl={avatarUrl}
+                                  tone={msg.avatarTone || 'navy'}
+                                  size="sm"
+                                />
                               </div>
                             )}
 
-                            {/* Reply Quote Snippet */}
-                            {msg.replyToName && (
-                              <div
-                                className={`text-[12px] mb-1 px-2.5 py-0.5 rounded-full inline-block ${
-                                  isMine
-                                    ? 'bg-blue-50 text-[#007AFF] font-medium'
-                                    : 'bg-slate-100 text-slate-500 font-medium'
-                                }`}
-                              >
-                                Replied to {msg.replyToName}
-                              </div>
-                            )}
-
-                            {/* Authentic iMessage Bubble */}
-                            <div
-                              onClick={() =>
-                                setActiveTapbackMsgId((curr) =>
-                                  curr === msg.id ? null : msg.id
-                                )
-                              }
-                              className={`relative px-3.5 py-2 text-[13px] leading-snug break-words cursor-pointer transition-transform active:scale-[0.985] ${
-                                isMine
-                                  ? 'bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white rounded-[20px] rounded-br-[5px] shadow-[0_2px_8px_rgba(0,122,255,0.28)]'
-                                  : 'bg-[#E9E9EB] text-[#111318] rounded-[20px] rounded-bl-[5px]'
-                              }`}
-                            >
-                              <p>{renderTextWithMentions(msg.content, isMine)}</p>
-
-                              {/* Corner iMessage Tapback Badge */}
-                              {tapback && (
-                                <span
-                                  className={`absolute -top-2.5 ${
-                                    isMine ? '-left-2' : '-right-2'
-                                  } w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-sm border-2 border-white ${
-                                    isMine ? 'bg-[#E9E9EB]' : 'bg-[#007AFF]'
+                            <div className="relative group/bubble min-w-0">
+                              {/* Floating Tapback Picker */}
+                              {showTapbackPicker && (
+                                <div
+                                  className={`absolute -top-11 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200 shadow-lg animate-fadeIn ${
+                                    isMine ? 'right-0' : 'left-0'
                                   }`}
                                 >
-                                  {tapback}
-                                </span>
+                                  {CHAT_TAPBACKS.map((emoji) => (
+                                    <button
+                                      key={emoji}
+                                      type="button"
+                                      onClick={() => toggleChatTapback(msg.id, emoji)}
+                                      className={`w-7 h-7 rounded-full flex items-center justify-center text-sm cursor-pointer transition-transform hover:scale-115 ${
+                                        tapback === emoji ? 'bg-[#007AFF]/15' : 'hover:bg-slate-100'
+                                      }`}
+                                    >
+                                      {emoji}
+                                    </button>
+                                  ))}
+                                </div>
                               )}
-                            </div>
 
-                            {/* Subtle Inline Actions (Reply & React) */}
-                            <div
-                              className={`mt-1 flex items-center gap-2.5 text-[12px] font-medium text-slate-400 ${
-                                isMine ? 'justify-end pr-1' : 'justify-start pl-1'
-                              }`}
-                            >
-                              {isMine && (
-                                <span className="tabular-nums">
-                                  {formatRelativeTime(msg.createdAt)}
-                                </span>
+                              {/* Reply Quote Snippet */}
+                              {msg.replyToName && (
+                                <div
+                                  className={`text-[12px] mb-1 px-2.5 py-0.5 rounded-full inline-block ${
+                                    isMine
+                                      ? 'bg-blue-50 text-[#007AFF] font-medium'
+                                      : 'bg-slate-100 text-slate-500 font-medium'
+                                  }`}
+                                >
+                                  Replied to {msg.replyToName}
+                                </div>
                               )}
-                              <button
-                                type="button"
+
+                              {/* Authentic iMessage Bubble */}
+                              <div
                                 onClick={() =>
                                   setActiveTapbackMsgId((curr) =>
                                     curr === msg.id ? null : msg.id
                                   )
                                 }
-                                className="inline-flex items-center gap-1 hover:text-[#007AFF] cursor-pointer transition-colors"
+                                className={`relative px-3.5 py-2 text-[13px] leading-snug break-words cursor-pointer transition-transform active:scale-[0.985] ${
+                                  isMine
+                                    ? 'bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white rounded-[20px] rounded-br-[5px] shadow-[0_2px_8px_rgba(0,122,255,0.28)]'
+                                    : 'bg-[#E9E9EB] text-[#111318] rounded-[20px] rounded-bl-[5px]'
+                                }`}
                               >
-                                <SmilePlus className="w-3 h-3" />
-                                <span>React</span>
-                              </button>
-                              {!isMine && listenerProfile && (
+                                <p>{renderTextWithMentions(msg.content, isMine)}</p>
+
+                                {/* Corner iMessage Tapback Badge */}
+                                {tapback && (
+                                  <span
+                                    className={`absolute -top-2.5 ${
+                                      isMine ? '-left-2' : '-right-2'
+                                    } w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-sm border-2 border-white ${
+                                      isMine ? 'bg-[#E9E9EB]' : 'bg-[#007AFF]'
+                                    }`}
+                                  >
+                                    {tapback}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Subtle Inline Actions (Reply & React) */}
+                              <div
+                                className={`mt-1 flex items-center gap-2.5 text-[12px] font-medium text-slate-400 ${
+                                  isMine ? 'justify-end pr-1' : 'justify-start pl-1'
+                                }`}
+                              >
+                                {isMine && (
+                                  <span className="tabular-nums">
+                                    {formatRelativeTime(msg.createdAt)}
+                                  </span>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    const h = msg.authorHandle.startsWith('@')
-                                      ? msg.authorHandle
-                                      : `@${msg.authorHandle}`;
-                                    setReplyToAuthor(`${msg.authorName} (${h})`);
-                                    if (!chatDraft.toLowerCase().includes(h.toLowerCase())) {
-                                      setChatDraft((prev) => `${h} ${prev}`);
-                                    }
-                                    onTriggerHaptic(6);
-                                  }}
+                                  onClick={() =>
+                                    setActiveTapbackMsgId((curr) =>
+                                      curr === msg.id ? null : msg.id
+                                    )
+                                  }
                                   className="inline-flex items-center gap-1 hover:text-[#007AFF] cursor-pointer transition-colors"
                                 >
-                                  <Reply className="w-3 h-3" />
-                                  <span>Reply</span>
+                                  <SmilePlus className="w-3 h-3" />
+                                  <span>React</span>
                                 </button>
-                              )}
+                                {!isMine && listenerProfile && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const h = msg.authorHandle.startsWith('@')
+                                        ? msg.authorHandle
+                                        : `@${msg.authorHandle}`;
+                                      setReplyToAuthor(`${msg.authorName} (${h})`);
+                                      if (!chatDraft.toLowerCase().includes(h.toLowerCase())) {
+                                        setChatDraft((prev) => `${h} ${prev}`);
+                                      }
+                                      onTriggerHaptic(6);
+                                    }}
+                                    className="inline-flex items-center gap-1 hover:text-[#007AFF] cursor-pointer transition-colors"
+                                  >
+                                    <Reply className="w-3 h-3" />
+                                    <span>Reply</span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </div>
+
+                          {/* Delivered receipt on latest sent bubble */}
+                          {isMine && msg.id === lastMyMessageId && (
+                            <span className="text-[12px] font-medium text-slate-400 pr-1 mt-0.5">
+                              Delivered
+                            </span>
+                          )}
                         </div>
+                      );
+                    })
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
 
-                        {/* Delivered receipt on latest sent bubble */}
-                        {isMine && msg.id === lastMyMessageId && (
-                          <span className="text-[12px] font-medium text-slate-400 pr-1 mt-0.5">
-                            Delivered
-                          </span>
-                        )}
+                {/* iMessage + Liquid Glass Bottom Composer */}
+                {listenerProfile ? (
+                  <form onSubmit={handleSendChat} className="space-y-2">
+                    {replyToAuthor && (
+                      <div className="flex items-center justify-between text-xs px-3 py-1.5 rounded-2xl bg-[#EEF6FF] text-[#0066DD] border border-[#007AFF]/20">
+                        <span className="truncate">Replying to {replyToAuthor}</span>
+                        <button
+                          type="button"
+                          onClick={() => setReplyToAuthor('')}
+                          className="font-semibold hover:underline cursor-pointer ml-2 shrink-0"
+                        >
+                          Cancel
+                        </button>
                       </div>
-                    );
-                  })
-                )}
-                <div ref={chatEndRef} />
-              </div>
+                    )}
 
-              {/* iMessage + Liquid Glass Bottom Composer */}
-              {listenerProfile ? (
-                <form onSubmit={handleSendChat} className="space-y-2">
-                  {replyToAuthor && (
-                    <div className="flex items-center justify-between text-xs px-3 py-1.5 rounded-2xl bg-[#EEF6FF] text-[#0066DD] border border-[#007AFF]/20">
-                      <span className="truncate">Replying to {replyToAuthor}</span>
+                    {chatMentionSuggestions.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 px-1">
+                        <span className="text-[13px] text-slate-500 font-medium">Tag:</span>
+                        {chatMentionSuggestions.map((h) => (
+                          <button
+                            key={h}
+                            type="button"
+                            onClick={() => setChatDraft((prev) => applyMentionSuggestion(prev, h))}
+                            className="lg-pill lg-silver px-2.5 py-1 text-[13px] font-semibold cursor-pointer"
+                          >
+                            {h}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="lg-imessage-bar rounded-full pl-4 pr-1.5 py-1.5 flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={chatDraft}
+                        onChange={(e) => setChatDraft(e.target.value)}
+                        placeholder={
+                          activeCustomGroup
+                            ? `Message ${activeCustomGroup.name}...`
+                            : `iMessage as ${listenerProfile.displayName}...`
+                        }
+                        className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none min-w-0"
+                      />
                       <button
-                        type="button"
-                        onClick={() => setReplyToAuthor('')}
-                        className="font-semibold hover:underline cursor-pointer ml-2 shrink-0"
+                        type="submit"
+                        disabled={sendingChat || !chatDraft.trim()}
+                        aria-label="Send message"
+                        className="lg-pill lg-blue-send w-9 h-9 min-h-[36px] min-w-[36px] cursor-pointer disabled:opacity-40 shrink-0"
                       >
-                        Cancel
+                        <ArrowUp className="w-4 h-4 text-white" strokeWidth={2.8} />
                       </button>
                     </div>
-                  )}
-
-                  {chatMentionSuggestions.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 px-1">
-                      <span className="text-[13px] text-slate-500 font-medium">Tag:</span>
-                      {chatMentionSuggestions.map((h) => (
-                        <button
-                          key={h}
-                          type="button"
-                          onClick={() => setChatDraft((prev) => applyMentionSuggestion(prev, h))}
-                          className="lg-pill lg-silver px-2.5 py-1 text-[13px] font-semibold cursor-pointer"
-                        >
-                          {h}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="lg-imessage-bar rounded-full pl-4 pr-1.5 py-1.5 flex items-center gap-2">
-                    <input
-                      type="text"
-                      maxLength={500}
-                      value={chatDraft}
-                      onChange={(e) => setChatDraft(e.target.value)}
-                      placeholder={
-                        activeCustomGroup
-                          ? `Message ${activeCustomGroup.name}...`
-                          : `iMessage as ${listenerProfile.displayName}...`
-                      }
-                      className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none min-w-0"
-                    />
+                  </form>
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-[#F2F5FB] border border-slate-200/80 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                    <span>Create a User Profile to join the live group chat.</span>
                     <button
-                      type="submit"
-                      disabled={sendingChat || !chatDraft.trim()}
-                      aria-label="Send message"
-                      className="lg-pill lg-blue-send w-9 h-9 min-h-[36px] min-w-[36px] cursor-pointer disabled:opacity-40 shrink-0"
+                      type="button"
+                      onClick={openSocialProfileTab}
+                      className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
                     >
-                      <ArrowUp className="w-4 h-4 text-white" strokeWidth={2.8} />
+                      Open User Profile
                     </button>
                   </div>
-                </form>
-              ) : (
-                <div className="p-3.5 rounded-2xl bg-[#F2F5FB] border border-slate-200/80 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
-                  <span>Create a User Profile to join the live group chat.</span>
-                  <button
-                    type="button"
-                    onClick={openSocialProfileTab}
-                    className="px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer shrink-0"
-                  >
-                    Open User Profile
-                  </button>
-                </div>
+                )}
+                </>
               )}
             </>
           )}
