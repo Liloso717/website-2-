@@ -746,6 +746,77 @@ service cloud.firestore {
     }
 
     // Entity Validation: CreatorGroupChat (Public & Private creator live group chat rooms — zero PII)
+    // ---- WClub Social: Collab Offers & private negotiation messages ----
+    function isValidCollabOffer(data) {
+      return data.keys().hasAll([
+               'offerId', 'authorProfileId', 'authorName', 'authorHandle', 'authorAvatarTone',
+               'ownerUid', 'title', 'details', 'lookingFor', 'budgetLabel', 'status',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'offerId', 'authorProfileId', 'authorName', 'authorHandle', 'authorAvatarTone',
+               'ownerUid', 'title', 'details', 'lookingFor', 'budgetLabel', 'status',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.offerId) &&
+             isValidId(data.authorProfileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.authorAvatarTone) &&
+             data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.details is string && data.details.size() <= 600 &&
+             data.lookingFor is string && data.lookingFor.size() <= 80 &&
+             data.budgetLabel is string && data.budgetLabel.size() <= 40 &&
+             data.status in ['open', 'negotiating', 'deal_made', 'closed'] &&
+             data.createdAt is string && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidDirectThread(data) {
+      return data.keys().hasAll([
+               'threadId', 'participantProfileIds', 'participantUids', 'participantNames',
+               'participantHandles', 'lastMessageAt', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'threadId', 'participantProfileIds', 'participantUids', 'participantNames',
+               'participantHandles', 'offerId', 'offerTitle', 'lastMessagePreview',
+               'lastMessageAt', 'createdAt'
+             ]) &&
+             isValidId(data.threadId) &&
+             data.participantProfileIds is list && data.participantProfileIds.size() == 2 &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] != data.participantUids[1] &&
+             data.participantNames is list && data.participantNames.size() == 2 &&
+             data.participantHandles is list && data.participantHandles.size() == 2 &&
+             (!('offerId' in data) || isValidId(data.offerId)) &&
+             (!('offerTitle' in data) || (data.offerTitle is string && data.offerTitle.size() <= 80)) &&
+             (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 140)) &&
+             data.lastMessageAt is string && data.lastMessageAt.size() <= 40 &&
+             data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isDirectThreadMember(threadId) {
+      return hasAnyAuth() &&
+             request.auth.uid in get(/databases/$(database)/documents/direct_threads/$(threadId)).data.participantUids;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.keys().hasAll([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone', 'senderUid', 'content', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'authorName', 'authorHandle', 'avatarTone', 'senderUid', 'content', 'createdAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
+             data.authorHandle is string && data.authorHandle.size() > 0 && data.authorHandle.size() <= 32 &&
+             isValidToyTone(data.avatarTone) &&
+             data.senderUid == request.auth.uid &&
+             data.content is string && data.content.size() > 0 && data.content.size() <= 1000 &&
+             data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
     function isValidCreatorGroupChat(data) {
       return data.keys().hasAll([
                'roomId', 'name', 'visibility', 'category',
@@ -1550,6 +1621,53 @@ service cloud.firestore {
                       exists(/databases/$(database)/documents/creator_group_chats/$(roomId)) &&
                       isValidCommunityChatMessage(incoming());
         allow delete: if isValidId(roomId) && isValidId(messageId) && isAdmin();
+      }
+    }
+
+    // WClub Social Collab Offers: public board, poster controls deal status
+    match /collab_offers/{offerId} {
+      allow read: if true;
+      allow create: if isValidId(offerId) &&
+                    stampsOwnUid() &&
+                    incoming().offerId == offerId &&
+                    incoming().status == 'open' &&
+                    isValidCollabOffer(incoming());
+      allow update: if isValidId(offerId) &&
+                    isValidCollabOffer(incoming()) &&
+                    (
+                      isAdmin() ||
+                      (hasAnyAuth() &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                    );
+      allow delete: if isValidId(offerId) &&
+                    (isAdmin() || (hasAnyAuth() && existing().ownerUid == request.auth.uid));
+    }
+
+    // Private 1:1 negotiation threads: only the two participants can read or write
+    match /direct_threads/{threadId} {
+      allow get: if hasAnyAuth() &&
+                 (resource == null || request.auth.uid in resource.data.participantUids);
+      allow list: if hasAnyAuth() && request.auth.uid in resource.data.participantUids;
+      allow create: if isValidId(threadId) &&
+                    hasAnyAuth() &&
+                    incoming().threadId == threadId &&
+                    incoming().participantUids[0] == request.auth.uid &&
+                    isValidDirectThread(incoming());
+      allow update: if isValidId(threadId) &&
+                    hasAnyAuth() &&
+                    request.auth.uid in existing().participantUids &&
+                    isValidDirectThread(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'lastMessageAt']);
+      allow delete: if isValidId(threadId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if isValidId(threadId) && isDirectThreadMember(threadId);
+        allow create: if isValidId(threadId) &&
+                      isValidId(messageId) &&
+                      isDirectThreadMember(threadId) &&
+                      isValidDirectMessage(incoming());
+        allow delete: if isValidId(threadId) && isValidId(messageId) && isAdmin();
       }
     }
 

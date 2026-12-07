@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CollabOffersBoard } from './CollabOffersBoard';
+import type { CollabOffer } from '../services/collabDeals';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -221,6 +223,8 @@ export interface VipSocialFeedPanelProps {
   talentMarketSlot?: React.ReactNode;
   userProfileSlot?: React.ReactNode;
   ownProfileResetKey?: number;
+  /** Start a private group chat to negotiate a collab offer. */
+  onStartOfferGroupNegotiation?: (offer: CollabOffer) => Promise<void> | void;
 }
 
 export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
@@ -243,6 +247,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   talentMarketSlot,
   userProfileSlot,
   ownProfileResetKey = 0,
+  onStartOfferGroupNegotiation,
 }) => {
   const { followedIds, toggleFollow } = useFollowedProfiles();
   const isFollowing = (profileId: string) => followedIds.includes(profileId);
@@ -1416,6 +1421,13 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         </div>
 
         <div className="p-4 space-y-5 max-h-[64dvh] overflow-y-auto pb-20">
+          {/* Collab Offers board: post offers, track deal status, negotiate 1:1 or in a group */}
+          <CollabOffersBoard
+            listenerProfile={listenerProfile}
+            onTriggerHaptic={onTriggerHaptic}
+            onStartGroupNegotiation={onStartOfferGroupNegotiation}
+          />
+
           {/* Active Deals Summary */}
           {ugcBookings.length > 0 && (
             <div className="space-y-2.5">
