@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { recordProfileInsight } from '../services/profileInsights';
 import {
   CollabDealFeedCard,
   CollabOfferComposer,
@@ -407,6 +408,39 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     return { topLevelPosts: posts, repliesByParentId: replyMap };
   }, [wallNotes]);
 
+  // Post id → author profile id (for likes / reposts insights)
+  const postAuthorById = useMemo(() => {
+    const m = new Map<string, string>();
+    topLevelPosts.forEach((p) => p.profileId && m.set(p.id, p.profileId));
+    repliesByParentId.forEach((list) => list.forEach((p) => p.profileId && m.set(p.id, p.profileId)));
+    return m;
+  }, [topLevelPosts, repliesByParentId]);
+
+  // Impressions: count a post when at least half of it is on screen (once per session)
+  const feedRootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = feedRootRef.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target as HTMLElement;
+          io.unobserve(el);
+          void recordProfileInsight({
+            targetProfileId: el.dataset.insightAuthor,
+            field: 'impressions',
+            viewerProfileId: listenerProfile?.profileId,
+            itemId: el.dataset.insightPost,
+          });
+        });
+      },
+      { threshold: 0.5 }
+    );
+    root.querySelectorAll<HTMLElement>('[data-insight-author]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  });
+
   const latestCollabOffers = useLatestCollabOffers(6);
   const myAuthUid = useMyAuthUid();
   const [showOfferComposer, setShowOfferComposer] = useState(false);
@@ -451,6 +485,13 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
   const toggleLike = (id: string) => {
     onTriggerHaptic(4);
+    if (!likedIds.includes(id)) {
+      void recordProfileInsight({
+        targetProfileId: postAuthorById.get(id),
+        field: 'likes',
+        viewerProfileId: listenerProfile?.profileId,
+      });
+    }
     setLikedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       saveStringSet(LIKES_STORAGE_KEY, next);
@@ -460,6 +501,13 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
   const toggleRepost = (id: string) => {
     onTriggerHaptic(4);
+    if (!repostedIds.includes(id)) {
+      void recordProfileInsight({
+        targetProfileId: postAuthorById.get(id),
+        field: 'reposts',
+        viewerProfileId: listenerProfile?.profileId,
+      });
+    }
     setRepostedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       saveStringSet(REPOSTS_STORAGE_KEY, next);
@@ -650,6 +698,11 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         note: `[reply:${activePost.id}] ${replyDraft.trim()}`,
         pinType: 'note',
       });
+      void recordProfileInsight({
+        targetProfileId: activePost.profileId,
+        field: 'replies',
+        viewerProfileId: listenerProfile.profileId,
+      });
       onTriggerHaptic(6);
       setReplyDraft('');
     } finally {
@@ -737,6 +790,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     return (
       <article
         key={post.id}
+        data-insight-author={!post.isStarter && post.profileId ? post.profileId : undefined}
+        data-insight-post={post.id}
         className={`${inThreadView ? 'pb-4' : 'py-3.5 perf-feed-card'} bg-white`}
       >
         {/* X / Twitter-Style Author Header Row */}
@@ -2161,7 +2216,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       {isComposerVisible && <div className="pt-3">{renderFitComposer()}</div>}
 
       {/* Clean X-Style Live Stream */}
-      <div className="max-h-[64dvh] overflow-y-auto divide-y divide-neutral-100 pb-10">
+      <div ref={feedRootRef} className="max-h-[64dvh] overflow-y-auto divide-y divide-neutral-100 pb-10">
         {feedStreamPosts.length === 0 && latestCollabOffers.length === 0 ? (
           <div className="py-12 px-6 text-center space-y-2">
             <MessageSquare className="w-7 h-7 text-neutral-300 mx-auto" />

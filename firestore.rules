@@ -817,6 +817,37 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() <= 40;
     }
 
+    // ---- Profile insights (Instagram-style counters) ----
+    function insightCounterKeys() {
+      return ['impressions', 'profileVisits', 'likes', 'reposts', 'replies', 'follows', 'unfollows'];
+    }
+
+    function isValidInsightDayShape(data, profileId, dayKey) {
+      return data.keys().hasOnly(['profileId', 'dayKey'].concat(insightCounterKeys())) &&
+             data.profileId == profileId &&
+             data.dayKey == dayKey &&
+             dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // On create: every counter present must be exactly 1, and only one counter
+    function insightCreateStep(data, key) {
+      return !(key in data) || data[key] == 1;
+    }
+
+    // On update: each counter stays the same or goes up by exactly 1
+    function insightUpdateStep(key) {
+      return (!(key in incoming()) && !(key in existing())) ||
+             (key in incoming() && !(key in existing()) && incoming()[key] == 1) ||
+             (key in incoming() && key in existing() &&
+              (incoming()[key] == existing()[key] || incoming()[key] == existing()[key] + 1));
+    }
+
+    function isInsightsOwner(profileId) {
+      return hasAnyAuth() &&
+             exists(/databases/$(database)/documents/listener_profiles/$(profileId)) &&
+             get(/databases/$(database)/documents/listener_profiles/$(profileId)).data.ownerUid == request.auth.uid;
+    }
+
     function isValidCreatorGroupChat(data) {
       return data.keys().hasAll([
                'roomId', 'name', 'visibility', 'category',
@@ -1622,6 +1653,34 @@ service cloud.firestore {
                       isValidCommunityChatMessage(incoming());
         allow delete: if isValidId(roomId) && isValidId(messageId) && isAdmin();
       }
+    }
+
+    // Profile insights: anyone signed in can add +1 to one counter; only the owner can read
+    match /profile_insights/{profileId}/days/{dayKey} {
+      allow read: if isValidId(profileId) && (isAdmin() || isInsightsOwner(profileId));
+      allow create: if isValidId(profileId) &&
+                    hasAnyAuth() &&
+                    isValidInsightDayShape(incoming(), profileId, dayKey) &&
+                    incoming().keys().size() == 3 &&
+                    insightCreateStep(incoming(), 'impressions') &&
+                    insightCreateStep(incoming(), 'profileVisits') &&
+                    insightCreateStep(incoming(), 'likes') &&
+                    insightCreateStep(incoming(), 'reposts') &&
+                    insightCreateStep(incoming(), 'replies') &&
+                    insightCreateStep(incoming(), 'follows') &&
+                    insightCreateStep(incoming(), 'unfollows');
+      allow update: if isValidId(profileId) &&
+                    hasAnyAuth() &&
+                    isValidInsightDayShape(incoming(), profileId, dayKey) &&
+                    incoming().diff(existing()).affectedKeys().size() <= 1 &&
+                    insightUpdateStep('impressions') &&
+                    insightUpdateStep('profileVisits') &&
+                    insightUpdateStep('likes') &&
+                    insightUpdateStep('reposts') &&
+                    insightUpdateStep('replies') &&
+                    insightUpdateStep('follows') &&
+                    insightUpdateStep('unfollows');
+      allow delete: if isAdmin();
     }
 
     // WClub Social Collab Offers: public board, poster controls deal status

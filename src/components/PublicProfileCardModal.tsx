@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { recordProfileInsight } from '../services/profileInsights';
 import React, { useMemo, useState } from 'react';
 import {
   Award,
@@ -73,6 +74,16 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   onShowToast,
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Count a profile visit for the owner's insights (once per session)
+  useEffect(() => {
+    if (!targetProfile?.profileId) return;
+    void recordProfileInsight({
+      targetProfileId: targetProfile.profileId,
+      field: 'profileVisits',
+      viewerProfileId: currentProfile?.profileId,
+    });
+  }, [targetProfile?.profileId, currentProfile?.profileId]);
   const { followedIds, toggleFollow } = useFollowedProfiles();
   const isFollowingTarget = Boolean(
     targetProfile && followedIds.includes(targetProfile.profileId)
