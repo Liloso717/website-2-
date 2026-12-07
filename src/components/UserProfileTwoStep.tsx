@@ -181,7 +181,7 @@ export function UserProfileTwoStep({
   onOpenSocialFeed,
 }: UserProfileTwoStepProps) {
   const [activeDomain, setActiveDomain] = useState<ProfileDomain>('ugc');
-  const [activeUgcTab, setActiveUgcTab] = useState<UgcCategoryTab>('overview');
+  const [activeUgcTab, setActiveUgcTab] = useState<UgcCategoryTab>('analytics');
   const [selectedPointIdx, setSelectedPointIdx] = useState<number | null>(null);
   const [selectedHabitDayKey, setSelectedHabitDayKey] = useState<string | null>(null);
   const [showQuickSetup, setShowQuickSetup] = useState<boolean>(() => !profile);
@@ -589,7 +589,7 @@ export function UserProfileTwoStep({
       <div
         role="tablist"
         aria-label="Profile workspace divider"
-        className={`grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#0F172A] border border-slate-800 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.45)] ${revealClass(
+        className={`grid grid-cols-1 gap-1.5 p-1.5 rounded-2xl bg-[#0F172A] border border-slate-800 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.45)] ${revealClass(
           1,
           'translate-y-2'
         )}`}
@@ -628,37 +628,6 @@ export function UserProfileTwoStep({
           </span>
         </button>
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeDomain === 'music'}
-          onClick={() => {
-            setActiveDomain('music');
-            onTriggerHaptic(6);
-          }}
-          className={`min-h-[46px] px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-all whitespace-nowrap ${
-            activeDomain === 'music'
-              ? 'bg-white text-[#0F172A] shadow-sm'
-              : 'text-slate-300 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <Music
-            className={`w-4 h-4 shrink-0 ${
-              activeDomain === 'music' ? 'text-[#0284C7]' : 'text-slate-400'
-            }`}
-            strokeWidth={2.4}
-          />
-          <span>Music</span>
-          <span
-            className={`hidden sm:inline text-[12px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
-              activeDomain === 'music'
-                ? 'bg-[#E0F2FE] text-[#0369A1]'
-                : 'bg-white/10 text-slate-300'
-            }`}
-          >
-            {formatListenDuration(effectiveListenSeconds)}
-          </span>
-        </button>
       </div>
 
       {/* ===================================================================== */}

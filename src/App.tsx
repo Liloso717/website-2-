@@ -1236,6 +1236,7 @@ export default function App() {
   // Gate heavy real-time Firestore subscriptions until user opens a community/profile/club/games/analytics/talent modal
   // so initial hero load and 360° scroll rotation have zero background listener re-renders.
   const needsCommunityLiveSync =
+    activeModal === 'bio' ||
     activeModal === 'club' ||
     activeModal === 'profile' ||
     activeModal === 'games' ||
@@ -4827,40 +4828,6 @@ export default function App() {
                         )
                       : undefined
                   }
-                  analyticsSlot={
-                    activeModal === 'club' ? (
-                      <SiteAnalyticsModal
-                        embeddedInVip
-                        totalSiteVisits={totalSiteVisits}
-                        activeHereNow={activeHereNow}
-                        activePresenceRecords={activePresenceRecords}
-                        dailyVisitHistory={dailyVisitHistory}
-                        leaderboard={leaderboard}
-                        recentTop10Lists={recentTop10Lists}
-                        songRatings={songRatings}
-                        musicBattles={musicBattles}
-                        listenerProfile={listenerProfile}
-                        liveListenSeconds={liveListenSeconds}
-                        liveTracksPlayed={tracksPlayedCount}
-                        currentTrackIndex={currentTrackIndex}
-                        catalogTracks={catalogTracks}
-                        initialTab={analyticsInitialTab}
-                        onPlayTrackIndex={(idx) => {
-                          selectSoundCloudTrack(idx, true);
-                          setActiveModal('music');
-                        }}
-                        onSetVisitorCity={handleSetVisitorCity}
-                        onOpenListenerAnalytics={() => {
-                          setClubInitialTab('stats');
-                          setWallInitialTab('profile');
-                          setWallTabNavNonce((n) => n + 1);
-                          setActiveModal('club');
-                        }}
-                        onNavigateModal={openModalView}
-                        onTriggerHaptic={triggerHaptic}
-                      />
-                    ) : undefined
-                  }
                   talentMarketSlot={
                     activeModal === 'club' ? (
                       <TalentMarketplaceModal
@@ -5145,6 +5112,40 @@ export default function App() {
                     triggerHaptic(8);
                     setTipDialogOpen(true);
                   }}
+                  bioAnalyticsSlot={
+                    activeModal === 'bio' ? (
+                      <SiteAnalyticsModal
+                        embeddedInVip
+                        totalSiteVisits={totalSiteVisits}
+                        activeHereNow={activeHereNow}
+                        activePresenceRecords={activePresenceRecords}
+                        dailyVisitHistory={dailyVisitHistory}
+                        leaderboard={leaderboard}
+                        recentTop10Lists={recentTop10Lists}
+                        songRatings={songRatings}
+                        musicBattles={musicBattles}
+                        listenerProfile={listenerProfile}
+                        liveListenSeconds={liveListenSeconds}
+                        liveTracksPlayed={tracksPlayedCount}
+                        currentTrackIndex={currentTrackIndex}
+                        catalogTracks={catalogTracks}
+                        initialTab={analyticsInitialTab}
+                        onPlayTrackIndex={(idx) => {
+                          selectSoundCloudTrack(idx, true);
+                          setActiveModal('music');
+                        }}
+                        onSetVisitorCity={handleSetVisitorCity}
+                        onOpenListenerAnalytics={() => {
+                          setClubInitialTab('stats');
+                          setWallInitialTab('profile');
+                          setWallTabNavNonce((n) => n + 1);
+                          setActiveModal('club');
+                        }}
+                        onNavigateModal={openModalView}
+                        onTriggerHaptic={triggerHaptic}
+                      />
+                    ) : undefined
+                  }
                   onShareSite={() =>
                     handleNativeOrSocialShare(
                       'Thewclubbiggs® · mrbiggs717o',

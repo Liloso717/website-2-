@@ -77,6 +77,8 @@ interface ContactModalProps {
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
   onOpenTip?: () => void;
   onShareSite: () => void;
+  /** Site & music analytics shown inside the artist bio. */
+  bioAnalyticsSlot?: React.ReactNode;
 }
 
 export function ContactModal({
@@ -100,6 +102,7 @@ export function ContactModal({
   onNavigateModal,
   onOpenTip,
   onShareSite,
+  bioAnalyticsSlot,
 }: ContactModalProps) {
   const [contactName, setContactName] = useState(currentUser?.displayName || '');
   const [contactEmail, setContactEmail] = useState(currentUser?.email || '');
@@ -110,7 +113,13 @@ export function ContactModal({
   const [contactError, setContactError] = useState<string | null>(null);
 
   if (mode === 'bio') {
-    return <ArtistBioZine onNavigateModal={onNavigateModal} onOpenTip={onOpenTip} />;
+    return (
+      <ArtistBioZine
+        onNavigateModal={onNavigateModal}
+        onOpenTip={onOpenTip}
+        analyticsSlot={bioAnalyticsSlot}
+      />
+    );
   }
 
   if (mode === 'newsletter') {

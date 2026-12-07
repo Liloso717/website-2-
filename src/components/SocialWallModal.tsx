@@ -1324,34 +1324,54 @@ export function SocialWallModal({
 
   const activeDealsCount = ugcBookings.filter((b) => b.status !== 'completed').length;
 
+  const myUgcStats = (() => {
+    const pid = listenerProfile?.profileId;
+    if (!pid) return { active: 0, completed: 0, earnedUsd: 0, reviews: 0 };
+    const mine = ugcBookings.filter((b) => b.creatorProfileId === pid || b.ownerProfileId === pid);
+    const completed = mine.filter((b) => b.status === 'completed');
+    return {
+      active: mine.length - completed.length,
+      completed: completed.length,
+      earnedUsd: completed
+        .filter((b) => b.creatorProfileId === pid)
+        .reduce((sum, b) => sum + (Number(b.creatorNetUsd) || 0), 0),
+      reviews: profileReviews.filter((r) => r.targetProfileId === pid).length,
+    };
+  })();
+
   const renderSocialRail = () => (
     <div className="space-y-3">
-      {/* Analytics */}
-      <section aria-label="Analytics" className="rounded-[20px] bg-[#F7F7F8] border border-neutral-200/80 p-3.5 space-y-2.5">
-        <h4 className="text-[15px] font-extrabold text-[#111111]">Analytics</h4>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { label: 'Live now', value: activeHereNow },
-            { label: 'Site visits', value: totalSiteVisits },
-            { label: 'Creators', value: leaderboardCount || leaderboardProfiles.length },
-            { label: 'Forum posts', value: forumThreads.length + suggestions.length },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-xl bg-white border border-neutral-200/70 px-3 py-2">
-              <div className="text-lg font-extrabold tabular-nums text-[#111111] leading-tight">
-                {Number(stat.value || 0).toLocaleString()}
-              </div>
-              <div className="text-xs text-neutral-500">{stat.label}</div>
+      {/* Your UGC Analytics */}
+      <section aria-label="Your UGC analytics" className="rounded-[20px] bg-[#F7F7F8] border border-neutral-200/80 p-3.5 space-y-2.5">
+        <h4 className="text-[15px] font-extrabold text-[#111111]">Your UGC Analytics</h4>
+        {listenerProfile ? (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: 'Active deals', value: String(myUgcStats.active) },
+                { label: 'Completed', value: String(myUgcStats.completed) },
+                { label: 'Earned', value: `$${Math.round(myUgcStats.earnedUsd).toLocaleString()}` },
+                { label: 'Reviews', value: String(myUgcStats.reviews) },
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-xl bg-white border border-neutral-200/70 px-3 py-2">
+                  <div className="text-lg font-extrabold tabular-nums text-[#111111] leading-tight">{stat.value}</div>
+                  <div className="text-xs text-neutral-500">{stat.label}</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        {analyticsSlot && (
-          <button
-            type="button"
-            onClick={() => navigateWallSubView('analytics')}
-            className="text-sm font-semibold text-[#007AFF] cursor-pointer"
-          >
-            Full analytics →
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAppMenu(false);
+                openSocialProfileTab();
+              }}
+              className="text-sm font-semibold text-[#007AFF] cursor-pointer"
+            >
+              Full UGC analytics →
+            </button>
+          </>
+        ) : (
+          <p className="text-sm text-neutral-500">Create your profile to track your deals and earnings.</p>
         )}
       </section>
 

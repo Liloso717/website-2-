@@ -247,6 +247,8 @@ const CAREER_SKILL_GROUPS: { group: string; skills: string[] }[] = [
 interface ArtistBioZineProps {
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
   onOpenTip?: () => void;
+  /** Site & music analytics, shown under the socials cards and above the X feed. */
+  analyticsSlot?: React.ReactNode;
 }
 
 interface BioPhotoItem {
@@ -586,7 +588,7 @@ const FLOATING_ROLES: FloatingRole[] = [
   },
 ];
 
-export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps) {
+export function ArtistBioZine({ onNavigateModal, onOpenTip, analyticsSlot }: ArtistBioZineProps) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
@@ -1166,6 +1168,16 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
               <span>Tip Me</span>
             </button>
           </div>
+        )}
+
+        {/* Site & Music Analytics — under the socials cards, above the X feed */}
+        {analyticsSlot && (
+          <section
+            aria-label="Site and music analytics"
+            className="rounded-3xl bg-[#111216] text-white p-3.5 sm:p-5 border border-white/10 shadow-lg"
+          >
+            {analyticsSlot}
+          </section>
         )}
 
         {/* Live X (Twitter) feed — right before the resume / creative credits */}
