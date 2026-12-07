@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CollabDealFeedCard,
+  CollabOfferComposer,
   CollabOffersBoard,
   collabOfferActivityAt,
   useLatestCollabOffers,
+  useMyAuthUid,
 } from './CollabOffersBoard';
 import type { CollabOffer, DirectThread } from '../services/collabDeals';
 import {
@@ -406,6 +408,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   }, [wallNotes]);
 
   const latestCollabOffers = useLatestCollabOffers(6);
+  const myAuthUid = useMyAuthUid();
+  const [showOfferComposer, setShowOfferComposer] = useState(false);
 
   const feedStreamPosts = useMemo<StarterFeedPost[]>(() => {
     const combined =
@@ -2087,6 +2091,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             offer={offer}
             onOpenDeals={() => onChangeMode('deals')}
             onTriggerHaptic={onTriggerHaptic}
+            myUid={myAuthUid}
+            myProfileId={listenerProfile?.profileId ?? null}
           />
         );
       }
@@ -2119,6 +2125,21 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           className="flex-1 min-w-0 h-10 px-4 rounded-full bg-[#F5F6F8] border border-neutral-200/80 text-sm text-[#0F1419] placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-[#0F1419]"
         />
         <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(6);
+            setShowOfferComposer((v) => !v);
+          }}
+          aria-expanded={showOfferComposer}
+          className={`h-10 px-3.5 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+            showOfferComposer
+              ? 'bg-amber-50 text-amber-800 border-amber-200'
+              : 'bg-white text-[#0F1419] border-neutral-200 hover:bg-neutral-50'
+          }`}
+        >
+          + Offer
+        </button>
+        <button
           type="submit"
           disabled={postingQuickTweet || (Boolean(listenerProfile) && !quickTweetText.trim())}
           className="h-10 px-5 rounded-full bg-[#0F1419] hover:bg-black disabled:opacity-40 text-white text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
@@ -2126,6 +2147,15 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           {postingQuickTweet ? 'Posting...' : 'Post'}
         </button>
       </form>
+
+      {/* Collab offers are posted right here in the feed */}
+      {showOfferComposer && (
+        <CollabOfferComposer
+          listenerProfile={listenerProfile}
+          onTriggerHaptic={onTriggerHaptic}
+          onDone={() => setShowOfferComposer(false)}
+        />
+      )}
 
       {/* Inline Slide-Down Fit & Media Composer Sheet (when triggered from Dress-Up or Profile) */}
       {isComposerVisible && <div className="pt-3">{renderFitComposer()}</div>}
