@@ -223,7 +223,7 @@ export function ProfileQuickOnboarding({
       <div className="px-4 sm:px-5 pt-4 pb-3 bg-gradient-to-r from-[#0F172A] via-[#132238] to-[#0F2C33] text-white">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold tracking-wide text-teal-300">
+            <div className="text-[13px] font-semibold tracking-wide text-teal-300">
               Easy Profile Setup · Step {step} of 3
             </div>
             <h3
@@ -243,7 +243,7 @@ export function ProfileQuickOnboarding({
               onSkip();
             }}
             aria-label="Skip quick setup"
-            className="h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/85 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+            className="h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/85 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
           >
             <span>{profile ? 'Close' : 'Skip'}</span>
             <X className="w-3.5 h-3.5" />
@@ -308,7 +308,7 @@ export function ProfileQuickOnboarding({
                 <div className="text-xs font-bold text-slate-900">
                   Profile Photo <span className="font-normal text-slate-400">(optional)</span>
                 </div>
-                <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+                <p className="text-[13px] text-slate-500 leading-snug mt-0.5">
                   Tap the icon to upload a photo, or leave it blank and add one anytime.
                 </p>
               </div>
@@ -392,7 +392,7 @@ export function ProfileQuickOnboarding({
                     setCity(c);
                     onTriggerHaptic(5);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors border ${
+                  className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold cursor-pointer transition-colors border ${
                     city === c
                       ? 'bg-[#0F172A] text-white border-[#0F172A]'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -425,7 +425,7 @@ export function ProfileQuickOnboarding({
                   Primary Talent <span className="font-normal text-slate-400">(tap one)</span>
                 </span>
                 {primaryTalent && (
-                  <span className="text-[11px] font-bold text-teal-700">{primaryTalent}</span>
+                  <span className="text-[13px] font-bold text-teal-700">{primaryTalent}</span>
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5">

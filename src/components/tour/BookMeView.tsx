@@ -66,7 +66,7 @@ export function BookMeView({
         className="pt-7 pb-8 pl-11 pr-6 sm:pl-16 sm:pr-9 flex flex-wrap items-center justify-between gap-3"
       >
         <div>
-          <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#2C2823]">
+          <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#2C2823]">
             Booking Sheet · Torn Notebook Paper
           </div>
           <h3
@@ -78,7 +78,7 @@ export function BookMeView({
         </div>
 
         <div className="w-full sm:w-auto">
-          <label className="block text-[10px] font-mono uppercase tracking-wider text-[#2C2823] mb-1">
+          <label className="block text-[12px] font-mono uppercase tracking-wider text-[#2C2823] mb-1">
             Change Service
           </label>
           <select
@@ -197,13 +197,13 @@ export function BookMeView({
           tiltDeg={0.95}
           className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9"
         >
-          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-3">
+          <div className="text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-3">
             01. Who Is Writing
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Your Name / Brand / Agency *
               </label>
               <input
@@ -217,7 +217,7 @@ export function BookMeView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Contact Email *
               </label>
               <input
@@ -231,7 +231,7 @@ export function BookMeView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Phone / WhatsApp
               </label>
               <input
@@ -252,13 +252,13 @@ export function BookMeView({
           tiltDeg={-0.88}
           className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9"
         >
-          <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-3">
+          <div className="text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-3">
             02. Where &amp; When
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 City / Remote *
               </label>
               <input
@@ -273,7 +273,7 @@ export function BookMeView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Venue / Studio / Platform *
               </label>
               <input
@@ -289,7 +289,7 @@ export function BookMeView({
             </div>
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                <label className="block text-[13px] font-semibold text-[#1E1B18]">
                   Target Date *
                 </label>
                 {onOpenCalendar && (
@@ -299,7 +299,7 @@ export function BookMeView({
                       playIpodSound('select');
                       onOpenCalendar(tourBookingForm.date || undefined);
                     }}
-                    className="text-[10.5px] font-semibold text-[#B84317] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    className="text-[12px] font-semibold text-[#B84317] hover:underline bg-transparent border-0 p-0 cursor-pointer"
                   >
                     Open Live Calendar
                   </button>
@@ -318,7 +318,7 @@ export function BookMeView({
                 const slot = availabilityByDate[tourBookingForm.date];
                 const status = slot?.status || 'open';
                 return (
-                  <div className="mt-1 text-[10.5px] font-mono">
+                  <div className="mt-1 text-[12px] font-mono">
                     {status === 'open' && (
                       <span className="text-emerald-800">
                         Status: Open — available for booking requests
@@ -344,7 +344,7 @@ export function BookMeView({
               })()}
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Call / Start Time
               </label>
               <input
@@ -368,11 +368,11 @@ export function BookMeView({
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label
               htmlFor="book-me-budget-line"
-              className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#2C2823]"
+              className="text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823]"
             >
               03. Pay &amp; Budget
             </label>
-            <span className="text-[11px] text-[#3C3730]">
+            <span className="text-[13px] text-[#3C3730]">
               Write your budget on the dotted line
             </span>
           </div>
@@ -404,7 +404,7 @@ export function BookMeView({
         >
           <label
             htmlFor="book-me-notes-sheet"
-            className="block text-[11px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-2"
+            className="block text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-2"
           >
             04. Write Your Details, Concept &amp; Production Notes
           </label>

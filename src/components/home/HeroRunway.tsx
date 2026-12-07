@@ -136,7 +136,7 @@ export function HeroRunway({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-            className="mb-1.5 sm:mb-2 pointer-events-none select-none flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] sm:text-[11px] font-mono tracking-[0.12em] text-[var(--scheme-accent-hover)]/90"
+            className="mb-1.5 sm:mb-2 pointer-events-none select-none flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-mono tracking-[0.12em] text-[var(--scheme-accent-hover)]/90"
           >
             <span>Nashville · Rap &amp; Pop</span>
             <span className="text-white/40">·</span>
@@ -195,7 +195,7 @@ export function HeroRunway({
                   setOpenBagDrawerOnShop(false);
                   handleNavClick(id);
                 }}
-                className={`toy-btn ${toneClass} min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-full text-[11px] sm:text-xs font-bold tracking-tight inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer`}
+                className={`toy-btn ${toneClass} min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-full text-[13px] sm:text-[13px] font-bold tracking-tight inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
                 <span>{label}</span>

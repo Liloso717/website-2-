@@ -87,7 +87,7 @@ export function CollabsModal({
   return (
     <div className="space-y-5">
       <div>
-        <span className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#FF9C59] font-bold">
+        <span className="text-[13px] font-mono uppercase tracking-[0.2em] text-[#FF9C59] font-bold">
           {hideBillboardTab
             ? 'Brand Collabs · Commercials Studio'
             : 'Billboards · Commercials · Brand Collabs Studio'}
@@ -158,7 +158,7 @@ export function CollabsModal({
         <div className="rounded-2xl border border-white/15 bg-black/65 p-4 space-y-4">
           {/* Live Visual Preview Frame */}
           <div className="relative rounded-2xl border-2 bg-gradient-to-br from-[#2D1D0D] via-[#18120B] to-[#0B1D2C] border-[#D4AF37]/65 text-[#F3E5AB] p-5 sm:p-6 overflow-hidden shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-white/75 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono uppercase tracking-wider text-white/75 mb-3">
               <span className="inline-flex items-center gap-1.5">
                 {studioTab === 'billboard' ? (
                   <>
@@ -188,7 +188,7 @@ export function CollabsModal({
                 />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-white/65">
+                <div className="text-[12px] font-mono uppercase tracking-[0.22em] text-white/65">
                   THEWCLUBBIGGS® STUDIO PREVIEW
                 </div>
                 <div
@@ -209,7 +209,7 @@ export function CollabsModal({
             {studioTab === 'billboard' ? (
               <div className="space-y-2.5">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                  <label className="block text-[12px] font-mono uppercase tracking-wider text-white/60 mb-1">
                     Where Do You Want the Billboard? (Your Location) *
                   </label>
                   <input
@@ -222,7 +222,7 @@ export function CollabsModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                  <label className="block text-[12px] font-mono uppercase tracking-wider text-white/60 mb-1">
                     Billboard Type / Size (Optional)
                   </label>
                   <input
@@ -235,7 +235,7 @@ export function CollabsModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                  <label className="block text-[12px] font-mono uppercase tracking-wider text-white/60 mb-1">
                     Target Dates / Run Length (Optional)
                   </label>
                   <input
@@ -250,7 +250,7 @@ export function CollabsModal({
               </div>
             ) : (
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                <label className="block text-[12px] font-mono uppercase tracking-wider text-white/60 mb-1">
                   Commercial Format &amp; Cutdown
                 </label>
                 <div className="space-y-1.5">
@@ -274,7 +274,7 @@ export function CollabsModal({
 
             <div className="space-y-2.5">
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                <label className="block text-[12px] font-mono uppercase tracking-wider text-white/60 mb-1">
                   {studioTab === 'billboard' ? 'Billboard Headline' : 'Commercial Hook / Title'}
                 </label>
                 <input
@@ -287,7 +287,7 @@ export function CollabsModal({
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-white/60 mb-1">
+                <label className="block text-[12px] font-mono uppercase tracking-wider text-white/60 mb-1">
                   {studioTab === 'billboard' ? 'Subline / Callout' : 'Audio, 3D Cameo & Script Idea'}
                 </label>
                 <input
@@ -380,7 +380,7 @@ export function CollabsModal({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Your Name *
               </label>
               <input
@@ -393,7 +393,7 @@ export function CollabsModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Email *
               </label>
               <input
@@ -409,7 +409,7 @@ export function CollabsModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Brand / Label / Agency
               </label>
               <input
@@ -421,7 +421,7 @@ export function CollabsModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Campaign / Project Type
               </label>
               <select
@@ -442,7 +442,7 @@ export function CollabsModal({
           <div className="rounded-xl bg-black/45 border border-white/12 px-3.5 py-3">
             <label
               htmlFor="studio-budget-line"
-              className="block text-[11px] uppercase tracking-wider text-white/65 mb-1"
+              className="block text-[13px] uppercase tracking-wider text-white/65 mb-1"
             >
               Budget
             </label>
@@ -466,7 +466,7 @@ export function CollabsModal({
           </div>
 
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+            <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
               Campaign Brief &amp; Timeline *
             </label>
             <textarea

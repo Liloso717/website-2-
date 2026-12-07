@@ -292,7 +292,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                         <span className="text-xs text-slate-700 font-medium">
                           {row.action}
                         </span>
-                        <kbd className="font-mono-tabular text-[11px] font-bold px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[#0F172A] shrink-0">
+                        <kbd className="font-mono-tabular text-[13px] font-bold px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[#0F172A] shrink-0">
                           {row.keys}
                         </kbd>
                       </div>
@@ -305,7 +305,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                         <MousePointerClick className="w-3.5 h-3.5 text-[#0D2F8A]" />
                         <span>Drag &amp; Drop</span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#5E5242]">
+                      <p className="mt-1 text-[13px] leading-relaxed text-[#5E5242]">
                         Drag pieces from the Wardrobe or bottom Hang-Tag Rail straight onto the model.
                       </p>
                     </div>
@@ -314,7 +314,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                         <RotateCw className="w-3.5 h-3.5 text-[#0D2F8A]" />
                         <span>360° Pedestal</span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#5E5242]">
+                      <p className="mt-1 text-[13px] leading-relaxed text-[#5E5242]">
                         Drag horizontally across the turntable disc to rotate through all 6 angles.
                       </p>
                     </div>
@@ -323,7 +323,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                         <ShoppingBag className="w-3.5 h-3.5 text-[#0D2F8A]" />
                         <span>IRL Checkout</span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#5E5242]">
+                      <p className="mt-1 text-[13px] leading-relaxed text-[#5E5242]">
                         Click Shop Fit to buy partner pieces or print a signed receipt onto the 3D Order Rack.
                       </p>
                     </div>
@@ -359,7 +359,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                         key={tip.title}
                         className="px-4 py-3 bg-white flex items-start gap-3"
                       >
-                        <span className="font-mono-tabular text-[11px] font-bold text-slate-400 pt-0.5 shrink-0">
+                        <span className="font-mono-tabular text-[13px] font-bold text-slate-400 pt-0.5 shrink-0">
                           {String(idx + 1).padStart(2, '0')}
                         </span>
                         <div className="flex-1 min-w-0">
@@ -368,7 +368,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                               {tip.title}
                             </h4>
                             {tip.badge && (
-                              <kbd className="font-mono-tabular text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 shrink-0">
+                              <kbd className="font-mono-tabular text-[12px] font-bold px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 shrink-0">
                                 {tip.badge}
                               </kbd>
                             )}

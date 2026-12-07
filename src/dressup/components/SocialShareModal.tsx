@@ -299,7 +299,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
               <h2 className="font-display font-extrabold text-base sm:text-lg text-[#0F172A] leading-tight truncate">
                 Export to Social
               </h2>
-              <p className="text-[11px] text-slate-600 truncate">
+              <p className="text-[13px] text-slate-600 truncate">
                 Download or share high-res cards for Instagram, TikTok & X
               </p>
             </div>
@@ -339,7 +339,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
           <div className="flex flex-col gap-3.5 min-w-0">
             {/* Share What: Full Outfit vs Individual Piece */}
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              <div className="text-[13px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                 Share Subject
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -389,7 +389,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                           soundEngine.playTick();
                           setSelectedPiece(piece);
                         }}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-full text-[13px] font-bold transition-all cursor-pointer ${
                           active
                             ? 'bg-[#07226B] text-[#7CF5B5]'
                             : 'bg-white/80 text-slate-700 border border-slate-200 hover:bg-white'
@@ -405,7 +405,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
 
             {/* Social Aspect Ratio Format Picker */}
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              <div className="text-[13px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                 Social Format
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -428,7 +428,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                       <div className="text-xs font-extrabold leading-tight">
                         {fmt.ratioLabel}
                       </div>
-                      <div className="text-[10px] font-semibold opacity-80 truncate mt-0.5">
+                      <div className="text-[12px] font-semibold opacity-80 truncate mt-0.5">
                         {fmt.label.split(' ')[0]}
                       </div>
                     </button>
@@ -442,14 +442,14 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <label
                   htmlFor="social-caption-input"
-                  className="text-[11px] font-bold uppercase tracking-wider text-slate-500"
+                  className="text-[13px] font-bold uppercase tracking-wider text-slate-500"
                 >
                   Social Caption
                 </label>
                 <button
                   type="button"
                   onClick={handleCopyCaption}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0284C7] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[13px] font-bold text-[#0284C7] hover:underline cursor-pointer"
                 >
                   {copiedCaption ? (
                     <>
@@ -476,17 +476,17 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
             {/* Direct Shareable Remix Fit Link */}
             <div className="rounded-xl bg-white/85 border border-slate-200 px-2.5 py-2 flex items-center justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                   Direct Fit Remix Link
                 </div>
-                <div className="text-[11px] font-mono-tabular text-[#07226B] truncate">
+                <div className="text-[13px] font-mono-tabular text-[#07226B] truncate">
                   {fitShareUrl}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={handleCopyFitLink}
-                className="sims4-btn h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-[11px] font-bold text-[#07226B] shrink-0 cursor-pointer"
+                className="sims4-btn h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-[13px] font-bold text-[#07226B] shrink-0 cursor-pointer"
               >
                 {copiedLink ? (
                   <>
@@ -568,7 +568,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
               </div>
 
               {statusMessage && (
-                <p className="text-center text-[11px] font-bold text-[#07226B]">
+                <p className="text-center text-[13px] font-bold text-[#07226B]">
                   {statusMessage}
                 </p>
               )}

@@ -309,14 +309,14 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
       <section className="rounded-[24px] bg-white border border-[#DCE8FC] p-4 sm:p-5 space-y-3.5 shadow-[0_10px_28px_-14px_rgba(29,78,216,0.12)]">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] font-bold text-[#2563EB] flex items-center gap-1.5">
+            <div className="text-[12px] font-mono uppercase tracking-[0.14em] font-bold text-[#2563EB] flex items-center gap-1.5">
               <Briefcase className="w-3.5 h-3.5" />
               <span>Book Me Services</span>
             </div>
             <h4 className="text-sm sm:text-base font-extrabold text-[#0F172A] mt-0.5">
               Campaign Bundles, Paid Video Shoutouts &amp; Studio Bookings
             </h4>
-            <p className="text-[11.5px] text-slate-500 mt-0.5">
+            <p className="text-[13px] text-slate-500 mt-0.5">
               {isVipMember
                 ? 'VIP Active: Agency Fee Only (5% · $0 Platform Fee · $0 Booking Fee) · 25% non-refundable deposit locks your date.'
                 : 'Non-VIP: Platform (8%) + Agency (5%) + $15 Booking Fee · 25% non-refundable deposit required when booking.'}
@@ -333,7 +333,7 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
                 text: `Book ${targetProfile.displayName} (${targetProfile.handle}) for Brand Campaign Bundles, Personal Shoutouts, Paid Model, Fitting & Hair Model sessions.`,
               })
             }
-            className="h-8 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="h-8 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             {copiedShareKey === 'book-me-menu' ? (
               <>
@@ -368,7 +368,7 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
                   onTriggerHaptic(4);
                   setActiveServiceTab(tab.id);
                 }}
-                className={`px-2.5 py-2 rounded-lg text-[11px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                className={`px-2.5 py-2 rounded-lg text-[13px] font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#0F172A] text-white shadow-xs'
                     : 'text-slate-600 hover:text-[#0F172A]'
@@ -445,18 +445,18 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
                       )}
                     </button>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">{offer.subtitle}</p>
+                  <p className="text-[13px] text-slate-600 leading-relaxed">{offer.subtitle}</p>
                   <div className="pt-1 space-y-0.5 tabular-nums">
                     <div className="text-base font-black text-[#0F172A]">
                       {formatUsd(offer.priceUsd, false)}
                     </div>
-                    <div className="text-[10.5px] font-semibold text-slate-600">
+                    <div className="text-[12px] font-semibold text-slate-600">
                       Non-refundable deposit (25%):{' '}
                       <strong className="text-[#1D4ED8]">
                         {formatUsd(breakdown.dueAtBookingUsd)} due today
                       </strong>
                     </div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-[12px] text-slate-500">
                       {isVipMember
                         ? 'VIP: Agency Fee Only (5%) · $0 Platform Fee'
                         : 'Includes $15 non-VIP booking fee · Platform + Agency'}
@@ -486,14 +486,14 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
       <section className="rounded-[24px] bg-[#0F172A] text-white border border-slate-800 p-4 sm:p-5 space-y-3.5 shadow-lg">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] font-bold text-amber-300 flex items-center gap-1.5">
+            <div className="text-[12px] font-mono uppercase tracking-[0.14em] font-bold text-amber-300 flex items-center gap-1.5">
               <Crown className="w-3.5 h-3.5" />
               <span>Creator Monthly Subscriptions</span>
             </div>
             <h4 className="text-sm sm:text-base font-extrabold text-white mt-0.5">
               Subscribe to {targetProfile.displayName} Monthly
             </h4>
-            <p className="text-[11.5px] text-slate-300 mt-0.5">
+            <p className="text-[13px] text-slate-300 mt-0.5">
               Fans support monthly for exclusive access — transparent <strong>85% creator payout / 15% platform cut</strong>.
             </p>
           </div>
@@ -507,7 +507,7 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
                 text: `Join ${targetProfile.displayName}'s monthly fan club on Thewclubbiggs® starting at $9/mo.`,
               })
             }
-            className="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             {copiedShareKey === 'creator-sub' ? (
               <>
@@ -539,7 +539,7 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-amber-300">
+                    <span className="text-[12px] font-mono uppercase tracking-wider font-bold text-amber-300">
                       {tier.badge}
                     </span>
                     <button
@@ -566,13 +566,13 @@ export const CreatorServicesAndSubsSection: React.FC<CreatorServicesAndSubsSecti
                     <div className="text-sm font-extrabold text-white">{tier.name}</div>
                     <div className="text-lg font-black text-amber-300 tabular-nums">
                       {formatUsd(tier.monthlyPriceUsd, false)}
-                      <span className="text-[11px] font-semibold text-slate-300">/month</span>
+                      <span className="text-[13px] font-semibold text-slate-300">/month</span>
                     </div>
-                    <div className="text-[10px] text-slate-300 tabular-nums mt-0.5">
+                    <div className="text-[12px] text-slate-300 tabular-nums mt-0.5">
                       Creator keeps {formatUsd(split.creatorNetUsd)} · Platform cut {formatUsd(split.platformCutUsd)} (15%)
                     </div>
                   </div>
-                  <ul className="space-y-1 text-[11px] text-slate-200">
+                  <ul className="space-y-1 text-[13px] text-slate-200">
                     {tier.perks.map((perk) => (
                       <li key={perk} className="flex items-start gap-1.5">
                         <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />

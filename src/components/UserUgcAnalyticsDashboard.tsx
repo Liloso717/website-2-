@@ -356,7 +356,7 @@ export function UserUgcAnalyticsDashboard({
       <div className="rounded-[24px] bg-[#0F172A] text-white p-4 sm:p-5 border border-slate-800 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.55)]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[11px] font-mono text-sky-300 font-semibold flex items-center gap-1.5">
+            <div className="text-[13px] font-mono text-sky-300 font-semibold flex items-center gap-1.5">
               <BarChart3 className="w-3.5 h-3.5 shrink-0" />
               <span>User Profile · UGC &amp; Creator Analytics</span>
             </div>
@@ -410,33 +410,33 @@ export function UserUgcAnalyticsDashboard({
         {/* Top 4 UGC KPI Metrics */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mt-4">
           <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300 font-semibold">
+            <div className="flex items-center justify-between text-[13px] text-slate-300 font-semibold">
               <span>UGC Deal Volume</span>
               <DollarSign className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums leading-tight">
               {formatUsd(financialSummary.grossUsd, false)}
             </div>
-            <div className="text-[11px] text-slate-400 tabular-nums">
+            <div className="text-[13px] text-slate-400 tabular-nums">
               Est. Net {formatUsd(financialSummary.creatorNetUsd, false)} · Avg {formatUsd(financialSummary.avgDealUsd, false)}
             </div>
           </div>
 
           <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300 font-semibold">
+            <div className="flex items-center justify-between text-[13px] text-slate-300 font-semibold">
               <span>Collabs &amp; W&apos;s</span>
               <CheckCircle2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums leading-tight">
               {financialSummary.completedCount} W&apos;s
             </div>
-            <div className="text-[11px] text-slate-400 tabular-nums">
+            <div className="text-[13px] text-slate-400 tabular-nums">
               {financialSummary.total} total deals · {financialSummary.completionRate}% closed
             </div>
           </div>
 
           <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300 font-semibold">
+            <div className="flex items-center justify-between text-[13px] text-slate-300 font-semibold">
               <span>UGC Score</span>
               <Award className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             </div>
@@ -444,20 +444,20 @@ export function UserUgcAnalyticsDashboard({
               {coreMetrics.score}
               <span className="text-sm font-semibold text-slate-400">/100</span>
             </div>
-            <div className="text-[11px] text-amber-200/90 font-medium truncate">
+            <div className="text-[13px] text-amber-200/90 font-medium truncate">
               {coreMetrics.scoreTierLabel} · {coreMetrics.streakDays}d streak
             </div>
           </div>
 
           <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-300 font-semibold">
+            <div className="flex items-center justify-between text-[13px] text-slate-300 font-semibold">
               <span>Proof &amp; Rating</span>
               <Star className="w-3.5 h-3.5 text-amber-400 shrink-0" />
             </div>
             <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums leading-tight">
               {coreMetrics.reviewCount > 0 ? `${coreMetrics.averageRating.toFixed(1)} ★` : 'New'}
             </div>
-            <div className="text-[11px] text-slate-400 tabular-nums">
+            <div className="text-[13px] text-slate-400 tabular-nums">
               {coreMetrics.reviewCount} reviews · {myPortfolio.length} works · {totalEndorsements} likes
             </div>
           </div>
@@ -480,7 +480,7 @@ export function UserUgcAnalyticsDashboard({
             <div className="text-xs font-bold text-[#1D4ED8]">
               {rangedBookings.length} booking{rangedBookings.length === 1 ? '' : 's'}
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[13px] text-slate-500">
               {formatUsd(financialSummary.grossUsd, false)} gross
             </div>
           </div>
@@ -607,13 +607,13 @@ export function UserUgcAnalyticsDashboard({
 
           <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
             <div className="rounded-xl bg-[#F8FAFF] p-3">
-              <div className="text-[11px] text-slate-500 font-semibold">Firm Price Deals</div>
+              <div className="text-[13px] text-slate-500 font-semibold">Firm Price Deals</div>
               <div className="text-lg font-extrabold text-[#0F172A] tabular-nums mt-0.5">
                 {financialSummary.firmCount}
               </div>
             </div>
             <div className="rounded-xl bg-[#F8FAFF] p-3">
-              <div className="text-[11px] text-slate-500 font-semibold">Percentage Splits</div>
+              <div className="text-[13px] text-slate-500 font-semibold">Percentage Splits</div>
               <div className="text-lg font-extrabold text-[#0F172A] tabular-nums mt-0.5">
                 {financialSummary.splitCount}
               </div>
@@ -623,14 +623,14 @@ export function UserUgcAnalyticsDashboard({
           {/* Highest Deal Highlight */}
           <div className="rounded-xl bg-[#0F172A] text-white p-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[10.5px] font-mono text-amber-300 font-semibold">
+              <div className="text-[12px] font-mono text-amber-300 font-semibold">
                 Highest Single Deal
               </div>
               <div className="text-sm font-bold text-white truncate mt-0.5">
                 {allTimeStats.highestDealTitle || 'Ready for your first flagship deal'}
               </div>
               {allTimeStats.highestDealPartner && (
-                <div className="text-[11px] text-slate-300 truncate">
+                <div className="text-[13px] text-slate-300 truncate">
                   with {allTimeStats.highestDealPartner}
                 </div>
               )}
@@ -844,7 +844,7 @@ export function UserUgcAnalyticsDashboard({
                     <div className="text-xs font-bold text-[#0F172A] truncate">
                       {idx + 1}. {item.title}
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate">
+                    <div className="text-[13px] text-slate-500 truncate">
                       {item.talentCategory} · {item.socialPlatform || item.mediaType}
                     </div>
                   </div>

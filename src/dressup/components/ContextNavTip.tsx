@@ -41,7 +41,7 @@ export const ContextNavTip: React.FC<ContextNavTipProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className="shrink-0 flex items-center justify-between gap-2 px-3 py-1 rounded-xl text-[11px] leading-snug bg-[#FFFDF7]/85 border border-[#0D2F8A]/22 text-[#0D2F8A] transition-colors"
+      className="shrink-0 flex items-center justify-between gap-2 px-3 py-1 rounded-xl text-[13px] leading-snug bg-[#FFFDF7]/85 border border-[#0D2F8A]/22 text-[#0D2F8A] transition-colors"
     >
       <div className="flex items-center gap-2 min-w-0">
         <HelpCircle

@@ -257,7 +257,7 @@ export function MemberHubModal({
       <div className="rounded-[24px] bg-[#0F172A] text-white border border-slate-800 p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-xl">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-300">
+            <div className="inline-flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-amber-300">
               <Crown className="w-3.5 h-3.5" />
               <span>W Club VIP Membership</span>
             </div>
@@ -301,10 +301,10 @@ export function MemberHubModal({
                 }`}
               >
                 <span>Yearly</span>
-                <span className="text-[10px] font-black">Save up to 27%</span>
+                <span className="text-[12px] font-black">Save up to 27%</span>
               </button>
             </div>
-            <span className="text-[11px] font-semibold text-emerald-300 tabular-nums">
+            <span className="text-[13px] font-semibold text-emerald-300 tabular-nums">
               {billingCycle === 'yearly'
                 ? `Saving ${formatUsd(billingSummary.annualSavingsUsd, false)}/yr (${billingSummary.annualSavingsPct}% off monthly rate)`
                 : `Switch to Yearly to save ${formatUsd(billingSummary.annualSavingsUsd, false)}/yr`}
@@ -335,7 +335,7 @@ export function MemberHubModal({
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider ${
+                      className={`inline-flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wider ${
                         isSelected ? 'text-[#2563EB]' : 'text-amber-300'
                       }`}
                     >
@@ -347,7 +347,7 @@ export function MemberHubModal({
                       <span>{plan.tierName}</span>
                     </span>
                     <span
-                      className={`text-[11px] font-extrabold ${
+                      className={`text-[13px] font-extrabold ${
                         isSelected ? 'text-emerald-700' : 'text-emerald-300'
                       }`}
                     >
@@ -397,7 +397,7 @@ export function MemberHubModal({
                 </div>
 
                 <div
-                  className={`pt-2.5 border-t text-[11px] font-bold flex items-center justify-between gap-2 ${
+                  className={`pt-2.5 border-t text-[13px] font-bold flex items-center justify-between gap-2 ${
                     isSelected
                       ? 'border-slate-200 text-[#1D4ED8]'
                       : 'border-white/10 text-amber-200'
@@ -422,7 +422,7 @@ export function MemberHubModal({
                 <div className="text-xs font-extrabold text-white">
                   Active VIP: {memberProfile.fullName} (@{memberProfile.handle}) · {memberProfile.tier}
                 </div>
-                <div className="text-[11px] text-emerald-300 font-semibold">
+                <div className="text-[13px] text-emerald-300 font-semibold">
                   Merch Coupon WCLUBVIP25 (25% off) &amp; Event Tickets (30% off) automatically active.
                 </div>
               </div>
@@ -497,7 +497,7 @@ export function MemberHubModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <label className="block text-[13px] font-bold text-slate-600 mb-1">
                 {accountType === 'brand' ? 'Brand / Contact Name' : 'Full Name'}
               </label>
               <input
@@ -510,7 +510,7 @@ export function MemberHubModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <label className="block text-[13px] font-bold text-slate-600 mb-1">
                 Email Address
               </label>
               <input
@@ -523,7 +523,7 @@ export function MemberHubModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              <label className="block text-[13px] font-bold text-slate-600 mb-1">
                 Member @handle
               </label>
               <input
@@ -577,7 +577,7 @@ export function MemberHubModal({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveVaultTab(tab.id)}
-                  className={`h-8 px-3 rounded-lg text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                  className={`h-8 px-3 rounded-lg text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
                     active
                       ? 'bg-[#111318] text-white border-[#111318]'
                       : 'bg-white text-black/70 border-black/10 hover:text-black'
@@ -592,7 +592,7 @@ export function MemberHubModal({
           <button
             type="button"
             onClick={onOpenVisuals}
-            className="text-[11.5px] font-bold text-[#0071E3] hover:underline bg-transparent border-0 cursor-pointer"
+            className="text-[13px] font-bold text-[#0071E3] hover:underline bg-transparent border-0 cursor-pointer"
           >
             Open Photo &amp; Visuals →
           </button>
@@ -608,10 +608,10 @@ export function MemberHubModal({
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0071E3]">
+                    <span className="text-[12px] font-extrabold uppercase tracking-wider text-[#0071E3]">
                       {course.tag}
                     </span>
-                    <span className="text-[11px] text-black/45 font-semibold">{course.lessons}</span>
+                    <span className="text-[13px] text-black/45 font-semibold">{course.lessons}</span>
                   </div>
                   <div className="text-[14px] font-extrabold text-[#111318]">{course.title}</div>
                   <p className="text-[12px] text-black/60 leading-snug">{course.summary}</p>
@@ -627,7 +627,7 @@ export function MemberHubModal({
                     <span>Start Course</span>
                   </a>
                 ) : (
-                  <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[11.5px] font-bold inline-flex items-center gap-1.5">
+                  <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[13px] font-bold inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
                     <span>VIP Members Only</span>
                   </span>
@@ -647,7 +647,7 @@ export function MemberHubModal({
               >
                 <div>
                   <div className="text-[13.5px] font-extrabold text-[#111318]">{vid.title}</div>
-                  <div className="text-[11.5px] text-black/55 mt-0.5">{vid.meta}</div>
+                  <div className="text-[13px] text-black/55 mt-0.5">{vid.meta}</div>
                 </div>
                 {isMember ? (
                   <a
@@ -660,7 +660,7 @@ export function MemberHubModal({
                     <span>Watch</span>
                   </a>
                 ) : (
-                  <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[11.5px] font-bold inline-flex items-center gap-1.5">
+                  <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[13px] font-bold inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
                     <span>VIP Members Only</span>
                   </span>
@@ -680,7 +680,7 @@ export function MemberHubModal({
               >
                 <div>
                   <div className="text-[13.5px] font-extrabold text-[#111318]">{vid.title}</div>
-                  <div className="text-[11.5px] text-black/55 mt-0.5">{vid.meta}</div>
+                  <div className="text-[13px] text-black/55 mt-0.5">{vid.meta}</div>
                 </div>
                 {isMember ? (
                   <a
@@ -693,7 +693,7 @@ export function MemberHubModal({
                     <span>Watch IRL</span>
                   </a>
                 ) : (
-                  <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[11.5px] font-bold inline-flex items-center gap-1.5">
+                  <span className="shrink-0 h-9 px-3 rounded-xl bg-black/[0.05] text-black/50 text-[13px] font-bold inline-flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
                     <span>VIP Members Only</span>
                   </span>

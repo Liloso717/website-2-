@@ -120,7 +120,7 @@ export function ContactModal({
           <span className="text-xs uppercase tracking-widest text-emerald-400 font-mono">
             Official Mailing List · Firestore Powered
           </span>
-          <span className="text-[11px] text-white/50 font-mono">Zero Spam</span>
+          <span className="text-[13px] text-white/50 font-mono">Zero Spam</span>
         </div>
 
         <h2
@@ -158,7 +158,7 @@ export function ContactModal({
             className="p-5 rounded-2xl border border-white/20 bg-neutral-900/90 space-y-4 mb-5 shadow-xl"
           >
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1.5">
                 Email Address *
               </label>
               <input
@@ -174,7 +174,7 @@ export function ContactModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">
+                <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1.5">
                   Your Name or Handle (Optional)
                 </label>
                 <input
@@ -188,7 +188,7 @@ export function ContactModal({
               </div>
 
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">
+                <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1.5">
                   What Updates Do You Want?
                 </label>
                 <select
@@ -244,7 +244,7 @@ export function ContactModal({
           <span>Google Calendar Meetings</span>
         </span>
         {currentUser ? (
-          <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
+          <span className="text-[13px] text-emerald-400 font-mono flex items-center gap-1">
             <Check className="w-3 h-3" />
             <span>Calendar Synced ({currentUser.email?.split('@')[0]})</span>
           </span>
@@ -252,7 +252,7 @@ export function ContactModal({
           <button
             type="button"
             onClick={onSignInCalendar}
-            className="toy-btn toy-navy pl-1.5 pr-3 py-1 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="toy-btn toy-navy pl-1.5 pr-3 py-1 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <ToyIconPlate tone="orange" size="xs">
               <Calendar className="w-3 h-3 text-white" strokeWidth={2.4} />
@@ -318,7 +318,7 @@ export function ContactModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <ModalStaggerItem className="p-4 rounded-xl border border-white/20 bg-white/5 flex flex-col justify-between gap-3">
             <div>
-              <div className="text-[11px] text-white/50 uppercase tracking-wider">
+              <div className="text-[13px] text-white/50 uppercase tracking-wider">
                 Biz Email · {BIZ_CONTACT.city}
               </div>
               <div className="font-mono text-sm font-medium text-white truncate">
@@ -355,7 +355,7 @@ export function ContactModal({
 
           <ModalStaggerItem className="p-4 rounded-xl border border-[#D4AF37]/35 bg-white/5 flex flex-col justify-between gap-3">
             <div>
-              <div className="text-[11px] text-[#F3E5AB] uppercase tracking-wider font-mono">
+              <div className="text-[13px] text-[#F3E5AB] uppercase tracking-wider font-mono">
                 Official Business · Registered Entity
               </div>
               <div className="text-sm font-semibold text-white mt-0.5">
@@ -385,7 +385,7 @@ export function ContactModal({
             <span className="text-xs uppercase tracking-wider text-[#F3E5AB] font-mono">
               Direct Message · Owner Inbox
             </span>
-            <span className="text-[10px] text-white/50">Instant Delivery</span>
+            <span className="text-[12px] text-white/50">Instant Delivery</span>
           </div>
 
           <h3 className="text-base sm:text-lg font-medium text-white mb-1.5">
@@ -440,7 +440,7 @@ export function ContactModal({
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                  <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                     Your Name *
                   </label>
                   <input
@@ -454,7 +454,7 @@ export function ContactModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                  <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                     Your Email *
                   </label>
                   <input
@@ -470,7 +470,7 @@ export function ContactModal({
               </div>
 
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                   Topic
                 </label>
                 <select
@@ -487,7 +487,7 @@ export function ContactModal({
               </div>
 
               <div>
-                <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+                <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                   Message *
                 </label>
                 <textarea
@@ -527,7 +527,7 @@ export function ContactModal({
           <span className="text-xs uppercase tracking-wider text-[#4285F4] font-mono">
             Direct Google Calendar Scheduling
           </span>
-          <span className="text-[10px] text-white/50">Google Meet Ready</span>
+          <span className="text-[12px] text-white/50">Google Meet Ready</span>
         </div>
 
         <h3 className="text-base sm:text-lg font-medium text-white mb-1.5">
@@ -573,7 +573,7 @@ export function ContactModal({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Your Name
               </label>
               <input
@@ -586,7 +586,7 @@ export function ContactModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Your Email
               </label>
               <input
@@ -602,7 +602,7 @@ export function ContactModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Meeting Date
               </label>
               <input
@@ -614,7 +614,7 @@ export function ContactModal({
               />
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Time Slot
               </label>
               <select
@@ -631,7 +631,7 @@ export function ContactModal({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+              <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
                 Agenda / Topic
               </label>
               <select
@@ -655,7 +655,7 @@ export function ContactModal({
           </div>
 
           <div>
-            <label className="block text-[11px] uppercase tracking-wider text-white/60 mb-1">
+            <label className="block text-[13px] uppercase tracking-wider text-white/60 mb-1">
               Meeting Notes / Agenda
             </label>
             <textarea
@@ -684,10 +684,10 @@ export function ContactModal({
       <div className="pt-4 border-t border-white/15 space-y-4">
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] uppercase tracking-wider text-emerald-400 font-mono">
+            <span className="text-[13px] uppercase tracking-wider text-emerald-400 font-mono">
               Join Newsletter &amp; Release Alerts
             </span>
-            <span className="text-[10px] text-white/50">Firestore Connected</span>
+            <span className="text-[12px] text-white/50">Firestore Connected</span>
           </div>
           {newsletterSubmitted ? (
             <div className="p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-300 flex items-center justify-between">
@@ -733,7 +733,7 @@ export function ContactModal({
         {/* Official Platform Links & Share Row */}
         <div className="pt-3.5 border-t border-white/10 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-amber-200/80">
+            <span className="text-[13px] font-mono uppercase tracking-wider text-amber-200/80">
               Follow &amp; Listen:
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -744,7 +744,7 @@ export function ContactModal({
                 className="toy-btn toy-black pl-1.5 pr-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <ToyIconPlate tone="tan" size="xs">
-                  <span className="text-[9px] font-extrabold text-[#23150A]">X</span>
+                  <span className="text-[11px] font-extrabold text-[#23150A]">X</span>
                 </ToyIconPlate>
                 <span>@biggs717o</span>
                 <ArrowUpRight className="w-3 h-3" strokeWidth={2.4} />
@@ -756,7 +756,7 @@ export function ContactModal({
                 className="toy-btn toy-orange pl-1.5 pr-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <ToyIconPlate tone="navy" size="xs">
-                  <span className="text-[8px] font-extrabold text-white">YT</span>
+                  <span className="text-[11px] font-extrabold text-white">YT</span>
                 </ToyIconPlate>
                 <span>YouTube</span>
                 <ArrowUpRight className="w-3 h-3" strokeWidth={2.4} />
@@ -768,7 +768,7 @@ export function ContactModal({
                 className="toy-btn toy-teal pl-1.5 pr-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <ToyIconPlate tone="black" size="xs">
-                  <span className="text-[8px] font-extrabold text-[#35C8C2]">TT</span>
+                  <span className="text-[11px] font-extrabold text-[#35C8C2]">TT</span>
                 </ToyIconPlate>
                 <span>TikTok</span>
                 <ArrowUpRight className="w-3 h-3" strokeWidth={2.4} />
@@ -813,7 +813,7 @@ export function ContactModal({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-white/55">
+            <span className="text-[13px] font-mono uppercase tracking-wider text-white/55">
               Share:
             </span>
             <div className="flex flex-wrap items-center gap-2">

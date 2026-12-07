@@ -314,7 +314,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
             <div className="text-xs font-bold text-white tabular-nums">
               Shopping Bag ({bagItemCount})
             </div>
-            <div className="text-[11px] text-white/50 tabular-nums">
+            <div className="text-[13px] text-white/50 tabular-nums">
               {formatUsd(bagSubtotal)} · ≈ {bagStreams.avgPaidStreams.toLocaleString()} streams eq.
             </div>
           </div>
@@ -348,7 +348,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                     <ItemArtwork itemId={entry.itemId} className="w-full h-full object-contain" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] text-white/50 truncate">{entry.brand}</div>
+                    <div className="text-[13px] text-white/50 truncate">{entry.brand}</div>
                     <div className="text-sm font-bold text-white truncate">{entry.name}</div>
                     <div className="text-xs text-white/65 mt-0.5 tabular-nums">
                       Size: <span className="text-white font-semibold">{entry.size}</span> ·{' '}
@@ -411,7 +411,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                   </span>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-white">Direct Artist Impact</div>
-                    <div className="text-[11px] text-white/60 tabular-nums">
+                    <div className="text-[13px] text-white/60 tabular-nums">
                       {formatUsd(bagSubtotal)} in merch equals{' '}
                       <strong className="text-white">
                         {bagStreams.avgPaidStreams.toLocaleString()}
@@ -421,7 +421,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                   </div>
                 </div>
                 <div className="text-right shrink-0 hidden sm:block">
-                  <div className="text-[10px] uppercase tracking-wider text-white/45">
+                  <div className="text-[12px] uppercase tracking-wider text-white/45">
                     Spotify Eq.
                   </div>
                   <div className="text-xs font-bold text-white tabular-nums">
@@ -643,7 +643,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
 
                   {(isSoldOut || isPreOrder) && (
                     <span
-                      className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                      className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[12px] font-bold uppercase tracking-wider ${
                         isSoldOut
                           ? 'bg-black/75 text-white/70 border border-white/15'
                           : 'bg-[#2563EB]/90 text-white'
@@ -661,13 +661,13 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                     onClick={() => openPieceDetail(item)}
                     className="text-left space-y-1 cursor-pointer"
                   >
-                    <div className="text-[10.5px] font-medium text-white/45 truncate">
+                    <div className="text-[12px] font-medium text-white/45 truncate">
                       {listing.brand}
                     </div>
                     <div className="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-1">
                       {item.name}
                     </div>
-                    <p className="text-[11px] text-white/55 line-clamp-2 leading-relaxed">
+                    <p className="text-[13px] text-white/55 line-clamp-2 leading-relaxed">
                       {item.tagline}
                     </p>
                   </button>
@@ -677,7 +677,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                       <div className="text-sm font-bold text-white tabular-nums">
                         {formatUsd(item.price)}
                       </div>
-                      <div className="text-[10px] text-white/45 tabular-nums truncate">
+                      <div className="text-[12px] text-white/45 tabular-nums truncate">
                         ≈ {eq.avgPaidStreams.toLocaleString()} streams
                       </div>
                     </div>
@@ -686,7 +686,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                       type="button"
                       disabled={isSoldOut}
                       onClick={() => handleQuickAdd(item)}
-                      className={`min-h-[38px] px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-all shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      className={`min-h-[38px] px-3 rounded-full text-[13px] font-bold inline-flex items-center gap-1 transition-all shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         wasJustAdded
                           ? 'bg-emerald-500 text-[#0B1210]'
                           : 'bg-white hover:bg-white/90 text-[#111113]'
@@ -763,7 +763,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <div className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
+                            <div className="text-[13px] font-semibold uppercase tracking-wider text-white/50">
                               {listing.brand}
                             </div>
                             <h3 className="font-display text-xl font-bold text-white leading-tight mt-0.5">
@@ -796,7 +796,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                           <span className="w-6 h-6 rounded-full bg-[#2563EB] flex items-center justify-center shrink-0">
                             <Equal className="w-3 h-3 text-white" strokeWidth={3} />
                           </span>
-                          <p className="text-[11.5px] text-white/75 tabular-nums leading-snug">
+                          <p className="text-[13px] text-white/75 tabular-nums leading-snug">
                             Buying this piece equals{' '}
                             <strong className="text-white">
                               {eq.avgPaidStreams.toLocaleString()} paid streams
@@ -867,7 +867,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                               href={listing.affiliateUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[11px] font-semibold text-white/60 hover:text-white inline-flex items-center gap-1"
+                              className="text-[13px] font-semibold text-white/60 hover:text-white inline-flex items-center gap-1"
                             >
                               <span>Shop at {listing.retailer}</span>
                               <ExternalLink className="w-3 h-3" />
@@ -881,7 +881,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                                 setSelectedPiece(null);
                                 onTryPieceOnModel(piece);
                               }}
-                              className="text-[11px] font-semibold text-[#60A5FA] hover:text-white inline-flex items-center gap-1 ml-auto cursor-pointer"
+                              className="text-[13px] font-semibold text-[#60A5FA] hover:text-white inline-flex items-center gap-1 ml-auto cursor-pointer"
                             >
                               <Sparkles className="w-3 h-3" />
                               <span>Try on 3D Model</span>

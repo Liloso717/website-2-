@@ -184,7 +184,7 @@ export const NavigationCompass: React.FC<NavigationCompassProps> = ({
           e.stopPropagation();
           onCenterSelect?.();
         }}
-        className="absolute w-[54%] h-[54%] rounded-full bg-black/35 hover:bg-black/50 border border-white/50 text-[9px] font-extrabold tracking-wider text-white flex items-center justify-center cursor-pointer transition-transform active:scale-90"
+        className="absolute w-[54%] h-[54%] rounded-full bg-black/35 hover:bg-black/50 border border-white/50 text-[11px] font-extrabold tracking-wider text-white flex items-center justify-center cursor-pointer transition-transform active:scale-90"
       >
         {centerLabel}
       </button>

@@ -163,7 +163,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                 }`}
               >
                 <span
-                  className={`w-5 h-5 rounded-full text-[10px] font-extrabold tabular-nums inline-flex items-center justify-center shrink-0 ${
+                  className={`w-5 h-5 rounded-full text-[11px] font-extrabold tabular-nums inline-flex items-center justify-center shrink-0 ${
                     isSelected || isFocused
                       ? 'bg-[#111111] text-white'
                       : 'bg-transparent text-current'
@@ -172,7 +172,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                   {isSelected ? <Check className="w-3 h-3" strokeWidth={3} /> : index}
                 </span>
                 {isFocused && (
-                  <span className="text-[11px] font-bold whitespace-nowrap leading-none">
+                  <span className="text-[13px] font-bold whitespace-nowrap leading-none">
                     {hotspot.label} · ${item.price}
                   </span>
                 )}
@@ -193,7 +193,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
               <h3 className="font-display font-extrabold text-sm sm:text-[15px] text-[#111111] truncate">
                 {activeLook.title}
               </h3>
-              <p className="text-[11px] text-[#5C554C] truncate">
+              <p className="text-[13px] text-[#5C554C] truncate">
                 {activeLook.location} · {lookItems.length} IRL pieces
               </p>
             </div>
@@ -205,7 +205,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                   setShowPins((prev) => !prev);
                 }}
                 aria-pressed={showPins}
-                className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`h-8 px-2.5 rounded-lg border text-[13px] font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   showPins
                     ? 'bg-[#111111] border-[#111111] text-white'
                     : 'bg-[#FAF7F2] border-[#1B1815]/15 text-[#111111] hover:bg-[#EFE9DF]'
@@ -220,7 +220,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                   onTickSound();
                   onTryLookOnAvatar(lookItems.map((entry) => entry.item.id));
                 }}
-                className="h-8 px-2.5 rounded-lg border border-[#1B1815]/15 bg-[#FAF7F2] hover:bg-[#EFE9DF] text-[11px] font-bold text-[#111111] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-8 px-2.5 rounded-lg border border-[#1B1815]/15 bg-[#FAF7F2] hover:bg-[#EFE9DF] text-[13px] font-bold text-[#111111] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <Sparkles className="w-3 h-3" />
                 <span>Avatar</span>
@@ -245,7 +245,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                     onTickSound();
                     onSelectLookId(look.id);
                   }}
-                  className={`h-7 px-2 rounded-lg text-[11px] font-bold whitespace-nowrap truncate transition-colors cursor-pointer ${
+                  className={`h-7 px-2 rounded-lg text-[13px] font-bold whitespace-nowrap truncate transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#111111] text-white'
                       : 'text-[#4F4840] hover:text-[#111111]'
@@ -280,7 +280,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                   {/* Numbered Studio Artwork Thumbnail */}
                   <div className="relative w-16 h-16 rounded-xl bg-[#F2ECE2] border border-[#1B1815]/10 p-1.5 flex items-center justify-center shrink-0">
                     <ItemArtwork itemId={item.id} className="w-full h-full" />
-                    <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-[#111111] text-white text-[10px] font-extrabold tabular-nums flex items-center justify-center">
+                    <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-[#111111] text-white text-[11px] font-extrabold tabular-nums flex items-center justify-center">
                       {index}
                     </span>
                   </div>
@@ -292,7 +292,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                         <div className="text-[13px] font-bold text-[#111111] leading-snug truncate">
                           {item.name}
                         </div>
-                        <div className="text-[11px] text-[#665E54] truncate mt-0.5">
+                        <div className="text-[13px] text-[#665E54] truncate mt-0.5">
                           {listing.brand} · {listing.stockLabel}
                         </div>
                       </div>
@@ -320,7 +320,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                                   [item.id]: size,
                                 }));
                               }}
-                              className={`h-6 min-w-[26px] px-1.5 rounded text-[10.5px] font-bold transition-colors cursor-pointer ${
+                              className={`h-6 min-w-[26px] px-1.5 rounded text-[12px] font-bold transition-colors cursor-pointer ${
                                 activeSize
                                   ? 'bg-[#111111] text-white'
                                   : 'bg-[#ECE6DC] text-[#3F3A34] hover:bg-[#E1D9CC]'
@@ -346,7 +346,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                             itemIds: [item.id],
                           })
                         }
-                        className="h-8 px-3 rounded-lg bg-[#111111] hover:bg-black text-white text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                        className="h-8 px-3 rounded-lg bg-[#111111] hover:bg-black text-white text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
                       >
                         <ShoppingBag className="w-3 h-3 shrink-0" />
                         <span>Buy IRL</span>
@@ -355,7 +355,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                       <button
                         type="button"
                         onClick={() => handleToggleBagItem(item.id)}
-                        className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`h-8 px-2.5 rounded-lg border text-[13px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                           isInBag
                             ? 'bg-[#E6F7EE] border-[#1F7A4D]/40 text-[#125132]'
                             : 'bg-white border-[#1B1815]/15 text-[#111111] hover:bg-[#F2ECE2]'
@@ -376,7 +376,7 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                           href={listing.affiliateUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="h-8 px-2.5 rounded-lg text-[11px] font-semibold text-[#5C554C] hover:text-[#111111] inline-flex items-center gap-0.5 whitespace-nowrap transition-colors"
+                          className="h-8 px-2.5 rounded-lg text-[13px] font-semibold text-[#5C554C] hover:text-[#111111] inline-flex items-center gap-0.5 whitespace-nowrap transition-colors"
                         >
                           <span>{listing.retailer}</span>
                           <ArrowUpRight className="w-3 h-3 shrink-0" />

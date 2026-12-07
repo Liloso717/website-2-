@@ -435,7 +435,7 @@ export const GooeyMenu = React.memo(function GooeyMenu({
             }}
             style={{ right: 0, bottom: 0 }}
             className={twMerge(
-              'toy-btn toy-tan absolute h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]',
+              'toy-btn toy-tan absolute h-8 px-3 rounded-full text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]',
               hidden ? 'pointer-events-none' : 'pointer-events-auto'
             )}
           >
@@ -492,7 +492,7 @@ export const GooeyMenu = React.memo(function GooeyMenu({
                 }}
                 transition={{ duration: reducedMotion ? 0.01 : 0.18, delay: open ? delaySec + 0.035 : 0 }}
                 className={twMerge(
-                  'toy-btn px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold tracking-normal whitespace-nowrap leading-tight',
+                  'toy-btn px-2.5 py-0.5 rounded-full text-[13px] sm:text-[13px] font-bold tracking-normal whitespace-nowrap leading-tight',
                   toneClass,
                   isCompassAimed
                     ? 'ring-2 ring-[#E5C158] shadow-[0_0_16px_rgba(229,193,88,0.45)] brightness-110'

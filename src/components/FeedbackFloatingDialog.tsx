@@ -164,7 +164,7 @@ export function FeedbackFloatingDialog({
                   <Lightbulb className="w-4 h-4 text-white" strokeWidth={2.4} />
                 </ToyIconPlate>
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#F3E5AB] font-bold">
+                  <div className="text-[12px] font-mono uppercase tracking-[0.2em] text-[#F3E5AB] font-bold">
                     DIRECT TO DATABASE
                   </div>
                   <h2
@@ -238,7 +238,7 @@ export function FeedbackFloatingDialog({
 
                   {/* Category Selector */}
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold">
+                    <label className="block text-[12px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold">
                       Category
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -250,7 +250,7 @@ export function FeedbackFloatingDialog({
                             setCategory(opt.value);
                             onTriggerHaptic(5);
                           }}
-                          className={`px-3 py-2 rounded-xl text-[11px] font-bold text-left transition-all cursor-pointer border ${
+                          className={`px-3 py-2 rounded-xl text-[13px] font-bold text-left transition-all cursor-pointer border ${
                             category === opt.value
                               ? 'bg-[#FF8A3D]/25 border-[#FF9C59] text-white'
                               : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
@@ -264,12 +264,12 @@ export function FeedbackFloatingDialog({
 
                   {/* Sender Identity */}
                   {listenerProfile ? (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-[11px]">
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-[13px]">
                       <span className="text-white/70 truncate">
                         Sending as <strong className="text-white">{listenerProfile.displayName}</strong>{' '}
                         <span className="font-mono text-[#F3E5AB]">{listenerProfile.handle}</span>
                       </span>
-                      <span className="font-mono text-[10px] text-[#35C8C2] font-bold shrink-0">
+                      <span className="font-mono text-[12px] text-[#35C8C2] font-bold shrink-0">
                         +90 Pts
                       </span>
                     </div>
@@ -277,7 +277,7 @@ export function FeedbackFloatingDialog({
                     <div className="space-y-1">
                       <label
                         htmlFor="feedback-guest-name"
-                        className="block text-[10px] font-mono uppercase tracking-[0.18em] text-white/65"
+                        className="block text-[12px] font-mono uppercase tracking-[0.18em] text-white/65"
                       >
                         Your Name (Optional)
                       </label>
@@ -297,7 +297,7 @@ export function FeedbackFloatingDialog({
                   <div className="space-y-1">
                     <label
                       htmlFor="feedback-title"
-                      className="block text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold"
+                      className="block text-[12px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold"
                     >
                       Improvement Title
                     </label>
@@ -319,11 +319,11 @@ export function FeedbackFloatingDialog({
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="feedback-details"
-                        className="block text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold"
+                        className="block text-[12px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold"
                       >
                         Details
                       </label>
-                      <span className="text-[10px] font-mono text-white/45 tabular-nums">
+                      <span className="text-[12px] font-mono text-white/45 tabular-nums">
                         {details.length}/800
                       </span>
                     </div>

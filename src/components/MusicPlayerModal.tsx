@@ -340,7 +340,7 @@ export function MusicPlayerModal({
           </div>
 
           <div className="min-w-0 flex-1">
-            <span className="text-[11px] font-medium text-slate-500 tabular-nums truncate block">
+            <span className="text-[13px] font-medium text-slate-500 tabular-nums truncate block">
               Track #{currentTrackIndex + 1} · {isPlaying ? 'Playing' : 'Ready'}
               {currentTrackObj?.album ? ` · ${currentTrackObj.album}` : ''}
             </span>
@@ -389,7 +389,7 @@ export function MusicPlayerModal({
               />
             </div>
           </div>
-          <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500">
+          <div className="flex items-center justify-between text-[13px] font-mono tabular-nums text-slate-500">
             <span>{formatMs(playbackProgress.currentMs)}</span>
             <span>
               {playbackProgress.durationMs > 0
@@ -450,7 +450,7 @@ export function MusicPlayerModal({
                     onPauseBackgroundAudio?.();
                   }
                 }}
-                className={`h-10 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`h-10 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   showNativeScPlayer ? 'crystal-btn-blue' : 'crystal-btn-glass'
                 }`}
               >
@@ -475,7 +475,7 @@ export function MusicPlayerModal({
         {/* Direct Interactive SoundCloud Player Fallback (Auto-opens if browser blocks hidden autoplay, or on click) */}
         {isCurrentSoundCloud && showNativeScPlayer && nativeScEmbedUrl && (
           <div className="pt-2 border-t border-slate-900/[0.08] space-y-1.5 animate-fadeIn">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+            <div className="flex items-center justify-between gap-2 text-[13px] text-slate-600">
               <span>
                 {scPlaybackBlocked
                   ? 'Browser paused auto-stream — tap Play directly on the SoundCloud bar below:'
@@ -520,11 +520,11 @@ export function MusicPlayerModal({
               <ShieldCheck className="w-4 h-4" strokeWidth={2.3} />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-bold text-emerald-900 truncate">
+              <div className="text-[13px] font-bold text-emerald-900 truncate">
                 {adFreeActive ? 'Ad-Free Active (24h Pass)' : 'Radio Ad Skipped'}
                 {adFreeActive && adFreeRemainingLabel ? ` · ${adFreeRemainingLabel}` : ''}
               </div>
-              <div className="text-[11px] text-emerald-700/85 truncate">
+              <div className="text-[13px] text-emerald-700/85 truncate">
                 Uninterrupted listening · Balance: {availableWs.toLocaleString()} W&apos;s
               </div>
             </div>
@@ -533,7 +533,7 @@ export function MusicPlayerModal({
             <button
               type="button"
               onClick={() => onActivateAdFreePass()}
-              className="h-8 px-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[13px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
             >
               24h Ad-Free · {AD_FREE_PASS_COST_WS} W&apos;s
             </button>
@@ -550,7 +550,7 @@ export function MusicPlayerModal({
             </span>
             {activeRadioAd ? (
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#E8531E] truncate">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[#E8531E] truncate">
                   <span>On-Air Radio Ad</span>
                   <span aria-hidden="true">·</span>
                   <span>
@@ -581,10 +581,10 @@ export function MusicPlayerModal({
               </div>
             ) : (
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold text-[#141B27] truncate">
+                <div className="text-[13px] font-semibold text-[#141B27] truncate">
                   Radio On-Air Ad Slots Available
                 </div>
-                <div className="text-[11px] text-slate-500 truncate">
+                <div className="text-[13px] text-slate-500 truncate">
                   Skip ads with your W&apos;s ({availableWs.toLocaleString()} W&apos;s) or book a slot
                 </div>
               </div>
@@ -601,7 +601,7 @@ export function MusicPlayerModal({
                   }
                 }}
                 title={`Spend ${SKIP_SINGLE_AD_COST_WS} W's to skip this radio ad`}
-                className="h-8 px-2.5 rounded-full bg-[#0D2F8A] hover:bg-[#092166] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+                className="h-8 px-2.5 rounded-full bg-[#0D2F8A] hover:bg-[#092166] text-white text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
               >
                 <FastForward className="w-3 h-3" />
                 <span>Skip · {SKIP_SINGLE_AD_COST_WS} W&apos;s</span>
@@ -612,7 +612,7 @@ export function MusicPlayerModal({
                 type="button"
                 onClick={() => onActivateAdFreePass()}
                 title={`Spend ${AD_FREE_PASS_COST_WS} W's to skip all ads for 24h`}
-                className="h-8 px-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-amber-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+                className="h-8 px-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-amber-300 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
               >
                 <span>Ad-Free · {AD_FREE_PASS_COST_WS} W&apos;s</span>
               </button>
@@ -621,7 +621,7 @@ export function MusicPlayerModal({
               <button
                 type="button"
                 onClick={onOpenRadioAdSlots}
-                className="crystal-btn-orange h-8 px-3 rounded-full text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                className="crystal-btn-orange h-8 px-3 rounded-full text-[13px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
                 Buy Ad Slot
               </button>
@@ -800,7 +800,7 @@ export function MusicPlayerModal({
                         <div className="text-xs sm:text-sm font-semibold text-[#161D2A] truncate">
                           {track.title}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
+                        <div className="text-[13px] text-slate-500 truncate">
                           {track.artist}
                           {track.album ? ` · ${track.album}` : ''}
                         </div>
@@ -864,7 +864,7 @@ export function MusicPlayerModal({
                     <div className="text-xs sm:text-[13px] font-semibold text-[#141B27] truncate">
                       {track.title}
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                    <div className="text-[13px] text-slate-500 truncate mt-0.5">
                       {track.album || track.artist}
                     </div>
                   </div>
@@ -948,7 +948,7 @@ export function MusicPlayerModal({
                       >
                         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                           <span
-                            className={`w-6 text-right text-[11px] font-mono tabular-nums shrink-0 ${
+                            className={`w-6 text-right text-[13px] font-mono tabular-nums shrink-0 ${
                               isCurrent ? 'text-[#F14C1A] font-bold' : 'text-slate-400'
                             }`}
                           >
@@ -974,7 +974,7 @@ export function MusicPlayerModal({
                             >
                               {item.title}
                             </div>
-                            <div className="text-[11px] text-slate-500 truncate flex items-center gap-1.5 tabular-nums mt-0.5">
+                            <div className="text-[13px] text-slate-500 truncate flex items-center gap-1.5 tabular-nums mt-0.5">
                               <span>{item.artist}</span>
                               {item.album && (
                                 <>

@@ -492,7 +492,7 @@ export function SegmentedControl<T extends string = string>({
               }}
               className={twMerge(
                 'relative flex items-center justify-center gap-1.5 rounded-full font-semibold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#F7DF94]',
-                isSmall ? 'px-2.5 py-1 text-[11px] min-h-[28px]' : 'px-3.5 py-1.5 text-xs min-h-[34px]',
+                isSmall ? 'px-2.5 py-1 text-[13px] min-h-[28px]' : 'px-3.5 py-1.5 text-xs min-h-[34px]',
                 segmentClassName
               )}
               style={{

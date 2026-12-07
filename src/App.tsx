@@ -3954,7 +3954,7 @@ export default function App() {
       >
         <div className="w-[1px] h-12 bg-gradient-to-b from-transparent via-amber-200/50 to-white/20" />
         <span
-          className="text-[9px] font-mono uppercase tracking-[0.32em] text-white/60"
+          className="text-[11px] font-mono uppercase tracking-[0.32em] text-white/60"
           style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
         >
           PHOTO AND VIDEOS · THEWCLUBBIGGS®
@@ -4100,7 +4100,7 @@ export default function App() {
               setForcePosterMode((prev) => !(prev ?? isLowBandwidthMode));
               triggerHaptic(8);
             }}
-            className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-[10px] font-mono text-white/80 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+            className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-[12px] font-mono text-white/80 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
             title="Switch between Static Poster (Data Saver) and 360° Video"
           >
             <Wifi className="w-3 h-3" strokeWidth={2.2} />
@@ -4129,7 +4129,7 @@ export default function App() {
               }}
               aria-label="Zoom in on 1080p hero specs"
               title="Zoom in on 1080p Specs (or double-tap / pinch)"
-              className="crystal-mini-bar h-7 px-2 rounded-full text-[10px] font-bold tracking-tight text-slate-800 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:scale-[1.04] active:scale-[0.96] transition-transform"
+              className="crystal-mini-bar h-7 px-2 rounded-full text-[12px] font-bold tracking-tight text-slate-800 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:scale-[1.04] active:scale-[0.96] transition-transform"
             >
               <ScanSearch className="w-3 h-3 text-[#E8531E] shrink-0" strokeWidth={2.3} />
               <span>Specs</span>
@@ -4158,7 +4158,7 @@ export default function App() {
                 }}
                 aria-label="Reset hero zoom"
                 title="Tap to reset to 1.0× (drag to pan)"
-                className="crystal-btn-orange text-white h-6 px-2 rounded-full text-[10px] font-bold tracking-tight inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                className="crystal-btn-orange text-white h-6 px-2 rounded-full text-[12px] font-bold tracking-tight inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>{heroZoom.toFixed(1)}×</span>
               </button>

@@ -83,7 +83,7 @@ export const WhoToFollowList: React.FC<WhoToFollowListProps> = ({
               className={
                 isLight
                   ? 'text-xs text-neutral-500 mt-0.5 truncate'
-                  : 'text-[11px] text-white/50 mt-0.5'
+                  : 'text-[13px] text-white/50 mt-0.5'
               }
             >
               {subtitle || 'Name · Score · Primary & Secondary Talent'}
@@ -94,7 +94,7 @@ export const WhoToFollowList: React.FC<WhoToFollowListProps> = ({
           className={
             isLight
               ? 'text-xs font-medium text-neutral-500 tabular-nums shrink-0'
-              : 'text-[11px] font-semibold text-white/55 tabular-nums shrink-0'
+              : 'text-[13px] font-semibold text-white/55 tabular-nums shrink-0'
           }
         >
           {visibleProfiles.length} {visibleProfiles.length === 1 ? 'member' : 'members'}

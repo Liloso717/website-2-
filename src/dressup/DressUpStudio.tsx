@@ -1402,7 +1402,7 @@ export function DressUpStudio({
                 <Trophy className="w-3.5 h-3.5" />
                 <span>Lookbook</span>
                 {lockerItemIds.length > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/25 text-[10px] font-mono-tabular font-bold">
+                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/25 text-[12px] font-mono-tabular font-bold">
                     {lockerItemIds.length}
                   </span>
                 )}
@@ -1853,7 +1853,7 @@ export function DressUpStudio({
                             setStageFormation('queue');
                             setIsToolsMenuOpen(false);
                           }}
-                          className={`h-8 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          className={`h-8 rounded-lg text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                             stageFormation === 'queue'
                               ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
                               : 'text-[#1B1815]/75 hover:text-[#1B1815]'
@@ -1871,7 +1871,7 @@ export function DressUpStudio({
                             setStageFormation('rollcall');
                             setIsToolsMenuOpen(false);
                           }}
-                          className={`h-8 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          className={`h-8 rounded-lg text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                             stageFormation === 'rollcall'
                               ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
                               : 'text-[#1B1815]/75 hover:text-[#1B1815]'
@@ -1902,7 +1902,7 @@ export function DressUpStudio({
                             <RotateCw className="w-3.5 h-3.5 text-[#0D2F8A]" />
                             <span>Rotate 360°</span>
                           </span>
-                          <span className="text-[10px] font-extrabold text-[#6D5F4D] tabular-nums">
+                          <span className="text-[12px] font-extrabold text-[#6D5F4D] tabular-nums">
                             {MODEL_TURNTABLE_ANGLES[turntableStep]}°
                           </span>
                         </button>
@@ -1942,7 +1942,7 @@ export function DressUpStudio({
                             handleUndo();
                           }}
                           disabled={history.length === 0}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[13px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
                         >
                           <Undo2 className="w-3.5 h-3.5" />
                           <span>Undo</span>
@@ -1954,7 +1954,7 @@ export function DressUpStudio({
                             setIsToolsMenuOpen(false);
                           }}
                           disabled={!canResetOutfit}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[13px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Reset</span>

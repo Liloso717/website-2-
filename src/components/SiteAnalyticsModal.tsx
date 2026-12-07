@@ -1024,7 +1024,7 @@ export function SiteAnalyticsModal({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-900/[0.08] pb-4">
         <div className="min-w-0">
-          <div className="text-[11px] font-mono font-semibold text-[#12856D] flex items-center gap-1.5">
+          <div className="text-[13px] font-mono font-semibold text-[#12856D] flex items-center gap-1.5">
             <Activity className="w-3.5 h-3.5 shrink-0" />
             <span>The WClub Biggs VIP · Artist Music &amp; Site Analytics</span>
           </div>
@@ -1077,30 +1077,30 @@ export function SiteAnalyticsModal({
       {/* TOP 5 LIVE KPI CARDS (INCLUDING INTERNATIONAL REACH) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
         <div className="crystal-card rounded-[22px] p-3.5 sm:p-4 space-y-1">
-          <div className="flex items-center justify-between gap-1 text-[11px] font-mono font-semibold text-[#E8531E]">
+          <div className="flex items-center justify-between gap-1 text-[13px] font-mono font-semibold text-[#E8531E]">
             <span>Visited Today</span>
             <Eye className="w-3.5 h-3.5 shrink-0" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold text-[#141B27] tabular-nums leading-tight">
             {todayStats.totalVisits.toLocaleString()}
           </div>
-          <div className="text-[11px] font-mono text-[#64748B] tabular-nums">
+          <div className="text-[13px] font-mono text-[#64748B] tabular-nums">
             {todayStats.newVisits} new · {todayStats.returningVisits} returning
           </div>
-          <div className="text-[11px] font-mono font-semibold text-[#12856D] tabular-nums">
+          <div className="text-[13px] font-mono font-semibold text-[#12856D] tabular-nums">
             {visitTrendDelta >= 0 ? `+${visitTrendDelta}` : visitTrendDelta} vs yesterday
           </div>
         </div>
 
         <div className="crystal-card rounded-[22px] p-3.5 sm:p-4 space-y-1">
-          <div className="flex items-center justify-between gap-1 text-[11px] font-mono font-semibold text-[#1F7BF5]">
+          <div className="flex items-center justify-between gap-1 text-[13px] font-mono font-semibold text-[#1F7BF5]">
             <span>International</span>
             <Globe className="w-3.5 h-3.5 shrink-0" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold text-[#141B27] tabular-nums leading-tight">
             {internationalSharePct}%
           </div>
-          <div className="text-[11px] font-mono text-[#64748B] tabular-nums truncate">
+          <div className="text-[13px] font-mono text-[#64748B] tabular-nums truncate">
             {internationalCountriesOnly.length} intl countries · {internationalRegions.length} regions
           </div>
           <button
@@ -1109,37 +1109,37 @@ export function SiteAnalyticsModal({
               setActiveTab('international');
               onTriggerHaptic(6);
             }}
-            className="text-[11px] font-mono font-bold text-[#1F7BF5] hover:text-[#141B27] cursor-pointer inline-flex items-center gap-1 transition-colors truncate"
+            className="text-[13px] font-mono font-bold text-[#1F7BF5] hover:text-[#141B27] cursor-pointer inline-flex items-center gap-1 transition-colors truncate"
           >
             <span>Top: {topInternationalCountry.country}</span>
           </button>
         </div>
 
         <div className="crystal-card rounded-[22px] p-3.5 sm:p-4 space-y-1">
-          <div className="flex items-center justify-between gap-1 text-[11px] font-mono font-semibold text-[#12856D]">
+          <div className="flex items-center justify-between gap-1 text-[13px] font-mono font-semibold text-[#12856D]">
             <span>#1 Stream City</span>
             <MapPin className="w-3.5 h-3.5 shrink-0" />
           </div>
           <div className="text-lg sm:text-xl font-bold text-[#141B27] truncate leading-snug">
             {topStreamingCity.city}
           </div>
-          <div className="text-[11px] font-mono text-[#64748B] tabular-nums">
+          <div className="text-[13px] font-mono text-[#64748B] tabular-nums">
             {topStreamingCity.sharePct}% share · {topStreamingCity.fans} fans
           </div>
-          <div className="text-[11px] font-mono font-semibold text-[#12856D] truncate tabular-nums">
+          <div className="text-[13px] font-mono font-semibold text-[#12856D] truncate tabular-nums">
             Fastest: {growth30Data.fastestCity.city} (+{growth30Data.fastestCity.growthPct}%)
           </div>
         </div>
 
         <div className="crystal-card rounded-[22px] p-3.5 sm:p-4 space-y-1">
-          <div className="flex items-center justify-between gap-1 text-[11px] font-mono font-semibold text-[#D97706]">
+          <div className="flex items-center justify-between gap-1 text-[13px] font-mono font-semibold text-[#D97706]">
             <span>#1 Top Song</span>
             <Flame className="w-3.5 h-3.5 shrink-0" />
           </div>
           <div className="text-base sm:text-lg font-bold text-[#141B27] truncate leading-snug">
             {topSong?.title || 'Loading...'}
           </div>
-          <div className="text-[11px] font-mono text-[#64748B] tabular-nums truncate">
+          <div className="text-[13px] font-mono text-[#64748B] tabular-nums truncate">
             {topSong?.totalStreams.toLocaleString()} plays · {topSong?.artist}
           </div>
           {topSong && (
@@ -1149,7 +1149,7 @@ export function SiteAnalyticsModal({
                 onPlayTrackIndex(Math.max(0, topSong.index - 1));
                 onTriggerHaptic(10);
               }}
-              className="text-[11px] font-mono font-bold text-[#E8531E] hover:text-[#141B27] inline-flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[13px] font-mono font-bold text-[#E8531E] hover:text-[#141B27] inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <Play className="w-2.5 h-2.5 fill-current" />
               <span>Play #1 Hit</span>
@@ -1158,14 +1158,14 @@ export function SiteAnalyticsModal({
         </div>
 
         <div className="crystal-card rounded-[22px] p-3.5 sm:p-4 space-y-1 col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between gap-1 text-[11px] font-mono font-semibold text-[#1F7BF5]">
+          <div className="flex items-center justify-between gap-1 text-[13px] font-mono font-semibold text-[#1F7BF5]">
             <span>Last Active &amp; Total</span>
             <Users className="w-3.5 h-3.5 shrink-0" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold text-[#141B27] tabular-nums leading-tight">
             {totalSiteVisits.toLocaleString()}
           </div>
-          <div className="text-[11px] font-mono font-semibold text-[#12856D] tabular-nums truncate">
+          <div className="text-[13px] font-mono font-semibold text-[#12856D] tabular-nums truncate">
             {activeHereNow} online now ·{' '}
             {lastActivePeople[0] ? formatRelativeLastActive(lastActivePeople[0].lastSeenMs) : 'Active'}
           </div>
@@ -1175,7 +1175,7 @@ export function SiteAnalyticsModal({
               setActiveTab('live');
               onTriggerHaptic(6);
             }}
-            className="text-[11px] font-mono font-bold text-[#1F7BF5] hover:text-[#141B27] cursor-pointer inline-flex items-center gap-1 transition-colors"
+            className="text-[13px] font-mono font-bold text-[#1F7BF5] hover:text-[#141B27] cursor-pointer inline-flex items-center gap-1 transition-colors"
           >
             <Clock className="w-3 h-3" />
             <span>View Last Active Log</span>
@@ -1261,7 +1261,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#12856D]">
+                <div className="text-[13px] font-mono font-semibold text-[#12856D]">
                   Global Music Stream Volume · Last {growthWindow} Days ({internationalSharePct}% International)
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-[#141B27] mt-0.5 tracking-tight">
@@ -1340,7 +1340,7 @@ export function SiteAnalyticsModal({
                       setHiddenCities((prev) => ({ ...prev, [c.city]: !prev[c.city] }));
                       onTriggerHaptic(4);
                     }}
-                    className={`px-2.5 py-1.5 min-h-[32px] rounded-full text-[11px] font-mono font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                    className={`px-2.5 py-1.5 min-h-[32px] rounded-full text-[13px] font-mono font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                       isHidden
                         ? 'bg-slate-200/55 border-slate-300/60 text-slate-400 line-through opacity-75'
                         : 'bg-white/85 border-white/95 text-[#141B27] shadow-[0_3px_10px_-4px_rgba(15,23,42,0.16)]'
@@ -1444,7 +1444,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#E8531E]">
+                <div className="text-[13px] font-mono font-semibold text-[#E8531E]">
                   Track Popularity Curves · Top 5 Songs ({growthWindow}-Day History)
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-[#141B27] mt-0.5 tracking-tight">
@@ -1530,7 +1530,7 @@ export function SiteAnalyticsModal({
             <div className="overflow-x-auto rounded-2xl border border-white/95 bg-white/70 shadow-[inset_0_1px_2px_rgba(255,255,255,0.95)]">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-900/[0.08] text-[11px] font-mono text-[#64748B]">
+                  <tr className="border-b border-slate-900/[0.08] text-[13px] font-mono text-[#64748B]">
                     <th className="py-2.5 px-3 font-semibold">Rank</th>
                     <th className="py-2.5 px-3 font-semibold">Track</th>
                     <th className="py-2.5 px-3 text-right font-semibold">30d Streams</th>
@@ -1563,7 +1563,7 @@ export function SiteAnalyticsModal({
                           <div className="font-semibold text-[#141B27] truncate max-w-[165px] sm:max-w-[230px]">
                             {row.track.title}
                           </div>
-                          <div className="text-[11px] font-mono text-[#64748B] truncate">
+                          <div className="text-[13px] font-mono text-[#64748B] truncate">
                             {row.track.artist}
                           </div>
                         </td>
@@ -1584,7 +1584,7 @@ export function SiteAnalyticsModal({
                               onPlayTrackIndex(Math.max(0, row.track.index - 1));
                               onTriggerHaptic(8);
                             }}
-                            className="crystal-btn-glass px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            className="crystal-btn-glass px-3 py-1.5 min-h-[34px] rounded-full text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                           >
                             <Play className="w-2.5 h-2.5 fill-current text-[#E8531E]" />
                             <span>Play</span>
@@ -1602,7 +1602,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#1F7BF5]">
+                <div className="text-[13px] font-mono font-semibold text-[#1F7BF5]">
                   Site Visits vs. Stream Velocity · Last {growthWindow} Days
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-[#141B27] tracking-tight">
@@ -1686,7 +1686,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#1F7BF5] flex items-center gap-1.5">
+                <div className="text-[13px] font-mono font-semibold text-[#1F7BF5] flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 shrink-0" />
                   <span>International Music &amp; Site Analytics · {growthWindow}-Day Window</span>
                 </div>
@@ -1805,7 +1805,7 @@ export function SiteAnalyticsModal({
                   <div className="text-lg font-bold text-[#1F7BF5] font-mono tabular-nums">
                     {reg.shareOfIntlPct}%
                   </div>
-                  <div className="text-[11px] font-mono text-[#64748B] tabular-nums">
+                  <div className="text-[13px] font-mono text-[#64748B] tabular-nums">
                     {reg.countries} {reg.countries === 1 ? 'country' : 'countries'} ·{' '}
                     {reg.siteVisits.toLocaleString()} visits
                   </div>
@@ -1818,7 +1818,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#12856D]">
+                <div className="text-[13px] font-mono font-semibold text-[#12856D]">
                   International Country Leaderboard · Music + Site Traffic
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-[#141B27] tracking-tight">
@@ -1863,7 +1863,7 @@ export function SiteAnalyticsModal({
             <div className="overflow-x-auto rounded-2xl border border-white/95 bg-white/75">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-900/[0.08] text-[11px] font-mono text-[#64748B]">
+                  <tr className="border-b border-slate-900/[0.08] text-[13px] font-mono text-[#64748B]">
                     <th className="py-2.5 px-3 font-semibold">Country</th>
                     <th className="py-2.5 px-3 font-semibold hidden sm:table-cell">Region &amp; Hub</th>
                     <th className="py-2.5 px-3 text-right font-semibold">Streams</th>
@@ -1878,7 +1878,7 @@ export function SiteAnalyticsModal({
                       <td className="py-2.5 px-3">
                         <div className="flex items-center gap-2">
                           <span
-                            className="w-6 h-6 rounded-lg text-[10px] font-mono font-bold text-white inline-flex items-center justify-center shrink-0"
+                            className="w-6 h-6 rounded-lg text-[12px] font-mono font-bold text-white inline-flex items-center justify-center shrink-0"
                             style={{ backgroundColor: CITY_COLORS[(idx + 2) % CITY_COLORS.length] }}
                           >
                             {countryItem.code}
@@ -1888,7 +1888,7 @@ export function SiteAnalyticsModal({
                           </span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-[#64748B] font-mono text-[11px] hidden sm:table-cell">
+                      <td className="py-2.5 px-3 text-[#64748B] font-mono text-[13px] hidden sm:table-cell">
                         {countryItem.region} · {countryItem.topCity}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono font-semibold text-[#141B27] tabular-nums">
@@ -1907,7 +1907,7 @@ export function SiteAnalyticsModal({
                             onPlayTrackIndex(countryItem.topTrackIndex);
                             onTriggerHaptic(8);
                           }}
-                          className="crystal-btn-glass px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                          className="crystal-btn-glass px-3 py-1.5 min-h-[34px] rounded-full text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                         >
                           <Play className="w-2.5 h-2.5 fill-current text-[#E8531E]" />
                           <span className="max-w-[110px] truncate">{countryItem.topTrack}</span>
@@ -1984,7 +1984,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#E8531E] flex items-center gap-1.5">
+                <div className="text-[13px] font-mono font-semibold text-[#E8531E] flex items-center gap-1.5">
                   <Music className="w-3.5 h-3.5 shrink-0" />
                   <span>Hot 20 Trending Charts · Full {allTracks.length}-Track Catalog</span>
                 </div>
@@ -2056,7 +2056,7 @@ export function SiteAnalyticsModal({
                       <div className="text-xs sm:text-sm font-semibold text-[#141B27] truncate">
                         {track.title}
                       </div>
-                      <div className="text-[11px] font-mono text-[#64748B] truncate flex flex-wrap items-center gap-x-1.5 tabular-nums">
+                      <div className="text-[13px] font-mono text-[#64748B] truncate flex flex-wrap items-center gap-x-1.5 tabular-nums">
                         <span>{track.artist}</span>
                         {track.album && (
                           <>
@@ -2122,7 +2122,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#12856D] flex items-center gap-1.5">
+                <div className="text-[13px] font-mono font-semibold text-[#12856D] flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>Last Active Online · Real-Time Presence</span>
                 </div>
@@ -2152,12 +2152,12 @@ export function SiteAnalyticsModal({
                       <div className="text-xs font-semibold text-[#141B27] truncate">
                         {person.label}
                       </div>
-                      <div className="text-[11px] font-mono text-[#64748B] truncate">
+                      <div className="text-[13px] font-mono text-[#64748B] truncate">
                         {person.sub}
                       </div>
                     </div>
                     <span
-                      className={`text-[11px] font-mono font-bold shrink-0 tabular-nums ${
+                      className={`text-[13px] font-mono font-bold shrink-0 tabular-nums ${
                         person.online ? 'text-[#12856D]' : 'text-[#64748B]'
                       }`}
                     >
@@ -2173,7 +2173,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#1F7BF5] flex items-center gap-1.5">
+                <div className="text-[13px] font-mono font-semibold text-[#1F7BF5] flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 shrink-0" />
                   <span>Top 10 Cities · Music Stream Standings</span>
                 </div>
@@ -2224,14 +2224,14 @@ export function SiteAnalyticsModal({
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="w-6 h-6 rounded-full text-[10px] font-mono font-bold text-white flex items-center justify-center shrink-0 shadow-sm"
+                      className="w-6 h-6 rounded-full text-[12px] font-mono font-bold text-white flex items-center justify-center shrink-0 shadow-sm"
                       style={{ backgroundColor: CITY_COLORS[idx % CITY_COLORS.length] }}
                     >
                       #{idx + 1}
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[#141B27] truncate">{entry.city}</div>
-                      <div className="text-[10px] font-mono text-[#64748B] truncate">
+                      <div className="text-[12px] font-mono text-[#64748B] truncate">
                         Top track: {entry.topTrack}
                       </div>
                     </div>
@@ -2240,7 +2240,7 @@ export function SiteAnalyticsModal({
                     <div className="text-xs font-mono font-bold text-[#141B27] tabular-nums">
                       {entry.streams.toLocaleString()} streams
                     </div>
-                    <div className="text-[10px] font-mono text-[#64748B] tabular-nums">
+                    <div className="text-[12px] font-mono text-[#64748B] tabular-nums">
                       {entry.sharePct}% share · {entry.fans} {entry.fans === 1 ? 'fan' : 'fans'}
                     </div>
                   </div>
@@ -2306,7 +2306,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono font-semibold text-[#12856D] flex items-center gap-1.5">
+                <div className="text-[13px] font-mono font-semibold text-[#12856D] flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 shrink-0" />
                   <span>International Reach · Global Country Analytics</span>
                 </div>
@@ -2355,7 +2355,7 @@ export function SiteAnalyticsModal({
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className="w-7 h-7 rounded-xl text-[10px] font-mono font-bold text-white flex items-center justify-center shrink-0 shadow-sm"
+                      className="w-7 h-7 rounded-xl text-[12px] font-mono font-bold text-white flex items-center justify-center shrink-0 shadow-sm"
                       style={{ backgroundColor: CITY_COLORS[(idx + 2) % CITY_COLORS.length] }}
                     >
                       {countryItem.code}
@@ -2364,7 +2364,7 @@ export function SiteAnalyticsModal({
                       <div className="text-xs font-bold text-[#141B27] truncate">
                         {countryItem.country}
                       </div>
-                      <div className="text-[10px] font-mono text-[#64748B] truncate">
+                      <div className="text-[12px] font-mono text-[#64748B] truncate">
                         {countryItem.region} · {countryItem.topCity}
                       </div>
                     </div>
@@ -2373,7 +2373,7 @@ export function SiteAnalyticsModal({
                     <div className="text-xs font-mono font-bold text-[#141B27] tabular-nums">
                       {countryItem.sharePct}%
                     </div>
-                    <div className="text-[10px] font-mono text-[#64748B] tabular-nums">
+                    <div className="text-[12px] font-mono text-[#64748B] tabular-nums">
                       {countryItem.streams.toLocaleString()} plays
                     </div>
                   </div>
@@ -2386,7 +2386,7 @@ export function SiteAnalyticsModal({
           <div className="crystal-card rounded-[24px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div>
-                <div className="text-[11px] font-mono text-[#E8531E] font-semibold inline-flex items-center gap-1.5">
+                <div className="text-[13px] font-mono text-[#E8531E] font-semibold inline-flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5 shrink-0" />
                   <span>Global Site Visitors · US &amp; International ({internationalSharePct}% Intl)</span>
                 </div>

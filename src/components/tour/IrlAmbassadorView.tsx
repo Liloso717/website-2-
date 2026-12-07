@@ -76,10 +76,10 @@ export function IrlAmbassadorView({
       {/* Live IRL Brand Ambassador Preview */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F5EBD4]">
+          <span className="text-[13px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F5EBD4]">
             IRL Brand Ambassador · Real-World Styling &amp; Appearances
           </span>
-          <span className="text-[11px] font-mono text-white/85 tabular-nums">
+          <span className="text-[13px] font-mono text-white/85 tabular-nums">
             {irlDuration}
             {parsedIrlFee >= 1 ? ` · $${parsedIrlFee.toLocaleString()} Fee` : ' · Custom Fee'}
           </span>
@@ -92,7 +92,7 @@ export function IrlAmbassadorView({
                 <Sparkles className="w-5 h-5" strokeWidth={2.2} />
               </span>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F3D98B]">
+                <div className="text-[12px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F3D98B]">
                   IRL Brand Sponsorship &amp; Wardrobe
                 </div>
                 <div className="text-sm sm:text-base font-bold text-white mt-0.5">
@@ -111,7 +111,7 @@ export function IrlAmbassadorView({
               <div className="text-base sm:text-lg font-bold text-[#F3D98B] tabular-nums">
                 {parsedIrlFee >= 1 ? `$${parsedIrlFee.toLocaleString()}` : 'Custom Fee'}
               </div>
-              <div className="text-[10.5px] font-mono text-white/75 uppercase">
+              <div className="text-[12px] font-mono text-white/75 uppercase">
                 {irlDuration}
               </div>
             </div>
@@ -137,7 +137,7 @@ export function IrlAmbassadorView({
         className="pt-8 pb-10 pl-9 pr-5 sm:pl-14 sm:pr-9 space-y-5"
       >
         <div>
-          <div className="text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-[#35302A]">
+          <div className="text-[13px] font-mono font-bold uppercase tracking-[0.16em] text-[#35302A]">
             IRL Service · Real-World Representation
           </div>
           <h3
@@ -282,7 +282,7 @@ export function IrlAmbassadorView({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
                   Start Date
                 </label>
                 <input
@@ -298,7 +298,7 @@ export function IrlAmbassadorView({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
                   End Date
                 </label>
                 <input

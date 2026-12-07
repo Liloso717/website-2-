@@ -193,7 +193,7 @@ export function SponsorFrameCard({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className="text-[10px] sm:text-[11px] font-black tracking-tight">
+              <span className="text-[12px] sm:text-[13px] font-black tracking-tight">
                 {getBrandInitials(sponsor.brandName)}
               </span>
             )}
@@ -203,7 +203,7 @@ export function SponsorFrameCard({
           <div className="relative z-10 min-w-0 flex-1 text-left">
             <div className="flex items-center gap-1.5 min-w-0">
               <span
-                className="px-1.5 py-[1px] rounded-[4px] text-[8.5px] font-mono font-bold uppercase tracking-[0.14em] shrink-0"
+                className="px-1.5 py-[1px] rounded-[4px] text-[11px] font-mono font-bold uppercase tracking-[0.14em] shrink-0"
                 style={{ background: palette.badgeBg, color: palette.badgeText }}
               >
                 {sponsor.badgeText?.trim() || 'SPONSOR'}
@@ -224,7 +224,7 @@ export function SponsorFrameCard({
                 </span>
               )}
             </div>
-            <p className="text-[10.5px] sm:text-[11px] text-white/75 truncate leading-tight mt-0.5">
+            <p className="text-[12px] sm:text-[13px] text-white/75 truncate leading-tight mt-0.5">
               {sponsor.tagline || 'Your brand tagline appears live here at the top of the main page'}
             </p>
           </div>
@@ -240,7 +240,7 @@ export function SponsorFrameCard({
               >
                 <ChevronLeft className="w-3 h-3" strokeWidth={2.4} />
               </button>
-              <span className="text-[9px] font-mono tabular-nums text-white/55 px-0.5">
+              <span className="text-[11px] font-mono tabular-nums text-white/55 px-0.5">
                 {activeIndex + 1}/{sponsorCount}
               </span>
               <button
@@ -259,7 +259,7 @@ export function SponsorFrameCard({
             <button
               type="button"
               onClick={onBookSlot}
-              className="relative z-10 h-7 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/16 text-[10px] font-semibold tracking-tight text-white inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
+              className="relative z-10 h-7 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/16 text-[12px] font-semibold tracking-tight text-white inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
               title="Feature your brand in this top main-page sponsor frame"
             >
               <Plus className="w-3 h-3" strokeWidth={2.4} />
@@ -284,7 +284,7 @@ export function SponsorFrameCard({
           <div className="relative z-10 min-w-0 flex-1 text-left">
             <div className="flex items-center gap-1.5">
               <span
-                className="px-1.5 py-[1px] rounded-[4px] text-[8.5px] font-mono font-bold uppercase tracking-[0.14em] shrink-0"
+                className="px-1.5 py-[1px] rounded-[4px] text-[11px] font-mono font-bold uppercase tracking-[0.14em] shrink-0"
                 style={{ background: palette.badgeBg, color: palette.badgeText }}
               >
                 SPONSOR SLOT
@@ -293,7 +293,7 @@ export function SponsorFrameCard({
                 Official Main Page Frame
               </span>
             </div>
-            <p className="text-[10.5px] text-white/68 truncate leading-tight mt-0.5">
+            <p className="text-[12px] text-white/68 truncate leading-tight mt-0.5">
               Feature your brand right here at the top of the page via Book Me
             </p>
           </div>
@@ -301,7 +301,7 @@ export function SponsorFrameCard({
             <button
               type="button"
               onClick={onBookSlot}
-              className="relative z-10 h-7 px-2.5 sm:px-3 rounded-lg bg-[#F3D98B] hover:bg-[#FAF0CA] text-[#14110B] text-[10px] font-bold tracking-tight inline-flex items-center gap-1 shrink-0 cursor-pointer border-0 transition-colors whitespace-nowrap shadow-sm"
+              className="relative z-10 h-7 px-2.5 sm:px-3 rounded-lg bg-[#F3D98B] hover:bg-[#FAF0CA] text-[#14110B] text-[12px] font-bold tracking-tight inline-flex items-center gap-1 shrink-0 cursor-pointer border-0 transition-colors whitespace-nowrap shadow-sm"
             >
               <span>Book Slot</span>
               <ArrowUpRight className="w-3 h-3" strokeWidth={2.4} />
@@ -388,7 +388,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
       {typeof totalSiteVisits === 'number' && totalSiteVisits > 0 && (
         <div
           aria-label="Total site visits"
-          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F0C0A]/78 backdrop-blur-md border border-white/14 text-[10px] font-mono text-white/85 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]"
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F0C0A]/78 backdrop-blur-md border border-white/14 text-[12px] font-mono text-white/85 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]"
         >
           <Users className="w-3 h-3 text-[#F3D98B] shrink-0" strokeWidth={2.2} />
           <span className="font-semibold text-white">
@@ -400,7 +400,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
 
       {/* Ad-Free / Skipped State: Keep hero clean and show a tiny non-intrusive status chip */}
       {adFreeActive ? (
-        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F1B15]/82 backdrop-blur-md border border-emerald-400/35 text-[10px] font-mono text-emerald-200 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
+        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F1B15]/82 backdrop-blur-md border border-emerald-400/35 text-[12px] font-mono text-emerald-200 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
           <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
           <span className="font-semibold">Ad-Free</span>
           {adFreeRemainingLabel && (
@@ -427,11 +427,11 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                     ? `Expand sponsor ${currentSponsor.brandName}`
                     : 'Expand official sponsor slot'
                 }
-                className="md:hidden inline-flex items-center gap-1.5 max-w-full px-2 py-1 rounded-lg bg-[#0F0C0A]/82 border text-[10px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.34)] cursor-pointer"
+                className="md:hidden inline-flex items-center gap-1.5 max-w-full px-2 py-1 rounded-lg bg-[#0F0C0A]/82 border text-[12px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.34)] cursor-pointer"
                 style={{ borderColor: palette.frameBorder }}
               >
                 <span
-                  className="w-4 h-4 rounded-[5px] shrink-0 flex items-center justify-center text-[8px] font-black overflow-hidden"
+                  className="w-4 h-4 rounded-[5px] shrink-0 flex items-center justify-center text-[9px] font-black overflow-hidden"
                   style={{ background: palette.logoBg, color: palette.logoText }}
                 >
                   {currentSponsor?.logoDataUrl ? (
@@ -497,7 +497,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                     type="button"
                     onClick={() => onSkipSingleAd()}
                     title={`Spend ${SKIP_SINGLE_AD_COST_WS} W's to skip this ad (Balance: ${availableWs.toLocaleString()} W's)`}
-                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-white/15 text-[9.5px] font-mono font-semibold text-white/85 hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-white/15 text-[11px] font-mono font-semibold text-white/85 hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <FastForward className="w-2.5 h-2.5 text-[#F3D98B]" />
                     <span>Skip Ad · {SKIP_SINGLE_AD_COST_WS} W&apos;s</span>
@@ -508,7 +508,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                     type="button"
                     onClick={() => onActivateAdFreePass()}
                     title={`Spend ${AD_FREE_PASS_COST_WS} W's for 24h Ad-Free across the whole site (Balance: ${availableWs.toLocaleString()} W's)`}
-                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-[#F3D98B]/30 text-[9.5px] font-mono font-semibold text-[#F3D98B] hover:text-[#FFF3C4] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-[#F3D98B]/30 text-[11px] font-mono font-semibold text-[#F3D98B] hover:text-[#FFF3C4] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <span>24h Ad-Free · {AD_FREE_PASS_COST_WS} W&apos;s</span>
                   </button>

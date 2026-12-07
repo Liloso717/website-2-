@@ -364,7 +364,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
           Order details
         </h2>
 
-        <span className="text-[11px] font-mono tabular-nums text-[#767676] whitespace-nowrap">
+        <span className="text-[13px] font-mono tabular-nums text-[#767676] whitespace-nowrap">
           {orderCode}
         </span>
       </div>
@@ -403,11 +403,11 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
               <Truck className="w-3.5 h-3.5 text-[#1D5CF2]" />
               <span>IRL Lookbook Fulfillment</span>
             </span>
-            <span className="font-mono text-[11px]">{trackingCode}</span>
+            <span className="font-mono text-[13px]">{trackingCode}</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <label className="block">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#767676] mb-1">
+              <span className="block text-[12px] font-semibold uppercase tracking-wider text-[#767676] mb-1">
                 Shipping Carrier
               </span>
               <select
@@ -424,7 +424,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
               </select>
             </label>
             <div className="flex flex-col justify-end">
-              <div className="text-[11px] text-[#666666] leading-snug">
+              <div className="text-[13px] text-[#666666] leading-snug">
                 Model Reference: <strong className="text-[#111111]">{irlModelLook.title}</strong>
                 <br />
                 {irlModelLook.location} · {orderDate}
@@ -442,7 +442,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
             {placedOrderId ? 'Shipped' : 'Ready to Ship'}
           </span>
         </div>
-        <span className="text-[11px] text-[#767676]">
+        <span className="text-[13px] text-[#767676]">
           Tap photo to toggle Model / Piece
         </span>
       </div>
@@ -455,7 +455,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
             <div className="flex items-center gap-3">
               <div className="relative shrink-0">
                 <div
-                  className="w-11 h-11 rounded-full flex items-center justify-center text-[11px] font-black tracking-tight shadow-xs"
+                  className="w-11 h-11 rounded-full flex items-center justify-center text-[13px] font-black tracking-tight shadow-xs"
                   style={{
                     backgroundColor: group.meta.badgeBg,
                     color: group.meta.badgeText,
@@ -464,7 +464,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                 >
                   {group.meta.monogram}
                 </div>
-                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-gradient-to-r from-[#7C3AED] to-[#6366F1] text-white text-[8px] font-extrabold tracking-wide leading-tight whitespace-nowrap shadow-xs">
+                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-gradient-to-r from-[#7C3AED] to-[#6366F1] text-white text-[11px] font-extrabold tracking-wide leading-tight whitespace-nowrap shadow-xs">
                   {group.meta.tagLabel}
                 </span>
               </div>
@@ -474,7 +474,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                   <span className="text-[14.5px] font-extrabold tracking-[0.01em] text-[#111111] uppercase truncate">
                     {group.brand}
                   </span>
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded border border-[#27B376]/40 bg-[#F2FCF7] text-[10px] font-bold text-[#1D8A5A] leading-tight shrink-0">
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded border border-[#27B376]/40 bg-[#F2FCF7] text-[12px] font-bold text-[#1D8A5A] leading-tight shrink-0">
                     <Sparkles className="w-2.5 h-2.5" />
                     <span>New</span>
                   </span>
@@ -551,7 +551,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                           }}
                         />
                       )}
-                      <span className="absolute bottom-1 left-1 px-1.5 py-[1px] bg-black/65 text-white text-[8.5px] font-semibold tracking-wide backdrop-blur-xs">
+                      <span className="absolute bottom-1 left-1 px-1.5 py-[1px] bg-black/65 text-white text-[11px] font-semibold tracking-wide backdrop-blur-xs">
                         {showingFlatLay ? 'Item' : 'On Model'}
                       </span>
                     </button>
@@ -577,7 +577,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                                   onChangeSize(item.id, e.target.value);
                                 }}
                                 aria-label={`Change size for ${item.name}`}
-                                className="h-5 px-1 bg-[#F5F5F5] border border-[#E0E0E0] rounded text-[10.5px] font-semibold text-[#333333] cursor-pointer"
+                                className="h-5 px-1 bg-[#F5F5F5] border border-[#E0E0E0] rounded text-[11.5px] font-semibold text-[#333333] cursor-pointer"
                               >
                                 {listing.sizes.map((sz) => (
                                   <option key={sz} value={sz}>
@@ -608,7 +608,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                               <HelpCircle className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          <div className="text-[11.5px] text-[#999999] line-through tabular-nums mt-0.5">
+                          <div className="text-[13px] text-[#999999] line-through tabular-nums mt-0.5">
                             {formatUsd(compareAtPrice)}
                           </div>
                           <div className="text-[12.5px] text-[#767676] tabular-nums mt-2">
@@ -618,7 +618,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                       </div>
 
                       {priceHintId === item.id && (
-                        <div className="mt-1 px-2 py-1 rounded bg-[#FFF7F3] border border-[#E85A1B]/25 text-[10.5px] text-[#7C3A1D]">
+                        <div className="mt-1 px-2 py-1 rounded bg-[#FFF7F3] border border-[#E85A1B]/25 text-[12px] text-[#7C3A1D]">
                           W Club Member IRL price · Retail {formatUsd(compareAtPrice)} · {listing.stockLabel}
                         </div>
                       )}
@@ -626,7 +626,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                       {/* Bottom Row: Include toggle + Rounded Cart-Plus Pill Button (bottom-right) */}
                       <div className="mt-2 flex items-center justify-between gap-2">
                         {!placedOrderId ? (
-                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#666666] cursor-pointer select-none">
+                          <label className="inline-flex items-center gap-1.5 text-[13px] text-[#666666] cursor-pointer select-none">
                             <input
                               type="checkbox"
                               checked={isIncluded}
@@ -642,7 +642,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                             <span>{isIncluded ? 'In order' : 'Excluded'}</span>
                           </label>
                         ) : (
-                          <span className="text-[11px] font-semibold text-[#1D8A5A] inline-flex items-center gap-1">
+                          <span className="text-[13px] font-semibold text-[#1D8A5A] inline-flex items-center gap-1">
                             <Check className="w-3 h-3" />
                             <span>Verified IRL</span>
                           </span>
@@ -664,7 +664,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                           ) : (
                             <ShoppingCart className="w-3.5 h-3.5 stroke-[2]" />
                           )}
-                          <span className="text-[10.5px] font-bold">
+                          <span className="text-[12px] font-bold">
                             {justAdded ? '+1' : '+'}
                           </span>
                         </button>
@@ -701,7 +701,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
           >
             Club Promo ({DEFAULT_PROMO_CODE}){' '}
             {!placedOrderId && (
-              <span className="text-[10.5px] text-[#1D5CF2] ml-1">
+              <span className="text-[12px] text-[#1D5CF2] ml-1">
                 {promoApplied ? 'Remove' : 'Apply'}
               </span>
             )}
@@ -733,10 +733,10 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
       {/* Demo Recipient Shipping Address & Phone */}
       <div className="px-4 py-3 bg-white border-t border-[#EFEFEF] space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#555555]">
+          <div className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.06em] text-[#555555]">
             <MapPin className="w-3.5 h-3.5 text-[#111111]" />
             <span>Recipient Address &amp; Phone</span>
-            <span className="px-1.5 py-[1px] bg-[#F3F4F6] border border-[#E5E7EB] text-[9.5px] font-mono font-bold text-[#555555]">
+            <span className="px-1.5 py-[1px] bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] font-mono font-bold text-[#555555]">
               DEMO
             </span>
           </div>
@@ -747,7 +747,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                 soundEngine.playTick();
                 setEditingRecipient((v) => !v);
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D5CF2] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#1D5CF2] hover:underline cursor-pointer"
             >
               <Pencil className="w-3 h-3" />
               <span>{editingRecipient ? 'Done' : 'Edit'}</span>
@@ -786,13 +786,13 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
           <div className="text-[12px] leading-snug space-y-0.5 text-[#333333]">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
               <span className="font-bold text-[#111111]">{customerName}</span>
-              <span className="inline-flex items-center gap-1 font-mono text-[11.5px] text-[#555555]">
+              <span className="inline-flex items-center gap-1 font-mono text-[13px] text-[#555555]">
                 <Phone className="w-3 h-3 text-[#767676]" />
                 <span>{customerPhone}</span>
-                <span className="text-[10px] text-[#888888]">(Demo)</span>
+                <span className="text-[12px] text-[#888888]">(Demo)</span>
               </span>
             </div>
-            <div className="text-[11.5px] text-[#555555]">
+            <div className="text-[13px] text-[#555555]">
               {shippingAddress}
             </div>
           </div>

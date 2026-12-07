@@ -205,7 +205,7 @@ export const TopHeader = React.memo(function TopHeader({
             >
               Thewclubbiggs®
             </span>
-            <span className="text-[8.5px] sm:text-[9.5px] font-mono uppercase tracking-[0.12em] text-[#F7DF94]/90 leading-none mt-0.5 truncate">
+            <span className="text-[11px] sm:text-[11px] font-mono uppercase tracking-[0.12em] text-[#F7DF94]/90 leading-none mt-0.5 truncate">
               Demo · Concept
             </span>
           </span>
@@ -226,12 +226,12 @@ export const TopHeader = React.memo(function TopHeader({
                   : 'Owner Bookings Inbox'
               }
               title="Owner Bookings Inbox"
-              className="relative h-8 px-2 sm:px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[11px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
+              className="relative h-8 px-2 sm:px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[13px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
             >
               <Inbox className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
               <span className="hidden min-[460px]:inline">Inbox</span>
               {unreadBookingsCount > 0 && (
-                <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#D92D20] text-white text-[10px] font-mono font-bold inline-flex items-center justify-center leading-none tabular-nums">
+                <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#D92D20] text-white text-[11px] font-mono font-bold inline-flex items-center justify-center leading-none tabular-nums">
                   {unreadBookingsCount > 99 ? '99+' : unreadBookingsCount}
                 </span>
               )}
@@ -252,7 +252,7 @@ export const TopHeader = React.memo(function TopHeader({
               }}
               aria-label="Open Site Map"
               title="Site Map"
-              className="h-8 px-2 sm:px-2.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/20 text-white text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+              className="h-8 px-2 sm:px-2.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/20 text-white text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
             >
               <MapIcon className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.3} />
               <span className="hidden min-[480px]:inline">Map</span>
@@ -271,7 +271,7 @@ export const TopHeader = React.memo(function TopHeader({
             }}
             aria-label="Open Bag"
             title="Bag"
-            className="toy-btn toy-brown h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-brown h-8 px-2 sm:px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.4} />
             <span>Bag</span>
@@ -290,7 +290,7 @@ export const TopHeader = React.memo(function TopHeader({
                 ? `Profile · ${profileDisplayName}`
                 : 'Profile & optional Paid Member Sign Up'
             }
-            className="toy-btn toy-navy h-8 w-8 p-0 sm:w-auto sm:pl-1 sm:pr-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-navy h-8 w-8 p-0 sm:w-auto sm:pl-1 sm:pr-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             {profileAvatarUrl ? (
               <img
@@ -324,7 +324,7 @@ export const TopHeader = React.memo(function TopHeader({
             aria-controls="universal-navigation-drawer"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             title="Menu"
-            className="toy-btn toy-orange h-8 px-2 sm:px-2.5 rounded-full text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-orange h-8 px-2 sm:px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <Menu className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={2.5} />
             <span className="hidden min-[390px]:inline">Menu</span>
@@ -383,7 +383,7 @@ export const TopHeader = React.memo(function TopHeader({
                     <span className="block text-xs font-extrabold text-white leading-tight truncate">
                       Site Map
                     </span>
-                    <span className="block text-[10px] text-white/65 leading-tight truncate">
+                    <span className="block text-[12px] text-white/65 leading-tight truncate">
                       Quick guide to every feature on the site
                     </span>
                   </span>
@@ -411,11 +411,11 @@ export const TopHeader = React.memo(function TopHeader({
                   </span>
                 </div>
                 {unreadBookingsCount > 0 ? (
-                  <span className="px-2 py-0.5 rounded-full bg-[#D92D20] text-white text-[10px] font-mono font-bold tabular-nums shrink-0">
+                  <span className="px-2 py-0.5 rounded-full bg-[#D92D20] text-white text-[12px] font-mono font-bold tabular-nums shrink-0">
                     {unreadBookingsCount} new
                   </span>
                 ) : (
-                  <span className="text-[10.5px] font-mono text-[#F7DF94]/75 shrink-0">Live</span>
+                  <span className="text-[12px] font-mono text-[#F7DF94]/75 shrink-0">Live</span>
                 )}
               </button>
             </div>
@@ -426,7 +426,7 @@ export const TopHeader = React.memo(function TopHeader({
               key={group.heading}
               className={groupIndex > 0 ? 'pt-2 border-t border-white/10' : ''}
             >
-              <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F3E4CD]/55">
+              <div className="px-2.5 pb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#F3E4CD]/55">
                 {group.heading}
               </div>
               <div className="flex flex-col gap-0.5">
@@ -455,7 +455,7 @@ export const TopHeader = React.memo(function TopHeader({
                         </span>
                       </div>
                       {meta && (
-                        <span className="text-[10.5px] font-medium text-white/45 group-hover:text-white/75 truncate shrink-0">
+                        <span className="text-[12px] font-medium text-white/45 group-hover:text-white/75 truncate shrink-0">
                           {meta}
                         </span>
                       )}
@@ -480,7 +480,7 @@ export const TopHeader = React.memo(function TopHeader({
               onNavigate('Get in touch');
               onTriggerHaptic(8);
             }}
-            className="flex-1 h-9 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[11.5px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
+            className="flex-1 h-9 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
           >
             <Mail className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.2} />
             <span>Contact</span>
@@ -495,7 +495,7 @@ export const TopHeader = React.memo(function TopHeader({
                 onOpenFeedback();
                 onTriggerHaptic(8);
               }}
-              className="flex-1 h-9 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[11.5px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
+              className="flex-1 h-9 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
             >
               <MessageSquarePlus className="w-3.5 h-3.5 text-[#5D8DE0] shrink-0" strokeWidth={2.2} />
               <span>Feedback</span>

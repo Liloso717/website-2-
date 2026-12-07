@@ -215,7 +215,7 @@ export const MarketplaceFeaturedListingsSection: React.FC<
     <section className="rounded-[22px] bg-gradient-to-br from-[#0F172A] via-[#131F3A] to-[#0F172A] text-white border border-slate-800 p-3.5 sm:p-5 space-y-3 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="space-y-0.5 min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-amber-300 font-bold">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-mono uppercase tracking-[0.16em] text-amber-300 font-bold">
             <Star className="w-3 h-3 fill-amber-300 text-amber-300" />
             <span>Featured Listings · Creators &amp; Brands</span>
           </div>
@@ -292,16 +292,16 @@ export const MarketplaceFeaturedListingsSection: React.FC<
 
           <div className="space-y-2 rounded-xl bg-[#F8FAFF] border border-slate-200 p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <span className="text-[11px] font-extrabold text-[#0F172A]">
+              <span className="text-[13px] font-extrabold text-[#0F172A]">
                 Flexible Day-to-Day Dates
               </span>
-              <span className="text-[11px] font-bold text-[#1D4ED8] tabular-nums">
+              <span className="text-[13px] font-bold text-[#1D4ED8] tabular-nums">
                 {dateRangeSummary} · {formatUsd(basePriceUsd, false)}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="block text-[10px] font-bold text-slate-600 mb-0.5">Start Date</span>
+                <span className="block text-[12px] font-bold text-slate-600 mb-0.5">Start Date</span>
                 <input
                   type="date"
                   required
@@ -315,7 +315,7 @@ export const MarketplaceFeaturedListingsSection: React.FC<
                 />
               </label>
               <label className="block">
-                <span className="block text-[10px] font-bold text-slate-600 mb-0.5">End Date</span>
+                <span className="block text-[12px] font-bold text-slate-600 mb-0.5">End Date</span>
                 <input
                   type="date"
                   required
@@ -334,7 +334,7 @@ export const MarketplaceFeaturedListingsSection: React.FC<
                     key={d}
                     type="button"
                     onClick={() => setEndDate(addDaysKey(startDate, d - 1))}
-                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer border transition-colors ${
+                    className={`px-2 py-1 rounded-lg text-[12px] font-bold cursor-pointer border transition-colors ${
                       active
                         ? 'bg-[#0F172A] border-[#0F172A] text-white'
                         : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -395,7 +395,7 @@ export const MarketplaceFeaturedListingsSection: React.FC<
                 <Crown className="w-3.5 h-3.5 text-amber-500" />
                 <span>{feeBreakdown.feeSummaryLabel}</span>
               </div>
-              <div className="text-[11px] text-slate-600">
+              <div className="text-[13px] text-slate-600">
                 Placement {formatUsd(feeBreakdown.basePriceUsd)}
                 {feeBreakdown.platformFeeUsd > 0
                   ? ` + Platform ${formatUsd(feeBreakdown.platformFeeUsd)}`
@@ -422,7 +422,7 @@ export const MarketplaceFeaturedListingsSection: React.FC<
           >
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-extrabold text-amber-300">
+                <span className="inline-flex items-center gap-1 text-[12px] font-mono uppercase tracking-wider font-extrabold text-amber-300">
                   <Star className="w-3 h-3 fill-amber-300" />
                   <span>
                     Featured {item.entityType === 'brand' ? 'Brand' : 'Creator'} · {item.tierLabel}
@@ -443,9 +443,9 @@ export const MarketplaceFeaturedListingsSection: React.FC<
               </div>
               <div className="flex items-baseline gap-2 flex-wrap">
                 <h4 className="text-sm font-extrabold text-white">{item.name}</h4>
-                <span className="text-[11px] font-mono text-amber-200/90">{item.handle}</span>
+                <span className="text-[13px] font-mono text-amber-200/90">{item.handle}</span>
               </div>
-              <div className="text-[11px] text-slate-300 flex items-center gap-1.5 flex-wrap">
+              <div className="text-[13px] text-slate-300 flex items-center gap-1.5 flex-wrap">
                 <span className="inline-flex items-center gap-0.5">
                   <MapPin className="w-3 h-3 text-amber-300" />
                   {item.city}
@@ -469,7 +469,7 @@ export const MarketplaceFeaturedListingsSection: React.FC<
                     primaryTalent: item.category,
                   });
                 }}
-                className="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-300 text-[#0F172A] text-[11px] font-extrabold cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-300 text-[#0F172A] text-[13px] font-extrabold cursor-pointer transition-colors"
               >
                 Book / Collaborate
               </button>

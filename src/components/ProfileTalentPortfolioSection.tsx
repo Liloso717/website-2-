@@ -298,7 +298,7 @@ export function ProfileTalentPortfolioSection({
                 aria-label="Work or project title"
                 className="w-full bg-transparent border-0 border-b border-slate-200 focus:border-[#2563EB] focus:outline-none pb-1 text-base font-extrabold text-[#0F172A] placeholder:text-slate-400"
               />
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[13px] text-slate-500 mt-1">
                 Appears on your profile and live in the Talent Market.
               </p>
             </div>
@@ -314,7 +314,7 @@ export function ProfileTalentPortfolioSection({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
             <div>
-              <div className="text-[11px] font-semibold text-slate-400">Talent *</div>
+              <div className="text-[13px] font-semibold text-slate-400">Talent *</div>
               <input
                 required
                 type="text"
@@ -342,7 +342,7 @@ export function ProfileTalentPortfolioSection({
             </div>
 
             <div>
-              <div className="text-[11px] font-semibold text-slate-400">City / Market *</div>
+              <div className="text-[13px] font-semibold text-slate-400">City / Market *</div>
               <input
                 required
                 type="text"
@@ -363,7 +363,7 @@ export function ProfileTalentPortfolioSection({
           </div>
 
           <div>
-            <div className="text-[11px] font-semibold text-slate-400">Work Breakdown / Credits *</div>
+            <div className="text-[13px] font-semibold text-slate-400">Work Breakdown / Credits *</div>
             <textarea
               required
               rows={2}
@@ -379,7 +379,7 @@ export function ProfileTalentPortfolioSection({
           {/* Single Tag Your Work / Portfolio / Social Input + Optional Cover Photo */}
           <div className="space-y-3">
             <div>
-              <div className="text-[11px] font-semibold text-slate-400">
+              <div className="text-[13px] font-semibold text-slate-400">
                 Tag Your Work / Portfolio / Social Media *
               </div>
               <input
@@ -490,7 +490,7 @@ export function ProfileTalentPortfolioSection({
                     <h4 className="text-sm font-extrabold text-[#0F172A] leading-snug">
                       {work.title}
                     </h4>
-                    <p className="text-[11px] text-slate-500 font-semibold mt-0.5 tabular-nums">
+                    <p className="text-[13px] text-slate-500 font-semibold mt-0.5 tabular-nums">
                       {work.talentCategory} · {work.city} · {work.endorsements} vouches
                     </p>
                     <p className="text-xs text-slate-600 mt-1.5 line-clamp-2">
@@ -498,7 +498,7 @@ export function ProfileTalentPortfolioSection({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-[13px]">
                     {safeSocial ? (
                       <a
                         href={safeSocial}
@@ -544,7 +544,7 @@ export function ProfileTalentPortfolioSection({
             <p className="text-xs font-bold text-[#0F172A]">
               No portfolio work proof published yet
             </p>
-            <p className="text-[11.5px] text-slate-500 mt-0.5">
+            <p className="text-[13px] text-slate-500 mt-0.5">
               Upload a photo, beat, reel, or project link with your tagged social handle so bookers in your city can verify your work.
             </p>
           </div>

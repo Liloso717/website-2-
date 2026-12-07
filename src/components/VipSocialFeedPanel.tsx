@@ -752,7 +752,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 </span>
               </div>
               {secondaryContext && (
-                <div className="text-[11.5px] text-neutral-500 truncate mt-0.5">
+                <div className="text-[13px] text-neutral-500 truncate mt-0.5">
                   {secondaryContext}
                 </div>
               )}
@@ -863,7 +863,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     <div className="text-[13px] font-bold text-[#111111] truncate">
                       {post.fitMeta.name || 'Fitcheck Outfit'}
                     </div>
-                    <div className="text-[11.5px] text-neutral-500 truncate">
+                    <div className="text-[13px] text-neutral-500 truncate">
                       {gameItemNames.length > 0
                         ? gameItemNames.join(' · ')
                         : `${(post.fitMeta.itemIds || []).length} styled pieces`}
@@ -1095,10 +1095,10 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         />
                       </div>
                       <div className="p-2">
-                        <div className="text-[11.5px] font-bold text-[#111111] truncate">
+                        <div className="text-[13px] font-bold text-[#111111] truncate">
                           {fit.name}
                         </div>
-                        <div className="text-[10px] text-neutral-500 truncate">
+                        <div className="text-[12px] text-neutral-500 truncate">
                           {fit.itemIds.length} pieces · {fit.sourceLabel}
                         </div>
                       </div>
@@ -1168,14 +1168,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 >
                   <ImagePlus className="w-6 h-6 text-[#111111]" />
                   <span className="text-xs font-bold text-[#111111]">Upload Pic or Short Video</span>
-                  <span className="text-[11px] text-neutral-400">
+                  <span className="text-[13px] text-neutral-400">
                     Camera roll fit pic, or paste any .mp4 / image URL below
                   </span>
                 </button>
               )}
 
               {draftMediaError && (
-                <p className="text-[11px] font-semibold text-rose-600">{draftMediaError}</p>
+                <p className="text-[13px] font-semibold text-rose-600">{draftMediaError}</p>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1299,7 +1299,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold text-[#111111]">{rep.authorName}</span>
-                          <span className="text-[11px] text-neutral-400 tabular-nums">
+                          <span className="text-[13px] text-neutral-400 tabular-nums">
                             {formatShortTime(rep.createdAt)}
                           </span>
                         </div>
@@ -1437,12 +1437,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         <div className="text-xs font-bold text-[#111111] truncate">
                           {deal.campaignTitle || 'Creator Deal'}
                         </div>
-                        <div className="text-[11px] text-neutral-500 truncate">
+                        <div className="text-[13px] text-neutral-500 truncate">
                           {deal.ownerHandle || deal.ownerName} → {deal.creatorHandle || deal.creatorName}
                         </div>
                       </div>
                       <span
-                        className={`text-[10.5px] font-semibold shrink-0 ${statusBadgeClass(
+                        className={`text-[12px] font-semibold shrink-0 ${statusBadgeClass(
                           deal.status
                         )}`}
                       >
@@ -1451,7 +1451,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     </div>
 
                     {deal.deliverables && (
-                      <p className="text-[11.5px] text-neutral-600 line-clamp-2">{deal.deliverables}</p>
+                      <p className="text-[13px] text-neutral-600 line-clamp-2">{deal.deliverables}</p>
                     )}
 
                     <div className="flex items-center justify-between gap-2 pt-1 text-xs tabular-nums">
@@ -1460,7 +1460,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                           ? `${deal.splitPercentage}% Rev Split`
                           : `$${(deal.firmPriceUsd || deal.estimatedValueUsd || 0).toLocaleString()}`}
                       </span>
-                      <span className="text-[11px] text-neutral-400">
+                      <span className="text-[13px] text-neutral-400">
                         {deal.eventDate || formatShortTime(deal.createdAt)}
                       </span>
                     </div>
@@ -1517,7 +1517,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                               <div className="text-xs font-bold text-[#111111] truncate">
                                 {creator.displayName}
                               </div>
-                              <div className="text-[11.5px] text-neutral-500 truncate">
+                              <div className="text-[13px] text-neutral-500 truncate">
                                 {creator.primaryTalent || 'VIP Creator'}
                                 {creator.secondaryTalent ? ` · ${creator.secondaryTalent}` : ''} ·{' '}
                                 {creator.city || quickFacts.baseCity} · Score {creatorScore}
@@ -1944,10 +1944,10 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                           />
                         ) : (
                           <div className="w-full h-full p-2.5 flex flex-col justify-between bg-[#F5F5F7] text-[#111111]">
-                            <span className="text-[10px] text-neutral-400">
+                            <span className="text-[12px] text-neutral-400">
                               {formatShortTime(post.createdAt)}
                             </span>
-                            <p className="text-[11px] font-semibold leading-snug line-clamp-4">
+                            <p className="text-[13px] font-semibold leading-snug line-clamp-4">
                               {post.cleanBody}
                             </p>
                           </div>

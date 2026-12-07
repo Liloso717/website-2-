@@ -92,7 +92,7 @@ export const SaveLookModal: React.FC<SaveLookModalProps> = ({
               <h2 className="font-display font-extrabold text-base text-[#0F172A] leading-tight">
                 {savedNow ? 'Saved to Closet!' : 'Save Custom Fit'}
               </h2>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[13px] text-slate-600">
                 {colorway.name} Suit · {equippedItems.length}{' '}
                 {equippedItems.length === 1 ? 'piece' : 'pieces'} · $
                 {totalPrice.toLocaleString()}
@@ -156,7 +156,7 @@ export const SaveLookModal: React.FC<SaveLookModalProps> = ({
             <div>
               <label
                 htmlFor="save-look-name"
-                className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1"
+                className="block text-[13px] font-bold uppercase tracking-wider text-slate-500 mb-1"
               >
                 Outfit Name
               </label>
@@ -184,7 +184,7 @@ export const SaveLookModal: React.FC<SaveLookModalProps> = ({
                   <Flame className="w-3.5 h-3.5 text-amber-500" />
                   <span>Submit to Fit Check Voting</span>
                 </div>
-                <p className="text-[10px] text-slate-500">
+                <p className="text-[12px] text-slate-500">
                   Show this look on the community leaderboard so others can vote or remix it
                 </p>
               </div>

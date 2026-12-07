@@ -1693,7 +1693,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             </div>
             <span
               className={`font-mono font-black tracking-[0.06em] truncate ${
-                isMobileLayout ? 'text-[9.5px]' : 'text-[8.5px]'
+                isMobileLayout ? 'text-[10.5px]' : 'text-[9.5px]'
               }`}
               style={{ color: isDarkShell ? 'rgba(255,255,255,0.84)' : 'rgba(15,23,42,0.74)' }}
             >
@@ -1831,7 +1831,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             }}
             title={`AM Band · ${settings.bandNames.am} (SoundCloud)`}
             className={`px-2 rounded-[7px] font-extrabold tracking-tight cursor-pointer border-0 transition-all flex items-center justify-center gap-1 min-w-0 whitespace-nowrap ${
-              isMobileLayout ? 'h-[34px] text-[11px]' : 'h-[24px] text-[9px]'
+              isMobileLayout ? 'h-[34px] text-[12px]' : 'h-[24px] text-[10px]'
             } ${
               band === 'am'
                 ? 'bg-[#EA580C] text-white shadow-[0_2px_8px_rgba(234,88,12,0.5)]'
@@ -1840,7 +1840,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           >
             <span
               className={`font-mono font-black opacity-90 shrink-0 ${
-                isMobileLayout ? 'text-[10px]' : 'text-[8.5px]'
+                isMobileLayout ? 'text-[11px]' : 'text-[9.5px]'
               }`}
             >
               AM
@@ -1859,7 +1859,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             }}
             title={`FM Band · ${settings.bandNames.fm} (Apple Music)`}
             className={`px-2 rounded-[7px] font-extrabold tracking-tight cursor-pointer border-0 transition-all flex items-center justify-center gap-1 min-w-0 whitespace-nowrap ${
-              isMobileLayout ? 'h-[34px] text-[11px]' : 'h-[24px] text-[9px]'
+              isMobileLayout ? 'h-[34px] text-[12px]' : 'h-[24px] text-[10px]'
             } ${
               band === 'fm'
                 ? 'bg-[#E11D48] text-white shadow-[0_2px_8px_rgba(225,29,72,0.5)]'
@@ -1868,7 +1868,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           >
             <span
               className={`font-mono font-black opacity-90 shrink-0 ${
-                isMobileLayout ? 'text-[10px]' : 'text-[8.5px]'
+                isMobileLayout ? 'text-[11px]' : 'text-[9.5px]'
               }`}
             >
               FM
@@ -1905,7 +1905,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
                     className={`font-black tracking-[0.06em] uppercase text-[#FAF6EE] truncate ${
-                      isMobileLayout ? 'text-[11px]' : 'text-[9.5px]'
+                      isMobileLayout ? 'text-[12px]' : 'text-[10.5px]'
                     }`}
                   >
                     Radio Settings
@@ -1913,7 +1913,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                   {settingsToast && (
                     <span
                       className={`font-mono font-bold text-[#F59E0B] truncate ${
-                        isMobileLayout ? 'text-[9.5px]' : 'text-[8px]'
+                        isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
                       }`}
                     >
                       · {settingsToast}
@@ -1929,7 +1929,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                     setSettingsOpen(false);
                   }}
                   className={`rounded-[5px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer border-0 shrink-0 whitespace-nowrap ${
-                    isMobileLayout ? 'h-[30px] px-3 text-[11px]' : 'h-[19px] px-2 text-[8.5px]'
+                    isMobileLayout ? 'h-[30px] px-3 text-[12px]' : 'h-[19px] px-2 text-[9.5px]'
                   }`}
                 >
                   Done
@@ -1940,7 +1940,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
               <div className="rounded-[8px] bg-white/[0.05] border border-white/10 p-2 space-y-1.5">
                 <div
                   className={`flex items-center justify-between gap-1 font-mono text-[#CBD5E1] ${
-                    isMobileLayout ? 'text-[9.5px]' : 'text-[8px]'
+                    isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
                   }`}
                 >
                   <span className="font-bold text-[#F6D377] uppercase tracking-wider">
@@ -1967,7 +1967,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                     placeholder="Station name…"
                     aria-label="Favorite station name"
                     className={`flex-1 min-w-0 px-2.5 rounded-[5px] bg-[#171B26] border border-white/15 focus:border-[#E8431E] focus:outline-none font-semibold text-white placeholder:text-white/35 ${
-                      isMobileLayout ? 'h-[36px] text-[16px]' : 'h-[24px] text-[10px]'
+                      isMobileLayout ? 'h-[36px] text-[16px]' : 'h-[24px] text-[11px]'
                     }`}
                   />
                   <button
@@ -1978,8 +1978,8 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                     }}
                     className={`rounded-[5px] bg-[#E8431E] hover:bg-[#FF5733] text-white font-extrabold cursor-pointer border-0 shrink-0 inline-flex items-center gap-1 whitespace-nowrap ${
                       isMobileLayout
-                        ? 'h-[36px] px-3 text-[11px]'
-                        : 'h-[24px] px-2.5 text-[9px]'
+                        ? 'h-[36px] px-3 text-[12px]'
+                        : 'h-[24px] px-2.5 text-[10px]'
                     }`}
                   >
                     <Star className={isMobileLayout ? 'w-3.5 h-3.5 fill-current' : 'w-2.5 h-2.5 fill-current'} />
@@ -1992,7 +1992,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
               <div className="space-y-1.5">
                 <div
                   className={`flex items-center justify-between font-mono text-[#94A3B8] px-0.5 ${
-                    isMobileLayout ? 'text-[9.5px]' : 'text-[8px]'
+                    isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
                   }`}
                 >
                   <span className="font-bold uppercase tracking-wider">
@@ -2004,7 +2004,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                 {settings.favorites.length === 0 ? (
                   <div
                     className={`rounded-[7px] bg-white/[0.03] border border-white/8 px-2.5 py-2.5 text-[#94A3B8] text-center ${
-                      isMobileLayout ? 'text-[11px]' : 'text-[9px]'
+                      isMobileLayout ? 'text-[12px]' : 'text-[10px]'
                     }`}
                   >
                     No saved favorites yet. Tune any AM or FM frequency and tap Save above.
@@ -2039,7 +2039,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                                 }}
                                 aria-label="Rename favorite station"
                                 className={`flex-1 min-w-0 px-2 rounded-[4px] bg-[#171B26] border border-[#F59E0B] focus:outline-none font-semibold text-white ${
-                                  isMobileLayout ? 'h-[34px] text-[16px]' : 'h-[22px] text-[9.5px]'
+                                  isMobileLayout ? 'h-[34px] text-[16px]' : 'h-[22px] text-[10.5px]'
                                 }`}
                               />
                               <button
@@ -2073,7 +2073,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                               >
                                 <span
                                   className={`font-mono font-black uppercase shrink-0 tabular-nums ${
-                                    isMobileLayout ? 'text-[10px]' : 'text-[8px]'
+                                    isMobileLayout ? 'text-[11px]' : 'text-[9px]'
                                   } ${
                                     fav.band === 'am' ? 'text-[#FB923C]' : 'text-[#FF6A47]'
                                   }`}
@@ -2082,7 +2082,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                                 </span>
                                 <span
                                   className={`font-bold text-[#FAF6EE] group-hover:text-[#F6D377] truncate ${
-                                    isMobileLayout ? 'text-[11.5px]' : 'text-[9.5px]'
+                                    isMobileLayout ? 'text-[12.5px]' : 'text-[10.5px]'
                                   }`}
                                 >
                                   {fav.name}
@@ -2128,7 +2128,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
               <div className="rounded-[8px] bg-white/[0.04] border border-white/10 p-2 space-y-2">
                 <div
                   className={`flex items-center justify-between font-mono text-[#94A3B8] ${
-                    isMobileLayout ? 'text-[9.5px]' : 'text-[8px]'
+                    isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
                   }`}
                 >
                   <span className="font-bold uppercase tracking-wider">
@@ -2140,7 +2140,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                   <div className="space-y-1">
                     <label
                       className={`block font-mono font-bold text-[#FB923C] ${
-                        isMobileLayout ? 'text-[9px]' : 'text-[7.5px]'
+                        isMobileLayout ? 'text-[10px]' : 'text-[8.5px]'
                       }`}
                     >
                       AM (SoundCloud)
@@ -2155,14 +2155,14 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         if (e.key === 'Enter') handleSaveBandNames();
                       }}
                       className={`w-full px-2 rounded-[5px] bg-[#171B26] border border-white/15 focus:border-[#EA580C] focus:outline-none font-semibold text-white ${
-                        isMobileLayout ? 'h-[34px] text-[16px]' : 'h-[22px] text-[9.5px]'
+                        isMobileLayout ? 'h-[34px] text-[16px]' : 'h-[22px] text-[10.5px]'
                       }`}
                     />
                   </div>
                   <div className="space-y-1">
                     <label
                       className={`block font-mono font-bold text-[#FF6A47] ${
-                        isMobileLayout ? 'text-[9px]' : 'text-[7.5px]'
+                        isMobileLayout ? 'text-[10px]' : 'text-[8.5px]'
                       }`}
                     >
                       FM (Apple Music)
@@ -2177,7 +2177,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         if (e.key === 'Enter') handleSaveBandNames();
                       }}
                       className={`w-full px-2 rounded-[5px] bg-[#171B26] border border-white/15 focus:border-[#E11D48] focus:outline-none font-semibold text-white ${
-                        isMobileLayout ? 'h-[34px] text-[16px]' : 'h-[22px] text-[9.5px]'
+                        isMobileLayout ? 'h-[34px] text-[16px]' : 'h-[22px] text-[10.5px]'
                       }`}
                     />
                   </div>
@@ -2196,7 +2196,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                       flashSettingsToast('Defaults restored');
                     }}
                     className={`rounded-[5px] bg-white/[0.06] hover:bg-white/15 text-[#94A3B8] hover:text-white font-bold inline-flex items-center gap-1 cursor-pointer border-0 ${
-                      isMobileLayout ? 'h-[30px] px-2.5 text-[10px]' : 'h-[20px] px-1.5 text-[8px]'
+                      isMobileLayout ? 'h-[30px] px-2.5 text-[11px]' : 'h-[20px] px-1.5 text-[9px]'
                     }`}
                   >
                     <RotateCcw className={isMobileLayout ? 'w-3 h-3' : 'w-2.5 h-2.5'} />
@@ -2206,7 +2206,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                     type="button"
                     onClick={handleSaveBandNames}
                     className={`rounded-[5px] bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer border-0 ${
-                      isMobileLayout ? 'h-[30px] px-3 text-[10.5px]' : 'h-[20px] px-2 text-[8.5px]'
+                      isMobileLayout ? 'h-[30px] px-3 text-[11.5px]' : 'h-[20px] px-2 text-[9.5px]'
                     }`}
                   >
                     Save Names
@@ -2218,7 +2218,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
               <div className="space-y-1.5">
                 <div
                   className={`font-mono font-bold uppercase tracking-wider text-[#94A3B8] px-0.5 ${
-                    isMobileLayout ? 'text-[9.5px]' : 'text-[8px]'
+                    isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
                   }`}
                 >
                   {band.toUpperCase()} Band Presets
@@ -2253,7 +2253,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                                 }
                               }}
                               className={`flex-1 min-w-0 px-2 rounded-[4px] bg-[#171B26] border border-[#E8431E] focus:outline-none font-semibold text-white ${
-                                isMobileLayout ? 'h-[32px] text-[16px]' : 'h-[20px] text-[9px]'
+                                isMobileLayout ? 'h-[32px] text-[16px]' : 'h-[20px] text-[10px]'
                               }`}
                             />
                             <button
@@ -2289,14 +2289,14 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                             >
                               <span
                                 className={`font-mono font-bold text-[#94A3B8] tabular-nums shrink-0 ${
-                                  isMobileLayout ? 'text-[9.5px]' : 'text-[8px]'
+                                  isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
                                 }`}
                               >
                                 {preset.freqLabel}
                               </span>
                               <span
                                 className={`font-semibold text-[#E2E8F0] truncate ${
-                                  isMobileLayout ? 'text-[11px]' : 'text-[9px]'
+                                  isMobileLayout ? 'text-[12px]' : 'text-[10px]'
                                 }`}
                               >
                                 {displayName}
@@ -2335,7 +2335,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                   <div className="flex items-center gap-1">
                     <span
                       className={`font-mono font-extrabold tracking-[0.12em] uppercase shrink-0 ${
-                        isMobileLayout ? 'text-[8.5px]' : 'text-[7.5px]'
+                        isMobileLayout ? 'text-[9.5px]' : 'text-[8.5px]'
                       } ${
                         activeFavorite && !isTuning
                           ? 'text-[#F59E0B]'
@@ -2356,13 +2356,13 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         ? 'TheWclubbiggs AM'
                         : 'TheWclubbiggs FM'}
                     </span>
-                    <span className="text-[7.5px] font-mono text-white/35 truncate">
+                    <span className="text-[8.5px] font-mono text-white/35 truncate">
                       · {bandTrackCount} {band === 'am' ? 'SC' : 'AM'}
                     </span>
                   </div>
                   <div
                     className={`font-black tracking-[0.01em] truncate leading-tight transition-colors ${
-                      isMobileLayout ? 'text-[12px]' : 'text-[10.5px]'
+                      isMobileLayout ? 'text-[12px]' : 'text-[11.5px]'
                     } ${
                       activeFavorite && !isTuning
                         ? 'text-[#F6D377]'
@@ -2445,7 +2445,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         <RollingDigit digit={amTens} />
                         <RollingDigit digit={amOnes} />
                       </span>
-                      <span className="ml-0.5 text-[7px] font-mono font-extrabold tracking-[0.06em] text-[#FB923C]/90 uppercase self-end pb-[2px]">
+                      <span className="ml-0.5 text-[8px] font-mono font-extrabold tracking-[0.06em] text-[#FB923C]/90 uppercase self-end pb-[2px]">
                         kHz
                       </span>
                     </>
@@ -2460,7 +2460,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         </span>
                         <RollingDigit digit={fmTenths} />
                       </span>
-                      <span className="ml-0.5 text-[7px] font-mono font-extrabold tracking-[0.06em] text-[#E8431E]/90 uppercase self-end pb-[2px]">
+                      <span className="ml-0.5 text-[8px] font-mono font-extrabold tracking-[0.06em] text-[#E8431E]/90 uppercase self-end pb-[2px]">
                         MHz
                       </span>
                     </>
@@ -2553,7 +2553,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         {tick.label && (
                           <span
                             className={`absolute top-[6px] -translate-x-1/2 font-mono font-extrabold tracking-tight text-[#1E222B] tabular-nums leading-none ${
-                              isMobileLayout ? 'text-[10px]' : 'text-[9px]'
+                              isMobileLayout ? 'text-[11px]' : 'text-[10px]'
                             }`}
                           >
                             {tick.label}
@@ -2613,7 +2613,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         {tick.callSign && (
                           <span
                             className={`absolute bottom-[4px] -translate-x-1/2 font-mono font-black tracking-[0.04em] whitespace-nowrap leading-none ${
-                              isMobileLayout ? 'text-[7.5px]' : 'text-[7px]'
+                              isMobileLayout ? 'text-[8.5px]' : 'text-[8px]'
                             } ${isFav ? 'text-[#92400E]' : 'text-[#B82D10]'}`}
                           >
                             {tick.callSign}
@@ -2675,8 +2675,8 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                       title={`${band.toUpperCase()} ${btn.label} · ${btn.fullName}`}
                       className={`rounded-[5px] font-mono font-extrabold tabular-nums cursor-pointer border transition-all leading-none flex items-center justify-center gap-0.5 whitespace-nowrap ${
                         isMobileLayout
-                          ? 'flex-1 min-w-[44px] h-[30px] text-[9.5px] px-1.5 shrink-0'
-                          : 'flex-1 h-[22px] text-[8px] px-0.5'
+                          ? 'flex-1 min-w-[44px] h-[30px] text-[10.5px] px-1.5 shrink-0'
+                          : 'flex-1 h-[22px] text-[9px] px-0.5'
                       } ${
                         isLocked
                           ? btn.isFavorite
@@ -2740,7 +2740,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             <div className="min-w-0 flex-1 text-left">
               <div
                 className={`font-extrabold truncate leading-tight ${
-                  isMobileLayout ? 'text-[12px]' : 'text-[10.5px]'
+                  isMobileLayout ? 'text-[12px]' : 'text-[11.5px]'
                 }`}
                 style={{ color: isDarkShell ? '#F8FAFC' : '#0F172A' }}
               >
@@ -2748,7 +2748,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
               </div>
               <div
                 className={`font-semibold truncate leading-tight mt-0.5 ${
-                  isMobileLayout ? 'text-[10px]' : 'text-[8.5px]'
+                  isMobileLayout ? 'text-[11px]' : 'text-[9.5px]'
                 }`}
                 style={{
                   color: isDarkShell ? 'rgba(226,232,240,0.72)' : 'rgba(30,41,59,0.72)',
@@ -2794,7 +2794,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           </div>
           <div
             className={`flex items-center justify-between font-mono font-bold tabular-nums mt-0.5 ${
-              isMobileLayout ? 'text-[9.5px]' : 'text-[8px]'
+              isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
             }`}
             style={{ color: isDarkShell ? 'rgba(226,232,240,0.72)' : 'rgba(30,41,59,0.72)' }}
           >

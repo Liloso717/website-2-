@@ -258,7 +258,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
       >
         <div className="px-5 py-4 bg-[#F8FAFF] border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#2563EB]">
+            <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#2563EB]">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>Escrow Booking · 25% Non-Refundable Deposit</span>
             </div>
@@ -273,7 +273,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
             <button
               type="button"
               onClick={handleShareBookingService}
-              className="h-8 px-2.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-[13px] font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
               title="Share this Book Me page"
             >
               {sharedBookingLink ? (
@@ -305,7 +305,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
         >
           {/* Quick Service Presets: Bundled Campaigns, Personal Shoutouts, Paid Model, Fitting, Hair Model */}
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+            <label className="block text-[13px] font-extrabold uppercase tracking-wider text-slate-500">
               Quick Book Me Service Preset
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -322,11 +322,11 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                         : 'bg-[#F8FAFF] hover:bg-blue-50/70 border-slate-200 text-slate-800'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold">
+                    <div className="flex items-center justify-between gap-1 text-[13px] font-extrabold">
                       <span className="truncate">{preset.label}</span>
                       {preset.category === 'shoutout' && <Video className="w-3 h-3 shrink-0 opacity-80" />}
                     </div>
-                    <div className={`text-[10.5px] tabular-nums font-bold mt-0.5 ${active ? 'text-amber-300' : 'text-[#2563EB]'}`}>
+                    <div className={`text-[12px] tabular-nums font-bold mt-0.5 ${active ? 'text-amber-300' : 'text-[#2563EB]'}`}>
                       {formatUsd(preset.priceUsd, false)}
                     </div>
                   </button>
@@ -337,7 +337,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
           {/* Booking Role: Brand -> Creator OR Creator -> Creator */}
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+            <label className="block text-[13px] font-extrabold uppercase tracking-wider text-slate-500">
               Booking Track
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -371,7 +371,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                     }`}
                   >
                     <div className="text-xs font-extrabold">{opt.title}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{opt.sub}</div>
+                    <div className="text-[13px] text-slate-500 mt-0.5">{opt.sub}</div>
                   </button>
                 );
               })}
@@ -380,7 +380,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label className="block text-[13px] font-bold text-slate-700 mb-1">
                 {bookingRole === 'brand_to_creator' ? 'Your Name / Brand *' : 'Your Creator Name *'}
               </label>
               <input
@@ -393,7 +393,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label className="block text-[13px] font-bold text-slate-700 mb-1">
                 Your @handle *
               </label>
               <input
@@ -409,7 +409,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label className="block text-[13px] font-bold text-slate-700 mb-1">
                 Service / Campaign Title *
               </label>
               <input
@@ -423,7 +423,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label className="block text-[13px] font-bold text-slate-700 mb-1">
                 Target Date / Delivery *
               </label>
               <input
@@ -437,7 +437,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+            <label className="block text-[13px] font-bold text-slate-700 mb-1">
               Brief / Shoutout Script / Session Details *
             </label>
             <textarea
@@ -453,7 +453,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label className="block text-[13px] font-bold text-slate-700 mb-1">
                 Deliverables
               </label>
               <input
@@ -465,7 +465,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <label className="block text-[13px] font-bold text-slate-700 mb-1">
                 Additional Participants (@handles)
               </label>
               <input
@@ -491,7 +491,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                     onTriggerHaptic(4);
                     setPricingModel('firm');
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                     pricingModel === 'firm'
                       ? 'bg-[#0F172A] text-white'
                       : 'text-slate-600 hover:text-slate-900'
@@ -506,7 +506,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                     onTriggerHaptic(4);
                     setPricingModel('percentage_split');
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                     pricingModel === 'percentage_split'
                       ? 'bg-[#0F172A] text-white'
                       : 'text-slate-600 hover:text-slate-900'
@@ -520,7 +520,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
             {pricingModel === 'firm' ? (
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[13px] font-bold text-slate-700 mb-1">
                   Firm Booking Price (USD)
                 </label>
                 <input
@@ -536,7 +536,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[13px] font-bold text-slate-700 mb-1">
                     Negotiated Revenue Split (%)
                   </label>
                   <input
@@ -549,7 +549,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[13px] font-bold text-slate-700 mb-1">
                     Projected Campaign Revenue (USD)
                   </label>
                   <input
@@ -567,7 +567,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
 
             {/* Membership Fee Tier Banner */}
             <div
-              className={`rounded-xl px-3 py-2 text-[11px] font-bold flex items-center justify-between gap-2 ${
+              className={`rounded-xl px-3 py-2 text-[13px] font-bold flex items-center justify-between gap-2 ${
                 isVipMember
                   ? 'bg-emerald-50 border border-emerald-200 text-emerald-900'
                   : 'bg-amber-50 border border-amber-200 text-amber-950'
@@ -577,7 +577,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                 <Crown className="w-3.5 h-3.5 shrink-0" />
                 <span>{feeSummary.feeTierLabel}</span>
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-wider shrink-0">
+              <span className="font-mono text-[12px] uppercase tracking-wider shrink-0">
                 {isVipMember ? '1 Fee Only' : 'Platform + Agency + Booking'}
               </span>
             </div>
@@ -632,7 +632,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
                 <span>{formatUsd(feeSummary.dueAtBookingUsd)}</span>
               </div>
 
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <div className="flex items-center justify-between text-[13px] text-slate-500">
                 <span>Remaining Balance Upon Delivery</span>
                 <span className="font-semibold text-slate-700">
                   {formatUsd(feeSummary.remainingBalanceUsd)}
@@ -754,7 +754,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
       {/* Platform Fee + Agency Fee + Volume Dashboard Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
-          <div className="text-[11px] font-bold text-slate-500">Total Bookings</div>
+          <div className="text-[13px] font-bold text-slate-500">Total Bookings</div>
           <div className="text-xl font-black text-[#0F172A] tabular-nums mt-0.5">
             {bookings.length}{' '}
             <span className="text-xs font-bold text-emerald-700">
@@ -763,19 +763,19 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
           </div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
-          <div className="text-[11px] font-bold text-slate-500">Marketplace Volume</div>
+          <div className="text-[13px] font-bold text-slate-500">Marketplace Volume</div>
           <div className="text-xl font-black text-[#0F172A] tabular-nums mt-0.5">
             {formatUsd(totals.gross, false)}
           </div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
-          <div className="text-[11px] font-bold text-slate-500">Platform Fees (Non-VIP)</div>
+          <div className="text-[13px] font-bold text-slate-500">Platform Fees (Non-VIP)</div>
           <div className="text-xl font-black text-[#2563EB] tabular-nums mt-0.5">
             {formatUsd(totals.platformFees)}
           </div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
-          <div className="text-[11px] font-bold text-slate-500">Agency Fees Collected</div>
+          <div className="text-[13px] font-bold text-slate-500">Agency Fees Collected</div>
           <div className="text-xl font-black text-amber-700 tabular-nums mt-0.5">
             {formatUsd(totals.agencyFees)}
           </div>
@@ -810,7 +810,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
               key={f.id}
               type="button"
               onClick={() => setStatusFilter(f.id)}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg text-[13px] font-bold cursor-pointer whitespace-nowrap ${
                 statusFilter === f.id
                   ? 'bg-white text-[#0F172A] shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -841,7 +841,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                    <div className="flex items-center gap-2 text-[13px] font-bold">
                       <span className="text-[#2563EB]">
                         {b.bookingRole === 'brand_to_creator'
                           ? 'Brand → Creator'
@@ -884,7 +884,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
                       type="button"
                       disabled={updatingId === b.bookingId}
                       onClick={() => void handleToggleStatus(b)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                      className={`px-3 py-1.5 rounded-xl text-[13px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                         isDone
                           ? 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800'
                           : 'bg-[#0F172A] hover:bg-slate-800 text-white'
@@ -908,20 +908,20 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
                 {/* Project Dashboard Key Fields */}
                 <div className="grid grid-cols-2 gap-2 text-xs bg-[#F8FAFF] border border-[#DCE8FC] rounded-xl p-3">
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400">
                       Owner / Brand
                     </div>
                     <div className="font-bold text-[#0F172A] truncate">{b.ownerName}</div>
-                    <div className="text-[11px] font-mono text-[#2563EB] truncate">
+                    <div className="text-[13px] font-mono text-[#2563EB] truncate">
                       {b.ownerHandle}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400">
                       Lead Creator
                     </div>
                     <div className="font-bold text-[#0F172A] truncate">{b.creatorName}</div>
-                    <div className="text-[11px] font-mono text-[#2563EB] truncate">
+                    <div className="text-[13px] font-mono text-[#2563EB] truncate">
                       {b.creatorHandle}
                     </div>
                   </div>
@@ -929,7 +929,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
 
                 <p className="text-xs text-slate-600 leading-relaxed">{b.campaignDetails}</p>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-slate-600">
                   <span className="inline-flex items-center gap-1 font-semibold">
                     <Calendar className="w-3.5 h-3.5 text-[#2563EB]" />
                     <span>Event Date: {b.eventDate || 'TBD'}</span>
@@ -941,13 +941,13 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
                 </div>
 
                 {b.deliverables && (
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[13px] text-slate-500">
                     <span className="font-bold text-slate-700">Deliverables:</span> {b.deliverables}
                   </div>
                 )}
 
                 {/* Deal Terms & Fee Ledger */}
-                <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[13px] tabular-nums">
                   <span className="font-extrabold text-[#0F172A] inline-flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                     {b.pricingModel === 'firm'

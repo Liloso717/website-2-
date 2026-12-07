@@ -519,7 +519,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                   <span className="font-display font-black text-lg sm:text-2xl tracking-tight text-[#0A0A0A] uppercase">
                     TheWclubbiggs
                   </span>
-                  <span className="font-mono-tabular text-[10px] font-bold tracking-[0.2em] uppercase text-neutral-500 hidden sm:inline">
+                  <span className="font-mono-tabular text-[12px] font-bold tracking-[0.2em] uppercase text-neutral-500 hidden sm:inline">
                     AW26
                   </span>
                 </div>
@@ -537,7 +537,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       block: 'start',
                     });
                   }}
-                  className="lg:hidden h-7 px-2 border border-neutral-300 hover:border-black bg-white text-[10px] font-mono-tabular font-bold uppercase tracking-wider text-neutral-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className="lg:hidden h-7 px-2 border border-neutral-300 hover:border-black bg-white text-[12px] font-mono-tabular font-bold uppercase tracking-wider text-neutral-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <span>All {activeList.length}</span>
                   <ArrowDown className="w-3 h-3" />
@@ -549,7 +549,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       <button
                         type="button"
                         onClick={() => onTogglePublishLook(selectedLook.id)}
-                        className={`h-7 px-2.5 text-[10px] font-mono-tabular font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                        className={`h-7 px-2.5 text-[12px] font-mono-tabular font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
                           selectedLook.publishedToVoting
                             ? 'bg-black text-white border-black'
                             : 'bg-white text-neutral-700 border-neutral-300 hover:border-black'
@@ -584,7 +584,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                           onToggleVote(selectedLook.id);
                         }}
                         aria-pressed={votedSet.has(selectedLook.id)}
-                        className={`h-7 px-2.5 inline-flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+                        className={`h-7 px-2.5 inline-flex items-center gap-1 text-[12px] font-mono-tabular font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
                           votedSet.has(selectedLook.id)
                             ? 'bg-black text-white border-black'
                             : 'bg-white text-neutral-900 border-neutral-300 hover:border-black'
@@ -692,7 +692,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     <p className="font-display font-bold text-sm text-neutral-900">
                       Your Saved Locker bag is empty
                     </p>
-                    <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                    <p className="text-[13px] text-neutral-500 mt-1 leading-relaxed">
                       Pack individual pieces from any Lookbook outfit or pick items on the right to build your personal Saved Locker bag.
                     </p>
                     {currentEquippedItems.length > 0 && (
@@ -701,7 +701,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                         onClick={() =>
                           onAddItemsToLocker(currentEquippedItems.map((e) => e.itemId))
                         }
-                        className="mt-3 h-9 px-4 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="mt-3 h-9 px-4 bg-black hover:bg-neutral-800 text-white text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Pack Current Fit ({currentEquippedItems.length})</span>
@@ -762,7 +762,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                   <p className="font-display font-bold text-sm text-neutral-900">
                     No Lookbook outfits yet
                   </p>
-                  <p className="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                  <p className="text-[13px] text-neutral-500 mt-1 leading-relaxed">
                     Your Lookbook builds automatically from outfits you save in Fit Check and pieces packed in your Saved Locker.
                   </p>
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -770,7 +770,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       <button
                         type="button"
                         onClick={onOpenFitCheck}
-                        className="h-9 px-3.5 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-9 px-3.5 bg-black hover:bg-neutral-800 text-white text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Shirt className="w-3.5 h-3.5" />
                         <span>Style in Fit Check</span>
@@ -782,7 +782,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                         onTickSound();
                         setActiveTab('locker');
                       }}
-                      className="h-9 px-3.5 border border-black bg-white hover:bg-neutral-100 text-black text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="h-9 px-3.5 border border-black bg-white hover:bg-neutral-100 text-black text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
                       <span>Pick Pieces</span>
@@ -797,7 +797,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
               <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-white via-white/95 to-transparent pt-8 pb-3 sm:pb-4 px-4 sm:px-6">
                 <div className="flex flex-wrap items-end justify-between gap-2.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-500">
+                    <div className="flex items-center gap-2 text-[12px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-500">
                       <span>SAVED LOCKER BAG</span>
                       <span>·</span>
                       <span>
@@ -822,7 +822,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                               onSaveLockerAsOutfit(`Saved Pieces Fit (${lockerItems.length})`);
                               setActiveTab('closet');
                             }}
-                            className="h-8 px-3 border border-black bg-white hover:bg-neutral-100 text-black text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="h-8 px-3 border border-black bg-white hover:bg-neutral-100 text-black text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>Save Outfit</span>
@@ -834,7 +834,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                             haptics.triggerEquip();
                             onEquipLockerBag();
                           }}
-                          className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>Try Bag On</span>
@@ -842,7 +842,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                         <button
                           type="button"
                           onClick={onClearLocker}
-                          className="h-8 px-2.5 border border-neutral-300 hover:border-black bg-white text-[11px] font-bold uppercase tracking-wider text-neutral-700 hover:text-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-8 px-2.5 border border-neutral-300 hover:border-black bg-white text-[13px] font-bold uppercase tracking-wider text-neutral-700 hover:text-black inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Clear</span>
@@ -856,7 +856,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
               <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-white via-white/95 to-transparent pt-8 pb-3 sm:pb-4 px-4 sm:px-6">
                 <div className="flex flex-wrap items-end justify-between gap-2.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-500">
+                    <div className="flex items-center gap-2 text-[12px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-500">
                       <span>{selectedLook.seasonCode}</span>
                       <span>·</span>
                       <span>{selectedLook.creator}</span>
@@ -887,7 +887,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                           haptics.triggerEquip();
                           onLoadLookToDressUp(selectedLook);
                         }}
-                        className="h-8 px-3 border border-black bg-white hover:bg-neutral-100 text-[11px] font-bold uppercase tracking-wider text-black inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-8 px-3 border border-black bg-white hover:bg-neutral-100 text-[13px] font-bold uppercase tracking-wider text-black inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Shirt className="w-3.5 h-3.5" />
                         <span>Style</span>
@@ -913,7 +913,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                             handleSaveLookToLocker();
                           }
                         }}
-                        className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         {lockerSavedToast || allSelectedPiecesInLocker ? (
                           <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -973,7 +973,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                 </div>
 
                 {/* Page Folio Left */}
-                <div className="mt-2 flex items-center justify-between text-[10px] font-mono-tabular text-neutral-400">
+                <div className="mt-2 flex items-center justify-between text-[12px] font-mono-tabular text-neutral-400">
                   <span>
                     {String(selectedIndex + 1).padStart(2, '0')} /{' '}
                     {String(activeList.length).padStart(2, '0')}
@@ -1010,7 +1010,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     onTickSound();
                     setActiveTab('closet');
                   }}
-                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`pb-0.5 text-[12px] sm:text-[13px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
                     activeTab === 'closet'
                       ? 'text-black border-b-[1.5px] border-black'
                       : 'text-neutral-400 hover:text-black'
@@ -1026,7 +1026,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     onTickSound();
                     setActiveTab('locker');
                   }}
-                  className={`pb-0.5 text-[10px] sm:text-[11px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  className={`pb-0.5 text-[12px] sm:text-[13px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer ${
                     activeTab === 'locker'
                       ? 'text-black border-b-[1.5px] border-black'
                       : 'text-neutral-400 hover:text-black'
@@ -1045,7 +1045,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     haptics.triggerTap();
                     setShowLockerPicker((prev) => !prev);
                   }}
-                  className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-800 hover:text-black cursor-pointer"
+                  className="shrink-0 inline-flex items-center gap-1 text-[12px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-800 hover:text-black cursor-pointer"
                 >
                   {showLockerPicker ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                   <span className="hidden sm:inline">
@@ -1066,7 +1066,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                         haptics.triggerTap();
                         setShowSaveBar((prev) => !prev);
                       }}
-                      className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-700 hover:text-black cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1 text-[12px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-700 hover:text-black cursor-pointer"
                     >
                       {showSaveBar ? (
                         <X className="w-3.5 h-3.5" />
@@ -1088,7 +1088,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                 {/* Saved Bag Items List */}
                 {lockerItems.length > 0 && (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between text-[10px] font-mono-tabular uppercase tracking-[0.14em] text-neutral-500">
+                    <div className="flex items-center justify-between text-[12px] font-mono-tabular uppercase tracking-[0.14em] text-neutral-500">
                       <span>Items In Your Bag ({lockerItems.length})</span>
                       <span>Total ${lockerTotalValue.toLocaleString()}</span>
                     </div>
@@ -1109,7 +1109,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                             <div className="text-xs font-bold text-[#0A0A0A] truncate">
                               {item.name}
                             </div>
-                            <div className="text-[10.5px] font-mono-tabular text-neutral-500 uppercase tracking-wider mt-0.5">
+                            <div className="text-[12px] font-mono-tabular text-neutral-500 uppercase tracking-wider mt-0.5">
                               {item.category} · ${item.price.toLocaleString()}
                             </div>
                           </div>
@@ -1120,7 +1120,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                                 haptics.triggerEquip();
                                 onTryLockerItem(item);
                               }}
-                              className="h-8 px-2.5 border border-black bg-white hover:bg-black hover:text-white text-[10px] font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
+                              className="h-8 px-2.5 border border-black bg-white hover:bg-black hover:text-white text-[12px] font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
                             >
                               Try On
                             </button>
@@ -1143,14 +1143,14 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                 {(showLockerPicker || lockerItems.length === 0) && (
                   <div className="space-y-2.5 pt-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-600">
+                      <span className="text-[12px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-600">
                         Add Pieces To Saved Locker ({WARDROBE_ITEMS.length})
                       </span>
                       {lockerItems.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setShowLockerPicker(false)}
-                          className="text-[10px] font-mono-tabular uppercase font-bold text-neutral-500 hover:text-black cursor-pointer"
+                          className="text-[12px] font-mono-tabular uppercase font-bold text-neutral-500 hover:text-black cursor-pointer"
                         >
                           Hide Catalog
                         </button>
@@ -1213,11 +1213,11 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                               </span>
                             </div>
                             <div className="min-w-0">
-                              <div className="text-[11px] font-bold truncate leading-tight">
+                              <div className="text-[13px] font-bold truncate leading-tight">
                                 {item.name}
                               </div>
                               <div
-                                className={`text-[10px] font-mono-tabular mt-0.5 ${
+                                className={`text-[12px] font-mono-tabular mt-0.5 ${
                                   inBag ? 'text-white/70' : 'text-neutral-500'
                                 }`}
                               >
@@ -1238,7 +1238,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       onTickSound();
                       setShowLockerPicker(true);
                     }}
-                    className="mt-1 h-10 w-full border border-dashed border-neutral-300 hover:border-black bg-neutral-50/60 hover:bg-white text-[11px] font-mono-tabular font-bold uppercase tracking-wider text-neutral-700 hover:text-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                    className="mt-1 h-10 w-full border border-dashed border-neutral-300 hover:border-black bg-neutral-50/60 hover:bg-white text-[13px] font-mono-tabular font-bold uppercase tracking-wider text-neutral-700 hover:text-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add More Individual Pieces</span>
@@ -1260,9 +1260,9 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       onChange={(e) => setQuickName(e.target.value)}
                       placeholder={`Name your ${currentSuit.name} fit (${currentEquippedItems.length} pcs)...`}
                       aria-label="Name current outfit to save"
-                      className="flex-1 min-w-[140px] h-7 px-2 bg-white border border-neutral-300 text-[11px] font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-black"
+                      className="flex-1 min-w-[140px] h-7 px-2 bg-white border border-neutral-300 text-[13px] font-medium text-black placeholder:text-neutral-400 focus:outline-none focus:border-black"
                     />
-                    <label className="inline-flex items-center gap-1 text-[10px] font-mono-tabular uppercase text-neutral-700 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-1 text-[12px] font-mono-tabular uppercase text-neutral-700 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={quickPublish}
@@ -1273,7 +1273,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     </label>
                     <button
                       type="submit"
-                      className="h-7 px-3 bg-black text-white text-[10px] font-mono-tabular font-bold uppercase tracking-wider cursor-pointer hover:bg-neutral-800"
+                      className="h-7 px-3 bg-black text-white text-[12px] font-mono-tabular font-bold uppercase tracking-wider cursor-pointer hover:bg-neutral-800"
                     >
                       Save
                     </button>
@@ -1327,7 +1327,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                             {/* Ultra-Minimal Editorial Hairline Selection Indicator */}
                             <div className="mt-1 flex flex-col items-center justify-center">
                               <span
-                                className={`font-mono-tabular text-[9px] tracking-[0.14em] transition-colors ${
+                                className={`font-mono-tabular text-[11px] tracking-[0.14em] transition-colors ${
                                   isSelected
                                     ? 'font-bold text-black'
                                     : 'text-neutral-400 group-hover:text-neutral-700'
@@ -1356,13 +1356,13 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     aria-hidden="true"
                     className="hidden sm:flex flex-col items-center justify-center gap-1 pl-1 text-black select-none shrink-0"
                   >
-                    <span className="text-[11px] font-black leading-none tracking-tighter">
+                    <span className="text-[13px] font-black leading-none tracking-tighter">
                       ×
                     </span>
-                    <span className="text-[11px] font-black leading-none tracking-tighter">
+                    <span className="text-[13px] font-black leading-none tracking-tighter">
                       ×
                     </span>
-                    <span className="text-[11px] font-black leading-none tracking-tighter">
+                    <span className="text-[13px] font-black leading-none tracking-tighter">
                       ×
                     </span>
                   </div>
@@ -1383,7 +1383,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
                           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                          className="max-w-[460px] mx-auto text-center text-[10px] sm:text-[11px] leading-relaxed text-neutral-800"
+                          className="max-w-[460px] mx-auto text-center text-[12px] sm:text-[13px] leading-relaxed text-neutral-800"
                         >
                           {selectedLook.editorialNote}
                           {selectedPieceNames.length > 0 && (
@@ -1406,7 +1406,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                                 key={id}
                                 type="button"
                                 onClick={() => onToggleLockerItem(id)}
-                                className={`px-2 py-0.5 text-[10px] font-mono-tabular font-semibold inline-flex items-center gap-1 border cursor-pointer transition-colors ${
+                                className={`px-2 py-0.5 text-[12px] font-mono-tabular font-semibold inline-flex items-center gap-1 border cursor-pointer transition-colors ${
                                   inLocker
                                     ? 'bg-black text-white border-black'
                                     : 'bg-white hover:bg-neutral-100 text-neutral-700 border-neutral-300'
@@ -1426,7 +1426,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     </div>
                   )}
 
-                  <div className="mt-2.5 flex items-center justify-between text-[10px] font-mono-tabular text-neutral-400">
+                  <div className="mt-2.5 flex items-center justify-between text-[12px] font-mono-tabular text-neutral-400">
                     <span className="w-4" aria-hidden="true" />
                     <span className="italic font-serif text-neutral-600">
                       TheWclubbiggs Archive

@@ -1001,12 +1001,12 @@ export function LookbookModal({
                       <div className="text-xs sm:text-[13px] font-extrabold text-[#16182B] truncate leading-tight">
                         {item.title}
                       </div>
-                      <div className="text-[10.5px] font-semibold text-[#64658A] truncate mt-0.5">
+                      <div className="text-[12px] font-semibold text-[#64658A] truncate mt-0.5">
                         {item.categoryLabel}
                         {item.viewsLabel ? ` · ${item.viewsLabel}` : ''}
                       </div>
                     </div>
-                    <span className="text-[10.5px] font-mono font-bold text-[#7C7EA6] tabular-nums shrink-0">
+                    <span className="text-[12px] font-mono font-bold text-[#7C7EA6] tabular-nums shrink-0">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                   </div>
@@ -1033,7 +1033,7 @@ export function LookbookModal({
                 <div className="text-xs sm:text-sm font-extrabold text-[#16182B] truncate">
                   {activeItem.title}
                 </div>
-                <div className="text-[11px] font-semibold text-[#595B7E] truncate">
+                <div className="text-[13px] font-semibold text-[#595B7E] truncate">
                   {activeItem.categoryLabel} · {activeItem.subtitle}
                 </div>
               </div>
@@ -1059,7 +1059,7 @@ export function LookbookModal({
                   setAutoOrbit((prev) => !prev);
                 }}
                 aria-label={autoOrbit ? 'Pause 3D orbit' : 'Start 3D orbit'}
-                className="px-3 h-9 rounded-full bg-white hover:bg-slate-100 text-[#181A2C] border border-slate-200/80 shadow-xs text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                className="px-3 h-9 rounded-full bg-white hover:bg-slate-100 text-[#181A2C] border border-slate-200/80 shadow-xs text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
               >
                 {autoOrbit ? (
                   <>
@@ -1212,7 +1212,7 @@ export function LookbookModal({
                     <div className="text-xs sm:text-[13px] font-extrabold text-[#16182B] line-clamp-2 leading-snug">
                       {vid.title}
                     </div>
-                    <div className="text-[11px] font-semibold text-[#5E6084] mt-1 truncate tabular-nums">
+                    <div className="text-[13px] font-semibold text-[#5E6084] mt-1 truncate tabular-nums">
                       {isPlayingNow ? 'Now Playing' : vid.categoryLabel} · {vid.subtitle}
                     </div>
                   </div>

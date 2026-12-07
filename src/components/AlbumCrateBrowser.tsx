@@ -357,7 +357,7 @@ export function AlbumCrateBrowser({
 
           {/* Top Floating Mixtape Counter & Flip Controls */}
           <div className="relative z-30 flex items-center justify-between mb-1">
-            <span className="px-2.5 py-1 rounded-full bg-white/80 backdrop-blur-sm border border-black/10 text-[11px] font-mono font-bold text-[#1E293B] tabular-nums shadow-sm">
+            <span className="px-2.5 py-1 rounded-full bg-white/80 backdrop-blur-sm border border-black/10 text-[13px] font-mono font-bold text-[#1E293B] tabular-nums shadow-sm">
               {safeFocusedIndex + 1} / {albums.length} Mixtapes
             </span>
             <div className="flex items-center gap-1.5">
@@ -488,7 +488,7 @@ export function AlbumCrateBrowser({
                             aria-hidden="true"
                             className="absolute inset-0 bg-gradient-to-tr from-black/35 via-transparent to-white/14 pointer-events-none"
                           />
-                          <div className="absolute top-2 left-2.5 px-2 py-0.5 rounded-full bg-black/72 text-[10px] font-mono font-bold text-white tabular-nums">
+                          <div className="absolute top-2 left-2.5 px-2 py-0.5 rounded-full bg-black/72 text-[12px] font-mono font-bold text-white tabular-nums">
                             {album.tracks.length} {album.tracks.length === 1 ? 'Track' : 'Tracks'}
                           </div>
                           <div className="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-[#EE6B20] text-white shadow-lg flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -513,7 +513,7 @@ export function AlbumCrateBrowser({
                           <span className="font-extrabold">{album.title}</span>{' '}
                           <span className="opacity-75 font-medium">{album.artist}</span>
                         </div>
-                        <span className="text-[10px] font-mono uppercase opacity-75 shrink-0">
+                        <span className="text-[12px] font-mono uppercase opacity-75 shrink-0">
                           {album.sourceLabel}
                         </span>
                       </div>
@@ -530,7 +530,7 @@ export function AlbumCrateBrowser({
                             color: album.spineText,
                           }}
                         >
-                          <span className="text-[11px] truncate">
+                          <span className="text-[13px] truncate">
                             <strong className="font-bold">{album.title}</strong>{' '}
                             <span className="opacity-80 font-normal">{album.artist}</span>
                           </span>
@@ -575,7 +575,7 @@ export function AlbumCrateBrowser({
                             color: album.spineText,
                           }}
                         >
-                          <span className="text-[11px] truncate">
+                          <span className="text-[13px] truncate">
                             <strong className="font-bold">{album.title}</strong>{' '}
                             <span className="opacity-80 font-normal">{album.artist}</span>
                           </span>
@@ -588,7 +588,7 @@ export function AlbumCrateBrowser({
             })}
           </div>
 
-          <div className="relative z-30 text-center text-[10.5px] font-mono text-[#334155]/85 mt-1">
+          <div className="relative z-30 text-center text-[12px] font-mono text-[#334155]/85 mt-1">
             Scroll, swipe, or tap any vinyl sleeve to flip through the crate
           </div>
         </div>
@@ -663,10 +663,10 @@ export function AlbumCrateBrowser({
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-2">
-                            <div className="text-[11px] font-bold text-white truncate leading-tight">
+                            <div className="text-[13px] font-bold text-white truncate leading-tight">
                               {album.title}
                             </div>
-                            <div className="text-[9.5px] font-mono text-white/75 truncate tabular-nums">
+                            <div className="text-[11px] font-mono text-white/75 truncate tabular-nums">
                               {album.tracks.length} {album.tracks.length === 1 ? 'track' : 'tracks'}
                             </div>
                           </div>
@@ -736,7 +736,7 @@ export function AlbumCrateBrowser({
               </div>
               <div className="min-w-0">
                 <div
-                  className={`text-[11px] font-medium tabular-nums ${
+                  className={`text-[13px] font-medium tabular-nums ${
                     isLight ? 'text-[#E8531E]' : 'font-mono uppercase tracking-wider text-[#FF9C59] font-bold'
                   }`}
                 >
@@ -816,7 +816,7 @@ export function AlbumCrateBrowser({
                   }`}
                 >
                   <span
-                    className={`w-5 text-center text-[11px] font-mono tabular-nums shrink-0 ${
+                    className={`w-5 text-center text-[12px] font-mono tabular-nums shrink-0 ${
                       isLight ? 'text-slate-400' : 'text-white/55'
                     }`}
                   >
@@ -847,7 +847,7 @@ export function AlbumCrateBrowser({
                       {track.title}
                     </div>
                     <div
-                      className={`text-[11px] truncate ${
+                      className={`text-[13px] truncate ${
                         isLight ? 'text-slate-500' : 'text-white/55'
                       }`}
                     >
@@ -857,7 +857,7 @@ export function AlbumCrateBrowser({
                   </div>
 
                   <span
-                    className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                    className={`text-[13px] font-mono tabular-nums shrink-0 ${
                       isLight ? 'text-slate-400' : 'text-white/50'
                     }`}
                   >

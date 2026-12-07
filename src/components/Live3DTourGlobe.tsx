@@ -2643,7 +2643,7 @@ export function Live3DTourGlobe({
       {/* Top Editorial Header Strip */}
       <div className="px-4 py-3 sm:px-5 border-b border-white/10 bg-[#0A101B] flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[10.5px] font-mono uppercase tracking-[0.2em] text-sky-400">
+          <div className="flex items-center gap-2 text-[12px] font-mono uppercase tracking-[0.2em] text-sky-400">
             <Globe2 className="w-3.5 h-3.5 shrink-0" />
             <span>Interactive 3D Booking &amp; Tour Globe</span>
           </div>
@@ -2724,7 +2724,7 @@ export function Live3DTourGlobe({
                     willChange: 'transform, opacity',
                   }}
                   aria-label={`Inspect ${pin.city} — ${getPinStatusLabel(pin)}`}
-                  className={`absolute top-0 left-0 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold whitespace-nowrap border shadow-[0_6px_18px_rgba(0,0,0,0.6)] cursor-pointer transition-colors ${
+                  className={`absolute top-0 left-0 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold whitespace-nowrap border shadow-[0_6px_18px_rgba(0,0,0,0.6)] cursor-pointer transition-colors ${
                     isSelected
                       ? 'bg-[#0F1B2E] border-sky-300 text-white z-20'
                       : isHovered
@@ -2739,7 +2739,7 @@ export function Live3DTourGlobe({
                   />
                   <span>{pin.shortCity}</span>
                   {bookingCount > 1 && (
-                    <span className="text-[10px] font-mono text-sky-300 tabular-nums">
+                    <span className="text-[12px] font-mono text-sky-300 tabular-nums">
                       ({bookingCount})
                     </span>
                   )}
@@ -2751,7 +2751,7 @@ export function Live3DTourGlobe({
 
         {/* Top-Left Minimal Zoom & Detail Readout (solid rgba — zero backdrop-blur over WebGL) */}
         <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5">
-          <div className="rounded-lg bg-[#0B121E]/94 border border-white/12 px-2.5 py-1.5 text-[11px] font-mono text-white/85 tabular-nums">
+          <div className="rounded-lg bg-[#0B121E]/94 border border-white/12 px-2.5 py-1.5 text-[13px] font-mono text-white/85 tabular-nums">
             {showStreetDetail ? 'Metro Grid Detail' : 'Orbital View'} ·{' '}
             {Math.round((4.1 - zoomDistance + 1) * 28)}%
           </div>
@@ -2796,7 +2796,7 @@ export function Live3DTourGlobe({
                 <div className="text-xs font-semibold text-white tabular-nums">
                   {bookedCityPins.length} Booked {bookedCityPins.length === 1 ? 'City' : 'Cities'}
                 </div>
-                <div className="text-[10px] text-sky-400 truncate">
+                <div className="text-[12px] text-sky-400 truncate">
                   {highlightedCount} / {GLOBE_TERRITORIES.length} territories marked
                 </div>
               </div>
@@ -2818,7 +2818,7 @@ export function Live3DTourGlobe({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search booked city or region..."
                     aria-label="Search globe cities and territories"
-                    className="w-full h-8 pl-7 pr-7 rounded-lg bg-[#060B14] border border-white/12 focus:border-sky-400 text-[11.5px] text-white placeholder:text-white/40 focus:outline-none"
+                    className="w-full h-8 pl-7 pr-7 rounded-lg bg-[#060B14] border border-white/12 focus:border-sky-400 text-[13px] text-white placeholder:text-white/40 focus:outline-none"
                   />
                   {searchQuery && (
                     <button
@@ -2837,7 +2837,7 @@ export function Live3DTourGlobe({
                   <button
                     type="button"
                     onClick={() => setDirectoryTab('booked')}
-                    className={`h-7 rounded-md text-[10.5px] font-semibold cursor-pointer border-0 transition-colors ${
+                    className={`h-7 rounded-md text-[12px] font-semibold cursor-pointer border-0 transition-colors ${
                       directoryTab === 'booked'
                         ? 'bg-emerald-400 text-[#051811]'
                         : 'bg-transparent text-white/60 hover:text-white'
@@ -2848,7 +2848,7 @@ export function Live3DTourGlobe({
                   <button
                     type="button"
                     onClick={() => setDirectoryTab('all')}
-                    className={`h-7 rounded-md text-[10.5px] font-semibold cursor-pointer border-0 transition-colors ${
+                    className={`h-7 rounded-md text-[12px] font-semibold cursor-pointer border-0 transition-colors ${
                       directoryTab === 'all'
                         ? 'bg-[#1D2B3E] text-white'
                         : 'bg-transparent text-white/60 hover:text-white'
@@ -2859,7 +2859,7 @@ export function Live3DTourGlobe({
                   <button
                     type="button"
                     onClick={() => setDirectoryTab('highlighted')}
-                    className={`h-7 rounded-md text-[10.5px] font-semibold cursor-pointer border-0 transition-colors ${
+                    className={`h-7 rounded-md text-[12px] font-semibold cursor-pointer border-0 transition-colors ${
                       directoryTab === 'highlighted'
                         ? 'bg-sky-400 text-[#06101B]'
                         : 'bg-transparent text-white/60 hover:text-white'
@@ -2873,7 +2873,7 @@ export function Live3DTourGlobe({
                 <div className="max-h-[205px] overflow-y-auto divide-y divide-white/[0.06] pr-0.5">
                   {directoryTab === 'booked' ? (
                     filteredBookedPins.length === 0 ? (
-                      <div className="py-5 px-2 text-center text-[11px] text-white/55">
+                      <div className="py-5 px-2 text-center text-[13px] text-white/55">
                         No booked cities match your filter yet.
                       </div>
                     ) : (
@@ -2898,15 +2898,15 @@ export function Live3DTourGlobe({
                                 style={{ backgroundColor: getPinAccentColor(pin) }}
                               />
                               <div className="min-w-0">
-                                <div className="text-[11.5px] font-semibold truncate leading-tight">
+                                <div className="text-[13px] font-semibold truncate leading-tight">
                                   {pin.city}
                                 </div>
-                                <div className="text-[10px] text-white/55 truncate">
+                                <div className="text-[12px] text-white/55 truncate">
                                   {pin.dateKey ? formatBookingDateLong(pin.dateKey) : pin.country}
                                 </div>
                               </div>
                             </div>
-                            <span className="text-[10px] font-mono text-emerald-300 shrink-0 tabular-nums">
+                            <span className="text-[12px] font-mono text-emerald-300 shrink-0 tabular-nums">
                               {count} {count === 1 ? 'date' : 'dates'}
                             </span>
                           </button>
@@ -2934,16 +2934,16 @@ export function Live3DTourGlobe({
                               }`}
                             />
                             <div className="min-w-0">
-                              <div className="text-[11.5px] font-semibold truncate leading-tight">
+                              <div className="text-[13px] font-semibold truncate leading-tight">
                                 {territory.name}
                               </div>
-                              <div className="text-[10px] text-white/50 truncate">
+                              <div className="text-[12px] text-white/50 truncate">
                                 {territory.hubCity}
                               </div>
                             </div>
                           </div>
                           <span
-                            className={`text-[9.5px] font-mono uppercase shrink-0 ${
+                            className={`text-[11px] font-mono uppercase shrink-0 ${
                               isMarked ? 'text-sky-300' : 'text-white/35'
                             }`}
                           >
@@ -2969,7 +2969,7 @@ export function Live3DTourGlobe({
             {/* Header */}
             <div className="px-3.5 py-2.5 border-b border-white/10 flex items-start justify-between gap-2.5 bg-[#0E182A]">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-wider text-sky-300">
+                <div className="flex items-center gap-1.5 text-[12px] font-mono uppercase tracking-wider text-sky-300">
                   <span
                     aria-hidden="true"
                     className="w-2 h-2 rounded-full shrink-0"
@@ -3020,7 +3020,7 @@ export function Live3DTourGlobe({
                           {booking.title}
                         </div>
                         <span
-                          className={`text-[10px] font-mono shrink-0 ${
+                          className={`text-[12px] font-mono shrink-0 ${
                             booking.status === 'booked'
                               ? 'text-emerald-300'
                               : booking.status === 'pending'
@@ -3032,7 +3032,7 @@ export function Live3DTourGlobe({
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-white/75 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-white/75 tabular-nums">
                         <span className="inline-flex items-center gap-1">
                           <CalendarDays className="w-3 h-3 text-sky-400 shrink-0" />
                           <span>{formatBookingDateLong(booking.dateKey)}</span>
@@ -3046,14 +3046,14 @@ export function Live3DTourGlobe({
                       </div>
 
                       {booking.locationLabel && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-white/65">
+                        <div className="flex items-center gap-1.5 text-[13px] text-white/65">
                           <MapPin className="w-3 h-3 text-emerald-400 shrink-0" />
                           <span className="truncate">{booking.locationLabel}</span>
                         </div>
                       )}
 
                       {booking.description && (
-                        <p className="text-[11px] text-white/60 leading-relaxed">
+                        <p className="text-[13px] text-white/60 leading-relaxed">
                           {booking.description}
                         </p>
                       )}
@@ -3063,7 +3063,7 @@ export function Live3DTourGlobe({
                           <button
                             type="button"
                             onClick={() => onSelectDateKey(booking.dateKey)}
-                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[#08101C] text-[11px] font-bold cursor-pointer border-0 inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-[#08101C] text-[13px] font-bold cursor-pointer border-0 inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                           >
                             <CalendarDays className="w-3 h-3" />
                             <span>View Date on Calendar</span>
@@ -3073,7 +3073,7 @@ export function Live3DTourGlobe({
                           <button
                             type="button"
                             onClick={() => onAddBookingToCalendar(booking)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#152236] hover:bg-[#1E314D] text-sky-200 border border-sky-400/30 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                            className="px-2.5 py-1.5 rounded-lg bg-[#152236] hover:bg-[#1E314D] text-sky-200 border border-sky-400/30 text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                           >
                             <CalendarPlus className="w-3 h-3" />
                             <span>Add to Calendar</span>
@@ -3086,7 +3086,7 @@ export function Live3DTourGlobe({
               ) : (
                 <div className="rounded-xl bg-[#070D18] border border-white/10 p-2.5 space-y-1">
                   <div className="text-xs font-bold text-white">{selectedPin.title}</div>
-                  <p className="text-[11px] text-white/70">{selectedPin.subtitle}</p>
+                  <p className="text-[13px] text-white/70">{selectedPin.subtitle}</p>
                 </div>
               )}
             </div>
@@ -3094,7 +3094,7 @@ export function Live3DTourGlobe({
             {/* Footer Actions */}
             {(onBookCity || onRequestCityStop) && (
               <div className="px-3 py-2 border-t border-white/10 bg-[#080E1A] flex items-center justify-between gap-2">
-                <span className="text-[10.5px] text-white/55 truncate">
+                <span className="text-[12px] text-white/55 truncate">
                   Want a date in {selectedPin.shortCity}?
                 </span>
                 <button
@@ -3106,7 +3106,7 @@ export function Live3DTourGlobe({
                       onRequestCityStop(selectedPin.shortCity, selectedPin.country);
                     }
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#06101B] text-[11px] font-bold cursor-pointer border-0 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#06101B] text-[13px] font-bold cursor-pointer border-0 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>{onBookCity ? 'Book This City' : 'Request Tour Stop'}</span>
@@ -3148,7 +3148,7 @@ export function Live3DTourGlobe({
       {/* Quick-Jump Booked Cities Strip (Click Any Booked City to Rotate Globe & Inspect Details) */}
       {bookedCityPins.length > 0 && (
         <div className="px-4 py-2.5 sm:px-5 bg-[#080E18] border-t border-white/10 flex items-center gap-2 overflow-x-auto">
-          <span className="text-[10.5px] font-mono uppercase tracking-wider text-white/55 whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+          <span className="text-[12px] font-mono uppercase tracking-wider text-white/55 whitespace-nowrap shrink-0 inline-flex items-center gap-1">
             <Navigation className="w-3 h-3 text-emerald-400" />
             <span>Booked Pins:</span>
           </span>
@@ -3160,7 +3160,7 @@ export function Live3DTourGlobe({
                 key={pin.id}
                 type="button"
                 onClick={() => focusPin(pin, true)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                className={`px-2.5 py-1.5 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                   isSel
                     ? 'bg-emerald-400/18 border-emerald-400/65 text-white'
                     : 'bg-[#10192A] border-white/12 text-white/80 hover:border-sky-400/50 hover:text-white'
@@ -3172,7 +3172,7 @@ export function Live3DTourGlobe({
                   style={{ backgroundColor: getPinAccentColor(pin) }}
                 />
                 <span>{pin.shortCity}</span>
-                <span className="text-[10px] font-mono text-white/55 tabular-nums">
+                <span className="text-[12px] font-mono text-white/55 tabular-nums">
                   {count > 1 ? `${count} dates` : pin.dateKey?.slice(5)}
                 </span>
               </button>
@@ -3192,7 +3192,7 @@ export function Live3DTourGlobe({
                   ? `${selectedPin.title} (${selectedPin.city})`
                   : `${selectedTerritory.hubCity}, ${selectedTerritory.name}`}
               </h4>
-              <span className="text-[11px] font-mono uppercase tracking-wider text-sky-300">
+              <span className="text-[13px] font-mono uppercase tracking-wider text-sky-300">
                 {selectedPin
                   ? getPinStatusLabel(selectedPin)
                   : selectedIsMarked

@@ -94,10 +94,10 @@ export function VirtualAmbassadorView({
       {/* Live Interactive Digital Closet Placement Preview */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F5EBD4]">
+          <span className="text-[13px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F5EBD4]">
             Virtual Brand Ambassador · Interactive Digital Closet
           </span>
-          <span className="text-[11px] font-mono text-white/85 tabular-nums">
+          <span className="text-[13px] font-mono text-white/85 tabular-nums">
             {virtualDuration}
             {parsedVirtualFee >= 1
               ? ` · $${parsedVirtualFee.toLocaleString()} Fee`
@@ -112,7 +112,7 @@ export function VirtualAmbassadorView({
                 <Shirt className="w-5 h-5" strokeWidth={2.2} />
               </span>
               <div className="min-w-0">
-                <div className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F3D98B]">
+                <div className="text-[12px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F3D98B]">
                   Avatar Digital Closet Placement
                 </div>
                 <div className="text-sm sm:text-base font-bold text-white mt-0.5">
@@ -133,7 +133,7 @@ export function VirtualAmbassadorView({
                   ? `$${parsedVirtualFee.toLocaleString()}`
                   : 'Custom Fee'}
               </div>
-              <div className="text-[10.5px] font-mono text-white/75 uppercase">
+              <div className="text-[12px] font-mono text-white/75 uppercase">
                 {virtualDuration}
               </div>
             </div>
@@ -159,7 +159,7 @@ export function VirtualAmbassadorView({
         className="pt-8 pb-10 pl-9 pr-5 sm:pl-14 sm:pr-9 space-y-5"
       >
         <div>
-          <div className="text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-[#35302A]">
+          <div className="text-[13px] font-mono font-bold uppercase tracking-[0.16em] text-[#35302A]">
             Virtual Service · Interactive Digital Closet
           </div>
           <h3
@@ -335,7 +335,7 @@ export function VirtualAmbassadorView({
                       {cadence === 'Custom Dates' ? 'Day-to-Day' : cadence}
                     </div>
                     <div
-                      className={`text-[10px] mt-0.5 leading-snug ${
+                      className={`text-[12px] mt-0.5 leading-snug ${
                         active ? 'text-white/75' : 'text-[#4A433A]'
                       }`}
                     >
@@ -352,7 +352,7 @@ export function VirtualAmbassadorView({
                   <div className="text-xs font-bold text-[#141210]">
                     Flexible Run Length ({selectedVirtualCadenceMeta.unitPlural})
                   </div>
-                  <div className="text-[11px] text-[#4A433A] mt-0.5">
+                  <div className="text-[13px] text-[#4A433A] mt-0.5">
                     Adjust anytime — no fixed 30/90/seasonal lock-in
                   </div>
                 </div>
@@ -375,7 +375,7 @@ export function VirtualAmbassadorView({
                         ? selectedVirtualCadenceMeta.unitLabel
                         : selectedVirtualCadenceMeta.unitPlural}
                     </div>
-                    <div className="text-[10px] font-mono text-[#524A40] uppercase">
+                    <div className="text-[12px] font-mono text-[#524A40] uppercase">
                       {virtualCadence} Plan
                     </div>
                   </div>
@@ -398,7 +398,7 @@ export function VirtualAmbassadorView({
               <div className="space-y-2.5 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                    <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
                       Start Date *
                     </label>
                     <input
@@ -416,7 +416,7 @@ export function VirtualAmbassadorView({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-[#1E1B18] mb-1">
+                    <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
                       End Date *
                     </label>
                     <input
@@ -438,7 +438,7 @@ export function VirtualAmbassadorView({
                         playIpodSound('click');
                         setVirtualEndDate(shiftDateKey(virtualLaunchDate, days - 1));
                       }}
-                      className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 rounded-md border text-[13px] font-bold cursor-pointer transition-colors ${
                         customVirtualRangeDays === days
                           ? 'bg-[#191714] border-[#191714] text-white'
                           : 'bg-white border-[#C4BCB0] text-[#141210] hover:bg-[#FAF6EE]'

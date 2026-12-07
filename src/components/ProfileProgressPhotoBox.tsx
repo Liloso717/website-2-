@@ -109,7 +109,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
             Coupons, VIP Perks &amp; Referrals
           </h3>
         </div>
-        <span className="text-[11px] font-bold text-emerald-700 tabular-nums shrink-0">
+        <span className="text-[13px] font-bold text-emerald-700 tabular-nums shrink-0">
           +250 Pts/referral
         </span>
       </div>
@@ -120,7 +120,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
             <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>Profile Benefit · 15% Merch &amp; Event Discount</span>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[13px] text-slate-500">
             {profile
               ? 'Active! Use WCLUB15 for 15% off Merch & 15% off Event Tickets.'
               : 'Save your profile card above to unlock WCLUB15 (15% off merch & events).'}
@@ -140,7 +140,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
             <span>WCLUB15</span>
           </button>
         ) : (
-          <span className="text-[11px] font-bold text-slate-400">Locked</span>
+          <span className="text-[13px] font-bold text-slate-400">Locked</span>
         )}
       </div>
 
@@ -150,7 +150,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
             <Crown className="w-4 h-4 text-amber-500 shrink-0" />
             <span>VIP Member Benefit · 25% Merch &amp; 30% Event Discounts</span>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[13px] text-slate-500">
             {isOfficialMember
               ? 'VIP Active! Use WCLUBVIP25 at merch checkout and enjoy 30% off event tickets.'
               : 'Upgrade to Creator VIP or Brand VIP Club to unlock 25% off merch & 30% off events.'}
@@ -189,13 +189,13 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
             <Users className="w-4 h-4 text-[#2563EB]" />
             <span>Referral Points (+250 Pts per invite)</span>
           </div>
-          <span className="text-[11px] font-bold text-emerald-700 tabular-nums">
+          <span className="text-[13px] font-bold text-emerald-700 tabular-nums">
             {profile?.referralCount || 0} referrals · +{metrics.referralPoints} Pts
           </span>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-[#DCE8FC] px-3 py-2">
-          <div className="text-[11px] text-slate-600">
+          <div className="text-[13px] text-slate-600">
             Your Referral Code:{' '}
             <span className="font-mono font-black text-[#0F172A]">
               {myReferralCode}
@@ -204,7 +204,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
           <button
             type="button"
             onClick={() => void handleCopy(myReferralCode, 'Referral Code')}
-            className="px-2.5 py-1 min-h-[32px] rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="px-2.5 py-1 min-h-[32px] rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             {copiedCode === myReferralCode ? (
               <>
@@ -240,7 +240,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
           </form>
         )}
         {profile?.referredBy && (
-          <div className="text-[11px] text-emerald-700 font-semibold">
+          <div className="text-[13px] text-emerald-700 font-semibold">
             Referred by {profile.referredBy} (+250 Points credited).
           </div>
         )}
@@ -252,7 +252,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
               onTriggerHaptic(6);
               onNavigateModal('tour');
             }}
-            className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[#F4F8FF] hover:bg-[#E4EEFF] border border-[#DCE8FC] text-[#1D4ED8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[#F4F8FF] hover:bg-[#E4EEFF] border border-[#DCE8FC] text-[#1D4ED8] text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Ticket className="w-3.5 h-3.5" />
             <span>Event Ticket Discounts</span>
@@ -263,7 +263,7 @@ export const ProfileProgressPhotoBox: React.FC<ProfileProgressPhotoBoxProps> = (
               onTriggerHaptic(6);
               onNavigateModal('shop');
             }}
-            className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[#F4F8FF] hover:bg-[#E4EEFF] border border-[#DCE8FC] text-[#1D4ED8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="px-3 py-1.5 min-h-[36px] rounded-xl bg-[#F4F8FF] hover:bg-[#E4EEFF] border border-[#DCE8FC] text-[#1D4ED8] text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Gift className="w-3.5 h-3.5" />
             <span>Use Coupon in Merch</span>

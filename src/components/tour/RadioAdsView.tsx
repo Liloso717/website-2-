@@ -108,10 +108,10 @@ export function RadioAdsView({
       {/* Live Flexible Ad Slot Preview */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#FF9C59]">
+          <span className="text-[13px] font-mono font-semibold uppercase tracking-[0.16em] text-[#FF9C59]">
             Live Preview · {radioPlacementSummary || 'Choose Ad Placement'}
           </span>
-          <span className="text-[11px] font-mono text-white/80 tabular-nums">
+          <span className="text-[13px] font-mono text-white/80 tabular-nums">
             {selectedRadioPlanMeta.label} · {clampedRadioUnits}{' '}
             {clampedRadioUnits === 1
               ? selectedRadioPlanMeta.unitLabel
@@ -131,7 +131,7 @@ export function RadioAdsView({
                 <Radio className="w-5 h-5" strokeWidth={2.3} />
               </span>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-[0.14em] text-white/80">
+                <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-mono uppercase tracking-[0.14em] text-white/80">
                   <span>{radioPlacementSummary || 'AD PLACEMENT'}</span>
                   <span>·</span>
                   <span className="text-[#F3D98B]">
@@ -153,7 +153,7 @@ export function RadioAdsView({
               <div className="text-base sm:text-lg font-bold text-[#F3D98B] tabular-nums">
                 {parsedRadioBudget >= 1 ? `$${parsedRadioBudget.toLocaleString()}` : 'Your Budget'}
               </div>
-              <div className="text-[10.5px] font-mono text-white/75 uppercase">
+              <div className="text-[12px] font-mono text-white/75 uppercase">
                 {radioPlan === 'Daily'
                   ? `${radioRangeDays} ${radioRangeDays === 1 ? 'day' : 'days'}`
                   : `${clampedRadioUnits} ${
@@ -201,7 +201,7 @@ export function RadioAdsView({
         className="pt-8 pb-10 pl-9 pr-5 sm:pl-14 sm:pr-9 space-y-5"
       >
         <div>
-          <div className="text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-[#2C2823]">
+          <div className="text-[13px] font-mono font-bold uppercase tracking-[0.16em] text-[#2C2823]">
             Flexible Ad Slots · Choose Placement · Hourly · Daily · Weekly
           </div>
           <h3
@@ -348,7 +348,7 @@ export function RadioAdsView({
               <label className="block text-xs font-bold text-[#1E1B18]">
                 02. Select Ad Schedule (Day-to-Day · Hourly · Weekly)
               </label>
-              <span className="text-[11px] font-mono font-bold text-[#C84B1C] tabular-nums">
+              <span className="text-[13px] font-mono font-bold text-[#C84B1C] tabular-nums">
                 {radioDateSpanLabel}
               </span>
             </div>
@@ -375,7 +375,7 @@ export function RadioAdsView({
                         {plan.id === 'Daily' ? 'Day-to-Day' : plan.id}
                       </span>
                       <span
-                        className={`text-[10.5px] font-mono font-semibold ${
+                        className={`text-[12px] font-mono font-semibold ${
                           active ? 'text-[#FF9C59]' : 'text-[#C84B1C]'
                         }`}
                       >
@@ -383,7 +383,7 @@ export function RadioAdsView({
                       </span>
                     </div>
                     <div
-                      className={`text-[10.5px] mt-1 leading-snug ${
+                      className={`text-[12px] mt-1 leading-snug ${
                         active ? 'text-white/75' : 'text-[#2C2823]'
                       }`}
                     >
@@ -401,7 +401,7 @@ export function RadioAdsView({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
             {radioPlan === 'Daily' ? (
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                <label className="block text-[13px] font-semibold text-[#1E1B18]">
                   Start → End Dates ({radioRangeDays} {radioRangeDays === 1 ? 'Day' : 'Days'})
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -438,7 +438,7 @@ export function RadioAdsView({
                         playIpodSound('click');
                         setRadioEndDate(shiftDateKey(radioStartDate, d - 1));
                       }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[12px] font-bold border cursor-pointer ${
                         radioRangeDays === d
                           ? 'bg-[#191714] border-[#191714] text-white'
                           : 'bg-white/75 border-[#C4BCB0] text-[#181613]'
@@ -452,7 +452,7 @@ export function RadioAdsView({
             ) : (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-1.5">
-                  <label className="block text-[11px] font-semibold text-[#1E1B18]">
+                  <label className="block text-[13px] font-semibold text-[#1E1B18]">
                     Duration ({selectedRadioPlanMeta.unitPlural})
                   </label>
                   <input
@@ -460,7 +460,7 @@ export function RadioAdsView({
                     aria-label="Ad start date"
                     value={radioStartDate}
                     onChange={(e) => setRadioStartDate(e.target.value)}
-                    className="bg-white/75 border border-[#2B251F]/30 rounded px-1.5 py-0.5 text-[10.5px] font-semibold text-[#11100E]"
+                    className="bg-white/75 border border-[#2B251F]/30 rounded px-1.5 py-0.5 text-[12px] font-semibold text-[#11100E]"
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white/70 border border-[#C4BCB0]">
@@ -482,7 +482,7 @@ export function RadioAdsView({
                         ? selectedRadioPlanMeta.unitLabel
                         : selectedRadioPlanMeta.unitPlural}
                     </div>
-                    <div className="text-[10px] font-mono text-[#2C2823]">
+                    <div className="text-[12px] font-mono text-[#2C2823]">
                       {radioPlan} Run
                     </div>
                   </div>
@@ -504,7 +504,7 @@ export function RadioAdsView({
             <div>
               <label
                 htmlFor="radio-ad-budget-input"
-                className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5"
+                className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5"
               >
                 Your Budget (USD) *
               </label>
@@ -529,7 +529,7 @@ export function RadioAdsView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5">
                 Payment Method
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -541,7 +541,7 @@ export function RadioAdsView({
                       playIpodSound('click');
                       setRadioPayment(method);
                     }}
-                    className={`px-2 py-2 rounded-md text-[11px] font-semibold cursor-pointer border transition-colors ${
+                    className={`px-2 py-2 rounded-md text-[13px] font-semibold cursor-pointer border transition-colors ${
                       radioPayment === method
                         ? 'bg-[#191714] text-[#F4F1E8] border-[#191714]'
                         : 'bg-white/60 text-[#3F3A33] border-[#C4BCB0] hover:bg-white'
@@ -557,7 +557,7 @@ export function RadioAdsView({
           {/* Brand / Station Name & Website */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Radio Station / Brand Name *
               </label>
               <input
@@ -571,7 +571,7 @@ export function RadioAdsView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Click-Through Website URL (Optional)
               </label>
               <input
@@ -588,7 +588,7 @@ export function RadioAdsView({
           {/* On-Air Ad Copy & Accent Swatch */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 On-Air Radio Ad Copy * ({radioCopy.length}/140)
               </label>
               <input
@@ -602,7 +602,7 @@ export function RadioAdsView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5">
                 On-Air Color Accent
               </label>
               <div className="flex items-center gap-1.5 flex-wrap pt-1">
@@ -634,12 +634,12 @@ export function RadioAdsView({
 
           {/* Private Contact Details */}
           <div className="pt-2 border-t border-[#8AA7C4]/45">
-            <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#2C2823] mb-2">
+            <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#2C2823] mb-2">
               Private Billing Contact (Management Only · Not Shown Publicly)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                   Contact Name
                 </label>
                 <input
@@ -652,7 +652,7 @@ export function RadioAdsView({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                   Billing Email *
                 </label>
                 <input
@@ -694,7 +694,7 @@ export function RadioAdsView({
           tiltDeg={0.6}
           className="pt-7 pb-8 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-3"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#2C2823]">
+          <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#2C2823]">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Radio className="w-3.5 h-3.5 text-[#C84B1C]" />
               <span>Currently On-Air ({activeRadioAds.length})</span>
@@ -710,9 +710,9 @@ export function RadioAdsView({
                   <div className="text-xs font-bold text-[#181613] truncate">
                     {slot.stationOrBrand}
                   </div>
-                  <div className="text-[11px] text-[#2C2823] truncate">{slot.adCopy}</div>
+                  <div className="text-[13px] text-[#2C2823] truncate">{slot.adCopy}</div>
                 </div>
-                <span className="text-[9.5px] font-mono font-bold uppercase text-[#B84317] shrink-0">
+                <span className="text-[11px] font-mono font-bold uppercase text-[#B84317] shrink-0">
                   {slot.slotPlan} · ${slot.rateUsd}
                 </span>
               </div>

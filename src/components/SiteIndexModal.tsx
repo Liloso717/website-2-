@@ -306,7 +306,7 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
                       <span className="text-sm font-bold text-[#111111] group-hover:underline">
                         {item.title}
                       </span>
-                      <span className="text-[11px] font-semibold text-neutral-400">
+                      <span className="text-[13px] font-semibold text-neutral-400">
                         · {item.section}
                       </span>
                     </div>
@@ -323,7 +323,7 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
         </div>
 
         {/* Quick Footer Tip */}
-        <div className="px-5 py-3 bg-[#F7F7F8] border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
+        <div className="px-5 py-3 bg-[#F7F7F8] border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2 text-[13px] text-neutral-500">
           <span>
             Tip: Tap <strong className="text-[#111111]">Map</strong> in the header anytime to jump anywhere on the site.
           </span>

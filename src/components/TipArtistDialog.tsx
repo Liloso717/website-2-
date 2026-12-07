@@ -142,7 +142,7 @@ export function TipArtistDialog({
               <DollarSign className="w-5 h-5" strokeWidth={2.8} />
             </span>
             <div className="min-w-0">
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#F3D98B]">
+              <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#F3D98B]">
                 Direct Artist Support
               </div>
               <h2
@@ -176,7 +176,7 @@ export function TipArtistDialog({
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Preset Tip Amounts */}
             <div className="space-y-2">
-              <label className="block text-[11px] font-mono uppercase tracking-[0.14em] text-white/70">
+              <label className="block text-[13px] font-mono uppercase tracking-[0.14em] text-white/70">
                 Choose Tip Amount (USD)
               </label>
               <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
@@ -224,7 +224,7 @@ export function TipArtistDialog({
 
             {/* Payment Method */}
             <div className="space-y-2">
-              <label className="block text-[11px] font-mono uppercase tracking-[0.14em] text-white/70">
+              <label className="block text-[13px] font-mono uppercase tracking-[0.14em] text-white/70">
                 Payment Method
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -255,7 +255,7 @@ export function TipArtistDialog({
             {/* Supporter Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-white/75 mb-1">
+                <label className="block text-[13px] font-semibold text-white/75 mb-1">
                   Your Name *
                 </label>
                 <input
@@ -269,7 +269,7 @@ export function TipArtistDialog({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-white/75 mb-1">
+                <label className="block text-[13px] font-semibold text-white/75 mb-1">
                   @Handle (Optional)
                 </label>
                 <input
@@ -284,7 +284,7 @@ export function TipArtistDialog({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-white/75 mb-1">
+              <label className="block text-[13px] font-semibold text-white/75 mb-1">
                 Shoutout Note (Optional)
               </label>
               <input
@@ -298,7 +298,7 @@ export function TipArtistDialog({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-white/75 mb-1">
+              <label className="block text-[13px] font-semibold text-white/75 mb-1">
                 Receipt Email (Optional · Kept Private)
               </label>
               <input
@@ -329,7 +329,7 @@ export function TipArtistDialog({
         {/* Recent Supporter Shoutouts */}
         {recentTips.length > 0 && (
           <div className="pt-3 border-t border-white/10 space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.14em] text-[#F3D98B]">
+            <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-[0.14em] text-[#F3D98B]">
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Recent Supporters ({recentTips.length})</span>
@@ -353,7 +353,7 @@ export function TipArtistDialog({
                         ) : null}
                       </div>
                       {tip.note && (
-                        <div className="text-[11px] text-white/60 truncate">{tip.note}</div>
+                        <div className="text-[13px] text-white/60 truncate">{tip.note}</div>
                       )}
                     </div>
                   </div>

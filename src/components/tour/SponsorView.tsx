@@ -108,10 +108,10 @@ export function SponsorView({
       {/* Live Flexible Sponsor Placement Preview */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F3D98B]">
+          <span className="text-[13px] font-mono font-semibold uppercase tracking-[0.16em] text-[#F3D98B]">
             Live Preview · {sponsorPlacementSummary || 'Choose Placement'}
           </span>
-          <span className="text-[11px] font-mono text-white/80">
+          <span className="text-[13px] font-mono text-white/80">
             {sponsorPlacementZones.includes('Main Page Top Frame')
               ? 'Publishes live in Top Frame + logs chosen placements'
               : 'Custom sponsor placement logged directly to management'}
@@ -168,7 +168,7 @@ export function SponsorView({
         className="pt-8 pb-10 pl-9 pr-5 sm:pl-14 sm:pr-9 space-y-5"
       >
         <div>
-          <div className="text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-[#2C2823]">
+          <div className="text-[13px] font-mono font-bold uppercase tracking-[0.16em] text-[#2C2823]">
             Flexible Sponsorship · Choose Your Placement(s)
           </div>
           <h3
@@ -320,7 +320,7 @@ export function SponsorView({
           {/* Brand Name & Tagline */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Brand / Sponsor Name *
               </label>
               <input
@@ -334,7 +334,7 @@ export function SponsorView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Website or Social Link
               </label>
               <input
@@ -349,7 +349,7 @@ export function SponsorView({
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+            <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
               Short Tagline / Offer Shown in Top Frame *
             </label>
             <input
@@ -366,7 +366,7 @@ export function SponsorView({
           {/* Badge, Accent Color & Optional Logo Upload */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5">
                 Frame Label
               </label>
               <div className="flex flex-wrap gap-1">
@@ -378,7 +378,7 @@ export function SponsorView({
                       playIpodSound('click');
                       setSponsorBadgeText(opt);
                     }}
-                    className={`px-2 py-1 rounded text-[10px] font-mono font-bold cursor-pointer border transition-colors ${
+                    className={`px-2 py-1 rounded text-[12px] font-mono font-bold cursor-pointer border transition-colors ${
                       sponsorBadgeText === opt
                         ? 'bg-[#191714] text-[#F4F1E8] border-[#191714]'
                         : 'bg-white/60 text-[#3F3A33] border-[#B8B0A0] hover:bg-white'
@@ -391,7 +391,7 @@ export function SponsorView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5">
                 Frame Accent
               </label>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -421,7 +421,7 @@ export function SponsorView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5">
                 Brand Logo (Optional)
               </label>
               <input
@@ -439,7 +439,7 @@ export function SponsorView({
                 <button
                   type="button"
                   onClick={() => sponsorLogoInputRef.current?.click()}
-                  className="px-2.5 py-1.5 rounded-md bg-white/75 hover:bg-white border border-[#B5AD9E] text-[11px] font-semibold text-[#181613] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2.5 py-1.5 rounded-md bg-white/75 hover:bg-white border border-[#B5AD9E] text-[13px] font-semibold text-[#181613] inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <ImagePlus className="w-3.5 h-3.5 text-[#C84B1C]" />
                   <span>{sponsorLogoDataUrl ? 'Change Logo' : 'Upload Logo'}</span>
@@ -461,16 +461,16 @@ export function SponsorView({
           {/* Flexible Day-to-Day Ad Dates */}
           <div className="space-y-2.5 p-3 rounded-lg bg-white/75 border border-[#2B251F]/25">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[#1E1B18]">
+              <label className="text-[13px] font-bold uppercase tracking-wider text-[#1E1B18]">
                 Flexible Day-to-Day Ad Dates *
               </label>
-              <span className="text-[11px] font-mono font-bold text-[#C84B1C] tabular-nums">
+              <span className="text-[13px] font-mono font-bold text-[#C84B1C] tabular-nums">
                 {sponsorDateSpanLabel}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[10.5px] font-semibold text-[#2C2823] mb-1">
+                <label className="block text-[12px] font-semibold text-[#2C2823] mb-1">
                   Start Date
                 </label>
                 <input
@@ -488,7 +488,7 @@ export function SponsorView({
                 />
               </div>
               <div>
-                <label className="block text-[10.5px] font-semibold text-[#2C2823] mb-1">
+                <label className="block text-[12px] font-semibold text-[#2C2823] mb-1">
                   End Date
                 </label>
                 <input
@@ -512,7 +512,7 @@ export function SponsorView({
                       playIpodSound('click');
                       setSponsorEndDate(shiftDateKey(sponsorStartDate, days - 1));
                     }}
-                    className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded-md border text-[13px] font-bold cursor-pointer transition-colors ${
                       active
                         ? 'bg-[#191714] border-[#191714] text-[#F4F1E8]'
                         : 'bg-white/75 border-[#C4BCB0] text-[#181613] hover:bg-white'
@@ -527,12 +527,12 @@ export function SponsorView({
 
           {/* Private Contact Details (Never displayed publicly) */}
           <div className="pt-2 border-t border-[#8AA7C4]/45">
-            <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#2C2823] mb-2">
+            <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#2C2823] mb-2">
               Private Booking Contact (For Management Only · Not Shown Publicly)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                   Contact Name
                 </label>
                 <input
@@ -545,7 +545,7 @@ export function SponsorView({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                   Contact Email *
                 </label>
                 <input
@@ -559,7 +559,7 @@ export function SponsorView({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                   Preferred Start Date
                 </label>
                 <input
@@ -570,7 +570,7 @@ export function SponsorView({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                   Budget / Offer (USD)
                 </label>
                 <input
@@ -613,7 +613,7 @@ export function SponsorView({
           tiltDeg={0.65}
           className="pt-7 pb-8 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-3"
         >
-          <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#2C2823]">
+          <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#2C2823]">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Sparkles className="w-3.5 h-3.5 text-[#C84B1C]" />
               <span>Currently Live in Top Frame ({activeSponsors.length})</span>
@@ -629,9 +629,9 @@ export function SponsorView({
                   <div className="text-xs font-bold text-[#181613] truncate">
                     {sp.brandName}
                   </div>
-                  <div className="text-[11px] text-[#2C2823] truncate">{sp.tagline}</div>
+                  <div className="text-[13px] text-[#2C2823] truncate">{sp.tagline}</div>
                 </div>
-                <span className="text-[9.5px] font-mono font-bold uppercase text-[#B84317] shrink-0">
+                <span className="text-[11px] font-mono font-bold uppercase text-[#B84317] shrink-0">
                   {sp.slotTier}
                 </span>
               </div>

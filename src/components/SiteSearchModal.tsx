@@ -332,7 +332,7 @@ export function SiteSearchModal({
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="text-[11px] font-bold text-black/80 hover:text-black px-2 py-1 rounded-md bg-black/[0.07] cursor-pointer border-0"
+              className="text-[13px] font-bold text-black/80 hover:text-black px-2 py-1 rounded-md bg-black/[0.07] cursor-pointer border-0"
             >
               Clear
             </button>
@@ -364,7 +364,7 @@ export function SiteSearchModal({
               key={chip.label}
               type="button"
               onClick={() => setQuery(chip.value)}
-              className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-black/15 hover:border-black/40 text-[11px] font-bold text-black cursor-pointer transition-colors whitespace-nowrap"
+              className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-black/15 hover:border-black/40 text-[13px] font-bold text-black cursor-pointer transition-colors whitespace-nowrap"
             >
               {chip.label}
             </button>
@@ -399,7 +399,7 @@ export function SiteSearchModal({
           {/* Pages, Bookings & Features */}
           {matchedStatic.length > 0 && (
             <div>
-              <div className="px-2 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-black/65">
+              <div className="px-2 pb-1.5 text-[12px] font-extrabold uppercase tracking-[0.14em] text-black/65">
                 {normalizedQuery ? 'Sections & Booking' : 'Quick Jump'}
               </div>
               <div className="space-y-1">
@@ -417,9 +417,9 @@ export function SiteSearchModal({
                       <div className="text-[13px] font-bold text-black truncate">
                         {entry.title}
                       </div>
-                      <div className="text-[11px] text-black/75 truncate">{entry.subtitle}</div>
+                      <div className="text-[13px] text-black/75 truncate">{entry.subtitle}</div>
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-black/60 shrink-0 hidden sm:inline">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-black/60 shrink-0 hidden sm:inline">
                       {entry.category}
                     </span>
                     <ArrowUpRight className="w-3.5 h-3.5 text-black/55 group-hover:text-black shrink-0" />
@@ -433,7 +433,7 @@ export function SiteSearchModal({
           {matchedTracks.length > 0 && (
             <div>
               <div className="px-2 pb-1.5 flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-black/65">
+                <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-black/65">
                   Songs · Play on iPod ({matchedTracks.length})
                 </span>
               </div>
@@ -453,7 +453,7 @@ export function SiteSearchModal({
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[12.5px] font-bold truncate">{track.title}</div>
-                      <div className="text-[10.5px] text-black/70 group-hover:text-white/75 truncate">
+                      <div className="text-[12px] text-black/70 group-hover:text-white/75 truncate">
                         #{idx + 1} · {track.artist || 'Thewclubbiggs'}
                       </div>
                     </div>
