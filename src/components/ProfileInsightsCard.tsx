@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, Heart, UserPlus, Users } from 'lucide-react';
 import { subscribeProfileInsights, type ProfileInsightsDay } from '../services/profileInsights';
+import { ensureGuestAuth } from '../firebase';
 
 type Range = 7 | 30;
 
@@ -56,9 +57,22 @@ export const ProfileInsightsCard: React.FC<{ profileId: string }> = ({ profileId
   const [blocked, setBlocked] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    let unsub: (() => void) | null = null;
     setBlocked(false);
-    // Fetch twice the range so we can compare with the previous period
-    return subscribeProfileInsights(profileId, range * 2, setSeries, () => setBlocked(true));
+    void ensureGuestAuth().then((uid) => {
+      if (!active) return;
+      if (!uid) {
+        setBlocked(true);
+        return;
+      }
+      // Fetch twice the range so we can compare with the previous period
+      unsub = subscribeProfileInsights(profileId, range * 2, setSeries, () => setBlocked(true));
+    });
+    return () => {
+      active = false;
+      unsub?.();
+    };
   }, [profileId, range]);
 
   const { current, previous, currentDays } = useMemo(() => {

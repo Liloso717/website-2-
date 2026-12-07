@@ -129,13 +129,8 @@ export function IrlAmbassadorView({
         </div>
       )}
 
-      {/* Torn Notebook Form — IRL Brand Ambassador */}
-      <CrinkledNotebookScrap
-        variant={1}
-        tiltDeg={0.4}
-        showPaperclip
-        className="pt-8 pb-10 pl-9 pr-5 sm:pl-14 sm:pr-9 space-y-5"
-      >
+      {/* IRL Brand Ambassador Form */}
+      <CrinkledNotebookScrap className="space-y-5">
         <div>
           <div className="text-[13px] font-mono font-bold uppercase tracking-[0.16em] text-[#35302A]">
             IRL Service · Real-World Representation
@@ -256,10 +251,10 @@ export function IrlAmbassadorView({
                           : [...prev, channel]
                       );
                     }}
-                    className={`px-3 py-2.5 min-h-[44px] rounded-lg border text-xs font-bold text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+                    className={`px-3 py-2.5 min-h-[44px] rounded-xl border text-xs font-bold text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
                       selected
-                        ? 'bg-[#C84B1C] border-[#C84B1C] text-white'
-                        : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+                        ? 'bg-[#141311] border-[#141311] text-white'
+                        : 'bg-[#F5F4F0] border-black/8 text-[#141311] hover:bg-[#EAE7DF]'
                     }`}
                   >
                     <span>{channel}</span>
@@ -271,18 +266,18 @@ export function IrlAmbassadorView({
           </div>
 
           {/* Flexible Day-to-Day Campaign Dates */}
-          <div className="space-y-2.5 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
+          <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#F5F4F0] border border-black/8">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
+              <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#141311]">
                 Flexible Day-to-Day Dates *
               </span>
-              <span className="text-xs font-mono font-bold text-[#C84B1C] tabular-nums">
+              <span className="text-xs font-mono font-bold text-[#141311] tabular-nums">
                 {irlDuration}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-bold text-[#141311] mb-1">
                   Start Date
                 </label>
                 <input
@@ -294,11 +289,11 @@ export function IrlAmbassadorView({
                     setIrlStartDate(next);
                     if (irlEndDate && next > irlEndDate) setIrlEndDate(next);
                   }}
-                  className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none"
+                  className="w-full min-h-[44px] bg-white rounded-xl px-3 py-2 border border-black/10 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-semibold text-[#141311] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-bold text-[#141311] mb-1">
                   End Date
                 </label>
                 <input
@@ -307,7 +302,7 @@ export function IrlAmbassadorView({
                   min={irlStartDate || undefined}
                   value={irlEndDate}
                   onChange={(e) => setIrlEndDate(e.target.value)}
-                  className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none"
+                  className="w-full min-h-[44px] bg-white rounded-xl px-3 py-2 border border-black/10 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-semibold text-[#141311] focus:outline-none"
                 />
               </div>
             </div>
@@ -320,10 +315,10 @@ export function IrlAmbassadorView({
                     playIpodSound('click');
                     setIrlEndDate(shiftDateKey(irlStartDate, days - 1));
                   }}
-                  className={`px-2.5 py-1 rounded-md border text-xs font-bold cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                     irlRangeDays === days
-                      ? 'bg-[#191714] border-[#191714] text-white'
-                      : 'bg-white border-[#8AA7C4]/80 text-[#141210] hover:bg-[#FAF6EE]'
+                      ? 'bg-[#141311] border-[#141311] text-white'
+                      : 'bg-white border-black/10 text-[#141311] hover:bg-[#EAE7DF]'
                   }`}
                 >
                   {days === 1 ? '1 Day' : `${days} Days`}
@@ -334,12 +329,12 @@ export function IrlAmbassadorView({
 
           {/* 02. Brand & Physical Piece Details */}
           <div className="space-y-3 pt-1">
-            <div className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
+            <div className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#141311]">
               02. Brand &amp; IRL Product Line
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Brand / Label Name *
                 </label>
                 <input
@@ -349,11 +344,11 @@ export function IrlAmbassadorView({
                   value={irlBrandName}
                   onChange={(e) => setIrlBrandName(e.target.value)}
                   placeholder="e.g. Streetwear / Luxury House"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Featured Pieces / Collection *
                 </label>
                 <input
@@ -363,12 +358,12 @@ export function IrlAmbassadorView({
                   value={irlProductName}
                   onChange={(e) => setIrlProductName(e.target.value)}
                   placeholder="e.g. FW26 Outerwear Capsule & Footwear"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-bold text-[#141311] mb-1.5">
                 Brand / Lookbook URL (optional)
               </label>
               <input
@@ -377,7 +372,7 @@ export function IrlAmbassadorView({
                 value={irlProductUrl}
                 onChange={(e) => setIrlProductUrl(e.target.value)}
                 placeholder="https://yourbrand.com/lookbook"
-                className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
           </div>
@@ -385,7 +380,7 @@ export function IrlAmbassadorView({
           {/* 03. Sponsorship / Ambassador Fee & Contact */}
           <div className="space-y-3 pt-1">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
+              <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#141311]">
                 03. Sponsorship / Ambassador Fee (USD) *
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -397,10 +392,10 @@ export function IrlAmbassadorView({
                       playIpodSound('click');
                       setIrlFeeInput(preset);
                     }}
-                    className={`px-2.5 py-1 rounded border text-xs font-mono font-bold tabular-nums cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold tabular-nums cursor-pointer transition-colors ${
                       irlFeeInput === preset
-                        ? 'bg-[#191714] border-[#191714] text-white'
-                        : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+                        ? 'bg-[#141311] border-[#141311] text-white'
+                        : 'bg-[#F5F4F0] border-black/8 text-[#141311] hover:bg-[#EAE7DF]'
                     }`}
                   >
                     ${Number(preset).toLocaleString()}
@@ -409,10 +404,10 @@ export function IrlAmbassadorView({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-white/75 rounded-md px-3 py-1.5 border border-[#2B251F]/35 focus-within:border-[#C84B1C]">
+            <div className="flex items-center gap-2 min-h-[46px] bg-[#F5F4F0] rounded-xl px-3.5 border border-black/8 focus-within:border-[#141311] focus-within:ring-2 focus-within:ring-[#141311]/15">
               <span
                 aria-hidden="true"
-                className="text-base font-bold text-[#11100E] select-none"
+                className="text-base font-bold text-[#57534E] select-none"
               >
                 $
               </span>
@@ -424,13 +419,13 @@ export function IrlAmbassadorView({
                 value={irlFeeInput}
                 onChange={(e) => setIrlFeeInput(e.target.value)}
                 placeholder="2500"
-                className="w-full bg-transparent py-1 text-base font-bold text-[#11100E] tabular-nums focus:outline-none"
+                className="w-full bg-transparent py-2 text-base font-bold text-[#141311] placeholder:text-[#A8A29E] tabular-nums focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Contact Name / Agency *
                 </label>
                 <input
@@ -440,11 +435,11 @@ export function IrlAmbassadorView({
                   value={irlContactName}
                   onChange={(e) => setIrlContactName(e.target.value)}
                   placeholder="Your name or agency"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Billing Email *
                 </label>
                 <input
@@ -454,13 +449,13 @@ export function IrlAmbassadorView({
                   value={irlContactEmail}
                   onChange={(e) => setIrlContactEmail(e.target.value)}
                   placeholder="partnerships@brand.com"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-bold text-[#141311] mb-1.5">
                 Sizing, Wardrobe Seeding, Event Dates &amp; Deliverables
               </label>
               <textarea
@@ -469,7 +464,7 @@ export function IrlAmbassadorView({
                 value={irlNotes}
                 onChange={(e) => setIrlNotes(e.target.value)}
                 placeholder="Share clothing/shoe seeding details, target city or event dates, photo/video usage rights, and deliverables..."
-                className="w-full bg-white/75 rounded-md p-2.5 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm leading-relaxed font-medium text-[#11100E] placeholder:text-[#5E5850] focus:outline-none resize-y min-h-[82px]"
+                className="w-full bg-[#F5F4F0] rounded-xl p-3 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm leading-relaxed font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none resize-y min-h-[82px]"
               />
             </div>
           </div>
@@ -478,7 +473,7 @@ export function IrlAmbassadorView({
             <button
               type="submit"
               disabled={irlSubmitting || parsedIrlFee < 1}
-              className="flex-1 py-3 px-5 min-h-[46px] rounded-lg bg-[#191714] hover:bg-[#C84B1C] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+              className="flex-1 py-3 px-5 min-h-[46px] rounded-xl bg-[#141311] hover:bg-[#292524] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
             >
               <Sparkles className="w-4 h-4 shrink-0" />
               <span className="tabular-nums">
@@ -513,9 +508,9 @@ export function IrlAmbassadorView({
                   attendeeEmail: irlContactEmail.trim() || currentUser?.email || undefined,
                 });
               }}
-              className="sm:w-auto py-3 px-5 min-h-[46px] rounded-lg bg-white hover:bg-[#F5F1E7] text-[#141210] border border-[#2B251F]/35 font-bold text-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+              className="sm:w-auto py-3 px-5 min-h-[46px] rounded-xl bg-[#F5F4F0] hover:bg-[#EAE7DF] text-[#141311] border border-black/10 font-bold text-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
-              <Calendar className="w-4 h-4 text-[#C84B1C]" strokeWidth={2.2} />
+              <Calendar className="w-4 h-4 text-[#141311]" strokeWidth={2.2} />
               <span>Hold Kickoff Call</span>
             </button>
           </div>

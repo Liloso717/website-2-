@@ -1900,8 +1900,21 @@ export function getOrCreateVisitorSessionId(): string {
   }
 }
 
+function isTransientOfflineError(error: unknown): boolean {
+  if (!error) return false;
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String((error as { code?: unknown }).code || '') : '';
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    code === 'unavailable' ||
+    msg.includes('client is offline') ||
+    msg.includes('Failed to get document because the client is offline') ||
+    msg.includes('Could not reach Cloud Firestore backend')
+  );
+}
+
 export async function recordSiteVisitOnce(): Promise<void> {
   if (typeof window === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   let isReturningVisitor = false;
   try {
     if (sessionStorage.getItem(VISIT_COUNTED_KEY) === '1') return;
@@ -1916,52 +1929,47 @@ export async function recordSiteVisitOnce(): Promise<void> {
   const nowIso = new Date().toISOString().slice(0, 40);
 
   try {
-    const snap = await getDoc(statsRef);
-    if (snap.exists()) {
-      await updateDoc(statsRef, {
+    await setDoc(
+      statsRef,
+      {
         totalVisits: increment(1),
         updatedAt: nowIso,
-      });
-    } else {
-      await setDoc(statsRef, {
-        totalVisits: 1,
-        updatedAt: nowIso,
-      });
-    }
+      },
+      { merge: true }
+    );
   } catch (error) {
-    try {
-      handleFirestoreError(error, OperationType.WRITE, 'site_stats/global');
-    } catch {}
+    if (!isTransientOfflineError(error)) {
+      try {
+        handleFirestoreError(error, OperationType.WRITE, 'site_stats/global');
+      } catch {}
+    }
   }
 
   try {
-    const dailySnap = await getDoc(dailyRef);
-    if (dailySnap.exists()) {
-      await updateDoc(dailyRef, {
+    await setDoc(
+      dailyRef,
+      {
+        dateKey: todayKey,
         totalVisits: increment(1),
         newVisits: increment(isReturningVisitor ? 0 : 1),
         returningVisits: increment(isReturningVisitor ? 1 : 0),
+        clubExplorers: increment(0),
         updatedAt: nowIso,
-      });
-    } else {
-      await setDoc(dailyRef, {
-        dateKey: todayKey,
-        totalVisits: 1,
-        newVisits: isReturningVisitor ? 0 : 1,
-        returningVisits: isReturningVisitor ? 1 : 0,
-        clubExplorers: 0,
-        updatedAt: nowIso,
-      });
-    }
+      },
+      { merge: true }
+    );
   } catch (error) {
-    try {
-      handleFirestoreError(error, OperationType.WRITE, `site_stats/daily_${todayKey}`);
-    } catch {}
+    if (!isTransientOfflineError(error)) {
+      try {
+        handleFirestoreError(error, OperationType.WRITE, `site_stats/daily_${todayKey}`);
+      } catch {}
+    }
   }
 }
 
 export async function recordClubExplorerVisit(): Promise<void> {
   if (typeof window === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   try {
     if (sessionStorage.getItem(CLUB_EXPLORER_COUNTED_KEY) === '1') return;
     sessionStorage.setItem(CLUB_EXPLORER_COUNTED_KEY, '1');
@@ -1971,22 +1979,18 @@ export async function recordClubExplorerVisit(): Promise<void> {
   const dailyRef = doc(db, 'site_stats', `daily_${todayKey}`);
   const nowIso = new Date().toISOString().slice(0, 40);
   try {
-    const dailySnap = await getDoc(dailyRef);
-    if (dailySnap.exists()) {
-      await updateDoc(dailyRef, {
+    await setDoc(
+      dailyRef,
+      {
+        dateKey: todayKey,
+        totalVisits: increment(0),
+        newVisits: increment(0),
+        returningVisits: increment(0),
         clubExplorers: increment(1),
         updatedAt: nowIso,
-      });
-    } else {
-      await setDoc(dailyRef, {
-        dateKey: todayKey,
-        totalVisits: 1,
-        newVisits: 1,
-        returningVisits: 0,
-        clubExplorers: 1,
-        updatedAt: nowIso,
-      });
-    }
+      },
+      { merge: true }
+    );
   } catch {}
 }
 

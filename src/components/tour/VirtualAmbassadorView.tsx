@@ -151,13 +151,8 @@ export function VirtualAmbassadorView({
         </div>
       )}
 
-      {/* Torn Notebook Form — Virtual Brand Ambassador */}
-      <CrinkledNotebookScrap
-        variant={0}
-        tiltDeg={-0.4}
-        showPaperclip
-        className="pt-8 pb-10 pl-9 pr-5 sm:pl-14 sm:pr-9 space-y-5"
-      >
+      {/* Virtual Brand Ambassador Form */}
+      <CrinkledNotebookScrap className="space-y-5">
         <div>
           <div className="text-[13px] font-mono font-bold uppercase tracking-[0.16em] text-[#35302A]">
             Virtual Service · Interactive Digital Closet
@@ -283,10 +278,10 @@ export function VirtualAmbassadorView({
                           : [...prev, slot]
                       );
                     }}
-                    className={`px-3 py-2.5 min-h-[44px] rounded-lg border text-xs font-bold text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
+                    className={`px-3 py-2.5 min-h-[44px] rounded-xl border text-xs font-bold text-left flex items-center justify-between gap-1.5 cursor-pointer transition-colors ${
                       selected
-                        ? 'bg-[#C84B1C] border-[#C84B1C] text-white'
-                        : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+                        ? 'bg-[#141311] border-[#141311] text-white'
+                        : 'bg-[#F5F4F0] border-black/8 text-[#141311] hover:bg-[#EAE7DF]'
                     }`}
                   >
                     <span>{slot}</span>
@@ -325,10 +320,10 @@ export function VirtualAmbassadorView({
                         );
                       }
                     }}
-                    className={`px-2.5 py-2.5 min-h-[54px] rounded-lg border text-left cursor-pointer transition-colors ${
+                    className={`px-3 py-2.5 min-h-[54px] rounded-xl border text-left cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#191714] border-[#191714] text-white'
-                        : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+                        ? 'bg-[#141311] border-[#141311] text-white'
+                        : 'bg-[#F5F4F0] border-black/8 text-[#141311] hover:bg-[#EAE7DF]'
                     }`}
                   >
                     <div className="text-xs font-bold leading-tight">
@@ -336,7 +331,7 @@ export function VirtualAmbassadorView({
                     </div>
                     <div
                       className={`text-[12px] mt-0.5 leading-snug ${
-                        active ? 'text-white/75' : 'text-[#4A433A]'
+                        active ? 'text-white/75' : 'text-[#57534E]'
                       }`}
                     >
                       {meta.hint}
@@ -347,12 +342,12 @@ export function VirtualAmbassadorView({
             </div>
 
             {virtualCadence !== 'Custom Dates' ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F5F4F0] border border-black/8">
                 <div>
-                  <div className="text-xs font-bold text-[#141210]">
+                  <div className="text-xs font-bold text-[#141311]">
                     Flexible Run Length ({selectedVirtualCadenceMeta.unitPlural})
                   </div>
-                  <div className="text-[13px] text-[#4A433A] mt-0.5">
+                  <div className="text-[13px] text-[#57534E] mt-0.5">
                     Adjust anytime — no fixed 30/90/seasonal lock-in
                   </div>
                 </div>
@@ -364,18 +359,18 @@ export function VirtualAmbassadorView({
                       setVirtualDurationUnits((prev) => Math.max(1, prev - 1));
                     }}
                     aria-label="Decrease placement duration"
-                    className="w-9 h-9 rounded-md bg-[#191714] hover:bg-[#C84B1C] text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
+                    className="w-9 h-9 rounded-lg bg-[#141311] hover:bg-[#292524] text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <div className="min-w-[104px] text-center tabular-nums">
-                    <div className="text-sm font-bold text-[#141210]">
+                    <div className="text-sm font-bold text-[#141311]">
                       {clampedVirtualUnits}{' '}
                       {clampedVirtualUnits === 1
                         ? selectedVirtualCadenceMeta.unitLabel
                         : selectedVirtualCadenceMeta.unitPlural}
                     </div>
-                    <div className="text-[12px] font-mono text-[#524A40] uppercase">
+                    <div className="text-[12px] font-mono text-[#78716C] uppercase">
                       {virtualCadence} Plan
                     </div>
                   </div>
@@ -388,17 +383,17 @@ export function VirtualAmbassadorView({
                       );
                     }}
                     aria-label="Increase placement duration"
-                    className="w-9 h-9 rounded-md bg-[#191714] hover:bg-[#C84B1C] text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
+                    className="w-9 h-9 rounded-lg bg-[#141311] hover:bg-[#292524] text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="space-y-2.5 p-3 rounded-lg bg-white/80 border border-[#2B251F]/25">
+              <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#F5F4F0] border border-black/8">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
+                    <label className="block text-[13px] font-bold text-[#141311] mb-1">
                       Start Date *
                     </label>
                     <input
@@ -412,11 +407,11 @@ export function VirtualAmbassadorView({
                           setVirtualEndDate(nextStart);
                         }
                       }}
-                      className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                      className="w-full min-h-[44px] bg-white rounded-xl px-3 py-2 border border-black/10 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-semibold text-[#141311] focus:outline-none transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="block text-[13px] font-bold text-[#1E1B18] mb-1">
+                    <label className="block text-[13px] font-bold text-[#141311] mb-1">
                       End Date *
                     </label>
                     <input
@@ -425,7 +420,7 @@ export function VirtualAmbassadorView({
                       min={virtualLaunchDate || undefined}
                       value={virtualEndDate}
                       onChange={(e) => setVirtualEndDate(e.target.value)}
-                      className="w-full bg-white rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                      className="w-full min-h-[44px] bg-white rounded-xl px-3 py-2 border border-black/10 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-semibold text-[#141311] focus:outline-none transition-colors"
                     />
                   </div>
                 </div>
@@ -438,10 +433,10 @@ export function VirtualAmbassadorView({
                         playIpodSound('click');
                         setVirtualEndDate(shiftDateKey(virtualLaunchDate, days - 1));
                       }}
-                      className={`px-2.5 py-1 rounded-md border text-[13px] font-bold cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1.5 rounded-lg border text-[13px] font-bold cursor-pointer transition-colors ${
                         customVirtualRangeDays === days
-                          ? 'bg-[#191714] border-[#191714] text-white'
-                          : 'bg-white border-[#C4BCB0] text-[#141210] hover:bg-[#FAF6EE]'
+                          ? 'bg-[#141311] border-[#141311] text-white'
+                          : 'bg-white border-black/10 text-[#141311] hover:bg-[#EAE7DF]'
                       }`}
                     >
                       {days === 1 ? '1 Day' : `${days} Days`}
@@ -454,12 +449,12 @@ export function VirtualAmbassadorView({
 
           {/* 02. Brand & Digital Product Details */}
           <div className="space-y-3 pt-1">
-            <div className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
+            <div className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#141311]">
               02. Brand &amp; Featured Digital Product
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Brand / Label Name *
                 </label>
                 <input
@@ -469,11 +464,11 @@ export function VirtualAmbassadorView({
                   value={virtualBrandName}
                   onChange={(e) => setVirtualBrandName(e.target.value)}
                   placeholder="e.g. Chrome Atelier"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Product / Piece for Digital Closet *
                 </label>
                 <input
@@ -483,13 +478,13 @@ export function VirtualAmbassadorView({
                   value={virtualProductName}
                   onChange={(e) => setVirtualProductName(e.target.value)}
                   placeholder="e.g. FW26 Leather Moto Jacket"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Product or 3D Asset URL (optional)
                 </label>
                 <input
@@ -498,11 +493,11 @@ export function VirtualAmbassadorView({
                   value={virtualProductUrl}
                   onChange={(e) => setVirtualProductUrl(e.target.value)}
                   placeholder="https://yourbrand.com/item"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Target Closet Drop Date *
                 </label>
                 <input
@@ -510,7 +505,7 @@ export function VirtualAmbassadorView({
                   type="date"
                   value={virtualLaunchDate}
                   onChange={(e) => setVirtualLaunchDate(e.target.value)}
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -519,7 +514,7 @@ export function VirtualAmbassadorView({
           {/* 03. Placement / Sponsorship Fee & Contact */}
           <div className="space-y-3 pt-1">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1E1B18]">
+              <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#141311]">
                 03. Placement / Sponsorship Fee (USD) *
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -531,10 +526,10 @@ export function VirtualAmbassadorView({
                       playIpodSound('click');
                       setVirtualFeeInput(preset);
                     }}
-                    className={`px-2.5 py-1 rounded border text-xs font-mono font-bold tabular-nums cursor-pointer transition-colors ${
+                    className={`px-2.5 py-1 rounded-lg border text-xs font-mono font-bold tabular-nums cursor-pointer transition-colors ${
                       virtualFeeInput === preset
-                        ? 'bg-[#191714] border-[#191714] text-white'
-                        : 'bg-white/85 border-[#8AA7C4]/80 text-[#141210] hover:bg-white'
+                        ? 'bg-[#141311] border-[#141311] text-white'
+                        : 'bg-[#F5F4F0] border-black/8 text-[#141311] hover:bg-[#EAE7DF]'
                     }`}
                   >
                     ${Number(preset).toLocaleString()}
@@ -543,10 +538,10 @@ export function VirtualAmbassadorView({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-white/75 rounded-md px-3 py-1.5 border border-[#2B251F]/35 focus-within:border-[#C84B1C]">
+            <div className="flex items-center gap-2 min-h-[46px] bg-[#F5F4F0] rounded-xl px-3.5 border border-black/8 focus-within:border-[#141311] focus-within:ring-2 focus-within:ring-[#141311]/15">
               <span
                 aria-hidden="true"
-                className="text-base font-bold text-[#11100E] select-none"
+                className="text-base font-bold text-[#57534E] select-none"
               >
                 $
               </span>
@@ -558,13 +553,13 @@ export function VirtualAmbassadorView({
                 value={virtualFeeInput}
                 onChange={(e) => setVirtualFeeInput(e.target.value)}
                 placeholder="1500"
-                className="w-full bg-transparent py-1 text-base font-bold text-[#11100E] tabular-nums focus:outline-none"
+                className="w-full bg-transparent py-2 text-base font-bold text-[#141311] placeholder:text-[#A8A29E] tabular-nums focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Contact Name / Agency *
                 </label>
                 <input
@@ -574,11 +569,11 @@ export function VirtualAmbassadorView({
                   value={virtualContactName}
                   onChange={(e) => setVirtualContactName(e.target.value)}
                   placeholder="Your name or agency"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+                <label className="block text-xs font-bold text-[#141311] mb-1.5">
                   Billing Email *
                 </label>
                 <input
@@ -588,13 +583,13 @@ export function VirtualAmbassadorView({
                   value={virtualContactEmail}
                   onChange={(e) => setVirtualContactEmail(e.target.value)}
                   placeholder="partnerships@brand.com"
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5E5850] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-bold text-[#141311] mb-1.5">
                 3D Model, Colorway, Logo &amp; Digital Closet Notes
               </label>
               <textarea
@@ -603,7 +598,7 @@ export function VirtualAmbassadorView({
                 value={virtualNotes}
                 onChange={(e) => setVirtualNotes(e.target.value)}
                 placeholder="Share GLB/USDZ texture link, colorway reference, interactive click-through URL, or brand tag copy..."
-                className="w-full bg-white/75 rounded-md p-2.5 border border-[#2B251F]/30 focus:border-[#C84B1C] text-sm leading-relaxed font-medium text-[#11100E] placeholder:text-[#5E5850] focus:outline-none resize-y min-h-[82px]"
+                className="w-full bg-[#F5F4F0] rounded-xl p-3 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm leading-relaxed font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none resize-y min-h-[82px]"
               />
             </div>
           </div>
@@ -612,7 +607,7 @@ export function VirtualAmbassadorView({
             <button
               type="submit"
               disabled={virtualSubmitting || parsedVirtualFee < 1}
-              className="flex-1 py-3 px-5 min-h-[46px] rounded-lg bg-[#191714] hover:bg-[#C84B1C] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+              className="flex-1 py-3 px-5 min-h-[46px] rounded-xl bg-[#141311] hover:bg-[#292524] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
             >
               <Shirt className="w-4 h-4 shrink-0" />
               <span className="tabular-nums">
@@ -650,9 +645,9 @@ export function VirtualAmbassadorView({
                     virtualContactEmail.trim() || currentUser?.email || undefined,
                 });
               }}
-              className="sm:w-auto py-3 px-5 min-h-[46px] rounded-lg bg-white hover:bg-[#F5F1E7] text-[#141210] border border-[#2B251F]/35 font-bold text-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+              className="sm:w-auto py-3 px-5 min-h-[46px] rounded-xl bg-[#F5F4F0] hover:bg-[#EAE7DF] text-[#141311] border border-black/10 font-bold text-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
-              <Calendar className="w-4 h-4 text-[#C84B1C]" strokeWidth={2.2} />
+              <Calendar className="w-4 h-4 text-[#141311]" strokeWidth={2.2} />
               <span>Hold Kickoff Call</span>
             </button>
           </div>

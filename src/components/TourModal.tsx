@@ -56,6 +56,13 @@ import {
 import { RADIO_PAYMENT_METHODS, VIRTUAL_CADENCE_META } from './tour/bookingPresets';
 import { MenuView } from './tour/MenuView';
 import { SimpleBookMeView } from './tour/SimpleBookMeView';
+import {
+  loadSavedBookings,
+  QUICK_BOOKING_STORAGE_KEY,
+  type QuickBookingLaunchPayload,
+  QuickBookingSheet,
+  type SavedBookingCard,
+} from './tour/QuickBookingSheet';
 import { BookMeView } from './tour/BookMeView';
 import { TicketsView } from './tour/TicketsView';
 import { SponsorView } from './tour/SponsorView';
@@ -64,8 +71,8 @@ import { VirtualAmbassadorView } from './tour/VirtualAmbassadorView';
 import { IrlAmbassadorView } from './tour/IrlAmbassadorView';
 export { type BookingSubView } from './tour/types';
 
-const Live3DTourGlobe = lazy(() =>
-  import('./Live3DTourGlobe').then((m) => ({ default: m.Live3DTourGlobe }))
+const WorldBookingMap = lazy(() =>
+  import('./WorldBookingMap').then((m) => ({ default: m.WorldBookingMap }))
 );
 
 export function TourModal({
@@ -110,6 +117,13 @@ export function TourModal({
   const [submittingCustomShow, setSubmittingCustomShow] = useState(false);
   const [customShowRef, setCustomShowRef] = useState<string | null>(null);
   const [bookMeReceipt, setBookMeReceipt] = useState<CrumpleReceiptData | null>(null);
+  const [savedBookings, setSavedBookings] = useState<SavedBookingCard[]>(() =>
+    loadSavedBookings()
+  );
+  const [quickBookingLaunch, setQuickBookingLaunch] =
+    useState<QuickBookingLaunchPayload | null>(null);
+  const [quickBookingReceipt, setQuickBookingReceipt] =
+    useState<CrumpleReceiptData | null>(null);
   const [cityRequests, setCityRequests] = useState<TourCityRequest[]>([]);
   const [reqCity, setReqCity] = useState('');
   const [reqState, setReqState] = useState('');
@@ -278,6 +292,14 @@ export function TourModal({
   }, [initialSubView]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(QUICK_BOOKING_STORAGE_KEY, JSON.stringify(savedBookings));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [savedBookings]);
+
+  useEffect(() => {
     const unsub = subscribeTourCityRequests(
       (list) => setCityRequests(list),
       () => {}
@@ -385,14 +407,6 @@ export function TourModal({
     }
   };
 
-  const isTornPaperView =
-    subView === 'book-me' ||
-    subView === 'tickets' ||
-    subView === 'sponsor' ||
-    subView === 'radio-ads' ||
-    subView === 'virtual-ambassador' ||
-    subView === 'irl-ambassador';
-
   return (
     <div ref={containerRef} className="space-y-2.5 sm:space-y-3 animate-fadeIn">
       {/* Top Bar: Compact Single-Row Navigation & Calendar Utilities */}
@@ -449,7 +463,7 @@ export function TourModal({
             }`}
           >
             <Globe2 className="w-3.5 h-3.5" strokeWidth={2.2} />
-            <span>3D Tour Map</span>
+            <span>World Map</span>
           </button>
           {currentUser ? (
             <span className="text-[13px] sm:text-[13px] text-emerald-300 flex items-center gap-1 whitespace-nowrap">
@@ -503,18 +517,33 @@ export function TourModal({
         </div>
       )}
 
+      {/* Quick Booking Confirmation Receipt */}
+      {quickBookingReceipt && (
+        <div className="animate-fadeIn">
+          <CrumpleReceipt
+            receipt={quickBookingReceipt}
+            actionLabel="Done"
+            onAction={() => setQuickBookingReceipt(null)}
+          />
+        </div>
+      )}
+
       {/* ==================================================================== */}
       {/* STEP 1: BIG FOLDER HUB (QUICK BOOKING · 5 FOLDERS · FULL LIST)       */}
       {/* ==================================================================== */}
       {subView === 'menu' && bookMeHubView === 'intro-folder' && (
         <SimpleBookMeView
-          availabilityByDate={availabilityByDate}
           currentUser={currentUser}
-          navigateSubView={navigateSubView}
-          onOpenCalendar={onOpenCalendar}
+          savedBookings={savedBookings}
+          onDeleteSavedBooking={(id) =>
+            setSavedBookings((prev) => prev.filter((item) => item.id !== id))
+          }
+          onOpenQuickBooking={() =>
+            setQuickBookingLaunch({
+              nonce: Date.now(),
+            })
+          }
           setPendingBooking={setPendingBooking}
-          setTourBookingForm={setTourBookingForm}
-          tourBookingForm={tourBookingForm}
           onOpenFolder={(folderId) => {
             setSelectedMenuFolderId(folderId);
             setBookMeHubView('folder');
@@ -543,12 +572,31 @@ export function TourModal({
           setServiceQuery={setServiceQuery}
           setServiceSort={setServiceSort}
           setTourBookingForm={setTourBookingForm}
+          onQuickBookPreset={(preset) => {
+            setTourBookingForm((prev) => ({
+              ...prev,
+              type: preset.value,
+            }));
+            setQuickBookingLaunch({
+              nonce: Date.now(),
+              service: preset.label,
+              group: preset.group,
+              routeTo: preset.routeTo,
+            });
+          }}
+          onQuickBookDate={(dateKey) => {
+            setQuickBookingLaunch({
+              nonce: Date.now(),
+              date: dateKey,
+              group: 'book-me',
+            });
+          }}
           upcomingOpenDates={upcomingOpenDates}
         />
       )}
 
       {/* ==================================================================== */}
-      {/* STEP 2: CRINKLED BLUE-RULED TORN NOTEBOOK PAPER ON WOOD DESK         */}
+      {/* STEP 2: DIRECT BOOKING FORM                                          */}
       {/* ==================================================================== */}
       {subView === 'book-me' && (
         <BookMeView
@@ -577,7 +625,7 @@ export function TourModal({
       )}
 
       {/* ==================================================================== */}
-      {/* STEP 2B: CITY STOP FOR TOUR — SAME CRINKLED BLUE-RULED TORN PAPER    */}
+      {/* STEP 2B: SHOW TICKETS & CITY STOP REQUESTS                           */}
       {/* ==================================================================== */}
       {subView === 'tickets' && (
         <TicketsView
@@ -787,20 +835,21 @@ export function TourModal({
       )}
 
       {/* ==================================================================== */}
-      {/* INTERACTIVE 3D REALISTIC EARTH BOOKING / TOUR GLOBE                  */}
+      {/* WORLD BOOKING MAP WITH PINNED BOOK ME STICKY NOTES                   */}
       {/* ==================================================================== */}
       {subView === 'tour-map' && (
         <div className="space-y-3 animate-fadeIn">
           <Suspense
             fallback={
-              <div className="rounded-2xl border border-white/15 bg-[#0A101B] p-8 text-center text-xs text-white/65">
-                Loading Interactive 3D Earth Booking Globe…
+              <div className="rounded-2xl border border-white/15 bg-[#0C1422] p-8 text-center text-xs text-white/65">
+                Loading World Booking Map…
               </div>
             }
           >
-            <Live3DTourGlobe
+            <WorldBookingMap
               scheduledStops={globeScheduledStops}
               cityRequests={cityRequests}
+              savedBookings={savedBookings}
               onSelectDateKey={(dateKey) => {
                 onOpenCalendar?.(dateKey);
               }}
@@ -810,7 +859,13 @@ export function TourModal({
                   city: `${city}, ${country}`,
                   type: 'City Stop for Tour',
                 }));
-                navigateSubView('book-me');
+                setQuickBookingLaunch({
+                  nonce: Date.now(),
+                  service: 'City Stop for Tour',
+                  city: `${city}, ${country}`,
+                  group: 'book-me',
+                  routeTo: 'tickets',
+                });
               }}
               onRequestCityStop={(city, country) => {
                 setReqCity(city);
@@ -831,13 +886,7 @@ export function TourModal({
         )}
 
       {/* Official Business Footer */}
-      <div
-        className={`pt-3 border-t flex flex-wrap justify-between items-center gap-2 text-xs ${
-          isTornPaperView
-            ? 'border-white/15 text-white/80'
-            : 'border-white/10 text-white/70'
-        }`}
-      >
+      <div className="pt-3 border-t border-white/10 text-white/75 flex flex-wrap justify-between items-center gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-[#F3E5AB]">{BIZ_CONTACT.legalName}</span>
           <span aria-hidden="true" className="text-white/30">
@@ -855,6 +904,22 @@ export function TourModal({
           Copy Email
         </button>
       </div>
+
+      {/* Shared Quick Booking Sheet (Big Folder · Index Tabs · Full List · 3D Globe) */}
+      <QuickBookingSheet
+        launch={quickBookingLaunch}
+        onClose={() => setQuickBookingLaunch(null)}
+        availabilityByDate={availabilityByDate}
+        currentUser={currentUser}
+        navigateSubView={navigateSubView}
+        onOpenCalendar={onOpenCalendar}
+        setTourBookingForm={setTourBookingForm}
+        tourBookingForm={tourBookingForm}
+        onBookingCreated={(newCard, receipt) => {
+          setSavedBookings((prev) => [newCard, ...prev].slice(0, 12));
+          setQuickBookingReceipt(receipt);
+        }}
+      />
     </div>
   );
 }

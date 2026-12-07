@@ -4,7 +4,7 @@
  */
 
 import { recordProfileInsight } from '../services/profileInsights';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Briefcase,

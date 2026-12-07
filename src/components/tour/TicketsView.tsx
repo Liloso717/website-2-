@@ -110,24 +110,19 @@ export function TicketsView({
 
       {ticketSectionTab === 'city-request' && (
       <WoodWritingDesk>
-      <CrinkledNotebookScrap
-        variant={1}
-        tiltDeg={-0.95}
-        showPaperclip
-        className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-4"
-      >
+      <CrinkledNotebookScrap className="space-y-4">
         <div>
-          <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#2C2823]">
-            Tour Routing Sheet
+          <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#78716C]">
+            Tour Routing Request
           </div>
           <h2
-            className="text-2xl sm:text-3xl font-semibold text-[#181613] mt-0.5"
+            className="text-2xl sm:text-3xl font-semibold text-[#141311] mt-0.5"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
             City Stop for Tour
           </h2>
-          <p className="text-[#4F4941] text-xs sm:text-sm mt-1">
-            Write your city, country, and the song you want performed live.
+          <p className="text-[#57534E] text-xs sm:text-sm mt-1">
+            Share your city, country, and the song you want performed live.
           </p>
         </div>
 
@@ -204,7 +199,7 @@ export function TicketsView({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 Your City *
               </label>
               <input
@@ -214,11 +209,11 @@ export function TicketsView({
                 value={reqCity}
                 onChange={(e) => setReqCity(e.target.value)}
                 placeholder="Nashville, Atlanta, Houston, London..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 State / Country
               </label>
               <input
@@ -227,11 +222,11 @@ export function TicketsView({
                 value={reqState}
                 onChange={(e) => setReqState(e.target.value)}
                 placeholder="TN, GA, UK..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 Song You Wanna Hear Live *
               </label>
               <input
@@ -241,11 +236,11 @@ export function TicketsView({
                 value={reqSong}
                 onChange={(e) => setReqSong(e.target.value)}
                 placeholder="Just Heat, Takin Trips, Fat Mac..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 Your Name / @Handle (Optional)
               </label>
               <input
@@ -254,7 +249,7 @@ export function TicketsView({
                 value={reqFanName}
                 onChange={(e) => setReqFanName(e.target.value)}
                 placeholder="@yourhandle"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
           </div>
@@ -262,14 +257,14 @@ export function TicketsView({
           <div className="pt-1">
             <label
               htmlFor="tour-stop-budget-line"
-              className="block text-[13px] font-semibold text-[#1E1B18] mb-1"
+              className="block text-[13px] font-semibold text-[#141311] mb-1.5"
             >
-              Budget
+              Budget (Optional)
             </label>
-            <div className="flex items-end gap-2">
+            <div className="flex items-center gap-2 min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 border border-black/8 focus-within:border-[#141311] focus-within:ring-2 focus-within:ring-[#141311]/15 transition-colors">
               <span
                 aria-hidden="true"
-                className="text-base font-bold text-[#181613] pb-1.5 select-none"
+                className="text-sm font-bold text-[#57534E] select-none"
               >
                 $
               </span>
@@ -279,8 +274,9 @@ export function TicketsView({
                 maxLength={80}
                 value={reqBudget}
                 onChange={(e) => setReqBudget(e.target.value)}
+                placeholder="Optional venue or promoter budget"
                 aria-label="Enter your budget"
-                className="w-full bg-transparent border-0 border-b-2 border-dotted border-[#2B251F]/80 focus:border-[#C84B1C] py-1.5 text-base font-semibold text-[#181613] focus:outline-none transition-colors"
+                className="w-full bg-transparent py-2 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none"
               />
             </div>
           </div>
@@ -288,48 +284,44 @@ export function TicketsView({
           <button
             type="submit"
             disabled={reqSubmitting}
-            className="w-full py-3 px-5 min-h-[44px] rounded-lg bg-[#191714] hover:bg-[#C84B1C] text-[#F4F1E8] text-xs sm:text-sm font-semibold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+            className="w-full py-3 px-5 min-h-[46px] rounded-xl bg-[#141311] hover:bg-[#292524] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{reqSubmitting ? 'Sending Sheet...' : 'Pin My City & Song'}</span>
+            <span>{reqSubmitting ? 'Sending Request...' : 'Submit City & Song'}</span>
           </button>
         </form>
       </CrinkledNotebookScrap>
 
-      {/* Same Crinkled Blue-Ruled Torn Sheet: Live Fan City & Song Board */}
-      <CrinkledNotebookScrap
-        variant={3}
-        tiltDeg={0.85}
-        className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-3"
-      >
-        <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#2C2823]">
+      {/* Live Fan City & Song Board */}
+      <CrinkledNotebookScrap className="space-y-3">
+        <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#57534E]">
           <span className="inline-flex items-center gap-1.5 font-semibold">
-            <Music2 className="w-3.5 h-3.5 text-[#C84B1C]" />
+            <Music2 className="w-3.5 h-3.5 text-[#141311]" />
             <span>Fan City &amp; Song Requests ({cityRequests.length})</span>
           </span>
         </div>
         {cityRequests.length === 0 ? (
-          <p className="text-xs text-[#2C2823]">
-            Be the first to write your city and favorite song above.
+          <p className="text-xs text-[#57534E]">
+            Be the first to submit your city and favorite song above.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[240px] overflow-y-auto pr-1">
             {cityRequests.slice(0, 14).map((req) => (
               <div
                 key={req.requestId}
-                className="px-3 py-2 border-b border-[#8AA7C4]/55 bg-white/35 flex items-center justify-between gap-2"
+                className="px-3.5 py-2.5 rounded-xl border border-black/8 bg-[#F5F4F0] flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#181613] truncate">
+                  <div className="text-xs font-semibold text-[#141311] truncate">
                     {req.city}
                     {req.stateOrCountry ? `, ${req.stateOrCountry}` : ''}
                   </div>
-                  <div className="text-[13px] text-[#B84317] truncate">
+                  <div className="text-[13px] text-[#57534E] truncate">
                     Song: {req.songTitle}
                   </div>
                 </div>
                 {req.fanName && (
-                  <span className="text-[12px] font-mono text-[#2C2823] shrink-0 truncate max-w-[90px]">
+                  <span className="text-[12px] font-mono text-[#78716C] shrink-0 truncate max-w-[90px]">
                     {req.fanName}
                   </span>
                 )}

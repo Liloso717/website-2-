@@ -150,9 +150,9 @@ export const BOOK_ME_PRESETS: BookMePresetItem[] = [
     group: 'book-me',
   },
   {
-    label: 'Interactive 3D Booking & Tour Globe',
-    value: 'Interactive 3D Booking & Tour Globe',
-    detail: 'Spin Earth, explore active tour stops & request your city',
+    label: '3D World Map & Sticky Notes',
+    value: '3D World Map & Sticky Notes',
+    detail: 'Orbit the 3D gallery world map, inspect pinned Book Me sticky notes & lock your city',
     group: 'book-me',
     routeTo: 'tour-map',
   },

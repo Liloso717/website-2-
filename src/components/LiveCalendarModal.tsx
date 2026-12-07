@@ -42,9 +42,9 @@ import {
 } from '../services/community';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { playIpodSound } from '../utils/ipodSounds';
-import type { GlobeScheduledStop } from './Live3DTourGlobe';
-const Live3DTourGlobe = lazy(() =>
-  import('./Live3DTourGlobe').then((m) => ({ default: m.Live3DTourGlobe }))
+import type { GlobeScheduledStop } from './WorldBookingMap';
+const WorldBookingMap = lazy(() =>
+  import('./WorldBookingMap').then((m) => ({ default: m.WorldBookingMap }))
 );
 
 export type CalendarEventCategory = 'event' | 'experience' | 'tour' | 'livestream';
@@ -1727,15 +1727,15 @@ export function LiveCalendarModal({
         )}
       </section>
 
-      {/* 5. LIVE INTERACTIVE 3D TOUR MAP (THREE.JS GLOBE) */}
+      {/* 5. WORLD BOOKING MAP WITH PINNED BOOK ME STICKY NOTES */}
       <Suspense
         fallback={
           <div className="rounded-2xl border border-white/15 bg-black/50 p-6 text-center text-xs text-white/60">
-            Loading interactive 3D tour globe…
+            Loading world booking map…
           </div>
         }
       >
-        <Live3DTourGlobe
+        <WorldBookingMap
           scheduledStops={combinedGlobeStops}
           cityRequests={cityRequests}
           onSelectDateKey={(dateKey) => {

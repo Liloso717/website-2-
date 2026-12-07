@@ -125,6 +125,8 @@ export interface MenuViewProps {
       notes: string;
     }>
   >;
+  onQuickBookPreset: (preset: BookMePresetItem) => void;
+  onQuickBookDate?: (dateKey: string) => void;
   upcomingOpenDates: string[];
 }
 
@@ -138,10 +140,10 @@ export function MenuView({
   serviceQuery,
   serviceSort,
   setActiveGroupFilter,
-  setCustomShowRef,
   setServiceQuery,
   setServiceSort,
-  setTourBookingForm,
+  onQuickBookPreset,
+  onQuickBookDate,
   upcomingOpenDates,
 }: MenuViewProps) {
   const showFullList = mode === 'full-list';
@@ -155,16 +157,11 @@ export function MenuView({
       onOpenCalendar?.();
       return;
     }
-    if (preset.routeTo) {
-      navigateSubView(preset.routeTo);
+    if (preset.routeTo === 'tour-map') {
+      navigateSubView('tour-map');
       return;
     }
-    setTourBookingForm((prev) => ({
-      ...prev,
-      type: preset.value,
-    }));
-    setCustomShowRef(null);
-    navigateSubView('book-me');
+    onQuickBookPreset(preset);
   };
 
   return (
@@ -242,8 +239,7 @@ export function MenuView({
                       if (onOpenCalendar) {
                         onOpenCalendar(dateKey);
                       } else {
-                        setTourBookingForm((prev) => ({ ...prev, date: dateKey }));
-                        navigateSubView('book-me');
+                        onQuickBookDate?.(dateKey);
                       }
                     }}
                     className="px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white/8 hover:bg-white/16 border border-white/12 text-[13px] font-semibold text-white tabular-nums cursor-pointer inline-flex items-center gap-1.5 transition-colors"

@@ -193,13 +193,8 @@ export function RadioAdsView({
         </div>
       )}
 
-      {/* Crinkled Blue-Ruled Torn Notebook Form */}
-      <CrinkledNotebookScrap
-        variant={0}
-        tiltDeg={-0.4}
-        showPaperclip
-        className="pt-8 pb-10 pl-9 pr-5 sm:pl-14 sm:pr-9 space-y-5"
-      >
+      {/* Ad Placement Form */}
+      <CrinkledNotebookScrap className="space-y-5">
         <div>
           <div className="text-[13px] font-mono font-bold uppercase tracking-[0.16em] text-[#2C2823]">
             Flexible Ad Slots · Choose Placement · Hourly · Daily · Weekly
@@ -336,7 +331,7 @@ export function RadioAdsView({
                   value={radioCustomPlacement}
                   onChange={(e) => setRadioCustomPlacement(e.target.value)}
                   placeholder="e.g. Livestream ticker, 3D billboard, podcast mid-roll, YouTube pre-roll..."
-                  className="w-full bg-white/75 rounded-md px-2.5 py-2 border border-[#2B251F]/35 focus:border-[#C84B1C] text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
             )}
@@ -345,10 +340,10 @@ export function RadioAdsView({
           {/* Plan Selection: Day-to-Day / Hourly / Weekly */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="block text-xs font-bold text-[#1E1B18]">
+              <label className="block text-xs font-bold text-[#141311]">
                 02. Select Ad Schedule (Day-to-Day · Hourly · Weekly)
               </label>
-              <span className="text-[13px] font-mono font-bold text-[#C84B1C] tabular-nums">
+              <span className="text-[13px] font-mono font-bold text-[#141311] tabular-nums">
                 {radioDateSpanLabel}
               </span>
             </div>
@@ -364,10 +359,10 @@ export function RadioAdsView({
                       setRadioPlan(plan.id);
                       setRadioUnits((prev) => Math.max(1, Math.min(plan.maxUnits, prev)));
                     }}
-                    className={`p-3 rounded-md border text-left cursor-pointer transition-colors ${
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#191714] border-[#191714] text-[#F4F1E8]'
-                        : 'bg-white/60 border-[#C4BCB0] text-[#181613] hover:bg-white'
+                        ? 'bg-[#141311] border-[#141311] text-white'
+                        : 'bg-[#F5F4F0] border-black/8 text-[#141311] hover:bg-[#EAE7DF]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -417,7 +412,7 @@ export function RadioAdsView({
                         setRadioEndDate(next);
                       }
                     }}
-                    className="w-full h-[46px] bg-white/80 border border-[#C4BCB0] focus:border-[#C84B1C] rounded-md px-2 text-xs font-semibold text-[#11100E] focus:outline-none"
+                    className="w-full h-[46px] bg-[#F5F4F0] border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 rounded-xl px-2.5 text-xs font-semibold text-[#141311] focus:outline-none"
                   />
                   <input
                     type="date"
@@ -426,7 +421,7 @@ export function RadioAdsView({
                     min={radioStartDate || undefined}
                     value={radioEndDate}
                     onChange={(e) => setRadioEndDate(e.target.value)}
-                    className="w-full h-[46px] bg-white/80 border border-[#C4BCB0] focus:border-[#C84B1C] rounded-md px-2 text-xs font-semibold text-[#11100E] focus:outline-none"
+                    className="w-full h-[46px] bg-[#F5F4F0] border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 rounded-xl px-2.5 text-xs font-semibold text-[#141311] focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -438,10 +433,10 @@ export function RadioAdsView({
                         playIpodSound('click');
                         setRadioEndDate(shiftDateKey(radioStartDate, d - 1));
                       }}
-                      className={`px-2 py-0.5 rounded text-[12px] font-bold border cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-[12px] font-bold border cursor-pointer transition-colors ${
                         radioRangeDays === d
-                          ? 'bg-[#191714] border-[#191714] text-white'
-                          : 'bg-white/75 border-[#C4BCB0] text-[#181613]'
+                          ? 'bg-[#141311] border-[#141311] text-white'
+                          : 'bg-[#F5F4F0] border-black/8 text-[#141311] hover:bg-[#EAE7DF]'
                       }`}
                     >
                       {d}d
@@ -452,7 +447,7 @@ export function RadioAdsView({
             ) : (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-1.5">
-                  <label className="block text-[13px] font-semibold text-[#1E1B18]">
+                  <label className="block text-[13px] font-semibold text-[#141311]">
                     Duration ({selectedRadioPlanMeta.unitPlural})
                   </label>
                   <input
@@ -460,10 +455,10 @@ export function RadioAdsView({
                     aria-label="Ad start date"
                     value={radioStartDate}
                     onChange={(e) => setRadioStartDate(e.target.value)}
-                    className="bg-white/75 border border-[#2B251F]/30 rounded px-1.5 py-0.5 text-[12px] font-semibold text-[#11100E]"
+                    className="bg-[#F5F4F0] border border-black/10 rounded-lg px-2 py-1 text-[12px] font-semibold text-[#141311]"
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white/70 border border-[#C4BCB0]">
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#F5F4F0] border border-black/8">
                   <button
                     type="button"
                     onClick={() => {
@@ -471,18 +466,18 @@ export function RadioAdsView({
                       setRadioUnits((prev) => Math.max(1, prev - 1));
                     }}
                     aria-label="Decrease duration"
-                    className="w-8 h-8 rounded bg-[#191714] text-white inline-flex items-center justify-center cursor-pointer border-0"
+                    className="w-8 h-8 rounded-lg bg-[#141311] text-white inline-flex items-center justify-center cursor-pointer border-0"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <div className="text-center tabular-nums">
-                    <div className="text-sm font-bold text-[#181613]">
+                    <div className="text-sm font-bold text-[#141311]">
                       {clampedRadioUnits}{' '}
                       {clampedRadioUnits === 1
                         ? selectedRadioPlanMeta.unitLabel
                         : selectedRadioPlanMeta.unitPlural}
                     </div>
-                    <div className="text-[12px] font-mono text-[#2C2823]">
+                    <div className="text-[12px] font-mono text-[#57534E]">
                       {radioPlan} Run
                     </div>
                   </div>
@@ -493,7 +488,7 @@ export function RadioAdsView({
                       setRadioUnits((prev) => Math.min(selectedRadioPlanMeta.maxUnits, prev + 1));
                     }}
                     aria-label="Increase duration"
-                    className="w-8 h-8 rounded bg-[#191714] text-white inline-flex items-center justify-center cursor-pointer border-0"
+                    className="w-8 h-8 rounded-lg bg-[#141311] text-white inline-flex items-center justify-center cursor-pointer border-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -504,12 +499,12 @@ export function RadioAdsView({
             <div>
               <label
                 htmlFor="radio-ad-budget-input"
-                className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5"
+                className="block text-[13px] font-semibold text-[#141311] mb-1.5"
               >
                 Your Budget (USD) *
               </label>
-              <div className="flex items-center gap-1.5 px-2.5 h-[46px] rounded-md bg-white/75 border border-[#C4BCB0] focus-within:border-[#C84B1C]">
-                <span aria-hidden="true" className="text-sm font-bold text-[#181613] select-none">
+              <div className="flex items-center gap-1.5 px-3 h-[46px] rounded-xl bg-[#F5F4F0] border border-black/8 focus-within:border-[#141311] focus-within:ring-2 focus-within:ring-[#141311]/15">
+                <span aria-hidden="true" className="text-sm font-bold text-[#57534E] select-none">
                   $
                 </span>
                 <input
@@ -523,13 +518,13 @@ export function RadioAdsView({
                   value={radioBudgetInput}
                   onChange={(e) => setRadioBudgetInput(e.target.value)}
                   placeholder="Type your budget..."
-                  className="w-full bg-transparent border-0 text-sm font-bold text-[#181613] placeholder:text-[#5C554C] placeholder:font-normal focus:outline-none tabular-nums"
+                  className="w-full bg-transparent border-0 text-sm font-bold text-[#141311] placeholder:text-[#A8A29E] placeholder:font-normal focus:outline-none tabular-nums"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 Payment Method
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -541,10 +536,10 @@ export function RadioAdsView({
                       playIpodSound('click');
                       setRadioPayment(method);
                     }}
-                    className={`px-2 py-2 rounded-md text-[13px] font-semibold cursor-pointer border transition-colors ${
+                    className={`px-2 py-2 rounded-xl text-[13px] font-semibold cursor-pointer border transition-colors ${
                       radioPayment === method
-                        ? 'bg-[#191714] text-[#F4F1E8] border-[#191714]'
-                        : 'bg-white/60 text-[#3F3A33] border-[#C4BCB0] hover:bg-white'
+                        ? 'bg-[#141311] text-white border-[#141311]'
+                        : 'bg-[#F5F4F0] text-[#44403C] border-black/8 hover:bg-[#EAE7DF]'
                     }`}
                   >
                     {method}
@@ -557,7 +552,7 @@ export function RadioAdsView({
           {/* Brand / Station Name & Website */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 Radio Station / Brand Name *
               </label>
               <input
@@ -567,11 +562,11 @@ export function RadioAdsView({
                 value={radioBrand}
                 onChange={(e) => setRadioBrand(e.target.value)}
                 placeholder="e.g. Hot 97 Promo or Apex Audio"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 Click-Through Website URL (Optional)
               </label>
               <input
@@ -580,7 +575,7 @@ export function RadioAdsView({
                 value={radioUrl}
                 onChange={(e) => setRadioUrl(e.target.value)}
                 placeholder="https://yourbrand.com"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
           </div>
@@ -588,7 +583,7 @@ export function RadioAdsView({
           {/* On-Air Ad Copy & Accent Swatch */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 On-Air Radio Ad Copy * ({radioCopy.length}/140)
               </label>
               <input
@@ -598,14 +593,14 @@ export function RadioAdsView({
                 value={radioCopy}
                 onChange={(e) => setRadioCopy(e.target.value)}
                 placeholder="New single out tonight — stream now or tap link for VIP tickets"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1.5">
+              <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                 On-Air Color Accent
               </label>
-              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+              <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
                 {(Object.keys(RADIO_AD_ACCENTS) as RadioAdSlotAccent[]).map((tone) => {
                   const pal = RADIO_AD_ACCENTS[tone];
                   const selected = radioAccent === tone;
@@ -621,7 +616,7 @@ export function RadioAdsView({
                       aria-label={pal.label}
                       className={`w-6 h-6 rounded-full cursor-pointer transition-transform border ${
                         selected
-                          ? 'scale-110 ring-2 ring-[#181613] ring-offset-1 ring-offset-[#F3F0E6] border-white'
+                          ? 'scale-110 ring-2 ring-[#141311] ring-offset-1 ring-offset-white border-white'
                           : 'border-black/25 opacity-80 hover:opacity-100'
                       }`}
                       style={{ background: pal.swatch }}
@@ -633,13 +628,13 @@ export function RadioAdsView({
           </div>
 
           {/* Private Contact Details */}
-          <div className="pt-2 border-t border-[#8AA7C4]/45">
-            <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#2C2823] mb-2">
+          <div className="pt-3 border-t border-black/10">
+            <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#78716C] mb-2.5">
               Private Billing Contact (Management Only · Not Shown Publicly)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                   Contact Name
                 </label>
                 <input
@@ -648,11 +643,11 @@ export function RadioAdsView({
                   value={radioContactName}
                   onChange={(e) => setRadioContactName(e.target.value)}
                   placeholder="Your name or agency"
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+                <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
                   Billing Email *
                 </label>
                 <input
@@ -662,7 +657,7 @@ export function RadioAdsView({
                   value={radioContactEmail}
                   onChange={(e) => setRadioContactEmail(e.target.value)}
                   placeholder="ads@station.com"
-                  className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                  className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -671,7 +666,7 @@ export function RadioAdsView({
           <button
             type="submit"
             disabled={radioSubmitting || parsedRadioBudget < 1}
-            className="w-full py-3 px-5 min-h-[46px] rounded-lg bg-[#191714] hover:bg-[#C84B1C] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+            className="w-full py-3 px-5 min-h-[46px] rounded-xl bg-[#141311] hover:bg-[#292524] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
           >
             <Radio className="w-4 h-4 shrink-0" />
             <span className="tabular-nums">
@@ -689,14 +684,10 @@ export function RadioAdsView({
 
       {/* Active Live Radio Ad Slots */}
       {activeRadioAds.length > 0 && (
-        <CrinkledNotebookScrap
-          variant={2}
-          tiltDeg={0.6}
-          className="pt-7 pb-8 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-3"
-        >
-          <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#2C2823]">
+        <CrinkledNotebookScrap className="space-y-3">
+          <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#57534E]">
             <span className="inline-flex items-center gap-1.5 font-semibold">
-              <Radio className="w-3.5 h-3.5 text-[#C84B1C]" />
+              <Radio className="w-3.5 h-3.5 text-[#141311]" />
               <span>Currently On-Air ({activeRadioAds.length})</span>
             </span>
           </div>
@@ -704,15 +695,15 @@ export function RadioAdsView({
             {activeRadioAds.slice(0, 10).map((slot) => (
               <div
                 key={slot.slotId}
-                className="px-3 py-2 border-b border-[#8AA7C4]/55 bg-white/40 flex items-center justify-between gap-2"
+                className="px-3.5 py-2.5 rounded-xl border border-black/8 bg-[#F5F4F0] flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#181613] truncate">
+                  <div className="text-xs font-bold text-[#141311] truncate">
                     {slot.stationOrBrand}
                   </div>
-                  <div className="text-[13px] text-[#2C2823] truncate">{slot.adCopy}</div>
+                  <div className="text-[13px] text-[#57534E] truncate">{slot.adCopy}</div>
                 </div>
-                <span className="text-[11px] font-mono font-bold uppercase text-[#B84317] shrink-0">
+                <span className="text-[11px] font-mono font-bold uppercase text-[#141311] shrink-0">
                   {slot.slotPlan} · ${slot.rateUsd}
                 </span>
               </div>

@@ -4483,7 +4483,7 @@ export default function App() {
                     ) : activeModal === 'calendar' ? (
                       <>
                         Live Calendar
-                        <span className="hidden sm:inline"> &amp; 3D Tour Map</span>
+                        <span className="hidden sm:inline"> &amp; World Map</span>
                       </>
                     ) : activeModal === 'tour' ||
                       activeModal === 'ad-slots' ||

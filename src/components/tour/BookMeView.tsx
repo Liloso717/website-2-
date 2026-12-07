@@ -58,19 +58,14 @@ export function BookMeView({
 }: BookMeViewProps) {
   return (
     <WoodWritingDesk>
-      {/* PIECE 0: Torn Blue-Ruled Notebook Header Strip */}
-      <CrinkledNotebookScrap
-        variant={0}
-        tiltDeg={-1.15}
-        showPaperclip
-        className="pt-7 pb-8 pl-11 pr-6 sm:pl-16 sm:pr-9 flex flex-wrap items-center justify-between gap-3"
-      >
+      {/* Clean Booking Header */}
+      <CrinkledNotebookScrap className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#2C2823]">
-            Booking Sheet · Torn Notebook Paper
+          <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#78716C]">
+            Quick Booking Request
           </div>
           <h3
-            className="text-xl sm:text-2xl font-semibold text-[#181613] mt-0.5 leading-tight"
+            className="text-xl sm:text-2xl font-bold text-[#141311] mt-0.5 leading-tight"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
             {tourBookingForm.type}
@@ -78,7 +73,7 @@ export function BookMeView({
         </div>
 
         <div className="w-full sm:w-auto">
-          <label className="block text-[12px] font-mono uppercase tracking-wider text-[#2C2823] mb-1">
+          <label className="block text-[12px] font-semibold text-[#57534E] mb-1">
             Change Service
           </label>
           <select
@@ -96,7 +91,7 @@ export function BookMeView({
               }
               setTourBookingForm((prev) => ({ ...prev, type: val }));
             }}
-            className="w-full sm:w-auto bg-[#F8F6F0]/85 border border-[#B5AD9E] rounded-md px-3 py-1.5 text-xs font-semibold text-[#181613] focus:outline-none focus:border-[#2F669E]"
+            className="w-full sm:w-auto min-h-[42px] bg-[#F5F4F0] border border-black/10 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#141311] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
           >
             {BOOK_ME_GROUPS.map((group) => (
               <optgroup key={group.id} label={group.label}>
@@ -115,7 +110,7 @@ export function BookMeView({
         <div className="animate-fadeIn">
           <CrumpleReceipt
             receipt={bookMeReceipt}
-            actionLabel="Write Another Sheet"
+            actionLabel="New Booking Request"
             onAction={() => {
               setCustomShowRef(null);
               setBookMeReceipt(null);
@@ -191,19 +186,15 @@ export function BookMeView({
         }}
         className="space-y-5"
       >
-        {/* PIECE 1: Crinkled Blue-Ruled Torn Notebook Piece — Contact Info */}
-        <CrinkledNotebookScrap
-          variant={1}
-          tiltDeg={0.95}
-          className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9"
-        >
-          <div className="text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-3">
-            01. Who Is Writing
+        {/* Contact Info */}
+        <CrinkledNotebookScrap>
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#78716C] mb-3">
+            01. Contact Details
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
                 Your Name / Brand / Agency *
               </label>
               <input
@@ -212,12 +203,12 @@ export function BookMeView({
                 maxLength={100}
                 value={customShowName}
                 onChange={(e) => setCustomShowName(e.target.value)}
-                placeholder="Write your name or brand..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                placeholder="Your name or brand"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
                 Contact Email *
               </label>
               <input
@@ -227,11 +218,11 @@ export function BookMeView({
                 value={customShowEmail}
                 onChange={(e) => setCustomShowEmail(e.target.value)}
                 placeholder="bookings@company.com"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
                 Phone / WhatsApp
               </label>
               <input
@@ -240,25 +231,21 @@ export function BookMeView({
                 value={customShowPhone}
                 onChange={(e) => setCustomShowPhone(e.target.value)}
                 placeholder="+1 (615) ..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
               />
             </div>
           </div>
         </CrinkledNotebookScrap>
 
-        {/* PIECE 2: Crinkled Blue-Ruled Torn Notebook Piece — Where & When */}
-        <CrinkledNotebookScrap
-          variant={2}
-          tiltDeg={-0.88}
-          className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9"
-        >
-          <div className="text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-3">
+        {/* Where & When */}
+        <CrinkledNotebookScrap>
+          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#78716C] mb-3">
             02. Where &amp; When
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
                 City / Remote *
               </label>
               <input
@@ -269,11 +256,11 @@ export function BookMeView({
                   setTourBookingForm({ ...tourBookingForm, city: e.target.value })
                 }
                 placeholder="e.g. Nashville, TN or Remote"
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
                 Venue / Studio / Platform *
               </label>
               <input
@@ -284,12 +271,12 @@ export function BookMeView({
                   setTourBookingForm({ ...tourBookingForm, venue: e.target.value })
                 }
                 placeholder="Studio Set, Podcast, Twitch, IG..."
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] placeholder:text-[#5C554C] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
               />
             </div>
             <div>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="block text-[13px] font-semibold text-[#1E1B18]">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-semibold text-[#57534E]">
                   Target Date *
                 </label>
                 {onOpenCalendar && (
@@ -299,7 +286,7 @@ export function BookMeView({
                       playIpodSound('select');
                       onOpenCalendar(tourBookingForm.date || undefined);
                     }}
-                    className="text-[12px] font-semibold text-[#B84317] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    className="text-xs font-semibold text-[#141311] hover:underline bg-transparent border-0 p-0 cursor-pointer"
                   >
                     Open Live Calendar
                   </button>
@@ -312,31 +299,31 @@ export function BookMeView({
                 onChange={(e) =>
                   setTourBookingForm({ ...tourBookingForm, date: e.target.value })
                 }
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 text-sm font-medium text-[#141311] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
               />
               {tourBookingForm.date && (() => {
                 const slot = availabilityByDate[tourBookingForm.date];
                 const status = slot?.status || 'open';
                 return (
-                  <div className="mt-1 text-[12px] font-mono">
+                  <div className="mt-1.5 text-xs font-medium">
                     {status === 'open' && (
-                      <span className="text-emerald-800">
-                        Status: Open — available for booking requests
+                      <span className="text-emerald-700">
+                        Open — available for booking requests
                       </span>
                     )}
                     {status === 'pending' && (
-                      <span className="text-amber-800">
-                        Status: Pending ({slot?.requestCount || 1} inquiry) — still open for offers
+                      <span className="text-amber-700">
+                        Pending ({slot?.requestCount || 1} inquiry) — still open for offers
                       </span>
                     )}
                     {status === 'booked' && (
-                      <span className="text-rose-800">
-                        Status: Booked{slot?.cityLabel ? ` (${slot.cityLabel})` : ''} — pick another open date
+                      <span className="text-rose-700">
+                        Booked{slot?.cityLabel ? ` (${slot.cityLabel})` : ''} — pick another open date
                       </span>
                     )}
                     {status === 'blocked' && (
-                      <span className="text-[#2C2823]">
-                        Status: Hold / Unavailable — check calendar for next open date
+                      <span className="text-[#57534E]">
+                        Hold / Unavailable — check calendar for next open date
                       </span>
                     )}
                   </div>
@@ -344,7 +331,7 @@ export function BookMeView({
               })()}
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-xs font-semibold text-[#57534E] mb-1.5">
                 Call / Start Time
               </label>
               <input
@@ -353,85 +340,80 @@ export function BookMeView({
                 onChange={(e) =>
                   setTourBookingForm({ ...tourBookingForm, time: e.target.value })
                 }
-                className="w-full bg-white/60 border-b border-[#2B251F]/35 focus:border-[#C84B1C] px-2 py-1.5 rounded-t-sm text-sm font-semibold text-[#11100E] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 text-sm font-medium text-[#141311] focus:outline-none focus:ring-2 focus:ring-[#141311]/20"
               />
             </div>
           </div>
         </CrinkledNotebookScrap>
 
-        {/* PIECE 3: Crinkled Blue-Ruled Torn Notebook Piece — Pay & Budget */}
-        <CrinkledNotebookScrap
-          variant={3}
-          tiltDeg={1.08}
-          className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-2.5"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <label
-              htmlFor="book-me-budget-line"
-              className="text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823]"
-            >
-              03. Pay &amp; Budget
-            </label>
-            <span className="text-[13px] text-[#3C3730]">
-              Write your budget on the dotted line
-            </span>
+        {/* Budget & Notes */}
+        <CrinkledNotebookScrap className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <label
+                htmlFor="book-me-budget-line"
+                className="text-xs font-semibold uppercase tracking-[0.14em] text-[#78716C]"
+              >
+                03. Your Budget
+              </label>
+              <span className="text-xs text-[#78716C]">
+                Enter the amount you’re offering
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#F5F4F0] rounded-2xl px-4 py-3 border border-black/8 focus-within:ring-2 focus-within:ring-[#141311]/20">
+              <span
+                aria-hidden="true"
+                className="text-xl font-bold text-[#78716C] select-none"
+              >
+                $
+              </span>
+              <input
+                id="book-me-budget-line"
+                type="text"
+                inputMode="decimal"
+                maxLength={80}
+                value={customShowBudget}
+                onChange={(e) => setCustomShowBudget(e.target.value)}
+                placeholder="0"
+                aria-label="Type your booking budget"
+                className="w-full bg-transparent text-2xl font-bold text-[#141311] placeholder:text-[#C7C3BA] focus:outline-none tabular-nums"
+              />
+            </div>
           </div>
 
-          <div className="flex items-end gap-2 pt-1">
-            <span
-              aria-hidden="true"
-              className="text-base font-bold text-[#181613] pb-1.5 select-none"
+          <div className="space-y-1.5">
+            <label
+              htmlFor="book-me-notes-sheet"
+              className="block text-xs font-semibold text-[#57534E]"
             >
-              $
-            </span>
-            <input
-              id="book-me-budget-line"
-              type="text"
-              maxLength={80}
-              value={customShowBudget}
-              onChange={(e) => setCustomShowBudget(e.target.value)}
-              aria-label="Type your booking budget"
-              className="w-full bg-transparent border-0 border-b-2 border-dotted border-[#2B251F]/80 focus:border-[#C84B1C] py-1.5 text-base font-semibold text-[#181613] focus:outline-none transition-colors"
+              Details, Concept &amp; Notes
+            </label>
+            <textarea
+              id="book-me-notes-sheet"
+              rows={3}
+              value={tourBookingForm.notes}
+              onChange={(e) =>
+                setTourBookingForm({ ...tourBookingForm, notes: e.target.value })
+              }
+              placeholder="Beat/BPM for features, podcast topic, acting role details, stream channel, or shoot schedule..."
+              className="w-full bg-[#F5F4F0] rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 focus:ring-[#141311]/20 resize-y min-h-[88px]"
             />
           </div>
         </CrinkledNotebookScrap>
 
-        {/* PIECE 4: Crinkled Blue-Ruled Torn Notebook Piece — Notes & Concept */}
-        <CrinkledNotebookScrap
-          variant={4}
-          tiltDeg={-0.75}
-          className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9"
-        >
-          <label
-            htmlFor="book-me-notes-sheet"
-            className="block text-[13px] font-mono uppercase tracking-[0.16em] text-[#2C2823] mb-2"
-          >
-            04. Write Your Details, Concept &amp; Production Notes
-          </label>
-          <textarea
-            id="book-me-notes-sheet"
-            rows={4}
-            value={tourBookingForm.notes}
-            onChange={(e) =>
-              setTourBookingForm({ ...tourBookingForm, notes: e.target.value })
-            }
-            placeholder="Write beat/BPM for features, podcast topic, acting role details, stream channel, or shoot schedule directly on these lines..."
-            className="w-full bg-transparent text-sm leading-[26px] font-medium text-[#181613] placeholder:text-[#5C554C] focus:outline-none resize-y min-h-[104px]"
-          />
-        </CrinkledNotebookScrap>
-
-        {/* Ink Stamp Action Strip */}
+        {/* Action Strip */}
         <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
           <button
             type="submit"
             disabled={submittingCustomShow}
-            className="flex-1 py-3 px-5 min-h-[46px] rounded-lg bg-[#EFECE3] hover:bg-white text-[#181613] font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_10px_22px_rgba(0,0,0,0.48)] transition-colors whitespace-nowrap"
+            className="flex-1 py-3 px-5 min-h-[50px] rounded-2xl bg-white hover:bg-[#F5F4F0] text-[#141311] font-bold text-sm cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(0,0,0,0.36)] transition-colors whitespace-nowrap"
           >
-            <Ticket className="w-4 h-4 text-[#C84B1C] shrink-0" strokeWidth={2.3} />
+            <Ticket className="w-4 h-4 text-[#141311] shrink-0" strokeWidth={2.3} />
             <span>
               {submittingCustomShow
-                ? 'Sending Sheet...'
-                : `Submit · ${tourBookingForm.type}`}
+                ? 'Sending Booking...'
+                : `Send Booking · ${tourBookingForm.type}`}
             </span>
           </button>
 
@@ -463,7 +445,7 @@ export function BookMeView({
                 attendeeEmail: customShowEmail || currentUser?.email || undefined,
               });
             }}
-            className="sm:w-auto py-3 px-5 min-h-[46px] rounded-lg bg-[#1A1510]/85 hover:bg-[#1A1510] text-[#F4F1E8] border border-[#F4F1E8]/20 font-semibold text-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_8px_18px_rgba(0,0,0,0.4)] transition-colors"
+            className="sm:w-auto py-3 px-5 min-h-[50px] rounded-2xl bg-white/10 hover:bg-white/18 text-white border border-white/18 font-semibold text-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
           >
             <Calendar className="w-4 h-4 text-[#F3D38C]" strokeWidth={2.2} />
             <span>Add Calendar Hold</span>
