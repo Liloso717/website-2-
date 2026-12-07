@@ -358,7 +358,7 @@ export function VipLeaderboardStudio({
                 <HelpCircle className="w-3.5 h-3.5" />
               </button>
               {showTip && (
-                <div className="absolute left-0 top-full mt-2 w-64 rounded-2xl bg-[#141729] text-white p-3 text-[11px] leading-relaxed shadow-xl border border-white/15 z-40">
+                <div className="absolute left-0 top-full mt-2 w-64 rounded-2xl bg-[#141729] text-white p-3 text-[13px] leading-relaxed shadow-xl border border-white/15 z-40">
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-bold text-violet-300">Club &amp; Marketplace Boards</span>
                     <button
@@ -460,7 +460,7 @@ export function VipLeaderboardStudio({
                       <card.Icon className="w-3.5 h-3.5" strokeWidth={2.4} />
                     </span>
                     <span
-                      className={`text-[10px] font-bold tabular-nums truncate ${
+                      className={`text-[12px] font-bold tabular-nums truncate ${
                         isActive ? 'text-white/95' : 'text-slate-500'
                       }`}
                     >
@@ -472,7 +472,7 @@ export function VipLeaderboardStudio({
                       {card.title}
                     </div>
                     <div
-                      className={`text-[10px] font-semibold mt-0.5 truncate ${
+                      className={`text-[12px] font-semibold mt-0.5 truncate ${
                         isActive ? 'text-white/85' : 'text-slate-500'
                       }`}
                     >
@@ -498,7 +498,7 @@ export function VipLeaderboardStudio({
                     {formatUsd(marketplacePulse.biggestValue, false)}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
                   {formatUsd(marketplacePulse.totalVolume, false)} total ·{' '}
                   {marketplacePulse.creatorDeals} creator · {marketplacePulse.brandDeals} brand
                 </span>
@@ -516,7 +516,7 @@ export function VipLeaderboardStudio({
                   onTriggerHaptic(8);
                   onOpenMarketplace();
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                className="px-3 py-1.5 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[13px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>UGC Marketplace</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -557,7 +557,7 @@ export function VipLeaderboardStudio({
                     <card.Icon className="w-3.5 h-3.5" strokeWidth={2.4} />
                   </span>
                   <span
-                    className={`text-[10px] font-bold tabular-nums truncate ${
+                    className={`text-[12px] font-bold tabular-nums truncate ${
                       isActive ? 'text-white/90' : 'text-slate-400'
                     }`}
                   >
@@ -569,7 +569,7 @@ export function VipLeaderboardStudio({
                     {card.title}
                   </div>
                   <div
-                    className={`text-[10px] font-semibold mt-0.5 truncate ${
+                    className={`text-[12px] font-semibold mt-0.5 truncate ${
                       isActive ? 'text-white/85' : 'text-slate-500'
                     }`}
                   >
@@ -629,7 +629,7 @@ export function VipLeaderboardStudio({
                   >
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10.5px] font-extrabold inline-flex items-center gap-1 ${
+                        className={`px-2 py-0.5 rounded-full text-[12px] font-extrabold inline-flex items-center gap-1 ${
                           rank === 1
                             ? isMarketplaceBoard
                               ? 'bg-emerald-600 text-white'
@@ -648,7 +648,7 @@ export function VipLeaderboardStudio({
                       </span>
                       <span className="text-sm font-extrabold text-[#16192C] tabular-nums">
                         {primary.value}{' '}
-                        <span className="text-[10.5px] font-bold text-slate-500">
+                        <span className="text-[12px] font-bold text-slate-500">
                           {primary.label}
                         </span>
                       </span>
@@ -670,7 +670,7 @@ export function VipLeaderboardStudio({
                         <div className="text-xs sm:text-[13px] font-extrabold text-[#16192C] truncate">
                           {entry.displayName}
                         </div>
-                        <div className="text-[10.5px] text-slate-500 truncate">
+                        <div className="text-[12px] text-slate-500 truncate">
                           {isMarketplaceBoard
                             ? `${entry.handle}${
                                 mp.highestDealTitle
@@ -692,7 +692,7 @@ export function VipLeaderboardStudio({
           {/* FULL SCANNABLE FROSTED GLASS RANKING LIST */}
           <div className="rounded-[24px] bg-white/75 backdrop-blur-md border border-white/90 shadow-[0_12px_32px_rgba(30,27,75,0.06)] overflow-hidden">
             {/* Clean Column Header */}
-            <div className="px-4 py-2.5 border-b border-slate-200/60 flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="px-4 py-2.5 border-b border-slate-200/60 flex items-center justify-between text-[12px] font-bold uppercase tracking-wider text-slate-400">
               <span>{isMarketplaceBoard ? 'Creator / Brand' : 'Member'}</span>
               {isMarketplaceBoard ? (
                 <div className="flex items-center gap-3 sm:gap-4 pr-1">
@@ -784,7 +784,7 @@ export function VipLeaderboardStudio({
                           className="w-8 h-8 rounded-full object-cover border border-white shadow-xs shrink-0"
                         />
                       ) : (
-                        <span className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-white text-[10.5px] font-extrabold flex items-center justify-center shrink-0 uppercase">
+                        <span className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-white text-[12px] font-extrabold flex items-center justify-center shrink-0 uppercase">
                           {entry.displayName.slice(0, 2)}
                         </span>
                       )}
@@ -795,12 +795,12 @@ export function VipLeaderboardStudio({
                             {entry.displayName}
                           </span>
                           {isSelf && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[9px] font-extrabold">
+                            <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-extrabold">
                               YOU
                             </span>
                           )}
                         </div>
-                        <div className="text-[10.5px] text-slate-400 truncate">
+                        <div className="text-[12px] text-slate-400 truncate">
                           {isMarketplaceBoard
                             ? `${entry.handle}${
                                 entry.primaryTalent ? ` · ${entry.primaryTalent}` : ''

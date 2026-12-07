@@ -208,7 +208,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
             <span aria-hidden="true" className="text-slate-300">
               ·
             </span>
-            <span className="text-[11px] font-semibold text-[#2563EB] truncate font-mono">
+            <span className="text-[13px] font-semibold text-[#2563EB] truncate font-mono">
               {brandedDisplay || 'Member Profile Card'}
             </span>
           </div>
@@ -416,7 +416,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyBrandedLink()}
-                    className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-[#DCE8FC] text-[#1D4ED8] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-[#DCE8FC] text-[#1D4ED8] text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     {copiedLink ? (
                       <>
@@ -434,7 +434,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                     type="button"
                     onClick={() => void handleShareBrandedLink()}
                     aria-label="Share profile link"
-                    className="px-2.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-2.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Share2 className="w-3.5 h-3.5" />
                     <span>Share</span>
@@ -445,7 +445,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
               {/* Core Metrics Progress Strip: W's · Points · Score + Milestones */}
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                     W&apos;s
                   </div>
                   <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
@@ -457,13 +457,13 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                       style={{ width: `${coreMetrics.wsProgressPercent}%` }}
                     />
                   </div>
-                  <div className="text-[10px] font-semibold text-slate-500 truncate">
+                  <div className="text-[12px] font-semibold text-slate-500 truncate">
                     {coreMetrics.wsTierLabel}
                   </div>
                 </div>
 
                 <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                     Points
                   </div>
                   <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
@@ -475,19 +475,19 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                       style={{ width: `${coreMetrics.pointsProgressPercent}%` }}
                     />
                   </div>
-                  <div className="text-[10px] font-semibold text-slate-500 truncate">
+                  <div className="text-[12px] font-semibold text-slate-500 truncate">
                     {coreMetrics.pointsTierLabel}
                   </div>
                 </div>
 
                 <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                  <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-slate-500">
                     <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
                     <span>Score</span>
                   </div>
                   <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
                     {coreMetrics.score}
-                    <span className="text-[11px] font-bold text-slate-400">/100</span>
+                    <span className="text-[13px] font-bold text-slate-400">/100</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
                     <div
@@ -495,7 +495,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                       style={{ width: `${Math.max(4, coreMetrics.score)}%` }}
                     />
                   </div>
-                  <div className="text-[10px] font-semibold text-slate-500 truncate">
+                  <div className="text-[12px] font-semibold text-slate-500 truncate">
                     {coreMetrics.scoreTierLabel}
                   </div>
                 </div>
@@ -503,7 +503,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
 
               {/* 8-Factor Score Breakdown Grid */}
               <div className="rounded-2xl bg-[#F4F8FF] border border-[#DCE8FC] p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
+                <div className="flex items-center justify-between gap-2 text-[12px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                     <span>Score Evaluation</span>
@@ -516,13 +516,13 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                       key={factor.id}
                       className="rounded-xl bg-white border border-[#DCE8FC] px-2.5 py-1.5"
                     >
-                      <div className="flex items-center justify-between gap-1 text-[10px]">
+                      <div className="flex items-center justify-between gap-1 text-[12px]">
                         <span className="font-bold text-slate-600 truncate">{factor.label}</span>
                         <span className="font-black text-[#1D4ED8] tabular-nums shrink-0">
                           {factor.earned}/{factor.max}
                         </span>
                       </div>
-                      <div className="text-[10.5px] font-extrabold text-[#0F172A] tabular-nums truncate mt-0.5">
+                      <div className="text-[12px] font-extrabold text-[#0F172A] tabular-nums truncate mt-0.5">
                         {factor.valueLabel}
                       </div>
                     </div>
@@ -548,7 +548,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                 return (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
-                      <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
+                      <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-[#2563EB]">
                         <Award className="w-3.5 h-3.5 shrink-0" />
                         <span>
                           Badges {coreMetrics.unlockedBadgesCount}/{coreMetrics.milestones.length}
@@ -561,7 +561,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                           ? `Next: ${nextMilestone.title}`
                           : coreMetrics.wsTierLabel}
                       </div>
-                      <div className="text-[10.5px] font-semibold text-slate-500 truncate">
+                      <div className="text-[12px] font-semibold text-slate-500 truncate">
                         {highestMilestone
                           ? 'Highest milestone unlocked'
                           : nextMilestone
@@ -571,14 +571,14 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                     </div>
 
                     <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
-                      <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                      <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-amber-700">
                         <TrendingUp className="w-3.5 h-3.5 shrink-0" />
                         <span>Marketplace</span>
                       </div>
                       <div className="text-xs font-extrabold text-[#0F172A] tabular-nums truncate">
                         {formatUsd(coreMetrics.marketplaceVolumeUsd, false)} volume
                       </div>
-                      <div className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-600 tabular-nums">
+                      <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-600 tabular-nums">
                         {ratingStats.count > 0 ? (
                           <>
                             <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
@@ -596,7 +596,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                     </div>
 
                     <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
-                      <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                      <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-emerald-700">
                         <Briefcase className="w-3.5 h-3.5 shrink-0" />
                         <span>Latest Collab</span>
                       </div>
@@ -605,7 +605,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                           <div className="text-xs font-extrabold text-[#0F172A] truncate">
                             {relatedBooking.campaignTitle}
                           </div>
-                          <div className="text-[10.5px] font-semibold text-emerald-700 truncate">
+                          <div className="text-[12px] font-semibold text-emerald-700 truncate">
                             {relatedBooking.status === 'completed' ? 'Completed' : 'In the Works'}
                           </div>
                         </>
@@ -614,7 +614,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                           <div className="text-xs font-extrabold text-[#0F172A] truncate">
                             {latestWork.title}
                           </div>
-                          <div className="text-[10.5px] font-semibold text-slate-500 truncate">
+                          <div className="text-[12px] font-semibold text-slate-500 truncate">
                             {latestWork.talentCategory}
                           </div>
                         </>
@@ -623,7 +623,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                           <div className="text-xs font-extrabold text-[#0F172A] truncate">
                             Ready to Collab
                           </div>
-                          <div className="text-[10.5px] font-medium text-slate-500 truncate">
+                          <div className="text-[12px] font-medium text-slate-500 truncate">
                             {coreMetrics.wsTierLabel}
                           </div>
                         </>
@@ -645,7 +645,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 pt-3 border-t border-slate-100">
                   {targetProfile.primaryTalent && (
                     <div>
-                      <div className="text-[11px] font-semibold text-slate-400">Primary Talent</div>
+                      <div className="text-[13px] font-semibold text-slate-400">Primary Talent</div>
                       <div className="text-sm font-bold text-[#0F172A]">
                         {targetProfile.primaryTalent}
                       </div>
@@ -653,7 +653,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                   )}
                   {targetProfile.secondaryTalent && (
                     <div>
-                      <div className="text-[11px] font-semibold text-slate-400">
+                      <div className="text-[13px] font-semibold text-slate-400">
                         Secondary Talent
                       </div>
                       <div className="text-sm font-bold text-[#0F172A]">
@@ -700,7 +700,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                           <div className="text-xs font-extrabold text-[#0F172A] truncate">
                             {w.title}
                           </div>
-                          <p className="text-[11.5px] text-slate-600 line-clamp-2">
+                          <p className="text-[13px] text-slate-600 line-clamp-2">
                             {w.description}
                           </p>
                           {safeProof && (
@@ -708,7 +708,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                               href={safeProof}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:underline pt-0.5"
+                              className="inline-flex items-center gap-1 text-[13px] font-bold text-[#2563EB] hover:underline pt-0.5"
                             >
                               <ExternalLink className="w-3 h-3" />
                               <span>Open Proof</span>

@@ -213,7 +213,7 @@ export const SafeVideoPlayer: React.FC<SafeVideoPlayerProps> = ({
             />
           </div>
           {!compact && duration > 0 && (
-            <span className="text-[10px] font-mono tabular-nums text-white/85 shrink-0">
+            <span className="text-[12px] font-mono tabular-nums text-white/85 shrink-0">
               {formatSeconds(currentTime)} / {formatSeconds(duration)}
             </span>
           )}

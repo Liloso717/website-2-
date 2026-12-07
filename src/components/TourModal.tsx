@@ -430,7 +430,7 @@ export function TourModal({
                 playIpodSound('select');
                 onOpenCalendar();
               }}
-              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-[#F0C24B] hover:bg-[#F7D06A] border border-[#F0C24B] text-[#14110A] text-[11.5px] sm:text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-[#F0C24B] hover:bg-[#F7D06A] border border-[#F0C24B] text-[#14110A] text-[13px] sm:text-[13px] font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <CalendarDays className="w-3.5 h-3.5" strokeWidth={2.2} />
               <span>Live Calendar</span>
@@ -442,7 +442,7 @@ export function TourModal({
               playIpodSound('select');
               navigateSubView(subView === 'tour-map' ? 'menu' : 'tour-map');
             }}
-            className={`px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg border text-[11.5px] sm:text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            className={`px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg border text-[13px] sm:text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               subView === 'tour-map'
                 ? 'bg-white border-white text-[#14110A]'
                 : 'bg-white/10 hover:bg-white/16 border-white/15 text-white/95'
@@ -452,7 +452,7 @@ export function TourModal({
             <span>3D Tour Map</span>
           </button>
           {currentUser ? (
-            <span className="text-[11.5px] sm:text-xs text-emerald-300 flex items-center gap-1 whitespace-nowrap">
+            <span className="text-[13px] sm:text-[13px] text-emerald-300 flex items-center gap-1 whitespace-nowrap">
               <Check className="w-3.5 h-3.5" />
               <span>Synced</span>
             </span>
@@ -460,7 +460,7 @@ export function TourModal({
             <button
               type="button"
               onClick={onSignInCalendar}
-              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-white/10 hover:bg-white/16 border border-white/15 text-white/90 text-[11.5px] sm:text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-white/10 hover:bg-white/16 border border-white/15 text-white/90 text-[13px] sm:text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <Calendar className="w-3.5 h-3.5 text-[#E9DFC9]" strokeWidth={2.2} />
               <span>Connect</span>

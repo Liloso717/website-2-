@@ -49,7 +49,7 @@ export function SiteFooter({
               >
                 {BIZ_CONTACT.legalName}
               </div>
-              <div className="text-[11px] text-white/55">
+              <div className="text-[13px] text-white/55">
                 Thewclubbiggs® · Nashville, TN
               </div>
             </div>
@@ -60,10 +60,10 @@ export function SiteFooter({
           </p>
 
           <div className="inline-flex items-start gap-2 rounded-xl border border-[#F7DF94]/25 bg-[#F7DF94]/[0.06] px-3 py-2 max-w-md">
-            <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#F7DF94] shrink-0 mt-0.5">
+            <span className="text-[12px] font-mono uppercase tracking-wider font-bold text-[#F7DF94] shrink-0 mt-0.5">
               Demo / Concept
             </span>
-            <span className="text-[11px] text-white/75 leading-snug">
+            <span className="text-[13px] text-white/75 leading-snug">
               This site is an interactive demo &amp; concept showcase for Thewclubbiggs® — store checkout, VIP club, and community tools are live previews.
             </span>
           </div>
@@ -76,7 +76,7 @@ export function SiteFooter({
               rel="noreferrer"
               onClick={() => triggerHaptic(8)}
               aria-label="Open Thewclubbiggs Official Link Hub on Lnkely"
-              className="toy-btn toy-tan h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="toy-btn toy-tan h-8 px-3 rounded-full text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Link2 className="w-3 h-3" strokeWidth={2.4} />
               <span>Link Hub</span>
@@ -183,13 +183,13 @@ export function SiteFooter({
 
         {/* Direct Contact Column */}
         <div className="flex flex-col sm:items-end gap-2.5 shrink-0">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+          <div className="text-[13px] font-semibold uppercase tracking-[0.14em] text-white/60">
             Contact
           </div>
           <div className="flex flex-wrap items-center gap-2 max-w-full">
             <a
               href={`mailto:${BIZ_CONTACT.email}`}
-              className="toy-btn toy-sand min-h-[32px] py-1 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 max-w-full break-all sm:whitespace-nowrap"
+              className="toy-btn toy-sand min-h-[32px] py-1 px-3 rounded-full text-[13px] font-bold inline-flex items-center gap-1.5 max-w-full break-all sm:whitespace-nowrap"
             >
               <Mail className="w-3 h-3 shrink-0" strokeWidth={2.4} />
               <span>{BIZ_CONTACT.email}</span>
@@ -213,7 +213,7 @@ export function SiteFooter({
                 triggerHaptic(8);
                 openFeedbackVotesBoard();
               }}
-              className="toy-btn toy-teal h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="toy-btn toy-teal h-8 px-3 rounded-full text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <MessageSquarePlus className="w-3 h-3" strokeWidth={2.3} />
               <span>Feedback</span>
@@ -222,7 +222,7 @@ export function SiteFooter({
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto mt-8 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/45">
+      <div className="max-w-5xl mx-auto mt-8 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[13px] text-white/45">
         <span>© {new Date().getFullYear()} {BIZ_CONTACT.legalName}. All Rights Reserved.</span>
         <a
           href="https://lnkely.com/me/thewclubbiggs"

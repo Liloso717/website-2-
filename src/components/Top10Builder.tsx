@@ -242,7 +242,7 @@ export function Top10Builder({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-sm font-extrabold truncate">{featuredSharedList.title}</div>
-              <div className="text-[11px] text-white/80 truncate">
+              <div className="text-[13px] text-white/80 truncate">
                 {featuredSharedList.authorName} · {featuredSharedList.authorHandle}
               </div>
             </div>
@@ -470,7 +470,7 @@ export function Top10Builder({
                             {list.title}
                           </h4>
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
+                        <div className="text-[13px] text-slate-500 truncate">
                           {list.authorName} · {list.authorHandle}
                         </div>
                       </div>
@@ -528,7 +528,7 @@ export function Top10Builder({
                         <button
                           type="button"
                           onClick={() => toggleExpanded(list.listId)}
-                          className="text-[11px] font-bold text-blue-600 hover:text-blue-800 px-2 pt-0.5 cursor-pointer"
+                          className="text-[13px] font-bold text-blue-600 hover:text-blue-800 px-2 pt-0.5 cursor-pointer"
                         >
                           {isExpanded ? 'Show less' : `Show all ${list.trackIds.length}`}
                         </button>

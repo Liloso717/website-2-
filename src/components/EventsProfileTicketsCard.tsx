@@ -189,7 +189,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
     <section className="rounded-[24px] bg-[#0F172A] text-white border border-slate-800 p-4 sm:p-5 space-y-4 shadow-lg">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-[0.16em] text-amber-300 font-bold">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-mono uppercase tracking-[0.16em] text-amber-300 font-bold">
             <Ticket className="w-3.5 h-3.5" />
             <span>W Club Events &amp; Show Ticketing</span>
           </div>
@@ -250,7 +250,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
       <button
         type="button"
         onClick={() => setShowTierDetails((v) => !v)}
-        className="sm:hidden w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-[11px] font-bold text-slate-200 cursor-pointer"
+        className="sm:hidden w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-[13px] font-bold text-slate-200 cursor-pointer"
       >
         <span>Compare Profile &amp; VIP Ticket Fees</span>
         <ChevronDown
@@ -265,9 +265,9 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
         } grid-cols-1 sm:grid-cols-3 gap-2 text-xs`}
       >
         <div className="rounded-xl bg-white/[0.05] border border-white/10 p-3">
-          <div className="text-[10.5px] font-bold text-slate-400">Guest (No Profile)</div>
+          <div className="text-[12px] font-bold text-slate-400">Guest (No Profile)</div>
           <div className="font-extrabold text-white mt-0.5">Access Locked</div>
-          <div className="text-[11px] text-slate-400">Create a free profile to enter events</div>
+          <div className="text-[13px] text-slate-400">Create a free profile to enter events</div>
         </div>
         <div
           className={`rounded-xl border p-3 ${
@@ -276,9 +276,9 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
               : 'bg-white/[0.05] border-white/10'
           }`}
         >
-          <div className="text-[10.5px] font-bold text-emerald-300">Free Profile (Non-VIP)</div>
+          <div className="text-[12px] font-bold text-emerald-300">Free Profile (Non-VIP)</div>
           <div className="font-extrabold text-white mt-0.5">15% Off · Platform + Agency Fee</div>
-          <div className="text-[11px] text-slate-300">6% platform + 3.5% agency ticketing fee</div>
+          <div className="text-[13px] text-slate-300">6% platform + 3.5% agency ticketing fee</div>
         </div>
         <div
           className={`rounded-xl border p-3 ${
@@ -287,9 +287,9 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
               : 'bg-white/[0.05] border-white/10'
           }`}
         >
-          <div className="text-[10.5px] font-bold text-amber-300">Paid / VIP Profile</div>
+          <div className="text-[12px] font-bold text-amber-300">Paid / VIP Profile</div>
           <div className="font-extrabold text-white mt-0.5">30% Off · Single Agency Fee Only</div>
-          <div className="text-[11px] text-slate-300">$0 platform fee · 3.5% agency fee only</div>
+          <div className="text-[13px] text-slate-300">$0 platform fee · 3.5% agency fee only</div>
         </div>
       </div>
 
@@ -329,7 +329,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
                   : 'bg-white/[0.06] text-white border-white/15 hover:bg-white/[0.1]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+              <div className="flex items-center justify-between gap-2 text-[13px] font-bold">
                 <span className={active ? 'text-[#2563EB]' : 'text-amber-300'}>
                   <MapPin className="w-3 h-3 inline mr-1" />
                   {evt.city}
@@ -351,7 +351,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
               </div>
               <div className="text-xs font-extrabold leading-snug">{evt.title}</div>
               <div className="flex items-center justify-between gap-2">
-                <div className={`text-[11px] ${active ? 'text-slate-500' : 'text-slate-300'}`}>
+                <div className={`text-[13px] ${active ? 'text-slate-500' : 'text-slate-300'}`}>
                   <Calendar className="w-3 h-3 inline mr-1" />
                   {evt.dateLabel} · {evt.venue}
                 </div>
@@ -387,7 +387,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
             <div className="text-xs font-extrabold text-white">
               Unlock Event Access + Instant 15% Ticket Discount
             </div>
-            <p className="text-[11.5px] text-slate-300">
+            <p className="text-[13px] text-slate-300">
               Create your free W Club profile in 15 seconds to reserve tickets at member pricing.
             </p>
           </div>
@@ -435,7 +435,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
               className="h-10 px-3 rounded-xl bg-[#F8FAFF] border border-slate-200 text-xs font-medium"
             />
             <div className="flex items-center gap-2">
-              <label className="text-[11px] font-bold text-slate-600 shrink-0">Qty</label>
+              <label className="text-[13px] font-bold text-slate-600 shrink-0">Qty</label>
               <input
                 type="number"
                 min={1}
@@ -455,7 +455,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
                   {pricing.tierBenefitLabel} (-{formatUsd(pricing.discountUsd)})
                 </span>
               </div>
-              <div className="text-[11px] text-slate-600">
+              <div className="text-[13px] text-slate-600">
                 {isVipMember ? (
                   <>
                     Ticketing Fee: <strong>Agency Fee Only (3.5% · {formatUsd(pricing.agencyFeeUsd)})</strong> ·{' '}

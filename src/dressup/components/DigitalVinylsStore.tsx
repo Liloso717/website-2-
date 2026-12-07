@@ -493,11 +493,11 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
               <span className="w-6 h-6 rounded-full bg-[#1D4ED8] flex items-center justify-center shrink-0">
                 <Equal className="w-3.5 h-3.5 text-white" strokeWidth={2.8} />
               </span>
-              <span className="tracking-wide uppercase text-[11px] font-bold text-white/90">
+              <span className="tracking-wide uppercase text-[13px] font-bold text-white/90">
                 Shop &amp; Support · IRL Merch &amp; Music
               </span>
             </div>
-            <p className="text-[11.5px] text-white/55 mt-1">
+            <p className="text-[13px] text-white/55 mt-1">
               Shop IRL apparel, physical 12&quot; Vinyl LPs, CDs &amp; Cassette Tapes (shipped to your door), plus Digital Vinyls.
             </p>
           </div>
@@ -625,7 +625,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
               </div>
               {vaultCount > 0 && (
                 <div className="text-right shrink-0">
-                  <div className="text-[11px] uppercase tracking-wider text-white/50">
+                  <div className="text-[13px] uppercase tracking-wider text-white/50">
                     Total Impact
                   </div>
                   <div className="text-sm font-bold text-white tabular-nums">
@@ -679,7 +679,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-semibold text-emerald-400 tabular-nums">
+                            <div className="text-[13px] font-semibold text-emerald-400 tabular-nums">
                               Order #{order.receiptRef}
                             </div>
                             <div className="text-sm font-bold text-white truncate">
@@ -689,7 +689,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                               ${order.totalUsd.toLocaleString()} ·{' '}
                               {order.equivalentStreams.toLocaleString()} streams
                             </div>
-                            <div className="text-[11px] text-white/45 mt-0.5">
+                            <div className="text-[13px] text-white/45 mt-0.5">
                               {order.orderedAt}
                             </div>
                           </div>
@@ -717,7 +717,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                             className="w-16 h-16 rounded-xl object-cover shrink-0 border border-white/10"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-semibold text-[#60A5FA] tabular-nums">
+                            <div className="text-[13px] font-semibold text-[#60A5FA] tabular-nums">
                               #{String(item.editionNumber).padStart(3, '0')} / {item.editionSize}
                             </div>
                             <div className="text-sm font-bold text-white truncate">
@@ -726,7 +726,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                             <div className="text-xs text-white/65 tabular-nums mt-0.5">
                               ${item.amountUsd} · {item.equivalentStreams.toLocaleString()} streams
                             </div>
-                            <div className="text-[11px] text-white/45 mt-0.5">
+                            <div className="text-[13px] text-white/45 mt-0.5">
                               {item.collectedAt}
                             </div>
                           </div>
@@ -832,7 +832,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-xl bg-[#141418] px-2 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-white/45">
+                  <div className="text-[12px] uppercase tracking-wider text-white/45">
                     Avg. Paid
                   </div>
                   <div className="text-sm font-bold text-white tabular-nums mt-0.5">
@@ -840,7 +840,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#141418] px-2 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-white/45">
+                  <div className="text-[12px] uppercase tracking-wider text-white/45">
                     Spotify Eq.
                   </div>
                   <div className="text-sm font-bold text-white tabular-nums mt-0.5">
@@ -848,7 +848,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#141418] px-2 py-2.5">
-                  <div className="text-[10px] uppercase tracking-wider text-white/45">
+                  <div className="text-[12px] uppercase tracking-wider text-white/45">
                     Apple Music
                   </div>
                   <div className="text-sm font-bold text-white tabular-nums mt-0.5">
@@ -943,7 +943,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
             <section className="rounded-[24px] bg-[#18181D] border border-white/10 p-4 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#F7DF94]">
+                  <div className="text-[13px] font-mono uppercase tracking-[0.14em] text-[#F7DF94]">
                     IRL Physical Editions · Ships Worldwide
                   </div>
                   <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white mt-0.5">
@@ -983,7 +983,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                           </div>
                           <div>
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10.5px] font-mono uppercase tracking-wider text-emerald-400">
+                              <span className="text-[12px] font-mono uppercase tracking-wider text-emerald-400">
                                 {listing.stockLabel}
                               </span>
                               <span className="text-sm font-extrabold text-white tabular-nums">
@@ -993,10 +993,10 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                             <h3 className="text-sm font-bold text-white mt-1 leading-snug">
                               {item.name}
                             </h3>
-                            <p className="text-[11.5px] text-white/60 mt-1 leading-relaxed">
+                            <p className="text-[13px] text-white/60 mt-1 leading-relaxed">
                               {item.tagline}
                             </p>
-                            <div className="text-[11px] text-white/45 mt-1.5">
+                            <div className="text-[13px] text-white/45 mt-1.5">
                               Editions: {listing.sizes.join(' · ')}
                             </div>
                           </div>
@@ -1189,7 +1189,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                 href={activeRelease.streamUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/55 hover:text-white transition-colors"
+                className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-white/55 hover:text-white transition-colors"
               >
                 <Music2 className="w-3.5 h-3.5" />
                 <span>Preview Track</span>
@@ -1205,7 +1205,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-bold text-white">Enter Amount</span>
                       <div className="flex items-center gap-2 text-xs text-white/75 tabular-nums">
-                        <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-[10px] font-bold text-white">
+                        <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-[11px] font-bold text-white">
                           {(buyerName || 'Y').slice(0, 1).toUpperCase()}
                         </span>
                         <span className="font-semibold text-white">
@@ -1288,36 +1288,36 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
 
                     <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/8 text-center">
                       <div className="rounded-xl bg-[#141418] px-2 py-2.5">
-                        <div className="text-[10px] uppercase tracking-wider text-white/45">
+                        <div className="text-[12px] uppercase tracking-wider text-white/45">
                           Avg. Paid
                         </div>
                         <div className="text-sm font-bold text-white tabular-nums mt-0.5">
                           {streamEq.avgPaidStreams.toLocaleString()}
                         </div>
-                        <div className="text-[10px] text-white/40 tabular-nums">~$0.004/st</div>
+                        <div className="text-[12px] text-white/40 tabular-nums">~$0.004/st</div>
                       </div>
                       <div className="rounded-xl bg-[#141418] px-2 py-2.5">
-                        <div className="text-[10px] uppercase tracking-wider text-white/45">
+                        <div className="text-[12px] uppercase tracking-wider text-white/45">
                           Spotify Eq.
                         </div>
                         <div className="text-sm font-bold text-white tabular-nums mt-0.5">
                           {streamEq.spotifyStreams.toLocaleString()}
                         </div>
-                        <div className="text-[10px] text-white/40 tabular-nums">~$0.0035/st</div>
+                        <div className="text-[12px] text-white/40 tabular-nums">~$0.0035/st</div>
                       </div>
                       <div className="rounded-xl bg-[#141418] px-2 py-2.5">
-                        <div className="text-[10px] uppercase tracking-wider text-white/45">
+                        <div className="text-[12px] uppercase tracking-wider text-white/45">
                           Apple Music
                         </div>
                         <div className="text-sm font-bold text-white tabular-nums mt-0.5">
                           {streamEq.appleMusicStreams.toLocaleString()}
                         </div>
-                        <div className="text-[10px] text-white/40 tabular-nums">~$0.0078/st</div>
+                        <div className="text-[12px] text-white/40 tabular-nums">~$0.0078/st</div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="text-[11.5px] text-white/55 text-center leading-relaxed px-2">
+                  <div className="text-[13px] text-white/55 text-center leading-relaxed px-2">
                     {activeRelease.sleeveSpecs}
                   </div>
 

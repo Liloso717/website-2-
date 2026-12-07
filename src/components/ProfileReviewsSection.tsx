@@ -163,7 +163,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
         {isSelf && (
           <span
             className={
-              isDark ? 'text-[11px] text-white/55 font-medium' : 'text-[11px] text-slate-500 font-medium'
+              isDark ? 'text-[13px] text-white/55 font-medium' : 'text-[13px] text-slate-500 font-medium'
             }
           >
             Reviews from other members
@@ -185,7 +185,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={
-                  isDark ? 'text-[11px] font-bold text-white/80' : 'text-xs font-bold text-slate-700'
+                  isDark ? 'text-[13px] font-bold text-white/80' : 'text-xs font-bold text-slate-700'
                 }
               >
                 Leave a review for {targetName}
@@ -230,8 +230,8 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                 <span
                   className={
                     isDark
-                      ? 'ml-1 text-[11px] font-bold text-white/75 tabular-nums'
-                      : 'ml-1 text-[11px] font-bold text-slate-600 tabular-nums'
+                      ? 'ml-1 text-[13px] font-bold text-white/75 tabular-nums'
+                      : 'ml-1 text-[13px] font-bold text-slate-600 tabular-nums'
                   }
                 >
                   {activeStars}/5
@@ -259,7 +259,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={
-                  isDark ? 'text-[10.5px] text-white/50' : 'text-[11px] text-slate-500'
+                  isDark ? 'text-[12px] text-white/50' : 'text-[13px] text-slate-500'
                 }
               >
                 Posting as {currentProfile.displayName} ({currentProfile.handle})
@@ -333,7 +333,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                       />
                     ) : (
                       <span
-                        className="w-8 h-8 rounded-xl text-white text-[10px] font-extrabold uppercase flex items-center justify-center shrink-0"
+                        className="w-8 h-8 rounded-xl text-white text-[12px] font-extrabold uppercase flex items-center justify-center shrink-0"
                         style={{
                           background: TONE_GRADIENTS[rev.reviewerAvatarTone] || TONE_GRADIENTS.navy,
                         }}
@@ -355,8 +355,8 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                         <span
                           className={
                             isDark
-                              ? 'text-[10.5px] font-mono text-white/50 truncate'
-                              : 'text-[10.5px] font-mono text-slate-500 truncate'
+                              ? 'text-[12px] font-mono text-white/50 truncate'
+                              : 'text-[12px] font-mono text-slate-500 truncate'
                           }
                         >
                           {rev.reviewerHandle}
@@ -380,8 +380,8 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                         <span
                           className={
                             isDark
-                              ? 'text-[10px] text-white/45 font-medium'
-                              : 'text-[10.5px] text-slate-400 font-medium'
+                              ? 'text-[12px] text-white/45 font-medium'
+                              : 'text-[12px] text-slate-400 font-medium'
                           }
                         >
                           {formatRelativeTime(rev.createdAt)}
@@ -395,7 +395,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                     disabled={markedHelpful}
                     onClick={() => void handleHelpful(rev.reviewId)}
                     aria-label="Mark review helpful"
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer tabular-nums shrink-0 transition-colors ${
+                    className={`px-2 py-1 rounded-lg text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer tabular-nums shrink-0 transition-colors ${
                       markedHelpful
                         ? isDark
                           ? 'bg-blue-500/25 text-blue-200'

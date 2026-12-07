@@ -137,7 +137,7 @@ export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
       }}
       className={`crayon-tile ${wobbleClass} relative inline-flex items-center justify-center gap-1 sm:gap-1.5 font-display font-extrabold tracking-tight whitespace-nowrap shrink-0 select-none cursor-pointer transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1815] disabled:opacity-45 disabled:cursor-not-allowed ${
         compact
-          ? 'min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs'
+          ? 'min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 sm:py-1.5 text-[13px] sm:text-[13px]'
           : 'min-h-[44px] px-4 py-2 text-xs sm:text-sm'
       } ${active ? 'crayon-tile-active' : ''} ${className}`}
       {...rest}

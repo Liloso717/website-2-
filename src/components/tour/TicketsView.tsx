@@ -117,7 +117,7 @@ export function TicketsView({
         className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-4"
       >
         <div>
-          <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#2C2823]">
+          <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#2C2823]">
             Tour Routing Sheet
           </div>
           <h2
@@ -204,7 +204,7 @@ export function TicketsView({
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Your City *
               </label>
               <input
@@ -218,7 +218,7 @@ export function TicketsView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 State / Country
               </label>
               <input
@@ -231,7 +231,7 @@ export function TicketsView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Song You Wanna Hear Live *
               </label>
               <input
@@ -245,7 +245,7 @@ export function TicketsView({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#1E1B18] mb-1">
+              <label className="block text-[13px] font-semibold text-[#1E1B18] mb-1">
                 Your Name / @Handle (Optional)
               </label>
               <input
@@ -262,7 +262,7 @@ export function TicketsView({
           <div className="pt-1">
             <label
               htmlFor="tour-stop-budget-line"
-              className="block text-[11px] font-semibold text-[#1E1B18] mb-1"
+              className="block text-[13px] font-semibold text-[#1E1B18] mb-1"
             >
               Budget
             </label>
@@ -302,7 +302,7 @@ export function TicketsView({
         tiltDeg={0.85}
         className="pt-7 pb-9 pl-11 pr-6 sm:pl-16 sm:pr-9 space-y-3"
       >
-        <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[#2C2823]">
+        <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#2C2823]">
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <Music2 className="w-3.5 h-3.5 text-[#C84B1C]" />
             <span>Fan City &amp; Song Requests ({cityRequests.length})</span>
@@ -324,12 +324,12 @@ export function TicketsView({
                     {req.city}
                     {req.stateOrCountry ? `, ${req.stateOrCountry}` : ''}
                   </div>
-                  <div className="text-[11px] text-[#B84317] truncate">
+                  <div className="text-[13px] text-[#B84317] truncate">
                     Song: {req.songTitle}
                   </div>
                 </div>
                 {req.fanName && (
-                  <span className="text-[10px] font-mono text-[#2C2823] shrink-0 truncate max-w-[90px]">
+                  <span className="text-[12px] font-mono text-[#2C2823] shrink-0 truncate max-w-[90px]">
                     {req.fanName}
                   </span>
                 )}

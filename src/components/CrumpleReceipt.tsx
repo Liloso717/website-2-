@@ -347,10 +347,10 @@ export function TheWclubbiggsPaperRollReceipt({
             >
               Thanks!
             </div>
-            <div className="mt-1 text-[8px] font-mono font-extrabold uppercase tracking-[0.2em] text-[#1E201C]">
+            <div className="mt-1 text-[11px] font-mono font-extrabold uppercase tracking-[0.2em] text-[#1E201C]">
               THEWCLUBBIGGS LLC
             </div>
-            <div className="text-[7px] font-mono uppercase tracking-[0.15em] text-[#454840] tabular-nums">
+            <div className="text-[11px] font-mono uppercase tracking-[0.15em] text-[#454840] tabular-nums">
               OFFICIAL RECEIPT · #{receipt.receiptNumber}
             </div>
           </div>
@@ -437,7 +437,7 @@ export function TheWclubbiggsPaperRollReceipt({
             <div className={`px-3.5 sm:px-4 ${compact ? 'pt-3 pb-3.5' : 'pt-4 pb-4'} space-y-2.5 relative`}>
               {/* Merchant Demo Address & Phone Header */}
               <div className="pb-2.5 border-b border-dotted border-[#232520]/45">
-                <div className="text-[8.5px] font-extrabold uppercase tracking-[0.11em] leading-[1.45] text-[#1A1C18]">
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.11em] leading-[1.45] text-[#1A1C18]">
                   THEWCLUBBIGGS LLC · DEMO RECEIPT
                   <br />
                   717 DEMO AVE, STE 100 · SAMPLE CITY, TN 00000
@@ -450,40 +450,40 @@ export function TheWclubbiggsPaperRollReceipt({
 
               {/* Field 1: Client / Recipient (Demo Address & Phone) */}
               <div className="pb-2 border-b border-dotted border-[#232520]/45">
-                <div className="text-[7.5px] uppercase tracking-[0.16em] text-[#55584F]">
+                <div className="text-[11px] uppercase tracking-[0.16em] text-[#55584F]">
                   CLIENT / RECIPIENT
                 </div>
-                <div className="text-[11px] font-bold text-[#141612] truncate mt-0.5">
+                <div className="text-[13px] font-bold text-[#141612] truncate mt-0.5">
                   {receipt.customerName}
                 </div>
                 {receipt.customerEmail && (
-                  <div className="text-[8.5px] text-[#454840] truncate">
+                  <div className="text-[11px] text-[#454840] truncate">
                     {receipt.customerEmail}
                   </div>
                 )}
-                <div className="text-[8px] text-[#4C4F47] leading-snug mt-0.5">
+                <div className="text-[11px] text-[#4C4F47] leading-snug mt-0.5">
                   404 Sample Ln, Demo City, TN 00000 · (555) 019-2834 (Demo)
                 </div>
               </div>
 
               {/* Field 2: Booking Category & Line Items */}
               <div className="pb-2 border-b border-dotted border-[#232520]/45 space-y-1.5">
-                <div className="text-[7.5px] uppercase tracking-[0.16em] text-[#55584F]">
+                <div className="text-[11px] uppercase tracking-[0.16em] text-[#55584F]">
                   BOOKING / {receipt.category}
                 </div>
                 {receipt.items.map((item, idx) => (
                   <div key={`${item.label}-${idx}`} className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[10px] font-bold text-[#151713] leading-snug break-words">
+                      <div className="text-[12px] font-bold text-[#151713] leading-snug break-words">
                         {item.label}
                       </div>
                       {item.detail && (
-                        <div className="text-[8.5px] text-[#4C4F47] leading-snug break-words">
+                        <div className="text-[11px] text-[#4C4F47] leading-snug break-words">
                           {item.detail}
                         </div>
                       )}
                     </div>
-                    <span className="text-[9.5px] font-extrabold tabular-nums text-[#151713] shrink-0">
+                    <span className="text-[11px] font-extrabold tabular-nums text-[#151713] shrink-0">
                       {item.amount}
                     </span>
                   </div>
@@ -492,7 +492,7 @@ export function TheWclubbiggsPaperRollReceipt({
 
               {/* Field 3: Circled 01–05 Status Stamp Row (Homage to reference circled numbers) */}
               <div className="pb-2 border-b border-dotted border-[#232520]/45">
-                <div className="text-[7.5px] uppercase tracking-[0.16em] text-[#55584F] mb-1.5">
+                <div className="text-[11px] uppercase tracking-[0.16em] text-[#55584F] mb-1.5">
                   CONFIRMATION STAGE
                 </div>
                 <div className="flex items-center justify-between gap-1">
@@ -501,7 +501,7 @@ export function TheWclubbiggsPaperRollReceipt({
                     return (
                       <span
                         key={step}
-                        className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-[8.5px] font-mono tabular-nums border ${
+                        className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-[11px] font-mono tabular-nums border ${
                           isFinal
                             ? 'bg-[#1D356B] border-[#1D356B] text-[#F4F3EE] font-bold'
                             : 'border-[#2B2E28]/65 text-[#252822]'
@@ -517,13 +517,13 @@ export function TheWclubbiggsPaperRollReceipt({
               {/* Field 4: Total / Status + Tilted Cobalt-Blue Rubber Ink Stamp */}
               <div className="relative pt-0.5 pb-2">
                 <div className="pr-[112px]">
-                  <div className="text-[7.5px] uppercase tracking-[0.16em] text-[#55584F]">
+                  <div className="text-[11px] uppercase tracking-[0.16em] text-[#55584F]">
                     {receipt.totalLabel || 'TOTAL / STATUS'}
                   </div>
                   <div className="text-[13px] font-black tabular-nums text-[#141612] leading-tight mt-0.5">
                     {receipt.totalAmount}
                   </div>
-                  <div className="text-[8px] text-[#454840] leading-tight mt-0.5">
+                  <div className="text-[11px] text-[#454840] leading-tight mt-0.5">
                     {receipt.statusLabel || 'Logged & Management Notified'}
                   </div>
                 </div>
@@ -547,11 +547,11 @@ export function TheWclubbiggsPaperRollReceipt({
                     backgroundSize: '4px 4px',
                   }}
                 >
-                  <div className="text-[8.5px] font-black tracking-[0.07em] uppercase whitespace-nowrap">
+                  <div className="text-[11px] font-black tracking-[0.07em] uppercase whitespace-nowrap">
                     THEWCLUBBIGGS
                   </div>
                   <div className="my-[2px] h-[1px] bg-[#1D356B]/55" />
-                  <div className="text-[7px] font-extrabold tracking-[0.12em] uppercase whitespace-nowrap">
+                  <div className="text-[11px] font-extrabold tracking-[0.12em] uppercase whitespace-nowrap">
                     LLC · CONFIRMED
                   </div>
                 </motion.div>
@@ -882,7 +882,7 @@ export function CrumpleReceipt({
             <div className="text-xs sm:text-sm font-bold text-[#F3F2EC] leading-tight">
               Booking Confirmed · TheWclubbiggs LLC
             </div>
-            <div className="text-[11px] text-[#A8ADA2] truncate">
+            <div className="text-[13px] text-[#A8ADA2] truncate">
               {receipt.statusLabel || 'Official Receipt Printed & Management Notified'}
             </div>
           </div>
@@ -891,7 +891,7 @@ export function CrumpleReceipt({
         <button
           type="button"
           onClick={handleCopyRef}
-          className="px-3 py-1.5 min-h-[34px] rounded-md bg-white/[0.07] hover:bg-white/[0.14] border border-white/14 text-[11px] font-mono text-[#ECEBE5] tabular-nums inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+          className="px-3 py-1.5 min-h-[34px] rounded-md bg-white/[0.07] hover:bg-white/[0.14] border border-white/14 text-[13px] font-mono text-[#ECEBE5] tabular-nums inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
           title="Copy booking confirmation details"
         >
           <span>{copiedRef ? 'Copied' : `Copy #${receipt.receiptNumber}`}</span>
@@ -1072,7 +1072,7 @@ export function CrumpleReceipt({
         </div>
 
         {/* Clean Action Footer */}
-        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 w-full pt-3 border-t border-white/10 text-[11px] text-[#A2A79C]">
+        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 w-full pt-3 border-t border-white/10 text-[13px] text-[#A2A79C]">
           <button
             type="button"
             onClick={phase === 'idle' ? handleCrumpleAndToss : handleRestoreReceipt}
@@ -1099,7 +1099,7 @@ export function CrumpleReceipt({
                 href={secondaryHref}
                 target="_blank"
                 rel="noreferrer"
-                className="px-3 py-1.5 min-h-[34px] rounded-md bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-[#F3F2EC] text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                className="px-3 py-1.5 min-h-[34px] rounded-md bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-[#F3F2EC] text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
               >
                 <span>{secondaryLabel}</span>
                 <ExternalLink className="w-3 h-3" />
@@ -1109,7 +1109,7 @@ export function CrumpleReceipt({
               <button
                 type="button"
                 onClick={onAction}
-                className="px-3.5 py-1.5 min-h-[34px] rounded-md bg-[#ECEBE5] hover:bg-white text-[#141612] text-[11px] font-bold cursor-pointer whitespace-nowrap transition-colors"
+                className="px-3.5 py-1.5 min-h-[34px] rounded-md bg-[#ECEBE5] hover:bg-white text-[#141612] text-[13px] font-bold cursor-pointer whitespace-nowrap transition-colors"
               >
                 {actionLabel}
               </button>

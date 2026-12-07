@@ -319,8 +319,8 @@ function ChromeCandyKey({
   className = '',
 }: ChromeCandyKeyProps) {
   const sizeClass = compact
-    ? 'h-[62px] sm:h-[68px] px-3 sm:px-3.5 text-[11px] sm:text-[12.5px]'
-    : 'h-[66px] sm:h-[72px] px-3.5 sm:px-4 text-[11.5px] sm:text-[12.5px]';
+    ? 'h-[62px] sm:h-[68px] px-3 sm:px-3.5 text-[13px] sm:text-[13px]'
+    : 'h-[66px] sm:h-[72px] px-3.5 sm:px-4 text-[13px] sm:text-[13px]';
 
   const baseClass = `chrome-candy-key candy-${tone} ${sizeClass} font-extrabold tracking-tight whitespace-nowrap shrink-0 cursor-pointer select-none ${className}`;
 
@@ -781,7 +781,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
           <div className="relative z-20 flex flex-col gap-3 px-3.5 pt-3.5 pb-2 sm:px-5 sm:pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <ChromeWordmarkSvg />
-              <div className="text-[10px] sm:text-[11px] leading-[1.35] font-mono text-slate-200/80 text-right tabular-nums">
+              <div className="text-[12px] sm:text-[13px] leading-[1.35] font-mono text-slate-200/80 text-right tabular-nums">
                 <div>{formattedDate}</div>
                 <div className="text-[#F7DF94] font-semibold">{formattedTime}</div>
               </div>
@@ -894,7 +894,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                         ))}
                       </div>
 
-                      <span className="text-[10px] font-mono text-white/85 tabular-nums ml-0.5">
+                      <span className="text-[12px] font-mono text-white/85 tabular-nums ml-0.5">
                         {activePhotoIndex + 1}/{BIO_PHOTOS.length}
                       </span>
                     </div>
@@ -947,7 +947,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                   className={`absolute z-20 flex flex-col items-center cursor-pointer bg-transparent border-0 p-1 transition-transform duration-150 hover:scale-110 ${role.posClass}`}
                 >
                   <span
-                    className={`text-[11px] sm:text-[12px] font-semibold leading-tight tracking-tight px-2 py-0.5 rounded-md border transition-colors ${
+                    className={`text-[13px] sm:text-[13px] font-semibold leading-tight tracking-tight px-2 py-0.5 rounded-md border transition-colors ${
                       isSelected
                         ? 'bg-[#E5C158] text-[#141008] border-[#FFF3C4] shadow-[0_0_16px_rgba(229,193,88,0.65)]'
                         : 'bg-[#10151F]/80 text-slate-100 border-white/30 hover:border-white/65'
@@ -957,7 +957,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                   </span>
                   <span
                     aria-hidden="true"
-                    className={`text-[10px] sm:text-[11px] leading-none mt-0.5 transition-transform ${
+                    className={`text-[12px] sm:text-[13px] leading-none mt-0.5 transition-transform ${
                       isSelected ? 'text-[#FFE28A] scale-125' : 'text-slate-200'
                     }`}
                   >
@@ -971,7 +971,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
             {activeRole && (
               <div className="absolute left-3 bottom-3 right-3 z-30 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#0C1018]/92 border border-white/35 text-xs text-slate-100 shadow-[0_12px_28px_rgba(0,0,0,0.65)] animate-fadeIn">
                 <span className="truncate">
-                  <strong className="uppercase tracking-wider text-[10px] text-[#F7DF94] mr-1.5">
+                  <strong className="uppercase tracking-wider text-[12px] text-[#F7DF94] mr-1.5">
                     ★ {activeRole.label}:
                   </strong>
                   {activeRole.note}
@@ -979,7 +979,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                 <button
                   type="button"
                   onClick={() => setSelectedRoleId(null)}
-                  className="text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer shrink-0"
+                  className="text-[13px] font-semibold text-slate-300 hover:text-white cursor-pointer shrink-0"
                 >
                   Close
                 </button>
@@ -993,7 +993,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
       {/* FULL-COLOR 4-PHOTO SLIDESHOW STRIP (CHROME FRAMES)                   */}
       {/* ==================================================================== */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-300/85">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[13px] text-slate-300/85">
           <span className="font-mono tracking-wider text-[#F7DF94]">
             Photo Slideshow · Full Color ({BIO_PHOTOS.length})
           </span>
@@ -1004,7 +1004,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                 playIpodSound('click');
                 setIsSlideshowPlaying((prev) => !prev);
               }}
-              className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-200 hover:text-[#F7DF94] cursor-pointer bg-transparent border-0 p-0 transition-colors"
+              className="inline-flex items-center gap-1.5 text-[13px] font-mono text-slate-200 hover:text-[#F7DF94] cursor-pointer bg-transparent border-0 p-0 transition-colors"
             >
               {isSlideshowPlaying ? (
                 <>
@@ -1053,7 +1053,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                       className={`w-full h-full object-cover ${photo.objectPos} transition-transform duration-300 group-hover:scale-105`}
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-2.5 py-2">
-                      <div className="text-[10px] sm:text-[11px] font-medium text-white truncate">
+                      <div className="text-[12px] sm:text-[13px] font-medium text-white truncate">
                         {photo.caption}
                       </div>
                     </div>
@@ -1105,7 +1105,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
               key={fact.label}
               className="rounded-xl border border-white/20 bg-gradient-to-b from-white/[0.09] to-black/35 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]"
             >
-              <div className="text-[10px] tracking-wider font-mono text-slate-300/70">
+              <div className="text-[12px] tracking-wider font-mono text-slate-300/70">
                 {fact.label}
               </div>
               <div className="text-xs sm:text-sm font-semibold text-white mt-0.5 leading-snug tabular-nums">
@@ -1127,7 +1127,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
               className={`group rounded-xl border bg-gradient-to-b px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] transition-transform hover:-translate-y-0.5 ${stat.accentClass}`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className={`text-[10px] tracking-wider font-mono font-bold ${stat.labelClass}`}>
+                <span className={`text-[12px] tracking-wider font-mono font-bold ${stat.labelClass}`}>
                   {stat.label}
                 </span>
                 <ArrowUpRight className="w-3 h-3 text-white/55 group-hover:text-white transition-colors shrink-0" />
@@ -1135,7 +1135,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
               <div className="text-xs sm:text-[13px] font-bold text-white mt-1 leading-snug tabular-nums">
                 {stat.value}
               </div>
-              <div className="text-[10px] font-mono text-slate-400 mt-0.5 truncate">
+              <div className="text-[12px] font-mono text-slate-400 mt-0.5 truncate">
                 {stat.sub}
               </div>
             </a>
@@ -1190,7 +1190,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                 LinkedIn Profile &amp; Creative Credits
               </span>
             </div>
-            <span className="text-[11px] font-mono text-sky-100/90 hidden sm:inline">
+            <span className="text-[13px] font-mono text-sky-100/90 hidden sm:inline">
               linkedin.com/in/thewclubbiggs
             </span>
           </div>
@@ -1212,7 +1212,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                     >
                       Michael Morris
                     </h3>
-                    <span className="text-[11.5px] font-mono text-sky-300 font-semibold">
+                    <span className="text-[13px] font-mono text-sky-300 font-semibold">
                       Mrbiggs717o
                     </span>
                   </div>
@@ -1220,7 +1220,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                     Founder &amp; Independent Artist at The W Club Biggs LLC · Creator, YouTuber,
                     Livestreamer &amp; Model
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px] text-slate-300/85">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[13px] text-slate-300/85">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="w-3 h-3 text-sky-400 shrink-0" />
                       Nashville, TN
@@ -1278,7 +1278,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-semibold text-white">About &amp; Creative Focus</h4>
-                  <span className="text-[11px] font-mono text-sky-300">
+                  <span className="text-[13px] font-mono text-sky-300">
                     The W Club Biggs LLC · Est. 2014
                   </span>
                 </div>
@@ -1297,7 +1297,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                     <h4 className="text-sm font-semibold text-white">
                       Experience &amp; Past Roles
                     </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                    <p className="text-[13px] text-slate-400 mt-0.5 tabular-nums">
                       Creative career blended with Nashville work history (2011 – Present)
                     </p>
                   </div>
@@ -1324,7 +1324,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                           playIpodSound('click');
                           setCareerFilter(tab.id);
                         }}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`px-2.5 py-1 rounded-md text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           careerFilter === tab.id
                             ? 'bg-[#0A66C2] text-white shadow-sm'
                             : 'text-slate-300 hover:text-white'
@@ -1354,7 +1354,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
                             <span className="text-slate-400">{item.categoryLabel}</span>
                           </div>
                         </div>
-                        <div className="text-[11px] font-mono text-[#F7DF94] font-semibold tabular-nums shrink-0 sm:text-right">
+                        <div className="text-[13px] font-mono text-[#F7DF94] font-semibold tabular-nums shrink-0 sm:text-right">
                           {item.period}
                         </div>
                       </div>
@@ -1429,7 +1429,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip }: ArtistBioZineProps
 
         {/* HORIZONTAL TRANSPARENT-CHROME CANDY ACTION KEYCAP ROW */}
         <div className="pt-3 border-t border-white/15">
-          <div className="text-[11px] font-mono text-slate-300/80 mb-2.5">
+          <div className="text-[13px] font-mono text-slate-300/80 mb-2.5">
             Direct Channels · Chrome Candy Keys
           </div>
           <div className="chrome-keybed-tray rounded-2xl px-2.5 pt-2.5 pb-4">

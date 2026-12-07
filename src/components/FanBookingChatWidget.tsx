@@ -309,7 +309,7 @@ export function FanBookingChatWidget({
                     </h2>
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                   </div>
-                  <p className="text-[10.5px] text-[#F3E5AB]/75 truncate">
+                  <p className="text-[12px] text-[#F3E5AB]/75 truncate">
                     All-in-One Fan &amp; Booking Agent
                   </p>
                 </div>
@@ -332,7 +332,7 @@ export function FanBookingChatWidget({
                     onTriggerHaptic(6);
                   }}
                   aria-label="Close AI Chat"
-                  className="h-8 px-2.5 rounded-full bg-[#FAF7F0] hover:bg-white text-[#111318] border border-[#E5C158] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-transform active:scale-95 shadow-sm"
+                  className="h-8 px-2.5 rounded-full bg-[#FAF7F0] hover:bg-white text-[#111318] border border-[#E5C158] text-[13px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-transform active:scale-95 shadow-sm"
                 >
                   <X className="w-3.5 h-3.5 text-[#111318]" strokeWidth={3} />
                   <span>Close</span>
@@ -373,7 +373,7 @@ export function FanBookingChatWidget({
                           type="button"
                           onClick={() => sendMessage(msg.retryPayload || '')}
                           disabled={sending}
-                          className="text-[11px] font-bold text-[#F7DF94] hover:underline cursor-pointer disabled:opacity-50"
+                          className="text-[13px] font-bold text-[#F7DF94] hover:underline cursor-pointer disabled:opacity-50"
                         >
                           Try again
                         </button>
@@ -392,7 +392,7 @@ export function FanBookingChatWidget({
                             [msg.id]: !prev[msg.id],
                           }))
                         }
-                        className="inline-flex items-center gap-1 text-[10px] font-mono text-white/50 hover:text-[#F3E5AB] cursor-pointer px-1"
+                        className="inline-flex items-center gap-1 text-[12px] font-mono text-white/50 hover:text-[#F3E5AB] cursor-pointer px-1"
                       >
                         <Sparkles className="w-2.5 h-2.5" />
                         <span>Activity trace</span>
@@ -403,7 +403,7 @@ export function FanBookingChatWidget({
                         )}
                       </button>
                       {traceExpanded && (
-                        <div className="mt-1 rounded-xl bg-black/45 border border-white/10 px-2.5 py-2 text-[10.5px] text-white/65 leading-relaxed space-y-1">
+                        <div className="mt-1 rounded-xl bg-black/45 border border-white/10 px-2.5 py-2 text-[12px] text-white/65 leading-relaxed space-y-1">
                           {msg.activityTrace?.map((item, idx) => (
                             <p key={`${msg.id}-trace-${idx}`}>{item.text}</p>
                           ))}
@@ -416,15 +416,15 @@ export function FanBookingChatWidget({
                   {!isUser && msg.bookingDraft && (
                     <div className="w-full max-w-[92%] rounded-2xl border border-[#D4AF37]/45 bg-gradient-to-br from-[#21180F] to-[#121920] p-3 space-y-2 shadow-md">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#F3E5AB] font-bold">
+                        <span className="text-[12px] font-mono uppercase tracking-[0.16em] text-[#F3E5AB] font-bold">
                           Booking Inquiry Ready
                         </span>
-                        <span className="text-[10px] font-semibold text-[#5EEAD4] truncate">
+                        <span className="text-[12px] font-semibold text-[#5EEAD4] truncate">
                           {msg.bookingDraft.bookingType}
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-white/80">
+                      <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[13px] text-white/80">
                         {msg.bookingDraft.city && (
                           <div className="truncate">
                             <span className="text-white/45">City: </span>
@@ -446,7 +446,7 @@ export function FanBookingChatWidget({
                       </div>
 
                       {msg.bookingDraft.notes && (
-                        <p className="text-[11px] text-white/70 leading-snug line-clamp-2">
+                        <p className="text-[13px] text-white/70 leading-snug line-clamp-2">
                           {msg.bookingDraft.notes}
                         </p>
                       )}
@@ -459,7 +459,7 @@ export function FanBookingChatWidget({
                             onOpenChange(false);
                             onApplyBookingDraft(msg.bookingDraft!);
                           }}
-                          className="toy-btn toy-teal h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="toy-btn toy-teal h-8 px-3 rounded-full text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <Calendar className="w-3.5 h-3.5" strokeWidth={2.3} />
                           <span>Open Pre-Filled Form</span>
@@ -472,7 +472,7 @@ export function FanBookingChatWidget({
                             onCopyEmail(e);
                             onTriggerHaptic(6);
                           }}
-                          className="h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/16 border border-white/15 text-[10.5px] font-semibold text-white/85 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/16 border border-white/15 text-[12px] font-semibold text-white/85 inline-flex items-center gap-1 cursor-pointer transition-colors"
                           title={`Copy ${BIZ_CONTACT.email}`}
                         >
                           {copiedKey === 'email' ? (
@@ -500,7 +500,7 @@ export function FanBookingChatWidget({
                         onOpenChange(false);
                         onExecuteAction(msg.suggestedAction!);
                       }}
-                      className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-white/10 hover:bg-[#EE6B20]/25 border border-[#D4AF37]/35 text-[11px] font-semibold text-[#F7DF94] hover:text-white cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-white/10 hover:bg-[#EE6B20]/25 border border-[#D4AF37]/35 text-[13px] font-semibold text-[#F7DF94] hover:text-white cursor-pointer transition-colors"
                     >
                       {msg.suggestedAction.type === 'search_song' ? (
                         <Search className="w-3 h-3" />
@@ -517,7 +517,7 @@ export function FanBookingChatWidget({
             {/* Live Working Status Indicator */}
             {sending && (
               <div className="flex items-start gap-2">
-                <div className="rounded-2xl rounded-bl-sm bg-white/[0.06] border border-[#D4AF37]/25 px-3 py-2 text-[11.5px] text-[#F3E5AB] inline-flex items-center gap-2">
+                <div className="rounded-2xl rounded-bl-sm bg-white/[0.06] border border-[#D4AF37]/25 px-3 py-2 text-[13px] text-[#F3E5AB] inline-flex items-center gap-2">
                   <GlassStarLoader size="xs" tone="dark" />
                   <span>Checking music catalog &amp; booking desk...</span>
                 </div>
@@ -538,7 +538,7 @@ export function FanBookingChatWidget({
                   key={chip}
                   type="button"
                   onClick={() => sendMessage(chip)}
-                  className="shrink-0 h-7 px-2.5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-[11px] font-medium text-white/85 hover:text-white cursor-pointer transition-colors whitespace-nowrap"
+                  className="shrink-0 h-7 px-2.5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-[13px] font-medium text-white/85 hover:text-white cursor-pointer transition-colors whitespace-nowrap"
                 >
                   {chip}
                 </button>

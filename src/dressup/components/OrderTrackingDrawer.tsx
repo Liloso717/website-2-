@@ -133,7 +133,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
           {/* Destination & ETA */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-2xl bg-[#F4F9FF] border border-[#BFDBFE] p-3">
-              <div className="flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase text-[#1D4ED8]">
+              <div className="flex items-center gap-1 text-[12px] font-mono-tabular font-bold uppercase text-[#1D4ED8]">
                 <MapPin className="w-3 h-3" />
                 <span>Destination</span>
               </div>
@@ -143,7 +143,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
             </div>
 
             <div className="rounded-2xl bg-[#F4F9FF] border border-[#BFDBFE] p-3">
-              <div className="flex items-center gap-1 text-[10px] font-mono-tabular font-bold uppercase text-[#1D4ED8]">
+              <div className="flex items-center gap-1 text-[12px] font-mono-tabular font-bold uppercase text-[#1D4ED8]">
                 <Clock className="w-3 h-3" />
                 <span>Estimated Arrival</span>
               </div>
@@ -186,7 +186,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
                   >
                     <div className="flex items-start gap-2.5">
                       <div
-                        className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-mono-tabular text-[11px] font-extrabold ${
+                        className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-mono-tabular text-[13px] font-extrabold ${
                           isReached
                             ? 'bg-[#07226B] text-[#7CF5B5]'
                             : 'bg-white border-2 border-slate-300 text-slate-400'
@@ -208,15 +208,15 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
                             {checkpoint.title}
                           </span>
                           {isCurrent && (
-                            <span className="font-mono-tabular text-[10px] font-extrabold uppercase text-[#0E38A3] shrink-0">
+                            <span className="font-mono-tabular text-[12px] font-extrabold uppercase text-[#0E38A3] shrink-0">
                               Active
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                        <p className="text-[13px] text-slate-600 mt-0.5 leading-snug">
                           {checkpoint.detail}
                         </p>
-                        <div className="text-[10px] font-mono-tabular font-bold text-[#1D4ED8] mt-1">
+                        <div className="text-[12px] font-mono-tabular font-bold text-[#1D4ED8] mt-1">
                           {stage.id === 'delivery_delivered'
                             ? order.shippingDestination
                             : checkpoint.location}
@@ -238,7 +238,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
                   Garment Sleeve & Pieces ({Math.max(1, order.itemIds.length)})
                 </h3>
               </div>
-              <span className="font-mono-tabular text-[10px] font-bold uppercase text-[#15803D]">
+              <span className="font-mono-tabular text-[12px] font-bold uppercase text-[#15803D]">
                 Logo + Tag Attached
               </span>
             </div>
@@ -253,10 +253,10 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
 
               {/* Attached Mint-Green Mini Order Tag pinned at top-right corner */}
               <div className="absolute top-2 right-2 z-20 rotate-2 rounded-lg bg-gradient-to-b from-[#78F5B3] to-[#34DC85] border-2 border-[#07226B] px-2 py-1 shadow-md text-right">
-                <div className="font-mono-tabular text-[9px] font-extrabold text-[#051A52] leading-tight">
+                <div className="font-mono-tabular text-[11px] font-extrabold text-[#051A52] leading-tight">
                   № {order.ticketNo}
                 </div>
-                <div className="font-mono-tabular text-[10px] font-extrabold text-[#07226B] leading-tight">
+                <div className="font-mono-tabular text-[12px] font-extrabold text-[#07226B] leading-tight">
                   ${order.price.toLocaleString()}
                 </div>
               </div>
@@ -272,7 +272,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
                   <div className="font-display font-extrabold text-xs text-emerald-700 leading-tight truncate">
                     TheWclubbiggs Cleaners
                   </div>
-                  <div className="font-mono-tabular text-[9px] font-bold uppercase tracking-wide text-[#07226B] truncate">
+                  <div className="font-mono-tabular text-[11px] font-bold uppercase tracking-wide text-[#07226B] truncate">
                     Sealed Garment Sleeve · {order.sizeSpec}
                   </div>
                 </div>
@@ -295,10 +295,10 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
                         />
                       </div>
                       <div className="min-w-0 leading-tight">
-                        <div className="text-[11px] font-bold text-[#051A52] truncate">
+                        <div className="text-[13px] font-bold text-[#051A52] truncate">
                           {meta.name}
                         </div>
-                        <div className="text-[10px] font-mono-tabular text-[#1D4ED8]">
+                        <div className="text-[12px] font-mono-tabular text-[#1D4ED8]">
                           ${meta.price.toLocaleString()}
                         </div>
                       </div>
@@ -311,7 +311,7 @@ export const OrderTrackingDrawer: React.FC<OrderTrackingDrawerProps> = ({
 
           {/* Buyer Signature Proof */}
           <div className="rounded-2xl bg-[#E6FFF1] border-2 border-[#07226B] p-3">
-            <div className="flex items-center justify-between text-[10px] font-mono-tabular font-extrabold uppercase text-[#0E38A3] mb-1.5">
+            <div className="flex items-center justify-between text-[12px] font-mono-tabular font-extrabold uppercase text-[#0E38A3] mb-1.5">
               <span>Buyer Signature Proof</span>
               <span>Authorized</span>
             </div>

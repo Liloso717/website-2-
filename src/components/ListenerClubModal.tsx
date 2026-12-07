@@ -1032,11 +1032,11 @@ export function ListenerClubModal({
                     <span className="text-sm font-extrabold tracking-tight text-[#141729]">
                       The WClub Biggs VIP
                     </span>
-                    <span className="text-[11px] font-semibold text-teal-700">
+                    <span className="text-[13px] font-semibold text-teal-700">
                       · WClub Social Mini-Ecosystem
                     </span>
                   </div>
-                  <p className="text-[11.5px] text-slate-600 leading-snug mt-0.5">
+                  <p className="text-[13px] text-slate-600 leading-snug mt-0.5">
                     Everything in one spot: For You, User Profile &amp; Onboarding, Talent &amp; Deals, and Analytics.
                   </p>
                 </div>
@@ -1047,7 +1047,7 @@ export function ListenerClubModal({
                       onTriggerHaptic(6);
                       onNavigateModal('profile');
                     }}
-                    className="h-8 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors"
+                    className="h-8 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[13px] font-bold cursor-pointer transition-colors"
                   >
                     {profile ? 'My Profile' : 'Quick Profile Setup'}
                   </button>
@@ -1057,7 +1057,7 @@ export function ListenerClubModal({
                       onTriggerHaptic(6);
                       onNavigateModal('music');
                     }}
-                    className="h-8 px-3 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                    className="h-8 px-3 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[13px] font-bold cursor-pointer transition-colors"
                   >
                     Stream Music
                   </button>
@@ -1202,10 +1202,10 @@ export function ListenerClubModal({
                     <h3 className="text-lg font-bold text-white truncate">
                       {inspectedMember.displayName}
                     </h3>
-                    <span className="text-[11px] font-mono text-[#F3E5AB]">
+                    <span className="text-[13px] font-mono text-[#F3E5AB]">
                       {inspectedMember.handle}
                     </span>
-                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/12 text-white">
+                    <span className="text-[12px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/12 text-white">
                       Lvl {memberLvl.level} · {memberLvl.title}
                     </span>
                   </div>
@@ -1263,7 +1263,7 @@ export function ListenerClubModal({
             <div className="rounded-xl bg-black/55 border border-white/12 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Link2 className="w-3.5 h-3.5 text-[#35C8C2] shrink-0" />
-                <span className="text-[11px] font-mono font-bold text-[#F3E5AB] truncate">
+                <span className="text-[13px] font-mono font-bold text-[#F3E5AB] truncate">
                   {buildBrandedProfileDisplay(
                     inspectedMember.handle,
                     inspectedMember.displayName
@@ -1289,7 +1289,7 @@ export function ListenerClubModal({
                     onShowToast?.('Profile Link', url);
                   }
                 }}
-                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/18 text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
               >
                 <Copy className="w-3 h-3" />
                 <span>Copy Link</span>
@@ -1309,7 +1309,7 @@ export function ListenerClubModal({
                   key={r.key}
                   type="button"
                   onClick={() => toggleProfileReaction(inspectedMember.profileId, r.key)}
-                  className={`toy-btn px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer tabular-nums ${
+                  className={`toy-btn px-3 py-1 rounded-full text-[13px] font-bold cursor-pointer tabular-nums ${
                     reacts.userPicked === r.key ? r.tone : 'toy-black'
                   }`}
                 >
@@ -1321,7 +1321,7 @@ export function ListenerClubModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {/* Achievements */}
               <div className="rounded-xl bg-black/55 border border-white/12 p-3 space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#F3E5AB] font-bold">
+                <div className="text-[12px] font-mono uppercase tracking-wider text-[#F3E5AB] font-bold">
                   Achievements ({memberBadges.length}/{ACHIEVEMENT_DEFINITIONS.length})
                 </div>
                 {memberBadges.length === 0 ? (
@@ -1333,7 +1333,7 @@ export function ListenerClubModal({
                     {memberBadges.slice(0, 8).map((b) => (
                       <span
                         key={b.id}
-                        className="px-2.5 py-1 rounded-full bg-white/10 border border-[#D4AF37]/35 text-[11px] font-semibold text-white"
+                        className="px-2.5 py-1 rounded-full bg-white/10 border border-[#D4AF37]/35 text-[13px] font-semibold text-white"
                       >
                         {b.title}
                       </span>
@@ -1344,7 +1344,7 @@ export function ListenerClubModal({
 
               {/* Favorite Songs */}
               <div className="rounded-xl bg-black/55 border border-white/12 p-3 space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#FF9C59] font-bold">
+                <div className="text-[12px] font-mono uppercase tracking-wider text-[#FF9C59] font-bold">
                   Favorite Songs &amp; Rotation
                 </div>
                 {memberFavoriteTracks.length > 0 ? (
@@ -1361,7 +1361,7 @@ export function ListenerClubModal({
                           <button
                             type="button"
                             onClick={() => onPlayTrackIndex(trk.index - 1)}
-                            className="toy-btn toy-orange px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer inline-flex items-center gap-1 shrink-0"
+                            className="toy-btn toy-orange px-2 py-0.5 rounded-full text-[12px] font-bold cursor-pointer inline-flex items-center gap-1 shrink-0"
                           >
                             <Play className="w-2.5 h-2.5 fill-current" />
                             <span>Play</span>
@@ -1382,7 +1382,7 @@ export function ListenerClubModal({
 
               {/* Public Playlists */}
               <div className="rounded-xl bg-black/55 border border-white/12 p-3 space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#35C8C2] font-bold">
+                <div className="text-[12px] font-mono uppercase tracking-wider text-[#35C8C2] font-bold">
                   Public Playlists ({memberPlaylists.length})
                 </div>
                 {memberPlaylists.length === 0 ? (
@@ -1397,7 +1397,7 @@ export function ListenerClubModal({
                         className="flex items-center justify-between gap-2 text-xs text-white/90"
                       >
                         <span className="truncate font-semibold">{pl.title}</span>
-                        <span className="text-[10px] font-mono text-white/55 shrink-0">
+                        <span className="text-[12px] font-mono text-white/55 shrink-0">
                           {pl.trackIds.length} tracks · {pl.likes} likes
                         </span>
                       </div>
@@ -1408,7 +1408,7 @@ export function ListenerClubModal({
 
               {/* Music Reviews */}
               <div className="rounded-xl bg-black/55 border border-white/12 p-3 space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#E69566] font-bold">
+                <div className="text-[12px] font-mono uppercase tracking-wider text-[#E69566] font-bold">
                   Music Reviews ({memberReviews.length})
                 </div>
                 {memberReviews.length === 0 ? (
@@ -1422,7 +1422,7 @@ export function ListenerClubModal({
                         <div className="font-semibold text-white truncate">
                           {rev.targetLabel} · {rev.rating}/5 ★
                         </div>
-                        <p className="text-[11px] text-white/65 line-clamp-2">{rev.comment}</p>
+                        <p className="text-[13px] text-white/65 line-clamp-2">{rev.comment}</p>
                       </div>
                     ))}
                   </div>
@@ -1432,7 +1432,7 @@ export function ListenerClubModal({
 
             {/* Profile Wall Comments */}
             <div className="rounded-xl bg-black/55 border border-white/12 p-3 space-y-2.5">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-white/70 font-bold inline-flex items-center gap-1.5">
+              <div className="text-[12px] font-mono uppercase tracking-wider text-white/70 font-bold inline-flex items-center gap-1.5">
                 <MessageCircle className="w-3 h-3 text-[#35C8C2]" />
                 <span>Profile Comments ({memberComments.length})</span>
               </div>
@@ -1463,7 +1463,7 @@ export function ListenerClubModal({
                       key={c.id}
                       className="rounded-lg bg-white/[0.04] px-3 py-1.5 text-xs flex flex-col gap-0.5"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-white/55">
+                      <div className="flex items-center justify-between gap-2 text-[12px] font-mono text-white/55">
                         <span className="text-[#F3E5AB] font-bold">{c.author}</span>
                         <span>{formatRelativeTime(c.createdAt)}</span>
                       </div>
@@ -1644,40 +1644,40 @@ export function ListenerClubModal({
             {/* 4 Key Personal Milestone KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
               <div className="rounded-2xl bg-black/50 border border-[#FF9C59]/35 p-3.5">
-                <div className="flex items-center justify-between gap-1 text-[10px] font-mono uppercase tracking-wider text-[#FF9C59]">
+                <div className="flex items-center justify-between gap-1 text-[12px] font-mono uppercase tracking-wider text-[#FF9C59]">
                   <span>Songs Played</span>
                   <Music className="w-3.5 h-3.5 shrink-0" />
                 </div>
                 <div className="text-2xl font-bold text-white tabular-nums mt-1">
                   {effectiveTracksPlayed}
                 </div>
-                <div className="text-[11px] text-white/60 tabular-nums mt-0.5">
+                <div className="text-[13px] text-white/60 tabular-nums mt-0.5">
                   {listenedEntries.length} unique tracks tracked
                 </div>
               </div>
 
               <div className="rounded-2xl bg-black/50 border border-[#35C8C2]/35 p-3.5">
-                <div className="flex items-center justify-between gap-1 text-[10px] font-mono uppercase tracking-wider text-[#35C8C2]">
+                <div className="flex items-center justify-between gap-1 text-[12px] font-mono uppercase tracking-wider text-[#35C8C2]">
                   <span>Time Listening</span>
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                 </div>
                 <div className="text-2xl font-bold text-white tabular-nums mt-1">
                   {formatListenDuration(effectiveListenSeconds)}
                 </div>
-                <div className="text-[11px] text-white/60 tabular-nums mt-0.5">
+                <div className="text-[13px] text-white/60 tabular-nums mt-0.5">
                   {totalMinutesListened} total mins logged
                 </div>
               </div>
 
               <div className="rounded-2xl bg-black/50 border border-[#D4AF37]/35 p-3.5">
-                <div className="flex items-center justify-between gap-1 text-[10px] font-mono uppercase tracking-wider text-[#F3E5AB]">
+                <div className="flex items-center justify-between gap-1 text-[12px] font-mono uppercase tracking-wider text-[#F3E5AB]">
                   <span>Top Genre</span>
                   <Disc3 className="w-3.5 h-3.5 shrink-0" />
                 </div>
                 <div className="text-lg sm:text-xl font-bold text-white truncate mt-1">
                   {primaryTopGenre}
                 </div>
-                <div className="text-[11px] text-white/60 tabular-nums mt-0.5">
+                <div className="text-[13px] text-white/60 tabular-nums mt-0.5">
                   {hasPersonalGenreData
                     ? `${genreTotals.size} genre${genreTotals.size === 1 ? '' : 's'} streamed`
                     : 'Catalog default · play to personalize'}
@@ -1685,14 +1685,14 @@ export function ListenerClubModal({
               </div>
 
               <div className="rounded-2xl bg-black/50 border border-white/15 p-3.5">
-                <div className="flex items-center justify-between gap-1 text-[10px] font-mono uppercase tracking-wider text-white/75">
+                <div className="flex items-center justify-between gap-1 text-[12px] font-mono uppercase tracking-wider text-white/75">
                   <span>Streak &amp; Saved</span>
                   <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 </div>
                 <div className="text-2xl font-bold text-white tabular-nums mt-1">
                   {profile?.streakDays || 1}d
                 </div>
-                <div className="text-[11px] text-white/60 tabular-nums mt-0.5">
+                <div className="text-[13px] text-white/60 tabular-nums mt-0.5">
                   {savedTrackCount} saved · {ratedTracksCount} rated
                 </div>
               </div>
@@ -1702,7 +1702,7 @@ export function ListenerClubModal({
             <div className="rounded-2xl border border-[#35C8C2]/25 bg-black/45 p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#35C8C2] font-bold">
+                  <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#35C8C2] font-bold">
                     PERSONAL MILESTONES
                   </div>
                   <div className="text-xs sm:text-sm font-semibold text-white">
@@ -1832,7 +1832,7 @@ export function ListenerClubModal({
             <div className="rounded-2xl border border-white/12 bg-black/45 p-3.5 sm:p-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold">
+                  <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#F3E5AB] font-bold">
                     TOP GENRES
                   </div>
                   <div className="text-xs sm:text-sm font-semibold text-white">
@@ -1841,7 +1841,7 @@ export function ListenerClubModal({
                       : 'Catalog Genres Overview (Stream Tracks to Personalize)'}
                   </div>
                 </div>
-                <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-white/10 text-white/75">
+                <span className="text-[12px] font-mono px-2.5 py-1 rounded-full bg-white/10 text-white/75">
                   {hasPersonalGenreData ? 'Live Personal Data' : 'Starter Preview'}
                 </span>
               </div>
@@ -1895,7 +1895,7 @@ export function ListenerClubModal({
             {/* Most Played Tracks List */}
             {listenedEntries.length > 0 && (
               <div className="rounded-2xl border border-white/12 bg-black/40 p-3.5 space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#FF9C59] font-bold">
+                <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#FF9C59] font-bold">
                   YOUR MOST LISTENED TRACKS
                 </div>
                 <div className="space-y-1.5">
@@ -1907,18 +1907,18 @@ export function ListenerClubModal({
                         className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-mono text-[11px] font-bold text-[#F3E5AB] w-5 shrink-0">
+                          <span className="font-mono text-[12px] font-bold text-[#F3E5AB] w-5 shrink-0">
                             #{idx + 1}
                           </span>
                           <div className="min-w-0">
                             <div className="font-semibold text-white truncate">{item.title}</div>
-                            <div className="text-[10px] font-mono text-white/55 truncate">
+                            <div className="text-[12px] font-mono text-white/55 truncate">
                               {item.artist} · {item.genre || 'Hip-Hop / Rap'}
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono text-[11px] font-bold text-[#35C8C2] tabular-nums">
+                          <span className="font-mono text-[13px] font-bold text-[#35C8C2] tabular-nums">
                             {formatListenDuration(item.seconds)}
                           </span>
                           {onPlayTrackIndex && catalogIdx >= 0 && (
@@ -1928,7 +1928,7 @@ export function ListenerClubModal({
                                 onPlayTrackIndex(catalogIdx);
                                 onTriggerHaptic(8);
                               }}
-                              className="toy-btn toy-sand px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer inline-flex items-center gap-1"
+                              className="toy-btn toy-sand px-2.5 py-1 rounded-full text-[12px] font-bold cursor-pointer inline-flex items-center gap-1"
                             >
                               <Play className="w-2.5 h-2.5 fill-current" />
                               <span>Play</span>
@@ -2152,7 +2152,7 @@ export function ListenerClubModal({
                         ? `Correct · +${currentQuestion.xpValue} Pts`
                         : `Answer: ${currentQuestion.options[currentQuestion.correctIndex]}`}
                     </span>
-                    <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                    <p className="text-[13px] text-slate-500 mt-0.5 line-clamp-2">
                       {currentQuestion.fact}
                     </p>
                   </div>
@@ -2290,7 +2290,7 @@ export function ListenerClubModal({
           <div className="rounded-2xl bg-[#FAF7F0] text-[#141413] border border-[#C59B27]/45 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-amber-900 font-bold">
+                <div className="text-[12px] font-mono uppercase tracking-wider text-amber-900 font-bold">
                   CLUB LEVEL PROGRESSION (8 TIERS)
                 </div>
                 <div className="text-sm font-bold text-[#141413]">
@@ -2318,7 +2318,7 @@ export function ListenerClubModal({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-mono font-bold uppercase">
+                      <span className="text-[12px] font-mono font-bold uppercase">
                         Lvl {lvl.level}
                       </span>
                       {reached ? (
@@ -2328,7 +2328,7 @@ export function ListenerClubModal({
                       )}
                     </div>
                     <div className="text-xs font-bold truncate mt-0.5">{lvl.title}</div>
-                    <div className="text-[10px] font-mono opacity-75">{lvl.minXp} Pts</div>
+                    <div className="text-[12px] font-mono opacity-75">{lvl.minXp} Pts</div>
                   </div>
                 );
               })}
@@ -2361,18 +2361,18 @@ export function ListenerClubModal({
                         <span className="text-xs sm:text-sm font-bold text-white">
                           {ach.title}
                         </span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-white/10 text-[#F3E5AB]">
+                        <span className="text-[12px] font-mono px-1.5 py-0.5 rounded-full bg-white/10 text-[#F3E5AB]">
                           {ach.tierLabel} · +{ach.xpBonus} Pts
                         </span>
                       </div>
-                      <p className="text-[11px] text-white/70 mt-1 leading-relaxed">
+                      <p className="text-[13px] text-white/70 mt-1 leading-relaxed">
                         {ach.description}
                       </p>
                     </div>
                   </div>
 
                   <span
-                    className={`toy-plate px-2.5 py-1 text-[10px] font-bold shrink-0 ${
+                    className={`toy-plate px-2.5 py-1 text-[12px] font-bold shrink-0 ${
                       unlocked ? 'toy-teal text-white' : 'toy-black text-white/55'
                     }`}
                   >
@@ -2431,7 +2431,7 @@ export function ListenerClubModal({
                   >
                     Daily Check-In
                   </div>
-                  <div className="text-[11px] text-slate-500 tabular-nums">
+                  <div className="text-[13px] text-slate-500 tabular-nums">
                     {checkedInToday
                       ? `Checked in today · Day ${Math.max(1, profile?.streakDays || 1)} streak`
                       : '+100 Pts bonus · Build your daily streak'}
@@ -2484,7 +2484,7 @@ export function ListenerClubModal({
                       >
                         {task.title}
                       </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
+                      <div className="text-[13px] text-slate-500 tabular-nums">
                         +{task.winReward} W · +{task.xpReward} Pts
                       </div>
                     </div>
@@ -2584,7 +2584,7 @@ export function ListenerClubModal({
               />
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5 text-[10.5px] font-bold tabular-nums">
+            <div className="grid grid-cols-4 gap-1.5 text-[12px] font-bold tabular-nums">
               {XP_RACE_CHECKPOINTS.map((cp) => {
                 const hit = xpScore >= cp.xp;
                 return (
@@ -2617,7 +2617,7 @@ export function ListenerClubModal({
                       <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                         {quest.title}
                       </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
+                      <div className="text-[13px] text-slate-500 tabular-nums">
                         {clampedVal}/{quest.target} {quest.unitLabel} · +{quest.pointsReward} Pts
                       </div>
                     </div>

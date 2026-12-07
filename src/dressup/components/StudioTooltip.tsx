@@ -253,17 +253,17 @@ export const StudioTooltip: React.FC<StudioTooltipProps> = ({
                 className="pointer-events-none fixed z-[55] max-w-[230px] rounded-xl bg-[#1B1815]/96 text-[#FAF3E1] px-2.5 py-1.5 shadow-[0_10px_28px_rgba(27,24,21,0.34)] border border-[#B9AA8F]/35"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold tracking-tight leading-snug text-[#FFFDF7] whitespace-nowrap">
+                  <span className="text-[13px] font-bold tracking-tight leading-snug text-[#FFFDF7] whitespace-nowrap">
                     {label}
                   </span>
                   {shortcut && (
-                    <kbd className="font-mono-tabular text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-[#FFD23F]/20 text-[#FFD23F] border border-[#FFD23F]/35 leading-none shrink-0">
+                    <kbd className="font-mono-tabular text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#FFD23F]/20 text-[#FFD23F] border border-[#FFD23F]/35 leading-none shrink-0">
                       {shortcut}
                     </kbd>
                   )}
                 </div>
                 {hint && (
-                  <p className="mt-0.5 text-[10px] leading-snug text-[#D8CEBC] font-normal">
+                  <p className="mt-0.5 text-[12px] leading-snug text-[#D8CEBC] font-normal">
                     {hint}
                   </p>
                 )}

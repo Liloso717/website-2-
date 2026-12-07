@@ -151,7 +151,7 @@ function AdminDeleteButton({
       type="button"
       disabled={deleting}
       onClick={onClick}
-      className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${className} ${
+      className={`h-8 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${className} ${
         confirming
           ? 'bg-rose-500 text-white'
           : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
@@ -418,7 +418,7 @@ export function AdminInboxModal({
       {/* Top Owner Status & Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-300 font-semibold">
+          <div className="inline-flex items-center gap-1.5 text-[13px] font-mono text-emerald-300 font-semibold">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Owner Live Feed · {currentUser?.email}</span>
           </div>
@@ -462,11 +462,11 @@ export function AdminInboxModal({
       {/* 4 Compact Summary Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div className="rounded-2xl border border-[#F7DF94]/30 bg-white/[0.04] px-3.5 py-3">
-          <div className="text-[11px] font-mono text-slate-400">Bookings &amp; Orders</div>
+          <div className="text-[13px] font-mono text-slate-400">Bookings &amp; Orders</div>
           <div className="mt-1 flex items-baseline gap-2 tabular-nums">
             <span className="text-2xl font-bold text-white">{bookings.length}</span>
             {unreadCount > 0 && (
-              <span className="text-[11px] font-mono font-bold text-[#F7DF94]">
+              <span className="text-[13px] font-mono font-bold text-[#F7DF94]">
                 {unreadCount} new
               </span>
             )}
@@ -474,27 +474,27 @@ export function AdminInboxModal({
         </div>
 
         <div className="rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-3">
-          <div className="text-[11px] font-mono text-slate-400">Contact &amp; Inquiries</div>
+          <div className="text-[13px] font-mono text-slate-400">Contact &amp; Inquiries</div>
           <div className="mt-1 text-2xl font-bold text-white tabular-nums">{inquiries.length}</div>
         </div>
 
         <div className="rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-3">
-          <div className="text-[11px] font-mono text-slate-400">Feedback &amp; Tour Req</div>
+          <div className="text-[13px] font-mono text-slate-400">Feedback &amp; Tour Req</div>
           <div className="mt-1 flex items-baseline gap-2 tabular-nums">
             <span className="text-2xl font-bold text-white">{feedbackItems.length}</span>
-            <span className="text-[11px] font-mono text-sky-300">
+            <span className="text-[13px] font-mono text-sky-300">
               · {tourRequests.length} cities
             </span>
           </div>
         </div>
 
         <div className="rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-3">
-          <div className="text-[11px] font-mono text-slate-400">Live Ads &amp; Tips</div>
+          <div className="text-[13px] font-mono text-slate-400">Live Ads &amp; Tips</div>
           <div className="mt-1 flex items-baseline gap-2 tabular-nums">
             <span className="text-2xl font-bold text-emerald-300">
               ${totalTipsUsd.toLocaleString()}
             </span>
-            <span className="text-[11px] font-mono text-slate-400">
+            <span className="text-[13px] font-mono text-slate-400">
               · {radioAdSlots.length + siteSponsors.length} live
             </span>
           </div>
@@ -580,7 +580,7 @@ export function AdminInboxModal({
               <div className="text-xs font-semibold text-slate-300">
                 {normalizedQuery ? 'No bookings match your search.' : 'No bookings received yet.'}
               </div>
-              <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+              <p className="text-[13px] text-slate-400 max-w-sm mx-auto">
                 Book Me requests, Radio Ad Slots, Sponsorships, Billboards, Commercials, Collabs,
                 and Merch orders appear here live.
               </p>
@@ -625,16 +625,16 @@ export function AdminInboxModal({
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-md border ${badge.accentClass}`}
+                            className={`text-[12px] font-mono font-bold px-2 py-0.5 rounded-md border ${badge.accentClass}`}
                           >
                             {badge.label}
                           </span>
                           {fresh && (
-                            <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
+                            <span className="text-[12px] font-mono font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
                               NEW
                             </span>
                           )}
-                          <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                          <span className="text-[13px] font-mono text-slate-400 tabular-nums">
                             {formatTimestamp(item.createdAt)}
                           </span>
                         </div>
@@ -648,7 +648,7 @@ export function AdminInboxModal({
                           {item.ticketTier}
                           {item.quantity > 1 ? ` × ${item.quantity}` : ''}
                         </div>
-                        <div className="text-[10px] font-mono text-slate-500">
+                        <div className="text-[12px] font-mono text-slate-500">
                           Ref: {item.id.slice(0, 14)}
                         </div>
                       </div>
@@ -691,7 +691,7 @@ export function AdminInboxModal({
                         <a
                           href={`mailto:${item.email}?subject=${mailSubject}&body=${mailBody}`}
                           onClick={() => playIpodSound('click')}
-                          className="h-8 px-3 rounded-full bg-[#F7DF94] hover:bg-[#FCE9AB] text-[#141008] text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          className="h-8 px-3 rounded-full bg-[#F7DF94] hover:bg-[#FCE9AB] text-[#141008] text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                         >
                           <Mail className="w-3 h-3 shrink-0" />
                           <span>Reply Email</span>
@@ -721,7 +721,7 @@ export function AdminInboxModal({
                               attendeeEmail: item.email,
                             });
                           }}
-                          className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                          className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
                         >
                           <CalendarPlus className="w-3 h-3 text-[#F7DF94] shrink-0" />
                           <span>Add to Calendar</span>
@@ -730,7 +730,7 @@ export function AdminInboxModal({
                         <button
                           type="button"
                           onClick={() => handleCopyText(item.id, copySummary)}
-                          className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                          className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                         >
                           {copiedId === item.id ? (
                             <>
@@ -798,15 +798,15 @@ export function AdminInboxModal({
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-md border text-sky-200 bg-sky-500/15 border-sky-400/30">
+                          <span className="text-[12px] font-mono font-bold px-2 py-0.5 rounded-md border text-sky-200 bg-sky-500/15 border-sky-400/30">
                             {inq.projectType || 'Contact Inquiry'}
                           </span>
                           {fresh && (
-                            <span className="text-[10px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
+                            <span className="text-[12px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
                               NEW
                             </span>
                           )}
-                          <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                          <span className="text-[13px] font-mono text-slate-400 tabular-nums">
                             {formatTimestamp(inq.createdAt)}
                           </span>
                         </div>
@@ -836,7 +836,7 @@ export function AdminInboxModal({
                         <a
                           href={`mailto:${inq.email}?subject=${mailSubject}`}
                           onClick={() => playIpodSound('click')}
-                          className="h-8 px-3 rounded-full bg-sky-400 hover:bg-sky-300 text-[#071525] text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
+                          className="h-8 px-3 rounded-full bg-sky-400 hover:bg-sky-300 text-[#071525] text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors"
                         >
                           <MessageSquare className="w-3 h-3 shrink-0" />
                           <span>Reply</span>
@@ -849,7 +849,7 @@ export function AdminInboxModal({
                               `${inq.name}${inq.company ? ` (${inq.company})` : ''} <${inq.email}>\nType: ${inq.projectType || 'Contact'}\n${inq.message}`
                             )
                           }
-                          className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           {copiedId === inq.id ? (
                             <>
@@ -911,20 +911,20 @@ export function AdminInboxModal({
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-md border text-[#FFB380] bg-[#FF9E5E]/15 border-[#FF9E5E]/30">
+                          <span className="text-[12px] font-mono font-bold px-2 py-0.5 rounded-md border text-[#FFB380] bg-[#FF9E5E]/15 border-[#FF9E5E]/30">
                             {fb.category}
                           </span>
                           {fresh && (
-                            <span className="text-[10px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
+                            <span className="text-[12px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
                               NEW
                             </span>
                           )}
-                          <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                          <span className="text-[13px] font-mono text-slate-400 tabular-nums">
                             {formatTimestamp(fb.createdAt)}
                           </span>
                         </div>
                         <h4 className="text-sm font-bold text-white">{fb.title}</h4>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[13px] text-slate-400">
                           From <strong className="text-slate-200">{fb.authorName}</strong>{' '}
                           <span className="font-mono text-[#F7DF94]">{fb.authorHandle}</span> ·{' '}
                           {fb.upvotes} {fb.upvotes === 1 ? 'vote' : 'votes'}
@@ -945,7 +945,7 @@ export function AdminInboxModal({
                             `Feedback (${fb.category}): ${fb.title}\nBy: ${fb.authorName} (${fb.authorHandle})\n${fb.details}`
                           )
                         }
-                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === fb.id ? (
                           <>
@@ -1010,15 +1010,15 @@ export function AdminInboxModal({
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded-md border text-teal-200 bg-teal-500/15 border-teal-400/30">
+                        <span className="text-[12px] font-mono font-bold px-2 py-0.5 rounded-md border text-teal-200 bg-teal-500/15 border-teal-400/30">
                           Tour Request
                         </span>
                         {fresh && (
-                          <span className="text-[10px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
+                          <span className="text-[12px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
                             NEW
                           </span>
                         )}
-                        <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                        <span className="text-[13px] font-mono text-slate-400 tabular-nums">
                           {formatTimestamp(req.createdAt)}
                         </span>
                       </div>
@@ -1040,7 +1040,7 @@ export function AdminInboxModal({
                             `Tour Request: ${cityLabel}\nSong: ${req.songTitle}${req.fanName ? `\nFan: ${req.fanName}` : ''}`
                           )
                         }
-                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                       >
                         {copiedId === req.requestId ? (
                           <>
@@ -1096,7 +1096,7 @@ export function AdminInboxModal({
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold text-white">{slot.stationOrBrand}</span>
-                          <span className="text-[11px] font-mono font-bold text-[#F7DF94] tabular-nums">
+                          <span className="text-[13px] font-mono font-bold text-[#F7DF94] tabular-nums">
                             ${slot.rateUsd.toLocaleString()} · {slot.slotPlan} ({slot.durationUnits})
                           </span>
                         </div>
@@ -1106,7 +1106,7 @@ export function AdminInboxModal({
                             href={slot.websiteUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline"
+                            className="inline-flex items-center gap-1 text-[13px] text-sky-300 hover:underline"
                           >
                             <span>{slot.websiteUrl}</span>
                             <ExternalLink className="w-2.5 h-2.5" />
@@ -1117,7 +1117,7 @@ export function AdminInboxModal({
                         type="button"
                         disabled={deletingKey === deleteKey}
                         onClick={() => handleDelete('radio_ad_slots', slot.slotId)}
-                        className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
+                        className={`h-8 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
                           isConfirming
                             ? 'bg-rose-500 text-white'
                             : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
@@ -1155,7 +1155,7 @@ export function AdminInboxModal({
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold text-white">{sp.brandName}</span>
-                          <span className="text-[11px] font-mono text-[#F7DF94]">{sp.slotTier}</span>
+                          <span className="text-[13px] font-mono text-[#F7DF94]">{sp.slotTier}</span>
                         </div>
                         <p className="text-xs text-slate-300">{sp.tagline}</p>
                         {sp.websiteUrl && (
@@ -1163,7 +1163,7 @@ export function AdminInboxModal({
                             href={sp.websiteUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline"
+                            className="inline-flex items-center gap-1 text-[13px] text-sky-300 hover:underline"
                           >
                             <span>{sp.websiteUrl}</span>
                             <ExternalLink className="w-2.5 h-2.5" />
@@ -1174,7 +1174,7 @@ export function AdminInboxModal({
                         type="button"
                         disabled={deletingKey === deleteKey}
                         onClick={() => handleDelete('site_sponsors', sp.sponsorId)}
-                        className={`h-8 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
+                        className={`h-8 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
                           isConfirming
                             ? 'bg-rose-500 text-white'
                             : 'bg-white/[0.06] hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10'
@@ -1221,7 +1221,7 @@ export function AdminInboxModal({
                     </div>
                     {tip.note && <p className="text-xs text-slate-300 mt-0.5">{tip.note}</p>}
                   </div>
-                  <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                  <span className="text-[13px] font-mono text-slate-400 tabular-nums">
                     {formatTimestamp(tip.createdAt)}
                   </span>
                 </div>

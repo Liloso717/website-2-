@@ -801,7 +801,7 @@ export function LiveCalendarModal({
             Events, booking availability, tour dates &amp; past livestreams — all in one live calendar.
           </p>
         </div>
-        <div className="text-[11px] font-mono text-slate-600 tabular-nums">
+        <div className="text-[13px] font-mono text-slate-600 tabular-nums">
           Thewclubbiggs® · {currentYear}
         </div>
       </div>
@@ -845,7 +845,7 @@ export function LiveCalendarModal({
               >
                 ★ Mrbiggs717o ★
               </div>
-              <div className="text-[11px] font-mono tracking-wider opacity-90 tabular-nums">
+              <div className="text-[13px] font-mono tracking-wider opacity-90 tabular-nums">
                 {formatMonthNameOnly(currentYear, currentMonth)}/{pad2(currentMonth + 1)} ★{' '}
                 {currentYear}
               </div>
@@ -855,14 +855,14 @@ export function LiveCalendarModal({
               <button
                 type="button"
                 onClick={handleJumpNextOpen}
-                className="lg-pill lg-emerald h-9 px-3 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                className="lg-pill lg-emerald h-9 px-3 text-[13px] font-bold cursor-pointer whitespace-nowrap"
               >
                 Next Open
               </button>
               <button
                 type="button"
                 onClick={handleJumpToday}
-                className="lg-pill lg-sunset h-9 px-3 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                className="lg-pill lg-sunset h-9 px-3 text-[13px] font-bold cursor-pointer whitespace-nowrap"
               >
                 Today
               </button>
@@ -882,7 +882,7 @@ export function LiveCalendarModal({
               {WEEKDAY_HEADERS.map((wd) => (
                 <div
                   key={wd}
-                  className="text-[10.5px] font-mono font-bold tracking-wide opacity-80 select-none"
+                  className="text-[12px] font-mono font-bold tracking-wide opacity-80 select-none"
                 >
                   {wd}
                 </div>
@@ -964,7 +964,7 @@ export function LiveCalendarModal({
                       >
                         {statusTag ? (
                           <span
-                            className={`text-[7.5px] font-mono font-extrabold uppercase leading-none ${
+                            className={`text-[11px] font-mono font-extrabold uppercase leading-none ${
                               isSelected
                                 ? 'text-white'
                                 : availStatus === 'booked'
@@ -1003,7 +1003,7 @@ export function LiveCalendarModal({
             </div>
 
             {/* Editorial Month Footnote + Legend */}
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono">
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 opacity-90">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full shrink-0 bg-emerald-600 border border-black/20" />
@@ -1036,7 +1036,7 @@ export function LiveCalendarModal({
           {/* Black Star Divider Strip (Signature Detail from IMG_3663) */}
           <div
             aria-hidden="true"
-            className="bg-[#111318] text-white/85 text-[9px] tracking-[0.75em] py-1 text-center overflow-hidden whitespace-nowrap select-none"
+            className="bg-[#111318] text-white/85 text-[11px] tracking-[0.75em] py-1 text-center overflow-hidden whitespace-nowrap select-none"
           >
             ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★
           </div>
@@ -1054,7 +1054,7 @@ export function LiveCalendarModal({
             />
             <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/25 to-black/65 flex items-end justify-between px-4 py-3">
               <div className="text-white">
-                <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#F7DF94]">
+                <div className="text-[12px] font-mono uppercase tracking-[0.2em] text-[#F7DF94]">
                   {formatMonthNameOnly(currentYear, currentMonth)} Issue
                 </div>
                 <div className="text-xs sm:text-sm font-semibold">{monthTheme.caption}</div>
@@ -1069,7 +1069,7 @@ export function LiveCalendarModal({
                         key={`${item.year}-${item.month}`}
                         type="button"
                         onClick={() => handleJumpToDate(item.firstDateKey)}
-                        className={`lg-pill h-7 px-2.5 text-[10px] font-mono font-bold cursor-pointer whitespace-nowrap tabular-nums ${
+                        className={`lg-pill h-7 px-2.5 text-[12px] font-mono font-bold cursor-pointer whitespace-nowrap tabular-nums ${
                           isActive ? 'lg-emerald' : 'lg-obsidian'
                         }`}
                       >
@@ -1088,7 +1088,7 @@ export function LiveCalendarModal({
       <section className="lg-card p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2.5 pb-2.5 border-b border-white/15">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-mono uppercase tracking-[0.18em]">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono uppercase tracking-[0.18em]">
               <span className="text-[#7CC8FF]">Selected Date</span>
               <span aria-hidden="true" className="text-white/30">
                 ·
@@ -1173,7 +1173,7 @@ export function LiveCalendarModal({
                 <Ticket className="w-3.5 h-3.5 text-[#F0C24B]" />
                 <span>Book {formatShortDate(selectedDateKey)} Directly</span>
               </div>
-              <span className="text-[10.5px] font-mono text-slate-300">
+              <span className="text-[12px] font-mono text-slate-300">
                 Syncs live to calendar &amp; Owner Inbox
               </span>
             </div>
@@ -1317,7 +1317,7 @@ export function LiveCalendarModal({
         {/* Inline Owner Availability Control (Visible only to Admin/Owner) */}
         {isOwnerAdmin && (
           <div className="rounded-2xl border border-[#F0C24B]/35 bg-[#19150C]/75 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider text-[#F6D377]">
+            <div className="flex items-center justify-between gap-2 text-[13px] font-mono uppercase tracking-wider text-[#F6D377]">
               <span className="inline-flex items-center gap-1.5 font-bold">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Owner Date Controls · {selectedDateKey}</span>
@@ -1356,7 +1356,7 @@ export function LiveCalendarModal({
                   type="button"
                   disabled={ownerSaving}
                   onClick={() => handleOwnerSetStatus(btn.id)}
-                  className={`px-3 py-1.5 min-h-[34px] rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
+                  className={`px-3 py-1.5 min-h-[34px] rounded-lg text-[13px] font-bold cursor-pointer border transition-colors ${
                     selectedAvailabilityStatus === btn.id
                       ? 'bg-[#F0C24B] border-[#F0C24B] text-[#14110A]'
                       : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
@@ -1404,7 +1404,7 @@ export function LiveCalendarModal({
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-300">
+                      <div className="flex flex-wrap items-center gap-2 text-[13px] font-mono text-slate-300">
                         <span className="inline-flex items-center gap-1 text-white tabular-nums font-medium">
                           <Clock className="w-3 h-3 text-[#7CC8FF] shrink-0" />
                           <span>{event.timeLabel}</span>
@@ -1434,7 +1434,7 @@ export function LiveCalendarModal({
 
                       <p className="text-xs text-slate-300 leading-relaxed">{event.description}</p>
 
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-300/85">
+                      <div className="flex items-center gap-1.5 text-[13px] text-slate-300/85">
                         {event.isPastLivestream ? (
                           <Tv className="w-3.5 h-3.5 text-purple-300 shrink-0" />
                         ) : (
@@ -1537,7 +1537,7 @@ export function LiveCalendarModal({
                     isSelected ? 'ring-2 ring-[#1F7BF5] ring-offset-2 ring-offset-[#E1E5ED]' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-300">
+                  <div className="flex items-center justify-between gap-2 text-[13px] font-mono text-slate-300">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
@@ -1600,7 +1600,7 @@ export function LiveCalendarModal({
         {showTourRequest && (
           <div className="lg-card p-4 sm:p-5 space-y-3.5 animate-fadeIn">
             <div>
-              <span className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#FF9C59] font-bold">
+              <span className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#FF9C59] font-bold">
                 Tour Dates · Fan Request
               </span>
               <h3
@@ -1703,7 +1703,7 @@ export function LiveCalendarModal({
 
             {cityRequests.length > 0 && (
               <div className="pt-2.5 border-t border-white/15 space-y-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <div className="text-[13px] font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <Music2 className="w-3.5 h-3.5 text-[#35C8C2]" />
                   <span>Recent Requests ({cityRequests.length})</span>
                 </div>
@@ -1711,7 +1711,7 @@ export function LiveCalendarModal({
                   {cityRequests.slice(0, 8).map((r) => (
                     <span
                       key={r.requestId}
-                      className="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[11px] text-white/95"
+                      className="px-2.5 py-1 rounded-full bg-white/[0.08] border border-white/15 text-[13px] text-white/95"
                     >
                       <strong className="text-white">
                         {r.city}

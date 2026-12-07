@@ -158,7 +158,7 @@ export function VipLifeOsHub({
                   {tile.title}
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5 truncate">{tile.desc}</div>
-                <div className="text-[11px] font-bold text-violet-600 mt-1 tabular-nums">
+                <div className="text-[13px] font-bold text-violet-600 mt-1 tabular-nums">
                   {tile.sub}
                 </div>
               </div>

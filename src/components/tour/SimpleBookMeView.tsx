@@ -778,7 +778,7 @@ export function SimpleBookMeView({
               className="absolute -top-4 left-4 h-5 px-4 rounded-t-xl flex items-center"
               style={{ background: '#C79F6B', borderTop: '1.5px solid rgba(255, 244, 220, 0.5)' }}
             >
-              <span className="text-[11px] font-extrabold tracking-[0.16em] uppercase text-[#3A220D]">
+              <span className="text-[13px] font-extrabold tracking-[0.16em] uppercase text-[#3A220D]">
                 Index
               </span>
             </div>
@@ -836,7 +836,7 @@ export function SimpleBookMeView({
             >
               <div className="relative z-10 space-y-4">
                 <div className="space-y-1 pr-8">
-                  <div className="text-[11px] font-semibold text-[#4A311A]/85 tabular-nums">
+                  <div className="text-[13px] font-semibold text-[#4A311A]/85 tabular-nums">
                     {FULL_BOOKING_SERVICES.length} Services
                   </div>
                   <h2
@@ -864,7 +864,7 @@ export function SimpleBookMeView({
                     <span className="text-xs sm:text-[13px] font-bold text-[#141311]">
                       Quick Booking
                     </span>
-                    <span className="text-[10.5px] text-[#78716C] tabular-nums">
+                    <span className="text-[12px] text-[#78716C] tabular-nums">
                       All {FULL_BOOKING_SERVICES.length} services
                     </span>
                   </button>
@@ -889,7 +889,7 @@ export function SimpleBookMeView({
                         <CardPatternArtwork themeId={item.theme} />
 
                         <div className="relative z-10 flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold tracking-wide text-white/90 tabular-nums">
+                          <span className="text-[13px] font-semibold tracking-wide text-white/90 tabular-nums">
                             {formatCountdownLabel(item.date)}
                           </span>
                           <span className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center shrink-0">
@@ -901,7 +901,7 @@ export function SimpleBookMeView({
                           <div className="text-sm sm:text-[16px] font-bold leading-snug line-clamp-2">
                             {item.service}
                           </div>
-                          <div className="text-[11px] text-white/85 mt-0.5 truncate tabular-nums">
+                          <div className="text-[13px] text-white/85 mt-0.5 truncate tabular-nums">
                             {formatShortDateKey(item.date)} · {item.budget}
                           </div>
                         </div>
@@ -1231,7 +1231,7 @@ export function SimpleBookMeView({
                                 setServiceSearch('');
                                 setServiceGroupTab(tab.id);
                               }}
-                              className={`px-2.5 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                              className={`px-2.5 py-1.5 min-h-[32px] rounded-lg text-[13px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                                 active
                                   ? 'bg-[#141311] text-white'
                                   : 'bg-[#F5F4F0] hover:bg-[#ECEAE3] text-[#57534E]'
@@ -1279,7 +1279,7 @@ export function SimpleBookMeView({
 
                         return grouped.map(({ group, items }) => (
                           <div key={group.id} className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#78716C]">
+                            <div className="flex items-center justify-between text-[12px] font-mono font-bold uppercase tracking-wider text-[#78716C]">
                               <span>
                                 {group.code} · {group.label}
                               </span>
@@ -1308,7 +1308,7 @@ export function SimpleBookMeView({
                                       {preset.label}
                                     </span>
                                     <span
-                                      className={`text-[10.5px] leading-snug line-clamp-1 mt-0.5 ${
+                                      className={`text-[12px] leading-snug line-clamp-1 mt-0.5 ${
                                         active ? 'text-white/75' : 'text-[#57534E]'
                                       }`}
                                     >
@@ -1397,7 +1397,7 @@ export function SimpleBookMeView({
 
                     {/* Calendar Grid */}
                     <div>
-                      <div className="grid grid-cols-7 text-center text-[11px] font-semibold text-[#78716C] mb-1.5">
+                      <div className="grid grid-cols-7 text-center text-[13px] font-semibold text-[#78716C] mb-1.5">
                         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
                           <div key={`${d}-${i}`} className="py-1">
                             {d}

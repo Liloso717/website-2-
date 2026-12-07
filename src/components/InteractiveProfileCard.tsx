@@ -505,7 +505,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                   ·
                 </span>
                 <span className="inline-flex items-center gap-1 w-[68px] shrink-0">
-                  <span className="text-[11px] font-semibold text-slate-400 select-none">Age</span>
+                  <span className="text-[13px] font-semibold text-slate-400 select-none">Age</span>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -580,7 +580,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                   onTriggerHaptic(6);
                   onPreviewPublicProfile(profile);
                 }}
-                className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap"
+                className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[13px] font-bold cursor-pointer transition-colors whitespace-nowrap"
               >
                 Preview
               </button>
@@ -588,7 +588,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
             <button
               type="button"
               onClick={() => void handleCopyProfileLink()}
-              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
             >
               {copiedProfileLink ? (
                 <>
@@ -606,7 +606,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
               type="button"
               onClick={() => void handleShareProfileLink()}
               aria-label="Share your TheWclubbiggs profile link"
-              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Share</span>
@@ -618,7 +618,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         {showPalette && (
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-500">Card Tone</span>
+              <span className="text-[13px] font-bold text-slate-500">Card Tone</span>
               <div className="flex items-center gap-1.5">
                 {TOY_TONE_OPTIONS.map((opt) => (
                   <button
@@ -701,7 +701,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
               <button
                 type="button"
                 onClick={() => setFollowDrawerTab(null)}
-                className="text-[11px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="text-[13px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
               >
                 Close
               </button>
@@ -772,7 +772,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                 </span>
               )}
 
-              <span className="ml-auto hidden sm:inline text-[11px] font-mono text-slate-400 truncate">
+              <span className="ml-auto hidden sm:inline text-[13px] font-mono text-slate-400 truncate">
                 TheWclubbiggs.com/{formatAtHandle(effectiveHandle, displayName)}
               </span>
             </div>
@@ -781,10 +781,10 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
             {showScoreBreakdown && (
               <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
+                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-slate-600">
                     Score Breakdown
                   </span>
-                  <span className="text-[11px] font-black text-[#0F172A] tabular-nums">
+                  <span className="text-[13px] font-black text-[#0F172A] tabular-nums">
                     {clubScore}/100
                   </span>
                 </div>
@@ -797,10 +797,10 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                         className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-extrabold text-[#0F172A] truncate">
+                          <span className="text-[12px] font-extrabold text-[#0F172A] truncate">
                             {factor.label}
                           </span>
-                          <span className="text-[10px] font-black text-[#1D4ED8] tabular-nums shrink-0">
+                          <span className="text-[12px] font-black text-[#1D4ED8] tabular-nums shrink-0">
                             {factor.earned}/{factor.max}
                           </span>
                         </div>
@@ -810,7 +810,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <div className="text-[9.5px] font-semibold text-slate-500 tabular-nums truncate">
+                        <div className="text-[11px] font-semibold text-slate-500 tabular-nums truncate">
                           {factor.valueLabel}
                         </div>
                       </div>
@@ -824,7 +824,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
 
         {/* Bio / Headline */}
         <div className="pt-3 border-t border-slate-100">
-          <div className="text-[11px] font-semibold text-slate-400 mb-0.5">Bio / Headline</div>
+          <div className="text-[13px] font-semibold text-slate-400 mb-0.5">Bio / Headline</div>
           <input
             type="text"
             maxLength={120}
@@ -839,7 +839,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         {/* Primary & Secondary Talent (Splits are decided during deal negotiation) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 pt-3 border-t border-slate-100">
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-slate-400">Primary Talent</div>
+            <div className="text-[13px] font-semibold text-slate-400">Primary Talent</div>
             <input
               type="text"
               list="card-talent-suggestions-list"
@@ -853,7 +853,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
           </div>
 
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-slate-400">Secondary Talent</div>
+            <div className="text-[13px] font-semibold text-slate-400">Secondary Talent</div>
             <input
               type="text"
               list="card-talent-suggestions-list"
@@ -890,7 +890,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
                   href={entry.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
+                  className="inline-flex items-center gap-1 text-[13px] font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
                 >
                   <span>{entry.label}:</span>
                   <span className="font-mono font-semibold text-slate-700">{entry.handle}</span>
@@ -904,7 +904,7 @@ export const InteractiveProfileCard: React.FC<InteractiveProfileCardProps> = ({
         {/* Save / Reset Footer Bar */}
         {(isDirty || !profile || justSaved) && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-            <span className="text-[11.5px] font-medium text-slate-500">
+            <span className="text-[13px] font-medium text-slate-500">
               {justSaved
                 ? 'Profile card saved.'
                 : !profile

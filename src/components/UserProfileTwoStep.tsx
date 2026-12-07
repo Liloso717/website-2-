@@ -493,7 +493,7 @@ export function UserProfileTwoStep({
             <div className="text-xs font-bold text-slate-900">
               {profile ? `Welcome back, ${profile.displayName}` : 'Set up your WClub Profile in 30 seconds'}
             </div>
-            <p className="text-[11px] text-slate-600 leading-snug">
+            <p className="text-[13px] text-slate-600 leading-snug">
               Your card appears in WClub Social, Talent &amp; Deals, and Leaderboards — edit inline below or use Quick Setup.
             </p>
           </div>
@@ -504,7 +504,7 @@ export function UserProfileTwoStep({
                 setShowQuickSetup((prev) => !prev);
                 onTriggerHaptic(6);
               }}
-              className={`h-8 px-3 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors border ${
+              className={`h-8 px-3 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors border ${
                 showQuickSetup
                   ? 'bg-[#0F172A] text-white border-[#0F172A]'
                   : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-200'
@@ -519,7 +519,7 @@ export function UserProfileTwoStep({
                 onTriggerHaptic(8);
                 onNavigateModal('club');
               }}
-              className="h-8 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+              className="h-8 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <span>WClub Social</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -618,7 +618,7 @@ export function UserProfileTwoStep({
           <span className="sm:hidden">UGC</span>
           <span className="hidden sm:inline">UGC &amp; Collabs</span>
           <span
-            className={`hidden sm:inline text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+            className={`hidden sm:inline text-[12px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
               activeDomain === 'ugc'
                 ? 'bg-[#EFF6FF] text-[#1D4ED8]'
                 : 'bg-white/10 text-slate-300'
@@ -650,7 +650,7 @@ export function UserProfileTwoStep({
           />
           <span>Music</span>
           <span
-            className={`hidden sm:inline text-[10.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+            className={`hidden sm:inline text-[12px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
               activeDomain === 'music'
                 ? 'bg-[#E0F2FE] text-[#0369A1]'
                 : 'bg-white/10 text-slate-300'
@@ -743,7 +743,7 @@ export function UserProfileTwoStep({
                       <div className="text-xs font-extrabold text-white truncate">
                         UGC Analytics
                       </div>
-                      <div className="text-[10.5px] text-slate-300 truncate tabular-nums">
+                      <div className="text-[12px] text-slate-300 truncate tabular-nums">
                         Score {coreMetrics.score}/100 · {formatUsd(coreMetrics.marketplaceVolumeUsd, false)}
                       </div>
                     </div>
@@ -764,7 +764,7 @@ export function UserProfileTwoStep({
                       <div className="text-xs font-extrabold text-slate-900 truncate">
                         UGC Marketplace
                       </div>
-                      <div className="text-[10.5px] text-slate-500 truncate">
+                      <div className="text-[12px] text-slate-500 truncate">
                         Book creators &amp; brand deals
                       </div>
                     </div>
@@ -785,7 +785,7 @@ export function UserProfileTwoStep({
                       <div className="text-xs font-extrabold text-slate-900 truncate">
                         30-Day UGC Tracker
                       </div>
-                      <div className="text-[10.5px] text-slate-500 truncate tabular-nums">
+                      <div className="text-[12px] text-slate-500 truncate tabular-nums">
                         {ugcTrackerTotals.creatorCollabsCount} Creator · {ugcTrackerTotals.brandCollabsCount} Brand
                       </div>
                     </div>
@@ -817,7 +817,7 @@ export function UserProfileTwoStep({
                           : 'Loyalty Rewards Membership'}
                       </span>
                     </div>
-                    <div className="text-[11px] text-white/70 truncate tabular-nums mt-0.5">
+                    <div className="text-[13px] text-white/70 truncate tabular-nums mt-0.5">
                       {clubPoints.toLocaleString()} Club Pts available ·{' '}
                       {isOfficialMember ? 'Member perks & vault active' : 'Lower UGC fees, tiers & vault perks'}
                     </div>
@@ -1022,7 +1022,7 @@ export function UserProfileTwoStep({
                     <div className="rounded-2xl bg-white/75 backdrop-blur-md border border-white/90 px-3 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center gap-2">
                       <Users className="w-4 h-4 text-[#2563EB] shrink-0" strokeWidth={2.4} />
                       <div className="leading-tight">
-                        <div className="text-[10px] font-semibold text-slate-500">Deals</div>
+                        <div className="text-[12px] font-semibold text-slate-500">Deals</div>
                         <div className="text-sm font-extrabold text-[#0F172A] tabular-nums">
                           {ugcTrackerTotals.totalCollabsCount} Total
                         </div>
@@ -1043,7 +1043,7 @@ export function UserProfileTwoStep({
                 </div>
 
                 {/* Creator vs Brand Collab Legend */}
-                <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+                <div className="flex flex-wrap items-center gap-3 text-[13px] font-semibold text-slate-600">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" />
                     <span>Creator Collab</span>
@@ -1092,9 +1092,9 @@ export function UserProfileTwoStep({
                             : 'bg-white/50 border-white/80 text-slate-400 hover:bg-white/75 hover:text-slate-600'
                         } ${isSelected ? 'ring-2 ring-[#2563EB]/60 scale-[1.03]' : ''}`}
                       >
-                        <span className="text-[11px] font-extrabold leading-none">{dayNum}</span>
+                        <span className="text-[13px] font-extrabold leading-none">{dayNum}</span>
                         <span
-                          className={`text-[9px] font-bold leading-none mt-1 ${
+                          className={`text-[11px] font-bold leading-none mt-1 ${
                             day.isToday
                               ? 'text-blue-100'
                               : hasBoth
@@ -1176,7 +1176,7 @@ export function UserProfileTwoStep({
 
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] px-3 py-2.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                   Listen Time
                 </div>
                 <div className="text-sm sm:text-base font-black text-[#0F172A] tabular-nums mt-0.5">
@@ -1184,7 +1184,7 @@ export function UserProfileTwoStep({
                 </div>
               </div>
               <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] px-3 py-2.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                   Tracks Played
                 </div>
                 <div className="text-sm sm:text-base font-black text-[#0F172A] tabular-nums mt-0.5">
@@ -1192,7 +1192,7 @@ export function UserProfileTwoStep({
                 </div>
               </div>
               <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] px-3 py-2.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
                   Saved &amp; Rated
                 </div>
                 <div className="text-sm sm:text-base font-black text-[#0F172A] tabular-nums mt-0.5">
@@ -1209,14 +1209,14 @@ export function UserProfileTwoStep({
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900">Listening Analytics</h3>
-                  <p className="text-[11px] text-slate-500">Minutes &amp; tracks logged</p>
+                  <p className="text-[13px] text-slate-500">Minutes &amp; tracks logged</p>
                 </div>
                 <div className="relative">
                   <select
                     aria-label="Analytics timeframe"
                     value={activityDays}
                     onChange={(e) => onChangeActivityDays(Number(e.target.value) as 7 | 14 | 30)}
-                    className="appearance-none bg-[#F1F5FA] border border-slate-200 text-slate-700 text-[11px] font-bold rounded-xl pl-3 pr-7 py-1.5 cursor-pointer focus:outline-none focus:border-blue-400"
+                    className="appearance-none bg-[#F1F5FA] border border-slate-200 text-slate-700 text-[13px] font-bold rounded-xl pl-3 pr-7 py-1.5 cursor-pointer focus:outline-none focus:border-blue-400"
                   >
                     <option value={7}>7 Days</option>
                     <option value={14}>14 Days</option>
@@ -1320,7 +1320,7 @@ export function UserProfileTwoStep({
             <div className="lg:col-span-5 rounded-[24px] bg-white border border-slate-200/80 p-4 shadow-[0_10px_28px_rgba(15,23,42,0.05)] flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <h3 className="text-sm font-extrabold text-slate-900">Recent Listening</h3>
-                <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
                   {savedTrackCount + Object.keys(songRatings).length} saved
                 </span>
               </div>
@@ -1342,20 +1342,20 @@ export function UserProfileTwoStep({
                       </span>
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-slate-800 truncate">{item.title}</div>
-                        <div className="text-[10.5px] text-slate-400 truncate">{item.subtitle}</div>
+                        <div className="text-[12px] text-slate-400 truncate">{item.subtitle}</div>
                       </div>
                     </div>
                     {item.kind === 'track' && item.trackIdx !== undefined && onPlayTrackIndex ? (
                       <button
                         type="button"
                         onClick={() => onPlayTrackIndex(item.trackIdx!)}
-                        className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 tabular-nums"
+                        className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 tabular-nums"
                       >
                         <Play className="w-2.5 h-2.5 fill-current" />
                         <span>{item.value}</span>
                       </button>
                     ) : (
-                      <span className="text-[11px] font-extrabold text-blue-600 tabular-nums shrink-0">
+                      <span className="text-[13px] font-extrabold text-blue-600 tabular-nums shrink-0">
                         {item.value}
                       </span>
                     )}
@@ -1373,7 +1373,7 @@ export function UserProfileTwoStep({
               className="rounded-[20px] bg-white hover:bg-slate-50 border border-slate-200/80 p-3.5 text-left shadow-xs cursor-pointer transition-colors flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-slate-500">Listening Breakdown</div>
+                <div className="text-[13px] font-semibold text-slate-500">Listening Breakdown</div>
                 <div className="text-base font-extrabold text-slate-900 mt-0.5">
                   Top Genres &amp; Tracks
                 </div>
@@ -1401,12 +1401,12 @@ export function UserProfileTwoStep({
                     strokeDashoffset={2 * Math.PI * 17 * (1 - badgeFraction)}
                   />
                 </svg>
-                <span className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold text-slate-900 tabular-nums">
+                <span className="absolute inset-0 flex items-center justify-center text-[13px] font-extrabold text-slate-900 tabular-nums">
                   {unlockedAchievementIds.length}
                 </span>
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold text-slate-500">Music Badges</div>
+                <div className="text-[13px] font-semibold text-slate-500">Music Badges</div>
                 <div className="text-sm font-extrabold text-slate-900 tabular-nums">
                   {unlockedAchievementIds.length} / {ACHIEVEMENT_DEFINITIONS.length}
                 </div>

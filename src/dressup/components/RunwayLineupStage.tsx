@@ -539,17 +539,17 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
         {/* Top Runway Header Bar */}
         <div className="relative z-30 flex items-center justify-between gap-2 px-3.5 sm:px-5 pt-3 sm:pt-4">
           <div className="flex flex-col min-w-0">
-            <span className="font-display font-bold text-[10px] sm:text-xs tracking-[0.22em] text-[#F5E4BC] uppercase truncate">
+            <span className="font-display font-bold text-[12px] sm:text-xs tracking-[0.22em] text-[#F5E4BC] uppercase truncate">
               &lt;THEWCLUBBIGGS&gt; RUNWAY
             </span>
-            <div className="flex items-center gap-2 mt-0.5 text-[11px] sm:text-xs text-white/70">
+            <div className="flex items-center gap-2 mt-0.5 text-[13px] sm:text-[13px] text-white/70">
               <span className="font-mono-tabular font-semibold text-white">
                 LOOK {lookNumberLabel}
               </span>
               <span aria-hidden="true" className="text-white/30">
                 /
               </span>
-              <span className="uppercase tracking-[0.12em] text-[10px] font-semibold text-[#F5E4BC]/90 truncate">
+              <span className="uppercase tracking-[0.12em] text-[12px] font-semibold text-[#F5E4BC]/90 truncate">
                 {walkState.phaseLabel}
               </span>
             </div>
@@ -561,7 +561,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
               onClick={handleManualSpin}
               aria-label="Rotate model 360 degrees"
               title="Rotate model angle"
-              className="h-9 px-2.5 sm:px-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 backdrop-blur-sm transition-colors cursor-pointer"
+              className="h-9 px-2.5 sm:px-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[13px] font-semibold inline-flex items-center gap-1.5 backdrop-blur-sm transition-colors cursor-pointer"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">360°</span>
@@ -570,7 +570,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
               type="button"
               onClick={handleTogglePlay}
               aria-label={isPlaying ? 'Pause runway walk' : 'Play runway walk'}
-              className="h-9 px-3 sm:px-3.5 rounded-full bg-[#FAF3E1] hover:bg-white text-[#1B1815] text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              className="h-9 px-3 sm:px-3.5 rounded-full bg-[#FAF3E1] hover:bg-white text-[#1B1815] text-[13px] font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
             >
               {isPlaying ? (
                 <>
@@ -708,10 +708,10 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                       />
                     </div>
                     <div className="text-left leading-tight">
-                      <div className="font-mono-tabular text-[10px] font-extrabold tracking-tight">
+                      <div className="font-mono-tabular text-[12px] font-extrabold tracking-tight">
                         {String(idx + 1).padStart(2, '0')}
                       </div>
-                      <div className="text-[10px] font-semibold max-w-[74px] truncate opacity-85">
+                      <div className="text-[12px] font-semibold max-w-[74px] truncate opacity-85">
                         {look.name}
                       </div>
                     </div>
@@ -740,7 +740,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
         {/* Active Look Title & Total */}
         <div className="px-3.5 sm:px-4 pt-3 pb-2.5 border-b border-[#1B1815]/10 flex items-start justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#0D2F8A]">
+            <div className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#0D2F8A]">
               <span>Shop the Runway</span>
               <span aria-hidden="true" className="text-[#1B1815]/25">
                 ·
@@ -761,14 +761,14 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                 {activeLook.name}
               </motion.h2>
             </AnimatePresence>
-            <p className="text-[11px] text-[#5E5242] truncate">
+            <p className="text-[13px] text-[#5E5242] truncate">
               {colorway.name} Base · {wornPieces.length}{' '}
               {wornPieces.length === 1 ? 'piece' : 'pieces'} worn
             </p>
           </div>
 
           <div className="text-right shrink-0">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#6D5F4D]">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-[#6D5F4D]">
               Outfit Total
             </div>
             <div className="font-mono-tabular font-extrabold text-sm sm:text-base text-[#1B1815]">
@@ -777,7 +777,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
             <button
               type="button"
               onClick={() => setIsPieceListExpandedMobile((v) => !v)}
-              className="md:hidden mt-0.5 text-[10px] font-extrabold text-[#0D2F8A] underline underline-offset-2 cursor-pointer"
+              className="md:hidden mt-0.5 text-[12px] font-extrabold text-[#0D2F8A] underline underline-offset-2 cursor-pointer"
             >
               {isPieceListExpandedMobile ? 'Compact' : `View ${wornPieces.length} pieces`}
             </button>
@@ -795,7 +795,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
               <p className="text-xs font-bold text-[#1B1815]">
                 Clean {colorway.name} silhouette on the runway
               </p>
-              <p className="text-[11px] text-[#5E5242] leading-relaxed">
+              <p className="text-[13px] text-[#5E5242] leading-relaxed">
                 Switch to Turntable or pick another runway look to shop full
                 curated outfits.
               </p>
@@ -820,10 +820,10 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                       <div className="text-xs font-extrabold text-[#1B1815] truncate">
                         {item.name}
                       </div>
-                      <div className="text-[10px] text-[#6D5F4D] truncate">
+                      <div className="text-[12px] text-[#6D5F4D] truncate">
                         {item.brand ?? item.retailer ?? item.tagline}
                       </div>
-                      <div className="font-mono-tabular text-[11px] font-extrabold text-[#0D2F8A] mt-0.5">
+                      <div className="font-mono-tabular text-[13px] font-extrabold text-[#0D2F8A] mt-0.5">
                         {formatPrice(item.price)}
                       </div>
                     </div>
@@ -855,7 +855,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                         type="button"
                         onClick={() => onTryPieceOnTurntable(item, activeLook)}
                         title={`Try ${item.name} on Turntable`}
-                        className="h-8 px-2.5 rounded-lg bg-[#EFE5CB] hover:bg-[#E4D5B0] text-[#1B1815] text-[11px] font-extrabold transition-colors cursor-pointer"
+                        className="h-8 px-2.5 rounded-lg bg-[#EFE5CB] hover:bg-[#E4D5B0] text-[#1B1815] text-[13px] font-extrabold transition-colors cursor-pointer"
                       >
                         Try
                       </button>
@@ -884,10 +884,10 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                   />
                 </div>
                 <div className="text-left leading-tight">
-                  <div className="text-[11px] font-bold text-[#1B1815] max-w-[100px] truncate">
+                  <div className="text-[13px] font-bold text-[#1B1815] max-w-[100px] truncate">
                     {item.name}
                   </div>
-                  <div className="font-mono-tabular text-[10px] font-extrabold text-[#0D2F8A]">
+                  <div className="font-mono-tabular text-[12px] font-extrabold text-[#0D2F8A]">
                     {formatPrice(item.price)}
                   </div>
                 </div>

@@ -38,7 +38,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={() => void handleClick()}
           aria-label="Add Thewclubbiggs to Home Screen"
           title="Add to Home Screen"
-          className="h-9 sm:h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/18 border border-[#E5C158]/45 text-[#FAF7F0] text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          className="h-9 sm:h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/18 border border-[#E5C158]/45 text-[#FAF7F0] text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
         >
           <Download className="w-3.5 h-3.5 text-[#E5C158] shrink-0" strokeWidth={2.4} />
           <span className="hidden md:inline">Add to Home Screen</span>
@@ -59,7 +59,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <div className="text-[12.5px] font-bold text-[#FAF7F0] truncate">
                 Add to Home Screen
               </div>
-              <div className="text-[10px] text-[#E5C158]/85 truncate">
+              <div className="text-[12px] text-[#E5C158]/85 truncate">
                 Install Thewclubbiggs App
               </div>
             </div>
@@ -91,7 +91,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#E5C158]">
+                <div className="text-[13px] font-mono uppercase tracking-[0.14em] text-[#E5C158]">
                   Install Web App
                 </div>
                 <h3 className="text-base font-bold text-white mt-0.5">
@@ -130,7 +130,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             ) : (
               <ol className="space-y-2.5 text-xs text-white/85">
                 <li className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-[#E5C158]/20 text-[#E5C158] font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-[#E5C158]/20 text-[#E5C158] font-mono font-bold text-[12px] flex items-center justify-center shrink-0 mt-0.5">
                     1
                   </span>
                   <span>
@@ -138,7 +138,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-[#E5C158]/20 text-[#E5C158] font-mono font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-[#E5C158]/20 text-[#E5C158] font-mono font-bold text-[12px] flex items-center justify-center shrink-0 mt-0.5">
                     2
                   </span>
                   <span>

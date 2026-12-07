@@ -206,7 +206,7 @@ function AsciiRule({ char }: { char: '=' | '-' }) {
   return (
     <div
       aria-hidden="true"
-      className="w-full overflow-hidden whitespace-nowrap select-none font-mono text-[10px] sm:text-[11px] leading-[1.1] tracking-[0.02em] text-[#181715]"
+      className="w-full overflow-hidden whitespace-nowrap select-none font-mono text-[12px] sm:text-[13px] leading-[1.1] tracking-[0.02em] text-[#181715]"
     >
       {char.repeat(96)}
     </div>
@@ -828,7 +828,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
       {/* Sleek Thermal Receipt Printer Slot */}
       <div className="w-full px-1 sm:px-2">
         <div className="h-6 w-full rounded-t-lg bg-gradient-to-b from-[#2B2F36] to-[#17191D] border border-white/15 shadow-md flex items-center justify-between px-3">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-200 min-w-0">
+          <div className="flex items-center gap-1.5 text-[12px] font-mono uppercase tracking-wider text-slate-200 min-w-0">
             <Printer className="w-3 h-3 text-emerald-400 shrink-0" />
             <span className="truncate">
               {purchasedPayload
@@ -836,7 +836,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                 : 'TheWclubbiggs Order Slip'}
             </span>
           </div>
-          <span className="font-mono tabular-nums text-[10px] text-slate-300 shrink-0">
+          <span className="font-mono tabular-nums text-[12px] text-slate-300 shrink-0">
             {orderCode}
           </span>
         </div>
@@ -851,17 +851,17 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
           transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
           className="relative w-full bg-white text-[#141210] shadow-[0_14px_34px_rgba(15,23,42,0.16)] border-x border-slate-200"
         >
-          <div className="px-3.5 sm:px-6 pt-5 pb-5 font-mono tabular-nums text-[11px] sm:text-[12px] leading-[1.45] text-[#141210]">
+          <div className="px-3.5 sm:px-6 pt-5 pb-5 font-mono tabular-nums text-[13px] sm:text-[13px] leading-[1.45] text-[#141210]">
             {/* Top ASCII Double Rule + Brand Co-Header */}
             <AsciiRule char="=" />
             <div className="py-2.5 text-center space-y-0.5">
               <h3 className="text-[13px] sm:text-[15px] font-bold tracking-[0.06em] uppercase text-[#111111] break-words">
                 {headerCollabTitle}
               </h3>
-              <p className="text-[11px] sm:text-[12.5px] font-semibold tracking-[0.04em] text-[#2F2D29]">
+              <p className="text-[13px] sm:text-[13px] font-semibold tracking-[0.04em] text-[#2F2D29]">
                 Order Confirmation · Demo
               </p>
-              <p className="text-[10px] text-[#5C5851]">
+              <p className="text-[12px] text-[#5C5851]">
                 717 Demo Ave, Ste 100, Sample City, TN 00000 · (555) 014-7170 (Demo)
               </p>
             </div>
@@ -891,7 +891,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                   <span className="text-[#111111]">{paymentMethod}</span>
                 </div>
               </div>
-              <div className="text-[10.5px] text-[#4C4841] break-words pt-0.5">
+              <div className="text-[12px] text-[#4C4841] break-words pt-0.5">
                 <span className="text-[#5C5851]">Branding: </span>
                 <span className="font-semibold text-[#111111]">
                   {partnerBrandsFullLine}
@@ -907,13 +907,13 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                   <Truck className="w-3 h-3 shrink-0" />
                   <span>Shipping &amp; Logistics</span>
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#1F5C3A]">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#1F5C3A]">
                   {purchasedPayload
                     ? 'Stage 01 · Placed & Processed'
                     : 'Ready · Est. 2–3 Days'}
                 </span>
               </div>
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px] sm:text-[11px]">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5 text-[12px] sm:text-[13px]">
                 <div className="min-w-0 break-words min-[420px]:col-span-2">
                   <span className="text-[#5C5851]">Ship To (Demo): </span>
                   <span className="text-[#111111]">
@@ -946,7 +946,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
 
             {/* ITEM / QTY / PRICE Table Header */}
             <AsciiRule char="-" />
-            <div className="py-1 grid grid-cols-[minmax(0,1fr)_32px_minmax(78px,auto)] gap-2 font-bold uppercase tracking-[0.06em] text-[10.5px] sm:text-[11px] text-[#111111]">
+            <div className="py-1 grid grid-cols-[minmax(0,1fr)_32px_minmax(78px,auto)] gap-2 font-bold uppercase tracking-[0.06em] text-[12px] sm:text-[13px] text-[#111111]">
               <span>ITEM</span>
               <span className="text-center">QTY</span>
               <span className="text-right">PRICE</span>
@@ -986,7 +986,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                           <span className="block font-semibold text-[#111111] leading-snug break-words">
                             {line.name}
                           </span>
-                          <span className="block text-[10px] text-[#666159] leading-tight mt-0.5 break-words">
+                          <span className="block text-[12px] text-[#666159] leading-tight mt-0.5 break-words">
                             TheWclubbiggs LLC × {line.brand} · {line.variant}
                           </span>
                         </span>
@@ -1005,7 +1005,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
 
             {/* Subtotal / Discount / Shipping / Fees / Tax Breakdown */}
             <AsciiRule char="-" />
-            <div className="py-2 space-y-1 text-[11px] sm:text-[12px]">
+            <div className="py-2 space-y-1 text-[13px] sm:text-[13px]">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[#3E3C37]">Subtotal:</span>
                 <span className="text-[#111111] whitespace-nowrap">
@@ -1062,7 +1062,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
             {/* Editable Billing, Payment, Shipping & Signature Controls */}
             <div className="mt-3 pt-3 border-t border-dashed border-[#B7B2A8] space-y-3">
               {!purchasedPayload && (
-                <div className="space-y-2 text-[11px]">
+                <div className="space-y-2 text-[13px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold uppercase tracking-wider text-[#5A564E]">
                       Billing, Payment &amp; Shipping Details
@@ -1073,7 +1073,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                         soundEngine.playTick();
                         setPromoApplied((p) => !p);
                       }}
-                      className="text-[10px] font-bold uppercase tracking-wider text-[#111111] underline underline-offset-2 cursor-pointer whitespace-nowrap"
+                      className="text-[12px] font-bold uppercase tracking-wider text-[#111111] underline underline-offset-2 cursor-pointer whitespace-nowrap"
                     >
                       {promoApplied ? 'Remove CREATOR10' : 'Apply CREATOR10'}
                     </button>
@@ -1133,14 +1133,14 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
 
               {/* Authorized Signature */}
               <div>
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#5A564E] mb-1">
+                <div className="flex items-center justify-between text-[12px] font-bold uppercase tracking-wider text-[#5A564E] mb-1">
                   <span>Authorized Signature</span>
                   {!purchasedPayload && (
                     <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={handleAutoSign}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#0F7B47] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[12px] font-bold text-[#0F7B47] hover:underline cursor-pointer"
                       >
                         <PenTool className="w-2.5 h-2.5" />
                         <span>Auto-Sign</span>
@@ -1148,7 +1148,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                       <button
                         type="button"
                         onClick={handleClearSignature}
-                        className="inline-flex items-center gap-1 text-[10px] text-[#6D6A64] hover:text-[#141210] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[12px] text-[#6D6A64] hover:text-[#141210] cursor-pointer"
                       >
                         <Eraser className="w-2.5 h-2.5" />
                         <span>Clear</span>
@@ -1178,7 +1178,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                     <div className="pointer-events-none absolute left-2.5 right-2.5 bottom-2 border-b border-[#181715]/45 flex items-end justify-between">
                       <span className="text-[12px] font-bold text-[#181715]">X</span>
                       {!hasSigned && (
-                        <span className="text-[10px] text-[#8A857C] pb-0.5">
+                        <span className="text-[12px] text-[#8A857C] pb-0.5">
                           {signError
                             ? 'Please sign here before purchasing'
                             : 'Sign with cursor or finger'}
@@ -1195,9 +1195,9 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                         className="h-[52px] w-auto max-w-full object-contain -mb-2 ml-4"
                       />
                     )}
-                    <div className="border-b border-[#181715] flex items-center justify-between text-[11px] pb-0.5">
+                    <div className="border-b border-[#181715] flex items-center justify-between text-[13px] pb-0.5">
                       <span className="font-bold">X</span>
-                      <span className="text-[10px] text-[#6D6A64]">
+                      <span className="text-[12px] text-[#6D6A64]">
                         Signed by {purchasedPayload.customerName}
                       </span>
                     </div>
@@ -1232,7 +1232,7 @@ export const OutfitReceiptPrinter: React.FC<OutfitReceiptPrinterProps> = ({
                     });
                   })()}
                 </svg>
-                <div className="mt-1 text-[10px] text-[#666159] tracking-[0.14em] uppercase">
+                <div className="mt-1 text-[12px] text-[#666159] tracking-[0.14em] uppercase">
                   {orderCode} · {trackingCode}
                 </div>
               </div>

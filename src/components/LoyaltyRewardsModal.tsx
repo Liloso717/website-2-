@@ -203,7 +203,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
       <section className="rounded-[24px] bg-[#0F172A] text-white p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-amber-300">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold text-amber-300">
               <span className="inline-flex items-center gap-1">
                 <Crown className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
                 <span>{status.currentTier.name}</span>
@@ -268,21 +268,21 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
         {/* 3-METRIC SUMMARY STRIP */}
         <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-1">
           <div className="rounded-2xl bg-white/[0.06] border border-white/10 px-3 py-2.5">
-            <div className="text-[10.5px] font-medium text-slate-300">Available Points</div>
+            <div className="text-[12px] font-medium text-slate-300">Available Points</div>
             <div className="text-lg sm:text-xl font-black text-white tabular-nums mt-0.5 leading-none">
               {status.availablePoints.toLocaleString()}
             </div>
-            <div className="text-[10px] text-slate-400 mt-1 tabular-nums">
+            <div className="text-[12px] text-slate-400 mt-1 tabular-nums">
               {status.pointsSpent.toLocaleString()} spent
             </div>
           </div>
 
           <div className="rounded-2xl bg-white/[0.06] border border-white/10 px-3 py-2.5">
-            <div className="text-[10.5px] font-medium text-slate-300">Lifetime Tier Pts</div>
+            <div className="text-[12px] font-medium text-slate-300">Lifetime Tier Pts</div>
             <div className="text-lg sm:text-xl font-black text-amber-300 tabular-nums mt-0.5 leading-none">
               {status.lifetimePoints.toLocaleString()}
             </div>
-            <div className="text-[10px] text-slate-400 mt-1 truncate">
+            <div className="text-[12px] text-slate-400 mt-1 truncate">
               {status.nextTier
                 ? `${status.pointsToNextTier.toLocaleString()} to ${status.nextTier.name}`
                 : 'Top tier unlocked'}
@@ -290,11 +290,11 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
           </div>
 
           <div className="rounded-2xl bg-white/[0.06] border border-white/10 px-3 py-2.5">
-            <div className="text-[10.5px] font-medium text-slate-300">Virtual W&apos;s</div>
+            <div className="text-[12px] font-medium text-slate-300">Virtual W&apos;s</div>
             <div className="text-lg sm:text-xl font-black text-white tabular-nums mt-0.5 leading-none">
               {availableWs.toLocaleString()} W&apos;s
             </div>
-            <div className="text-[10px] text-slate-400 mt-1 truncate">
+            <div className="text-[12px] text-slate-400 mt-1 truncate">
               {adFreeActive
                 ? `Ad-Free · ${adFreeRemainingLabel || 'Active'}`
                 : 'Dress-Up & Skip Ads'}
@@ -304,7 +304,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
 
         {/* TIER PROGRESS BAR */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+          <div className="flex items-center justify-between gap-2 text-[13px] font-semibold">
             <span className="text-slate-300">
               {status.nextTier
                 ? `Progress to ${status.nextTier.name}`
@@ -331,7 +331,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
             <div className="text-xs font-extrabold text-slate-900">
               Activate Your Free Loyalty Card (+250 Starter Points)
             </div>
-            <span className="text-[11px] font-semibold text-amber-800">
+            <span className="text-[13px] font-semibold text-amber-800">
               Syncs vouchers to your profile
             </span>
           </div>
@@ -374,7 +374,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Reward Unlocked: {latestVoucher.rewardTitle}</span>
             </div>
-            <p className="text-[11.5px] text-emerald-900/80">
+            <p className="text-[13px] text-emerald-900/80">
               {latestVoucher.note || 'Saved to your My Vouchers vault.'}
             </p>
           </div>
@@ -512,7 +512,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
                       </span>
                     </div>
 
-                    <div className="text-[11px] font-semibold text-slate-500">
+                    <div className="text-[13px] font-semibold text-slate-500">
                       {CATEGORY_LABELS[reward.category]} · {requiredTierName}
                       {reward.repeatable ? ' · Repeatable' : ' · One-time'}
                     </div>
@@ -521,7 +521,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500 truncate">
+                    <span className="text-[13px] text-slate-500 truncate">
                       {reward.instantWsGrant
                         ? `Instant +${reward.instantWsGrant.toLocaleString()} W's`
                         : reward.instantAdFreeHours
@@ -582,12 +582,12 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
                     />
                     <h3 className="text-sm font-extrabold truncate">{tier.name}</h3>
                     {isCurrent && (
-                      <span className="text-[11px] font-bold text-amber-300 whitespace-nowrap">
+                      <span className="text-[13px] font-bold text-amber-300 whitespace-nowrap">
                         · Current Tier
                       </span>
                     )}
                     {!isCurrent && unlocked && (
-                      <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
+                      <span className="text-[13px] font-semibold text-emerald-700 whitespace-nowrap">
                         · Unlocked
                       </span>
                     )}
@@ -603,7 +603,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
                 </div>
 
                 <div
-                  className={`text-[11.5px] font-semibold tabular-nums ${
+                  className={`text-[13px] font-semibold tabular-nums ${
                     isCurrent ? 'text-slate-300' : 'text-slate-500'
                   }`}
                 >
@@ -715,7 +715,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
                     <div className="text-sm font-extrabold text-slate-900 leading-snug">
                       {way.title}
                     </div>
-                    <div className="text-[11px] font-semibold text-amber-700 tabular-nums">
+                    <div className="text-[13px] font-semibold text-amber-700 tabular-nums">
                       {way.meta}
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5 leading-snug">{way.description}</p>
@@ -824,7 +824,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
                     <span className="text-sm font-extrabold text-slate-900">
                       {item.rewardTitle}
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                    <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
                       · {item.pointsCost.toLocaleString()} pts · {formatRedemptionDate(item.createdAt)}
                     </span>
                   </div>
@@ -859,7 +859,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
             ))
           )}
 
-          <div className="flex items-center gap-2 text-[11px] text-slate-500 px-1 pt-1">
+          <div className="flex items-center gap-2 text-[13px] text-slate-500 px-1 pt-1">
             <ShieldCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span>
               Vouchers are synced to your member profile and verified automatically at redemption.

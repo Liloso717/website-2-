@@ -305,11 +305,11 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
 
                   {/* Hang-Tag Typography + Micro Barcode */}
                   <div className="mt-1 w-full text-center">
-                    <div className="text-[10px] font-bold text-[#1B1815] truncate leading-tight">
+                    <div className="text-[12px] font-bold text-[#1B1815] truncate leading-tight">
                       {item.name}
                     </div>
                     <div className="flex items-center justify-between gap-1 mt-0.5 px-0.5">
-                      <span className="text-[9px] font-mono-tabular font-semibold text-[#5E5242]">
+                      <span className="text-[11px] font-mono-tabular font-semibold text-[#5E5242]">
                         ${item.price.toLocaleString()}
                       </span>
                       {isEquipped && (

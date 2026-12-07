@@ -185,7 +185,7 @@ export function MenuView({
           >
             {showFullList ? 'Full List' : selectedGroup.label}
           </h2>
-          <span className="text-[11px] font-mono text-white/55 tabular-nums">
+          <span className="text-[13px] font-mono text-white/55 tabular-nums">
             {showFullList
               ? `${BOOK_ME_PRESETS.length} Services`
               : `Folder ${selectedGroup.code} · ${presetsInSelectedFolder.length} Options`}
@@ -225,7 +225,7 @@ export function MenuView({
                       playIpodSound('select');
                       onOpenCalendar();
                     }}
-                    className="text-[11px] font-semibold text-amber-300 hover:text-white inline-flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer transition-colors"
+                    className="text-[13px] font-semibold text-amber-300 hover:text-white inline-flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer transition-colors"
                   >
                     <span>Open Live Calendar</span>
                     <ArrowRight className="w-3 h-3" />
@@ -246,10 +246,10 @@ export function MenuView({
                         navigateSubView('book-me');
                       }
                     }}
-                    className="px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white/8 hover:bg-white/16 border border-white/12 text-[11px] font-semibold text-white tabular-nums cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                    className="px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white/8 hover:bg-white/16 border border-white/12 text-[13px] font-semibold text-white tabular-nums cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                   >
                     <span>{formatShortDateKey(dateKey)}</span>
-                    <span className="text-[9.5px] font-mono uppercase text-emerald-300">Open</span>
+                    <span className="text-[11px] font-mono uppercase text-emerald-300">Open</span>
                   </button>
                 ))}
               </div>
@@ -283,7 +283,7 @@ export function MenuView({
                         setServiceQuery('');
                         setActiveGroupFilter(tab.id);
                       }}
-                      className={`px-2.5 py-1.5 min-h-[34px] rounded-lg text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap border inline-flex items-center gap-1.5 ${
+                      className={`px-2.5 py-1.5 min-h-[34px] rounded-lg text-[13px] font-semibold cursor-pointer transition-colors whitespace-nowrap border inline-flex items-center gap-1.5 ${
                         isSelected
                           ? 'bg-white text-[#111216] border-white'
                           : 'bg-white/8 border-white/12 text-white/80 hover:bg-white/14 hover:text-white'
@@ -294,7 +294,7 @@ export function MenuView({
                         style={{ backgroundColor: isSelected ? '#111216' : dotColor }}
                       />
                       <span>{tab.label}</span>
-                      <span className="text-[10px] font-mono tabular-nums opacity-70">
+                      <span className="text-[12px] font-mono tabular-nums opacity-70">
                         {count}
                       </span>
                     </button>
@@ -383,7 +383,7 @@ export function MenuView({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span
-                              className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold text-white tabular-nums"
+                              className="px-2 py-0.5 rounded-md text-[12px] font-mono font-bold text-white tabular-nums"
                               style={{ backgroundColor: theme.tabBg }}
                             >
                               {group.code}
@@ -392,7 +392,7 @@ export function MenuView({
                               {group.label}
                             </h3>
                           </div>
-                          <span className="text-[11px] text-white/50">{items.length} options</span>
+                          <span className="text-[13px] text-white/50">{items.length} options</span>
                         </div>
 
                         <ModalStaggerGroup
@@ -412,7 +412,7 @@ export function MenuView({
                                   <div className="text-xs sm:text-[13px] font-bold text-white leading-snug">
                                     {preset.label}
                                   </div>
-                                  <div className="text-[11px] text-white/60 leading-snug mt-0.5 line-clamp-2">
+                                  <div className="text-[13px] text-white/60 leading-snug mt-0.5 line-clamp-2">
                                     {preset.detail}
                                   </div>
                                 </div>
@@ -473,7 +473,7 @@ export function MenuView({
                       style={{ backgroundColor: active ? '#FFFFFF' : t.dotColor }}
                     />
                     <span>{g.label.split(' · ')[0].replace(' & Advertisements', '')}</span>
-                    <span className="font-mono text-[10px] px-1.5 py-[1px] rounded bg-black/20 tabular-nums">
+                    <span className="font-mono text-[12px] px-1.5 py-[1px] rounded bg-black/20 tabular-nums">
                       {count}
                     </span>
                   </button>
@@ -495,7 +495,7 @@ export function MenuView({
                     <FolderOpen className="w-4 h-4 text-white" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-white/80 tabular-nums">
+                    <div className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/80 tabular-nums">
                       Index Tab · {presetsInSelectedFolder.length} Colored{' '}
                       {presetsInSelectedFolder.length === 1 ? 'Page' : 'Pages'}
                     </div>
@@ -526,7 +526,7 @@ export function MenuView({
                   >
                     <div className="min-w-0 flex-1">
                       <div
-                        className="text-[9.5px] font-mono font-extrabold uppercase tracking-[0.12em] tabular-nums mb-0.5"
+                        className="text-[11px] font-mono font-extrabold uppercase tracking-[0.12em] tabular-nums mb-0.5"
                         style={{ color: selectedTheme?.pageTagColor }}
                       >
                         Page {String(pageIdx + 1).padStart(2, '0')} /{' '}
@@ -535,7 +535,7 @@ export function MenuView({
                       <div className="text-[13px] font-bold text-[#141311] leading-snug">
                         {preset.label}
                       </div>
-                      <div className="text-[11px] text-[#44403C] leading-snug mt-0.5 line-clamp-2">
+                      <div className="text-[13px] text-[#44403C] leading-snug mt-0.5 line-clamp-2">
                         {preset.detail}
                       </div>
                     </div>

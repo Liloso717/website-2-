@@ -117,7 +117,7 @@ export function CalendarConfirmDialog({
                     <div className="text-xs font-bold text-[#F3F2EC] leading-tight">
                       Booking Confirmed · TheWclubbiggs LLC
                     </div>
-                    <div className="text-[10.5px] text-[#A4A99E] truncate">
+                    <div className="text-[12px] text-[#A4A99E] truncate">
                       Synced to Google Calendar · Management Notified
                     </div>
                   </div>
@@ -245,14 +245,14 @@ export function CalendarConfirmDialog({
 
               <div className="p-4 rounded-xl bg-white/5 border border-white/10 mb-4 space-y-2.5 text-xs">
                 <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-2 border-b border-white/5">
-                  <span className="text-white/50 text-[11px] uppercase tracking-wider font-mono">
+                  <span className="text-white/50 text-[13px] uppercase tracking-wider font-mono">
                     Event Name:
                   </span>
                   <span className="font-semibold text-white text-right">{activeBooking.summary}</span>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-2 border-b border-white/5">
-                  <span className="text-white/50 text-[11px] uppercase tracking-wider font-mono">
+                  <span className="text-white/50 text-[13px] uppercase tracking-wider font-mono">
                     Scheduled Date:
                   </span>
                   <span className="font-medium text-emerald-300 text-right tabular-nums">
@@ -262,7 +262,7 @@ export function CalendarConfirmDialog({
 
                 {activeBooking.location && (
                   <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 pb-2 border-b border-white/5">
-                    <span className="text-white/50 text-[11px] uppercase tracking-wider font-mono">
+                    <span className="text-white/50 text-[13px] uppercase tracking-wider font-mono">
                       Location:
                     </span>
                     <span className="text-white/90 text-right">{activeBooking.location}</span>
@@ -270,7 +270,7 @@ export function CalendarConfirmDialog({
                 )}
 
                 <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-                  <span className="text-white/50 text-[11px] uppercase tracking-wider font-mono">
+                  <span className="text-white/50 text-[13px] uppercase tracking-wider font-mono">
                     Calendar Attendees:
                   </span>
                   <span className="text-white/80 text-right">

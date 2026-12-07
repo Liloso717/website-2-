@@ -770,7 +770,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       formation !== 'rollcall' ? (
         <div className="flex items-center gap-1.5 shrink-0 min-w-0">
           <div
-            className="h-9 px-2.5 sm:px-3 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-1 text-[11px] font-mono-tabular font-extrabold text-[#111111] whitespace-nowrap shrink-0"
+            className="h-9 px-2.5 sm:px-3 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-1 text-[13px] font-mono-tabular font-extrabold text-[#111111] whitespace-nowrap shrink-0"
             title="Virtual W's balance for Avatar mode shop"
           >
             <span className="text-[#0D2F8A]">{availableWs.toLocaleString()}</span>
@@ -817,7 +817,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                       onTickSound();
                       onSelectIrlLookId(look.id);
                     }}
-                    className={`h-7 px-2.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`h-7 px-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#4F4840] hover:text-[#111111]'
@@ -879,7 +879,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                       onTickSound();
                       onSelectIrlLookId(look.id);
                     }}
-                    className={`h-7 px-2.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`h-7 px-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#4F4840] hover:text-[#111111]'
@@ -890,7 +890,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 );
               })}
             </div>
-            <span className="text-[10.5px] font-bold text-[#5E5242] truncate">
+            <span className="text-[12px] font-bold text-[#5E5242] truncate">
               {activeIrlLook.title}
             </span>
           </div>

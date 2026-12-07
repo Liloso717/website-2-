@@ -183,7 +183,7 @@ export const ProfileFeedSection: React.FC<ProfileFeedSectionProps> = ({
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5 tabular-nums">
+              <div className="text-[13px] text-slate-500 flex flex-wrap items-center gap-x-1.5 tabular-nums">
                 {authorScore !== null && (
                   <span className="font-bold text-[#0F172A]">♪ {authorScore}</span>
                 )}
@@ -203,7 +203,7 @@ export const ProfileFeedSection: React.FC<ProfileFeedSectionProps> = ({
             </div>
           </button>
 
-          <span className="text-[11px] font-medium text-slate-400 shrink-0 tabular-nums">
+          <span className="text-[13px] font-medium text-slate-400 shrink-0 tabular-nums">
             {formatRelativeTime(post.createdAt)}
           </span>
         </div>
@@ -252,7 +252,7 @@ export const ProfileFeedSection: React.FC<ProfileFeedSectionProps> = ({
             <span>Feed ({myPosts.length})</span>
           </div>
           {targetProfile?.handle && (
-            <span className="text-[11px] text-slate-400 font-medium">
+            <span className="text-[13px] text-slate-400 font-medium">
               Updates from {targetProfile.displayName}
             </span>
           )}
@@ -359,7 +359,7 @@ export const ProfileFeedSection: React.FC<ProfileFeedSectionProps> = ({
             </button>
 
             <div className="flex items-center gap-2.5">
-              <span className="text-[11px] text-slate-400 tabular-nums">
+              <span className="text-[13px] text-slate-400 tabular-nums">
                 {draftText.length}/280
               </span>
               <button

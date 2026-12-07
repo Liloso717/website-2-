@@ -106,7 +106,7 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
     <section className="rounded-[20px] bg-white border border-slate-200/85 p-3.5 sm:p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-[10.5px] font-mono uppercase tracking-[0.14em] font-bold text-[#2563EB]">
+          <div className="text-[12px] font-mono uppercase tracking-[0.14em] font-bold text-[#2563EB]">
             Profile Quick Facts
           </div>
           <h4 className="text-sm font-extrabold text-[#0F172A]">
@@ -121,7 +121,7 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
                 onTriggerHaptic(4);
                 setEditingFacts((prev) => !prev);
               }}
-              className="h-8 px-2.5 rounded-xl bg-[#EEF3FC] hover:bg-blue-100 text-[#1D4ED8] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2.5 rounded-xl bg-[#EEF3FC] hover:bg-blue-100 text-[#1D4ED8] text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
               <span>{editingFacts ? 'Cancel' : 'Edit Facts'}</span>
@@ -130,7 +130,7 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
           <button
             type="button"
             onClick={() => void handleShare()}
-            className="h-8 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="h-8 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             {copiedShare ? (
               <>
@@ -160,7 +160,7 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
             ] as const
           ).map(([field, label]) => (
             <div key={field}>
-              <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
+              <label className="block text-[12px] font-bold text-slate-500 mb-1">
                 {label}
               </label>
               <input
@@ -183,21 +183,21 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
           <div className="rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
               <MapPin className="w-3 h-3 text-[#2563EB]" />
               <span>Base</span>
             </div>
             <div className="font-bold text-[#0F172A] mt-0.5 leading-snug">{facts.baseCity}</div>
           </div>
           <div className="rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
               <Clock className="w-3 h-3 text-[#2563EB]" />
               <span>Turnaround</span>
             </div>
             <div className="font-bold text-[#0F172A] mt-0.5 leading-snug">{facts.turnaround}</div>
           </div>
           <div className="rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
               <Shirt className="w-3 h-3 text-[#2563EB]" />
               <span>Height / Sizing</span>
             </div>
@@ -206,7 +206,7 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
             </div>
           </div>
           <div className="rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-emerald-600" />
               <span>Availability</span>
             </div>
@@ -215,7 +215,7 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
             </div>
           </div>
           <div className="rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400">
               Starting Rate
             </div>
             <div className="font-bold text-[#0F172A] mt-0.5 leading-snug">
@@ -223,7 +223,7 @@ export const ProfileQuickFactsCard: React.FC<ProfileQuickFactsCardProps> = ({
             </div>
           </div>
           <div className="rounded-xl bg-[#F8FAFF] border border-[#DCE8FC] p-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="text-[12px] font-bold uppercase tracking-wider text-slate-400">
               Specialties
             </div>
             <div className="font-bold text-[#0F172A] mt-0.5 leading-snug">

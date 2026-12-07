@@ -386,10 +386,10 @@ function MemberAvatar({
 }) {
   const dim =
     size === 'xs'
-      ? 'w-6 h-6 text-[9px]'
+      ? 'w-6 h-6 text-[11px]'
       : size === 'md'
       ? 'w-10 h-10 text-xs'
-      : 'w-7 h-7 text-[10px]';
+      : 'w-7 h-7 text-[12px]';
   const grad = AVATAR_GRADIENT_BY_TONE[tone] || 'from-blue-500 to-indigo-600';
 
   if (avatarDataUrl) {
@@ -1162,7 +1162,7 @@ export function SocialWallModal({
             <path d="M16 1.5l3.2 7.4 7.7-2.4-2.4 7.7 7.4 3.2-7.4 3.2 2.4 7.7-7.7-2.4L16 30.5l-3.2-7.4-7.7 2.4 2.4-7.7-7.4-3.2 7.4-3.2-2.4-7.7 7.7 2.4L16 1.5z" />
           </svg>
           {!isHomeFeedActive && (
-            <span className="text-[10.5px] font-bold text-neutral-500 leading-none mt-1">
+            <span className="text-[12px] font-bold text-neutral-500 leading-none mt-1">
               {sectionTitle.replace('Social Feed · ', '')}
             </span>
           )}
@@ -1186,7 +1186,7 @@ export function SocialWallModal({
         >
           <Bell className="w-[19px] h-[19px]" fill="currentColor" />
           {unreadMentionCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+            <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B30] text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
               {unreadMentionCount}
             </span>
           )}
@@ -1251,7 +1251,7 @@ export function SocialWallModal({
         <div className="mx-4 mt-2.5 mb-3 rounded-[24px] bg-[#F7F7F8] border border-neutral-200/90 p-2.5 animate-fadeIn space-y-2">
           <div className="px-2 pt-1 flex items-center justify-between">
             <span className="text-xs font-bold text-[#111111]">WClub Social Ecosystem</span>
-            <span className="text-[10.5px] font-medium text-neutral-500">All VIP spaces in one hub</span>
+            <span className="text-[12px] font-medium text-neutral-500">All VIP spaces in one hub</span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             {(
@@ -1368,7 +1368,7 @@ export function SocialWallModal({
                 <div className="min-w-0">
                   <div className="text-xs font-bold leading-tight truncate">{label}</div>
                   <div
-                    className={`text-[10.5px] truncate tabular-nums ${
+                    className={`text-[12px] truncate tabular-nums ${
                       active ? 'text-white/70' : 'text-neutral-500'
                     }`}
                   >
@@ -1488,7 +1488,7 @@ export function SocialWallModal({
                   key={ann.id}
                   className="rounded-[20px] border border-slate-200/80 bg-[#F5F7FB] p-4 space-y-2"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-500">
                     <span className="font-semibold text-[#007AFF]">{ann.category}</span>
                     <span>{ann.dateLabel}</span>
                   </div>
@@ -1583,7 +1583,7 @@ export function SocialWallModal({
                           size="sm"
                         />
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
                             <strong className="text-slate-900">{notif.fromName}</strong>
                             <span>{notif.fromHandle}</span>
                             <span aria-hidden="true">·</span>
@@ -1614,7 +1614,7 @@ export function SocialWallModal({
                             }
                             onTriggerHaptic(6);
                           }}
-                          className="lg-pill lg-cyan px-3 py-1.5 min-h-[34px] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                          className="lg-pill lg-cyan px-3 py-1.5 min-h-[34px] text-[13px] font-semibold cursor-pointer whitespace-nowrap"
                         >
                           Reply in Chat
                         </button>
@@ -1622,7 +1622,7 @@ export function SocialWallModal({
                           <button
                             type="button"
                             onClick={() => onMarkMentionRead(notif.id)}
-                            className="lg-pill lg-silver px-3 py-1 min-h-[32px] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                            className="lg-pill lg-silver px-3 py-1 min-h-[32px] text-[13px] font-semibold cursor-pointer whitespace-nowrap"
                           >
                             Mark Read
                           </button>
@@ -1683,7 +1683,7 @@ export function SocialWallModal({
                         )}
                         <span className="max-w-[140px] truncate">{group.name}</span>
                         <span
-                          className={`text-[10px] tabular-nums ${
+                          className={`text-[12px] tabular-nums ${
                             isSelected ? 'text-white/75' : 'text-slate-400'
                           }`}
                         >
@@ -1770,7 +1770,7 @@ export function SocialWallModal({
                       </button>
                     </div>
                     {joinCodeStatus && (
-                      <p className="text-[11px] font-medium text-rose-600">{joinCodeStatus}</p>
+                      <p className="text-[13px] font-medium text-rose-600">{joinCodeStatus}</p>
                     )}
                   </form>
                 )}
@@ -1786,7 +1786,7 @@ export function SocialWallModal({
                         <div className="text-sm font-bold text-slate-900">
                           Form a Creator Group Chat
                         </div>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[13px] text-slate-500">
                           Launch an open public room or an invite-only private circle.
                         </p>
                       </div>
@@ -1831,7 +1831,7 @@ export function SocialWallModal({
                               <Globe className="w-3.5 h-3.5 text-[#007AFF]" />
                               <span>Public Group</span>
                             </div>
-                            <p className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
+                            <p className="text-[12px] text-slate-500 mt-0.5 leading-snug">
                               Anyone in The W Club can discover &amp; join live.
                             </p>
                           </button>
@@ -1852,7 +1852,7 @@ export function SocialWallModal({
                               <Lock className="w-3.5 h-3.5 text-violet-600" />
                               <span>Private Group</span>
                             </div>
-                            <p className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
+                            <p className="text-[12px] text-slate-500 mt-0.5 leading-snug">
                               Only invited @handles &amp; secret code holders can enter.
                             </p>
                           </button>
@@ -1891,7 +1891,7 @@ export function SocialWallModal({
                                 setNewGroupCategory(cat);
                                 onTriggerHaptic(5);
                               }}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors border ${
+                              className={`px-2.5 py-1 rounded-full text-[13px] font-semibold cursor-pointer transition-colors border ${
                                 newGroupCategory === cat
                                   ? 'bg-slate-900 text-white border-slate-900'
                                   : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
@@ -1917,7 +1917,7 @@ export function SocialWallModal({
                           />
                           {allKnownHandles.length > 0 && (
                             <div className="flex items-center gap-1 flex-wrap">
-                              <span className="text-[10px] font-medium text-slate-400">
+                              <span className="text-[12px] font-medium text-slate-400">
                                 Quick add:
                               </span>
                               {allKnownHandles
@@ -1940,7 +1940,7 @@ export function SocialWallModal({
                                           onTriggerHaptic(5);
                                         }
                                       }}
-                                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer border ${
+                                      className={`px-2 py-0.5 rounded-full text-[12px] font-semibold cursor-pointer border ${
                                         alreadyAdded
                                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                           : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
@@ -1955,11 +1955,11 @@ export function SocialWallModal({
                         </div>
 
                         {groupFormError && (
-                          <p className="text-[11px] font-medium text-rose-600">{groupFormError}</p>
+                          <p className="text-[13px] font-medium text-rose-600">{groupFormError}</p>
                         )}
 
                         <div className="flex items-center justify-between gap-2 pt-0.5">
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[13px] text-slate-500">
                             {newGroupVisibility === 'private'
                               ? 'Generates a 6-letter private invite code automatically.'
                               : 'Visible immediately to all club creators.'}
@@ -1999,7 +1999,7 @@ export function SocialWallModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-bold uppercase tracking-wide ${
                             activeCustomGroup.visibility === 'private'
                               ? 'bg-violet-600 text-white'
                               : 'bg-[#007AFF] text-white'
@@ -2012,13 +2012,13 @@ export function SocialWallModal({
                           )}
                           <span>{activeCustomGroup.visibility}</span>
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-600">
+                        <span className="text-[13px] font-semibold text-slate-600">
                           {activeCustomGroup.category}
                         </span>
                         <span aria-hidden="true" className="text-slate-300">
                           ·
                         </span>
-                        <span className="text-[11px] text-slate-500 tabular-nums">
+                        <span className="text-[13px] text-slate-500 tabular-nums">
                           {activeCustomGroup.memberCount}{' '}
                           {activeCustomGroup.memberCount === 1 ? 'member' : 'members'}
                         </span>
@@ -2031,7 +2031,7 @@ export function SocialWallModal({
                           {activeCustomGroup.description}
                         </p>
                       )}
-                      <div className="text-[11px] text-slate-500 mt-1">
+                      <div className="text-[13px] text-slate-500 mt-1">
                         Hosted by{' '}
                         <strong className="text-slate-700">
                           {activeCustomGroup.creatorName}
@@ -2048,7 +2048,7 @@ export function SocialWallModal({
                             onClick={() =>
                               handleCopyGroupInviteCode(activeCustomGroup.inviteCode!)
                             }
-                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-[11px] font-mono font-bold text-violet-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-violet-50 border border-violet-200 text-[13px] font-mono font-bold text-violet-800 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                             title="Copy private group invite code"
                           >
                             {copiedInviteCode ? (
@@ -2074,7 +2074,7 @@ export function SocialWallModal({
                               setShowInviteInput((prev) => !prev);
                               onTriggerHaptic(6);
                             }}
-                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            className="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[13px] font-bold text-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <UserPlus className="w-3.5 h-3.5 text-[#007AFF]" />
                             <span>Invite</span>
@@ -2093,7 +2093,7 @@ export function SocialWallModal({
                               ]).catch(() => {});
                               onTriggerHaptic([8, 16]);
                             }}
-                            className="px-3 py-1.5 min-h-[34px] rounded-xl bg-[#007AFF] hover:bg-[#0066DD] text-white text-[11px] font-bold cursor-pointer transition-colors"
+                            className="px-3 py-1.5 min-h-[34px] rounded-xl bg-[#007AFF] hover:bg-[#0066DD] text-white text-[13px] font-bold cursor-pointer transition-colors"
                           >
                             Join Group
                           </button>
@@ -2117,7 +2117,7 @@ export function SocialWallModal({
                       <button
                         type="submit"
                         disabled={invitingMember || !inviteHandleDraft.trim()}
-                        className="px-3 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
+                        className="px-3 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-bold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
                       >
                         {invitingMember ? 'Adding...' : 'Add Member'}
                       </button>
@@ -2126,7 +2126,7 @@ export function SocialWallModal({
 
                   {/* Member Handles Preview */}
                   {activeCustomGroup.memberHandles && activeCustomGroup.memberHandles.length > 0 && (
-                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-[10.5px] text-slate-500">
+                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-[12px] text-slate-500">
                       <span className="font-semibold text-slate-600">Members:</span>
                       {activeCustomGroup.memberHandles.slice(0, 8).map((h) => (
                         <span
@@ -2160,7 +2160,7 @@ export function SocialWallModal({
               {/* iMessage Group Chat Stream */}
               <div className="h-[320px] sm:h-[370px] overflow-y-auto rounded-[24px] bg-white border border-slate-200/80 px-3 sm:px-4 py-3.5 space-y-2 shadow-inner">
                 <div className="text-center pb-1.5">
-                  <span className="text-[11px] font-medium text-slate-400">
+                  <span className="text-[13px] font-medium text-slate-400">
                     {activeCustomGroup
                       ? `${activeCustomGroup.visibility === 'private' ? 'Private' : 'Public'} Group · ${activeCustomGroup.name}`
                       : 'iMessage · Today'}
@@ -2210,7 +2210,7 @@ export function SocialWallModal({
                       >
                         {/* Group Chat Sender Label (shown once per message cluster for received messages) */}
                         {!isMine && !isSameSenderAsPrev && (
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 ml-9 mb-1">
+                          <div className="flex items-center gap-1.5 text-[13px] text-slate-400 ml-9 mb-1">
                             <span className="font-semibold text-slate-600">{msg.authorName}</span>
                             <span>{msg.authorHandle}</span>
                             {msg.streakDays > 0 && (
@@ -2269,7 +2269,7 @@ export function SocialWallModal({
                             {/* Reply Quote Snippet */}
                             {msg.replyToName && (
                               <div
-                                className={`text-[10px] mb-1 px-2.5 py-0.5 rounded-full inline-block ${
+                                className={`text-[12px] mb-1 px-2.5 py-0.5 rounded-full inline-block ${
                                   isMine
                                     ? 'bg-blue-50 text-[#007AFF] font-medium'
                                     : 'bg-slate-100 text-slate-500 font-medium'
@@ -2310,7 +2310,7 @@ export function SocialWallModal({
 
                             {/* Subtle Inline Actions (Reply & React) */}
                             <div
-                              className={`mt-1 flex items-center gap-2.5 text-[10px] font-medium text-slate-400 ${
+                              className={`mt-1 flex items-center gap-2.5 text-[12px] font-medium text-slate-400 ${
                                 isMine ? 'justify-end pr-1' : 'justify-start pl-1'
                               }`}
                             >
@@ -2356,7 +2356,7 @@ export function SocialWallModal({
 
                         {/* Delivered receipt on latest sent bubble */}
                         {isMine && msg.id === lastMyMessageId && (
-                          <span className="text-[10px] font-medium text-slate-400 pr-1 mt-0.5">
+                          <span className="text-[12px] font-medium text-slate-400 pr-1 mt-0.5">
                             Delivered
                           </span>
                         )}
@@ -2385,13 +2385,13 @@ export function SocialWallModal({
 
                   {chatMentionSuggestions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 px-1">
-                      <span className="text-[11px] text-slate-500 font-medium">Tag:</span>
+                      <span className="text-[13px] text-slate-500 font-medium">Tag:</span>
                       {chatMentionSuggestions.map((h) => (
                         <button
                           key={h}
                           type="button"
                           onClick={() => setChatDraft((prev) => applyMentionSuggestion(prev, h))}
-                          className="lg-pill lg-silver px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                          className="lg-pill lg-silver px-2.5 py-1 text-[13px] font-semibold cursor-pointer"
                         >
                           {h}
                         </button>
@@ -2533,13 +2533,13 @@ export function SocialWallModal({
 
                 {noteMentionSuggestions.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-slate-500">Tag:</span>
+                    <span className="text-[13px] text-slate-500">Tag:</span>
                     {noteMentionSuggestions.map((h) => (
                       <button
                         key={h}
                         type="button"
                         onClick={() => setNoteDraft((prev) => applyMentionSuggestion(prev, h))}
-                        className="lg-pill lg-silver px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        className="lg-pill lg-silver px-2.5 py-1 text-[13px] font-semibold cursor-pointer"
                       >
                         {h}
                       </button>
@@ -2631,14 +2631,14 @@ export function SocialWallModal({
                           <div className={`text-xs font-bold truncate ${style.ink}`}>
                             {item.authorName}
                           </div>
-                          <div className={`text-[10px] truncate ${style.sub}`}>
+                          <div className={`text-[12px] truncate ${style.sub}`}>
                             {item.authorHandle} · {formatRelativeTime(item.createdAt)}
                           </div>
                         </div>
                       </div>
                       {item.pinType && item.pinType !== 'note' && (
                         <span
-                          className={`text-[10px] font-semibold capitalize shrink-0 ${style.sub}`}
+                          className={`text-[12px] font-semibold capitalize shrink-0 ${style.sub}`}
                         >
                           {item.pinType.replace('_', ' ')}
                         </span>
@@ -2654,7 +2654,7 @@ export function SocialWallModal({
                         href={item.mediaUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className={`text-[11px] underline inline-flex items-center gap-1 truncate ${style.sub} hover:opacity-100`}
+                        className={`text-[13px] underline inline-flex items-center gap-1 truncate ${style.sub} hover:opacity-100`}
                       >
                         <Link2 className="w-3 h-3 shrink-0" />
                         <span className="truncate">{item.mediaUrl}</span>
@@ -2662,7 +2662,7 @@ export function SocialWallModal({
                     )}
 
                     {item.trackTag && (
-                      <div className={`text-[11px] inline-flex items-center gap-1.5 truncate ${style.sub}`}>
+                      <div className={`text-[13px] inline-flex items-center gap-1.5 truncate ${style.sub}`}>
                         <Disc3 className="w-3 h-3 shrink-0" />
                         <span className="truncate">{item.trackTag}</span>
                       </div>
@@ -2754,7 +2754,7 @@ export function SocialWallModal({
                             />
                           )}
                           <div className={`max-w-[85%] ${isMyReply ? 'text-right' : 'text-left'}`}>
-                            <div className="text-[10px] text-slate-400 mb-0.5 px-1">
+                            <div className="text-[12px] text-slate-400 mb-0.5 px-1">
                               <span className="font-semibold text-slate-600">{rep.authorName}</span>{' '}
                               · {formatRelativeTime(rep.createdAt)}
                             </div>
@@ -2778,13 +2778,13 @@ export function SocialWallModal({
                   <form onSubmit={handlePostReply} className="space-y-1.5 pt-1">
                     {replyMentionSuggestions.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] text-slate-500">Tag:</span>
+                        <span className="text-[13px] text-slate-500">Tag:</span>
                         {replyMentionSuggestions.map((h) => (
                           <button
                             key={h}
                             type="button"
                             onClick={() => setReplyDraft((prev) => applyMentionSuggestion(prev, h))}
-                            className="lg-pill lg-silver px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer"
+                            className="lg-pill lg-silver px-2.5 py-0.5 text-[13px] font-semibold cursor-pointer"
                           >
                             {h}
                           </button>
@@ -2905,7 +2905,7 @@ export function SocialWallModal({
                         key={ann.id}
                         className="rounded-[20px] border border-slate-200/80 bg-[#F5F7FB] p-4 space-y-2"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-500">
                           <span className="font-semibold text-[#007AFF]">{ann.category}</span>
                           <span>{ann.dateLabel}</span>
                         </div>
@@ -3008,7 +3008,7 @@ export function SocialWallModal({
                             />
                             {threadBodyMentionSuggestions.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[11px] text-slate-500">Tag:</span>
+                                <span className="text-[13px] text-slate-500">Tag:</span>
                                 {threadBodyMentionSuggestions.map((h) => (
                                   <button
                                     key={h}
@@ -3016,7 +3016,7 @@ export function SocialWallModal({
                                     onClick={() =>
                                       setNewThreadBody((prev) => applyMentionSuggestion(prev, h))
                                     }
-                                    className="lg-pill lg-silver px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer"
+                                    className="lg-pill lg-silver px-2.5 py-0.5 text-[13px] font-semibold cursor-pointer"
                                   >
                                     {h}
                                   </button>
@@ -3062,7 +3062,7 @@ export function SocialWallModal({
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
                                 <span className="font-semibold text-[#007AFF]">
                                   {thread.category}
                                 </span>
@@ -3197,7 +3197,7 @@ export function SocialWallModal({
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] opacity-75">Corner A</div>
+                        <div className="text-[12px] opacity-75">Corner A</div>
                         <div className="text-xs font-bold truncate">{battle.trackATitle}</div>
                       </div>
                       <span className="text-xs font-bold tabular-nums shrink-0">
@@ -3223,7 +3223,7 @@ export function SocialWallModal({
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="text-[10px] opacity-75">Corner B</div>
+                        <div className="text-[12px] opacity-75">Corner B</div>
                         <div className="text-xs font-bold truncate">{battle.trackBTitle}</div>
                       </div>
                       <span className="text-xs font-bold tabular-nums shrink-0">
@@ -3409,7 +3409,7 @@ export function SocialWallModal({
                     className="rounded-[22px] bg-white/92 border border-white hover:border-blue-200 p-4 shadow-xs flex items-start justify-between gap-3 transition-colors"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
                         <span className="font-semibold text-slate-700">{item.category}</span>
                         <span aria-hidden="true">·</span>
                         <span className={`font-semibold ${statusColor}`}>{item.status}</span>

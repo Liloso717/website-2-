@@ -64,7 +64,7 @@ function AsciiRule({ char }: { char: '=' | '-' }) {
   return (
     <div
       aria-hidden="true"
-      className="w-full overflow-hidden whitespace-nowrap select-none font-mono text-[10px] sm:text-[11px] leading-[1.1] tracking-[0.02em] text-[#181715]"
+      className="w-full overflow-hidden whitespace-nowrap select-none font-mono text-[12px] sm:text-[13px] leading-[1.1] tracking-[0.02em] text-[#181715]"
     >
       {char.repeat(96)}
     </div>
@@ -423,7 +423,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
       {/* Thermal Virtual Receipt Printer Slot */}
       <div className="w-full px-1 sm:px-2">
         <div className="h-7 w-full rounded-t-lg bg-gradient-to-b from-[#0D2F8A] to-[#081C54] border border-white/15 shadow-md flex items-center justify-between px-3">
-          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#8CF7BE] min-w-0">
+          <div className="flex items-center gap-1.5 text-[12px] font-mono uppercase tracking-wider text-[#8CF7BE] min-w-0">
             <Printer className="w-3 h-3 shrink-0" />
             <span className="truncate">
               {allOwned || justUnlockedBatch
@@ -431,7 +431,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
                 : "Avatar Mode · Virtual W's Receipt"}
             </span>
           </div>
-          <span className="font-mono tabular-nums text-[10px] text-white/85 shrink-0">
+          <span className="font-mono tabular-nums text-[12px] text-white/85 shrink-0">
             {receiptCode}
           </span>
         </div>
@@ -446,20 +446,20 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
           transition={{ duration: 0.46, ease: [0.16, 1, 0.3, 1] }}
           className="relative w-full bg-white text-[#141210] shadow-[0_14px_34px_rgba(13,47,138,0.14)] border-x border-slate-200"
         >
-          <div className="px-3.5 sm:px-6 pt-5 pb-5 font-mono tabular-nums text-[11px] sm:text-[12px] leading-[1.45] text-[#141210]">
+          <div className="px-3.5 sm:px-6 pt-5 pb-5 font-mono tabular-nums text-[13px] sm:text-[13px] leading-[1.45] text-[#141210]">
             <AsciiRule char="=" />
             <div className="py-2.5 text-center space-y-0.5">
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#EFF5FF] border border-[#0D2F8A]/25 text-[#0D2F8A] text-[9.5px] font-bold uppercase tracking-[0.14em] mb-1">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#EFF5FF] border border-[#0D2F8A]/25 text-[#0D2F8A] text-[11px] font-bold uppercase tracking-[0.14em] mb-1">
                 <Sparkles className="w-3 h-3" />
                 <span>Virtual Currency Receipt</span>
               </div>
               <h3 className="text-[13px] sm:text-[15px] font-bold tracking-[0.06em] uppercase text-[#111111]">
                 THEWCLUBBIGGS® · AVATAR W&apos;S
               </h3>
-              <p className="text-[11px] sm:text-[12px] font-semibold tracking-[0.04em] text-[#2F2D29]">
+              <p className="text-[13px] sm:text-[13px] font-semibold tracking-[0.04em] text-[#2F2D29]">
                 Digital Closet Receipt
               </p>
-              <p className="text-[10px] text-[#5C5851] pt-0.5">
+              <p className="text-[12px] text-[#5C5851] pt-0.5">
                 {DEMO_RECEIPT_ADDRESS} · {DEMO_RECEIPT_PHONE}
               </p>
             </div>
@@ -489,7 +489,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
                   <span className="font-bold text-[#0D2F8A]">Virtual W&apos;s</span>
                 </div>
               </div>
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px]">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-3 gap-y-0.5 text-[12px]">
                 <div className="min-w-0 break-words">
                   <span className="text-[#5C5851]">Demo Addr: </span>
                   <span className="text-[#111111]">404 Sample Ln, Demo City, TN 00000</span>
@@ -499,7 +499,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
                   <span className="text-[#111111]">(555) 019-2834 (Demo)</span>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] pt-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[12px] pt-0.5">
                 <span className="text-[#5C5851]">
                   Delivery:{' '}
                   <strong className="text-[#111111]">
@@ -516,7 +516,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
 
             {/* Table Header */}
             <AsciiRule char="-" />
-            <div className="py-1 grid grid-cols-[minmax(0,1fr)_64px_minmax(76px,auto)] gap-2 font-bold uppercase tracking-[0.06em] text-[10.5px] sm:text-[11px] text-[#111111]">
+            <div className="py-1 grid grid-cols-[minmax(0,1fr)_64px_minmax(76px,auto)] gap-2 font-bold uppercase tracking-[0.06em] text-[12px] sm:text-[13px] text-[#111111]">
               <span>VIRTUAL PIECE</span>
               <span className="text-center">STATUS</span>
               <span className="text-right">W&apos;S</span>
@@ -560,13 +560,13 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
                         <span className="block font-semibold text-[#111111] leading-snug break-words">
                           {line.name}
                         </span>
-                        <span className="block text-[10px] text-[#666159] leading-tight mt-0.5 break-words">
+                        <span className="block text-[12px] text-[#666159] leading-tight mt-0.5 break-words">
                           {line.brand} · {line.tierLabel}
                         </span>
                       </span>
                     </label>
                     <span
-                      className={`text-center text-[10px] font-bold uppercase pt-0.5 ${
+                      className={`text-center text-[12px] font-bold uppercase pt-0.5 ${
                         line.isOwned ? 'text-emerald-700' : 'text-[#666159]'
                       }`}
                     >
@@ -586,7 +586,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
 
             {/* W's Wallet Summary */}
             <AsciiRule char="-" />
-            <div className="py-2 space-y-1 text-[11px] sm:text-[12px]">
+            <div className="py-2 space-y-1 text-[13px] sm:text-[13px]">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[#3E3C37]">Fit Virtual Value:</span>
                 <span className="text-[#111111] whitespace-nowrap">
@@ -633,7 +633,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
               </span>
             </div>
             {dueNowWs > 0 && (
-              <div className="pb-1.5 flex items-baseline justify-between gap-2 text-[10.5px] text-[#5C5851]">
+              <div className="pb-1.5 flex items-baseline justify-between gap-2 text-[12px] text-[#5C5851]">
                 <span>Balance After Unlock:</span>
                 <span
                   className={
@@ -651,7 +651,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
             <AsciiRule char="=" />
 
             {notice && (
-              <div className="mt-2.5 px-2.5 py-2 bg-rose-50 border border-rose-300 text-[11px] font-sans font-semibold text-rose-700">
+              <div className="mt-2.5 px-2.5 py-2 bg-rose-50 border border-rose-300 text-[13px] font-sans font-semibold text-rose-700">
                 {notice}
               </div>
             )}
@@ -659,12 +659,12 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
             {/* Verified Stamp / Status */}
             <div className="pt-3 pb-1 text-center space-y-1">
               {(allOwned || justUnlockedBatch) && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 border-2 border-emerald-700 text-emerald-800 text-[10.5px] font-extrabold uppercase tracking-[0.12em]">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 border-2 border-emerald-700 text-emerald-800 text-[12px] font-extrabold uppercase tracking-[0.12em]">
                   <Check className="w-3.5 h-3.5" />
                   <span>Verified · Avatar Closet Receipt</span>
                 </div>
               )}
-              <p className="text-[11px] text-[#4C4841] font-sans">
+              <p className="text-[13px] text-[#4C4841] font-sans">
                 Want these real-life pieces? Open the{' '}
                 <button
                   type="button"
@@ -707,7 +707,7 @@ export const AvatarVirtualWsReceipt: React.FC<AvatarVirtualWsReceiptProps> = ({
                   });
                 })()}
               </svg>
-              <div className="mt-1 text-[10px] text-[#666159] tracking-[0.14em] uppercase">
+              <div className="mt-1 text-[12px] text-[#666159] tracking-[0.14em] uppercase">
                 {receiptCode} · VIRTUAL W&apos;S
               </div>
             </div>
@@ -1176,7 +1176,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
       <div className="px-4 sm:px-6 pt-5 pb-4 border-b-2 border-[#111111] bg-[#FAF9F6]">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#E85A1B]">
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-mono font-bold uppercase tracking-[0.14em] text-[#E85A1B]">
               <Store className="w-3.5 h-3.5" />
               <span>IRL Sourcing Invoice · Where to Buy</span>
             </div>
@@ -1187,19 +1187,19 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
               Real-world stores &amp; direct links for every piece{' '}
               {isIrlModel ? 'in this IRL look' : 'on your Avatar'}
             </p>
-            <p className="font-mono text-[10px] text-[#666159] mt-1.5">
+            <p className="font-mono text-[12px] text-[#666159] mt-1.5">
               {DEMO_RECEIPT_ADDRESS} · {DEMO_RECEIPT_PHONE}
             </p>
           </div>
           <div className="text-left sm:text-right font-mono tabular-nums">
-            <div className="text-[11px] font-bold text-[#111111]">
+            <div className="text-[13px] font-bold text-[#111111]">
               {invoiceCode}
             </div>
-            <div className="text-[10.5px] text-[#666159]">{dateLabel}</div>
-            <div className="text-[10.5px] text-[#666159] mt-0.5">
+            <div className="text-[12px] text-[#666159]">{dateLabel}</div>
+            <div className="text-[12px] text-[#666159] mt-0.5">
               For: <span className="text-[#111111] font-semibold">{holderName}</span>
             </div>
-            <div className="text-[10px] text-[#666159] mt-0.5">
+            <div className="text-[12px] text-[#666159] mt-0.5">
               (555) 019-2834 · Demo
             </div>
           </div>
@@ -1209,14 +1209,14 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
       {/* Where to Buy Retailers Directory Strip */}
       <div className="px-4 sm:px-6 py-3 bg-[#F4F3EE] border-b border-[#111111]/12 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#57524A]">
+          <span className="text-[12px] font-mono font-bold uppercase tracking-[0.14em] text-[#57524A]">
             Verified Stores ({retailerSummary.length})
           </span>
           {activeRetailerFilter !== 'all' && (
             <button
               type="button"
               onClick={() => setActiveRetailerFilter('all')}
-              className="text-[10.5px] font-bold text-[#0D2F8A] underline cursor-pointer"
+              className="text-[12px] font-bold text-[#0D2F8A] underline cursor-pointer"
             >
               Show All Stores
             </button>
@@ -1229,7 +1229,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
               soundEngine.playTick();
               setActiveRetailerFilter('all');
             }}
-            className={`px-2.5 py-1.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 text-[13px] font-semibold border transition-colors cursor-pointer ${
               activeRetailerFilter === 'all'
                 ? 'bg-[#111111] border-[#111111] text-white'
                 : 'bg-white border-[#111111]/18 text-[#2F2C28] hover:border-[#111111]'
@@ -1247,7 +1247,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
                   soundEngine.playTick();
                   setActiveRetailerFilter(active ? 'all' : store.retailer);
                 }}
-                className={`px-2.5 py-1.5 text-[11px] font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                className={`px-2.5 py-1.5 text-[13px] font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                   active
                     ? 'bg-[#0D2F8A] border-[#0D2F8A] text-white'
                     : 'bg-white border-[#111111]/18 text-[#111111] hover:border-[#111111]'
@@ -1255,7 +1255,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
               >
                 <span>{store.retailer}</span>
                 <span
-                  className={`font-mono text-[10px] ${
+                  className={`font-mono text-[12px] ${
                     active ? 'text-[#8CF7BE]' : 'text-[#666159]'
                   }`}
                 >
@@ -1294,7 +1294,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
                   className="w-3.5 h-3.5 accent-[#111111] cursor-pointer"
                 />
                 <div className="relative w-16 h-20 bg-[#F3F2EE] border border-[#111111]/10 p-1.5 flex items-center justify-center">
-                  <span className="absolute top-0.5 left-1 font-mono text-[9px] font-bold text-[#77726A]">
+                  <span className="absolute top-0.5 left-1 font-mono text-[11px] font-bold text-[#77726A]">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                   <ItemArtwork
@@ -1307,7 +1307,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
               <div className="flex-1 min-w-0 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[10.5px] font-mono uppercase tracking-[0.08em] text-[#666159] truncate">
+                    <div className="text-[12px] font-mono uppercase tracking-[0.08em] text-[#666159] truncate">
                       {row.listing.brand}
                     </div>
                     <h3 className="text-sm font-bold text-[#111111] leading-snug">
@@ -1319,14 +1319,14 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
                     <div className="font-mono tabular-nums text-[15px] font-extrabold text-[#111111]">
                       {formatUsd(row.lineTotal)}
                     </div>
-                    <div className="text-[10px] text-[#666159]">Est. IRL</div>
+                    <div className="text-[12px] text-[#666159]">Est. IRL</div>
                   </div>
                 </div>
 
                 {/* Explicit Where to Buy Store Banner */}
                 <div className="px-2.5 py-1.5 bg-[#FAF9F5] border border-[#111111]/12 flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.1em] text-[#666159]">
+                    <div className="text-[12px] font-mono uppercase tracking-[0.1em] text-[#666159]">
                       Where to Buy
                     </div>
                     <div className="text-xs font-bold text-[#0D2F8A] truncate">
@@ -1341,7 +1341,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => onAffiliateClickOut(row.item.id)}
-                    className={`h-8 px-3 text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
+                    className={`h-8 px-3 text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
                       wasClicked
                         ? 'bg-emerald-50 border-emerald-600/40 text-emerald-800'
                         : isDirect
@@ -1370,7 +1370,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
                 {/* Size Selector Row */}
                 {row.listing.sizes.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] font-mono uppercase tracking-[0.1em] text-[#666159] mr-1">
+                    <span className="text-[12px] font-mono uppercase tracking-[0.1em] text-[#666159] mr-1">
                       Size
                     </span>
                     {row.listing.sizes.map((sz) => (
@@ -1381,7 +1381,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
                           soundEngine.playTick();
                           onChangeSize(row.item.id, sz);
                         }}
-                        className={`min-w-[28px] h-6 px-1.5 border text-[10.5px] font-mono font-semibold transition-colors cursor-pointer ${
+                        className={`min-w-[28px] h-6 px-1.5 border text-[12px] font-mono font-semibold transition-colors cursor-pointer ${
                           row.chosenSize === sz
                             ? 'bg-[#111111] border-[#111111] text-white'
                             : 'bg-white border-[#111111]/18 text-[#3D3A35] hover:border-[#111111]'
@@ -1424,7 +1424,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
             {formatUsd(estimatedIrlTotal)}
           </span>
         </div>
-        <p className="font-sans text-[11px] text-[#666159] pt-0.5">
+        <p className="font-sans text-[13px] text-[#666159] pt-0.5">
           Tap any store button above to buy that real-life garment directly from its verified retailer.
         </p>
       </div>

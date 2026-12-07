@@ -618,7 +618,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               </span>
             </h2>
             {!dripStats && (
-              <span className="md:hidden text-[11px] font-bold text-[#0D2F8A] truncate">
+              <span className="md:hidden text-[13px] font-bold text-[#0D2F8A] truncate">
                 {isCatalogFilteredView ? 'Filtered' : activeCategoryLabel}
               </span>
             )}
@@ -653,7 +653,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               {activeFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[9px] font-mono-tabular font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[10px] font-mono-tabular font-bold flex items-center justify-center">
                   {activeFilterCount}
                 </span>
               )}
@@ -683,7 +683,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         {/* Full Live Fit Drip Score · Aura · Total Price Strip */}
         {dripStats && (
           <div className="mb-1.5 sm:mb-2 px-2.5 py-1.5 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/20 shadow-[inset_0_1px_0_#ffffff]">
-            <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono-tabular font-bold">
+            <div className="flex items-center justify-between gap-2 text-[12px] font-mono-tabular font-bold">
               <span className="inline-flex items-center gap-1 text-[#1B1815]">
                 <Flame className="w-3 h-3 text-[#FF6B57] shrink-0" />
                 <span>
@@ -733,7 +733,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search pieces, brands..."
               aria-label="Search wardrobe pieces by name, brand, or category"
-              className="w-full h-8 sm:h-9 pl-8 pr-7 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/25 text-[13px] sm:text-xs font-medium text-[#1B1815] placeholder:text-[#8A7B64] shadow-[inset_0_1px_2px_rgba(30,27,24,0.06)] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A] transition-all"
+              className="w-full h-8 sm:h-9 pl-8 pr-7 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/25 text-[13px] sm:text-[13px] font-medium text-[#1B1815] placeholder:text-[#8A7B64] shadow-[inset_0_1px_2px_rgba(30,27,24,0.06)] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A] transition-all"
             />
             {isSearching && (
               <button
@@ -753,7 +753,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             aria-expanded={showFilters}
             aria-label="Toggle clothing filters"
             title="Filter by clothing type, brand, price, drip & aura"
-            className={`hidden md:inline-flex relative h-8 sm:h-9 px-2.5 rounded-xl items-center gap-1.5 text-[11px] font-bold shrink-0 transition-all cursor-pointer ${
+            className={`hidden md:inline-flex relative h-8 sm:h-9 px-2.5 rounded-xl items-center gap-1.5 text-[13px] font-bold shrink-0 transition-all cursor-pointer ${
               showFilters || hasActiveClothingFilters
                 ? 'sims4-active-cyan text-[#0D2F8A]'
                 : 'sims4-btn text-[#1B1815]'
@@ -762,7 +762,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Filters</span>
             {activeFilterCount > 0 && (
-              <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[9.5px] font-mono-tabular font-bold flex items-center justify-center">
+              <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[10.5px] font-mono-tabular font-bold flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -808,7 +808,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               >
                 <CategoryIcon id={cat.id} active={isActive} />
                 {isFavTab && favoriteIds.length > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-1 rounded-full bg-[#FF6B57] text-white text-[9px] font-mono-tabular font-bold flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-1 rounded-full bg-[#FF6B57] text-white text-[10px] font-mono-tabular font-bold flex items-center justify-center shadow-xs">
                     {favoriteIds.length}
                   </span>
                 )}
@@ -858,7 +858,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         {/* Mobile Color Swatch Strip shown cleanly on Fits tab so other categories open directly to their pieces */}
         {!isCatalogFilteredView && activeCategory === 'fits' && (
           <div className="md:hidden mb-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar touch-pan-x py-0.5 px-0.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
+            <span className="text-[12px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
               Suit
             </span>
             {SUIT_COLORWAYS.map((cw) => {
@@ -893,14 +893,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             <div className="mb-1.5 space-y-1">
               <div className="flex items-center justify-between gap-1.5 py-0.5 px-0.5">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
                     Ad
                   </span>
                   <button
                     type="button"
                     onClick={() => onApplyPreset(exclusiveSponsor)}
                     title={`${exclusiveSponsor.sponsorBrand || exclusiveSponsor.name} — ${exclusiveSponsor.subtitle}`}
-                    className="px-2 py-1 rounded-lg bg-[#FFFDF7] hover:bg-white border border-[#1E1B18]/18 text-[10.5px] font-bold text-[#1B1815] transition-colors cursor-pointer truncate"
+                    className="px-2 py-1 rounded-lg bg-[#FFFDF7] hover:bg-white border border-[#1E1B18]/18 text-[12px] font-bold text-[#1B1815] transition-colors cursor-pointer truncate"
                   >
                     {exclusiveSponsor.sponsorBrand || exclusiveSponsor.name}
                   </button>
@@ -909,7 +909,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   type="button"
                   onClick={() => setShowSponsorInfo((prev) => !prev)}
                   aria-expanded={showSponsorInfo}
-                  className="shrink-0 text-[10px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                  className="shrink-0 text-[12px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <span>{showSponsorInfo ? 'Close' : 'Info'}</span>
                   <ChevronDown
@@ -919,7 +919,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               </div>
 
               {showSponsorInfo && (
-                <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/15 p-2.5 text-[10.5px] text-[#3B332A] space-y-1.5 animate-fadeIn">
+                <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/15 p-2.5 text-[12px] text-[#3B332A] space-y-1.5 animate-fadeIn">
                   <div className="font-extrabold text-[#1B1815]">
                     Exclusive 1-Brand Outfit Placement
                   </div>
@@ -936,7 +936,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         setShowSponsorInfo(false);
                         onAdvertiseBrand();
                       }}
-                      className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#0D2F8A] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[12px] font-extrabold text-[#0D2F8A] hover:underline cursor-pointer"
                     >
                       <span>Apply for the next Sponsored Slot</span>
                       <ArrowUpRight className="w-3 h-3" />
@@ -973,14 +973,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     className="text-left cursor-pointer w-full"
                   >
                     {preset.sponsored && (
-                      <div className="text-[9px] font-black uppercase tracking-wider text-[#0D2F8A] truncate">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-[#0D2F8A] truncate">
                         Sponsored
                       </div>
                     )}
                     <div className="text-xs font-bold text-[#0F172A] truncate">
                       {preset.name}
                     </div>
-                    <div className="text-[10px] text-slate-500 truncate">
+                    <div className="text-[12px] text-slate-500 truncate">
                       {preset.subtitle}
                     </div>
                   </button>
@@ -995,7 +995,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           text: `Check out the ${preset.name} outfit in Thewclubbiggs® Fitcheck!`,
                         });
                       }}
-                      className="text-[10px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                      className="text-[12px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <Share2 className="w-2.5 h-2.5" />
                       <span>Share</span>
@@ -1021,14 +1021,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             {/* Filter by Category (15 Merch Categories) */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#6D5F4D]">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider text-[#6D5F4D]">
                   Filter by Category (15)
                 </span>
                 {hasActiveClothingFilters && (
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="text-[10px] font-bold text-[#0D2F8A] hover:underline cursor-pointer"
+                    className="text-[12px] font-bold text-[#0D2F8A] hover:underline cursor-pointer"
                   >
                     Reset all
                   </button>
@@ -1042,7 +1042,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setClothingTypeFilter(opt.id)}
-                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`px-2 py-1 rounded-lg text-[12px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
                         active
                           ? 'bg-[#0D2F8A] text-[#8CF7BE]'
                           : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
@@ -1058,13 +1058,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             {/* Advanced Brand, Sort, Price & Drip/Aura Filters */}
             <div className="grid grid-cols-2 gap-1.5">
                   <label className="block">
-                    <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
+                    <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
                       Brand
                     </span>
                     <select
                       value={brandFilter}
                       onChange={(e) => setBrandFilter(e.target.value)}
-                      className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
+                      className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[13px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
                     >
                       <option value="all">All Brands ({availableBrands.length})</option>
                       {availableBrands.map((brand) => (
@@ -1076,13 +1076,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   </label>
 
                   <label className="block">
-                    <span className="block text-[9.5px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
+                    <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[#6D5F4D] mb-0.5">
                       Sort By
                     </span>
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as SortOption)}
-                      className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[11px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
+                      className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[13px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
                     >
                       <option value="featured">Featured</option>
                       <option value="drip-desc">Highest Drip Score</option>
@@ -1103,7 +1103,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           key={opt.id}
                           type="button"
                           onClick={() => setPriceFilter(opt.id)}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-[12px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#34C786] text-[#061D5C] border border-[#0D2F8A]'
                               : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
@@ -1120,7 +1120,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     onClick={() =>
                       setMinDripFilter((prev) => (prev === 0 ? 80 : prev === 80 ? 90 : 0))
                     }
-                    className={`px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg text-[12px] font-mono-tabular font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       minDripFilter > 0
                         ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18]'
                         : 'bg-[#F4EEE0] text-[#4B4135] hover:bg-[#E7DEC8]'
@@ -1141,7 +1141,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 <h3 className="text-xs font-extrabold text-[#1B1815] tracking-tight">
                   Pose Library
                 </h3>
-                <p className="text-[10px] text-[#6D5F4D]">
+                <p className="text-[12px] text-[#6D5F4D]">
                   Y2K editorial poses · keeps your outfit
                 </p>
               </div>
@@ -1149,7 +1149,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectPose('default')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF7] border border-[#1E1B18]/25 text-[10px] font-bold text-[#0D2F8A] hover:bg-white cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF7] border border-[#1E1B18]/25 text-[12px] font-bold text-[#0D2F8A] hover:bg-white cursor-pointer shrink-0"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Reset</span>
@@ -1176,7 +1176,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       </span>
                     )}
 
-                    <span className="self-start text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-none">
+                    <span className="self-start text-[11px] font-bold uppercase tracking-wider text-slate-400 leading-none">
                       {pose.eraTag}
                     </span>
 
@@ -1185,10 +1185,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     </div>
 
                     <div className="w-full">
-                      <div className="text-[11px] font-extrabold text-[#0F172A] truncate leading-tight">
+                      <div className="text-[13px] font-extrabold text-[#0F172A] truncate leading-tight">
                         {pose.name}
                       </div>
-                      <div className="text-[9.5px] text-slate-500 truncate mt-0.5">
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
                         {pose.subtitle}
                       </div>
                     </div>
@@ -1202,7 +1202,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-bold text-[#0F172A]">Studio Backdrop</h3>
-                <span className="text-[11px] text-slate-500">Scene lighting</span>
+                <span className="text-[13px] text-slate-500">Scene lighting</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {BACKDROPS.map((bp) => {
@@ -1223,7 +1223,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         <div className="text-xs font-bold text-[#0F172A] truncate">
                           {bp.name}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
+                        <div className="text-[13px] text-slate-500 truncate">
                           {bp.editionLabel}
                         </div>
                       </div>
@@ -1237,7 +1237,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           /* Modern Sims 4 Frosted White Partner-Brand Item Grid */
           <div>
             {isCatalogFilteredView && clothingTypeFilter !== 'bundles' && (
-              <div className="flex items-center justify-between mb-1.5 px-0.5 text-[11px] font-semibold text-slate-500">
+              <div className="flex items-center justify-between mb-1.5 px-0.5 text-[13px] font-semibold text-slate-500">
                 <span>
                   {itemsInCategory.length}{' '}
                   {itemsInCategory.length === 1 ? 'piece' : 'pieces'} matched
@@ -1270,15 +1270,15 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         className="w-6 h-8 rounded object-cover border border-[#1E1B18]/15 shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="text-[10.5px] font-extrabold text-[#111111] truncate leading-tight">
+                        <div className="text-[12px] font-extrabold text-[#111111] truncate leading-tight">
                           Real Clothes · {activeIrlLook.title}
                         </div>
-                        <div className="text-[9.5px] text-[#6D5F4D] truncate leading-tight">
+                        <div className="text-[11px] text-[#6D5F4D] truncate leading-tight">
                           {activeIrlLookItems.length} IRL pieces worn by model
                         </div>
                       </div>
                     </div>
-                    <span className="text-[9.5px] font-mono-tabular font-extrabold text-[#E85A1B] shrink-0">
+                    <span className="text-[11px] font-mono-tabular font-extrabold text-[#E85A1B] shrink-0">
                       $
                       {activeIrlLookItems
                         .reduce((s, i) => s + i.price, 0)
@@ -1299,10 +1299,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                             className="max-w-full max-h-full object-contain"
                           />
                         </div>
-                        <div className="text-[9.5px] font-bold text-[#1B1815] truncate leading-tight">
+                        <div className="text-[11px] font-bold text-[#1B1815] truncate leading-tight">
                           {irlItem.name}
                         </div>
-                        <div className="text-[9px] font-mono-tabular font-extrabold text-[#111111]">
+                        <div className="text-[11px] font-mono-tabular font-extrabold text-[#111111]">
                           ${irlItem.price.toLocaleString()} IRL
                         </div>
                       </button>
@@ -1313,13 +1313,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
             {!isCatalogFilteredView && (
               <div className="flex items-center justify-between mb-1.5 px-0.5">
-                <span className="text-[11px] font-extrabold text-[#1B1815] tracking-tight">
+                <span className="text-[13px] font-extrabold text-[#1B1815] tracking-tight">
                   {isUsdMode ? `${activeCategoryLabel} · Real IRL` : activeCategoryLabel}
                   <span className="ml-1.5 font-mono-tabular font-semibold text-[#6D5F4D]">
                     ({itemsInCategory.length})
                   </span>
                 </span>
-                <span className="text-[10px] font-semibold text-[#6D5F4D]">
+                <span className="text-[12px] font-semibold text-[#6D5F4D]">
                   {isUsdMode ? 'Tap piece to add IRL' : 'Tap piece to try on'}
                 </span>
               </div>
@@ -1327,7 +1327,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
             {clothingTypeFilter === 'bundles' ? (
               <div className="space-y-2 pb-2">
-                <div className="flex items-center justify-between px-0.5 text-[11px] font-semibold text-slate-600">
+                <div className="flex items-center justify-between px-0.5 text-[13px] font-semibold text-slate-600">
                   <span>Bundles / Outfits / Sets ({PRESET_LOOKS.length})</span>
                   <button
                     type="button"
@@ -1352,11 +1352,11 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         <div className="text-xs font-extrabold text-[#1B1815] truncate">
                           {preset.name}
                         </div>
-                        <div className="text-[10.5px] text-[#5E5242] truncate">
+                        <div className="text-[12px] text-[#5E5242] truncate">
                           {preset.subtitle} · {preset.itemIds.length} pieces
                         </div>
                       </div>
-                      <span className="text-[10.5px] font-extrabold text-[#0D2F8A] shrink-0 whitespace-nowrap">
+                      <span className="text-[12px] font-extrabold text-[#0D2F8A] shrink-0 whitespace-nowrap">
                         Try Set
                       </span>
                     </button>
@@ -1372,7 +1372,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="mt-2 px-3 py-1 rounded-full bg-[#FAF3E1] text-[11px] font-bold text-[#0D2F8A] border border-[#0D2F8A]/35 cursor-pointer"
+                  className="mt-2 px-3 py-1 rounded-full bg-[#FAF3E1] text-[13px] font-bold text-[#0D2F8A] border border-[#0D2F8A]/35 cursor-pointer"
                 >
                   Reset filters
                 </button>
@@ -1381,7 +1381,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               <div className="min-h-[140px] flex flex-col items-center justify-center text-center px-4 py-5 rounded-2xl bg-white/55 border border-white/80">
                 <TailorHangerIllustration className="w-16 h-16 text-rose-500 mb-1" />
                 <p className="text-xs font-bold text-[#0F172A]">No favorites saved yet</p>
-                <p className="text-[10px] text-[#5E5242] mt-0.5">
+                <p className="text-[12px] text-[#5E5242] mt-0.5">
                   Tap the heart on any garment to save it here
                 </p>
               </div>
@@ -1479,7 +1479,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       )}
 
                       {isEquipped && (
-                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#0D2F8A] text-[#8CF7BE] flex items-center justify-center text-[10px] font-mono-tabular font-bold shadow-xs">
+                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#0D2F8A] text-[#8CF7BE] flex items-center justify-center text-[11px] font-mono-tabular font-bold shadow-xs">
                           {qty > 1 ? qty : <Check className="w-3 h-3" />}
                         </span>
                       )}
@@ -1492,14 +1492,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           }`}
                         />
                         {isSoldOut && (
-                          <span className="absolute inset-x-1 top-1/2 -translate-y-1/2 py-0.5 rounded bg-red-600 text-white text-[9px] font-black uppercase tracking-wider shadow">
+                          <span className="absolute inset-x-1 top-1/2 -translate-y-1/2 py-0.5 rounded bg-red-600 text-white text-[11px] font-black uppercase tracking-wider shadow">
                             Sold Out
                           </span>
                         )}
                       </div>
 
                       <div className="w-full pt-0.5 space-y-0.5">
-                        <div className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#0D2F8A] truncate leading-tight">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D2F8A] truncate leading-tight">
                           {isUsdMode && activeIrlLookIdSet.has(item.id)
                             ? 'On IRL Model · '
                             : isPreOrder
@@ -1507,18 +1507,18 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                             : ''}
                           {partner.brand}
                         </div>
-                        <div className="text-[10.5px] font-bold text-[#1B1815] truncate leading-tight">
+                        <div className="text-[12px] font-bold text-[#1B1815] truncate leading-tight">
                           {item.name}
                         </div>
                         {item.tagline && (
-                          <div className="text-[8.5px] text-[#6D5F4D] truncate leading-tight">
+                          <div className="text-[11px] text-[#6D5F4D] truncate leading-tight">
                             {item.tagline}
                           </div>
                         )}
                         {(() => {
                           if (isUsdMode) {
                             return (
-                              <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
+                              <div className="flex items-center justify-between gap-1 text-[11px] font-mono-tabular">
                                 <span className="font-extrabold text-[#111111]">
                                   ${item.price.toLocaleString()}
                                 </span>
@@ -1545,7 +1545,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           const wTier = getItemWTier(item);
                           const isOwned = ownedSet.has(item.id);
                           return (
-                            <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono-tabular">
+                            <div className="flex items-center justify-between gap-1 text-[11px] font-mono-tabular">
                               <span
                                 className={`font-extrabold ${
                                   isOwned

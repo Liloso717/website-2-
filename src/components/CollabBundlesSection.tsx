@@ -496,7 +496,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
       {/* Compact Header + Filter Pills + Create Button */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-cyan-300 font-bold">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-mono uppercase tracking-[0.16em] text-cyan-300 font-bold">
             <Layers className="w-3.5 h-3.5" />
             <span>Collab Bundles · Multi-Creator Packages</span>
           </div>
@@ -514,7 +514,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                 onTriggerHaptic(4);
                 setAudienceFilter(tab);
               }}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer border transition-colors ${
+              className={`px-2.5 py-1.5 rounded-xl text-[13px] font-bold cursor-pointer border transition-colors ${
                 audienceFilter === tab
                   ? 'bg-cyan-400 border-cyan-300 text-[#0F172A]'
                   : 'bg-white/10 border-white/15 text-slate-200 hover:bg-white/15'
@@ -532,7 +532,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
               setParticipateBundleId(null);
               setTeamUpBundleId(null);
             }}
-            className="px-3 py-1.5 rounded-xl bg-white hover:bg-cyan-200 text-[#0F172A] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-3 py-1.5 rounded-xl bg-white hover:bg-cyan-200 text-[#0F172A] text-[13px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-colors"
           >
             {builderOpen ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
             <span>{builderOpen ? 'Close' : 'Build Collab Bundle'}</span>
@@ -551,7 +551,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
               <div className="text-xs font-extrabold text-[#0F172A]">
                 Create Multi-Creator Collab Bundle
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[13px] text-slate-500">
                 Combine 2–5 creators, set payout splits, and optionally let spectating brands join in.
               </div>
             </div>
@@ -567,7 +567,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setAudience(opt.id)}
-                  className={`px-2 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer border ${
+                  className={`px-2 py-1 rounded-lg text-[12px] font-bold cursor-pointer border ${
                     audience === opt.id
                       ? 'bg-[#0F172A] border-[#0F172A] text-white'
                       : 'bg-slate-50 border-slate-200 text-slate-600'
@@ -611,7 +611,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                   setStartDate(next);
                   if (endDate && next > endDate) setEndDate(next);
                 }}
-                className="h-9 px-2 rounded-xl bg-[#F8FAFF] border border-slate-200 text-[11px] font-semibold"
+                className="h-9 px-2 rounded-xl bg-[#F8FAFF] border border-slate-200 text-[13px] font-semibold"
               />
               <input
                 type="date"
@@ -619,7 +619,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                 min={startDate || undefined}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="h-9 px-2 rounded-xl bg-[#F8FAFF] border border-slate-200 text-[11px] font-semibold"
+                className="h-9 px-2 rounded-xl bg-[#F8FAFF] border border-slate-200 text-[13px] font-semibold"
               />
             </div>
           </div>
@@ -637,7 +637,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
           {/* Multi-Creator Roster & Payout Split */}
           <div className="rounded-xl bg-[#F8FAFF] border border-slate-200 p-2.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold text-[#0F172A]">
+              <span className="text-[13px] font-extrabold text-[#0F172A]">
                 Creator Roster ({draftMembers.length}/5) · Split Total:{' '}
                 <span className={draftSplitTotal === 100 ? 'text-emerald-600' : 'text-amber-600'}>
                   {draftSplitTotal}%
@@ -647,7 +647,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setDraftMembers((prev) => distributeEqualSplits(prev))}
-                  className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[10.5px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[12px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
                   Auto-Split Equally
                 </button>
@@ -668,7 +668,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                         ])
                       )
                     }
-                    className="px-2 py-1 rounded-lg bg-[#0F172A] text-white text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-[#0F172A] text-white text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add Creator</span>
@@ -679,7 +679,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
 
             {profiles.length > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                <span className="text-[10px] font-bold text-slate-500 shrink-0">Quick add:</span>
+                <span className="text-[12px] font-bold text-slate-500 shrink-0">Quick add:</span>
                 {profiles.slice(0, 6).map((p) => (
                   <button
                     key={p.profileId}
@@ -718,7 +718,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                         );
                       }
                     }}
-                    className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-[10.5px] font-semibold text-slate-700 shrink-0 cursor-pointer"
+                    className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-[12px] font-semibold text-slate-700 shrink-0 cursor-pointer"
                   >
                     + {p.handle}
                   </button>
@@ -821,7 +821,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
             </label>
             {openToCoSponsors && (
               <div className="flex items-center gap-2">
-                <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">
+                <label className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-700">
                   <span>Slots:</span>
                   <select
                     value={maxCoSponsors}
@@ -835,7 +835,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                     ))}
                   </select>
                 </label>
-                <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700">
+                <label className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-700">
                   <span>Min Buy-In $</span>
                   <input
                     type="number"
@@ -851,7 +851,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-600 cursor-pointer">
               <input
                 type="checkbox"
                 checked={openToCreatorTeamUp}
@@ -877,14 +877,14 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-extrabold text-[#0284C7]">
+              <div className="inline-flex items-center gap-1 text-[12px] font-mono uppercase tracking-wider font-extrabold text-[#0284C7]">
                 <Building2 className="w-3.5 h-3.5" />
                 <span>Spectating Brand Co-Sponsor Buy-In</span>
               </div>
               <h4 className="text-sm font-extrabold text-[#0F172A] mt-0.5">
                 Participate in &ldquo;{participatingTargetBundle.title}&rdquo;
               </h4>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[13px] text-slate-600">
                 Join alongside {participatingTargetBundle.members.map((m) => m.handle).join(' + ')} (
                 {participatingTargetBundle.participatingBrands.length}/
                 {participatingTargetBundle.maxCoSponsors} brand slots filled). Your buy-in adds
@@ -929,7 +929,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                 placeholder={`Min ${participatingTargetBundle.coSponsorBuyInUsd}`}
                 className="w-full bg-transparent text-xs font-bold tabular-nums focus:outline-none"
               />
-              <span className="text-[10px] text-slate-500 shrink-0">
+              <span className="text-[12px] text-slate-500 shrink-0">
                 min ${participatingTargetBundle.coSponsorBuyInUsd}
               </span>
             </div>
@@ -947,7 +947,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
 
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="block text-[10px] font-bold text-slate-600 mb-0.5">
+              <span className="block text-[12px] font-bold text-slate-600 mb-0.5">
                 Start Date (Day-to-Day)
               </span>
               <input
@@ -962,7 +962,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
               />
             </label>
             <label className="block">
-              <span className="block text-[10px] font-bold text-slate-600 mb-0.5">End Date</span>
+              <span className="block text-[12px] font-bold text-slate-600 mb-0.5">End Date</span>
               <input
                 type="date"
                 min={brandStartDate || undefined}
@@ -982,7 +982,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                   {!isVipMember ? ` · Due Now ${formatUsd(coSponsorFees.dueAtBookingUsd)}` : ''}
                 </span>
               </div>
-              <div className="text-[10.5px] text-slate-600">
+              <div className="text-[12px] text-slate-600">
                 Buy-In {formatUsd(coSponsorFees.grossValueUsd)} ·{' '}
                 {isVipMember
                   ? `VIP: Agency Fee Only (${formatUsd(coSponsorFees.agencyFeeUsd)}) · $0 Platform Fee`
@@ -1007,7 +1007,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-wider font-extrabold text-emerald-700">
+              <div className="text-[12px] font-mono uppercase tracking-wider font-extrabold text-emerald-700">
                 Team Up as Co-Creator
               </div>
               <div className="text-xs font-extrabold text-[#0F172A]">
@@ -1081,7 +1081,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
               <div className="space-y-2">
                 {/* Top Row: Audience Tag + Share */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-extrabold text-cyan-300">
+                  <span className="inline-flex items-center gap-1 text-[12px] font-mono uppercase tracking-wider font-extrabold text-cyan-300">
                     <Users className="w-3 h-3" />
                     <span>
                       {bundle.members.length} Creators ·{' '}
@@ -1116,18 +1116,18 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                   </span>
                 </div>
 
-                <p className="text-[11.5px] text-slate-200/90 leading-snug">
+                <p className="text-[13px] text-slate-200/90 leading-snug">
                   {bundle.deliverables}
                 </p>
 
-                <div className="text-[10.5px] text-slate-400">{bundle.dateWindow}</div>
+                <div className="text-[12px] text-slate-400">{bundle.dateWindow}</div>
 
                 {/* Multi-Creator Split Roster */}
                 <div className="rounded-xl bg-black/25 border border-white/10 p-2 space-y-1">
                   {bundle.members.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between gap-2 text-[11px] tabular-nums"
+                      className="flex items-center justify-between gap-2 text-[13px] tabular-nums"
                     >
                       <span className="truncate text-white/95 font-semibold">
                         {m.handle}{' '}
@@ -1151,7 +1151,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                 {/* Spectating Brand Co-Sponsor Participation Status */}
                 {bundle.openToCoSponsors && (
                   <div className="rounded-xl bg-cyan-500/10 border border-cyan-400/25 p-2 space-y-1">
-                    <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                    <div className="flex items-center justify-between gap-1 text-[12px]">
                       <span className="font-bold text-cyan-200 inline-flex items-center gap-1">
                         <Handshake className="w-3 h-3" />
                         <span>
@@ -1168,14 +1168,14 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                         {bundle.participatingBrands.map((b) => (
                           <span
                             key={b.id}
-                            className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-semibold text-white"
+                            className="px-1.5 py-0.5 rounded bg-white/10 text-[12px] font-semibold text-white"
                           >
                             {b.brandName} +{formatUsd(b.contributionUsd, false)}
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <div className="text-[10px] text-slate-300">
+                      <div className="text-[12px] text-slate-300">
                         Spectating this deal? Claim a co-sponsor slot to join.
                       </div>
                     )}
@@ -1188,7 +1188,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => handleBookCollabBundle(bundle)}
-                  className="flex-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-cyan-200 text-[#0F172A] text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap"
+                  className="flex-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-cyan-200 text-[#0F172A] text-[13px] font-extrabold cursor-pointer transition-colors whitespace-nowrap"
                 >
                   Book Bundle
                 </button>
@@ -1203,7 +1203,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                       setBuilderOpen(false);
                       setTeamUpBundleId(null);
                     }}
-                    className="px-2.5 py-1.5 rounded-xl bg-cyan-400/20 hover:bg-cyan-400/35 border border-cyan-300/40 text-cyan-100 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                    className="px-2.5 py-1.5 rounded-xl bg-cyan-400/20 hover:bg-cyan-400/35 border border-cyan-300/40 text-cyan-100 text-[13px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Building2 className="w-3 h-3" />
                     <span>Join as Brand</span>
@@ -1220,7 +1220,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
                       setParticipateBundleId(null);
                     }}
                     title="Team up as a creator on this collab bundle"
-                    className="px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                    className="px-2 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <UserPlus className="w-3 h-3" />
                     <span>Team Up</span>

@@ -553,7 +553,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
           <div className="border-b border-[#111111] pb-4 sm:pb-5 mb-6 sm:mb-8">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
-                <div className="text-[11px] font-mono tabular-nums tracking-[0.14em] uppercase text-[#666159]">
+                <div className="text-[13px] font-mono tabular-nums tracking-[0.14em] uppercase text-[#666159]">
                   {isAvatarVirtualShop
                     ? `Issue No. ${issueNumber} · Virtual Avatar Shop · W's Balance`
                     : `Issue No. ${issueNumber} · Physical IRL Lookbook · Nashville`}
@@ -567,7 +567,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 {isAvatarVirtualShop ? (
                   <>
                     <div>
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                      <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                         Your Balance
                       </div>
                       <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#0D2F8A] leading-none mt-1">
@@ -575,7 +575,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                      <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                         Avatar Fit Cost
                       </div>
                       <div className="font-mono tabular-nums text-xl sm:text-2xl font-bold text-[#111111] leading-none mt-1">
@@ -588,7 +588,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 ) : (
                   <>
                     <div className="hidden sm:block">
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                      <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                         {irlModelLook ? 'IRL Model Look' : 'Colorway'}
                       </div>
                       <div className="text-xs font-semibold text-[#111111] mt-0.5">
@@ -596,7 +596,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                      <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                         {isShowingBrandFilter
                           ? `${effectiveStorefrontBrand} Subtotal`
                           : presentTab === 'invoice'
@@ -607,7 +607,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         {formatUsd(topHeaderTotal)}
                       </div>
                       {!isShowingBrandFilter && (
-                        <div className="text-[10px] font-mono text-[#666159] mt-1 tabular-nums">
+                        <div className="text-[12px] font-mono text-[#666159] mt-1 tabular-nums">
                           Subtotal {formatUsd(activeReceiptPricing.subtotal)}
                           {addonsTotal > 0 ? ` (incl. +${formatUsd(addonsTotal)} finish/set)` : ''}
                         </div>
@@ -634,7 +634,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
             >
               {/* Full-Bleed Studio Gallery Plate */}
               <div className="relative bg-[#F1EFEA] border border-[#111111]/12 aspect-[3/4] max-h-[60vh] w-full flex flex-col justify-between overflow-hidden select-none">
-                <div className="flex items-center justify-between px-4 pt-3.5 text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159] z-20">
+                <div className="flex items-center justify-between px-4 pt-3.5 text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159] z-20">
                   <span>
                     {irlModelLook
                       ? `Plate 01 · IRL Model · ${irlModelLook.location}`
@@ -730,7 +730,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 )}
 
                 {presentTab !== 'reel' && (
-                  <div className="flex items-center justify-between px-4 py-2.5 border-t border-[#111111]/10 bg-[#F8F7F4]/90 text-[11px] z-20">
+                  <div className="flex items-center justify-between px-4 py-2.5 border-t border-[#111111]/10 bg-[#F8F7F4]/90 text-[13px] z-20">
                     <span className="font-medium text-[#3D3A35] truncate">
                       {irlModelLook
                         ? `IRL Model — ${irlModelLook.title}`
@@ -740,7 +740,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       <button
                         type="button"
                         onClick={handleRotateAngle}
-                        className="inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] font-bold text-[#111111] hover:opacity-70 whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-[0.1em] font-bold text-[#111111] hover:opacity-70 whitespace-nowrap cursor-pointer"
                       >
                         <RotateCw className="w-3 h-3" />
                         <span>{irlModelLook ? 'Next Look' : 'Rotate 360°'}</span>
@@ -754,7 +754,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
               {presentTab !== 'reel' &&
                 (!irlModelLook || IRL_MODEL_LOOKS.length > 1) && (
                   <div className="space-y-2">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                    <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                       {irlModelLook ? 'IRL Model Looks' : 'Pose Study'}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -770,7 +770,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                   haptics.triggerTap();
                                   onSelectIrlLook?.(look);
                                 }}
-                                className={`px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.02em] border transition-colors whitespace-nowrap cursor-pointer ${
+                                className={`px-2.5 py-1.5 text-[13px] font-semibold tracking-[0.02em] border transition-colors whitespace-nowrap cursor-pointer ${
                                   selected
                                     ? 'bg-[#111111] border-[#111111] text-white'
                                     : 'bg-white border-[#111111]/18 text-[#3D3A35] hover:border-[#111111]'
@@ -787,7 +787,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                 key={pose.id}
                                 type="button"
                                 onClick={() => handleModalPoseSelect(pose.id)}
-                                className={`px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.02em] border transition-colors whitespace-nowrap cursor-pointer ${
+                                className={`px-2.5 py-1.5 text-[13px] font-semibold tracking-[0.02em] border transition-colors whitespace-nowrap cursor-pointer ${
                                   selected
                                     ? 'bg-[#111111] border-[#111111] text-white'
                                     : 'bg-white border-[#111111]/18 text-[#3D3A35] hover:border-[#111111]'
@@ -804,7 +804,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
               {/* Editorial Plate Specification Table */}
               <div className="border-t border-[#111111]/15 pt-3.5 grid grid-cols-3 gap-3 text-left">
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#666159]">
+                  <div className="text-[12px] font-mono uppercase tracking-[0.12em] text-[#666159]">
                     Drip Index
                   </div>
                   <div className="font-mono tabular-nums text-sm font-bold text-[#111111] mt-0.5">
@@ -812,7 +812,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#666159]">
+                  <div className="text-[12px] font-mono uppercase tracking-[0.12em] text-[#666159]">
                     Aura Rating
                   </div>
                   <div className="font-mono tabular-nums text-sm font-bold text-[#111111] mt-0.5">
@@ -820,7 +820,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#666159]">
+                  <div className="text-[12px] font-mono uppercase tracking-[0.12em] text-[#666159]">
                     Tier
                   </div>
                   <div className="text-xs font-semibold text-[#111111] mt-0.5 truncate">
@@ -959,7 +959,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                     <div className="min-w-0 flex flex-col justify-between py-0.5">
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#666159] truncate">
+                          <span className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159] truncate">
                             {irlModelLook
                               ? `IRL Model · ${irlModelLook.shortLabel}`
                               : `Fig. 01 · ${activePose.name}`}
@@ -967,7 +967,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setPresentTab('turntable')}
-                            className="text-[11px] font-semibold text-[#111111] underline underline-offset-4 whitespace-nowrap cursor-pointer"
+                            className="text-[13px] font-semibold text-[#111111] underline underline-offset-4 whitespace-nowrap cursor-pointer"
                           >
                             {irlModelLook ? 'Full Photo' : '360° Plate'}
                           </button>
@@ -975,7 +975,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         <div className="text-sm font-bold text-[#111111] mt-1 leading-snug truncate">
                           {irlModelLook ? irlModelLook.title : editionTitle}
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums text-[#666159] mt-0.5 truncate">
+                        <div className="text-[13px] font-mono tabular-nums text-[#666159] mt-0.5 truncate">
                           {irlModelLook
                             ? irlModelLook.location
                             : `Drip ${
@@ -1000,7 +1000,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                       haptics.triggerTap();
                                       onSelectIrlLook?.(look);
                                     }}
-                                    className={`px-2.5 py-1 text-[10.5px] font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
+                                    className={`px-2.5 py-1 text-[12px] font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
                                       selected
                                         ? 'bg-[#111111] border-[#111111] text-white'
                                         : 'bg-white border-[#111111]/20 text-[#3D3A35]'
@@ -1017,7 +1017,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                     key={pose.id}
                                     type="button"
                                     onClick={() => handleModalPoseSelect(pose.id)}
-                                    className={`px-2.5 py-1 text-[10.5px] font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
+                                    className={`px-2.5 py-1 text-[12px] font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
                                       selected
                                         ? 'bg-[#111111] border-[#111111] text-white'
                                         : 'bg-white border-[#111111]/20 text-[#3D3A35]'
@@ -1029,7 +1029,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                               })}
                         </div>
                       ) : (
-                        <div className="mt-2.5 text-[11px] text-[#57524A] leading-snug">
+                        <div className="mt-2.5 text-[13px] text-[#57524A] leading-snug">
                           {irlModelLook.hotspots.length} physical pieces · Ready to ship IRL
                         </div>
                       )}
@@ -1040,7 +1040,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                   <div className="space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#666159]">
+                        <div className="text-[13px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                           {storefrontLines.length > 0
                             ? `${displayedLines.length} Featured ${
                                 displayedLines.length === 1 ? 'Piece' : 'Pieces'
@@ -1057,7 +1057,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       </div>
 
                       {!isAvatarVirtualShop && affiliateClicksTotal > 0 && (
-                        <div className="text-[11px] font-mono tabular-nums text-[#4B463F]">
+                        <div className="text-[13px] font-mono tabular-nums text-[#4B463F]">
                           {affiliateClicksTotal} house{' '}
                           {affiliateClicksTotal === 1 ? 'order link' : 'order links'} opened
                         </div>
@@ -1074,14 +1074,14 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                               soundEngine.playCategorySwitch();
                               setPresentTab('virtual-receipt');
                             }}
-                            className="text-[11px] font-bold underline cursor-pointer"
+                            className="text-[13px] font-bold underline cursor-pointer"
                           >
                             View W&apos;s Receipt
                           </button>
                           <button
                             type="button"
                             onClick={() => setUnlockNotice(null)}
-                            className="text-[11px] font-semibold text-[#57524A] hover:text-[#111111] cursor-pointer"
+                            className="text-[13px] font-semibold text-[#57524A] hover:text-[#111111] cursor-pointer"
                           >
                             Dismiss
                           </button>
@@ -1172,7 +1172,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         >
                           {/* Editorial Specimen Plate */}
                           <div className="relative w-22 h-26 sm:w-28 sm:h-32 bg-[#F1EFEA] border border-[#111111]/10 p-3 flex items-center justify-center shrink-0">
-                            <span className="absolute top-1.5 left-2 font-mono text-[10px] font-bold tracking-[0.08em] text-[#666159] tabular-nums">
+                            <span className="absolute top-1.5 left-2 font-mono text-[12px] font-bold tracking-[0.08em] text-[#666159] tabular-nums">
                               {lotNumber}
                             </span>
                             <ItemArtwork
@@ -1185,7 +1185,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
                             <div>
                               <div className="flex items-baseline justify-between gap-3">
-                                <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#666159] truncate">
+                                <div className="text-[13px] font-mono uppercase tracking-[0.12em] text-[#666159] truncate">
                                   {listing.brand}
                                   <span aria-hidden="true" className="mx-1.5">
                                     ·
@@ -1254,7 +1254,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                     soundEngine.playCategorySwitch();
                                     setPresentTab('irl-invoice');
                                   }}
-                                  className="text-[11px] font-mono text-[#57524A] hover:text-[#111111] underline underline-offset-2 cursor-pointer text-left"
+                                  className="text-[13px] font-mono text-[#57524A] hover:text-[#111111] underline underline-offset-2 cursor-pointer text-left"
                                 >
                                   IRL: {listing.retailer} · {formatUsd(item.price)}
                                 </button>
@@ -1285,7 +1285,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                   role="group"
                                   aria-label={`Select size for ${item.name}`}
                                 >
-                                  <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#666159] mr-1">
+                                  <span className="text-[12px] font-mono uppercase tracking-[0.12em] text-[#666159] mr-1">
                                     Size
                                   </span>
                                   {listing.sizes.map((sz) => (
@@ -1300,7 +1300,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                           [item.id]: sz,
                                         }));
                                       }}
-                                      className={`min-w-[32px] h-8 px-2 border text-[11px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
+                                      className={`min-w-[32px] h-8 px-2 border text-[13px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
                                         chosenSize === sz
                                           ? 'bg-[#111111] border-[#111111] text-white'
                                           : 'bg-white border-[#111111]/20 text-[#2E2B27] hover:border-[#111111]'
@@ -1363,7 +1363,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       <div className="border border-[#0D2F8A]/30 bg-white p-4 sm:p-5 space-y-3.5">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div className="space-y-1">
-                            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#0D2F8A]">
+                            <div className="text-[12px] font-mono uppercase tracking-[0.16em] text-[#0D2F8A]">
                               Avatar Virtual Balance · {formatWs(availableWs)}
                             </div>
                             <p className="text-xs sm:text-[13px] text-[#2F2C28] leading-relaxed max-w-md">
@@ -1494,7 +1494,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                   ) : (
                     <div className="border border-dashed border-[#111111]/40 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="space-y-1">
-                        <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#666159]">
+                        <div className="text-[12px] font-mono uppercase tracking-[0.16em] text-[#666159]">
                           Tear-Out Mail Order Slip · Issue {issueNumber}
                         </div>
                         <p className="text-xs sm:text-[13px] text-[#2F2C28] leading-relaxed max-w-md">
@@ -1505,7 +1505,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           automatically, or tear out and print an archival IRL Order Slip for the 3D Rack.
                         </p>
                         {totalPrice > 0 && (
-                          <p className="text-[11px] font-mono text-[#4B463F] tabular-nums pt-0.5">
+                          <p className="text-[13px] font-mono text-[#4B463F] tabular-nums pt-0.5">
                             <span className="font-bold text-[#111111]">
                               ${totalPrice.toLocaleString()}
                             </span>{' '}

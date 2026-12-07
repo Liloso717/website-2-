@@ -252,7 +252,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
                 onTickSound();
                 setDockCollapsed((prev) => !prev);
               }}
-              className="inline-flex items-center gap-1 px-3 py-1 min-h-[30px] rounded-full bg-white border border-[#93C5FD] shadow-[0_4px_12px_rgba(13,47,138,0.16)] text-[11px] font-display font-extrabold text-[#07226B] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-3 py-1 min-h-[30px] rounded-full bg-white border border-[#93C5FD] shadow-[0_4px_12px_rgba(13,47,138,0.16)] text-[13px] font-display font-extrabold text-[#07226B] cursor-pointer whitespace-nowrap"
             >
               {dockCollapsed ? (
                 <>
@@ -281,7 +281,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
                   role="tab"
                   aria-selected={stageFilter === 'all'}
                   onClick={() => handleSelectStageFilter('all')}
-                  className={`px-3 py-1 min-h-[32px] rounded-full text-[11px] font-bold font-mono-tabular whitespace-nowrap transition-all cursor-pointer border ${
+                  className={`px-3 py-1 min-h-[32px] rounded-full text-[13px] font-bold font-mono-tabular whitespace-nowrap transition-all cursor-pointer border ${
                     stageFilter === 'all'
                       ? 'bg-[#0D2F8A] text-[#8CF7BE] border-[#0D2F8A]'
                       : 'bg-[#EFF6FF] text-[#0D2F8A] border-[#BFDBFE] hover:bg-[#DBEAFE]'
@@ -298,7 +298,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleSelectStageFilter(stage.id)}
-                      className={`px-3 py-1 min-h-[32px] rounded-full text-[11px] font-bold font-mono-tabular whitespace-nowrap transition-all cursor-pointer border ${
+                      className={`px-3 py-1 min-h-[32px] rounded-full text-[13px] font-bold font-mono-tabular whitespace-nowrap transition-all cursor-pointer border ${
                         isActive
                           ? 'bg-[#3BE48E] text-[#061D5C] border-[#0D2F8A] shadow-[0_2px_8px_rgba(13,47,138,0.16)]'
                           : 'bg-[#EFF6FF] text-[#0D2F8A] border-[#BFDBFE] hover:bg-[#DBEAFE]'
@@ -362,7 +362,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
                       >
                         ·
                       </span>
-                      <span className="hidden lg:inline font-mono-tabular text-[11px] font-bold text-[#133EA8]">
+                      <span className="hidden lg:inline font-mono-tabular text-[13px] font-bold text-[#133EA8]">
                         {activeOrder.orderDate}
                       </span>
                     </div>
@@ -390,7 +390,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
                             }`}
                           />
                           <span
-                            className={`font-mono-tabular text-[10px] uppercase tracking-wide truncate ${
+                            className={`font-mono-tabular text-[12px] uppercase tracking-wide truncate ${
                               isCurrent
                                 ? 'font-extrabold text-[#061D5C]'
                                 : isReached
@@ -406,7 +406,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
                   </div>
 
                   {/* Row 3: Shipping Readout + Prominent Buyer Signature Box */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[#E8FFF3]/90 rounded-lg px-2.5 py-1.5 border border-[#0D2F8A]/35 text-[11px] sm:text-xs text-[#061D5C]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[#E8FFF3]/90 rounded-lg px-2.5 py-1.5 border border-[#0D2F8A]/35 text-[13px] sm:text-[13px] text-[#061D5C]">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                       <Truck className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0" />
                       <span className="font-bold text-[#061D5C]">
@@ -424,20 +424,20 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
                       >
                         ·
                       </span>
-                      <span className="hidden lg:inline font-mono-tabular text-[11px] font-bold text-[#0D2F8A]">
+                      <span className="hidden lg:inline font-mono-tabular text-[13px] font-bold text-[#0D2F8A]">
                         {activeOrder.trackingCode}
                       </span>
                       <span aria-hidden="true" className="text-[#1544B8]/60">
                         ·
                       </span>
-                      <span className="font-mono-tabular text-[11px] font-bold text-[#061D5C]">
+                      <span className="font-mono-tabular text-[13px] font-bold text-[#061D5C]">
                         {activeOrder.eta}
                       </span>
                     </div>
 
                     {/* Buyer Signature Readout (Drawn Checkout Signature or Cursive Ink) */}
                     <div className="flex items-center gap-2 shrink-0 pl-2 sm:border-l border-[#0D2F8A]/30">
-                      <span className="font-mono-tabular text-[10px] uppercase tracking-wider font-extrabold text-[#0E38A3]">
+                      <span className="font-mono-tabular text-[12px] uppercase tracking-wider font-extrabold text-[#0E38A3]">
                         Signed X
                       </span>
                       <div className="min-w-[104px] px-1.5 border-b-[1.5px] border-[#07226B] flex items-center justify-center">

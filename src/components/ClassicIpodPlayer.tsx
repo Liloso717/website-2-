@@ -1627,7 +1627,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
             ? `Apple Music${rank ? ` · #${rank} Most Played` : ''}`
             : `SoundCloud${rank ? ` · #${rank} Most Played` : ''}`
         }
-        className={`inline-flex items-center px-[4px] py-[0.5px] rounded-[3px] text-[7.5px] font-extrabold tracking-tight leading-[1.2] shrink-0 uppercase ${
+        className={`inline-flex items-center px-[4px] py-[0.5px] rounded-[3px] text-[8.5px] font-extrabold tracking-tight leading-[1.2] shrink-0 uppercase ${
           isHighlighted
             ? 'bg-white/25 text-white border border-white/40'
             : isAM
@@ -1663,7 +1663,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               onChange(chip.id);
               setSongCursor(0);
             }}
-            className={`px-1.5 h-[16px] rounded-[3px] text-[8px] font-extrabold tracking-tight cursor-pointer border-0 transition-colors leading-none ${
+            className={`px-1.5 h-[16px] rounded-[3px] text-[9px] font-extrabold tracking-tight cursor-pointer border-0 transition-colors leading-none ${
               selected
                 ? chip.id === 'sc'
                   ? 'bg-[#EA580C] text-white'
@@ -1739,7 +1739,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                   }}
                   aria-label="Go back to previous iPod screen"
                   title="Back"
-                  className="h-[16px] px-1 rounded-[3px] bg-white/75 hover:bg-white border border-[#94A3B8]/80 text-[#0F172A] hover:text-[#1D6FE3] inline-flex items-center gap-0.5 text-[8.5px] font-bold tracking-tight cursor-pointer leading-none transition-colors"
+                  className="h-[16px] px-1 rounded-[3px] bg-white/75 hover:bg-white border border-[#94A3B8]/80 text-[#0F172A] hover:text-[#1D6FE3] inline-flex items-center gap-0.5 text-[9.5px] font-bold tracking-tight cursor-pointer leading-none transition-colors"
                 >
                   <ChevronLeft className="w-2.5 h-2.5 -ml-0.5 shrink-0" strokeWidth={2.8} />
                   <span>Back</span>
@@ -1759,7 +1759,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 navigateScreen(screen === 'mainMenu' ? 'nowPlaying' : 'mainMenu');
               }}
               title="Tap for iPod Main Menu"
-              className="text-[10px] font-bold tracking-tight text-[#1E293B] hover:text-[#1D6FE3] truncate bg-transparent border-0 p-0 cursor-pointer flex-1 text-center"
+              className="text-[11px] font-bold tracking-tight text-[#1E293B] hover:text-[#1D6FE3] truncate bg-transparent border-0 p-0 cursor-pointer flex-1 text-center"
             >
               {screenTitle}
             </button>
@@ -1812,7 +1812,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                       setSongCursor(0);
                     }
                   }}
-                  className={`h-[22px] text-[8px] font-bold tracking-tight cursor-pointer border-0 transition-colors inline-flex items-center justify-center gap-0.5 px-0.5 whitespace-nowrap ${
+                  className={`h-[22px] text-[9px] font-bold tracking-tight cursor-pointer border-0 transition-colors inline-flex items-center justify-center gap-0.5 px-0.5 whitespace-nowrap ${
                     active
                       ? 'text-white'
                       : tab.id === 'spinWheel'
@@ -1870,21 +1870,21 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     title="Open full Music catalog"
                     className="text-left bg-transparent border-0 p-0 cursor-pointer group w-full"
                   >
-                    <div className="text-[11.5px] font-bold text-[#0F172A] group-hover:text-[#1D6FE3] leading-[1.2] line-clamp-2 transition-colors">
+                    <div className="text-[12.5px] font-bold text-[#0F172A] group-hover:text-[#1D6FE3] leading-[1.2] line-clamp-2 transition-colors">
                       {trackTitle}
                     </div>
                   </button>
-                  <div className="text-[9.5px] font-medium text-[#475569] truncate mt-0.5">
+                  <div className="text-[10.5px] font-medium text-[#475569] truncate mt-0.5">
                     {trackArtist || 'Thewclubbiggs'}
                   </div>
                   <div className="flex items-center gap-1 mt-1 flex-wrap">
                     {currentTrackObj && renderPlatformBadge(currentTrackObj, false, true)}
                     {currentTrackObj && currentTrackObj.plays > 0 && (
-                      <span className="text-[8.5px] font-mono font-bold tabular-nums text-[#334155]">
+                      <span className="text-[9.5px] font-mono font-bold tabular-nums text-[#334155]">
                         {formatIpodPlays(currentTrackObj.plays)} plays
                       </span>
                     )}
-                    <span className="text-[8.5px] font-mono tabular-nums text-[#64748B]">
+                    <span className="text-[9.5px] font-mono tabular-nums text-[#64748B]">
                       · {currentTrackIndex + 1}/{tracks.length}
                     </span>
                   </div>
@@ -1905,7 +1905,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         }}
                       />
                     </div>
-                    <span className="text-[9px] font-mono font-bold tabular-nums text-[#334155]">
+                    <span className="text-[10px] font-mono font-bold tabular-nums text-[#334155]">
                       {Math.round(playerVolume)}%
                     </span>
                   </div>
@@ -1937,7 +1937,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                       />
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-[9px] font-mono font-semibold tabular-nums text-[#334155] mt-0.5">
+                  <div className="flex items-center justify-between text-[10px] font-mono font-semibold tabular-nums text-[#334155] mt-0.5">
                     <span>{formatIpodTime(currentMs)}</span>
                     <span>{durationMs > 0 ? `-${formatIpodTime(remainingMs)}` : '0:00'}</span>
                   </div>
@@ -1961,7 +1961,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                       onTriggerHaptic(8);
                       openMainMenuItem(item.id);
                     }}
-                    className={`w-full px-2.5 py-[6.5px] flex items-center justify-between gap-1 text-[10px] font-semibold cursor-pointer border-0 ${
+                    className={`w-full px-2.5 py-[6.5px] flex items-center justify-between gap-1 text-[11px] font-semibold cursor-pointer border-0 ${
                       isHighlighted
                         ? 'text-white'
                         : 'text-[#0F172A] bg-transparent hover:bg-[#DCE6F2]'
@@ -1980,7 +1980,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     <span className="flex items-center gap-1 shrink-0">
                       {item.meta && (
                         <span
-                          className={`text-[9px] font-mono tabular-nums ${
+                          className={`text-[10px] font-mono tabular-nums ${
                             isHighlighted ? 'text-white/85' : 'text-[#64748B]'
                           }`}
                         >
@@ -2008,7 +2008,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     cycleTopRankMode();
                   }}
                   title="Switch Top ranking: Hot (SC+AM together) · Plays · Likes"
-                  className="h-[17px] px-1.5 rounded-[3px] bg-white/85 hover:bg-white border border-[#94A3B8]/80 text-[8px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                  className="h-[17px] px-1.5 rounded-[3px] bg-white/85 hover:bg-white border border-[#94A3B8]/80 text-[9px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
                 >
                   <Flame className="w-2.5 h-2.5 text-[#EA580C]" strokeWidth={2.4} />
                   <span>{IPOD_TOP_RANK_LABELS[topRankMode]}</span>
@@ -2036,7 +2036,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                       {...songRowProps(listIdx, originalIndex, isHighlighted)}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] leading-tight truncate flex items-center gap-1">
+                        <div className="text-[11px] leading-tight truncate flex items-center gap-1">
                           <span
                             className={`font-mono tabular-nums font-bold shrink-0 ${
                               isHighlighted
@@ -2055,7 +2055,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         <div className="mt-0.5 flex items-center gap-1">
                           {renderPlatformBadge(track, isHighlighted, true)}
                           <span
-                            className={`text-[8px] font-mono tabular-nums shrink-0 ${
+                            className={`text-[9px] font-mono tabular-nums shrink-0 ${
                               isHighlighted ? 'text-white/90' : 'text-[#475569]'
                             }`}
                           >
@@ -2130,7 +2130,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                           setRecentMode(mode.id);
                           setSongCursor(0);
                         }}
-                        className={`px-1.5 h-[16px] rounded-[3px] text-[8px] font-extrabold tracking-tight cursor-pointer border-0 transition-colors leading-none ${
+                        className={`px-1.5 h-[16px] rounded-[3px] text-[9px] font-extrabold tracking-tight cursor-pointer border-0 transition-colors leading-none ${
                           selected
                             ? 'bg-[#1E6CE0] text-white'
                             : 'bg-transparent text-[#334155] hover:bg-white/60'
@@ -2148,10 +2148,10 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 {recentDisplayEntries.length === 0 ? (
                   <div className="px-3 py-6 text-center space-y-1">
                     <Clock className="w-4 h-4 mx-auto text-[#94A3B8]" />
-                    <div className="text-[10px] font-semibold text-[#334155]">
+                    <div className="text-[11px] font-semibold text-[#334155]">
                       No Recently Played Yet
                     </div>
-                    <div className="text-[8.5px] text-[#64748B]">
+                    <div className="text-[9.5px] text-[#64748B]">
                       Play any track or switch to Drops to see the newest releases.
                     </div>
                   </div>
@@ -2165,10 +2165,10 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] leading-tight truncate flex items-center gap-1">
+                          <div className="text-[11px] leading-tight truncate flex items-center gap-1">
                             {recentMode === 'drops' && listIdx < 8 && (
                               <span
-                                className={`text-[7px] font-extrabold uppercase px-1 rounded-[2px] shrink-0 ${
+                                className={`text-[8px] font-extrabold uppercase px-1 rounded-[2px] shrink-0 ${
                                   isHighlighted
                                     ? 'bg-white/25 text-white'
                                     : 'bg-[#0EA5E9]/15 text-[#0369A1]'
@@ -2182,7 +2182,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                           <div className="mt-0.5 flex items-center gap-1">
                             {renderPlatformBadge(track, isHighlighted, true)}
                             <span
-                              className={`text-[8px] truncate ${
+                              className={`text-[9px] truncate ${
                                 isHighlighted ? 'text-white/80' : 'text-[#64748B]'
                               }`}
                             >
@@ -2190,7 +2190,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                             </span>
                             {track.plays > 0 && (
                               <span
-                                className={`text-[8px] font-mono tabular-nums shrink-0 ${
+                                className={`text-[9px] font-mono tabular-nums shrink-0 ${
                                   isHighlighted ? 'text-white/90' : 'text-[#475569]'
                                 }`}
                               >
@@ -2239,7 +2239,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     onClick={(e) => e.stopPropagation()}
                     placeholder={`Search ${tracks.length} songs, SC, AM...`}
                     aria-label="Search songs on iPod"
-                    className="w-full h-[21px] rounded-[4px] bg-white border border-[#94A3B8] pl-5 pr-5 text-[10px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#1E6CE0]"
+                    className="w-full h-[21px] rounded-[4px] bg-white border border-[#94A3B8] pl-5 pr-5 text-[11px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#1E6CE0]"
                   />
                   {songQuery && (
                     <button
@@ -2266,7 +2266,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                       cycleSongSortMode();
                     }}
                     title="Tap to sort: # Order · Top · Recent · A–Z · Likes"
-                    className="h-[17px] px-1.5 rounded-[3px] bg-white/90 hover:bg-white border border-[#94A3B8]/80 text-[8px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                    className="h-[17px] px-1.5 rounded-[3px] bg-white/90 hover:bg-white border border-[#94A3B8]/80 text-[9px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
                   >
                     <ArrowUpDown className="w-2.5 h-2.5 text-[#1E6CE0]" strokeWidth={2.4} />
                     <span>{IPOD_SORT_LABELS[songSortMode]}</span>
@@ -2276,7 +2276,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
 
               <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#CBD5E1]/70 text-left">
                 {filteredSongEntries.length === 0 ? (
-                  <div className="px-2.5 py-6 text-center text-[10px] text-[#475569]">
+                  <div className="px-2.5 py-6 text-center text-[11px] text-[#475569]">
                     No matches for &ldquo;{songQuery}&rdquo;
                   </div>
                 ) : (
@@ -2289,7 +2289,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] leading-tight truncate">
+                          <div className="text-[11px] leading-tight truncate">
                             <span
                               className={`font-mono tabular-nums mr-1 ${
                                 isHighlighted ? 'text-white/80' : 'text-[#64748B]'
@@ -2303,7 +2303,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                             {renderPlatformBadge(track, isHighlighted, true)}
                             {track.plays > 0 && (
                               <span
-                                className={`text-[8px] font-mono tabular-nums shrink-0 ${
+                                className={`text-[9px] font-mono tabular-nums shrink-0 ${
                                   isHighlighted ? 'text-white/90' : 'text-[#475569]'
                                 }`}
                               >
@@ -2311,7 +2311,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                               </span>
                             )}
                             <span
-                              className={`text-[8px] truncate ${
+                              className={`text-[9px] truncate ${
                                 isHighlighted ? 'text-white/75' : 'text-[#64748B]'
                               }`}
                             >
@@ -2355,7 +2355,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                       cycleSongSortMode();
                     }}
                     title="Sort saved songs"
-                    className="h-[17px] px-1.5 rounded-[3px] bg-white/90 hover:bg-white border border-[#94A3B8]/80 text-[8px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                    className="h-[17px] px-1.5 rounded-[3px] bg-white/90 hover:bg-white border border-[#94A3B8]/80 text-[9px] font-bold text-[#1E293B] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
                   >
                     <ArrowUpDown className="w-2.5 h-2.5 text-[#1E6CE0]" strokeWidth={2.4} />
                     <span>{IPOD_SORT_LABELS[songSortMode]}</span>
@@ -2367,10 +2367,10 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 {savedSongEntries.length === 0 ? (
                   <div className="px-3 py-6 text-center space-y-1.5">
                     <Heart className="w-4 h-4 mx-auto text-[#94A3B8]" />
-                    <div className="text-[10px] font-semibold text-[#334155]">
+                    <div className="text-[11px] font-semibold text-[#334155]">
                       {savedTrackIds.length > 0 ? 'No Saved Tracks on This Platform' : 'No Saved Songs Yet'}
                     </div>
-                    <div className="text-[8.5px] text-[#64748B] leading-snug">
+                    <div className="text-[9.5px] text-[#64748B] leading-snug">
                       {savedTrackIds.length > 0
                         ? 'Switch to All to see your other saved tracks.'
                         : 'Tap Save below the iPod while listening to pin your favorite tracks here.'}
@@ -2386,7 +2386,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         {...songRowProps(listIdx, originalIndex, isHighlighted)}
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] leading-tight truncate flex items-center gap-1">
+                          <div className="text-[11px] leading-tight truncate flex items-center gap-1">
                             <Heart
                               className={`w-2.5 h-2.5 shrink-0 fill-current ${
                                 isHighlighted ? 'text-white' : 'text-[#EA580C]'
@@ -2398,7 +2398,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                             {renderPlatformBadge(track, isHighlighted, true)}
                             {track.plays > 0 && (
                               <span
-                                className={`text-[8px] font-mono tabular-nums shrink-0 ${
+                                className={`text-[9px] font-mono tabular-nums shrink-0 ${
                                   isHighlighted ? 'text-white/90' : 'text-[#475569]'
                                 }`}
                               >
@@ -2406,7 +2406,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                               </span>
                             )}
                             <span
-                              className={`text-[8px] truncate ${
+                              className={`text-[9px] truncate ${
                                 isHighlighted ? 'text-white/75' : 'text-[#64748B]'
                               }`}
                             >
@@ -2461,7 +2461,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         playSfx('click', { dir: 1 });
                         setIpodSpinMode(m.id);
                       }}
-                      className={`flex-1 h-[16px] rounded-[3px] text-[7.5px] font-extrabold uppercase tracking-wider cursor-pointer border-0 transition-colors ${
+                      className={`flex-1 h-[16px] rounded-[3px] text-[8.5px] font-extrabold uppercase tracking-wider cursor-pointer border-0 transition-colors ${
                         active
                           ? 'bg-[#F0C24B] text-[#14110A]'
                           : 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white'
@@ -2544,7 +2544,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     }}
                     aria-label="Spin iPod Track Wheel"
                     title="Tap or press iPod Center button to spin"
-                    className="absolute z-10 w-[30px] h-[30px] rounded-full bg-gradient-to-b from-[#FFF3C4] via-[#F0C24B] to-[#B8821B] text-[#14110A] border border-[#14110A] shadow-md text-[7.5px] font-black tracking-wider uppercase cursor-pointer active:scale-90 transition-transform disabled:opacity-75 flex items-center justify-center"
+                    className="absolute z-10 w-[30px] h-[30px] rounded-full bg-gradient-to-b from-[#FFF3C4] via-[#F0C24B] to-[#B8821B] text-[#14110A] border border-[#14110A] shadow-md text-[8.5px] font-black tracking-wider uppercase cursor-pointer active:scale-90 transition-transform disabled:opacity-75 flex items-center justify-center"
                   >
                     {ipodWheelSpinning ? '•••' : 'SPIN'}
                   </button>
@@ -2556,10 +2556,10 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 {ipodWheelResult ? (
                   <>
                     <div className="min-w-0 flex-1 text-left">
-                      <div className="text-[8.5px] font-bold text-[#F6D377] truncate leading-tight">
+                      <div className="text-[9.5px] font-bold text-[#F6D377] truncate leading-tight">
                         {ipodWheelResult.title}
                       </div>
-                      <div className="text-[7.5px] text-white/65 truncate leading-tight">
+                      <div className="text-[8.5px] text-white/65 truncate leading-tight">
                         {ipodWheelResult.wedgeLabel} · {ipodWheelResult.artist}
                       </div>
                     </div>
@@ -2570,14 +2570,14 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         handleIpodSpin();
                       }}
                       disabled={ipodWheelSpinning}
-                      className="h-[18px] px-1.5 rounded-[3px] bg-[#F0C24B] hover:bg-[#F7D06A] text-[#14110A] text-[7.5px] font-extrabold uppercase cursor-pointer border-0 shrink-0 disabled:opacity-60"
+                      className="h-[18px] px-1.5 rounded-[3px] bg-[#F0C24B] hover:bg-[#F7D06A] text-[#14110A] text-[8.5px] font-extrabold uppercase cursor-pointer border-0 shrink-0 disabled:opacity-60"
                     >
                       Again
                     </button>
                   </>
                 ) : (
                   <div className="w-full flex items-center justify-between gap-1">
-                    <span className="text-[8px] text-white/75 truncate flex items-center gap-1">
+                    <span className="text-[9px] text-white/75 truncate flex items-center gap-1">
                       <Sparkles className="w-2.5 h-2.5 text-[#F0C24B] shrink-0" />
                       <span>Tap SPIN or roll Click Wheel</span>
                     </span>
@@ -2588,7 +2588,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                         handleIpodSpin();
                       }}
                       disabled={ipodWheelSpinning}
-                      className="h-[17px] px-1.5 rounded-[3px] bg-[#F0C24B] text-[#14110A] text-[7.5px] font-extrabold uppercase cursor-pointer border-0 shrink-0"
+                      className="h-[17px] px-1.5 rounded-[3px] bg-[#F0C24B] text-[#14110A] text-[8.5px] font-extrabold uppercase cursor-pointer border-0 shrink-0"
                     >
                       Go
                     </button>
@@ -2614,7 +2614,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                       handleSelectColor(color.id);
                       setColorCursor(idx);
                     }}
-                    className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[10px] cursor-pointer border-0 ${
+                    className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px] cursor-pointer border-0 ${
                       isHighlighted
                         ? 'text-white font-semibold'
                         : 'text-[#1E293B] bg-transparent hover:bg-[#DCE6F2]'
@@ -2636,7 +2636,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     </span>
                     {isActive && (
                       <span
-                        className={`text-[9px] font-mono ${
+                        className={`text-[10px] font-mono ${
                           isHighlighted ? 'text-white' : 'text-[#1E6CE0]'
                         }`}
                       >
@@ -2683,7 +2683,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 ) : (
                   <Pause className="w-2 h-2 fill-[#475569] text-[#475569] shrink-0" strokeWidth={2.4} />
                 )}
-                <span className="text-[8.5px] font-bold text-[#0F172A] truncate leading-none">
+                <span className="text-[9.5px] font-bold text-[#0F172A] truncate leading-none">
                   {trackTitle}
                 </span>
               </button>
@@ -2737,7 +2737,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
             className="absolute top-1 left-1/2 -translate-x-1/2 w-[62px] h-[28px] rounded-t-full flex items-center justify-center cursor-pointer bg-transparent border-0 active:scale-95 transition-transform"
             style={{ color: theme.wheelIconColor }}
           >
-            <span className="text-[8.5px] font-bold tracking-[0.14em] uppercase">MENU</span>
+            <span className="text-[9.5px] font-bold tracking-[0.14em] uppercase">MENU</span>
           </button>
 
           <button
@@ -2862,7 +2862,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
           aria-selected={widgetMode === 'ipod'}
           onClick={() => handleSelectWidgetMode('ipod')}
           className={`rounded-full font-extrabold tracking-tight inline-flex items-center justify-center gap-1.5 cursor-pointer border-0 transition-all ${
-            isMobileOverlay ? 'h-[34px] text-[11px]' : 'h-[24px] text-[9.5px]'
+            isMobileOverlay ? 'h-[34px] text-[12px]' : 'h-[24px] text-[10.5px]'
           } ${
             widgetMode === 'ipod'
               ? 'bg-white text-[#111318] shadow-sm'
@@ -2879,7 +2879,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
           aria-selected={widgetMode === 'radio'}
           onClick={() => handleSelectWidgetMode('radio')}
           className={`rounded-full font-extrabold tracking-tight inline-flex items-center justify-center gap-1.5 cursor-pointer border-0 transition-all ${
-            isMobileOverlay ? 'h-[34px] text-[11px]' : 'h-[24px] text-[9.5px]'
+            isMobileOverlay ? 'h-[34px] text-[12px]' : 'h-[24px] text-[10.5px]'
           } ${
             widgetMode === 'radio'
               ? 'bg-[#E8431E] text-white shadow-[0_2px_10px_rgba(232,67,30,0.45)]'
@@ -2951,7 +2951,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               onOpenFullPlayer();
             }}
             className={`${
-              isMobileOverlay ? 'h-8 px-2.5 text-[10.5px] gap-1' : 'h-5 px-1.5 text-[9px] gap-0.5'
+              isMobileOverlay ? 'h-8 px-2.5 text-[11.5px] gap-1' : 'h-5 px-1.5 text-[10px] gap-0.5'
             } rounded-md bg-white/10 hover:bg-white/20 border border-white/15 font-bold text-white/90 inline-flex items-center cursor-pointer transition-colors whitespace-nowrap`}
             title="Browse Mixtapes"
           >
@@ -2984,10 +2984,10 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               }`}
             >
               <GripHorizontal className="w-3.5 h-3.5" strokeWidth={2.2} />
-              <span className={`${isMobileOverlay ? 'text-[9.5px]' : 'text-[8.5px]'} font-mono uppercase tracking-wider`}>Move</span>
+              <span className={`${isMobileOverlay ? 'text-[10.5px]' : 'text-[9.5px]'} font-mono uppercase tracking-wider`}>Move</span>
             </div>
           ) : (
-            <div className="flex-1 text-center text-[9px] font-mono uppercase tracking-wider text-white/45 truncate px-1">
+            <div className="flex-1 text-center text-[10px] font-mono uppercase tracking-wider text-white/45 truncate px-1">
               {widgetMode === 'radio' ? 'AM/FM Tuner' : 'iPod Classic'}
             </div>
           )}
@@ -3010,7 +3010,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close player"
-                className="h-8 px-2.5 rounded-md bg-[#FAF7F0] hover:bg-white text-[#111318] border border-[#E5C158] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer shadow-sm"
+                className="h-8 px-2.5 rounded-md bg-[#FAF7F0] hover:bg-white text-[#111318] border border-[#E5C158] text-[12px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer shadow-sm"
               >
                 <X className="w-3.5 h-3.5 text-[#111318]" strokeWidth={3} />
                 <span>Close</span>
@@ -3048,7 +3048,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 }}
                 title={isCurrentSaved ? 'Saved to Favorites' : 'Save track'}
                 className={`${
-                  isMobileOverlay ? 'h-7 px-2 text-[10px] gap-1' : 'h-5 px-1.5 text-[8.5px] gap-0.5'
+                  isMobileOverlay ? 'h-7 px-2 text-[11px] gap-1' : 'h-5 px-1.5 text-[9.5px] gap-0.5'
                 } rounded-md font-bold inline-flex items-center cursor-pointer border transition-colors ${
                   isCurrentSaved
                     ? 'bg-[#EE6B20] border-[#FF9C59] text-white'
@@ -3069,7 +3069,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                 }}
                 title="Copy share link"
                 className={`${
-                  isMobileOverlay ? 'h-7 px-2 text-[10px] gap-1' : 'h-5 px-1.5 text-[8.5px] gap-0.5'
+                  isMobileOverlay ? 'h-7 px-2 text-[11px] gap-1' : 'h-5 px-1.5 text-[9.5px] gap-0.5'
                 } rounded-md font-bold inline-flex items-center cursor-pointer border transition-colors ${
                   copiedKey === `share-link-${currentTrackObj.id}`
                     ? 'bg-[#35C8C2] border-[#76EEE8] text-black'
@@ -3131,7 +3131,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               aria-pressed={clickerEnabled}
               title={clickerEnabled ? 'iPod Clicker Sounds ON' : 'iPod Clicker Sounds OFF'}
               className={`${
-                isMobileOverlay ? 'h-7 px-2 text-[9.5px] gap-1' : 'h-5 px-1 text-[8px] gap-0.5'
+                isMobileOverlay ? 'h-7 px-2 text-[10.5px] gap-1' : 'h-5 px-1 text-[9px] gap-0.5'
               } rounded-md font-bold inline-flex items-center cursor-pointer border transition-colors ${
                 clickerEnabled
                   ? 'bg-[#EE6B20]/25 border-[#FF9C59]/65 text-[#FFD2B0]'
@@ -3340,7 +3340,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                   {renderMiniHardwareIcon()}
                 </span>
                 <div className="min-w-0 flex flex-col">
-                  <span className="text-[10px] font-semibold text-[#141B27] truncate max-w-[96px] sm:max-w-[140px] leading-tight">
+                  <span className="text-[11px] font-semibold text-[#141B27] truncate max-w-[96px] sm:max-w-[140px] leading-tight">
                     {trackTitle}
                   </span>
                   <div className="h-[2px] w-full bg-slate-900/10 rounded-full overflow-hidden mt-0.5">
@@ -3522,7 +3522,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
               {renderMiniHardwareIcon()}
             </span>
             <div className="min-w-0 flex flex-col">
-              <span className="text-[10px] md:text-[9.5px] font-semibold text-[#141B27] truncate max-w-[66px] sm:max-w-[82px] leading-tight">
+              <span className="text-[11px] md:text-[11px] font-semibold text-[#141B27] truncate max-w-[66px] sm:max-w-[82px] leading-tight">
                 {trackTitle}
               </span>
               <div className="h-[2px] w-full bg-slate-900/10 rounded-full overflow-hidden mt-0.5">

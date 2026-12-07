@@ -101,7 +101,7 @@ export function GamesHubStudio({
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="hidden min-[400px]:inline text-[11px] font-bold text-orange-600">
+            <span className="hidden min-[400px]:inline text-[13px] font-bold text-orange-600">
               Play Now
             </span>
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-orange-600 transition-colors shrink-0" />
@@ -133,7 +133,7 @@ export function GamesHubStudio({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-bold text-slate-600 tabular-nums">
+            <div className="text-[13px] font-bold text-slate-600 tabular-nums">
               {completedTaskCount} / {LISTENER_TASKS.length} done
             </div>
             <div className="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
@@ -170,7 +170,7 @@ export function GamesHubStudio({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-bold text-slate-600 tabular-nums">
+            <div className="text-[13px] font-bold text-slate-600 tabular-nums">
               {completedQuestCount} / {CLUB_QUESTS.length} claimed
             </div>
             <div className="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
@@ -206,7 +206,7 @@ export function GamesHubStudio({
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-violet-600 transition-colors shrink-0" />
           </div>
 
-          <div className="text-[11px] font-bold text-violet-600">
+          <div className="text-[13px] font-bold text-violet-600">
             Play quiz, clues &amp; flashcards
           </div>
         </button>
@@ -235,7 +235,7 @@ export function GamesHubStudio({
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-rose-600 transition-colors shrink-0" />
           </div>
 
-          <div className="text-[11px] font-bold text-rose-600 tabular-nums">
+          <div className="text-[13px] font-bold text-rose-600 tabular-nums">
             {recentTop10Count} charts live
           </div>
         </button>

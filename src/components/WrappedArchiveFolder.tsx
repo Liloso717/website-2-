@@ -329,7 +329,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
               >
                 <div className="bg-[#F6F3EC] rounded-sm px-1 py-3 shadow-xs">
                   <span
-                    className="block text-[9px] font-semibold tracking-[0.22em] text-[#1A1816] uppercase select-none"
+                    className="block text-[11px] font-semibold tracking-[0.22em] text-[#1A1816] uppercase select-none"
                     style={{ writingMode: 'vertical-rl', fontFamily: 'Georgia, serif' }}
                   >
                     {folderTabLabel}
@@ -364,7 +364,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between text-[11px] font-semibold text-[#3B2611]/85">
+                <div className="mt-4 flex items-center justify-between text-[13px] font-semibold text-[#3B2611]/85">
                   <span className="truncate">{displayName}</span>
                   <span className="underline underline-offset-2 group-hover:text-black shrink-0">
                     Tap to open
@@ -383,7 +383,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
             >
               <div className="bg-[#F6F3EC] rounded-[3px] px-0.5 sm:px-1 py-2.5 shadow-xs">
                 <span
-                  className="block text-[8px] sm:text-[9px] font-semibold tracking-[0.2em] text-[#1A1816] uppercase select-none"
+                  className="block text-[11px] sm:text-[11px] font-semibold tracking-[0.2em] text-[#1A1816] uppercase select-none"
                   style={{ writingMode: 'vertical-rl', fontFamily: 'Georgia, serif' }}
                 >
                   {folderTabLabel}
@@ -411,7 +411,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
                   <BulldogClipSvg className="absolute -top-10 left-1/2 -translate-x-1/2 w-[72px] sm:w-[80px] h-auto z-30" />
 
                   <div className="relative w-full max-w-[276px] -rotate-[2deg] bg-[#ECC0C4] text-[#1D1517] shadow-[0_14px_28px_rgba(0,0,0,0.3)] border border-[#2B1F22]/30 px-3.5 pt-3 pb-3.5 z-20">
-                    <div className="text-center text-[10px] font-extrabold tracking-[0.16em] uppercase border-b border-[#2B1F22]/75 pb-1.5">
+                    <div className="text-center text-[12px] font-extrabold tracking-[0.16em] uppercase border-b border-[#2B1F22]/75 pb-1.5">
                       LISTENER WRAPPED
                     </div>
 
@@ -437,7 +437,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
                         >
                           {displayName}
                         </div>
-                        <div className="text-[10.5px] font-mono text-[#3C2B2F] truncate mt-0.5">
+                        <div className="text-[12px] font-mono text-[#3C2B2F] truncate mt-0.5">
                           {handle}
                         </div>
                       </div>
@@ -450,7 +450,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
                           key={row.label}
                           className="grid grid-cols-12 items-center min-h-[30px]"
                         >
-                          <div className="col-span-6 pr-2 border-r border-[#2B1F22]/55 text-[10px] font-mono font-bold uppercase tracking-wide text-[#3C2B2F]">
+                          <div className="col-span-6 pr-2 border-r border-[#2B1F22]/55 text-[12px] font-mono font-bold uppercase tracking-wide text-[#3C2B2F]">
                             {row.label}
                           </div>
                           <div
@@ -473,7 +473,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
 
                     <div className="absolute left-1.5 sm:left-2 top-3.5 bottom-3.5 flex flex-col justify-between items-center pointer-events-none select-none">
                       <span
-                        className="text-[11px] font-bold tracking-wider text-[#262523] tabular-nums"
+                        className="text-[13px] font-bold tracking-wider text-[#262523] tabular-nums"
                         style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
                       >
                         2026
@@ -526,10 +526,10 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
                               </span>
                             </div>
                             <div className="pt-1.5 px-0.5 flex items-center justify-between gap-1">
-                              <span className="text-[9.5px] sm:text-[10px] font-bold tracking-wide text-white/95 uppercase truncate">
+                              <span className="text-[11px] sm:text-[12px] font-bold tracking-wide text-white/95 uppercase truncate">
                                 {track.title}
                               </span>
-                              <span className="text-[9px] font-mono text-white/45 shrink-0">
+                              <span className="text-[11px] font-mono text-white/45 shrink-0">
                                 0{i + 1}
                               </span>
                             </div>
@@ -561,7 +561,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[9.5px] font-mono font-bold uppercase tracking-wider text-zinc-500">
+                      <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-500">
                         Top Mixtape
                       </div>
                       <div
@@ -570,7 +570,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
                       >
                         {topMixtape.title}
                       </div>
-                      <div className="text-[10.5px] text-zinc-500 truncate">
+                      <div className="text-[12px] text-zinc-500 truncate">
                         {topMixtape.artist}
                       </div>
                     </div>
@@ -598,7 +598,7 @@ export const WrappedArchiveFolder: React.FC<WrappedArchiveFolderProps> = ({
               <div className="text-xs font-extrabold text-slate-900 truncate">
                 Wrapped PNG Saved
               </div>
-              <div className="text-[11px] text-slate-500 truncate">
+              <div className="text-[13px] text-slate-500 truncate">
                 Ready to share
               </div>
             </div>
