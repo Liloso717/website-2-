@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CollabDealsFeedStrip, CollabOffersBoard } from './CollabOffersBoard';
+import {
+  CollabDealFeedCard,
+  CollabOffersBoard,
+  collabOfferActivityAt,
+  useLatestCollabOffers,
+} from './CollabOffersBoard';
 import type { CollabOffer, DirectThread } from '../services/collabDeals';
 import {
   ArrowLeft,
@@ -399,6 +404,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
     return { topLevelPosts: posts, repliesByParentId: replyMap };
   }, [wallNotes]);
+
+  const latestCollabOffers = useLatestCollabOffers(6);
 
   const feedStreamPosts = useMemo<StarterFeedPost[]>(() => {
     const combined =
@@ -2066,6 +2073,33 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     );
   }
 
+  // Collab offers & deal status changes appear as posts, in time order with the feed
+  function renderFeedWithCollabUpdates() {
+    const posts = feedStreamPosts.slice(0, 30);
+    const pending = [...latestCollabOffers];
+    const out: React.ReactNode[] = [];
+    const flushNewerThan = (ts: number) => {
+      while (pending.length && Date.parse(collabOfferActivityAt(pending[0])) >= ts) {
+        const offer = pending.shift()!;
+        out.push(
+          <CollabDealFeedCard
+            key={`collab-${offer.offerId}-${collabOfferActivityAt(offer)}`}
+            offer={offer}
+            onOpenDeals={() => onChangeMode('deals')}
+            onTriggerHaptic={onTriggerHaptic}
+          />
+        );
+      }
+    };
+    for (const post of posts) {
+      const ts = Date.parse((post as { createdAt?: string }).createdAt || '');
+      if (Number.isFinite(ts)) flushNewerThan(ts);
+      out.push(renderMinimalPostCard(post));
+    }
+    flushNewerThan(-Infinity);
+    return out;
+  }
+
   // =========================================================================
   // WCLUB SOCIAL HOME FEED (TWEETS & FOR YOU)
   // =========================================================================
@@ -2098,12 +2132,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
       {/* Clean X-Style Live Stream */}
       <div className="max-h-[64dvh] overflow-y-auto divide-y divide-neutral-100 pb-10">
-        {/* Live collab offers & deal status updates */}
-        <CollabDealsFeedStrip
-          onOpenDeals={() => onChangeMode('deals')}
-          onTriggerHaptic={onTriggerHaptic}
-        />
-        {feedStreamPosts.length === 0 ? (
+        {feedStreamPosts.length === 0 && latestCollabOffers.length === 0 ? (
           <div className="py-12 px-6 text-center space-y-2">
             <MessageSquare className="w-7 h-7 text-neutral-300 mx-auto" />
             <div className="text-sm font-bold text-[#111111]">
@@ -2114,7 +2143,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             </p>
           </div>
         ) : (
-          feedStreamPosts.slice(0, 30).map((post) => renderMinimalPostCard(post))
+          renderFeedWithCollabUpdates()
         )}
       </div>
     </div>
