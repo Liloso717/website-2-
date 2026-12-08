@@ -890,26 +890,42 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           const exclusiveSponsor = PRESET_LOOKS.find((p) => p.sponsored);
           if (!exclusiveSponsor) return null;
           return (
-            <div className="mb-1.5 space-y-1">
-              <div className="flex items-center justify-between gap-1.5 py-0.5 px-0.5">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
-                    Ad
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onApplyPreset(exclusiveSponsor)}
-                    title={`${exclusiveSponsor.sponsorBrand || exclusiveSponsor.name} — ${exclusiveSponsor.subtitle}`}
-                    className="px-2 py-1 rounded-lg bg-[#FFFDF7] hover:bg-white border border-[#1E1B18]/18 text-[12px] font-bold text-[#1B1815] transition-colors cursor-pointer truncate"
-                  >
+            <div className="mb-2.5 space-y-1.5">
+              <div className="relative overflow-hidden rounded-2xl border-2 border-[#C9A24A] bg-gradient-to-br from-[#2A1F14] via-[#4A3220] to-[#1B140D] shadow-[0_6px_18px_rgba(42,31,20,0.35)]">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_85%_15%,#F3D48A_0%,transparent_55%)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => onApplyPreset(exclusiveSponsor)}
+                  title={`${exclusiveSponsor.sponsorBrand || exclusiveSponsor.name} — ${exclusiveSponsor.subtitle}`}
+                  className="relative w-full text-left px-4 pt-3 pb-3.5 cursor-pointer group"
+                >
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#C9A24A] text-[10px] font-black uppercase tracking-[0.14em] text-[#1B140D]">
+                      Ad
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#E9D3A0]/80">
+                      {exclusiveSponsor.sponsorBadge || 'Sponsored'}
+                    </span>
+                  </div>
+                  <div className="text-[22px] leading-tight font-black text-white tracking-tight truncate">
                     {exclusiveSponsor.sponsorBrand || exclusiveSponsor.name}
-                  </button>
-                </div>
+                  </div>
+                  <div className="text-[13px] text-[#E9D3A0] leading-snug mt-0.5 line-clamp-2">
+                    {exclusiveSponsor.subtitle}
+                  </div>
+                  <span className="mt-2.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white text-[12px] font-extrabold text-[#1B140D] group-hover:bg-[#F3D48A] transition-colors">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Try this fit
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowSponsorInfo((prev) => !prev)}
                   aria-expanded={showSponsorInfo}
-                  className="shrink-0 text-[12px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                  className="absolute top-2.5 right-3 text-[12px] font-bold text-[#E9D3A0] hover:text-white inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <span>{showSponsorInfo ? 'Close' : 'Info'}</span>
                   <ChevronDown
