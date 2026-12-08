@@ -37,8 +37,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { DripStats, getItemDripAura } from '../utils/dripMeter';
 import { useHaptics } from '../hooks/useHaptics';
 import { ItemArtwork } from './ItemArtwork';
+import { shouldSuppressPieceClick, startPieceDrag } from '../utils/pieceDrag';
 import { TailorHangerIllustration } from './AtelierIllustrations';
-import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import {
   getItemWCost,
   getItemWTier,
@@ -407,7 +407,6 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   const priceRangeOptions = isUsdMode ? USD_PRICE_RANGE_OPTIONS : WS_PRICE_RANGE_OPTIONS;
   const haptics = useHaptics();
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
-  const isTouchDevice = isMobileOrLowMemDevice();
   const [showPresets, setShowPresets] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showSponsorInfo, setShowSponsorInfo] = useState(false);
@@ -1422,16 +1421,16 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       tabIndex={isSoldOut ? -1 : 0}
                       aria-disabled={isSoldOut}
                       data-haptic-equip="true"
-                      draggable={!isTouchDevice && !isSoldOut}
-                      onDragStart={(e) => {
+                      onPointerDown={(e) => {
                         if (isSoldOut) return;
-                        e.dataTransfer.setData('text/plain', item.id);
-                        e.dataTransfer.effectAllowed = 'copy';
+                        startPieceDrag(e, item.id);
                       }}
+                      onContextMenu={(e) => e.preventDefault()}
                       onClick={() => {
-                        if (isSoldOut) return;
+                        if (isSoldOut || shouldSuppressPieceClick()) return;
                         onEquipItem(item);
                       }}
+                      style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
                       onKeyDown={(e) => {
                         if (isSoldOut || e.target !== e.currentTarget) return;
                         if (e.key === 'Enter' || e.key === ' ') {
@@ -1500,7 +1499,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         </span>
                       )}
 
-                      <div className="relative flex-1 w-full flex items-center justify-center p-1 transition-transform duration-150 group-hover:scale-105 min-h-0">
+                      <div data-drag-art className="relative flex-1 w-full flex items-center justify-center p-1 transition-transform duration-150 group-hover:scale-105 min-h-0">
                         <ItemArtwork
                           itemId={item.id}
                           className={`max-w-full max-h-full object-contain ${

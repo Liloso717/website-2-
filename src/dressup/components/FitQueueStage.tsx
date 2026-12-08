@@ -28,6 +28,12 @@ import {
 import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
+import {
+  PIECE_DROP_EVENT,
+  PIECE_HOVER_EVENT,
+  type PieceDropDetail,
+  type PieceHoverDetail,
+} from '../utils/pieceDrag';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
 import { HangTagRail } from './HangTagRail';
 import { WardrobeTray } from './WardrobeTray';
@@ -180,6 +186,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [isDraggingLine, setIsDraggingLine] = useState(false);
   const [isDraggingPedestal, setIsDraggingPedestal] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState(false);
+  const [dropFlashKey, setDropFlashKey] = useState(0);
   const [railDriftPx, setRailDriftPx] = useState(0);
 
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
@@ -632,6 +639,34 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     }
   };
 
+  // Touch drag & drop from the wardrobe tray (see utils/pieceDrag.ts)
+  const equipDroppedRef = useRef<(itemId: string) => void>(() => {});
+  equipDroppedRef.current = (itemId: string) => {
+    const item = getItemById(itemId);
+    if (!item) return;
+    if (!activeLook.isUserLive && activeLook.preset) {
+      onEquipItemOnLive(item, undefined, activeLook.preset);
+      serveLookAt(0);
+    } else {
+      onEquipItemOnLive(item);
+    }
+    setDropFlashKey((k) => k + 1);
+  };
+  useEffect(() => {
+    const onHover = (e: Event) => setIsDropTarget(!!(e as CustomEvent<PieceHoverDetail>).detail?.over);
+    const onDrop = (e: Event) => {
+      setIsDropTarget(false);
+      const id = (e as CustomEvent<PieceDropDetail>).detail?.itemId;
+      if (id) equipDroppedRef.current(id);
+    };
+    window.addEventListener(PIECE_HOVER_EVENT, onHover);
+    window.addEventListener(PIECE_DROP_EVENT, onDrop);
+    return () => {
+      window.removeEventListener(PIECE_HOVER_EVENT, onHover);
+      window.removeEventListener(PIECE_DROP_EVENT, onDrop);
+    };
+  }, []);
+
   const handleRailEquip = (item: WardrobeItem) => {
     if (!activeLook.isUserLive && activeLook.preset) {
       onEquipItemOnLive(item, undefined, activeLook.preset);
@@ -900,6 +935,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       <div className="relative flex-1 md:min-h-0 flex flex-col md:flex-row gap-2.5 md:overflow-hidden">
         <div
           ref={stageContainerRef}
+          data-dress-drop-zone
           onPointerDown={handleStagePointerDown}
           onPointerMove={handleStagePointerMove}
           onPointerUp={handleStagePointerUp}
@@ -921,7 +957,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             formation === 'rollcall'
               ? 'touch-pan-y bg-[#0B0C10] shadow-[0_18px_48px_rgba(15,23,42,0.28)]'
               : `touch-pan-y ${activeStageBackdropClass}`
-          } ${isDropTarget ? 'ring-3 ring-[#34C786] bg-[#E8FFF3]/35' : ''} ${
+          } ${isDropTarget ? 'ring-4 ring-[#2DD4BF] bg-[#E6FFFA]/40' : ''} ${
             formation === 'rollcall'
               ? ''
               : isDraggingLine
@@ -929,6 +965,40 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               : 'cursor-grab'
           }`}
         >
+          {/* Drag & drop feedback: "Drop to wear" hint while hovering, burst when a piece lands */}
+          {isDropTarget && (
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-start justify-center pt-4">
+              <span className="px-3 py-1.5 rounded-full bg-[#0F766E] text-white text-[13px] font-extrabold shadow-lg border border-[#99F6E4] animate-pulse">
+                Drop to wear
+              </span>
+            </div>
+          )}
+          <AnimatePresence>
+            {dropFlashKey > 0 && (
+              <motion.div
+                key={dropFlashKey}
+                className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+                initial={{ opacity: 1 }}
+                animate={{ opacity: 0 }}
+                transition={{ duration: 0.7, ease: 'easeOut' }}
+              >
+                <motion.div
+                  className="w-40 h-40 rounded-full border-4 border-[#2DD4BF]"
+                  initial={{ scale: 0.3, opacity: 0.9 }}
+                  animate={{ scale: 2.2, opacity: 0 }}
+                  transition={{ duration: 0.6, ease: 'easeOut' }}
+                />
+                <motion.span
+                  className="absolute px-3 py-1.5 rounded-full bg-white/95 text-[#0F766E] text-[14px] font-black shadow-lg"
+                  initial={{ y: 10, scale: 0.8 }}
+                  animate={{ y: -24, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 18 }}
+                >
+                  Equipped!
+                </motion.span>
+              </motion.div>
+            )}
+          </AnimatePresence>
           {/* RUNWAY CAROUSEL MODE: Full-Priority Center Hero (Virtual Avatar or IRL Model with live dressed clothing) */}
           {formation === 'queue' && modelViewMode === 'irl' && (
             <IrlModelDressedPhoto
