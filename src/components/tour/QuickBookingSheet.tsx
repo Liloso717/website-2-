@@ -278,35 +278,12 @@ export interface QuickBookingLaunchPayload {
   routeTo?: BookingSubView;
 }
 
-function getBuilderLabel(route: BookingSubView): string {
-  switch (route) {
-    case 'radio-ads':
-      return 'Radio Ads & Placements';
-    case 'sponsor':
-      return 'Site Sponsor';
-    case 'virtual-ambassador':
-      return 'Virtual Brand Ambassador';
-    case 'irl-ambassador':
-      return 'IRL Brand Ambassador';
-    case 'tickets':
-      return 'Tour City Request';
-    case 'billboard':
-      return 'Digital Billboards';
-    case 'commercial':
-      return 'Commercial Spot';
-    case 'collab':
-      return 'Collabs Studio';
-    default:
-      return 'detailed';
-  }
-}
-
 export interface QuickBookingSheetProps {
   launch: QuickBookingLaunchPayload | null;
   onClose: () => void;
   availabilityByDate: Record<string, BookingAvailabilitySlot>;
   currentUser: FirebaseUser | null;
-  navigateSubView: (next: BookingSubView) => void;
+  navigateSubView?: (next: BookingSubView) => void;
   onOpenCalendar?: (dateKey?: string) => void;
   setTourBookingForm: Dispatch<
     SetStateAction<{
@@ -334,7 +311,6 @@ export function QuickBookingSheet({
   onClose,
   availabilityByDate,
   currentUser,
-  navigateSubView,
   onOpenCalendar,
   setTourBookingForm,
   tourBookingForm,
@@ -342,7 +318,6 @@ export function QuickBookingSheet({
 }: QuickBookingSheetProps) {
   const isOpen = Boolean(launch);
   const [step, setStep] = useState<EditorStep>('overview');
-  const [linkedRoute, setLinkedRoute] = useState<BookingSubView | undefined>(undefined);
 
   const defaultDate = useMemo(() => {
     if (tourBookingForm.date && /^\d{4}-\d{2}-\d{2}$/.test(tourBookingForm.date)) {
@@ -396,7 +371,6 @@ export function QuickBookingSheet({
     setVenue('');
     setNotes('');
     setTheme(launch.group ? GROUP_TO_CARD_THEME[launch.group] : 'emerald');
-    setLinkedRoute(launch.routeTo);
     setServiceGroupTab(launch.group || 'all');
     setServiceSearch('');
     setHintMessage(null);
@@ -427,7 +401,6 @@ export function QuickBookingSheet({
     if (!pick) return;
     setService(pick.label);
     setTheme(GROUP_TO_CARD_THEME[pick.group]);
-    setLinkedRoute(pick.routeTo);
   };
 
   const handleJumpQuickDate = (daysAhead: number) => {
@@ -744,22 +717,6 @@ export function QuickBookingSheet({
                     </div>
                   )}
 
-                  {/* Optional jump to specialized self-serve studio if applicable */}
-                  {linkedRoute && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playIpodSound('select');
-                        onClose();
-                        navigateSubView(linkedRoute);
-                      }}
-                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F5F4F0] hover:bg-[#ECEAE3] text-xs font-semibold text-[#44403C] flex items-center justify-between gap-2 cursor-pointer transition-colors"
-                    >
-                      <span>Open full {getBuilderLabel(linkedRoute)} builder instead</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                    </button>
-                  )}
-
                   {/* Contact summary hint if missing email */}
                   {!(contactEmail.trim() || currentUser?.email) && (
                     <p className="text-xs text-[#78716C]">
@@ -920,7 +877,6 @@ export function QuickBookingSheet({
                                     playIpodSound('click');
                                     setService(preset.label);
                                     setTheme(GROUP_TO_CARD_THEME[preset.group]);
-                                    setLinkedRoute(preset.routeTo);
                                   }}
                                   className={`min-h-[52px] px-3 py-2 rounded-xl text-left transition-colors cursor-pointer flex flex-col justify-center ${
                                     active

@@ -96,10 +96,16 @@ const COLORED_FOLDER_THEMES: Record<BookMeGroupId, ColoredFolderTheme> = {
   },
 };
 
-const SORTED_BOOK_ME_GROUPS = [...BOOK_ME_GROUPS].sort(
-  (a, b) =>
-    BOOK_ME_PRESETS.filter((p) => p.group === a.id).length -
-    BOOK_ME_PRESETS.filter((p) => p.group === b.id).length
+const ORDERED_MENU_IDS: BookMeGroupId[] = [
+  'sponsorships',
+  'collabs',
+  'ads',
+  'partnerships',
+  'book-me',
+];
+
+const SORTED_BOOK_ME_GROUPS = ORDERED_MENU_IDS.map(
+  (id) => BOOK_ME_GROUPS.find((g) => g.id === id) || BOOK_ME_GROUPS[0]
 );
 
 export interface MenuViewProps {
@@ -166,15 +172,34 @@ export function MenuView({
 
   return (
     <div
-      className="relative rounded-[26px] overflow-hidden p-4 sm:p-6 pb-20 sm:pb-6 animate-fadeIn border border-white/10"
+      className="relative rounded-[28px] overflow-hidden p-4 sm:p-6 pb-20 sm:pb-6 animate-fadeIn border border-white/12"
       style={{
         background:
-          'radial-gradient(circle at 50% 15%, #1E2028 0%, #121318 65%, #0A0B0E 100%)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08), 0 20px 50px rgba(0,0,0,0.45)',
+          'radial-gradient(circle at 50% 0%, #10162B 0%, #070A16 58%, #04050B 100%)',
+        boxShadow:
+          'inset 0 1px 0 rgba(255,255,255,0.12), 0 24px 56px rgba(0,0,0,0.58)',
       }}
     >
-      {/* Clean Header Row (No Duplicate Loop Buttons) */}
-      <div className="pb-4 mb-4 border-b border-white/10">
+      {/* Subtle matching ambient volumetric orbs */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div
+          className="absolute -top-12 -right-12 w-56 h-56 rounded-full opacity-55 blur-[32px]"
+          style={{
+            background:
+              'radial-gradient(circle at 40% 40%, #E89D24 0%, rgba(16, 22, 43, 0) 74%)',
+          }}
+        />
+        <div
+          className="absolute bottom-0 -left-14 w-56 h-56 rounded-full opacity-50 blur-[34px]"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, #3B5FD4 0%, rgba(7, 10, 22, 0) 75%)',
+          }}
+        />
+      </div>
+
+      {/* Clean Header Row */}
+      <div className="relative z-10 pb-4 mb-4 border-b border-white/12">
         <div className="flex items-center gap-2">
           <h2
             className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-none"
@@ -477,26 +502,45 @@ export function MenuView({
               })}
             </div>
 
-            {/* Opened Colored Folder Shell */}
+            {/* Opened Liquid-Glass Colored Folder Shell */}
             <div
-              className="rounded-2xl p-4 sm:p-5 text-white shadow-[0_18px_40px_rgba(0,0,0,0.38)] space-y-4"
+              className="relative z-10 overflow-hidden rounded-[24px] p-4 sm:p-5 text-white space-y-4"
               style={{
                 background: selectedTheme?.bodyGradient,
-                border: `1px solid ${selectedTheme?.border}`,
+                border: `1.5px solid ${selectedTheme?.border}`,
+                boxShadow:
+                  'inset 0 2px 4px rgba(255,255,255,0.52), inset 0 -8px 20px rgba(0,0,0,0.28), 0 20px 44px rgba(0,0,0,0.48)',
               }}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/20">
+              {/* Top liquid specular rim highlight */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-3 top-1 h-2.5 rounded-full opacity-55"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 100%)',
+                }}
+              />
+
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/25">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-xl bg-white/18 flex items-center justify-center shrink-0">
+                  <span
+                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                    style={{
+                      background: 'rgba(255,255,255,0.2)',
+                      border: '1px solid rgba(255,255,255,0.4)',
+                      boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.5)',
+                    }}
+                  >
                     <FolderOpen className="w-4 h-4 text-white" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/80 tabular-nums">
-                      Index Tab · {presetsInSelectedFolder.length} Colored{' '}
+                    <div className="text-[12px] font-mono uppercase tracking-[0.16em] text-white/85 tabular-nums">
+                      Index Tab · {presetsInSelectedFolder.length} Liquid Glass{' '}
                       {presetsInSelectedFolder.length === 1 ? 'Page' : 'Pages'}
                     </div>
                     <h3
-                      className="text-base sm:text-lg font-bold text-white leading-tight truncate"
+                      className="text-base sm:text-lg font-extrabold text-white leading-tight truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.24)]"
                       style={{ fontFamily: 'var(--font-heading)' }}
                     >
                       {selectedGroup.label}
@@ -505,20 +549,21 @@ export function MenuView({
                 </div>
               </div>
 
-              {/* Colored Service Pages inside this Index Tab */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {/* Frosted Pearlescent Service Pages inside this Index Tab */}
+              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {presetsInSelectedFolder.map((preset, pageIdx) => (
                   <button
                     key={preset.value}
                     type="button"
                     onClick={() => handleLaunchPreset(preset)}
                     style={{
-                      backgroundColor: selectedTheme?.pageBg,
-                      borderColor: selectedTheme?.pageBorder,
-                      borderTopWidth: '3px',
-                      borderTopColor: selectedTheme?.tabBg,
+                      background:
+                        'linear-gradient(148deg, rgba(252, 250, 246, 0.96) 0%, rgba(242, 237, 226, 0.92) 100%)',
+                      borderColor: 'rgba(255, 255, 255, 0.78)',
+                      boxShadow:
+                        'inset 0 1.5px 3px rgba(255,255,255,0.85), 0 8px 18px rgba(0,0,0,0.22)',
                     }}
-                    className="group w-full px-3.5 py-3 min-h-[72px] rounded-xl border text-[#141311] text-left shadow-[0_6px_14px_rgba(0,0,0,0.2)] transition-all cursor-pointer flex items-center justify-between gap-2.5 hover:-translate-y-0.5 hover:brightness-[1.02]"
+                    className="group w-full px-4 py-3.5 min-h-[76px] rounded-[18px] border text-[#17130E] text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 hover:-translate-y-0.5 hover:brightness-[1.03]"
                   >
                     <div className="min-w-0 flex-1">
                       <div
@@ -528,10 +573,10 @@ export function MenuView({
                         Page {String(pageIdx + 1).padStart(2, '0')} /{' '}
                         {String(presetsInSelectedFolder.length).padStart(2, '0')}
                       </div>
-                      <div className="text-[13px] font-bold text-[#141311] leading-snug">
+                      <div className="text-[14px] font-extrabold text-[#17130E] leading-snug">
                         {preset.label}
                       </div>
-                      <div className="text-[13px] text-[#44403C] leading-snug mt-0.5 line-clamp-2">
+                      <div className="text-[12.5px] text-[#4A4238] leading-snug mt-0.5 line-clamp-2">
                         {preset.detail}
                       </div>
                     </div>

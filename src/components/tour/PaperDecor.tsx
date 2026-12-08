@@ -19,28 +19,39 @@ export function SilverPaperclipSvg({
       fill="none"
       aria-hidden="true"
       className={`pointer-events-none select-none ${className}`}
-      style={{ filter: 'drop-shadow(2px 4px 4px rgba(0, 0, 0, 0.32))', ...style }}
+      style={{ filter: 'drop-shadow(1px 6px 6px rgba(24, 18, 8, 0.36))', ...style }}
     >
       <defs>
         <linearGradient id="paperclip-metal" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#F5F7FA" />
-          <stop offset="30%" stopColor="#A6ADB7" />
-          <stop offset="58%" stopColor="#58606B" />
-          <stop offset="82%" stopColor="#E4E7EC" />
-          <stop offset="100%" stopColor="#7C838E" />
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="22%" stopColor="#D6DCE6" />
+          <stop offset="48%" stopColor="#7A828F" />
+          <stop offset="72%" stopColor="#F8F3E6" />
+          <stop offset="88%" stopColor="#C8B696" />
+          <stop offset="100%" stopColor="#6C727D" />
         </linearGradient>
       </defs>
+      {/* Subtle dark chrome under-rim for 3D wire thickness */}
       <path
-        d="M17 18 L17 92 C17 104 37 104 37 92 L37 22 C37 9 11 9 11 22 L11 86 C11 95 29 95 29 86 L29 30"
-        stroke="url(#paperclip-metal)"
-        strokeWidth="4.2"
+        d="M17.5 19 L17.5 93 C17.5 105 37.5 105 37.5 93 L37.5 23 C37.5 10 11.5 10 11.5 23 L11.5 87 C11.5 96 29.5 96 29.5 87 L29.5 31"
+        stroke="rgba(35, 28, 18, 0.42)"
+        strokeWidth="5.4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {/* Main polished chrome wire */}
       <path
-        d="M16.2 19 L16.2 91 C16.2 102 35.8 102 35.8 91 L35.8 22 C35.8 10.5 11.8 10.5 11.8 22 L11.8 85"
-        stroke="rgba(255,255,255,0.55)"
-        strokeWidth="1.1"
+        d="M17 18 L17 92 C17 104 37 104 37 92 L37 22 C37 9 11 9 11 22 L11 86 C11 95 29 95 29 86 L29 30"
+        stroke="url(#paperclip-metal)"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Specular gleam edge */}
+      <path
+        d="M16 19 L16 91 C16 102 35.6 102 35.6 91 L35.6 22 C35.6 10.5 11.8 10.5 11.8 22 L11.8 85"
+        stroke="rgba(255,255,255,0.88)"
+        strokeWidth="1.25"
         strokeLinecap="round"
       />
     </svg>

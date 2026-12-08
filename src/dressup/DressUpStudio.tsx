@@ -20,7 +20,6 @@ import {
   Users,
   Volume2,
   VolumeX,
-  Wind,
   X,
 } from 'lucide-react';
 import {
@@ -88,11 +87,6 @@ const FitQueueStage = lazyWithRetry(() =>
 const LookbookStudio = lazyWithRetry(() =>
   import('./components/LookbookStudio').then((m) => ({ default: m.LookbookStudio }))
 );
-const ClothPhysicsStudio = lazyWithRetry(() =>
-  import('./components/ClothPhysicsStudio').then((m) => ({
-    default: m.ClothPhysicsStudio,
-  }))
-);
 const PresentModal = lazyWithRetry(() =>
   import('./components/PresentModal').then((m) => ({ default: m.PresentModal }))
 );
@@ -145,7 +139,7 @@ function buildEquippedItem(
 }
 
 export interface DressUpStudioProps {
-  initialMode?: 'rack' | 'queue' | 'lookbook' | 'cloth';
+  initialMode?: 'rack' | 'queue' | 'lookbook';
   initialLookbookTab?: 'voting' | 'closet' | 'locker';
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
@@ -192,7 +186,7 @@ export function DressUpStudio({
     },
     [isFullscreen, onFullscreenChange]
   );
-  const [studioMode, setStudioMode] = useState<'rack' | 'queue' | 'lookbook' | 'cloth'>(
+  const [studioMode, setStudioMode] = useState<'rack' | 'queue' | 'lookbook'>(
     () => (initialSharedFit ? 'queue' : initialMode ?? 'queue')
   );
 
@@ -362,10 +356,6 @@ export function DressUpStudio({
         e.preventDefault();
         soundEngine.playTick();
         setStudioMode('lookbook');
-      } else if (e.key === '4') {
-        e.preventDefault();
-        soundEngine.playTick();
-        setStudioMode('cloth');
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -1418,28 +1408,6 @@ export function DressUpStudio({
                 )}
               </CrayonTileButton>
             </StudioTooltip>
-            <StudioTooltip
-              label="3D Cloth Physics Lab"
-              hint="Grab live 3D fabrics, test wind drape & import .OBJ meshes"
-              shortcut="4"
-              placement="bottom"
-            >
-              <CrayonTileButton
-                tileColor="violet"
-                wobbleIndex={3}
-                compact
-                active={studioMode === 'cloth'}
-                onClick={() => {
-                  soundEngine.playTick();
-                  haptics.triggerTap();
-                  setStudioMode('cloth');
-                }}
-              >
-                <Wind className="w-3.5 h-3.5" />
-                <span className="sm:hidden">Cloth</span>
-                <span className="hidden sm:inline">Cloth Lab</span>
-              </CrayonTileButton>
-            </StudioTooltip>
           </nav>
 
           {/* Site Nav Tips + Audio Toggle (Unified Landing Page Cream Tiles) */}
@@ -1651,38 +1619,6 @@ export function DressUpStudio({
                   onShareLookToSocial={(look) =>
                     applyLookToStudio(look, { openSocial: true })
                   }
-                  onTickSound={() => soundEngine.playTick()}
-                />
-              </Suspense>
-            </motion.main>
-          ) : studioMode === 'cloth' ? (
-            <motion.main
-              key="workspace-cloth"
-              initial={{ opacity: 0, y: 8, scale: 0.992 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.992 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="flex-1 min-h-[420px] flex flex-col"
-            >
-              <Suspense
-                fallback={
-                  <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
-                    Loading 3D Cloth Physics Lab…
-                  </div>
-                }
-              >
-                <ClothPhysicsStudio
-                  colorwayId={colorwayId}
-                  onSelectColorway={(id) => {
-                    pushHistory();
-                    setColorwayId(id);
-                    haptics.triggerEquip();
-                  }}
-                  onOpenFitCheck={() => {
-                    setStudioMode('queue');
-                    setStageFormation('queue');
-                    setIsWardrobeOpen(true);
-                  }}
                   onTickSound={() => soundEngine.playTick()}
                 />
               </Suspense>

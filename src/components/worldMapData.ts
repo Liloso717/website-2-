@@ -13,16 +13,25 @@ export interface GlobeScheduledStop {
   cityLabel?: string;
   dateKey: string;
   timeLabel?: string;
-  status?: 'booked' | 'scheduled' | 'pending';
+  status?: 'booked' | 'scheduled' | 'pending' | 'livestream';
   categoryLabel?: string;
   description?: string;
   requestCount?: number;
   startISO?: string;
   endISO?: string;
+  externalUrl?: string;
+  externalLabel?: string;
+  viewCount?: number;
 }
 
-export type StickyNoteTone = 'confirmed' | 'pending' | 'request' | 'book-me-warm' | 'book-me-yellow';
-export type MapFilterMode = 'all' | 'confirmed' | 'requests' | 'open';
+export type StickyNoteTone =
+  | 'confirmed'
+  | 'pending'
+  | 'request'
+  | 'livestream'
+  | 'book-me-warm'
+  | 'book-me-yellow';
+export type MapFilterMode = 'all' | 'livestream' | 'confirmed' | 'requests' | 'open';
 
 export interface StickyNotePin {
   id: string;
@@ -38,6 +47,7 @@ export interface StickyNotePin {
   headline: string;
   serviceTag: string;
   dateLabel: string;
+  timeLabel?: string;
   budgetOrStatus: string;
   noteDetails: string;
   tiltDeg: number;
@@ -46,6 +56,9 @@ export interface StickyNotePin {
   bookings?: GlobeScheduledStop[];
   savedCards?: SavedBookingCard[];
   requestedSongs?: string[];
+  externalUrl?: string;
+  externalLabel?: string;
+  viewCount?: number;
 }
 
 export interface StickyNotePalette {
@@ -59,6 +72,14 @@ export interface StickyNotePalette {
 
 /** Museum gallery sticky note pastel palette matching the reference installation */
 export const STICKY_PALETTES: Record<StickyNoteTone, StickyNotePalette> = {
+  livestream: {
+    paperHex: '#E9D5FF',
+    borderHex: '#9333EA',
+    inkHex: '#240C4B',
+    mutedInkHex: '#5B21B6',
+    pinHex: '#7E22CE',
+    label: 'Past Livestream',
+  },
   confirmed: {
     paperHex: '#CBE3BE',
     borderHex: '#8FB97A',
@@ -229,6 +250,251 @@ export const CONTINENT_POLYGONS: Array<{ name: string; ring: [number, number][] 
   },
 ];
 
+/** Clean world map stencil polylines for major international country borders ([lon, lat]) */
+export const COUNTRY_BORDER_STENCILS: [number, number][][] = [
+  // North America: Alaska–Canada, US–Canada, US–Mexico, Central America
+  [[-141.0, 69.6], [-141.0, 60.2], [-135.5, 59.0], [-130.2, 55.8]],
+  [[-123.2, 49.0], [-95.2, 49.0], [-89.5, 48.0], [-84.5, 46.5], [-82.5, 42.5], [-79.0, 43.2], [-75.0, 45.0], [-71.0, 45.0], [-67.5, 47.2], [-67.0, 45.1]],
+  [[-117.1, 32.5], [-111.0, 31.3], [-108.2, 31.8], [-106.5, 31.8], [-103.5, 29.0], [-101.0, 29.7], [-97.2, 26.0]],
+  [[-92.2, 14.8], [-90.5, 16.5], [-89.1, 17.8], [-88.3, 18.0]],
+  [[-89.3, 14.4], [-87.5, 13.4], [-85.5, 14.5], [-83.2, 15.0]],
+  [[-85.7, 11.1], [-83.7, 10.9]],
+  [[-82.9, 9.6], [-82.8, 8.2]],
+
+  // South America: Colombia, Venezuela, Guyanas, Ecuador, Peru, Brazil, Bolivia, Paraguay, Chile, Argentina, Uruguay
+  [[-71.8, 11.6], [-72.5, 9.0], [-70.0, 7.0], [-67.5, 6.2], [-66.9, 1.3]],
+  [[-66.9, 1.3], [-64.0, 4.2], [-60.7, 5.2], [-59.8, 8.2]],
+  [[-60.7, 5.2], [-58.0, 1.8], [-55.5, 2.2], [-52.0, 3.8]],
+  [[-57.5, 6.0], [-56.0, 2.2]],
+  [[-54.0, 5.7], [-54.2, 2.3]],
+  [[-79.0, 1.4], [-75.3, -0.2], [-78.5, -4.5], [-80.4, -3.5]],
+  [[-75.3, -0.2], [-70.0, -4.2], [-73.8, -7.5], [-70.6, -9.8], [-69.5, -11.0]],
+  [[-69.5, -11.0], [-69.0, -15.5], [-70.3, -18.3]],
+  [[-69.5, -11.0], [-65.3, -10.5], [-60.5, -13.8], [-57.8, -19.8], [-54.5, -25.6], [-57.6, -30.2], [-53.4, -33.7]],
+  [[-69.4, -17.5], [-67.0, -22.8], [-62.6, -22.2], [-58.2, -20.1]],
+  [[-62.6, -22.2], [-57.6, -25.3], [-54.6, -25.6]],
+  [[-58.4, -33.8], [-57.6, -30.2]],
+  [[-70.3, -18.3], [-67.8, -23.0], [-68.5, -28.0], [-70.0, -33.5], [-71.5, -40.0], [-72.8, -46.5], [-72.0, -52.0], [-68.5, -54.8]],
+
+  // Europe: Iberia, France, Benelux, Germany, Alps, Italy, Nordic, Central & Eastern Europe
+  [[-8.9, 41.9], [-6.8, 41.8], [-7.0, 39.0], [-7.4, 37.2]],
+  [[-1.8, 43.3], [3.1, 42.4]],
+  [[2.5, 51.1], [6.0, 49.5], [8.2, 49.0], [7.5, 47.6], [6.1, 46.2], [7.5, 43.8]],
+  [[3.4, 51.4], [6.0, 51.8], [7.1, 53.2]],
+  [[6.0, 51.8], [6.0, 49.5]],
+  [[8.6, 54.9], [9.8, 54.8]],
+  [[7.5, 47.6], [9.6, 47.5], [10.4, 46.6], [8.5, 45.8], [6.8, 46.0]],
+  [[9.6, 47.5], [13.5, 48.5], [16.9, 48.2], [16.0, 46.8], [13.7, 46.5], [10.4, 46.6]],
+  [[14.2, 53.9], [14.7, 51.0], [12.1, 50.3], [13.8, 48.8]],
+  [[14.7, 51.0], [18.9, 49.5], [22.6, 49.1], [23.8, 52.0], [23.5, 54.3], [19.6, 54.4]],
+  [[16.9, 48.2], [18.9, 49.5]],
+  [[16.9, 48.2], [22.2, 48.4], [21.0, 46.2], [16.5, 46.5]],
+  [[13.7, 46.5], [16.5, 46.5], [19.0, 45.8], [18.5, 42.5]],
+  [[19.0, 45.8], [22.5, 44.5], [22.5, 41.5], [20.5, 40.5]],
+  [[22.2, 48.4], [26.8, 48.2], [29.5, 45.3], [28.5, 43.7], [22.5, 44.5]],
+  [[22.5, 44.2], [28.5, 43.7]],
+  [[22.5, 41.5], [26.4, 41.7], [26.0, 40.8]],
+  [[22.6, 49.1], [23.8, 52.0], [31.5, 52.1], [38.0, 50.0], [39.5, 47.2]],
+  [[23.5, 54.3], [28.2, 56.1], [31.5, 52.1]],
+  [[21.0, 56.0], [28.2, 56.1], [27.8, 59.4]],
+  [[11.4, 59.0], [12.2, 62.5], [15.5, 66.0], [20.5, 69.0], [29.0, 70.0]],
+  [[20.5, 69.0], [24.0, 65.8]],
+  [[28.8, 69.2], [30.0, 65.0], [31.2, 62.5], [27.8, 60.5]],
+
+  // Africa: Maghreb, Sahel, West, Central, East & Southern Africa
+  [[-8.6, 27.7], [-5.0, 30.0], [-1.8, 35.1]],
+  [[-16.0, 21.3], [-12.0, 21.3], [-12.0, 26.0], [-8.6, 27.7]],
+  [[8.6, 36.8], [9.5, 32.5], [11.5, 33.1]],
+  [[9.5, 32.5], [11.8, 23.5], [15.0, 23.0], [25.0, 20.0], [25.0, 31.6]],
+  [[25.0, 22.0], [36.8, 22.0]],
+  [[-12.0, 21.3], [-5.5, 25.0], [4.2, 19.2], [11.8, 23.5]],
+  [[-12.2, 14.8], [-5.5, 15.5], [-5.5, 25.0]],
+  [[-16.4, 16.0], [-12.2, 14.8], [-11.5, 12.2]],
+  [[-11.5, 12.2], [-8.0, 10.2], [-7.5, 4.5]],
+  [[-3.0, 5.1], [-2.8, 11.0], [0.8, 11.0], [1.2, 6.2]],
+  [[2.8, 6.4], [3.6, 11.8], [4.2, 14.0], [13.5, 13.7]],
+  [[4.2, 19.2], [4.2, 14.0]],
+  [[13.5, 13.7], [15.5, 23.0]],
+  [[13.5, 13.7], [14.5, 10.0], [11.5, 6.5], [8.8, 4.5]],
+  [[14.5, 10.0], [15.5, 7.5], [22.8, 10.8], [24.0, 20.0]],
+  [[10.0, 2.2], [16.0, 2.2], [18.5, 4.5], [27.4, 5.0]],
+  [[24.0, 10.0], [33.5, 9.5], [35.5, 15.0], [38.0, 17.8]],
+  [[33.5, 9.5], [35.0, 4.5], [41.8, 4.0], [48.0, 10.8]],
+  [[35.0, 4.5], [31.2, 3.6], [29.6, -1.5], [31.5, -1.0], [34.0, 0.0], [34.0, -1.0], [39.2, -4.6]],
+  [[34.0, -1.0], [37.5, -3.2], [39.2, -4.6]],
+  [[29.6, -1.5], [29.5, -8.5], [34.5, -10.5], [40.4, -10.5]],
+  [[12.2, -5.8], [16.5, -5.8], [21.8, -7.8], [24.0, -10.8], [29.5, -8.5]],
+  [[12.2, -17.2], [23.4, -17.8], [24.0, -10.8]],
+  [[23.4, -17.8], [28.0, -16.5], [30.4, -15.0], [33.2, -14.0], [35.0, -17.5], [32.8, -22.4]],
+  [[20.0, -22.0], [20.0, -28.5], [16.5, -28.6]],
+  [[20.0, -22.0], [25.2, -17.8], [29.4, -22.2], [25.8, -25.8], [20.0, -26.8]],
+  [[29.4, -22.2], [31.3, -22.4], [32.0, -26.8], [32.8, -26.8]],
+  [[29.4, -22.2], [31.2, -22.4]],
+
+  // Middle East & Eurasia: Turkey, Levant, Arabia, Caucasus, Iran, Central Asia, South & East Asia
+  [[29.0, 41.0], [35.8, 36.8], [42.4, 37.2], [44.8, 39.5], [41.5, 41.5]],
+  [[35.8, 36.8], [36.2, 33.2], [38.8, 33.4], [41.2, 37.2]],
+  [[35.0, 31.5], [35.6, 29.5], [39.2, 32.0], [42.0, 32.2], [48.0, 29.8]],
+  [[44.8, 39.5], [45.5, 34.5], [48.5, 30.0]],
+  [[39.2, 32.0], [35.6, 29.5]],
+  [[43.4, 16.5], [48.0, 18.8], [52.0, 19.0], [55.5, 22.0], [56.2, 24.5]],
+  [[51.6, 24.0], [55.5, 22.0]],
+  [[48.5, 38.8], [54.0, 37.5], [61.2, 35.6], [61.0, 29.8], [61.5, 25.2]],
+  [[48.5, 46.5], [53.0, 51.0], [62.0, 54.0], [72.0, 54.5], [82.0, 50.8], [87.2, 49.1]],
+  [[53.0, 42.0], [66.0, 41.0], [71.5, 42.5], [80.2, 42.2]],
+  [[54.0, 37.5], [66.0, 37.2], [71.0, 37.2], [74.8, 37.2]],
+  [[61.2, 35.6], [66.2, 29.5], [71.5, 34.0], [74.8, 37.2]],
+  [[68.5, 23.8], [71.0, 27.5], [74.6, 31.5], [74.8, 36.8]],
+  [[74.8, 36.8], [79.0, 32.5], [81.0, 30.2], [88.1, 27.8], [92.0, 27.8], [97.3, 28.2]],
+  [[80.2, 30.0], [88.1, 26.8]],
+  [[88.8, 22.0], [89.0, 26.2], [92.3, 24.8], [92.2, 21.0]],
+  [[97.3, 28.2], [94.8, 24.0], [92.3, 21.2]],
+  [[97.3, 28.2], [98.8, 24.0], [100.8, 21.5]],
+  [[87.2, 49.1], [95.0, 50.5], [106.0, 50.2], [116.5, 49.8], [120.0, 47.0], [110.0, 42.5], [96.0, 43.0], [87.2, 49.1]],
+  [[116.5, 49.8], [122.0, 53.3], [130.5, 48.0], [135.0, 48.4], [131.0, 42.6]],
+  [[100.8, 21.5], [105.0, 23.0], [108.0, 21.5]],
+  [[100.8, 21.5], [98.5, 16.0], [99.2, 10.0]],
+  [[100.8, 21.5], [102.5, 17.8], [105.8, 15.0], [107.6, 14.6]],
+  [[102.8, 14.2], [105.8, 14.4], [106.2, 11.5], [104.5, 10.4]],
+  [[100.2, 6.5], [102.2, 6.2]],
+  [[124.2, 40.0], [128.0, 41.5], [130.6, 42.4]],
+  [[126.2, 37.9], [128.4, 38.6]],
+
+  // Oceania: Indonesia–Papua New Guinea border
+  [[141.0, -2.6], [141.0, -9.1]],
+];
+
+/** Crisp internal state & province border stencil lines (US 48 states, Canadian provinces, Australian states) */
+export const STATE_BORDER_STENCILS: [number, number][][] = [
+  // === UNITED STATES (West Coast & Mountain West) ===
+  // WA–OR
+  [[-124.0, 46.2], [-119.0, 46.0], [-117.0, 46.0]],
+  // OR–CA & ID–NV–UT
+  [[-124.2, 42.0], [-111.0, 42.0]],
+  // CA–NV–AZ
+  [[-120.0, 42.0], [-120.0, 39.0], [-114.6, 35.0], [-114.6, 32.7]],
+  // WA–ID & OR–ID
+  [[-117.0, 49.0], [-117.0, 42.0]],
+  // ID–MT & ID–WY
+  [[-116.0, 49.0], [-114.5, 45.5], [-111.0, 44.5], [-111.0, 42.0]],
+  // MT–WY
+  [[-111.0, 45.0], [-104.0, 45.0]],
+  // NV–UT & AZ–UT (Four Corners latitude 37°)
+  [[-114.0, 42.0], [-114.0, 37.0]],
+  [[-114.6, 37.0], [-102.0, 37.0]],
+  // WY–CO & UT–CO
+  [[-111.0, 41.0], [-102.0, 41.0]],
+  [[-109.0, 41.0], [-109.0, 31.3]], // UT–CO & AZ–NM spine
+  // CO–NM & NM–TX
+  [[-103.0, 37.0], [-103.0, 32.0], [-106.5, 32.0]],
+
+  // === UNITED STATES (Great Plains & Texas) ===
+  // MT/WY/CO eastern border (104° / 102° W)
+  [[-104.0, 49.0], [-104.0, 41.0]],
+  [[-102.0, 41.0], [-102.0, 36.5]],
+  // ND–SD
+  [[-104.0, 45.9], [-96.5, 45.9]],
+  // SD–NE
+  [[-104.0, 43.0], [-96.5, 42.8]],
+  // NE–KS
+  [[-102.0, 40.0], [-95.3, 40.0]],
+  // KS–OK
+  [[-102.0, 37.0], [-94.6, 37.0]],
+  // OK Panhandle & OK–TX (Red River)
+  [[-103.0, 36.5], [-100.0, 36.5], [-100.0, 34.5], [-94.4, 33.6]],
+
+  // === UNITED STATES (Midwest & Mississippi Corridor) ===
+  // ND/SD–MN & NE/KS/OK/TX eastern spine
+  [[-97.2, 49.0], [-96.5, 43.5], [-95.9, 41.2], [-94.6, 39.1], [-94.6, 36.5], [-94.0, 33.0], [-93.8, 29.7]],
+  // MN–IA
+  [[-96.5, 43.5], [-91.2, 43.5]],
+  // IA–MO
+  [[-95.8, 40.6], [-91.5, 40.6]],
+  // MO–AR
+  [[-94.6, 36.5], [-89.7, 36.5]],
+  // AR–LA
+  [[-94.0, 33.0], [-91.1, 33.0]],
+  // Mississippi River border (MN/WI, IA/IL, MO/IL, MO/KY, AR/TN, AR/MS, LA/MS)
+  [[-92.2, 46.8], [-92.8, 44.8], [-91.2, 43.5], [-90.2, 41.8], [-91.4, 40.2], [-90.2, 38.6], [-89.2, 37.0], [-90.1, 35.1], [-91.1, 33.0], [-91.5, 31.0], [-89.7, 31.0], [-89.5, 30.2]],
+  // WI–IL
+  [[-90.6, 42.5], [-87.8, 42.5]],
+  // WI–MI (Upper Peninsula)
+  [[-90.4, 46.5], [-87.6, 45.1]],
+  // IL–IN & MI–IN/OH
+  [[-87.5, 41.8], [-87.5, 38.5], [-88.0, 37.8]],
+  [[-86.6, 41.7], [-83.4, 41.7]],
+  // IN–OH
+  [[-84.8, 41.7], [-84.8, 39.1]],
+
+  // === UNITED STATES (South & Appalachian Spine) ===
+  // Ohio River (IL/IN/OH – KY/WV)
+  [[-89.2, 37.0], [-87.5, 37.9], [-85.8, 38.3], [-84.5, 39.1], [-82.6, 38.4], [-80.6, 40.6]],
+  // KY–TN & VA–NC (36.5° N corridor)
+  [[-89.5, 36.5], [-75.9, 36.5]],
+  // TN–MS/AL/GA (35° N)
+  [[-90.2, 35.0], [-83.1, 35.0]],
+  // MS–AL
+  [[-88.2, 35.0], [-88.4, 30.3]],
+  // AL–GA
+  [[-85.6, 35.0], [-85.1, 32.8], [-85.0, 31.0]],
+  // AL/GA–FL
+  [[-87.6, 31.0], [-85.0, 31.0], [-84.9, 30.7], [-82.0, 30.5], [-81.4, 30.7]],
+  // GA–SC (Savannah River)
+  [[-83.3, 35.0], [-81.0, 32.0]],
+  // NC–SC
+  [[-83.1, 35.0], [-81.0, 35.1], [-78.6, 33.9]],
+  // TN–NC & KY–VA/WV
+  [[-84.3, 35.0], [-81.7, 36.6]],
+  [[-83.7, 36.6], [-82.0, 37.5], [-82.6, 38.4]],
+  // WV–VA & WV–PA/MD
+  [[-82.0, 37.5], [-80.2, 37.4], [-79.2, 38.8], [-77.7, 39.3]],
+  [[-80.5, 39.7], [-78.5, 39.7]],
+
+  // === UNITED STATES (Mid-Atlantic & New England) ===
+  // PA–MD/DE & PA–NY
+  [[-80.5, 39.7], [-75.5, 39.7]],
+  [[-79.8, 42.0], [-75.0, 42.0]],
+  // VA–MD (Potomac)
+  [[-77.7, 39.3], [-76.3, 38.0]],
+  // PA–NJ & NY–NJ
+  [[-75.5, 39.7], [-75.0, 41.3], [-73.9, 41.0]],
+  // NY–VT/MA/CT
+  [[-73.3, 45.0], [-73.5, 41.0]],
+  // VT–NH & NH–ME
+  [[-71.5, 45.0], [-72.5, 42.7]],
+  [[-71.0, 45.2], [-70.7, 43.1]],
+  // MA–VT/NH & MA–CT/RI
+  [[-73.5, 42.7], [-70.8, 42.8]],
+  [[-73.5, 42.0], [-71.1, 42.0]],
+  [[-71.8, 42.0], [-71.8, 41.3]],
+
+  // === CANADIAN PROVINCES ===
+  // YT–NT & BC–YT/NT (60° N)
+  [[-136.0, 68.5], [-128.0, 64.0], [-124.0, 60.0]],
+  [[-139.0, 60.0], [-95.0, 60.0]],
+  // BC–AB
+  [[-120.0, 60.0], [-120.0, 54.0], [-114.1, 49.0]],
+  // AB–SK & SK–MB & MB–ON & ON–QC
+  [[-110.0, 60.0], [-110.0, 49.0]],
+  [[-102.0, 60.0], [-101.4, 49.0]],
+  [[-89.0, 56.8], [-95.1, 52.8], [-95.1, 49.0]],
+  [[-79.5, 51.5], [-79.5, 47.4], [-74.6, 45.0]],
+  // NT–NU
+  [[-110.0, 69.0], [-102.0, 60.0]],
+
+  // === AUSTRALIAN STATES ===
+  // WA–NT/SA (129° E)
+  [[129.0, -14.8], [129.0, -31.7]],
+  // NT–SA (26° S) & NT–QLD (138° E)
+  [[129.0, -26.0], [141.0, -26.0]],
+  [[138.0, -16.8], [138.0, -26.0]],
+  // SA–QLD/NSW/VIC (141° E)
+  [[141.0, -26.0], [141.0, -37.8]],
+  // QLD–NSW (29° S) & NSW–VIC
+  [[141.0, -29.0], [153.5, -28.2]],
+  [[141.0, -34.0], [146.5, -36.0], [149.9, -37.5]],
+];
+
 const CITY_COORDS: Record<string, { lat: number; lon: number; country: string; wallX: number; wallY: number }> = {
   nashville: { lat: 36.1627, lon: -86.7816, country: 'USA', wallX: -6.9, wallY: 4.55 },
   memphis: { lat: 35.1495, lon: -90.049, country: 'USA', wallX: -8.2, wallY: 4.45 },
@@ -328,7 +594,7 @@ export function formatBookingDateLong(dateKey: string): string {
   });
 }
 
-/** Curated museum-wall Book Me sticky notes radiating cleanly around the raised 3D continents */
+/** Curated well-spaced global Book Me hubs so the tour map stays crisp and uncluttered */
 const BOOK_ME_WALL_HUBS: Array<{
   id: string;
   tone: StickyNoteTone;
@@ -361,7 +627,7 @@ const BOOK_ME_WALL_HUBS: Array<{
     dateLabel: 'Open Dates',
     budgetOrStatus: 'Local HQ',
     noteDetails: 'Studio sessions, live sets, private events, pop-ups & brand shoots out of Nashville HQ.',
-    tiltDeg: -3.2,
+    tiltDeg: -2.0,
   },
   {
     id: 'hub-los-angeles',
@@ -371,14 +637,14 @@ const BOOK_ME_WALL_HUBS: Array<{
     country: 'USA',
     lat: 34.0522,
     lon: -118.2437,
-    wallX: -11.35,
+    wallX: -11.1,
     wallY: 1.55,
     serviceTag: 'Music Video · Brand',
     headline: 'West Coast Bookings',
     dateLabel: 'Fly-In Open',
     budgetOrStatus: 'Custom Budget',
     noteDetails: 'Music videos, fashion lookbooks, studio features, listening parties & brand appearances.',
-    tiltDeg: 2.6,
+    tiltDeg: 2.0,
   },
   {
     id: 'hub-new-york',
@@ -395,7 +661,7 @@ const BOOK_ME_WALL_HUBS: Array<{
     dateLabel: 'Fly-In Open',
     budgetOrStatus: 'Custom Budget',
     noteDetails: 'Club performances, fashion week pop-ups, radio press runs & sponsor activations.',
-    tiltDeg: 3.1,
+    tiltDeg: 2.2,
   },
   {
     id: 'hub-atlanta',
@@ -412,75 +678,7 @@ const BOOK_ME_WALL_HUBS: Array<{
     dateLabel: 'Open Dates',
     budgetOrStatus: 'Fast Reply',
     noteDetails: 'In-studio collaborations, live club bookings, meet & greets & street promo.',
-    tiltDeg: -2.4,
-  },
-  {
-    id: 'hub-houston',
-    tone: 'book-me-warm',
-    city: 'Houston, TX',
-    shortCity: 'Houston',
-    country: 'USA',
-    lat: 29.7604,
-    lon: -95.3698,
-    wallX: -10.25,
-    wallY: -0.45,
-    serviceTag: 'Live Show · Hosting',
-    headline: 'Texas Tour Stop',
-    dateLabel: 'Open Dates',
-    budgetOrStatus: 'Club / Venue',
-    noteDetails: 'Headline sets, club hosting, listening parties & college bookings across Texas.',
-    tiltDeg: -1.9,
-  },
-  {
-    id: 'hub-miami',
-    tone: 'book-me-yellow',
-    city: 'Miami, FL',
-    shortCity: 'Miami',
-    country: 'USA',
-    lat: 25.7617,
-    lon: -80.1918,
-    wallX: -2.95,
-    wallY: -0.55,
-    serviceTag: 'VIP · Yacht / Club',
-    headline: 'Miami Weekend Sets',
-    dateLabel: 'Fly-In Open',
-    budgetOrStatus: 'VIP / Live',
-    noteDetails: 'VIP club appearances, private parties, music video shoots & brand weekends.',
-    tiltDeg: 2.3,
-  },
-  {
-    id: 'hub-toronto',
-    tone: 'pending',
-    city: 'Toronto, Canada',
-    shortCity: 'Toronto',
-    country: 'Canada',
-    lat: 43.6532,
-    lon: -79.3832,
-    wallX: -4.95,
-    wallY: 5.15,
-    serviceTag: 'North Tour · Radio',
-    headline: 'Canada Booking Hub',
-    dateLabel: 'Intl Open',
-    budgetOrStatus: 'Tour Routing',
-    noteDetails: 'Live showcases, radio drops, studio sessions & merch pop-ups in Toronto.',
-    tiltDeg: 1.8,
-  },
-  {
-    id: 'hub-sao-paulo',
-    tone: 'book-me-yellow',
-    city: 'São Paulo, Brazil',
-    shortCity: 'São Paulo',
-    country: 'Brazil',
-    lat: -23.5505,
-    lon: -46.6333,
-    wallX: -2.15,
-    wallY: -4.6,
-    serviceTag: 'Festival · Tour',
-    headline: 'South America Tour',
-    dateLabel: 'Tour Routing',
-    budgetOrStatus: 'Open Inquiry',
-    noteDetails: 'Festival bookings, fan meet & greets & regional tour routing across Brazil.',
-    tiltDeg: -2.9,
+    tiltDeg: -1.8,
   },
   {
     id: 'hub-london',
@@ -497,11 +695,11 @@ const BOOK_ME_WALL_HUBS: Array<{
     dateLabel: 'Intl Booking',
     budgetOrStatus: 'Tour Routing',
     noteDetails: 'Festival slots, UK club sets, radio guest spots & streetwear brand collabs.',
-    tiltDeg: -2.7,
+    tiltDeg: -2.0,
   },
   {
     id: 'hub-paris',
-    tone: 'request',
+    tone: 'book-me-yellow',
     city: 'Paris, France',
     shortCity: 'Paris',
     country: 'France',
@@ -514,75 +712,7 @@ const BOOK_ME_WALL_HUBS: Array<{
     dateLabel: 'Intl Booking',
     budgetOrStatus: 'Ambassador',
     noteDetails: 'IRL brand ambassador styling, showroom appearances & intimate showcase sets.',
-    tiltDeg: 2.8,
-  },
-  {
-    id: 'hub-berlin',
-    tone: 'pending',
-    city: 'Berlin, Germany',
-    shortCity: 'Berlin',
-    country: 'Germany',
-    lat: 52.52,
-    lon: 13.405,
-    wallX: 3.95,
-    wallY: 5.3,
-    serviceTag: 'Club Set · Visuals',
-    headline: 'Central Europe Stop',
-    dateLabel: 'Intl Open',
-    budgetOrStatus: 'Tour Routing',
-    noteDetails: 'Late-night live sets, creative shoots & European tour appearances.',
-    tiltDeg: -1.6,
-  },
-  {
-    id: 'hub-lagos',
-    tone: 'book-me-warm',
-    city: 'Lagos, Nigeria',
-    shortCity: 'Lagos',
-    country: 'Nigeria',
-    lat: 6.5244,
-    lon: 3.3792,
-    wallX: -1.45,
-    wallY: -2.4,
-    serviceTag: 'Intl Collab · Shows',
-    headline: 'West Africa Bookings',
-    dateLabel: 'Intl Booking',
-    budgetOrStatus: 'Open Inquiry',
-    noteDetails: 'Cross-border artist collabs, live festival appearances & media features.',
-    tiltDeg: 2.2,
-  },
-  {
-    id: 'hub-dubai',
-    tone: 'book-me-yellow',
-    city: 'Dubai, UAE',
-    shortCity: 'Dubai',
-    country: 'UAE',
-    lat: 25.2048,
-    lon: 55.2708,
-    wallX: 3.85,
-    wallY: -3.2,
-    serviceTag: 'VIP · Private Event',
-    headline: 'VIP Appearances',
-    dateLabel: 'Intl Booking',
-    budgetOrStatus: 'VIP / Private',
-    noteDetails: 'Private VIP performances, lounge hosting & luxury brand partnerships.',
-    tiltDeg: -2.1,
-  },
-  {
-    id: 'hub-mumbai',
-    tone: 'confirmed',
-    city: 'Mumbai, India',
-    shortCity: 'Mumbai',
-    country: 'India',
-    lat: 19.076,
-    lon: 72.8777,
-    wallX: 6.1,
-    wallY: -3.35,
-    serviceTag: 'Festival · Press',
-    headline: 'South Asia Hub',
-    dateLabel: 'Intl Open',
-    budgetOrStatus: 'Open Inquiry',
-    noteDetails: 'Festival bookings, press interviews & international creative collaborations.',
-    tiltDeg: 2.4,
+    tiltDeg: 2.0,
   },
   {
     id: 'hub-tokyo',
@@ -592,59 +722,68 @@ const BOOK_ME_WALL_HUBS: Array<{
     country: 'Japan',
     lat: 35.6762,
     lon: 139.6503,
-    wallX: 11.4,
+    wallX: 11.2,
     wallY: 2.35,
     serviceTag: 'Pop-Up · Merch',
     headline: 'Asia Tour & Capsule',
     dateLabel: 'Intl Booking',
     budgetOrStatus: 'Open Inquiry',
     noteDetails: 'Limited merch pop-ups, live sets, visual shoots & streetwear drops.',
-    tiltDeg: -3.0,
-  },
-  {
-    id: 'hub-seoul',
-    tone: 'request',
-    city: 'Seoul, South Korea',
-    shortCity: 'Seoul',
-    country: 'South Korea',
-    lat: 37.5665,
-    lon: 126.978,
-    wallX: 10.6,
-    wallY: 4.5,
-    serviceTag: 'Collab · Live Set',
-    headline: 'Seoul Creative Stop',
-    dateLabel: 'Intl Open',
-    budgetOrStatus: 'Open Inquiry',
-    noteDetails: 'Artist features, studio sessions, fashion styling & showcase appearances.',
-    tiltDeg: 2.5,
-  },
-  {
-    id: 'hub-sydney',
-    tone: 'pending',
-    city: 'Sydney, Australia',
-    shortCity: 'Sydney',
-    country: 'Australia',
-    lat: -33.8688,
-    lon: 151.2093,
-    wallX: 11.2,
-    wallY: -4.65,
-    serviceTag: 'Live Show · Press',
-    headline: 'AU / NZ Tour Stop',
-    dateLabel: 'Tour Routing',
-    budgetOrStatus: 'Open Inquiry',
-    noteDetails: 'Live venue dates, radio spots, listening parties & brand appearances.',
-    tiltDeg: -2.2,
+    tiltDeg: -2.0,
   },
 ];
 
 export function buildStickyNotePins(
   scheduledStops: GlobeScheduledStop[],
   savedBookings: SavedBookingCard[],
-  cityRequests: TourCityRequest[]
+  cityRequests: TourCityRequest[],
+  pastLivestreams: GlobeScheduledStop[] = []
 ): StickyNotePin[] {
   const byCityKey = new Map<string, StickyNotePin>();
+  const livestreamPins: StickyNotePin[] = [];
   const makeKey = (shortCity: string, lat: number, lon: number) =>
     `${shortCity.toLowerCase()}|${Math.round(lat)}|${Math.round(lon)}`;
+
+  // 0. Consolidated Purple Previous Livestream Pin (clean single pin on map holding all past Twitch replays)
+  const sortedStreams = [...pastLivestreams].sort((a, b) =>
+    b.dateKey > a.dateKey ? 1 : b.dateKey < a.dateKey ? -1 : 0
+  );
+  if (sortedStreams.length > 0) {
+    const latest = sortedStreams[0];
+    livestreamPins.push({
+      id: 'pin-livestream-twitch-hub',
+      tone: 'livestream',
+      city: 'Twitch · Nashville, TN',
+      shortCity:
+        sortedStreams.length > 1
+          ? `Twitch (${sortedStreams.length})`
+          : 'Twitch Live',
+      country: 'USA',
+      lat: 39.2,
+      lon: -91.5,
+      wallX: -6.9,
+      wallY: 4.5,
+      headline: latest.title || 'Previous Twitch Livestreams',
+      serviceTag: `${sortedStreams.length} Past ${sortedStreams.length === 1 ? 'Livestream' : 'Livestreams'}`,
+      dateLabel: formatBookingDateLong(latest.dateKey),
+      timeLabel: latest.timeLabel || 'Past Stream',
+      budgetOrStatus:
+        latest.viewCount && latest.viewCount > 0
+          ? `${latest.viewCount.toLocaleString()} views`
+          : 'Replay Live',
+      noteDetails:
+        sortedStreams.length > 1
+          ? `Latest replay from ${formatBookingDateLong(latest.dateKey)} plus ${sortedStreams.length - 1} more recorded Twitch streams below.`
+          : latest.description ||
+            `Previous Twitch livestream recorded on ${formatBookingDateLong(latest.dateKey)}.`,
+      tiltDeg: -1.6,
+      dateKey: latest.dateKey,
+      bookings: sortedStreams,
+      externalUrl: latest.externalUrl || 'https://www.twitch.tv/biggs717o/videos',
+      externalLabel: 'Watch Latest Replay',
+      viewCount: latest.viewCount,
+    });
+  }
 
   // 1. Live scheduled / booked / pending stops
   scheduledStops.forEach((stop) => {
@@ -806,5 +945,15 @@ export function buildStickyNotePins(
     }
   });
 
-  return Array.from(byCityKey.values());
+  const priorityPins: StickyNotePin[] = [];
+  const otherPins: StickyNotePin[] = [];
+  byCityKey.forEach((pin) => {
+    if (pin.tone === 'confirmed' || pin.tone === 'pending' || pin.tone === 'request') {
+      priorityPins.push(pin);
+    } else {
+      otherPins.push(pin);
+    }
+  });
+
+  return [...livestreamPins, ...priorityPins, ...otherPins];
 }

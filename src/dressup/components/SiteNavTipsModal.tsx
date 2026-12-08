@@ -10,7 +10,6 @@ import {
   Sparkles,
   Tag,
   Trophy,
-  Wind,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -114,42 +113,12 @@ const MODE_TIPS: Record<
       },
     ],
   },
-  cloth: {
-    title: '3D Cloth Physics Lab',
-    subtitle:
-      'Real-time Verlet cloth draping studio with interactive fabric grab, studio wind simulation, and .OBJ mesh import.',
-    tips: [
-      {
-        title: 'Grab & Pull Fabric in 3D',
-        detail:
-          'Click or touch directly on the garment to grab and tug the cloth in real time, or drag the studio backdrop to orbit 360°.',
-        badge: 'Drag',
-      },
-      {
-        title: 'Switch Fabrics, Silhouettes & Dye',
-        detail:
-          'Test Croc Leather, Champagne Silk, Plush Velour, or Heavy Cotton across Runway Coat, Silk Drape, and Studio Hanger silhouettes.',
-      },
-      {
-        title: 'Wind Gusts & Reset Drape',
-        detail:
-          'Adjust the studio fan slider, fire a wind gust (G), reset the drape (R), or collapse the control dock (H) for a clean view.',
-        badge: 'G / R / H',
-      },
-      {
-        title: 'Import NeDO / External .OBJ Meshes',
-        detail:
-          'Click Import .OBJ in the bottom dock to inspect any exported triangle .OBJ cloth mesh under the studio lights and active fabric shader.',
-      },
-    ],
-  },
 };
 
 const KEYBOARD_SHORTCUTS: { keys: string; action: string }[] = [
   { keys: '1', action: 'Switch to 3D Order Rack' },
   { keys: '2', action: 'Switch to Dress Up Fit Check' },
   { keys: '3', action: 'Switch to Lookbook & Saved Locker' },
-  { keys: '4', action: 'Switch to 3D Cloth Physics Lab' },
   { keys: '← / →', action: 'Step orders, Runway Lineup looks, or Lookbook spreads' },
   { keys: '?', action: 'Open or close Navigation & Tips guide' },
   { keys: 'Esc', action: 'Zoom out of rack close-up or close any open modal' },
@@ -267,7 +236,6 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                     { id: 'rack' as const, label: 'Order Rack', icon: Tag },
                     { id: 'queue' as const, label: 'Dress Up', icon: Sparkles },
                     { id: 'lookbook' as const, label: 'Lookbook & Locker', icon: Trophy },
-                    { id: 'cloth' as const, label: 'Cloth Lab', icon: Wind },
                     {
                       id: 'shortcuts' as const,
                       label: 'Shortcuts',

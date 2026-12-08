@@ -4,7 +4,6 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { TwitterFeedEmbed } from './TwitterFeedEmbed';
 import {
   Aperture,
   ArrowUpRight,
@@ -247,7 +246,7 @@ const CAREER_SKILL_GROUPS: { group: string; skills: string[] }[] = [
 interface ArtistBioZineProps {
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
   onOpenTip?: () => void;
-  /** Site & music analytics, shown under the socials cards and above the X feed. */
+  /** Site & music analytics, shown under the socials cards. */
   analyticsSlot?: React.ReactNode;
 }
 
@@ -1170,7 +1169,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip, analyticsSlot }: Art
           </div>
         )}
 
-        {/* Site & Music Analytics — under the socials cards, above the X feed */}
+        {/* Site & Music Analytics — under the socials cards */}
         {analyticsSlot && (
           <section
             aria-label="Site and music analytics"
@@ -1179,9 +1178,6 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip, analyticsSlot }: Art
             {analyticsSlot}
           </section>
         )}
-
-        {/* Live X (Twitter) feed — right before the resume / creative credits */}
-        <TwitterFeedEmbed handle="biggs717o" />
 
         {/* ==================================================================== */}
         {/* OFFICIAL LINKEDIN & CREATIVE CREDITS (NO PERSONAL RESUME INFO)       */}

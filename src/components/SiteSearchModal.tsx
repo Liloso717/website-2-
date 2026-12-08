@@ -186,6 +186,7 @@ export function SiteSearchModal({
         'Endorsements',
         'Model',
         'Pay Me to Post',
+        'Pay Me to Tweet',
         'Promo / Advertising',
         'Billboards',
         'Commercial',

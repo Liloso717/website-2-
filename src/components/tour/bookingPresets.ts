@@ -60,7 +60,13 @@ export const BOOK_ME_PRESETS: BookMePresetItem[] = [
   {
     label: 'Pay Me to Post',
     value: 'Pay Me to Post',
-    detail: 'Sponsored IG posts, stories, TikTok & X shoutouts',
+    detail: 'Sponsored IG posts, stories & TikTok shoutouts',
+    group: 'ads',
+  },
+  {
+    label: 'Pay Me to Tweet',
+    value: 'Pay Me to Tweet',
+    detail: 'Sponsored X / Twitter posts, quote tweets, threads & promo shoutouts',
     group: 'ads',
   },
   {
@@ -143,19 +149,6 @@ export const BOOK_ME_PRESETS: BookMePresetItem[] = [
     group: 'collabs',
   },
   // 04. BOOK ME — IRL & LIVE APPEARANCES
-  {
-    label: 'Live Booking & Tour Calendar',
-    value: '__OPEN_LIVE_CALENDAR__',
-    detail: 'View real-time open dates, events & request your date on the live calendar',
-    group: 'book-me',
-  },
-  {
-    label: '3D World Map & Sticky Notes',
-    value: '3D World Map & Sticky Notes',
-    detail: 'Orbit the 3D gallery world map, inspect pinned Book Me sticky notes & lock your city',
-    group: 'book-me',
-    routeTo: 'tour-map',
-  },
   {
     label: 'City Stop for Tour',
     value: 'City Stop for Tour',

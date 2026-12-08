@@ -41,6 +41,7 @@ import {
   subscribeTourCityRequests,
 } from '../services/community';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
+import { CalendarDayStickyPopup } from './CalendarDayStickyPopup';
 import { playIpodSound } from '../utils/ipodSounds';
 import type { GlobeScheduledStop } from './WorldBookingMap';
 const WorldBookingMap = lazy(() =>
@@ -88,6 +89,7 @@ const BOOKING_SERVICE_OPTIONS = [
   'Guest Speaker / Podcast',
   'Work Out With Me',
   'Stream Cameo',
+  'Pay Me to Tweet',
   'Brand Collab / Commercial',
 ] as const;
 
@@ -369,6 +371,7 @@ export function LiveCalendarModal({
   onOpenBookMeWithDate,
 }: LiveCalendarModalProps) {
   const calendarSectionRef = useRef<HTMLElement | null>(null);
+  const tourRequestSectionRef = useRef<HTMLElement | null>(null);
   const today = useMemo(() => new Date(), []);
   const todayKey = useMemo(
     () => toDateKey(today.getFullYear(), today.getMonth(), today.getDate()),
@@ -390,6 +393,19 @@ export function LiveCalendarModal({
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() =>
     initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : todayKey
   );
+  const [stickyPopupDateKey, setStickyPopupDateKey] = useState<string | null>(null);
+  const [personalDayNotes, setPersonalDayNotes] = useState<Record<string, string>>(() => {
+    try {
+      const raw = window.localStorage.getItem('biggs_live_calendar_sticky_notes_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed as Record<string, string>;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return {};
+  });
   const [pastLivestreams, setPastLivestreams] = useState<LiveScheduleEvent[]>([]);
 
   // Real-Time Firestore Booking Availability state (unified into this single live calendar)
@@ -732,6 +748,32 @@ export function LiveCalendarModal({
     onTriggerHaptic(6);
   };
 
+  const handleSavePersonalDayNote = (dateKey: string, note: string) => {
+    setPersonalDayNotes((prev) => {
+      const next = { ...prev };
+      if (note.trim()) next[dateKey] = note.trim();
+      else delete next[dateKey];
+      try {
+        window.localStorage.setItem('biggs_live_calendar_sticky_notes_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const handleShiftPopupDay = (deltaDays: number) => {
+    const baseKey = stickyPopupDateKey || selectedDateKey;
+    const [y, m, d] = baseKey.split('-').map(Number);
+    const shifted = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+    const nextKey = toDateKey(shifted.getFullYear(), shifted.getMonth(), shifted.getDate());
+    setCurrentYear(shifted.getFullYear());
+    setCurrentMonth(shifted.getMonth());
+    setSelectedDateKey(nextKey);
+    setStickyPopupDateKey(nextKey);
+    onTriggerHaptic(5);
+  };
+
   const handleAddToGoogleCalendar = (event: LiveScheduleEvent) => {
     onTriggerHaptic(8);
     setPendingBooking({
@@ -786,6 +828,25 @@ export function LiveCalendarModal({
     return [...fromBooked, ...fromPending];
   }, [availabilityByDate]);
 
+  const pastLivestreamsForMap = useMemo<GlobeScheduledStop[]>(() => {
+    return pastLivestreams.map((evt) => ({
+      id: evt.id,
+      title: evt.title,
+      locationLabel: evt.locationLabel,
+      cityLabel: 'Twitch · Nashville, TN',
+      dateKey: evt.dateKey,
+      timeLabel: evt.timeLabel,
+      status: 'livestream',
+      categoryLabel: 'Past Livestream',
+      description: evt.description,
+      startISO: evt.startISO,
+      endISO: evt.endISO,
+      externalUrl: evt.externalUrl,
+      externalLabel: evt.externalLabel,
+      viewCount: evt.viewCount,
+    }));
+  }, [pastLivestreams]);
+
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-20 sm:pb-4 animate-fadeIn text-[#11151E]">
       {/* Liquid Glass Top Title Bar */}
@@ -806,14 +867,81 @@ export function LiveCalendarModal({
         </div>
       </div>
 
-      {/* 1. HANGING CLIP EDITORIAL CALENDAR STRIP + LIQUID GLASS CONTROLS */}
-      <section ref={calendarSectionRef} className="relative pt-1">
+      {/* UNIFIED BLENDED TOUR MAP + LIVE CALENDAR HANGING EDITORIAL SHEET */}
+      <section className="relative pt-1">
         <MetallicBinderClipSvg />
 
-        <div className="relative z-10 rounded-[22px] overflow-hidden shadow-[0_22px_50px_-14px_rgba(15,23,42,0.38)] border border-white/85">
-          {/* Editorial Color-Blocked Top Header Band (with tiny stars like IMG_3663) */}
+        <div className="relative z-10 rounded-[24px] overflow-hidden shadow-[0_22px_50px_-14px_rgba(15,23,42,0.4)] border border-white/85">
+          {/* Top Half: Blended Interactive Tour Map + Tour Merch Dates Roster */}
+          <Suspense
+            fallback={
+              <div className="bg-[#141311] p-6 text-center text-xs text-white/60">
+                Loading tour map…
+              </div>
+            }
+          >
+            <WorldBookingMap
+              blended
+              scheduledStops={combinedGlobeStops}
+              cityRequests={cityRequests}
+              pastLivestreams={pastLivestreamsForMap}
+              onSelectDateKey={(dateKey) => {
+                handleJumpToDate(dateKey);
+                setStickyPopupDateKey(dateKey);
+                calendarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              onAddBookingToCalendar={(stop) => {
+                onTriggerHaptic(8);
+                const fallbackStart = buildLocalIso(stop.dateKey, '19:00');
+                const fallbackEnd = buildLocalIso(stop.dateKey, '22:00');
+                setPendingBooking({
+                  type: 'tour',
+                  summary: `Thewclubbiggs: ${stop.title}`,
+                  description:
+                    stop.description ||
+                    `${stop.categoryLabel || 'Live Booking'} in ${stop.cityLabel || stop.locationLabel}`,
+                  location: stop.locationLabel || stop.cityLabel || 'Nashville, TN',
+                  startDateTime: stop.startISO || fallbackStart,
+                  endDateTime: stop.endISO || fallbackEnd,
+                  displayDate: formatAgendaDateHeading(stop.dateKey),
+                  displayTime: stop.timeLabel || '7:00 PM – 10:00 PM',
+                  attendeeEmail: currentUser?.email || undefined,
+                });
+              }}
+              onRequestCityStop={(city, country) => {
+                setReqCity(city);
+                setReqCountry(country);
+                setShowTourRequest(true);
+                onTriggerHaptic(8);
+                window.requestAnimationFrame(() => {
+                  tourRequestSectionRef.current?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start',
+                  });
+                });
+              }}
+              onBookCity={(city, country) => {
+                setBookCity(`${city}, ${country}`);
+                setShowBookingForm(true);
+                handleJumpNextOpen();
+                calendarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                onTriggerHaptic(8);
+              }}
+            />
+          </Suspense>
+
+          {/* Seamless Star Seam Blending Tour Map into Monthly Live Calendar */}
           <div
-            className="px-4 pt-5 pb-3 flex items-center justify-between gap-2"
+            aria-hidden="true"
+            className="bg-[#111318] border-y border-white/10 text-[#E2C59B]/80 text-[10px] tracking-[0.8em] py-1 text-center overflow-hidden whitespace-nowrap select-none"
+          >
+            ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★
+          </div>
+
+          {/* Bottom Half: Blended Editorial Monthly Calendar */}
+          <div
+            ref={calendarSectionRef as React.RefObject<HTMLDivElement>}
+            className="px-4 pt-3.5 pb-3 flex items-center justify-between gap-2"
             style={{
               backgroundColor: monthTheme.headerBg,
               color: monthTheme.headerText,
@@ -889,15 +1017,15 @@ export function LiveCalendarModal({
               ))}
             </div>
 
-            {/* Day Grid with Dotted Editorial Week Dividers */}
-            <div className="grid grid-cols-7 gap-1">
+            {/* Day Grid with Readable Sticky Notes Right Inside Each Calendar Cell */}
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {calendarCells.map((cell, idx) => {
                 const isRowEnd = idx < calendarCells.length - 7;
                 if (!cell) {
                   return (
                     <div
                       key={`empty-${idx}`}
-                      className={`h-11 sm:h-12 ${
+                      className={`min-h-[68px] sm:min-h-[82px] ${
                         isRowEnd ? 'border-b border-dotted border-black/20' : ''
                       }`}
                     />
@@ -911,20 +1039,94 @@ export function LiveCalendarModal({
                 const availSlot = availabilityByDate[cell.dateKey];
                 const availStatus: BookingAvailabilityStatus = availSlot?.status || 'open';
 
-                const eventDots = dayEvents.slice(0, 3).map((evt) => ({
-                  id: evt.id,
-                  color: CATEGORY_META[evt.category].dotHex,
-                }));
+                const livestreamEvent = dayEvents.find((evt) => evt.category === 'livestream');
+                const primaryEvent = livestreamEvent || dayEvents[0] || null;
+                const personalNoteText = personalDayNotes[cell.dateKey]?.trim() || '';
+                const hasPersonalNote = Boolean(personalNoteText);
 
-                const statusTag = !isPast
-                  ? availStatus === 'booked'
-                    ? 'BKD'
-                    : availStatus === 'blocked'
-                    ? 'HLD'
-                    : availStatus === 'pending'
-                    ? `${availSlot?.requestCount || 1}r`
-                    : ''
-                  : '';
+                const getCategoryStickyStyle = (cat: CalendarEventCategory) => {
+                  if (cat === 'livestream') {
+                    return { bg: '#DFC4FE', border: '#9333EA', fold: '#C084FC', ink: '#240C4B' };
+                  }
+                  if (cat === 'experience') {
+                    return { bg: '#CBE3BE', border: '#6C9E55', fold: '#B2D39F', ink: '#172812' };
+                  }
+                  if (cat === 'tour') {
+                    return { bg: '#F394A7', border: '#C94B67', fold: '#E57A90', ink: '#301018' };
+                  }
+                  return { bg: '#81B9E4', border: '#4A8BC0', fold: '#69A6D6', ink: '#0F2233' };
+                };
+
+                // Determine the single crisp, readable sticky note shown inside this day cell
+                let cellSticky: {
+                  bg: string;
+                  border: string;
+                  fold: string;
+                  ink: string;
+                  topTag: string;
+                  subText?: string;
+                } | null = null;
+
+                if (primaryEvent) {
+                  const st = getCategoryStickyStyle(primaryEvent.category);
+                  cellSticky = {
+                    ...st,
+                    topTag:
+                      primaryEvent.category === 'livestream'
+                        ? 'LIVE'
+                        : primaryEvent.category === 'tour'
+                        ? 'TOUR'
+                        : primaryEvent.category === 'experience'
+                        ? 'EXP'
+                        : 'EVENT',
+                    subText: primaryEvent.title,
+                  };
+                } else if (!isPast && availStatus === 'booked') {
+                  cellSticky = {
+                    bg: '#F394A7',
+                    border: '#C94B67',
+                    fold: '#DF748C',
+                    ink: '#330D16',
+                    topTag: 'BOOKED',
+                    subText: availSlot?.cityLabel?.trim() || availSlot?.publicNote?.trim() || 'Show',
+                  };
+                } else if (!isPast && availStatus === 'pending') {
+                  cellSticky = {
+                    bg: '#F9B478',
+                    border: '#D67F38',
+                    fold: '#EA9E5C',
+                    ink: '#331A06',
+                    topTag: `${availSlot?.requestCount || 1} REQ`,
+                    subText: availSlot?.cityLabel?.trim() || 'Hold',
+                  };
+                } else if (!isPast && availStatus === 'blocked') {
+                  cellSticky = {
+                    bg: '#D8DCE3',
+                    border: '#8E96A5',
+                    fold: '#BFC5D0',
+                    ink: '#242933',
+                    topTag: 'HOLD',
+                  };
+                } else if (hasPersonalNote) {
+                  cellSticky = {
+                    bg: '#CBE3BE',
+                    border: '#6C9E55',
+                    fold: '#B2D39F',
+                    ink: '#172812',
+                    topTag: 'NOTE',
+                    subText: personalNoteText,
+                  };
+                } else if (!isPast) {
+                  cellSticky = {
+                    bg: '#F3E99A',
+                    border: '#CBB94E',
+                    fold: '#E3D578',
+                    ink: '#292308',
+                    topTag: 'OPEN',
+                  };
+                }
+
+                const noteTiltDeg = ((cell.day * 5) % 5) - 2;
 
                 return (
                   <div
@@ -934,100 +1136,135 @@ export function LiveCalendarModal({
                     <button
                       type="button"
                       onClick={() => {
+                        playIpodSound('select');
                         setSelectedDateKey(cell.dateKey);
+                        setStickyPopupDateKey(cell.dateKey);
                         onTriggerHaptic(6);
                       }}
                       aria-label={`${formatAgendaDateHeading(cell.dateKey)}, ${
                         isPast ? 'past date' : `booking ${availStatus}`
-                      }${dayEvents.length > 0 ? `, ${dayEvents.length} items` : ''}`}
+                      }${dayEvents.length > 0 ? `, ${dayEvents.length} items` : ''}${
+                        hasPersonalNote ? ', has pinned note' : ''
+                      }`}
                       aria-pressed={isSelected}
-                      className={`w-full h-11 sm:h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer tabular-nums ${
+                      className={`w-full min-h-[68px] sm:min-h-[82px] p-1 sm:p-1.5 rounded-xl flex flex-col items-stretch justify-between gap-1 text-left transition-all cursor-pointer tabular-nums ${
                         isSelected
-                          ? 'lg-pill lg-cyan !rounded-xl text-white font-extrabold'
+                          ? 'lg-pill lg-cyan !rounded-xl text-white font-extrabold ring-2 ring-[#0E7490]'
                           : isToday
                           ? 'bg-black/85 text-[#F7DF94] font-bold shadow-sm'
+                          : livestreamEvent
+                          ? 'bg-purple-200/65 hover:bg-purple-200/90 text-[#240C4B] font-bold border border-purple-500/40'
                           : !isPast && availStatus === 'booked'
-                          ? 'bg-rose-900/20 hover:bg-rose-900/30 text-[#591220] font-bold border border-rose-800/35'
+                          ? 'bg-rose-900/15 hover:bg-rose-900/25 text-[#591220] font-bold border border-rose-800/30'
                           : !isPast && availStatus === 'blocked'
-                          ? 'bg-black/10 text-black/45 line-through font-medium'
+                          ? 'bg-black/8 text-black/45 font-medium'
                           : !isPast && availStatus === 'pending'
-                          ? 'bg-amber-400/35 hover:bg-amber-400/50 text-[#3B2506] font-bold border border-amber-700/35'
+                          ? 'bg-amber-400/25 hover:bg-amber-400/40 text-[#3B2506] font-bold border border-amber-700/30'
                           : dayEvents.length > 0
-                          ? 'bg-white/75 hover:bg-white text-[#10141D] font-bold border border-black/15 shadow-xs'
-                          : 'bg-transparent hover:bg-black/10 font-semibold'
+                          ? 'bg-white/80 hover:bg-white text-[#10141D] font-bold border border-black/15 shadow-xs'
+                          : 'bg-white/25 hover:bg-white/55 font-semibold'
                       }`}
                     >
-                      <span className="text-xs sm:text-[13px] leading-none">{cell.day}</span>
-                      <span
-                        className="flex items-center justify-center gap-0.5 h-2"
-                        aria-hidden="true"
-                      >
-                        {statusTag ? (
-                          <span
-                            className={`text-[11px] font-mono font-extrabold uppercase leading-none ${
-                              isSelected
-                                ? 'text-white'
-                                : availStatus === 'booked'
-                                ? 'text-rose-900'
-                                : availStatus === 'pending'
-                                ? 'text-amber-950'
-                                : 'text-black/55'
-                            }`}
-                          >
-                            {statusTag}
+                      <div className="flex items-center justify-between gap-0.5 px-0.5">
+                        <span className="text-xs sm:text-[13px] font-extrabold leading-none">
+                          {cell.day}
+                        </span>
+                        {dayEvents.length > 1 && (
+                          <span className="text-[9px] font-mono font-black px-1 rounded bg-black/15 leading-tight">
+                            +{dayEvents.length - 1}
                           </span>
-                        ) : eventDots.length > 0 ? (
-                          eventDots.map((dot) => (
-                            <span
-                              key={dot.id}
-                              className="w-1.5 h-1.5 rounded-full"
-                              style={{
-                                backgroundColor: isSelected ? '#FFFFFF' : dot.color,
-                              }}
-                            />
-                          ))
-                        ) : !isPast ? (
+                        )}
+                      </div>
+
+                      {cellSticky ? (
+                        <div
+                          className="relative flex-1 min-h-[34px] sm:min-h-[42px] w-full rounded-[4px] px-1 sm:px-1.5 py-1 flex flex-col justify-center overflow-hidden shadow-[0_2px_4px_rgba(0,0,0,0.2)]"
+                          style={{
+                            backgroundColor: cellSticky.bg,
+                            border: `1.5px solid ${cellSticky.border}`,
+                            color: cellSticky.ink,
+                            transform: `rotate(${noteTiltDeg * 0.6}deg)`,
+                          }}
+                        >
+                          <span className="text-[9.5px] sm:text-[10.5px] font-mono font-black uppercase leading-none tracking-tight truncate">
+                            {cellSticky.topTag}
+                          </span>
+                          {cellSticky.subText && (
+                            <span className="text-[9px] sm:text-[10px] font-bold leading-[1.15] mt-0.5 line-clamp-2 break-words opacity-90">
+                              {cellSticky.subText}
+                            </span>
+                          )}
+                          {/* Folded corner */}
                           <span
-                            className="w-1 h-1 rounded-full"
+                            aria-hidden="true"
+                            className="absolute right-0 bottom-0 w-[6px] h-[6px]"
                             style={{
-                              backgroundColor: isSelected ? '#FFFFFF' : '#059669',
-                              opacity: isSelected ? 0.9 : 0.65,
+                              background: `linear-gradient(135deg, ${cellSticky.fold} 50%, rgba(0,0,0,0.18) 50%)`,
                             }}
                           />
-                        ) : null}
-                      </span>
+                        </div>
+                      ) : (
+                        <div className="flex-1" />
+                      )}
                     </button>
                   </div>
                 );
               })}
             </div>
 
-            {/* Editorial Month Footnote + Legend */}
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 opacity-90">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full shrink-0 bg-emerald-600 border border-black/20" />
-                  <span>Open</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full shrink-0 bg-amber-500 border border-black/20" />
-                  <span>Pending</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full shrink-0 bg-rose-700 border border-black/20" />
-                  <span>Booked</span>
-                </span>
-                {(['event', 'experience', 'livestream'] as CalendarEventCategory[]).map((cat) => (
-                  <span key={cat} className="inline-flex items-center gap-1.5">
+            {/* Editorial Month Footnote + Interactive Sticky Note Legend */}
+            <div className="pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                {[
+                  { label: 'Open', bg: '#F3E99A', border: '#CBB94E', fold: '#E3D578' },
+                  { label: 'Pending', bg: '#F9B478', border: '#D67F38', fold: '#EA9E5C' },
+                  { label: 'Booked', bg: '#F394A7', border: '#C94B67', fold: '#DF748C' },
+                  { label: CATEGORY_META.event.label, bg: '#81B9E4', border: '#4A8BC0', fold: '#69A6D6' },
+                  { label: CATEGORY_META.experience.label, bg: '#CBE3BE', border: '#7EAD67', fold: '#B2D39F' },
+                ].map((item, lIdx) => (
+                  <span key={item.label} className="inline-flex items-center gap-1.5 opacity-95">
                     <span
-                      className="w-2 h-2 rounded-full shrink-0 border border-black/20"
-                      style={{ backgroundColor: CATEGORY_META[cat].dotHex }}
-                    />
-                    <span>{CATEGORY_META[cat].label}</span>
+                      className="relative inline-block w-3.5 h-3.5 rounded-[2px] shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                      style={{
+                        backgroundColor: item.bg,
+                        border: `1.5px solid ${item.border}`,
+                        transform: `rotate(${lIdx % 2 === 0 ? -3 : 3}deg)`,
+                      }}
+                    >
+                      <span
+                        className="absolute right-0 bottom-0 w-[4px] h-[4px]"
+                        style={{
+                          background: `linear-gradient(135deg, ${item.fold} 50%, rgba(0,0,0,0.18) 50%)`,
+                        }}
+                      />
+                    </span>
+                    <span className="font-bold">{item.label}</span>
                   </span>
                 ))}
+
+                {/* Interactive Purple Sticky Pill for Previous Livestreams */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playIpodSound('select');
+                    const newest = [...pastLivestreams].sort(
+                      (a, b) => b.sortTimestamp - a.sortTimestamp
+                    )[0];
+                    if (newest) {
+                      handleJumpToDate(newest.dateKey);
+                      setStickyPopupDateKey(newest.dateKey);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#DFC4FE] border border-[#9333EA] text-[#240C4B] font-extrabold shadow-xs hover:brightness-95 cursor-pointer transition-all"
+                  title="Jump to latest purple Previous Livestream sticky note"
+                >
+                  <Tv className="w-3 h-3 text-[#6B21A8] shrink-0" />
+                  <span>
+                    Past Livestream{pastLivestreams.length > 0 ? ` (${pastLivestreams.length})` : ''}
+                  </span>
+                </button>
               </div>
-              <span className="font-semibold opacity-75 tabular-nums">
+              <span className="font-bold opacity-80 tabular-nums">
                 {formatMonthLabel(currentYear, currentMonth)}
               </span>
             </div>
@@ -1084,482 +1321,176 @@ export function LiveCalendarModal({
         </div>
       </section>
 
-      {/* 2. SELECTED DATE AGENDA & REAL-TIME BOOKING REQUESTS (UNIFIED LIVE CALENDAR) */}
-      <section className="lg-card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-2.5 pb-2.5 border-b border-white/15">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono uppercase tracking-[0.18em]">
-              <span className="text-[#7CC8FF]">Selected Date</span>
-              <span aria-hidden="true" className="text-white/30">
-                ·
-              </span>
-              {isSelectedDatePast ? (
-                <span className="text-slate-400">Past Date</span>
-              ) : selectedAvailabilityStatus === 'open' ? (
-                <span className="text-emerald-300 font-bold">Open for Booking</span>
-              ) : selectedAvailabilityStatus === 'pending' ? (
-                <span className="text-amber-300 font-bold">
-                  Pending ({selectedSlot?.requestCount || 1}{' '}
-                  {(selectedSlot?.requestCount || 1) === 1 ? 'inquiry' : 'inquiries'})
-                </span>
-              ) : selectedAvailabilityStatus === 'booked' ? (
-                <span className="text-rose-300 font-bold">
-                  Booked{selectedSlot?.cityLabel ? ` · ${selectedSlot.cityLabel}` : ''}
-                </span>
-              ) : (
-                <span className="text-slate-300 font-bold">Hold / Unavailable</span>
-              )}
-            </div>
-            <h3
-              className="text-base sm:text-lg font-semibold text-white tabular-nums mt-0.5"
-              style={{ fontFamily: 'var(--font-heading)' }}
-            >
-              {formatAgendaDateHeading(selectedDateKey)}
-            </h3>
-            {selectedSlot?.publicNote && (
-              <p className="text-xs text-[#F7DF94] mt-0.5">{selectedSlot.publicNote}</p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {canRequestBookingOnSelected && (
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic(8);
-                  setShowBookingForm((prev) => !prev);
-                }}
-                className="lg-pill lg-sunset h-9 px-3.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <CalendarCheck2 className="w-3.5 h-3.5" />
-                <span>{showBookingForm ? 'Hide Booking Form' : 'Request This Date'}</span>
-              </button>
-            )}
-            {canRequestBookingOnSelected && onOpenBookMeWithDate && (
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic(6);
-                  onOpenBookMeWithDate(selectedDateKey, selectedSlot?.cityLabel);
-                }}
-                className="lg-pill lg-obsidian h-9 px-3 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-              >
-                <span>Book Me Sheet</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Receipt confirmation after direct date booking */}
-        {bookReceipt && (
-          <div className="animate-fadeIn">
+      {/* On-demand Direct Booking Request Form / Receipt (only shown when triggered from a Day Sticky or Tour Map) */}
+      {(bookReceipt || (canRequestBookingOnSelected && showBookingForm)) && (
+        <section className="lg-card p-4 sm:p-5 space-y-3 animate-fadeIn">
+          {bookReceipt && (
             <CrumpleReceipt
               receipt={bookReceipt}
               actionLabel="Request Another Date"
               onAction={() => setBookReceipt(null)}
             />
-          </div>
-        )}
+          )}
 
-        {/* Direct Live Booking Request Form right inside the Unified Live Calendar */}
-        {canRequestBookingOnSelected && showBookingForm && !bookReceipt && (
-          <form
-            onSubmit={handleSubmitDirectBooking}
-            className="rounded-2xl border border-[#F0C24B]/35 bg-white/[0.05] p-3.5 sm:p-4 space-y-3 animate-fadeIn"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Ticket className="w-3.5 h-3.5 text-[#F0C24B]" />
-                <span>Book {formatShortDate(selectedDateKey)} Directly</span>
+          {canRequestBookingOnSelected && showBookingForm && !bookReceipt && (
+            <form
+              onSubmit={handleSubmitDirectBooking}
+              className="rounded-2xl border border-[#F0C24B]/35 bg-white/[0.05] p-3.5 sm:p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Ticket className="w-3.5 h-3.5 text-[#F0C24B]" />
+                  <span>Book {formatAgendaDateHeading(selectedDateKey)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBookingForm(false)}
+                  className="text-xs font-mono text-slate-300 hover:text-white bg-transparent border-0 cursor-pointer"
+                >
+                  Hide ×
+                </button>
               </div>
-              <span className="text-[12px] font-mono text-slate-300">
-                Syncs live to calendar &amp; Owner Inbox
-              </span>
-            </div>
 
-            {bookError && (
-              <div className="rounded-xl bg-rose-500/15 border border-rose-400/40 px-3 py-2 text-xs text-rose-200">
-                {bookError}
-              </div>
-            )}
+              {bookError && (
+                <div className="rounded-xl bg-rose-500/15 border border-rose-400/40 px-3 py-2 text-xs text-rose-200">
+                  {bookError}
+                </div>
+              )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
-                required
-                type="text"
-                maxLength={100}
-                value={bookName}
-                onChange={(e) => setBookName(e.target.value)}
-                placeholder="Your Name / Brand / Promoter *"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
-              />
-              <input
-                required
-                type="email"
-                maxLength={150}
-                value={bookEmail}
-                onChange={(e) => setBookEmail(e.target.value)}
-                placeholder="Contact Email *"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
-              />
-              <select
-                value={bookType}
-                onChange={(e) => setBookType(e.target.value)}
-                aria-label="Booking type"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs bg-[#11151E] text-white"
-              >
-                {BOOKING_SERVICE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-              <input
-                required
-                type="text"
-                maxLength={80}
-                value={bookCity}
-                onChange={(e) => setBookCity(e.target.value)}
-                placeholder="City / State or Remote *"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
-              />
-              <input
-                type="text"
-                maxLength={80}
-                value={bookVenue}
-                onChange={(e) => setBookVenue(e.target.value)}
-                placeholder="Venue / Studio / Platform"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
-              />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
-                  type="time"
-                  value={bookTime}
-                  onChange={(e) => setBookTime(e.target.value)}
-                  aria-label="Start time"
-                  className="lg-field rounded-xl px-3 py-2.5 text-xs"
+                  required
+                  type="text"
+                  maxLength={100}
+                  value={bookName}
+                  onChange={(e) => setBookName(e.target.value)}
+                  placeholder="Your Name / Brand / Promoter *"
+                  className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
+                />
+                <input
+                  required
+                  type="email"
+                  maxLength={150}
+                  value={bookEmail}
+                  onChange={(e) => setBookEmail(e.target.value)}
+                  placeholder="Contact Email *"
+                  className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
+                />
+                <select
+                  value={bookType}
+                  onChange={(e) => setBookType(e.target.value)}
+                  aria-label="Booking type"
+                  className="lg-field rounded-xl px-3.5 py-2.5 text-xs bg-[#11151E] text-white"
+                >
+                  {BOOKING_SERVICE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  required
+                  type="text"
+                  maxLength={80}
+                  value={bookCity}
+                  onChange={(e) => setBookCity(e.target.value)}
+                  placeholder="City / State or Remote *"
+                  className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
                 />
                 <input
                   type="text"
-                  maxLength={50}
-                  value={bookBudget}
-                  onChange={(e) => setBookBudget(e.target.value)}
-                  placeholder="Budget ($)"
-                  className="lg-field rounded-xl px-3 py-2.5 text-xs"
+                  maxLength={80}
+                  value={bookVenue}
+                  onChange={(e) => setBookVenue(e.target.value)}
+                  placeholder="Venue / Studio / Platform"
+                  className="lg-field rounded-xl px-3.5 py-2.5 text-xs"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="time"
+                    value={bookTime}
+                    onChange={(e) => setBookTime(e.target.value)}
+                    aria-label="Start time"
+                    className="lg-field rounded-xl px-3 py-2.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    maxLength={50}
+                    value={bookBudget}
+                    onChange={(e) => setBookBudget(e.target.value)}
+                    placeholder="Budget ($)"
+                    className="lg-field rounded-xl px-3 py-2.5 text-xs"
+                  />
+                </div>
+                <input
+                  type="tel"
+                  maxLength={40}
+                  value={bookPhone}
+                  onChange={(e) => setBookPhone(e.target.value)}
+                  placeholder="Phone / WhatsApp (optional)"
+                  className="lg-field rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2"
                 />
               </div>
-              <input
-                type="tel"
-                maxLength={40}
-                value={bookPhone}
-                onChange={(e) => setBookPhone(e.target.value)}
-                placeholder="Phone / WhatsApp (optional)"
-                className="lg-field rounded-xl px-3.5 py-2.5 text-xs sm:col-span-2"
-              />
-            </div>
 
-            <textarea
-              rows={2}
-              maxLength={400}
-              value={bookNotes}
-              onChange={(e) => setBookNotes(e.target.value)}
-              placeholder="Event details, set length, travel coverage, or production notes..."
-              className="w-full lg-field rounded-xl px-3.5 py-2.5 text-xs resize-y"
-            />
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="submit"
-                disabled={bookSubmitting}
-                className="lg-pill lg-sunset h-10 px-5 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>
-                  {bookSubmitting
-                    ? 'Sending Request...'
-                    : `Submit Booking Request (${formatShortDate(selectedDateKey)})`}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const { startISO, endISO } = buildSafeISODateTime(
-                    selectedDateKey,
-                    bookTime || '20:00',
-                    180
-                  );
-                  setPendingBooking({
-                    type: 'tour',
-                    summary: `Booking Hold (${bookType}): ${bookCity.trim() || 'TBD'}`,
-                    description: `Requested via Live Calendar.\nType: ${bookType}\nVenue: ${
-                      bookVenue.trim() || 'TBD'
-                    }\nBudget: ${bookBudget.trim() || 'Quote'}\nNotes: ${
-                      bookNotes.trim() || 'None'
-                    }\nContact: ${BIZ_CONTACT.email}`,
-                    location: [bookVenue.trim(), bookCity.trim()].filter(Boolean).join(', ') || 'TBD',
-                    startDateTime: startISO,
-                    endDateTime: endISO,
-                    displayDate: formatAgendaDateHeading(selectedDateKey),
-                    displayTime: bookTime || '20:00',
-                    attendeeEmail: bookEmail.trim() || currentUser?.email || undefined,
-                  });
-                }}
-                className="lg-pill lg-obsidian h-10 px-4 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <Calendar className="w-3.5 h-3.5 text-[#F7DF94]" />
-                <span>Add Google Cal Hold</span>
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Inline Owner Availability Control (Visible only to Admin/Owner) */}
-        {isOwnerAdmin && (
-          <div className="rounded-2xl border border-[#F0C24B]/35 bg-[#19150C]/75 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2 text-[13px] font-mono uppercase tracking-wider text-[#F6D377]">
-              <span className="inline-flex items-center gap-1.5 font-bold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Owner Date Controls · {selectedDateKey}</span>
-              </span>
-              {ownerFeedback && <span className="text-emerald-300 normal-case">{ownerFeedback}</span>}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                maxLength={60}
-                value={ownerCityInput}
-                onChange={(e) => setOwnerCityInput(e.target.value)}
-                placeholder="Public city (e.g. Atlanta, GA)"
-                className="lg-field rounded-xl px-3 py-2 text-xs"
+              <textarea
+                rows={2}
+                maxLength={400}
+                value={bookNotes}
+                onChange={(e) => setBookNotes(e.target.value)}
+                placeholder="Event details, set length, travel coverage, or production notes..."
+                className="w-full lg-field rounded-xl px-3.5 py-2.5 text-xs resize-y"
               />
-              <input
-                type="text"
-                maxLength={120}
-                value={ownerNoteInput}
-                onChange={(e) => setOwnerNoteInput(e.target.value)}
-                placeholder="Public note (e.g. Private Show / Studio Block)"
-                className="lg-field rounded-xl px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'open' as const, label: 'Mark Open' },
-                  { id: 'pending' as const, label: 'Pending' },
-                  { id: 'booked' as const, label: 'Mark Booked' },
-                  { id: 'blocked' as const, label: 'Block / Hold' },
-                ]
-              ).map((btn) => (
+
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  key={btn.id}
-                  type="button"
-                  disabled={ownerSaving}
-                  onClick={() => handleOwnerSetStatus(btn.id)}
-                  className={`px-3 py-1.5 min-h-[34px] rounded-lg text-[13px] font-bold cursor-pointer border transition-colors ${
-                    selectedAvailabilityStatus === btn.id
-                      ? 'bg-[#F0C24B] border-[#F0C24B] text-[#14110A]'
-                      : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
-                  }`}
+                  type="submit"
+                  disabled={bookSubmitting}
+                  className="lg-pill lg-sunset h-10 px-5 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
                 >
-                  {btn.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {selectedDayEvents.length === 0 ? (
-          <div className="rounded-2xl border border-white/15 bg-white/[0.04] px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs sm:text-sm text-slate-300">
-              {selectedAvailabilityStatus === 'booked' || selectedAvailabilityStatus === 'blocked' ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                  <Send className="w-3.5 h-3.5" />
                   <span>
-                    This date is marked <strong className="text-white">{selectedAvailabilityStatus}</strong>. Tap <strong className="text-white">Next Open</strong> above for the next available booking slot.
+                    {bookSubmitting
+                      ? 'Sending Request...'
+                      : `Submit Booking Request (${formatShortDate(selectedDateKey)})`}
                   </span>
-                </span>
-              ) : isSelectedDatePast ? (
-                <span>
-                  No scheduled events or past livestreams logged on{' '}
-                  <strong className="text-white">{formatShortDate(selectedDateKey)}</strong>.
-                </span>
-              ) : (
-                <span>
-                  No public events scheduled on{' '}
-                  <strong className="text-white">{formatShortDate(selectedDateKey)}</strong> — this
-                  date is open for direct booking requests above.
-                </span>
-              )}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {selectedDayEvents.map((event) => {
-              const meta = CATEGORY_META[event.category];
-              return (
-                <article
-                  key={event.id}
-                  className="rounded-2xl border border-white/15 bg-white/[0.05] p-3.5 sm:p-4 space-y-2.5"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div className="space-y-1.5 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[13px] font-mono text-slate-300">
-                        <span className="inline-flex items-center gap-1 text-white tabular-nums font-medium">
-                          <Clock className="w-3 h-3 text-[#7CC8FF] shrink-0" />
-                          <span>{event.timeLabel}</span>
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: meta.dotHex }}
-                          />
-                          <span>{event.categoryLabel}</span>
-                        </span>
-                        {event.isPastLivestream && event.viewCount && event.viewCount > 0 ? (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 text-slate-300">
-                              <Eye className="w-3 h-3" />
-                              <span>{formatViews(event.viewCount)}</span>
-                            </span>
-                          </>
-                        ) : null}
-                      </div>
-
-                      <h4 className="text-sm sm:text-base font-semibold text-white leading-snug">
-                        {event.title}
-                      </h4>
-
-                      <p className="text-xs text-slate-300 leading-relaxed">{event.description}</p>
-
-                      <div className="flex items-center gap-1.5 text-[13px] text-slate-300/85">
-                        {event.isPastLivestream ? (
-                          <Tv className="w-3.5 h-3.5 text-purple-300 shrink-0" />
-                        ) : (
-                          <MapPin className="w-3.5 h-3.5 text-[#F7DF94] shrink-0" />
-                        )}
-                        <span className="truncate">{event.locationLabel}</span>
-                      </div>
-                    </div>
-
-                    {/* Liquid Glass Action Pills */}
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {event.externalUrl && (
-                        <a
-                          href={event.externalUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={() => onTriggerHaptic(8)}
-                          className="lg-pill lg-cyan h-9 px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
-                          <span>{event.externalLabel || 'Watch'}</span>
-                          <ArrowUpRight className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-
-                      {!event.isPastLivestream && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleAddToGoogleCalendar(event)}
-                            title="Save to Google Calendar"
-                            className="lg-pill lg-emerald h-9 px-3.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-                          >
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>Google Cal</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onTriggerHaptic(6);
-                              downloadEventIcs(event);
-                            }}
-                            title="Download .ics calendar reminder"
-                            aria-label="Download .ics calendar reminder"
-                            className="lg-pill lg-obsidian h-9 px-3.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-                          >
-                            <Download className="w-3.5 h-3.5 text-[#F7DF94]" />
-                            <span>.ics</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 3. CONFIRMED LIVE BOOKINGS (REAL FIRESTORE DATA ONLY — ZERO DEMO ENTRIES) */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.14em] text-[#11151E] font-bold">
-            <Sparkles className="w-3.5 h-3.5 text-[#175CE8]" />
-            <span>Confirmed Live Bookings</span>
-          </div>
-          <span className="text-xs font-mono text-slate-600 tabular-nums">
-            {upcomingEvents.length} live
-          </span>
-        </div>
-
-        {upcomingEvents.length === 0 ? (
-          <div className="lg-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-white">No confirmed bookings scheduled yet</div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                All upcoming dates are currently live and open — tap any date above to submit a booking request.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleJumpNextOpen}
-              className="lg-pill lg-emerald h-9 px-3.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Book an Open Date
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {upcomingEvents.map((evt) => {
-              const meta = CATEGORY_META[evt.category];
-              const isSelected = evt.dateKey === selectedDateKey;
-              return (
-                <button
-                  key={`upcoming-${evt.id}`}
-                  type="button"
-                  onClick={() => handleJumpToDate(evt.dateKey)}
-                  className={`lg-card text-left p-4 transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer space-y-1.5 ${
-                    isSelected ? 'ring-2 ring-[#1F7BF5] ring-offset-2 ring-offset-[#E1E5ED]' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[13px] font-mono text-slate-300">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: meta.dotHex }}
-                      />
-                      <span>{evt.categoryLabel}</span>
-                    </span>
-                    <span className="text-[#98F6F1] font-semibold tabular-nums">
-                      {formatShortDate(evt.dateKey)} · {evt.timeLabel.split('–')[0].trim()}
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-white leading-snug">{evt.title}</div>
-                  <div className="text-xs text-slate-300/80 truncate">{evt.locationLabel}</div>
                 </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const { startISO, endISO } = buildSafeISODateTime(
+                      selectedDateKey,
+                      bookTime || '20:00',
+                      180
+                    );
+                    setPendingBooking({
+                      type: 'tour',
+                      summary: `Booking Hold (${bookType}): ${bookCity.trim() || 'TBD'}`,
+                      description: `Requested via Live Calendar.\nType: ${bookType}\nVenue: ${
+                        bookVenue.trim() || 'TBD'
+                      }\nBudget: ${bookBudget.trim() || 'Quote'}\nNotes: ${
+                        bookNotes.trim() || 'None'
+                      }\nContact: ${BIZ_CONTACT.email}`,
+                      location: [bookVenue.trim(), bookCity.trim()].filter(Boolean).join(', ') || 'TBD',
+                      startDateTime: startISO,
+                      endDateTime: endISO,
+                      displayDate: formatAgendaDateHeading(selectedDateKey),
+                      displayTime: bookTime || '20:00',
+                      attendeeEmail: bookEmail.trim() || currentUser?.email || undefined,
+                    });
+                  }}
+                  className="lg-pill lg-obsidian h-10 px-4 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-[#F7DF94]" />
+                  <span>Add Google Cal Hold</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
 
-      {/* 4. LIQUID GLASS SWITCH BAR -> TOUR DATES FAN REQUEST */}
-      <section className="space-y-3">
+      {/* LIQUID GLASS SWITCH BAR -> TOUR DATES FAN REQUEST */}
+      <section ref={tourRequestSectionRef} className="space-y-3">
         <button
           type="button"
           role="switch"
@@ -1727,54 +1658,29 @@ export function LiveCalendarModal({
         )}
       </section>
 
-      {/* 5. WORLD BOOKING MAP WITH PINNED BOOK ME STICKY NOTES */}
-      <Suspense
-        fallback={
-          <div className="rounded-2xl border border-white/15 bg-black/50 p-6 text-center text-xs text-white/60">
-            Loading world booking map…
-          </div>
+      {/* Interactive Pop-Up Sticky Note when clicking any calendar day */}
+      <CalendarDayStickyPopup
+        dateKey={stickyPopupDateKey}
+        todayKey={todayKey}
+        formattedHeading={
+          stickyPopupDateKey ? formatAgendaDateHeading(stickyPopupDateKey) : ''
         }
-      >
-        <WorldBookingMap
-          scheduledStops={combinedGlobeStops}
-          cityRequests={cityRequests}
-          onSelectDateKey={(dateKey) => {
-            handleJumpToDate(dateKey);
-            calendarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
-          onAddBookingToCalendar={(stop) => {
-            onTriggerHaptic(8);
-            const fallbackStart = buildLocalIso(stop.dateKey, '19:00');
-            const fallbackEnd = buildLocalIso(stop.dateKey, '22:00');
-            setPendingBooking({
-              type: 'tour',
-              summary: `Thewclubbiggs: ${stop.title}`,
-              description:
-                stop.description ||
-                `${stop.categoryLabel || 'Live Booking'} in ${stop.cityLabel || stop.locationLabel}`,
-              location: stop.locationLabel || stop.cityLabel || 'Nashville, TN',
-              startDateTime: stop.startISO || fallbackStart,
-              endDateTime: stop.endISO || fallbackEnd,
-              displayDate: formatAgendaDateHeading(stop.dateKey),
-              displayTime: stop.timeLabel || '7:00 PM – 10:00 PM',
-              attendeeEmail: currentUser?.email || undefined,
-            });
-          }}
-          onRequestCityStop={(city, country) => {
-            setReqCity(city);
-            setReqCountry(country);
-            setShowTourRequest(true);
-            onTriggerHaptic(8);
-          }}
-          onBookCity={(city, country) => {
-            setBookCity(`${city}, ${country}`);
-            setShowBookingForm(true);
-            handleJumpNextOpen();
-            calendarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            onTriggerHaptic(8);
-          }}
-        />
-      </Suspense>
+        availabilitySlot={stickyPopupDateKey ? availabilityByDate[stickyPopupDateKey] : undefined}
+        dayEvents={stickyPopupDateKey ? eventsByDate.get(stickyPopupDateKey) || [] : []}
+        personalNote={stickyPopupDateKey ? personalDayNotes[stickyPopupDateKey] || '' : ''}
+        onSavePersonalNote={handleSavePersonalDayNote}
+        onClose={() => setStickyPopupDateKey(null)}
+        onShiftDay={handleShiftPopupDay}
+        onOpenBookingForm={(dateKey) => {
+          handleJumpToDate(dateKey);
+          setShowBookingForm(true);
+        }}
+        onOpenBookMeWithDate={onOpenBookMeWithDate}
+        onAddEventToCalendar={handleAddToGoogleCalendar}
+        isOwnerAdmin={isOwnerAdmin}
+        ownerSaving={ownerSaving}
+        onOwnerSetStatus={handleOwnerSetStatus}
+      />
     </div>
   );
 }

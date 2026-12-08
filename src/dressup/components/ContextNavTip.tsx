@@ -2,7 +2,7 @@ import React from 'react';
 import { HelpCircle, X } from 'lucide-react';
 import type { StageFormation } from './FitQueueStage';
 
-export type StudioModeKey = 'rack' | 'queue' | 'lookbook' | 'cloth';
+export type StudioModeKey = 'rack' | 'queue' | 'lookbook';
 
 interface ContextNavTipProps {
   studioMode: StudioModeKey;
@@ -35,9 +35,6 @@ export const ContextNavTip: React.FC<ContextNavTipProps> = ({
   } else if (studioMode === 'lookbook') {
     tipText =
       'Tap any figure on the right to preview full-size · Swipe or press ← / → to flip spreads, or pack items into your Saved Locker bag.';
-  } else if (studioMode === 'cloth') {
-    tipText =
-      'Grab and pull the 3D fabric directly · Switch silhouettes, fabrics, dye colorways, wind gusts (G), or import an exported .OBJ cloth mesh.';
   }
 
   return (
