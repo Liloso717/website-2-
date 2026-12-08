@@ -308,14 +308,14 @@ export function SimpleBookMeView({
             className="relative z-0 overflow-hidden inline-flex items-center h-9 px-6 ml-3.5 rounded-t-[18px] -mb-[2px]"
             style={{
               background:
-                'linear-gradient(115deg, rgba(226, 38, 128, 0.94) 0%, rgba(252, 86, 160, 0.92) 44%, rgba(188, 22, 104, 0.95) 78%, rgba(244, 72, 152, 0.94) 100%)',
+                'linear-gradient(115deg, rgba(13, 148, 136, 0.94) 0%, rgba(34, 211, 238, 0.92) 44%, rgba(15, 118, 110, 0.95) 78%, rgba(45, 212, 191, 0.94) 100%)',
               backdropFilter: 'blur(18px)',
               WebkitBackdropFilter: 'blur(18px)',
-              borderTop: '1.5px solid rgba(255, 214, 236, 0.85)',
-              borderLeft: '1.5px solid rgba(255, 196, 226, 0.52)',
-              borderRight: '1.5px solid rgba(255, 196, 226, 0.52)',
+              borderTop: '1.5px solid rgba(204, 251, 241, 0.85)',
+              borderLeft: '1.5px solid rgba(165, 243, 252, 0.52)',
+              borderRight: '1.5px solid rgba(165, 243, 252, 0.52)',
               boxShadow:
-                'inset 0 2px 4px rgba(255, 255, 255, 0.62), inset 0 -3px 8px rgba(116, 10, 60, 0.32), 0 -4px 18px rgba(236, 46, 134, 0.42)',
+                'inset 0 2px 4px rgba(255, 255, 255, 0.62), inset 0 -3px 8px rgba(8, 72, 72, 0.32), 0 -4px 18px rgba(20, 184, 166, 0.42)',
             }}
           >
             <svg
@@ -341,7 +341,7 @@ export function SimpleBookMeView({
               />
               <path
                 d="M 75 36 C 118 20, 162 28, 220 12 L 220 36 Z"
-                fill="#FCE7F3"
+                fill="#CCFBF1"
                 opacity="0.2"
               />
               <g opacity="0.56">
