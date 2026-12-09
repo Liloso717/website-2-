@@ -1,4 +1,5 @@
 import { createKeyerBuffers } from './chromaKey';
+import { hasAnyFitLayer } from '../data/fitLayers';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
 import stripeHalfZipRelaxedImg from '../../assets/images/stripe_halfzip_relaxed_1796826571929.jpg';
 import stripeHalfZipTPoseImg from '../../assets/images/stripe_halfzip_top_1796826173374.jpg';
@@ -110,7 +111,7 @@ export const FLAT_LAY_REGIONS: Record<string, FlatLayRegion> = {
 };
 
 export function isFlatLayPiece(itemId: string): boolean {
-  return Object.prototype.hasOwnProperty.call(FLAT_LAY_REGIONS, itemId);
+  return Object.prototype.hasOwnProperty.call(FLAT_LAY_REGIONS, itemId) || hasAnyFitLayer(itemId);
 }
 
 /**

@@ -1,7 +1,8 @@
-import { EquippedItem, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
-import { getColorwayById, MEDIA_ASSETS } from '../data/wardrobe';
+import { EquippedItem, ModelPoseId, SlotKey, SuitColorwayId } from '../types/wardrobe';
+import { getColorwayById, getItemById, MEDIA_ASSETS } from '../data/wardrobe';
 import { getPoseById } from '../data/poses';
-import { renderTransparentImageToCanvas } from './chromaKey';
+import { copySourceFrame, getSourceFrame, renderTransparentImageToCanvas } from './chromaKey';
+import { FIT_LAYER_SLOT_ORDER, FIT_LAYER_UNDER_SLOTS, getFitLayerUrl } from '../data/fitLayers';
 import {
   CLOTHING_FLAT_LAY_SRC,
   getFlatLayPieceDataUrl,
@@ -551,6 +552,7 @@ async function getBaseModelAssets(
         const bCtx = canvas.getContext('2d', { willReadFrequently: true });
         if (!bCtx) return null;
         bCtx.drawImage(baseAngleCanvas, 0, 0);
+        copySourceFrame(baseAngleCanvas, canvas);
         hasAlphaCutout = true;
       } else {
         const img = await loadImage(MEDIA_ASSETS.shirtlessHeroImage);
@@ -1471,7 +1473,29 @@ async function synthesizeDressedTryOnCanvas(
   const { width: w, height: h, cx } = a;
   const cw = getColorwayById(colorwayId);
   const colorwayFilter = cw.cssFilter;
-  const activeSet = new Set(itemIds);
+
+  // Fitted layers: full-canvas PNGs authored on this base's front image.
+  const frame = getSourceFrame(base.canvas);
+  const canUseFitLayers =
+    !digitalTwin && !useArticulatedTPose && effectiveAngle === 'front' && !!frame;
+  const fitLayerItems = canUseFitLayers
+    ? itemIds
+        .map((id) => ({ id, url: getFitLayerUrl(id, modelBaseId), slot: getItemById(id)?.slot ?? 'free' }))
+        .filter((l): l is { id: string; url: string; slot: SlotKey } => !!l.url)
+        .sort((x, y) => FIT_LAYER_SLOT_ORDER.indexOf(x.slot) - FIT_LAYER_SLOT_ORDER.indexOf(y.slot))
+    : [];
+  const fitLayerImgs = await Promise.all(fitLayerItems.map((l) => loadImage(l.url)));
+  const fitIds = new Set(fitLayerItems.map((l) => l.id));
+  const activeSet = new Set(itemIds.filter((id) => !fitIds.has(id)));
+  const drawFitLayers = (under: boolean) => {
+    if (!frame) return;
+    fitLayerItems.forEach((l, i) => {
+      const img = fitLayerImgs[i];
+      if (!img || !img.naturalWidth) return;
+      if (FIT_LAYER_UNDER_SLOTS.has(l.slot) !== under) return;
+      ctx.drawImage(img, -frame.tx, -frame.ty, frame.fullW, frame.fullH);
+    });
+  };
 
   const out = document.createElement('canvas');
   out.width = w;
@@ -1481,6 +1505,9 @@ async function synthesizeDressedTryOnCanvas(
 
   // 1. Base Model / Digital Twin (natural skin tone preserved)
   ctx.drawImage(base.canvas, 0, 0);
+
+  // 1b. Fitted layers that sit on the body (tattoos, socks, pants, shoes, shirts)
+  drawFitLayers(true);
 
   const isSideProfile =
     effectiveAngle === 'side-left' ||
@@ -2036,6 +2063,9 @@ async function synthesizeDressedTryOnCanvas(
       ctx.restore();
     }
   }
+
+  // Final: fitted layers that go over everything (jackets, belts, chains, glasses, hats)
+  drawFitLayers(false);
 
   return { canvas: out, anatomy: a };
 }

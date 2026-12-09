@@ -226,6 +226,27 @@ export function keyOutStudioWhite(
   }
 }
 
+/** How a processed canvas maps back onto its original source image. */
+export interface SourceFrame {
+  /** Source image size scaled into canvas pixels */
+  fullW: number;
+  fullH: number;
+  /** Trim offset: canvas (0,0) sits at (tx, ty) inside the scaled source */
+  tx: number;
+  ty: number;
+}
+
+const sourceFrames = new WeakMap<HTMLCanvasElement, SourceFrame>();
+
+export function getSourceFrame(canvas: HTMLCanvasElement): SourceFrame | undefined {
+  return sourceFrames.get(canvas);
+}
+
+export function copySourceFrame(from: HTMLCanvasElement, to: HTMLCanvasElement): void {
+  const f = sourceFrames.get(from);
+  if (f) sourceFrames.set(to, f);
+}
+
 /**
  * Processes a loaded HTMLImageElement once into a transparent offscreen canvas.
  * When autoTrim is true, trims excess transparent margin so wide studio shots
@@ -261,7 +282,10 @@ export function renderTransparentImageToCanvas(
   keyOutStudioWhite(imageData, buffers, preserveLightGarments);
   ctx.putImageData(imageData, 0, 0);
 
-  if (!autoTrim) return;
+  if (!autoTrim) {
+    sourceFrames.set(targetCanvas, { fullW: natW * scale, fullH: natH * scale, tx: 0, ty: 0 });
+    return;
+  }
 
   const d = imageData.data;
   let minX = w;
@@ -286,6 +310,7 @@ export function renderTransparentImageToCanvas(
     targetCanvas.height = h;
     const tCtx = targetCanvas.getContext('2d');
     tCtx?.drawImage(workCanvas, 0, 0);
+    sourceFrames.set(targetCanvas, { fullW: natW * scale, fullH: natH * scale, tx: 0, ty: 0 });
     if (workCanvas !== targetCanvas) {
       workCanvas.width = 0;
       workCanvas.height = 0;
@@ -301,6 +326,7 @@ export function renderTransparentImageToCanvas(
 
   targetCanvas.width = tw;
   targetCanvas.height = th;
+  sourceFrames.set(targetCanvas, { fullW: natW * scale, fullH: natH * scale, tx, ty });
   const tCtx = targetCanvas.getContext('2d');
   if (!tCtx) {
     if (workCanvas !== targetCanvas) {
