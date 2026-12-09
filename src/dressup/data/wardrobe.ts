@@ -9,13 +9,13 @@ import {
 } from '../types/wardrobe';
 
 export const MEDIA_ASSETS = {
-  shirtlessHeroImage: '/assets/aistudio/IMG_4076_a922f251.png',
-  modelBaseTurnaroundSheet: '/assets/aistudio/IMG_4076_a922f251.png',
+  shirtlessHeroImage: '/assets/aistudio/IMG_4076_a922f251.webp',
+  modelBaseTurnaroundSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
   modelBaseTurnaroundSheetAlt: '/assets/aistudio/IMG_4075_494d41f4.jpeg',
-  modelBaseThreeQuarterSheet: '/assets/aistudio/IMG_4076_a922f251.png',
-  modelBaseTPoseSheet: '/assets/aistudio/IMG_4076_a922f251.png',
+  modelBaseThreeQuarterSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
+  modelBaseTPoseSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
   modelBaseWithGlassesSheet: '/assets/aistudio/IMG_4075_494d41f4.jpeg',
-  modelBaseNoGlassesSheet: '/assets/aistudio/IMG_4076_a922f251.png',
+  modelBaseNoGlassesSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
   clothingFlatLay: '/assets/aistudio/IMG_3787_d65c0f84.webp',
   heroImage: '/assets/aistudio/IMG_3771_edd67552.jpeg',
   profileImage: '/assets/aistudio/IMG_3035_df376adb.jpeg',

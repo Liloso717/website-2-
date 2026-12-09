@@ -1,0 +1,218 @@
+declare module 'three' {
+  export class Object3D {
+    [key: string]: any;
+    position: Vector3;
+    rotation: any;
+    scale: Vector3;
+    userData: Record<string, any>;
+    visible: boolean;
+    castShadow: boolean;
+    receiveShadow: boolean;
+    parent: Object3D | null;
+    children: Object3D[];
+    add(...objects: Object3D[]): this;
+    remove(...objects: Object3D[]): this;
+    traverse(callback: (object: Object3D) => void): void;
+  }
+
+  export class Group extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class Scene extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class Material {
+    [key: string]: any;
+    dispose(): void;
+  }
+
+  export class Mesh<TGeometry = any, TMaterial = Material | Material[]> extends Object3D {
+    constructor(geometry?: TGeometry, material?: TMaterial);
+    geometry: TGeometry;
+    material: TMaterial;
+    isMesh: boolean;
+  }
+
+  export class InstancedMesh<TGeometry = any, TMaterial = Material | Material[]> extends Mesh<TGeometry, TMaterial> {
+    constructor(...args: any[]);
+  }
+
+  export class PerspectiveCamera extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class WebGLRenderer {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class WebGLRenderTarget {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class PMREMGenerator {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class MeshStandardMaterial extends Material {
+    constructor(...args: any[]);
+  }
+
+  export class MeshPhysicalMaterial extends Material {
+    constructor(...args: any[]);
+  }
+
+  export class MeshBasicMaterial extends Material {
+    constructor(...args: any[]);
+  }
+
+  export class Texture {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class CanvasTexture extends Texture {
+    constructor(...args: any[]);
+  }
+
+  export class Color {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class Vector2 {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class Vector3 {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class Box3 {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class Raycaster {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class Shape {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class CatmullRomCurve3 {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class DirectionalLight extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class HemisphereLight extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class AmbientLight extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class PointLight extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class SpotLight extends Object3D {
+    constructor(...args: any[]);
+  }
+
+  export class BufferGeometry {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+
+  export class BoxGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class CapsuleGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class CircleGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class ConeGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class CylinderGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class ExtrudeGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class LatheGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class OctahedronGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class PlaneGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class SphereGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class TorusGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export class TubeGeometry extends BufferGeometry {
+    constructor(...args: any[]);
+  }
+
+  export const MathUtils: Record<string, any>;
+  export const ACESFilmicToneMapping: any;
+  export const SRGBColorSpace: any;
+  export const DoubleSide: any;
+  export const RepeatWrapping: any;
+  export const LinearFilter: any;
+  export const LinearMipmapLinearFilter: any;
+  export const PCFSoftShadowMap: any;
+}
+
+declare module 'three/addons/environments/RoomEnvironment.js' {
+  import type { Scene } from 'three';
+  export class RoomEnvironment extends Scene {
+    constructor(...args: any[]);
+  }
+}
+
+declare module 'three/addons/*' {
+  export class RoomEnvironment {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+  export class OrbitControls {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+  const addon: any;
+  export default addon;
+}

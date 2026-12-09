@@ -32,7 +32,7 @@ export const MODEL_TURNTABLE_ANGLES: ModelAngle[] = [
   'side-left',
 ];
 
-const MODEL_BASE2_TPOSE_SRC = '/assets/aistudio/IMG_4064_cdcd2925.png';
+const MODEL_BASE2_TPOSE_SRC = '/assets/aistudio/IMG_4064_cdcd2925.webp';
 const MODEL_BASE3_TPOSE_SRC = '/assets/aistudio/IMG_4084_0f926a39.jpeg';
 
 export interface ModelBaseZoomSpecItem {

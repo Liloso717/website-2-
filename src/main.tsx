@@ -13,6 +13,14 @@ import './index.css';
 // Unregister any leftover dev Service Worker that could intercept Vite ES modules on Safari
 if (import.meta.env.DEV) {
   void clearStaleServiceWorkersAndCaches();
+} else if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener(
+    'load',
+    () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    },
+    { once: true }
+  );
 }
 
 // Recover cleanly if Vite reports a stale chunk preload error after an update
