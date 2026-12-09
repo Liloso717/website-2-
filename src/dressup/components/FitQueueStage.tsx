@@ -28,6 +28,7 @@ import {
   preloadModelBaseZoom,
 } from '../utils/modelBaseExtractor';
 import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
+import { EditStylePanel } from './EditStylePanel';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { ModelBaseZoomStage } from './ModelBaseZoomStage';
 import { FitPieceBreakdownStage } from './FitPieceBreakdownStage';
@@ -196,6 +197,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [isDropTarget, setIsDropTarget] = useState(false);
   const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
   const [dropFlashKey, setDropFlashKey] = useState(0);
+  const [isEditStyleOpen, setIsEditStyleOpen] = useState(false);
   const [railDriftPx, setRailDriftPx] = useState(0);
   const [isZoomSpecsOpen, setIsZoomSpecsOpen] = useState(false);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -1520,6 +1522,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 onSelectPose={onSelectPose}
                 equippedItems={liveEquippedItems}
                 onEquipItem={handleRailEquip}
+                onOpenEditStyle={() => setIsEditStyleOpen(true)}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={onToggleFavorite}
                 activeColorway={liveColorwayId}
@@ -1566,6 +1569,14 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           />
         </div>
       )}
+
+      <EditStylePanel
+        open={isEditStyleOpen}
+        onClose={() => setIsEditStyleOpen(false)}
+        equippedItems={liveEquippedItems}
+        onEquipItem={handleRailEquip}
+        modelBaseId={avatarModelBaseId}
+      />
     </div>
   );
 };

@@ -194,6 +194,8 @@ interface WardrobeTrayProps {
   ownedAvatarItemIds?: string[];
   pricingMode?: 'ws' | 'usd';
   activeIrlLook?: IrlModelLook | null;
+  /** Opens the Edit Style customizer (rows of options per body slot) */
+  onOpenEditStyle?: () => void;
 }
 
 const CategoryIcon: React.FC<{ id: CategoryId; active?: boolean }> = ({ id, active }) => {
@@ -409,6 +411,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   ownedAvatarItemIds = [],
   pricingMode = 'ws',
   activeIrlLook = null,
+  onOpenEditStyle,
 }) => {
   const isUsdMode = pricingMode === 'usd';
   const priceRangeOptions = isUsdMode ? USD_PRICE_RANGE_OPTIONS : WS_PRICE_RANGE_OPTIONS;
@@ -732,6 +735,17 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             )}
           </button>
         </div>
+
+        {onOpenEditStyle && (
+          <button
+            type="button"
+            onClick={onOpenEditStyle}
+            className="w-full mb-1.5 h-9 rounded-xl border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] bg-[repeating-linear-gradient(135deg,#3FCF8E_0_6px,#34C786_6px_12px)] text-[13px] sm:text-[14px] font-extrabold text-[#1B1815] inline-flex items-center justify-center gap-1.5 cursor-pointer active:translate-x-px active:translate-y-0.5 active:shadow-[1px_1px_0_#1E1B18]"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Edit Style
+          </button>
+        )}
 
         {/* 8 Rounded Category Icon Buttons (4x2 on narrow mobile sidebar, 8x1 on wider sidebar) */}
         <div className="grid grid-cols-4 sm:grid-cols-8 gap-1">
