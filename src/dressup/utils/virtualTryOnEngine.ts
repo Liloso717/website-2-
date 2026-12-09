@@ -1487,6 +1487,12 @@ async function synthesizeDressedTryOnCanvas(
   const fitLayerImgs = await Promise.all(fitLayerItems.map((l) => loadImage(l.url)));
   const fitIds = new Set(fitLayerItems.map((l) => l.id));
   const activeSet = new Set(itemIds.filter((id) => !fitIds.has(id)));
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const ctx = out.getContext('2d');
+  if (!ctx) return null;
+
   const drawFitLayers = (under: boolean) => {
     if (!frame) return;
     fitLayerItems.forEach((l, i) => {
@@ -1496,12 +1502,6 @@ async function synthesizeDressedTryOnCanvas(
       ctx.drawImage(img, -frame.tx, -frame.ty, frame.fullW, frame.fullH);
     });
   };
-
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const ctx = out.getContext('2d');
-  if (!ctx) return null;
 
   // 1. Base Model / Digital Twin (natural skin tone preserved)
   ctx.drawImage(base.canvas, 0, 0);
