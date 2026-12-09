@@ -36,6 +36,7 @@ import { isFlatLayPiece } from '../utils/flatLayExtractor';
 import { AnimatePresence, motion } from 'motion/react';
 import { ItemArtwork } from './ItemArtwork';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
+import type { AvatarModelBaseId } from '../utils/modelBaseExtractor';
 import { LookbookFigureThumb } from './LookbookFigureThumb';
 import {
   AtelierCrestMark,
@@ -54,6 +55,7 @@ interface LookbookStudioProps {
   currentColorwayId: SuitColorwayId;
   currentBackdropId: BackdropId;
   currentEquippedItems: EquippedItem[];
+  modelBaseId?: AvatarModelBaseId;
   onSaveCurrentLook: (name: string, publishToVoting: boolean) => void;
   onDeleteSavedLook: (lookId: string) => void;
   onTogglePublishLook: (lookId: string) => void;
@@ -144,6 +146,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   currentColorwayId,
   currentBackdropId,
   currentEquippedItems,
+  modelBaseId = 'base-1',
   onSaveCurrentLook,
   onDeleteSavedLook,
   onTogglePublishLook,
@@ -653,6 +656,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       <VirtualTryOnHeroCanvas
                         equippedItems={lockerEquippedItems}
                         colorwayId={currentColorwayId}
+                        modelBaseId={modelBaseId}
                         angle="front"
                         poseId="relaxed-stand"
                         alt="Saved Locker Bag Preview"
@@ -723,6 +727,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       <VirtualTryOnHeroCanvas
                         equippedItems={selectedLook.equippedItems}
                         colorwayId={selectedLook.colorwayId}
+                        modelBaseId={modelBaseId}
                         angle="front"
                         poseId={selectedLook.poseId}
                         alt={selectedLook.name}

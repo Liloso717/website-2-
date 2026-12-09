@@ -60,7 +60,10 @@ import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
 import { calculateDripStats } from './utils/dripMeter';
 import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
-import { MODEL_TURNTABLE_ANGLES } from './utils/modelBaseExtractor';
+import {
+  AvatarModelBaseId,
+  MODEL_TURNTABLE_ANGLES,
+} from './utils/modelBaseExtractor';
 import { isMobileOrLowMemDevice } from './utils/mobilePerf';
 import {
   computeAvailableWs,
@@ -203,6 +206,8 @@ export function DressUpStudio({
   const [isWardrobeOpen, setIsWardrobeOpen] = useState(true);
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
+  const [avatarModelBaseId, setAvatarModelBaseId] =
+    useState<AvatarModelBaseId>('base-3');
   const [activeIrlLookId, setActiveIrlLookId] = useState<string>(
     () => IRL_MODEL_LOOKS[0].id
   );
@@ -245,11 +250,11 @@ export function DressUpStudio({
   const [showNavTipBar, setShowNavTipBar] = useState<boolean>(() => {
     try {
       const saved = window.localStorage.getItem('webstepper_show_nav_tips_v1');
-      if (saved === '0') return false;
+      if (saved === '1') return true;
     } catch {
       // Ignore storage access errors
     }
-    return true;
+    return false;
   });
 
   useEffect(() => {
@@ -1303,8 +1308,12 @@ export function DressUpStudio({
       <div
         className={`dressup-studio-root ${
           isFullscreen
-            ? 'relative w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-x-hidden overflow-y-auto md:overflow-hidden sims4-scroll'
-            : 'relative w-full h-auto min-h-[480px] md:h-[82dvh] md:min-h-[580px] md:max-h-[860px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-x-hidden md:overflow-hidden'
+            ? studioMode === 'queue'
+              ? 'relative w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-hidden'
+              : 'relative w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-x-hidden overflow-y-auto md:overflow-hidden sims4-scroll'
+            : studioMode === 'queue'
+            ? 'relative w-full h-[86dvh] min-h-[580px] max-h-[920px] md:h-[88dvh] md:min-h-[640px] md:max-h-[960px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-hidden'
+            : 'relative w-full h-auto min-h-[480px] md:h-[86dvh] md:min-h-[620px] md:max-h-[940px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-x-hidden md:overflow-hidden'
         } flex flex-col transition-colors duration-500 topographic-paper-bg text-[#1B1815]`}
       >
       {/* Root SVG wax-crayon edge filters + Continuous 3D Orbiting $100 Cash Brick Cursor in Desktop Fullscreen */}
@@ -1316,17 +1325,17 @@ export function DressUpStudio({
       )}
 
       {/* Main Studio Canvas */}
-      <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-2 sm:px-5 lg:px-6 pt-2 pb-2 sm:pt-4 sm:pb-4 flex flex-col justify-between gap-1.5 sm:gap-2 lg:gap-3">
+      <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-5 pt-1.5 pb-1.5 sm:pt-2.5 sm:pb-2.5 flex flex-col justify-between gap-1 sm:gap-1.5">
         {/* Top Bar: Brand Mascot Logo + Wordmark | Unified Landing Page Crayon Mode Switcher | Tips + Audio */}
-        <header className="flex items-center justify-between gap-1.5 sm:gap-4 shrink-0 z-30 min-w-0">
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
+        <header className="flex items-center justify-between gap-1.5 sm:gap-3 shrink-0 z-30 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
             <img
               src="/assets/aistudio/thewclubbiggs_logo.webp"
               alt="TheWclubbiggs mascot logo"
               draggable={false}
-              className="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 select-none drop-shadow-[0_1px_1px_rgba(27,24,21,0.18)]"
+              className="w-7 h-7 sm:w-9 sm:h-9 object-contain shrink-0 select-none drop-shadow-[0_1px_1px_rgba(27,24,21,0.18)]"
             />
-            <h1 className="font-display font-extrabold text-base sm:text-2xl tracking-tight whitespace-nowrap truncate hidden sm:block text-[#1B1815]">
+            <h1 className="font-display font-extrabold text-base sm:text-xl tracking-tight whitespace-nowrap truncate hidden sm:block text-[#1B1815]">
               TheWclubbiggs
             </h1>
           </div>
@@ -1410,50 +1419,11 @@ export function DressUpStudio({
             </StudioTooltip>
           </nav>
 
-          {/* Site Nav Tips + Audio Toggle (Unified Landing Page Cream Tiles) */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0 py-1">
-            <StudioTooltip
-              label="Site Navigation & Tips"
-              hint="Gestures, shortcuts & mode walkthrough"
-              shortcut="?"
-              placement="bottom"
-            >
-              <CrayonTileButton
-                tileColor="cream"
-                wobbleIndex={2}
-                compact
-                active={isNavTipsOpen}
-                onClick={() => {
-                  soundEngine.playTick();
-                  haptics.triggerTap();
-                  setIsNavTipsOpen(true);
-                }}
-                aria-label="Open site navigation and tips guide"
-              >
-                <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </CrayonTileButton>
-            </StudioTooltip>
-            <StudioTooltip
-              label={muted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
-              placement="bottom"
-            >
-              <CrayonTileButton
-                tileColor="cream"
-                wobbleIndex={3}
-                compact
-                onClick={handleToggleMute}
-                aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-              >
-                {muted ? (
-                  <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                )}
-              </CrayonTileButton>
-            </StudioTooltip>
+          {/* Single Fullscreen Toggle in Top Bar (Tips & Sound live inside Tools menu to keep top bar clean) */}
+          <div className="flex items-center shrink-0 py-1">
             <StudioTooltip
               label={isFullscreen ? 'Exit Fullscreen Studio' : 'Expand Fullscreen Studio'}
-              hint={isFullscreen ? 'Return to Merch modal' : 'Full-bleed 3D studio & Cash Brick cursor'}
+              hint={isFullscreen ? 'Return to Merch modal' : 'Full-bleed 3D studio'}
               placement="bottom"
             >
               <CrayonTileButton
@@ -1620,6 +1590,7 @@ export function DressUpStudio({
                     applyLookToStudio(look, { openSocial: true })
                   }
                   onTickSound={() => soundEngine.playTick()}
+                  modelBaseId={avatarModelBaseId}
                 />
               </Suspense>
             </motion.main>
@@ -1703,6 +1674,11 @@ export function DressUpStudio({
                       }
                     }
                   }}
+                  avatarModelBaseId={avatarModelBaseId}
+                  onChangeAvatarModelBaseId={(next) => {
+                    setAvatarModelBaseId(next);
+                    haptics.triggerTap();
+                  }}
                   activeIrlLookId={activeIrlLookId}
                   onSelectIrlLookId={setActiveIrlLookId}
                   onBuyIrlItems={handleBuyIrlItems}
@@ -1716,98 +1692,66 @@ export function DressUpStudio({
           )}
         </AnimatePresence>
 
-        {/* Minimal Icon-First Bottom Bar (Identical in both Avatar and IRL Model modes) */}
+        {/* Streamlined Non-Scrolling Bottom Bar: Wardrobe | Reset Fit | Tools | Save Fit */}
         {studioMode === 'queue' && (
-          <footer className="relative flex items-center justify-between gap-2 pt-1 shrink-0 min-w-0">
-            {/* Bottom-Left: Unified Wardrobe | Stage Pill Switcher + Live Runway Lineup + Studio Tools */}
+          <footer className="relative flex items-center justify-between gap-1.5 sm:gap-2 pt-1 shrink-0 min-w-0">
+            {/* Bottom-Left: Single Wardrobe Toggle + Direct Reset Fit Button */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <StudioTooltip
-                label="Wardrobe & Full Stage"
-                hint="Switch between the Wardrobe drawer and Full Stage garment rail in one tap"
-                placement="top"
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTick();
+                  haptics.triggerTap();
+                  setIsToolsMenuOpen(false);
+                  if (stageFormation === 'rollcall') {
+                    setStageFormation('queue');
+                    setIsWardrobeOpen(true);
+                  } else {
+                    setIsWardrobeOpen((prev) => !prev);
+                  }
+                }}
+                aria-pressed={stageFormation === 'queue' && isWardrobeOpen}
+                className={`sims4-btn h-9 sm:h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                  stageFormation === 'queue' && isWardrobeOpen
+                    ? 'sims4-active-cyan text-[#0D2F8A]'
+                    : 'text-[#1B1815]'
+                }`}
               >
-                <div
-                  role="group"
-                  aria-label="Switch between Wardrobe and Stage"
-                  className="sims4-btn h-10 p-1 rounded-full inline-flex items-center gap-0.5 shrink-0"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playTick();
-                      haptics.triggerTap();
-                      setIsToolsMenuOpen(false);
-                      setStageFormation('queue');
-                      setIsWardrobeOpen(true);
-                    }}
-                    aria-pressed={stageFormation === 'queue' && isWardrobeOpen}
-                    className={`h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
-                      stageFormation === 'queue' && isWardrobeOpen
-                        ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
-                        : 'text-[#1B1815]/75 hover:text-[#1B1815]'
-                    }`}
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                    <span>Wardrobe</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playTick();
-                      haptics.triggerTap();
-                      setIsToolsMenuOpen(false);
-                      setStageFormation('queue');
-                      setIsWardrobeOpen(false);
-                    }}
-                    aria-pressed={stageFormation === 'queue' && !isWardrobeOpen}
-                    className={`h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
-                      stageFormation === 'queue' && !isWardrobeOpen
-                        ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
-                        : 'text-[#1B1815]/75 hover:text-[#1B1815]'
-                    }`}
-                  >
-                    <RotateCw className="w-3.5 h-3.5 shrink-0" />
-                    <span>Stage</span>
-                  </button>
-                </div>
-              </StudioTooltip>
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {stageFormation === 'queue' && isWardrobeOpen
+                    ? 'Wardrobe'
+                    : 'Wardrobe'}
+                </span>
+              </button>
 
-              {/* Direct Live Runway Lineup Toggle */}
               <StudioTooltip
-                label="Live Runway Lineup"
-                hint="Watch models walk the runway & shop outfits"
+                label="Reset Fit"
+                hint="Clear equipped pieces and return to clean base look"
                 placement="top"
               >
                 <button
                   type="button"
                   onClick={() => {
-                    soundEngine.playTick();
-                    haptics.triggerTap();
                     setIsToolsMenuOpen(false);
-                    if (stageFormation === 'rollcall') {
-                      setStageFormation('queue');
-                    } else {
-                      setIsWardrobeOpen(false);
-                      setStageFormation('rollcall');
-                    }
+                    handleResetOutfit();
                   }}
-                  className={`sims4-btn h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
-                    stageFormation === 'rollcall'
-                      ? 'sims4-active-cyan text-[#0D2F8A]'
-                      : 'text-[#1B1815]'
-                  }`}
-                  aria-label="Open live runway lineup"
-                  aria-pressed={stageFormation === 'rollcall'}
+                  disabled={!canResetOutfit}
+                  className="sims4-btn h-9 sm:h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  aria-label="Reset fit"
                 >
-                  <Users className="w-3.5 h-3.5 shrink-0" />
-                  <span>Lineup</span>
+                  <RotateCcw className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0" />
+                  <span>Reset Fit</span>
                 </button>
               </StudioTooltip>
+            </div>
 
+            {/* Bottom-Right: Tools Menu + Save Fit */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <div ref={toolsMenuRef} className="relative shrink-0">
                 <StudioTooltip
                   label="Studio Tools"
-                  hint="Turntable, Runway Lineup, 360° rotate, shuffle & reset"
+                  hint="Lineup, Rotate 360°, Shuffle, Undo, Share & Audio"
                   placement="top"
                   disabled={isToolsMenuOpen}
                 >
@@ -1818,7 +1762,7 @@ export function DressUpStudio({
                       haptics.triggerTap();
                       setIsToolsMenuOpen((prev) => !prev);
                     }}
-                    className={`sims4-btn relative h-10 px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
+                    className={`sims4-btn relative h-9 sm:h-10 w-9 sm:w-auto sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
                       isToolsMenuOpen
                         ? 'sims4-active-cyan text-[#0D2F8A]'
                         : 'text-[#1B1815]'
@@ -1841,7 +1785,7 @@ export function DressUpStudio({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 6, scale: 0.96 }}
                       transition={{ duration: 0.14 }}
-                      className="absolute left-0 bottom-full mb-2.5 z-[65] w-60 rounded-2xl border-2 border-[#1B1815] bg-[#FAF3E1] text-[#1B1815] shadow-[0_14px_34px_rgba(27,24,21,0.26)] p-2.5 space-y-2"
+                      className="absolute right-0 bottom-full mb-2.5 z-[65] w-60 rounded-2xl border-2 border-[#1B1815] bg-[#FAF3E1] text-[#1B1815] shadow-[0_14px_34px_rgba(27,24,21,0.26)] p-2.5 space-y-2"
                     >
                       {/* Stage View Switcher */}
                       <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EFE5CB] border border-[#1B1815]/15">
@@ -1860,7 +1804,7 @@ export function DressUpStudio({
                           }`}
                         >
                           <RotateCw className="w-3.5 h-3.5" />
-                          <span>Turntable</span>
+                          <span>Stage</span>
                         </button>
                         <button
                           type="button"
@@ -1903,7 +1847,7 @@ export function DressUpStudio({
                             <span>Rotate 360°</span>
                           </span>
                           <span className="text-[12px] font-extrabold text-[#6D5F4D] tabular-nums">
-                            {MODEL_TURNTABLE_ANGLES[turntableStep]}°
+                            {MODEL_TURNTABLE_ANGLES[turntableStep]}
                           </span>
                         </button>
 
@@ -1922,52 +1866,61 @@ export function DressUpStudio({
                         <button
                           type="button"
                           onClick={() => {
-                            soundEngine.playTick();
                             haptics.triggerTap();
                             setIsToolsMenuOpen(false);
-                            setIsSaveLookOpen(true);
+                            handleOpenSocialShare(null);
                           }}
-                          className="sm:hidden w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer"
+                          className="w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer"
                         >
-                          <BookmarkPlus className="w-3.5 h-3.5 text-[#0D2F8A]" />
-                          <span>Save to Closet</span>
+                          <Share2 className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                          <span>Export &amp; Share</span>
                         </button>
                       </div>
 
-                      {/* Undo & Reset Row */}
-                      <div className="pt-1.5 border-t border-[#1B1815]/12 grid grid-cols-2 gap-1.5">
+                      {/* Undo, Audio & Help Row */}
+                      <div className="pt-1.5 border-t border-[#1B1815]/12 grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
                             handleUndo();
                           }}
                           disabled={history.length === 0}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[13px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
                         >
                           <Undo2 className="w-3.5 h-3.5" />
                           <span>Undo</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            handleResetOutfit();
-                            setIsToolsMenuOpen(false);
-                          }}
-                          disabled={!canResetOutfit}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1.5 text-[13px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                          onClick={handleToggleMute}
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] cursor-pointer"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Reset</span>
+                          {muted ? (
+                            <VolumeX className="w-3.5 h-3.5" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
+                          <span>{muted ? 'Muted' : 'SFX'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTick();
+                            haptics.triggerTap();
+                            setIsToolsMenuOpen(false);
+                            setIsNavTipsOpen(true);
+                          }}
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] cursor-pointer"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5" />
+                          <span>Tips</span>
                         </button>
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
               </div>
-            </div>
 
-            {/* Bottom-Right: Save Fit to Lookbook (Always Visible) + Share */}
-            <div className="flex items-center gap-2 shrink-0">
               <StudioTooltip
                 label="Save Fit to Lookbook"
                 hint="Archive this Fit Check outfit into your Lookbook"
@@ -1981,30 +1934,11 @@ export function DressUpStudio({
                     setIsToolsMenuOpen(false);
                     setIsSaveLookOpen(true);
                   }}
-                  className="sims4-btn flex h-10 px-3 rounded-full items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] cursor-pointer"
+                  className="sims4-btn flex h-9 sm:h-10 px-3 rounded-full items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap cursor-pointer"
                   aria-label="Save fit to lookbook"
                 >
-                  <BookmarkPlus className="w-4 h-4 text-[#0D2F8A]" />
+                  <BookmarkPlus className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0" />
                   <span>Save Fit</span>
-                </button>
-              </StudioTooltip>
-
-              <StudioTooltip
-                label="Export to Social"
-                hint="Download 9:16, 4:5, or 1:1 cards & remix link"
-                placement="top"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.triggerTap();
-                    setIsToolsMenuOpen(false);
-                    handleOpenSocialShare(null);
-                  }}
-                  className="sims4-btn w-10 h-10 rounded-full flex items-center justify-center text-[#0D2F8A] cursor-pointer"
-                  aria-label="Export to social"
-                >
-                  <Share2 className="w-4 h-4" />
                 </button>
               </StudioTooltip>
             </div>
@@ -2040,6 +1974,7 @@ export function DressUpStudio({
             }
             activePoseId={activePoseId}
             onSelectPose={handleSelectPose}
+            modelBaseId={avatarModelBaseId}
             irlModelLook={presentIrlContext ? presentIrlContext.look : null}
             onSelectIrlLook={handleSwitchPresentIrlLook}
             memberDisplayName={memberDisplayName}

@@ -60,6 +60,42 @@ export const ITEM_3D_ANATOMY: Record<string, Asset3DAnatomy> = {
   'tag-webstepper': { depthOffset: 0.32, stageScale: 0.96, thumbDistance: 2.55, thumbRotation: [0.1, -0.22, 0] },
   'tag-y2k': { depthOffset: 0.28, stageScale: 0.9, thumbDistance: 2.4, thumbRotation: [0.18, -0.35, 0] },
   'glint-burst': { depthOffset: 0.35, stageScale: 0.85, thumbDistance: 2.25, thumbRotation: [0.15, -0.35, 0] },
+
+  // Drip Wardrobe Collection — Shirts & Jackets
+  'stage-performer-vest': { depthOffset: 0.24, stageScale: 1.05, thumbDistance: 2.75, thumbRotation: [0.12, -0.22, 0] },
+  'black-puffer-jacket': { depthOffset: 0.26, stageScale: 1.08, thumbDistance: 2.8, thumbRotation: [0.12, -0.24, 0] },
+  'nascar-2000-jacket': { depthOffset: 0.26, stageScale: 1.08, thumbDistance: 2.8, thumbRotation: [0.12, -0.24, 0] },
+
+  // Drip Wardrobe Collection — Pants & Trousers
+  'spiked-leather-pants': { depthOffset: 0.2, stageScale: 1.04, thumbDistance: 2.85, thumbRotation: [0.08, -0.22, 0] },
+  'baggy-leather-pants': { depthOffset: 0.22, stageScale: 1.06, thumbDistance: 2.85, thumbRotation: [0.08, -0.22, 0] },
+  'relaxed-dark-denim': { depthOffset: 0.2, stageScale: 1.04, thumbDistance: 2.85, thumbRotation: [0.08, -0.22, 0] },
+
+  // Drip Wardrobe Collection — Shoes & Boots
+  'silver-toe-stage-boots': { depthOffset: 0.22, stageScale: 0.96, thumbDistance: 2.6, thumbRotation: [0.18, -0.45, 0] },
+  'furry-black-boots': { depthOffset: 0.22, stageScale: 0.98, thumbDistance: 2.6, thumbRotation: [0.18, -0.42, 0] },
+  'lug-combat-boots': { depthOffset: 0.22, stageScale: 0.96, thumbDistance: 2.6, thumbRotation: [0.18, -0.45, 0] },
+
+  // Drip Wardrobe Collection — Glasses & Eyewear
+  'black-rimmed-glasses': { depthOffset: 0.36, stageScale: 0.88, thumbDistance: 2.3, thumbRotation: [0.16, -0.36, 0] },
+  'blackout-street-shades': { depthOffset: 0.37, stageScale: 0.9, thumbDistance: 2.32, thumbRotation: [0.16, -0.36, 0] },
+  'luxury-tinted-aviators': { depthOffset: 0.36, stageScale: 0.9, thumbDistance: 2.32, thumbRotation: [0.16, -0.36, 0] },
+
+  // Drip Wardrobe Collection — Tattoos & Ink
+  'chest-shoulder-ink': { depthOffset: 0.33, stageScale: 0.92, thumbDistance: 2.25, thumbRotation: [0.06, -0.18, 0] },
+  'full-sleeve-ink': { depthOffset: 0.24, stageScale: 0.94, thumbDistance: 2.55, thumbRotation: [0.08, -0.24, 0] },
+  'throat-neck-ink': { depthOffset: 0.34, stageScale: 0.84, thumbDistance: 2.15, thumbRotation: [0.06, -0.14, 0] },
+  'forearm-hand-ink': { depthOffset: 0.26, stageScale: 0.88, thumbDistance: 2.35, thumbRotation: [0.1, -0.22, 0] },
+
+  // Drip Wardrobe Collection — Hats & Headwear
+  'stage-headband': { depthOffset: 0.08, stageScale: 0.94, thumbDistance: 2.35, thumbRotation: [0.18, -0.32, 0] },
+  'black-trucker-cap': { depthOffset: 0.12, stageScale: 0.95, thumbDistance: 2.55, thumbRotation: [0.18, -0.42, 0] },
+  'two-tone-trucker': { depthOffset: 0.12, stageScale: 0.95, thumbDistance: 2.55, thumbRotation: [0.18, -0.42, 0] },
+
+  // Drip Wardrobe Collection — Accessories & Socks
+  'white-athletic-socks': { depthOffset: 0.18, stageScale: 0.92, thumbDistance: 2.55, thumbRotation: [0.14, -0.32, 0] },
+  'spiked-cuffs-belt': { depthOffset: 0.34, stageScale: 0.96, thumbDistance: 2.55, thumbRotation: [0.18, -0.3, 0] },
+  'designer-logo-socks': { depthOffset: 0.18, stageScale: 0.92, thumbDistance: 2.55, thumbRotation: [0.14, -0.32, 0] },
 };
 
 // Procedural texture cache (disposed never since shared across lifetime of app)
@@ -177,6 +213,275 @@ function getPlaqueTextTexture(text: string, bg: string, fg: string): THREE.Canva
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, w / 2, h / 2 + 4);
+  });
+}
+
+function getBiggsVestTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture('biggs-vest-front', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#111216';
+    ctx.fillRect(0, 0, w, h);
+    // Subtle ribbed knit lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x < w; x += 8) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    // White cursive Biggs chest logo
+    ctx.save();
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = 'italic 900 66px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 6;
+    ctx.fillText('Biggs', w / 2, h * 0.44);
+    ctx.restore();
+  });
+}
+
+function getNascarBodyTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture('nascar-2000-body', 512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#12151C';
+    ctx.fillRect(0, 0, w, h);
+    // Royal blue & gold racing side chevrons
+    ctx.fillStyle = '#1D4ED8';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.25);
+    ctx.lineTo(w * 0.28, h * 0.46);
+    ctx.lineTo(0, h * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(w, h * 0.25);
+    ctx.lineTo(w * 0.72, h * 0.46);
+    ctx.lineTo(w, h * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    // Gold racing diagonal slashes
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.06, h * 0.16);
+    ctx.lineTo(w * 0.36, h * 0.88);
+    ctx.moveTo(w * 0.94, h * 0.16);
+    ctx.lineTo(w * 0.64, h * 0.88);
+    ctx.stroke();
+    // Center zip strip
+    ctx.fillStyle = '#EAB308';
+    ctx.fillRect(w / 2 - 5, 0, 10, h);
+    // Sponsor chest patches
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(w * 0.56, h * 0.2, w * 0.32, h * 0.12);
+    ctx.fillStyle = '#111827';
+    ctx.font = '900 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('NASCAR', w * 0.72, h * 0.245);
+    ctx.fillStyle = '#DC2626';
+    ctx.font = '900 22px sans-serif';
+    ctx.fillText('2000', w * 0.72, h * 0.295);
+    // Left chest badge
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(w * 0.12, h * 0.22, w * 0.26, h * 0.1);
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '900 22px sans-serif';
+    ctx.fillText('W·717', w * 0.25, h * 0.27);
+    // Bottom white sponsor stripe
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, h * 0.86, w, h * 0.06);
+  });
+}
+
+function getCheckeredSleeveTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture('nascar-checkered-sleeve', 256, 256, (ctx, w, h) => {
+    const step = 32;
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        const dark = ((x / step) + (y / step)) % 2 === 0;
+        ctx.fillStyle = dark ? '#111318' : '#F8FAFC';
+        ctx.fillRect(x, y, step, step);
+      }
+    }
+    // Gold & royal blue racing cuff bands
+    ctx.fillStyle = '#1D4ED8';
+    ctx.fillRect(0, h * 0.44, w, 20);
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(0, h * 0.52, w, 12);
+  });
+}
+
+function getDesignerSockTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture('designer-logo-sock', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#141417';
+    ctx.fillRect(0, 0, w, h);
+    // White double athletic top stripes
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 18, w, 14);
+    ctx.fillRect(0, 42, w, 14);
+    // Geometric diamond monogram pattern
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.78)';
+    ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#E2E8F0';
+    ctx.font = '900 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let y = 84; y < h; y += 44) {
+      for (let x = 22; x < w; x += 44) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 14);
+        ctx.lineTo(x + 14, y);
+        ctx.lineTo(x, y + 14);
+        ctx.lineTo(x - 14, y);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fillText('W', x, y + 1);
+      }
+    }
+  });
+}
+
+function getBlackFurTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture('black-plush-fur', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#121215';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++) {
+      const x = (i * 59) % w;
+      const y = (i * 97) % h;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(90,94,104,0.34)' : 'rgba(28,30,36,0.65)';
+      ctx.fillRect(x, y, 2, 11);
+    }
+  });
+}
+
+function getRawDenimTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture('relaxed-raw-denim', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#1B283C';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(148, 179, 214, 0.14)';
+    ctx.lineWidth = 1.5;
+    for (let i = -h; i < w + h; i += 6) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + h, h);
+      ctx.stroke();
+    }
+    // Subtle lighter knee fade
+    const fade = ctx.createRadialGradient(w / 2, h * 0.55, 8, w / 2, h * 0.55, w * 0.45);
+    fade.addColorStop(0, 'rgba(96, 130, 172, 0.28)');
+    fade.addColorStop(1, 'rgba(27, 40, 60, 0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function getTattooInkTexture(variant: 'chest' | 'sleeve' | 'neck' | 'hand'): THREE.CanvasTexture {
+  return makeCanvasTexture(`tattoo-ink-${variant}`, 512, 512, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = '#14171D';
+    ctx.fillStyle = '#161A22';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (variant === 'chest') {
+      // Bold Polynesian / geometric sun spiral + curved shoulder bands
+      ctx.save();
+      ctx.translate(w * 0.56, h * 0.48);
+      for (let r = 28; r <= 156; r += 32) {
+        ctx.lineWidth = r === 156 ? 14 : 9;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        ctx.lineWidth = i % 2 === 0 ? 11 : 6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 32, Math.sin(a) * 32);
+        ctx.lineTo(Math.cos(a) * 176, Math.sin(a) * 176);
+        ctx.stroke();
+      }
+      // Tribal wing arc stretching across chest
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(-240, -70);
+      ctx.quadraticCurveTo(-90, -140, 20, -20);
+      ctx.moveTo(-220, 20);
+      ctx.quadraticCurveTo(-80, -30, 10, 60);
+      ctx.stroke();
+      ctx.restore();
+    } else if (variant === 'sleeve') {
+      // Full ornamental blackwork sleeve bands, roses & filigree
+      for (let i = 0; i < 6; i++) {
+        const y = 55 + i * 74;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(72, y);
+        ctx.bezierCurveTo(175, y - 34, 335, y + 34, 440, y);
+        ctx.stroke();
+        // Mandala medallion nodes
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(i % 2 === 0 ? 210 : 300, y, 36, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(i % 2 === 0 ? 210 : 300, y, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Vertical gothic lattice shading
+      ctx.lineWidth = 5;
+      for (let x = 110; x <= 400; x += 58) {
+        ctx.beginPath();
+        ctx.moveTo(x, 36);
+        ctx.lineTo(x + 28, h - 36);
+        ctx.stroke();
+      }
+    } else if (variant === 'neck') {
+      // Curved ornate gothic cursive script across throat
+      ctx.save();
+      ctx.font = 'italic 900 104px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#12151C';
+      ctx.fillText('Biggs', w / 2, h * 0.48);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(64, h * 0.66);
+      ctx.quadraticCurveTo(w / 2, h * 0.78, w - 64, h * 0.66);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(118, h * 0.28);
+      ctx.quadraticCurveTo(w / 2, h * 0.18, w - 118, h * 0.28);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // Forearm cursive script + dark gothic rose/filigree on hand
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.28);
+      ctx.rotate(-0.18);
+      ctx.font = 'italic 900 64px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('717 Club', 0, 0);
+      ctx.restore();
+      // Hand crest filigree
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.68, 76, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.68, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 + Math.cos(a) * 42, h * 0.68 + Math.sin(a) * 42);
+        ctx.lineTo(w * 0.5 + Math.cos(a) * 112, h * 0.68 + Math.sin(a) * 112);
+        ctx.stroke();
+      }
+    }
   });
 }
 
@@ -1062,6 +1367,601 @@ export function build3DWardrobeItem(itemId: string): THREE.Group {
       const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), diamond);
       root.userData.spinPart = ring2;
       root.add(ring1, ring2, core);
+      break;
+    }
+
+    // === DRIP WARDROBE COLLECTION — SHIRTS & JACKETS ===
+    case 'stage-performer-vest': {
+      const vestTex = getBiggsVestTexture();
+      const vestFrontMat = new THREE.MeshStandardMaterial({
+        map: vestTex,
+        roughness: 0.78,
+        metalness: 0.04,
+      });
+      const vestMat = matFabric(0x14161b, 0.84);
+      const whiteSleeveMat = matFabric(0xf4f5f7, 0.8);
+
+      // Vest torso
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.76, 0.92, 0.28),
+        [vestMat, vestMat, vestMat, vestMat, vestFrontMat, vestMat]
+      );
+      // White ribbed bottom hem & undershirt cuffs
+      const hem = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.1, 0.29), whiteSleeveMat);
+      hem.position.set(0, -0.44, 0);
+      // Crisp white long sleeves
+      const sleeveGeo = new THREE.CylinderGeometry(0.145, 0.115, 0.88, 16);
+      const sleeveL = new THREE.Mesh(sleeveGeo, whiteSleeveMat);
+      sleeveL.position.set(-0.52, -0.02, 0);
+      sleeveL.rotation.z = -0.22;
+      const sleeveR = new THREE.Mesh(sleeveGeo, whiteSleeveMat);
+      sleeveR.position.set(0.52, -0.02, 0);
+      sleeveR.rotation.z = 0.22;
+      // Iced diamond collar chain around V-neck
+      const collar = buildCubanChainLoop(18, 0.2, 0.16, chrome, 0.036, 0.016);
+      collar.position.set(0, 0.36, 0.11);
+      collar.rotation.x = 0.28;
+      root.add(torso, hem, sleeveL, sleeveR, collar);
+      break;
+    }
+
+    case 'black-puffer-jacket': {
+      const pufferMat = new THREE.MeshPhysicalMaterial({
+        color: 0x16181d,
+        roughness: 0.38,
+        metalness: 0.08,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.45,
+      });
+      const ribMat = matFabric(0x0b0c10, 0.92);
+
+      // Stacked horizontal quilted baffle chambers for authentic puffer volume
+      for (let i = 0; i < 4; i++) {
+        const y = -0.3 + i * 0.22;
+        const baffle = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.15, 0.52, 8, 16),
+          pufferMat
+        );
+        baffle.rotation.z = Math.PI / 2;
+        baffle.scale.set(1, 1, 0.82);
+        baffle.position.set(0, y, 0);
+        root.add(baffle);
+      }
+      // Quilted sleeves
+      for (const side of [-1, 1] as const) {
+        const armGroup = new THREE.Group();
+        armGroup.position.set(side * 0.56, 0.04, 0);
+        armGroup.rotation.z = side * 0.2;
+        for (let i = 0; i < 4; i++) {
+          const seg = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 12), pufferMat);
+          seg.scale.set(1.05, 0.85, 0.95);
+          seg.position.set(0, 0.28 - i * 0.2, 0);
+          armGroup.add(seg);
+        }
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.12, 16), ribMat);
+        cuff.position.set(0, -0.44, 0);
+        armGroup.add(cuff);
+        root.add(armGroup);
+      }
+      // Padded hood & center zipper track
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.72), pufferMat);
+      hood.position.set(0, 0.48, -0.06);
+      const zip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.86, 0.04), chrome);
+      zip.position.set(0, 0.02, 0.16);
+      const waistRib = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.12, 0.28), ribMat);
+      waistRib.position.set(0, -0.46, 0);
+      root.add(hood, zip, waistRib);
+      break;
+    }
+
+    case 'nascar-2000-jacket': {
+      const bodyTex = getNascarBodyTexture();
+      const sleeveTex = getCheckeredSleeveTexture();
+      const bodyFrontMat = new THREE.MeshStandardMaterial({ map: bodyTex, roughness: 0.52, metalness: 0.08 });
+      const darkTrimMat = matFabric(0x111319, 0.76);
+      const sleeveMat = new THREE.MeshStandardMaterial({ map: sleeveTex, roughness: 0.55, metalness: 0.06 });
+      const goldTrim = matFabric(0xd97706, 0.55);
+
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.84, 0.94, 0.3),
+        [darkTrimMat, darkTrimMat, darkTrimMat, darkTrimMat, bodyFrontMat, bodyFrontMat]
+      );
+      // Racing stand collar
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.14, 20), darkTrimMat);
+      collar.position.set(0, 0.52, 0);
+      const collarSnap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.08), goldTrim);
+      collarSnap.position.set(0, 0.52, 0.2);
+      // Checkered flag sleeves
+      const sleeveGeo = new THREE.CylinderGeometry(0.165, 0.135, 0.88, 18);
+      const sleeveL = new THREE.Mesh(sleeveGeo, sleeveMat);
+      sleeveL.position.set(-0.56, -0.02, 0);
+      sleeveL.rotation.z = -0.22;
+      const sleeveR = new THREE.Mesh(sleeveGeo, sleeveMat);
+      sleeveR.position.set(0.56, -0.02, 0);
+      sleeveR.rotation.z = 0.22;
+      // Waistband & cuffs
+      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.11, 0.31), darkTrimMat);
+      waist.position.set(0, -0.46, 0);
+      root.add(torso, collar, collarSnap, sleeveL, sleeveR, waist);
+      break;
+    }
+
+    // === DRIP WARDROBE COLLECTION — PANTS & TROUSERS ===
+    case 'spiked-leather-pants': {
+      const leather = new THREE.MeshPhysicalMaterial({
+        color: 0x15161a,
+        roughness: 0.36,
+        metalness: 0.1,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.32,
+      });
+      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.24, 0.28), leather);
+      waist.position.set(0, 0.44, 0);
+      const legGeo = new THREE.CylinderGeometry(0.175, 0.14, 0.96, 18);
+      const legL = new THREE.Mesh(legGeo, leather);
+      legL.position.set(-0.18, -0.08, 0);
+      const legR = new THREE.Mesh(legGeo, leather);
+      legR.position.set(0.18, -0.08, 0);
+      // Studded grommet belt & buckle
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.73, 0.11, 0.3), matLeather(0x0b0b0e));
+      belt.position.set(0, 0.5, 0);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.05), chrome);
+      buckle.position.set(0, 0.5, 0.16);
+      const studGeo = new THREE.ConeGeometry(0.024, 0.055, 6);
+      for (let i = -3; i <= 3; i++) {
+        if (i === 0) continue;
+        const st = new THREE.Mesh(studGeo, chrome);
+        st.rotation.x = Math.PI / 2;
+        st.position.set(i * 0.1, 0.5, 0.17);
+        root.add(st);
+      }
+      // Hanging silver wallet chain on right hip
+      const chainCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.16, 0.48, 0.16),
+        new THREE.Vector3(0.32, 0.2, 0.18),
+        new THREE.Vector3(0.37, 0.44, 0.06),
+      ]);
+      const hipChain = new THREE.Mesh(new THREE.TubeGeometry(chainCurve, 20, 0.022, 8, false), chrome);
+      root.add(waist, legL, legR, belt, buckle, hipChain);
+      break;
+    }
+
+    case 'baggy-leather-pants': {
+      const leather = new THREE.MeshPhysicalMaterial({
+        color: 0x16171b,
+        roughness: 0.4,
+        metalness: 0.08,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.4,
+      });
+      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.24, 0.3), leather);
+      waist.position.set(0, 0.46, 0);
+      // Wide-leg flared oversized leather columns
+      const legGeo = new THREE.CylinderGeometry(0.22, 0.28, 0.98, 20);
+      const legL = new THREE.Mesh(legGeo, leather);
+      legL.position.set(-0.22, -0.08, 0);
+      const legR = new THREE.Mesh(legGeo, leather);
+      legR.position.set(0.22, -0.08, 0);
+      // Knee panel seam ribs
+      const seamGeo = new THREE.TorusGeometry(0.245, 0.018, 8, 20);
+      const seamL = new THREE.Mesh(seamGeo, matLeather(0x0b0c0f));
+      seamL.rotation.x = Math.PI / 2;
+      seamL.position.set(-0.22, -0.08, 0);
+      const seamR = new THREE.Mesh(seamGeo, matLeather(0x0b0c0f));
+      seamR.rotation.x = Math.PI / 2;
+      seamR.position.set(0.22, -0.08, 0);
+      // Studded waistband rivets
+      const studGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10);
+      for (let i = -3; i <= 3; i++) {
+        const s = new THREE.Mesh(studGeo, chrome);
+        s.rotation.x = Math.PI / 2;
+        s.position.set(i * 0.1, 0.51, 0.16);
+        root.add(s);
+      }
+      root.add(waist, legL, legR, seamL, seamR);
+      break;
+    }
+
+    case 'relaxed-dark-denim': {
+      const denimTex = getRawDenimTexture();
+      const denimMat = new THREE.MeshStandardMaterial({
+        map: denimTex,
+        roughness: 0.86,
+        metalness: 0.02,
+      });
+      const waist = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.24, 0.28), denimMat);
+      waist.position.set(0, 0.45, 0);
+      const legGeo = new THREE.CylinderGeometry(0.195, 0.21, 0.96, 18);
+      const legL = new THREE.Mesh(legGeo, denimMat);
+      legL.position.set(-0.2, -0.08, 0);
+      const legR = new THREE.Mesh(legGeo, denimMat);
+      legR.position.set(0.2, -0.08, 0);
+      const button = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.025, 12), gold);
+      button.rotation.x = Math.PI / 2;
+      button.position.set(0, 0.51, 0.15);
+      const flyLine = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.22, 0.02), matFabric(0x0f172a, 0.9));
+      flyLine.position.set(0, 0.36, 0.145);
+      root.add(waist, legL, legR, button, flyLine);
+      break;
+    }
+
+    // === DRIP WARDROBE COLLECTION — SHOES & BOOTS ===
+    case 'silver-toe-stage-boots': {
+      const bootLeather = new THREE.MeshPhysicalMaterial({
+        color: 0x141519,
+        roughness: 0.38,
+        metalness: 0.08,
+        clearcoat: 0.32,
+      });
+      const soleMat = matFabric(0x090a0d, 0.88);
+      for (const side of [-1, 1] as const) {
+        const boot = new THREE.Group();
+        boot.position.set(side * 0.32, 0, 0);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.54, 18), bootLeather);
+        shaft.position.set(0, 0.18, -0.06);
+        const vamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.42), bootLeather);
+        vamp.position.set(0, -0.14, 0.06);
+        // Chrome steel toe cap
+        const steelToe = new THREE.Mesh(
+          new THREE.SphereGeometry(0.175, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          chrome
+        );
+        steelToe.rotation.x = Math.PI / 2;
+        steelToe.scale.set(0.95, 0.92, 0.72);
+        steelToe.position.set(0, -0.15, 0.24);
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.62), soleMat);
+        sole.position.set(0, -0.28, 0.08);
+        // Silver lace rungs & ankle buckle
+        for (let r = 0; r < 4; r++) {
+          const lace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.03), chrome);
+          lace.position.set(0, -0.02 + r * 0.1, 0.13);
+          boot.add(lace);
+        }
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.04), chrome);
+        buckle.position.set(side * 0.18, 0.26, -0.02);
+        boot.add(shaft, vamp, steelToe, sole, buckle);
+        root.add(boot);
+      }
+      break;
+    }
+
+    case 'furry-black-boots': {
+      const furTex = getBlackFurTexture();
+      const furMat = new THREE.MeshStandardMaterial({
+        map: furTex,
+        roughness: 0.96,
+        metalness: 0.0,
+      });
+      const soleMat = matFabric(0x0b0b0e, 0.85);
+      for (const side of [-1, 1] as const) {
+        const boot = new THREE.Group();
+        boot.position.set(side * 0.34, 0, 0);
+        // Fluffy layered faux-fur silhouette
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.25, 0.46, 20), furMat);
+        shaft.position.set(0, 0.14, -0.04);
+        const collarFluff = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.075, 10, 22), furMat);
+        collarFluff.rotation.x = Math.PI / 2;
+        collarFluff.position.set(0, 0.34, -0.04);
+        const footFluff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), furMat);
+        footFluff.scale.set(1.05, 0.78, 1.38);
+        footFluff.position.set(0, -0.1, 0.1);
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.62), soleMat);
+        sole.position.set(0, -0.26, 0.08);
+        boot.add(shaft, collarFluff, footFluff, sole);
+        root.add(boot);
+      }
+      break;
+    }
+
+    case 'lug-combat-boots': {
+      const matteLeather = matLeather(0x16171a);
+      const soleMat = matFabric(0x090a0c, 0.9);
+      for (const side of [-1, 1] as const) {
+        const boot = new THREE.Group();
+        boot.position.set(side * 0.32, 0, 0);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.185, 0.56, 18), matteLeather);
+        shaft.position.set(0, 0.18, -0.06);
+        const toe = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 12), matteLeather);
+        toe.scale.set(0.95, 0.72, 1.35);
+        toe.position.set(0, -0.13, 0.14);
+        const platform = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.62), soleMat);
+        platform.position.set(0, -0.26, 0.08);
+        // Serrated chunky lug teeth along bottom sole
+        for (let t = 0; t < 5; t++) {
+          const lug = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.055, 0.08), soleMat);
+          lug.position.set(0, -0.33, -0.16 + t * 0.12);
+          boot.add(lug);
+        }
+        boot.add(shaft, toe, platform);
+        root.add(boot);
+      }
+      break;
+    }
+
+    // === DRIP WARDROBE COLLECTION — GLASSES & EYEWEAR ===
+    case 'black-rimmed-glasses': {
+      const acetate = new THREE.MeshPhysicalMaterial({
+        color: 0x111317,
+        roughness: 0.22,
+        metalness: 0.06,
+        clearcoat: 0.85,
+      });
+      const clearGlass = matTintedLens(0xdbeafe, 0.22);
+      for (const sx of [-0.21, 0.21]) {
+        const outer = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.25, 0.045), acetate);
+        outer.position.set(sx, 0, 0);
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.052), clearGlass);
+        lens.position.set(sx, 0, 0);
+        root.add(outer, lens);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.045, 0.045), acetate);
+      bridge.position.set(0, 0.04, 0);
+      const rivetGeo = new THREE.SphereGeometry(0.016, 8, 8);
+      const rL = new THREE.Mesh(rivetGeo, chrome);
+      rL.position.set(-0.36, 0.06, 0.025);
+      const rR = new THREE.Mesh(rivetGeo, chrome);
+      rR.position.set(0.36, 0.06, 0.025);
+      root.add(bridge, rL, rR, buildEyewearTemples(acetate, 0.76, 0.05));
+      break;
+    }
+
+    case 'blackout-street-shades': {
+      const thickBlack = new THREE.MeshPhysicalMaterial({
+        color: 0x0b0c10,
+        roughness: 0.18,
+        metalness: 0.08,
+        clearcoat: 0.9,
+      });
+      const darkLens = matTintedLens(0x05070a, 0.94);
+      for (const sx of [-0.22, 0.22]) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.07), thickBlack);
+        frame.position.set(sx, 0, 0);
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.17, 0.076), darkLens);
+        lens.position.set(sx, 0, 0.004);
+        root.add(frame, lens);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.065, 0.07), thickBlack);
+      bridge.position.set(0, 0.045, 0);
+      const badgeL = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.045, 0.09), chrome);
+      badgeL.position.set(-0.4, 0.04, -0.14);
+      const badgeR = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.045, 0.09), chrome);
+      badgeR.position.set(0.4, 0.04, -0.14);
+      root.add(bridge, badgeL, badgeR, buildEyewearTemples(thickBlack, 0.8, 0.04));
+      break;
+    }
+
+    case 'luxury-tinted-aviators': {
+      const brownLens = matTintedLens(0x7c4a21, 0.68);
+      const teardrop = new THREE.Shape();
+      teardrop.moveTo(-0.15, 0.11);
+      teardrop.quadraticCurveTo(0, 0.13, 0.16, 0.08);
+      teardrop.quadraticCurveTo(0.18, -0.09, 0.02, -0.13);
+      teardrop.quadraticCurveTo(-0.16, -0.11, -0.15, 0.11);
+      const lensGeo = new THREE.ExtrudeGeometry(teardrop, { depth: 0.016, bevelEnabled: false });
+      const rimGeo = new THREE.ExtrudeGeometry(teardrop, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.012 });
+
+      const lRim = new THREE.Mesh(rimGeo, gold);
+      lRim.position.set(-0.21, 0, -0.004);
+      const lLens = new THREE.Mesh(lensGeo, brownLens);
+      lLens.position.set(-0.21, 0, 0.008);
+
+      const rRim = new THREE.Mesh(rimGeo, gold);
+      rRim.scale.x = -1;
+      rRim.position.set(0.21, 0, -0.004);
+      const rLens = new THREE.Mesh(lensGeo, brownLens);
+      rLens.scale.x = -1;
+      rLens.position.set(0.21, 0, 0.008);
+
+      // Classic double aviator brow bar + lower nose bridge
+      const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.44, 10), gold);
+      topBar.rotation.z = Math.PI / 2;
+      topBar.position.set(0, 0.12, 0.01);
+      const midBar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 10), gold);
+      midBar.rotation.z = Math.PI / 2;
+      midBar.position.set(0, 0.06, 0.01);
+
+      root.add(lRim, lLens, rRim, rLens, topBar, midBar, buildEyewearTemples(gold, 0.76, 0.06));
+      break;
+    }
+
+    // === DRIP WARDROBE COLLECTION — TATTOOS & INK ===
+    case 'chest-shoulder-ink':
+    case 'full-sleeve-ink':
+    case 'throat-neck-ink':
+    case 'forearm-hand-ink': {
+      const variant =
+        itemId === 'chest-shoulder-ink'
+          ? 'chest'
+          : itemId === 'full-sleeve-ink'
+          ? 'sleeve'
+          : itemId === 'throat-neck-ink'
+          ? 'neck'
+          : 'hand';
+      const inkTex = getTattooInkTexture(variant);
+      const inkMat = new THREE.MeshStandardMaterial({
+        map: inkTex,
+        transparent: true,
+        alphaTest: 0.06,
+        roughness: 0.9,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+      });
+      if (variant === 'sleeve') {
+        const sleeveCyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.17, 1.05, 24, 1, true, -Math.PI * 0.55, Math.PI * 1.1),
+          inkMat
+        );
+        root.add(sleeveCyl);
+      } else if (variant === 'neck') {
+        const neckArc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.34, 0.42, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84),
+          inkMat
+        );
+        neckArc.position.z = -0.18;
+        root.add(neckArc);
+      } else if (variant === 'hand') {
+        const forearm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.15, 0.82, 20, 1, true, -Math.PI * 0.5, Math.PI),
+          inkMat
+        );
+        root.add(forearm);
+      } else {
+        // Chest & shoulder curved ink wrap
+        const chestArc = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.56, 0.52, 0.68, 28, 1, true, -Math.PI * 0.44, Math.PI * 0.88),
+          inkMat
+        );
+        chestArc.position.z = -0.34;
+        root.add(chestArc);
+      }
+      break;
+    }
+
+    // === DRIP WARDROBE COLLECTION — HATS & HEADWEAR ===
+    case 'stage-headband': {
+      const clothMat = matFabric(0x141519, 0.88);
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.54, 0.54, 0.24, 32, 1, true),
+        clothMat
+      );
+      band.material.side = THREE.DoubleSide;
+      const crease = new THREE.Mesh(new THREE.TorusGeometry(0.545, 0.022, 8, 32), matFabric(0x1f2229, 0.82));
+      crease.rotation.x = Math.PI / 2;
+      crease.position.y = 0.02;
+      // Tied back tails
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), clothMat);
+      knot.position.set(0.18, -0.02, -0.52);
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.18, -0.02, -0.52),
+        new THREE.Vector3(0.32, -0.22, -0.54),
+        new THREE.Vector3(0.28, -0.46, -0.44),
+      ]);
+      const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 16, 0.052, 8, false), clothMat);
+      root.add(band, crease, knot, tail);
+      break;
+    }
+
+    case 'black-trucker-cap': {
+      const meshMat = matFabric(0x121318, 0.9);
+      const frontMat = matFabric(0x1a1c22, 0.78);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.54, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        meshMat
+      );
+      const frontPanel = new THREE.Mesh(
+        new THREE.SphereGeometry(0.548, 24, 16, -Math.PI * 0.32, Math.PI * 0.64, 0, Math.PI * 0.48),
+        frontMat
+      );
+      const brim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.54, 0.62, 0.04, 28, 1, false, -Math.PI * 0.4, Math.PI * 0.8),
+        matFabric(0x0d0e12, 0.74)
+      );
+      brim.position.set(0, 0.02, 0.24);
+      brim.scale.set(0.95, 1, 1.35);
+      // Tonal dark embossed circular crest
+      const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 22), matFabric(0x272a33, 0.65));
+      crest.rotation.x = Math.PI / 2;
+      crest.position.set(0, 0.26, 0.5);
+      const button = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), frontMat);
+      button.position.set(0, 0.55, 0);
+      root.add(dome, frontPanel, brim, crest, button);
+      root.position.y = -0.18;
+      break;
+    }
+
+    case 'two-tone-trucker': {
+      const brownMesh = matFabric(0x4b2e1b, 0.88);
+      const creamFoam = matFabric(0xf3ebd8, 0.74);
+      const greenPatch = matFabric(0x166534, 0.72);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.54, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        brownMesh
+      );
+      const frontPanel = new THREE.Mesh(
+        new THREE.SphereGeometry(0.548, 24, 16, -Math.PI * 0.32, Math.PI * 0.64, 0, Math.PI * 0.48),
+        creamFoam
+      );
+      const brim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.54, 0.62, 0.04, 28, 1, false, -Math.PI * 0.4, Math.PI * 0.8),
+        matFabric(0x5c3821, 0.76)
+      );
+      brim.position.set(0, 0.02, 0.24);
+      brim.scale.set(0.95, 1, 1.35);
+      // Forest-green circular crest emblem with cream border
+      const patchRing = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 8, 24), creamFoam);
+      patchRing.position.set(0, 0.26, 0.52);
+      const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 22), greenPatch);
+      patch.rotation.x = Math.PI / 2;
+      patch.position.set(0, 0.26, 0.5);
+      const button = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), brownMesh);
+      button.position.set(0, 0.55, 0);
+      root.add(dome, frontPanel, brim, patch, patchRing, button);
+      root.position.y = -0.18;
+      break;
+    }
+
+    // === DRIP WARDROBE COLLECTION — ACCESSORIES & SOCKS ===
+    case 'white-athletic-socks':
+    case 'designer-logo-socks': {
+      const isDesigner = itemId === 'designer-logo-socks';
+      const sockMat = isDesigner
+        ? new THREE.MeshStandardMaterial({ map: getDesignerSockTexture(), roughness: 0.86, metalness: 0.02 })
+        : matFabric(0xf5f5f4, 0.9);
+      const heelMat = isDesigner ? matFabric(0x111216, 0.9) : matFabric(0xe7e5e4, 0.92);
+      for (const side of [-1, 1] as const) {
+        const sock = new THREE.Group();
+        sock.position.set(side * 0.28, 0, 0);
+        const legTube = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.135, 0.64, 20), sockMat);
+        legTube.position.set(0, 0.16, -0.04);
+        const heel = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), heelMat);
+        heel.position.set(0, -0.18, -0.05);
+        const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.28, 8, 16), sockMat);
+        foot.rotation.x = Math.PI / 2;
+        foot.position.set(0, -0.22, 0.12);
+        sock.add(legTube, heel, foot);
+        root.add(sock);
+      }
+      break;
+    }
+
+    case 'spiked-cuffs-belt': {
+      const blkLeather = matLeather(0x141518);
+      const strap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.54, 0.54, 0.19, 32, 1, true),
+        blkLeather
+      );
+      strap.material.side = THREE.DoubleSide;
+      const buckleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.23, 0.06), chrome);
+      buckleFrame.position.set(0, 0, 0.55);
+      const buckleInner = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.14, 0.07), matFabric(0x090a0d, 0.7));
+      buckleInner.position.set(0, 0, 0.555);
+      root.add(strap, buckleFrame, buckleInner);
+      // Cone spikes around belt perimeter
+      const spikeGeo = new THREE.ConeGeometry(0.036, 0.1, 8);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        if (Math.abs(Math.sin(a)) < 0.22 && Math.cos(a) > 0) continue;
+        const sp = new THREE.Mesh(spikeGeo, chrome);
+        sp.position.set(Math.sin(a) * 0.57, 0, Math.cos(a) * 0.57);
+        sp.rotation.set(Math.PI / 2, 0, -a);
+        root.add(sp);
+      }
+      // Twin spiked wrist cuffs flanking belt
+      for (const side of [-1, 1] as const) {
+        const cuff = new THREE.Group();
+        cuff.position.set(side * 0.34, 0.28, 0.08);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.11, 20, 1, true), blkLeather);
+        band.material.side = THREE.DoubleSide;
+        cuff.add(band);
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          const cs = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.075, 6), chrome);
+          cs.position.set(Math.sin(a) * 0.18, 0, Math.cos(a) * 0.18);
+          cs.rotation.set(Math.PI / 2, 0, -a);
+          cuff.add(cs);
+        }
+        root.add(cuff);
+      }
       break;
     }
 

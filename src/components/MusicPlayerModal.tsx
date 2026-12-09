@@ -172,28 +172,6 @@ export function MusicPlayerModal({
     catalogTracks && catalogTracks.length > 0 ? catalogTracks : SOUNDCLOUD_ALL_109_TRACKS;
 
   const currentTrackObj = allCatalog[currentTrackIndex] || allCatalog[0];
-  const isCurrentSoundCloud = Boolean(
-    currentTrackObj &&
-      !currentTrackObj.audioPreviewUrl &&
-      currentTrackObj.source !== 'apple_music'
-  );
-  const [showNativeScPlayer, setShowNativeScPlayer] = React.useState<boolean>(false);
-
-  React.useEffect(() => {
-    if (scPlaybackBlocked && isCurrentSoundCloud) {
-      setShowNativeScPlayer(true);
-    }
-  }, [scPlaybackBlocked, isCurrentSoundCloud]);
-
-  const nativeScEmbedUrl = React.useMemo(() => {
-    if (!currentTrackObj || !isCurrentSoundCloud) return '';
-    const targetUrl = currentTrackObj.scId
-      ? `https://api.soundcloud.com/tracks/${currentTrackObj.scId}`
-      : currentTrackObj.streamUrl;
-    return `https://w.soundcloud.com/player/?url=${encodeURIComponent(
-      targetUrl
-    )}&color=%23ff5500&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&visual=false`;
-  }, [currentTrackObj, isCurrentSoundCloud]);
 
   const totalCatalogStreams = React.useMemo(
     () => allCatalog.reduce((sum, item) => sum + (item.plays || 0), 0) + tracksPlayedCount,
@@ -440,24 +418,6 @@ export function MusicPlayerModal({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {isCurrentSoundCloud && (
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !showNativeScPlayer;
-                  setShowNativeScPlayer(next);
-                  if (next) {
-                    onPauseBackgroundAudio?.();
-                  }
-                }}
-                className={`h-10 px-3 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                  showNativeScPlayer ? 'crystal-btn-blue' : 'crystal-btn-glass'
-                }`}
-              >
-                <Radio className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
-                <span>{showNativeScPlayer ? 'Hide SC Bar' : 'SoundCloud Bar'}</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={onToggleShuffleMode}
@@ -471,42 +431,6 @@ export function MusicPlayerModal({
             </button>
           </div>
         </div>
-
-        {/* Direct Interactive SoundCloud Player Fallback (Auto-opens if browser blocks hidden autoplay, or on click) */}
-        {isCurrentSoundCloud && showNativeScPlayer && nativeScEmbedUrl && (
-          <div className="pt-2 border-t border-slate-900/[0.08] space-y-1.5 animate-fadeIn">
-            <div className="flex items-center justify-between gap-2 text-[13px] text-slate-600">
-              <span>
-                {scPlaybackBlocked
-                  ? 'Browser paused auto-stream — tap Play directly on the SoundCloud bar below:'
-                  : 'Direct SoundCloud Waveform Player'}
-              </span>
-              {currentTrackObj?.permalink && (
-                <a
-                  href={currentTrackObj.permalink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#E8531E] hover:underline font-semibold shrink-0"
-                >
-                  <span>Open on SoundCloud</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-            </div>
-            <div className="rounded-2xl overflow-hidden border border-slate-900/10 bg-white shadow-sm">
-              <iframe
-                key={nativeScEmbedUrl}
-                width="100%"
-                height="116"
-                scrolling="no"
-                frameBorder="no"
-                allow="autoplay *; encrypted-media *"
-                src={nativeScEmbedUrl}
-                title={`SoundCloud Player: ${trackInfo.title}`}
-              />
-            </div>
-          </div>
-        )}
       </section>
 
       {/* 2B. COMPACT ON-AIR RADIO AD SLOT STRIP (Spend W's to Skip Ads or Go Ad-Free) */}

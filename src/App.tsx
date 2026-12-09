@@ -5307,7 +5307,7 @@ export default function App() {
             playerVolume={playerVolume}
             heroScrollOpacity={heroScrollOpacity}
             mobileMenuOpen={mobileMenuOpen}
-            hidden={Boolean(pendingBooking || mobileMenuOpen || siteSearchOpen)}
+            hidden={Boolean(pendingBooking || mobileMenuOpen || siteSearchOpen || activeModal === 'shop')}
             isModalOpen={Boolean(activeModal)}
             isMusicModalOpen={activeModal === 'music'}
             bringUpTrigger={ipodBringUpSeq}

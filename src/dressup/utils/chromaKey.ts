@@ -30,7 +30,8 @@ export function createKeyerBuffers(width: number, height: number): KeyerBuffers 
  */
 export function keyOutStudioWhite(
   imageData: ImageData,
-  buffers: KeyerBuffers
+  buffers: KeyerBuffers,
+  preserveLightGarments = false
 ): void {
   const { width, height, visited, queue, isBg } = buffers;
   const data = imageData.data;
@@ -51,6 +52,12 @@ export function keyOutStudioWhite(
     const min = r < g ? (r < b ? r : b) : g < b ? g : b;
     const sat = max - min;
     const luma = (r * 77 + g * 150 + b * 29) >> 8;
+
+    if (preserveLightGarments) {
+      // Studio white backdrop + faint floor shadow — preserves white sneakers, socks, and bright teeth/grillz
+      if (luma >= 228 && sat <= 10) return true;
+      return false;
+    }
 
     // Bright studio white / near-white (handles MP4 & JPEG compression variance)
     if (luma >= 218 && sat <= 26) return true;
@@ -80,36 +87,39 @@ export function keyOutStudioWhite(
   }
 
   // 2. Seed pure studio-white enclosed pockets (e.g., between bent arm & jacket or between legs)
-  // while strictly protecting the face/VVS grillz & silver medallion zones
-  const protFaceX0 = Math.floor(width * 0.36);
-  const protFaceX1 = Math.floor(width * 0.64);
-  const protFaceY0 = Math.floor(height * 0.12);
-  const protFaceY1 = Math.floor(height * 0.30);
+  // while strictly protecting the face/VVS grillz & silver medallion zones.
+  // Skip when preserveLightGarments is active (studio T-pose and portrait renders flood cleanly from borders).
+  if (!preserveLightGarments) {
+    const protFaceX0 = Math.floor(width * 0.36);
+    const protFaceX1 = Math.floor(width * 0.64);
+    const protFaceY0 = Math.floor(height * 0.12);
+    const protFaceY1 = Math.floor(height * 0.30);
 
-  const protMedX0 = Math.floor(width * 0.32);
-  const protMedX1 = Math.floor(width * 0.68);
-  const protMedY0 = Math.floor(height * 0.30);
-  const protMedY1 = Math.floor(height * 0.66);
+    const protMedX0 = Math.floor(width * 0.32);
+    const protMedX1 = Math.floor(width * 0.68);
+    const protMedY0 = Math.floor(height * 0.30);
+    const protMedY1 = Math.floor(height * 0.66);
 
-  // Sample every 2 pixels for speed; BFS immediately floods the entire pocket
-  for (let y = 2; y < height - 2; y += 2) {
-    for (let x = 2; x < width - 2; x += 2) {
-      if (x >= protFaceX0 && x <= protFaceX1 && y >= protFaceY0 && y <= protFaceY1) continue;
-      if (x >= protMedX0 && x <= protMedX1 && y >= protMedY0 && y <= protMedY1) continue;
+    // Sample every 2 pixels for speed; BFS immediately floods the entire pocket
+    for (let y = 2; y < height - 2; y += 2) {
+      for (let x = 2; x < width - 2; x += 2) {
+        if (x >= protFaceX0 && x <= protFaceX1 && y >= protFaceY0 && y <= protFaceY1) continue;
+        if (x >= protMedX0 && x <= protMedX1 && y >= protMedY0 && y <= protMedY1) continue;
 
-      const idx = y * width + x;
-      if (visited[idx]) continue;
-      const o = idx * 4;
-      const r = data[o];
-      const g = data[o + 1];
-      const b = data[o + 2];
-      if (r >= 242 && g >= 242 && b >= 242) {
-        const max = r > g ? (r > b ? r : b) : g > b ? g : b;
-        const min = r < g ? (r < b ? r : b) : g < b ? g : b;
-        if (max - min <= 8) {
-          visited[idx] = 1;
-          isBg[idx] = 1;
-          queue[qTail++] = idx;
+        const idx = y * width + x;
+        if (visited[idx]) continue;
+        const o = idx * 4;
+        const r = data[o];
+        const g = data[o + 1];
+        const b = data[o + 2];
+        if (r >= 242 && g >= 242 && b >= 242) {
+          const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+          const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+          if (max - min <= 8) {
+            visited[idx] = 1;
+            isBg[idx] = 1;
+            queue[qTail++] = idx;
+          }
         }
       }
     }
@@ -192,8 +202,12 @@ export function keyOutStudioWhite(
       const luma = (r * 77 + g * 150 + b * 29) >> 8;
 
       // Soften bright neutral anti-aliased fringe pixels & defringe white spill
-      if (luma > 160 && sat < 48) {
-        const whiteness = Math.min(1, Math.max(0, (luma - 155) / 88));
+      const fringeLumaThreshold = preserveLightGarments ? 218 : 160;
+      const fringeSatThreshold = preserveLightGarments ? 16 : 48;
+      if (luma > fringeLumaThreshold && sat < fringeSatThreshold) {
+        const whiteness = preserveLightGarments
+          ? Math.min(1, Math.max(0, (luma - 214) / 30))
+          : Math.min(1, Math.max(0, (luma - 155) / 88));
         const neighborFactor = Math.min(1, bgNeighbors / 4);
         const alpha = Math.max(0.08, 1 - whiteness * (0.62 + 0.36 * neighborFactor));
 
@@ -215,13 +229,14 @@ export function keyOutStudioWhite(
 /**
  * Processes a loaded HTMLImageElement once into a transparent offscreen canvas.
  * When autoTrim is true, trims excess transparent margin so wide studio shots
- * (like the T-pose shirtless model) fill the hero stage cleanly at full height.
+ * (like the T-pose Avatar model) fill the hero stage cleanly at full height.
  */
 export function renderTransparentImageToCanvas(
   img: HTMLImageElement | HTMLCanvasElement,
   targetCanvas: HTMLCanvasElement,
   maxHeight = 960,
-  autoTrim = false
+  autoTrim = false,
+  preserveLightGarments = false
 ): void {
   const natW =
     img instanceof HTMLCanvasElement ? img.width || 600 : img.naturalWidth || 600;
@@ -243,7 +258,7 @@ export function renderTransparentImageToCanvas(
   ctx.drawImage(img, 0, 0, w, h);
   const imageData = ctx.getImageData(0, 0, w, h);
   const buffers = createKeyerBuffers(w, h);
-  keyOutStudioWhite(imageData, buffers);
+  keyOutStudioWhite(imageData, buffers, preserveLightGarments);
   ctx.putImageData(imageData, 0, 0);
 
   if (!autoTrim) return;
@@ -278,7 +293,7 @@ export function renderTransparentImageToCanvas(
     return;
   }
 
-  const pad = Math.round(Math.max(w, h) * 0.02);
+  const pad = Math.round(Math.max(w, h) * 0.005);
   const tx = Math.max(0, minX - pad);
   const ty = Math.max(0, minY - pad);
   const tw = Math.min(w - tx, maxX - minX + 1 + pad * 2);

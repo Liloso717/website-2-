@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, ShoppingBag, Sparkles } from 'lucide-react';
+import { Camera, Flame, Glasses, Layers, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -21,12 +21,16 @@ import {
   preloadAllFlatLayPieces,
 } from '../utils/flatLayExtractor';
 import {
+  AvatarModelBaseId,
   MODEL_TURNTABLE_ANGLES,
   ModelAngle,
   preloadModelBaseAngles,
+  preloadModelBaseZoom,
 } from '../utils/modelBaseExtractor';
 import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
+import { ModelBaseZoomStage } from './ModelBaseZoomStage';
+import { FitPieceBreakdownStage } from './FitPieceBreakdownStage';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import {
   PIECE_DROP_EVENT,
@@ -101,6 +105,8 @@ interface FitQueueStageProps {
   onShopRunwayLook?: (look: RunwayQueueLook) => void;
   modelViewMode: ModelViewMode;
   onChangeModelViewMode: (next: ModelViewMode) => void;
+  avatarModelBaseId?: AvatarModelBaseId;
+  onChangeAvatarModelBaseId?: (next: AvatarModelBaseId) => void;
   activeIrlLookId: string;
   onSelectIrlLookId: (lookId: string) => void;
   onBuyIrlItems: (selection: IrlCheckoutSelection) => void;
@@ -174,6 +180,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onShopRunwayLook,
   modelViewMode,
   onChangeModelViewMode,
+  avatarModelBaseId = 'base-1',
+  onChangeAvatarModelBaseId,
   activeIrlLookId,
   onSelectIrlLookId,
   onBuyIrlItems,
@@ -186,8 +194,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [isDraggingLine, setIsDraggingLine] = useState(false);
   const [isDraggingPedestal, setIsDraggingPedestal] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState(false);
+  const [dropHoverLabel, setDropHoverLabel] = useState<string | null>(null);
   const [dropFlashKey, setDropFlashKey] = useState(0);
   const [railDriftPx, setRailDriftPx] = useState(0);
+  const [isZoomSpecsOpen, setIsZoomSpecsOpen] = useState(false);
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const servedHeroCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -214,15 +225,38 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         MODEL_TURNTABLE_ANGLES.length) %
         MODEL_TURNTABLE_ANGLES.length
     ];
-  const pedestalDeg = turntableStep * 60;
+  const pedestalDeg = turntableStep * (360 / MODEL_TURNTABLE_ANGLES.length);
+
+  const lastBase1VariantRef = useRef<'base-1' | 'base-1-shades'>(
+    avatarModelBaseId === 'base-1' ? 'base-1' : 'base-1-shades'
+  );
+  useEffect(() => {
+    if (avatarModelBaseId === 'base-1' || avatarModelBaseId === 'base-1-shades') {
+      lastBase1VariantRef.current = avatarModelBaseId;
+    }
+  }, [avatarModelBaseId]);
 
   // Pre-extract clothing pieces + turnaround Model Base angles on desktop;
   // on mobile load strictly on-demand so we never spike WebKit canvas memory.
   useEffect(() => {
     if (isMobileOrLowMemDevice()) return;
     preloadAllFlatLayPieces();
-    preloadModelBaseAngles();
-  }, []);
+    preloadModelBaseAngles(avatarModelBaseId);
+    preloadModelBaseZoom(avatarModelBaseId);
+    if (avatarModelBaseId === 'base-1' || avatarModelBaseId === 'base-1-shades') {
+      const alt: AvatarModelBaseId =
+        avatarModelBaseId === 'base-1' ? 'base-1-shades' : 'base-1';
+      preloadModelBaseAngles(alt);
+      preloadModelBaseZoom(alt);
+    }
+  }, [avatarModelBaseId]);
+
+  useEffect(() => {
+    if (modelViewMode !== 'avatar' || formation === 'rollcall') {
+      setIsZoomSpecsOpen(false);
+      setIsBreakdownOpen(false);
+    }
+  }, [modelViewMode, formation]);
 
   useEffect(() => {
     if (isWardrobeOpen) {
@@ -639,10 +673,19 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     }
   };
 
-  // Touch drag & drop from the wardrobe tray (see utils/pieceDrag.ts)
-  const equipDroppedRef = useRef<(itemId: string) => void>(() => {});
-  equipDroppedRef.current = (itemId: string) => {
-    const item = getItemById(itemId);
+  // Touch & mouse drag & drop from the Fits & Pieces sidebar (see utils/pieceDrag.ts)
+  const equipDroppedRef = useRef<(detail: PieceDropDetail) => void>(() => {});
+  equipDroppedRef.current = (detail: PieceDropDetail) => {
+    if (detail.presetId) {
+      const preset = PRESET_LOOKS.find((p) => p.id === detail.presetId);
+      if (!preset) return;
+      onLoadPresetToStudio(preset, false);
+      serveLookAt(0);
+      setDropFlashKey((k) => k + 1);
+      return;
+    }
+    if (!detail.itemId) return;
+    const item = getItemById(detail.itemId);
     if (!item) return;
     if (!activeLook.isUserLive && activeLook.preset) {
       onEquipItemOnLive(item, undefined, activeLook.preset);
@@ -653,11 +696,19 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     setDropFlashKey((k) => k + 1);
   };
   useEffect(() => {
-    const onHover = (e: Event) => setIsDropTarget(!!(e as CustomEvent<PieceHoverDetail>).detail?.over);
+    const onHover = (e: Event) => {
+      const detail = (e as CustomEvent<PieceHoverDetail>).detail;
+      const over = !!detail?.over;
+      setIsDropTarget(over);
+      setDropHoverLabel(over ? detail?.label ?? null : null);
+    };
     const onDrop = (e: Event) => {
       setIsDropTarget(false);
-      const id = (e as CustomEvent<PieceDropDetail>).detail?.itemId;
-      if (id) equipDroppedRef.current(id);
+      setDropHoverLabel(null);
+      const detail = (e as CustomEvent<PieceDropDetail>).detail;
+      if (detail?.itemId || detail?.presetId) {
+        equipDroppedRef.current(detail);
+      }
     };
     window.addEventListener(PIECE_HOVER_EVENT, onHover);
     window.addEventListener(PIECE_DROP_EVENT, onDrop);
@@ -756,89 +807,158 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   }, [posePulse, prefersReducedMotion]);
 
   const renderStageToolbar = () => (
-    <div className="shrink-0 flex items-center justify-between gap-2 px-0.5">
-      <div
-        role="group"
-        aria-label="Switch between Avatar mode and IRL Model mode"
-        className="p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            if (modelViewMode !== 'avatar') {
-              onTickSound();
-              onChangeModelViewMode('avatar');
-            }
-          }}
-          aria-pressed={modelViewMode === 'avatar'}
-          className={`h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-            modelViewMode === 'avatar'
-              ? 'bg-[#111111] text-white'
-              : 'text-[#3F3A34] hover:text-[#111111]'
-          }`}
+    <div className="shrink-0 flex items-center justify-between gap-1.5 px-0.5">
+      <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+        <div
+          role="group"
+          aria-label="Switch between Avatar mode and IRL Model mode"
+          className="p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
         >
-          <Sparkles className="w-3.5 h-3.5 shrink-0" />
-          <span>Avatar</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (modelViewMode !== 'irl') {
-              onTickSound();
-              onChangeModelViewMode('irl');
-            }
-          }}
-          aria-pressed={modelViewMode === 'irl'}
-          className={`h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-            modelViewMode === 'irl'
-              ? 'bg-[#111111] text-white'
-              : 'text-[#3F3A34] hover:text-[#111111]'
-          }`}
-        >
-          <Camera className="w-3.5 h-3.5 shrink-0" />
-          <span>IRL Model</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (modelViewMode !== 'avatar') {
+                onTickSound();
+                onChangeModelViewMode('avatar');
+              }
+            }}
+            aria-pressed={modelViewMode === 'avatar'}
+            className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              modelViewMode === 'avatar'
+                ? 'bg-[#111111] text-white'
+                : 'text-[#3F3A34] hover:text-[#111111]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span>Avatar</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (modelViewMode !== 'irl') {
+                onTickSound();
+                onChangeModelViewMode('irl');
+              }
+            }}
+            aria-pressed={modelViewMode === 'irl'}
+            className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              modelViewMode === 'irl'
+                ? 'bg-[#111111] text-white'
+                : 'text-[#3F3A34] hover:text-[#111111]'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5 shrink-0" />
+            <span>IRL</span>
+          </button>
+        </div>
 
-      {modelViewMode === 'avatar' &&
-      onOpenShopFit &&
-      formation !== 'rollcall' ? (
-        <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+        {modelViewMode === 'avatar' && onChangeAvatarModelBaseId && (
           <div
-            className="h-9 px-2.5 sm:px-3 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-1 text-[13px] font-mono-tabular font-extrabold text-[#111111] whitespace-nowrap shrink-0"
-            title="Virtual W's balance for Avatar mode shop"
+            role="group"
+            aria-label="Select dress-up avatar model base"
+            className="p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
           >
-            <span className="text-[#0D2F8A]">{availableWs.toLocaleString()}</span>
-            <span className="text-[#5C554C]">W&apos;s</span>
+            {(
+              [
+                {
+                  id: 'base-1' as const,
+                  active:
+                    avatarModelBaseId === 'base-1' ||
+                    avatarModelBaseId === 'base-1-shades',
+                  short: '#1',
+                  full: 'Base #1',
+                },
+                {
+                  id: 'base-2' as const,
+                  active: avatarModelBaseId === 'base-2',
+                  short: '#2',
+                  full: 'Base #2',
+                },
+                {
+                  id: 'base-3' as const,
+                  active: avatarModelBaseId === 'base-3',
+                  short: '#3',
+                  full: 'Base #3',
+                },
+              ]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  if (!opt.active) {
+                    onTickSound();
+                    onChangeAvatarModelBaseId(
+                      opt.id === 'base-1'
+                        ? lastBase1VariantRef.current
+                        : opt.id
+                    );
+                  }
+                }}
+                aria-pressed={opt.active}
+                aria-label={opt.full}
+                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  opt.active
+                    ? 'bg-[#111111] text-white'
+                    : 'text-[#3F3A34] hover:text-[#111111]'
+                }`}
+              >
+                <span className="md:hidden">{opt.short}</span>
+                <span className="hidden md:inline">{opt.full}</span>
+              </button>
+            ))}
           </div>
-          <StudioTooltip
-            label="Avatar Shop (Virtual W's)"
-            hint="Unlock equipped Avatar pieces using your virtual W's balance"
-            placement="bottom"
-          >
+        )}
+
+        {modelViewMode === 'avatar' &&
+          onChangeAvatarModelBaseId &&
+          (avatarModelBaseId === 'base-1' ||
+            avatarModelBaseId === 'base-1-shades') && (
             <button
               type="button"
-              onClick={onOpenShopFit}
-              className="sims4-btn-confirm h-9 px-3 sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+              onClick={() => {
+                onTickSound();
+                onChangeAvatarModelBaseId(
+                  avatarModelBaseId === 'base-1-shades'
+                    ? 'base-1'
+                    : 'base-1-shades'
+                );
+              }}
+              aria-pressed={avatarModelBaseId === 'base-1-shades'}
+              aria-label={
+                avatarModelBaseId === 'base-1-shades'
+                  ? 'Switch base model to without glasses'
+                  : 'Switch base model to with glasses'
+              }
+              title={
+                avatarModelBaseId === 'base-1-shades'
+                  ? 'With Glasses · Tap to remove'
+                  : 'Without Glasses · Tap to add'
+              }
+              className={`h-8 sm:h-9 w-8 sm:w-auto sm:px-2.5 rounded-full border inline-flex items-center justify-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                avatarModelBaseId === 'base-1-shades'
+                  ? 'bg-[#111111] text-white border-[#111111]'
+                  : 'bg-white/90 text-[#111111] border-[#1B1815]/15 hover:bg-white'
+              }`}
             >
-              <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
-              <span>
-                {avatarFitWCost > 0
-                  ? `Unlock · ${avatarFitWCost.toLocaleString()} W's`
-                  : liveEquippedItems.length > 0
-                  ? 'Fit Owned'
-                  : "Shop · W's"}
+              <Glasses className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">
+                {avatarModelBaseId === 'base-1-shades'
+                  ? 'Glasses'
+                  : 'No Glasses'}
               </span>
             </button>
-          </StudioTooltip>
-        </div>
-      ) : modelViewMode === 'irl' && formation !== 'rollcall' ? (
-        <div className="flex items-center gap-1.5 shrink-0 min-w-0">
-          {IRL_MODEL_LOOKS.length > 1 && (
+          )}
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        {modelViewMode === 'irl' &&
+          formation !== 'rollcall' &&
+          IRL_MODEL_LOOKS.length > 1 && (
             <div
               role="tablist"
               aria-label="Select IRL model photo"
-              className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 shrink-0"
+              className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 shrink-0"
             >
               {IRL_MODEL_LOOKS.map((look) => {
                 const active = look.id === activeIrlLook.id;
@@ -852,7 +972,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                       onTickSound();
                       onSelectIrlLookId(look.id);
                     }}
-                    className={`h-7 px-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`h-7 px-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#4F4840] hover:text-[#111111]'
@@ -864,10 +984,120 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               })}
             </div>
           )}
+
+        {modelViewMode === 'avatar' && formation !== 'rollcall' && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                onTickSound();
+                setIsBreakdownOpen((prev) => {
+                  const next = !prev;
+                  if (next) setIsZoomSpecsOpen(false);
+                  return next;
+                });
+              }}
+              aria-pressed={isBreakdownOpen}
+              aria-label={
+                isBreakdownOpen
+                  ? 'Exit piece breakdown view'
+                  : 'View piece breakdown around model'
+              }
+              title={isBreakdownOpen ? 'Back to 360°' : 'Piece Breakdown'}
+              className={`h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-full border inline-flex items-center justify-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                isBreakdownOpen
+                  ? 'bg-[#111111] text-white border-[#111111]'
+                  : 'bg-white/90 text-[#111111] border-[#1B1815]/15 hover:bg-white'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Pieces</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onTickSound();
+                setIsZoomSpecsOpen((prev) => {
+                  const next = !prev;
+                  if (next) setIsBreakdownOpen(false);
+                  return next;
+                });
+              }}
+              aria-pressed={isZoomSpecsOpen}
+              aria-label={
+                isZoomSpecsOpen
+                  ? 'Zoom out to full body model'
+                  : 'Zoom in for close-up character detail specs'
+              }
+              title={isZoomSpecsOpen ? 'Back to Full Body' : 'Zoom Specs'}
+              className={`h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-full border inline-flex items-center justify-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                isZoomSpecsOpen
+                  ? 'bg-[#111111] text-white border-[#111111]'
+                  : 'bg-white/90 text-[#111111] border-[#1B1815]/15 hover:bg-white'
+              }`}
+            >
+              {isZoomSpecsOpen ? (
+                <ZoomOut className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ZoomIn className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="hidden sm:inline">
+                {isZoomSpecsOpen ? 'Full Body' : 'Zoom'}
+              </span>
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderUnderModelDock = () => {
+    if (formation === 'rollcall') return null;
+    const isIrl = modelViewMode === 'irl';
+
+    return (
+      <div className="shrink-0 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
+        {dripStats ? (
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-none">
+              <span className="inline-flex items-center gap-1 text-[#1B1815] whitespace-nowrap shrink-0">
+                <Flame className="w-3.5 h-3.5 text-[#FF6B57] shrink-0" />
+                <span>
+                  DRIP {dripStats.score >= 95 ? 'MAX' : dripStats.score}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#0D2F8A] whitespace-nowrap shrink-0">
+                <Sparkles className="w-3.5 h-3.5 text-[#34C786] shrink-0" />
+                <span>
+                  AURA {dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
+                </span>
+                <span className="hidden lg:inline text-[#7C6643] font-bold">
+                  +{dripStats.auraPoints.toLocaleString()}
+                </span>
+              </span>
+              {!isIrl && (
+                <span className="hidden md:inline text-[#6D5F4D] font-bold whitespace-nowrap shrink-0">
+                  {availableWs.toLocaleString()} W&apos;s
+                </span>
+              )}
+            </div>
+            <div className="mt-1 sm:mt-1.5 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
+              <div
+                className="h-full rounded-full sims4-meter-fill transition-all duration-300"
+                style={{ width: `${Math.max(10, dripStats.score)}%` }}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 min-w-0" />
+        )}
+
+        {isIrl ? (
           <StudioTooltip
             label="Buy IRL Fit (USD)"
             hint="Purchase real physical clothing items in USD"
-            placement="bottom"
+            placement="top"
           >
             <button
               type="button"
@@ -877,62 +1107,43 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   itemIds: irlCheckoutItemIds,
                 })
               }
-              className="sims4-btn-confirm h-9 px-3 sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+              className="sims4-btn-confirm w-full sm:w-auto h-7 sm:h-9 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
-              <span>Buy IRL · ${irlCheckoutTotalUsd.toLocaleString()}</span>
+              <span>Shop · ${irlCheckoutTotalUsd.toLocaleString()}</span>
             </button>
           </StudioTooltip>
-        </div>
-      ) : null}
-    </div>
-  );
+        ) : onOpenShopFit ? (
+          <StudioTooltip
+            label="Shop Fit (Virtual W's)"
+            hint="Unlock equipped Avatar pieces using your virtual W's balance"
+            placement="top"
+          >
+            <button
+              type="button"
+              onClick={onOpenShopFit}
+              className="sims4-btn-confirm w-full sm:w-auto h-7 sm:h-9 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+              <span>
+                {avatarFitWCost > 0
+                  ? `Shop · ${avatarFitWCost.toLocaleString()} W's`
+                  : 'Shop Fit'}
+              </span>
+            </button>
+          </StudioTooltip>
+        ) : null}
+      </div>
+    );
+  };
 
   return (
-    <div className="flex-1 md:min-h-0 flex flex-col justify-between gap-2">
+    <div className="flex-1 min-h-0 flex flex-col justify-between gap-1.5">
       {renderStageToolbar()}
 
-      {/* Mobile IRL Model Look Switcher (only shown when multiple IRL looks exist) */}
-      {modelViewMode === 'irl' &&
-        formation !== 'rollcall' &&
-        IRL_MODEL_LOOKS.length > 1 && (
-          <div className="sm:hidden shrink-0 flex items-center justify-between gap-2 px-0.5">
-            <div
-              role="tablist"
-              aria-label="Select IRL model photo"
-              className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15"
-            >
-              {IRL_MODEL_LOOKS.map((look) => {
-                const active = look.id === activeIrlLook.id;
-                return (
-                  <button
-                    key={look.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      onTickSound();
-                      onSelectIrlLookId(look.id);
-                    }}
-                    className={`h-7 px-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#4F4840] hover:text-[#111111]'
-                    }`}
-                  >
-                    {look.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-            <span className="text-[12px] font-bold text-[#5E5242] truncate">
-              {activeIrlLook.title}
-            </span>
-          </div>
-        )}
-
-      {/* Pure Unobstructed Hero-First Stage (ZERO HUD buttons over the model) + Non-Overlapping Wardrobe */}
-      <div className="relative flex-1 md:min-h-0 flex flex-col md:flex-row gap-2.5 md:overflow-hidden">
+      {/* Pure Unobstructed Hero-First Stage + Under-Model Aura/Drip/Shop Dock + Side-by-Side Fits & Pieces Sidebar */}
+      <div className="relative flex-1 min-h-0 flex flex-row gap-2 sm:gap-2.5 overflow-hidden">
+        <div className="flex-1 h-full min-h-0 min-w-0 flex flex-col gap-1.5">
         <div
           ref={stageContainerRef}
           data-dress-drop-zone
@@ -947,13 +1158,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           }}
           onDragLeave={() => setIsDropTarget(false)}
           onDrop={handleDropPiece}
-          className={`relative ${
-            formation === 'rollcall'
-              ? 'h-[560px] sm:h-[620px] shrink-0 md:h-auto md:flex-1'
-              : isWardrobeOpen
-              ? 'h-[300px] sm:h-[360px] shrink-0 md:h-auto md:flex-1'
-              : 'h-[360px] sm:h-[420px] shrink-0 md:h-auto md:flex-1'
-          } md:min-h-[420px] min-w-0 w-full rounded-2xl sm:rounded-3xl overflow-hidden select-none ${
+          className={`relative flex-1 h-full min-h-0 min-w-0 rounded-2xl sm:rounded-3xl overflow-hidden select-none ${
             formation === 'rollcall'
               ? 'touch-pan-y bg-[#0B0C10] shadow-[0_18px_48px_rgba(15,23,42,0.28)]'
               : `touch-pan-y ${activeStageBackdropClass}`
@@ -967,9 +1172,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         >
           {/* Drag & drop feedback: "Drop to wear" hint while hovering, burst when a piece lands */}
           {isDropTarget && (
-            <div className="pointer-events-none absolute inset-0 z-30 flex items-start justify-center pt-4">
-              <span className="px-3 py-1.5 rounded-full bg-[#0F766E] text-white text-[13px] font-extrabold shadow-lg border border-[#99F6E4] animate-pulse">
-                Drop to wear
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-start justify-center pt-3 sm:pt-4 px-2">
+              <span className="max-w-full truncate px-3 py-1.5 rounded-full bg-[#0F766E] text-white text-[12px] sm:text-[13px] font-extrabold shadow-lg border border-[#99F6E4] animate-pulse">
+                {dropHoverLabel ? `Drop ${dropHoverLabel}` : 'Drop to wear'}
               </span>
             </div>
           )}
@@ -1009,6 +1214,38 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
 
           {formation === 'queue' && modelViewMode === 'avatar' && (
             <>
+              {isZoomSpecsOpen ? (
+                <ModelBaseZoomStage
+                  modelBaseId={avatarModelBaseId}
+                  equippedItems={activeLook.equippedItems}
+                  onExitZoom={() => {
+                    onTickSound();
+                    setIsZoomSpecsOpen(false);
+                  }}
+                />
+              ) : isBreakdownOpen ? (
+                <FitPieceBreakdownStage
+                  modelBaseId={avatarModelBaseId}
+                  equippedItems={liveEquippedItems}
+                  colorwayId={liveColorwayId}
+                  poseId={activePoseId}
+                  digitalTwin={digitalTwin}
+                  onTogglePiece={(item) => {
+                    onTickSound();
+                    onEquipItemOnLive(item);
+                  }}
+                  onEquipFullSet={(preset) => {
+                    onTickSound();
+                    onLoadPresetToStudio(preset, false);
+                  }}
+                  onExitBreakdown={() => {
+                    onTickSound();
+                    setIsBreakdownOpen(false);
+                  }}
+                />
+              ) : (
+                <>
+
               {/* Soft Studio Spotlight & Ambient Aura Halo (Zero Hero Clutter) */}
               <div
                 aria-hidden="true"
@@ -1023,7 +1260,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 />
               </div>
 
-              {/* Interactive Brushed-Chrome Turntable Pedestal (Tap or drag pedestal to turn 6-angle Model Base) */}
+              {/* Interactive Brushed-Chrome Turntable Pedestal (Low-profile so Hero Model stands tall edge-to-edge) */}
               <div
                 data-turntable="true"
                 onPointerDown={handlePedestalPointerDown}
@@ -1031,175 +1268,182 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 onPointerUp={handlePedestalPointerUp}
                 onPointerCancel={handlePedestalPointerUp}
                 title="Drag or tap turntable to rotate model base"
-                className={`touch-none absolute bottom-0.5 sm:bottom-1.5 left-1/2 -translate-x-1/2 w-[155px] sm:w-[270px] md:w-[300px] z-[25] flex flex-col items-center ${
+                className={`touch-none absolute bottom-0 sm:bottom-1 left-1/2 -translate-x-1/2 w-[132px] max-w-[82%] sm:w-[220px] md:w-[270px] z-[25] flex flex-col items-center ${
                   isDraggingPedestal ? 'cursor-grabbing' : 'cursor-ew-resize'
                 }`}
               >
-                <div className="relative w-full h-7 sm:h-11 rounded-[50%] sims4-pedestal-top sims4-pedestal-active z-10 overflow-hidden flex items-center justify-center">
-                  <svg
-                    viewBox="0 0 120 120"
-                    className="w-20 h-20 sm:w-32 sm:h-32 opacity-75 transition-transform duration-200"
-                    style={{
-                      transform: `perspective(240px) rotateX(67deg) rotateZ(${pedestalDeg}deg)`,
-                    }}
-                  >
-                    <path
-                      d="M22 60 A38 38 0 0 1 88 34"
-                      fill="none"
-                      stroke="#0D2F8A"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                    />
-                    <polygon points="93,38 89,24 78,34" fill="#0D2F8A" />
-                    <path
-                      d="M98 60 A38 38 0 0 1 32 86"
-                      fill="none"
-                      stroke="#0D2F8A"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                    />
-                    <polygon points="27,82 31,96 42,86" fill="#0D2F8A" />
-                  </svg>
-                </div>
-                <div className="w-[94%] h-4 sm:h-6 -mt-3.5 sm:-mt-5 rounded-b-[48%] sims4-pedestal-base" />
-              </div>
+                    <div className="relative w-full h-5 sm:h-8 rounded-[50%] sims4-pedestal-top sims4-pedestal-active z-10 overflow-hidden flex items-center justify-center">
+                      <svg
+                        viewBox="0 0 120 120"
+                        className="w-16 h-16 sm:w-24 sm:h-24 opacity-75 transition-transform duration-200"
+                        style={{
+                          transform: `perspective(240px) rotateX(67deg) rotateZ(${pedestalDeg}deg)`,
+                        }}
+                      >
+                        <path
+                          d="M22 60 A38 38 0 0 1 88 34"
+                          fill="none"
+                          stroke="#0D2F8A"
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                        />
+                        <polygon points="93,38 89,24 78,34" fill="#0D2F8A" />
+                        <path
+                          d="M98 60 A38 38 0 0 1 32 86"
+                          fill="none"
+                          stroke="#0D2F8A"
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                        />
+                        <polygon points="27,82 31,96 42,86" fill="#0D2F8A" />
+                      </svg>
+                    </div>
+                    <div className="w-[94%] h-3 sm:h-4 -mt-2.5 sm:-mt-3.5 rounded-b-[48%] sims4-pedestal-base" />
+                  </div>
 
-              {/* Commanding Center Hero + Quiet Left/Right Background Flankers (All on Ultra-HD Multi-Angle Model Base) */}
-              {queueLooks.map((look, idx) => {
-                const rel = idx - queuePos;
-                const isServed = Math.abs(rel) < 0.45;
-                if ((isWardrobeOpen || isMobileOrLowMemDevice()) && !isServed) return null;
-                if (rel < -1.4 || rel > 1.6) return null;
+                  {/* Commanding Center Hero + Quiet Left/Right Background Flankers */}
+                  {queueLooks.map((look, idx) => {
+                    const rel = idx - queuePos;
+                    const isServed = Math.abs(rel) < 0.45;
+                    if ((isWardrobeOpen || isMobileOrLowMemDevice()) && !isServed) return null;
+                    if (rel < -1.4 || rel > 1.6) return null;
 
-                const leftPct = isServed
-                  ? 50
-                  : 50 + Math.sign(rel) * (29 + Math.min(1, Math.abs(rel)) * 8);
+                    const leftPct = isServed
+                      ? 50
+                      : 50 + Math.sign(rel) * (29 + Math.min(1, Math.abs(rel)) * 8);
 
-                const scale = isServed
-                  ? 1
-                  : Math.max(0.54, 0.65 - Math.abs(rel - Math.sign(rel)) * 0.1);
+                    const scale = isServed
+                      ? 1
+                      : Math.max(0.54, 0.65 - Math.abs(rel - Math.sign(rel)) * 0.1);
 
-                const opacity = isServed
-                  ? 1
-                  : Math.max(0.18, 0.44 - Math.abs(rel - Math.sign(rel)) * 0.18);
+                    const opacity = isServed
+                      ? 1
+                      : Math.max(0.18, 0.44 - Math.abs(rel - Math.sign(rel)) * 0.18);
 
-                const zIndex = isServed ? 30 : 12;
-                const bottomPx = isServed ? 14 : 24;
+                    const zIndex = isServed ? 30 : 12;
+                    const bottomPx = isServed ? 4 : 18;
 
-                const lookAngle: ModelAngle = isServed
-                  ? activeAngle
-                  : rel > 0
-                  ? 'three-quarter-left'
-                  : 'three-quarter-right';
+                    const lookAngle: ModelAngle = isServed
+                      ? activeAngle
+                      : rel > 0
+                      ? 'three-quarter-left'
+                      : 'three-quarter-right';
 
-                return (
-                  <div
-                    key={look.id}
-                    onClick={() => {
-                      if (!isServed && !dragRef.current?.moved) {
-                        serveLookAt(idx);
-                      }
-                    }}
-                    style={{
-                      left: `${leftPct}%`,
-                      bottom: `${bottomPx}px`,
-                      height: isServed ? 'calc(100% - 26px)' : 'calc(76% - 14px)',
-                      zIndex,
-                      opacity,
-                      transform: `translateX(-50%) scale(${scale})`,
-                      transformOrigin: 'bottom center',
-                    }}
-                    className={`absolute ${
-                      isServed
-                        ? 'aspect-square max-w-[96%]'
-                        : 'aspect-[3/5]'
-                    } flex items-end justify-center transition-[opacity] duration-200 ${
-                      isServed
-                        ? 'pointer-events-none'
-                        : 'cursor-pointer hover:opacity-75'
-                    }`}
-                  >
-                    {/* Grounded Shadow for Background Flanking Fits */}
-                    {!isServed && (
+                    return (
                       <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-[54%] h-4 rounded-full bg-slate-900/15 blur-md"
-                      />
-                    )}
-
-                    <div
-                      ref={isServed ? servedFigureRef : undefined}
-                      className={`relative h-full w-full flex items-end justify-center pointer-events-none ${
-                        isServed ? 'dressup-idle-sway' : ''
-                      }`}
-                    >
-                      {isServed && activeBehindItems.length > 0 && (
-                        <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
-                          <Stage3DItemsOverlay
-                            items={activeBehindItems}
-                            heroAngleDeg={pedestalDeg}
-                            layer="behind"
+                        key={look.id}
+                        onClick={() => {
+                          if (!isServed && !dragRef.current?.moved) {
+                            serveLookAt(idx);
+                          }
+                        }}
+                        style={{
+                          left: `${leftPct}%`,
+                          bottom: `${bottomPx}px`,
+                          height: isServed ? 'calc(100% - 2px)' : 'calc(78% - 10px)',
+                          zIndex,
+                          opacity,
+                          transform: `translateX(-50%) scale(${scale})`,
+                          transformOrigin: 'bottom center',
+                        }}
+                        className={`absolute ${
+                          isServed
+                            ? 'w-full max-w-[860px]'
+                            : 'aspect-[3/5]'
+                        } flex items-end justify-center transition-[opacity] duration-200 ${
+                          isServed
+                            ? 'pointer-events-none'
+                            : 'cursor-pointer hover:opacity-75'
+                        }`}
+                      >
+                        {/* Grounded Shadow for Background Flanking Fits */}
+                        {!isServed && (
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-[54%] h-4 rounded-full bg-slate-900/15 blur-md"
                           />
-                        </div>
-                      )}
-
-                      {isServed && equipPulse > 0 && !prefersReducedMotion && (
-                        <div
-                          key={`sparkle-${equipPulse}`}
-                          aria-hidden="true"
-                          className="dressup-sparkle-burst pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[40]"
-                        >
-                          {SPARKLE_POINTS.map((pt, i) => (
-                            <span
-                              key={i}
-                              className="dressup-sparkle"
-                              style={
-                                {
-                                  left: `${pt.x}%`,
-                                  top: `${pt.y}%`,
-                                  '--sparkle-delay': `${pt.delay}ms`,
-                                  '--sparkle-size': `${pt.size}px`,
-                                } as React.CSSProperties
-                              }
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      <VirtualTryOnHeroCanvas
-                        canvasRef={isServed ? servedHeroCanvasRef : undefined}
-                        equippedItems={look.equippedItems}
-                        colorwayId={look.colorwayId}
-                        digitalTwin={look.isUserLive ? digitalTwin : null}
-                        angle={lookAngle}
-                        poseId={isServed ? activePoseId : 'default'}
-                        enableNedo3D={isServed}
-                        turntableDeg={isServed ? pedestalDeg : 0}
-                        settlePulse={isServed ? equipPulse + posePulse : 0}
-                        alt={
-                          look.isUserLive && digitalTwin
-                            ? `${digitalTwin.name} virtual try-on`
-                            : look.name
-                        }
-                        className="relative z-10 h-full w-full"
-                      />
-
-                      {isServed &&
-                        activeFrontItems.some(
-                          (eq) => !isFlatLayPiece(eq.itemId)
-                        ) && (
-                          <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
-                            <Stage3DItemsOverlay
-                              items={activeFrontItems}
-                              heroAngleDeg={pedestalDeg}
-                              layer="front"
-                            />
-                          </div>
                         )}
+
+                        <div
+                          ref={isServed ? servedFigureRef : undefined}
+                          className={`relative h-full w-full flex items-end justify-center pointer-events-none ${
+                            isServed ? 'dressup-idle-sway' : ''
+                          }`}
+                        >
+                          <VirtualTryOnHeroCanvas
+                            canvasRef={isServed ? servedHeroCanvasRef : undefined}
+                            equippedItems={look.equippedItems}
+                            colorwayId={look.colorwayId}
+                            digitalTwin={look.isUserLive ? digitalTwin : null}
+                            modelBaseId={avatarModelBaseId}
+                            angle={lookAngle}
+                            poseId={isServed ? activePoseId : 'default'}
+                            enableNedo3D={isServed}
+                            turntableDeg={isServed ? pedestalDeg : 0}
+                            settlePulse={isServed ? equipPulse + posePulse : 0}
+                            alt={
+                              look.isUserLive && digitalTwin
+                                ? `${digitalTwin.name} virtual try-on`
+                                : look.name
+                            }
+                            className="relative z-10 h-full w-full"
+                            overlayBehind={
+                              isServed && activeBehindItems.length > 0 ? (
+                                <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
+                                  <Stage3DItemsOverlay
+                                    items={activeBehindItems}
+                                    heroAngleDeg={pedestalDeg}
+                                    layer="behind"
+                                  />
+                                </div>
+                              ) : undefined
+                            }
+                            overlayFront={
+                              isServed ? (
+                                <>
+                                  {equipPulse > 0 && !prefersReducedMotion && (
+                                    <div
+                                      key={`sparkle-${equipPulse}`}
+                                      aria-hidden="true"
+                                      className="dressup-sparkle-burst pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[40]"
+                                    >
+                                      {SPARKLE_POINTS.map((pt, i) => (
+                                        <span
+                                          key={i}
+                                          className="dressup-sparkle"
+                                          style={
+                                            {
+                                              left: `${pt.x}%`,
+                                              top: `${pt.y}%`,
+                                              '--sparkle-delay': `${pt.delay}ms`,
+                                              '--sparkle-size': `${pt.size}px`,
+                                            } as React.CSSProperties
+                                          }
+                                        />
+                                      ))}
+                                    </div>
+                                  )}
+                                  {activeFrontItems.some(
+                                    (eq) => !isFlatLayPiece(eq.itemId)
+                                  ) && (
+                                    <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
+                                      <Stage3DItemsOverlay
+                                        items={activeFrontItems}
+                                        heroAngleDeg={pedestalDeg}
+                                        layer="front"
+                                      />
+                                    </div>
+                                  )}
+                                </>
+                              ) : undefined
+                            }
+                          />
                     </div>
                   </div>
                 );
               })}
+                </>
+              )}
             </>
           )}
 
@@ -1219,6 +1463,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 onStepLook={(delta) => stepActiveLook(delta)}
                 servedHeroCanvasRef={servedHeroCanvasRef}
                 digitalTwin={digitalTwin}
+                modelBaseId={avatarModelBaseId}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={onToggleFavorite}
                 onShopLook={(look) => {
@@ -1252,17 +1497,21 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           )}
         </div>
 
-        {/* Non-Overlapping Wardrobe Drawer (Beside Hero on Desktop, Spacious Scrollable Bottom Sheet on Mobile) */}
+        {/* Grounded Aura · Drip · Shop Fit Dock Strictly Under Model */}
+        {renderUnderModelDock()}
+        </div>
+
+        {/* Docked Side-by-Side Fits & Pieces Sidebar (Always Beside Model for Instant Drag & Drop) */}
         <AnimatePresence initial={false}>
           {isWardrobeOpen && (
             <motion.aside
               key="wardrobe-drawer"
-              initial={{ opacity: 0, x: 24, y: 12 }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              exit={{ opacity: 0, x: 20, y: 10 }}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              aria-label="Wardrobe"
-              className="w-full md:w-[336px] lg:w-[376px] shrink-0 md:flex-none md:min-h-0 md:h-full flex flex-col"
+              aria-label="Fits and pieces sidebar"
+              className="w-[138px] min-[400px]:w-[154px] sm:w-[218px] md:w-[272px] lg:w-[304px] shrink-0 flex-none min-h-0 h-full flex flex-col"
             >
               <WardrobeTray
                 activeCategory={activeCategory}

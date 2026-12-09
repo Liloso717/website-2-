@@ -13,6 +13,8 @@ import {
   Volume2,
   VolumeX,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import {
   BackdropOption,
@@ -32,8 +34,10 @@ import { DripStats, getItemDripAura } from '../utils/dripMeter';
 import { TransparentImageCanvas } from './TransparentHeroMedia';
 import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
+import { ModelBaseZoomStage } from './ModelBaseZoomStage';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
 import {
+  AvatarModelBaseId,
   MODEL_TURNTABLE_ANGLES,
   ModelAngle,
 } from '../utils/modelBaseExtractor';
@@ -79,6 +83,7 @@ interface PresentModalProps {
   onOrderPlaced: (payload: CompletedReceiptPayload) => string;
   onViewOnRack: (orderId: string) => void;
   digitalTwin?: DigitalTwinConfig | null;
+  modelBaseId?: AvatarModelBaseId;
   initialAngle?: ModelAngle;
   activePoseId?: ModelPoseId;
   onSelectPose?: (poseId: ModelPoseId) => void;
@@ -116,6 +121,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   onOrderPlaced,
   onViewOnRack,
   digitalTwin = null,
+  modelBaseId = 'base-1',
   initialAngle = 'front',
   activePoseId = 'default',
   onSelectPose,
@@ -153,6 +159,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
     return idx >= 0 ? idx : 0;
   });
   const [modalPoseId, setModalPoseId] = useState<ModelPoseId>(activePoseId);
+  const [isZoomSpecs, setIsZoomSpecs] = useState(false);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [clickedOutIds, setClickedOutIds] = useState<Record<string, boolean>>({});
   const [storefrontSort, setStorefrontSort] = useState<
@@ -659,28 +666,45 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                   </div>
                 ) : presentTab !== 'reel' ? (
                   <div className="relative flex-1 min-h-0 w-full flex items-end justify-center px-3 pb-3">
-                    {behindItems.length > 0 && (
-                      <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
-                        <Stage3DItemsOverlay
-                          items={behindItems}
-                          heroAngleDeg={angleStep * 60}
-                          layer="behind"
-                        />
-                      </div>
-                    )}
-
                     {viewMode === 'profile2d' ? (
-                      <TransparentImageCanvas
-                        src={MEDIA_ASSETS.profileImage}
-                        alt="Mrbiggs717o styled editorial look"
-                        cssFilter={colorway.cssFilter}
-                        className="relative z-10 h-full w-full"
+                      <>
+                        {behindItems.length > 0 && (
+                          <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
+                            <Stage3DItemsOverlay
+                              items={behindItems}
+                              heroAngleDeg={angleStep * 60}
+                              layer="behind"
+                            />
+                          </div>
+                        )}
+                        <TransparentImageCanvas
+                          src={MEDIA_ASSETS.profileImage}
+                          alt="Mrbiggs717o styled editorial look"
+                          cssFilter={colorway.cssFilter}
+                          className="relative z-10 h-full w-full"
+                        />
+                        {frontItems.some((eq) => !isFlatLayPiece(eq.itemId)) && (
+                          <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
+                            <Stage3DItemsOverlay
+                              items={frontItems}
+                              heroAngleDeg={angleStep * 60}
+                              layer="front"
+                            />
+                          </div>
+                        )}
+                      </>
+                    ) : isZoomSpecs && !digitalTwin ? (
+                      <ModelBaseZoomStage
+                        modelBaseId={modelBaseId}
+                        equippedItems={equippedItems}
+                        compact
                       />
                     ) : (
                       <VirtualTryOnHeroCanvas
                         equippedItems={equippedItems}
                         colorwayId={colorway.id}
                         digitalTwin={digitalTwin}
+                        modelBaseId={modelBaseId}
                         angle={activeAngle}
                         poseId={modalPoseId}
                         alt={
@@ -690,17 +714,29 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         }
                         showFitSweep={false}
                         className="relative z-10 h-full w-full"
+                        overlayBehind={
+                          behindItems.length > 0 ? (
+                            <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
+                              <Stage3DItemsOverlay
+                                items={behindItems}
+                                heroAngleDeg={angleStep * (360 / MODEL_TURNTABLE_ANGLES.length)}
+                                layer="behind"
+                              />
+                            </div>
+                          ) : undefined
+                        }
+                        overlayFront={
+                          frontItems.some((eq) => !isFlatLayPiece(eq.itemId)) ? (
+                            <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
+                              <Stage3DItemsOverlay
+                                items={frontItems}
+                                heroAngleDeg={angleStep * (360 / MODEL_TURNTABLE_ANGLES.length)}
+                                layer="front"
+                              />
+                            </div>
+                          ) : undefined
+                        }
                       />
-                    )}
-
-                    {frontItems.some((eq) => !isFlatLayPiece(eq.itemId)) && (
-                      <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
-                        <Stage3DItemsOverlay
-                          items={frontItems}
-                          heroAngleDeg={angleStep * 60}
-                          layer="front"
-                        />
-                      </div>
                     )}
                   </div>
                 ) : !reelError ? (
@@ -736,16 +772,38 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         ? `IRL Model — ${irlModelLook.title}`
                         : `Fig. 01 — ${editionTitle}`}
                     </span>
-                    {(!irlModelLook || IRL_MODEL_LOOKS.length > 1) && (
-                      <button
-                        type="button"
-                        onClick={handleRotateAngle}
-                        className="inline-flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-[0.1em] font-bold text-[#111111] hover:opacity-70 whitespace-nowrap cursor-pointer"
-                      >
-                        <RotateCw className="w-3 h-3" />
-                        <span>{irlModelLook ? 'Next Look' : 'Rotate 360°'}</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-3 shrink-0">
+                      {!irlModelLook && !digitalTwin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTick();
+                            setIsZoomSpecs((prev) => !prev);
+                          }}
+                          className="inline-flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-[0.1em] font-bold text-[#111111] hover:opacity-70 whitespace-nowrap cursor-pointer"
+                        >
+                          {isZoomSpecs ? (
+                            <ZoomOut className="w-3.5 h-3.5" />
+                          ) : (
+                            <ZoomIn className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isZoomSpecs ? '360° Body' : 'Zoom Specs'}</span>
+                        </button>
+                      )}
+                      {(!irlModelLook || IRL_MODEL_LOOKS.length > 1) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isZoomSpecs) setIsZoomSpecs(false);
+                            handleRotateAngle();
+                          }}
+                          className="inline-flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-[0.1em] font-bold text-[#111111] hover:opacity-70 whitespace-nowrap cursor-pointer"
+                        >
+                          <RotateCw className="w-3 h-3" />
+                          <span>{irlModelLook ? 'Next Look' : 'Rotate 360°'}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -948,6 +1006,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           equippedItems={equippedItems}
                           colorwayId={colorway.id}
                           digitalTwin={digitalTwin}
+                          modelBaseId={modelBaseId}
                           angle={activeAngle}
                           poseId={modalPoseId}
                           alt="Styled magazine look plate"

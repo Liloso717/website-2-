@@ -37,7 +37,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { DripStats, getItemDripAura } from '../utils/dripMeter';
 import { useHaptics } from '../hooks/useHaptics';
 import { ItemArtwork } from './ItemArtwork';
-import { shouldSuppressPieceClick, startPieceDrag } from '../utils/pieceDrag';
+import {
+  shouldSuppressPieceClick,
+  startPieceDrag,
+  startPresetDrag,
+} from '../utils/pieceDrag';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import {
   getItemWCost,
@@ -65,6 +69,7 @@ const CLOTHING_TYPE_OPTIONS: { id: ClothingTypeFilter; label: string }[] = [
   { id: 'tee-shirts', label: 'Tee Shirts' },
   { id: 'shorts', label: 'Shorts' },
   { id: 'pants', label: 'Pants' },
+  { id: 'tattoos', label: 'Tattoos & Ink' },
   { id: 'bundles', label: 'Bundles / Outfits / Sets' },
   { id: 'basketball-shoes', label: 'Basketball Shoes' },
   { id: 'music-media', label: 'Vinyl · Tape · CD' },
@@ -105,7 +110,7 @@ function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): bo
     case 'basketball-shoes':
       return item.slot === 'shoes' && (lowerName.includes('basketball') || lowerName.includes('hoop'));
     case 'socks':
-      return lowerName.includes('sock');
+      return item.slot === 'socks' || lowerName.includes('sock');
     case 'underwear':
       return lowerName.includes('underwear') || lowerName.includes('brief');
     case 'scarves':
@@ -113,7 +118,7 @@ function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): bo
     case 'hats':
       return item.slot === 'hat' || item.category === 'headwear';
     case 'jackets':
-      return item.slot === 'outer' && (lowerName.includes('blazer') || lowerName.includes('jacket') || lowerName.includes('bomber') || lowerName.includes('stole'));
+      return item.slot === 'outer' && (lowerName.includes('blazer') || lowerName.includes('jacket') || lowerName.includes('bomber') || lowerName.includes('vest') || lowerName.includes('stole'));
     case 'long-sleeve-shirts':
       return item.slot === 'shirt' && !lowerName.includes('tee');
     case 'tee-shirts':
@@ -122,6 +127,8 @@ function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): bo
       return item.slot === 'bottoms' && lowerName.includes('short');
     case 'pants':
       return item.slot === 'bottoms' && !lowerName.includes('short') && !lowerName.includes('underwear');
+    case 'tattoos':
+      return item.slot.startsWith('tattoo-') || lowerName.includes('ink') || lowerName.includes('tattoo');
     case 'bundles':
       return false;
     default:
@@ -602,28 +609,22 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
   return (
     <section
-      aria-label="Mrbiggs717o Wardrobe"
+      aria-label="Fits & Pieces Sidebar"
       onClickCapture={handleTrayButtonCapture}
-      className="w-full sims4-panel rounded-2xl sm:rounded-3xl flex flex-col md:h-full md:min-h-0 md:overflow-hidden"
+      className="w-full h-full min-h-0 overflow-hidden sims4-panel rounded-2xl sm:rounded-3xl flex flex-col"
     >
-      {/* Header: Sticky on mobile single-scroll flow so categories stay accessible with zero nested scroll friction */}
-      <div className="sticky top-0 z-20 rounded-t-2xl sm:rounded-t-3xl bg-[#FAF3E1]/95 backdrop-blur-sm md:static md:bg-transparent md:backdrop-blur-none px-2.5 sm:px-3.5 pt-2 sm:pt-3 pb-1.5 sm:pb-2 shrink-0">
-        <div className="flex items-center justify-between gap-1.5 mb-1.5">
-          <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0">
-            <h2 className="font-display text-sm sm:text-lg tracking-tight text-[#1B1815] truncate">
-              <span className="font-extrabold">Mrbiggs717o</span>{' '}
-              <span className="font-normal text-[#5E5242]">
-                Wardrobe
+      {/* Docked Sidebar Header */}
+      <div className="px-2 sm:px-3 pt-2 sm:pt-2.5 pb-1.5 shrink-0">
+        <div className="flex items-center justify-between gap-1 mb-1.5">
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <h2 className="font-display text-[13px] sm:text-base md:text-lg tracking-tight text-[#1B1815] truncate">
+              <span className="sm:hidden font-extrabold">Fits &amp; Pieces</span>
+              <span className="hidden sm:inline">
+                <span className="font-extrabold">Fits &amp; Pieces</span>
               </span>
             </h2>
-            {!dripStats && (
-              <span className="md:hidden text-[13px] font-bold text-[#0D2F8A] truncate">
-                {isCatalogFilteredView ? 'Filtered' : activeCategoryLabel}
-              </span>
-            )}
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {/* Compact Mobile Search & Filter Toggles (reclaims ~40px of vertical height on mobile) */}
             <button
               type="button"
               onClick={() => {
@@ -632,7 +633,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               }}
               aria-label="Toggle wardrobe search"
               aria-expanded={showMobileSearch || isSearching}
-              className={`md:hidden sims4-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+              className={`md:hidden sims4-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
                 showMobileSearch || isSearching ? 'sims4-active-cyan text-[#0D2F8A]' : ''
               }`}
             >
@@ -646,13 +647,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               }}
               aria-label="Toggle clothing filters"
               aria-expanded={showFilters}
-              className={`md:hidden relative sims4-btn w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
+              className={`md:hidden relative sims4-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
                 showFilters || hasActiveClothingFilters ? 'sims4-active-cyan text-[#0D2F8A]' : ''
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               {activeFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[10px] font-mono-tabular font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[14px] h-3.5 px-1 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[10px] font-mono-tabular font-bold flex items-center justify-center">
                   {activeFilterCount}
                 </span>
               )}
@@ -663,7 +664,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 setShowPresets((prev) => !prev);
                 setShowFilters(false);
               }}
-              className={`sims4-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 transition-transform cursor-pointer ${
+              className={`sims4-btn w-7 h-7 sm:w-8 sm:h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center shrink-0 transition-transform cursor-pointer ${
                 showPresets ? 'sims4-active-cyan text-[#0D2F8A]' : ''
               }`}
               title="Starter outfits"
@@ -671,49 +672,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               aria-expanded={showPresets}
             >
               <ChevronDown
-                className={`w-4 h-4 transition-transform duration-200 ${
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-200 ${
                   showPresets ? 'rotate-180' : ''
                 }`}
               />
             </button>
           </div>
         </div>
-
-        {/* Full Live Fit Drip Score · Aura · Total Price Strip */}
-        {dripStats && (
-          <div className="mb-1.5 sm:mb-2 px-2.5 py-1.5 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/20 shadow-[inset_0_1px_0_#ffffff]">
-            <div className="flex items-center justify-between gap-2 text-[12px] font-mono-tabular font-bold">
-              <span className="inline-flex items-center gap-1 text-[#1B1815]">
-                <Flame className="w-3 h-3 text-[#FF6B57] shrink-0" />
-                <span>
-                  DRIP {dripStats.score >= 95 ? 'MAX' : dripStats.score}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#0D2F8A] truncate">
-                <Sparkles className="w-3 h-3 text-[#34C786] shrink-0" />
-                <span>
-                  AURA {dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
-                </span>
-                <span className="text-[#7C6643] font-normal">
-                  · +{dripStats.auraPoints.toLocaleString()}
-                </span>
-              </span>
-              <span className="text-[#0D2F8A] shrink-0">
-                {isUsdMode
-                  ? `$${(totalPrice ?? 0).toLocaleString()} IRL`
-                  : avatarFitWCost > 0
-                  ? `${avatarFitWCost.toLocaleString()} W's`
-                  : `${availableWs.toLocaleString()} W's`}
-              </span>
-            </div>
-            <div className="mt-1 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
-              <div
-                className="h-full rounded-full sims4-meter-fill transition-all duration-300"
-                style={{ width: `${Math.max(10, dripStats.score)}%` }}
-              />
-            </div>
-          </div>
-        )}
 
         {/* Search Input + Clothing Filters Toggle Button (Always visible on md+ desktop; toggled on mobile) */}
         <div
@@ -768,8 +733,8 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           </button>
         </div>
 
-        {/* 8 Rounded Category Icon Buttons incl. Favorites & Pose Library */}
-        <div className="grid grid-cols-8 gap-1">
+        {/* 8 Rounded Category Icon Buttons (4x2 on narrow mobile sidebar, 8x1 on wider sidebar) */}
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1">
           {CATEGORIES.map((cat) => {
             const isActive = !isCatalogFilteredView && cat.id === activeCategory;
             const isFavTab = cat.id === 'favorites';
@@ -799,7 +764,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     : cat.label
                 }
                 aria-pressed={isActive}
-                className={`relative h-9 sm:h-11 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+                className={`relative h-8 sm:h-9 md:h-11 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
                   isActive
                     ? 'sims4-active-cyan text-[#0D2F8A]'
                     : 'sims4-btn text-[#4B4135] hover:text-[#1B1815]'
@@ -849,10 +814,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         </div>
       </div>
 
-      {/* Unified Smoothly Scrollable Content Region (Natural single-flow on mobile, dedicated full-height scroll on desktop) */}
+      {/* Independent Full-Height Scrollable Sidebar Region (Model stays locked on left) */}
       <div
         ref={scrollAreaRef}
-        className="px-2.5 sm:px-3 pb-3 pt-1 md:flex-1 md:min-h-0 md:overflow-y-auto md:overscroll-y-contain sims4-scroll"
+        className="px-1.5 sm:px-3 pb-3 pt-1 flex-1 min-h-0 overflow-y-auto overscroll-y-contain sims4-scroll"
       >
         {/* Mobile Color Swatch Strip shown cleanly on Fits tab so other categories open directly to their pieces */}
         {!isCatalogFilteredView && activeCategory === 'fits' && (
@@ -897,34 +862,47 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 />
                 <button
                   type="button"
-                  onClick={() => onApplyPreset(exclusiveSponsor)}
+                  onPointerDown={(e) =>
+                    startPresetDrag(
+                      e,
+                      exclusiveSponsor.id,
+                      exclusiveSponsor.sponsorBrand || exclusiveSponsor.name
+                    )
+                  }
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={() => {
+                    if (shouldSuppressPieceClick()) return;
+                    onApplyPreset(exclusiveSponsor);
+                  }}
                   title={`${exclusiveSponsor.sponsorBrand || exclusiveSponsor.name} — ${exclusiveSponsor.subtitle}`}
-                  className="relative w-full text-left px-4 pt-3 pb-3.5 cursor-pointer group"
+                  className="relative w-full text-left px-2.5 sm:px-4 pt-2 sm:pt-3 pb-2.5 sm:pb-3.5 cursor-grab active:cursor-grabbing group"
+                  style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
                 >
-                  <div className="flex items-center gap-1.5 mb-1.5">
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#C9A24A] text-[10px] font-black uppercase tracking-[0.14em] text-[#1B140D]">
+                  <div className="flex items-center gap-1 sm:gap-1.5 mb-1 sm:mb-1.5 pr-9">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#C9A24A] text-[9px] sm:text-[10px] font-black uppercase tracking-[0.14em] text-[#1B140D]">
                       Ad
                     </span>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#E9D3A0]/80">
+                    <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-[#E9D3A0]/80 truncate">
                       {exclusiveSponsor.sponsorBadge || 'Sponsored'}
                     </span>
                   </div>
-                  <div className="text-[22px] leading-tight font-black text-white tracking-tight truncate">
+                  <div className="text-[15px] sm:text-[20px] md:text-[22px] leading-tight font-black text-white tracking-tight truncate">
                     {exclusiveSponsor.sponsorBrand || exclusiveSponsor.name}
                   </div>
-                  <div className="text-[13px] text-[#E9D3A0] leading-snug mt-0.5 line-clamp-2">
+                  <div className="text-[11px] sm:text-[13px] text-[#E9D3A0] leading-snug mt-0.5 line-clamp-2">
                     {exclusiveSponsor.subtitle}
                   </div>
-                  <span className="mt-2.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white text-[12px] font-extrabold text-[#1B140D] group-hover:bg-[#F3D48A] transition-colors">
-                    <Sparkles className="w-3.5 h-3.5" />
+                  <span className="mt-2 sm:mt-2.5 inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white text-[11px] sm:text-[12px] font-extrabold text-[#1B140D] group-hover:bg-[#F3D48A] transition-colors">
+                    <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                     Try this fit
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowSponsorInfo((prev) => !prev)}
+                  onPointerDown={(e) => e.stopPropagation()}
                   aria-expanded={showSponsorInfo}
-                  className="absolute top-2.5 right-3 text-[12px] font-bold text-[#E9D3A0] hover:text-white inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                  className="absolute top-2 sm:top-2.5 right-2 sm:right-3 text-[11px] sm:text-[12px] font-bold text-[#E9D3A0] hover:text-white inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <span>{showSponsorInfo ? 'Close' : 'Info'}</span>
                   <ChevronDown
@@ -972,36 +950,41 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className="mb-2.5 p-2 rounded-2xl bg-white/80 border border-white grid grid-cols-2 gap-1.5"
+              className="mb-2.5 p-1.5 sm:p-2 rounded-2xl bg-white/80 border border-white grid grid-cols-1 sm:grid-cols-2 gap-1.5"
             >
               {PRESET_LOOKS.map((preset) => (
                 <div
                   key={preset.id}
-                  className="sims4-btn px-2.5 py-2 rounded-xl text-left flex flex-col justify-between gap-1"
+                  onPointerDown={(e) => startPresetDrag(e, preset.id, preset.name)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
+                  className="sims4-btn px-2.5 py-2 rounded-xl text-left flex flex-col justify-between gap-1 cursor-grab active:cursor-grabbing"
                 >
                   <button
                     type="button"
                     onClick={() => {
+                      if (shouldSuppressPieceClick()) return;
                       onApplyPreset(preset);
                       setShowPresets(false);
                     }}
-                    className="text-left cursor-pointer w-full"
+                    className="text-left cursor-grab active:cursor-grabbing w-full"
                   >
                     {preset.sponsored && (
-                      <div className="text-[11px] font-black uppercase tracking-wider text-[#0D2F8A] truncate">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-[#0D2F8A] truncate">
                         Sponsored
                       </div>
                     )}
                     <div className="text-xs font-bold text-[#0F172A] truncate">
                       {preset.name}
                     </div>
-                    <div className="text-[12px] text-slate-500 truncate">
+                    <div className="text-[11px] text-slate-500 truncate">
                       {preset.subtitle}
                     </div>
                   </button>
                   <div className="flex justify-end">
                     <button
                       type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
                       onClick={() => {
                         void shareFeatureLink({
                           feature: 'sponsored-outfit',
@@ -1010,7 +993,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           text: `Check out the ${preset.name} outfit in Thewclubbiggs® Fitcheck!`,
                         });
                       }}
-                      className="text-[12px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                      className="text-[11px] font-bold text-[#0D2F8A] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <Share2 className="w-2.5 h-2.5" />
                       <span>Share</span>
@@ -1172,7 +1155,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 gap-2 pb-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 pb-1">
               {MODEL_POSES.map((pose) => {
                 const isSelected = pose.id === activePoseId;
                 return (
@@ -1181,7 +1164,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     type="button"
                     onClick={() => onSelectPose(pose.id)}
                     aria-pressed={isSelected}
-                    className={`group relative flex flex-col items-center justify-between p-2.5 rounded-2xl text-center transition-all duration-150 cursor-pointer ${
+                    className={`group relative flex flex-col items-center justify-between p-2 sm:p-2.5 rounded-2xl text-center transition-all duration-150 cursor-pointer ${
                       isSelected ? 'sims4-active-cyan' : 'sims4-btn'
                     }`}
                   >
@@ -1219,7 +1202,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 <h3 className="text-xs font-bold text-[#0F172A]">Studio Backdrop</h3>
                 <span className="text-[13px] text-slate-500">Scene lighting</span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
                 {BACKDROPS.map((bp) => {
                   const active = bp.id === activeBackdrop;
                   return (
@@ -1227,12 +1210,12 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       key={bp.id}
                       type="button"
                       onClick={() => onSelectBackdrop(bp.id)}
-                      className={`flex items-center gap-2.5 p-2.5 min-h-[50px] rounded-2xl text-left transition-all cursor-pointer ${
+                      className={`flex items-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 min-h-[46px] sm:min-h-[50px] rounded-2xl text-left transition-all cursor-pointer ${
                         active ? 'sims4-active-cyan' : 'sims4-btn'
                       }`}
                     >
                       <span
-                        className={`w-8 h-8 rounded-xl shrink-0 border border-slate-300/70 ${bp.previewClass}`}
+                        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl shrink-0 border border-slate-300/70 ${bp.previewClass}`}
                       />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-[#0F172A] truncate">
@@ -1305,10 +1288,21 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       <button
                         key={irlItem.id}
                         type="button"
-                        onClick={() => onEquipItem(irlItem)}
-                        className="shrink-0 w-[92px] p-1.5 rounded-xl bg-[#FAF3E1]/75 hover:bg-white border border-[#1E1B18]/15 text-left transition-colors cursor-pointer"
+                        onPointerDown={(e) =>
+                          startPieceDrag(e, irlItem.id, {
+                            sidebarPull: false,
+                            label: irlItem.name,
+                          })
+                        }
+                        onContextMenu={(e) => e.preventDefault()}
+                        onClick={() => {
+                          if (shouldSuppressPieceClick()) return;
+                          onEquipItem(irlItem);
+                        }}
+                        style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
+                        className="shrink-0 w-[86px] sm:w-[92px] p-1.5 rounded-xl bg-[#FAF3E1]/75 hover:bg-white border border-[#1E1B18]/15 text-left transition-colors cursor-grab active:cursor-grabbing"
                       >
-                        <div className="h-11 w-full flex items-center justify-center mb-1">
+                        <div data-drag-art className="h-11 w-full flex items-center justify-center mb-1">
                           <ItemArtwork
                             itemId={irlItem.id}
                             className="max-w-full max-h-full object-contain"
@@ -1327,52 +1321,56 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               )}
 
             {!isCatalogFilteredView && (
-              <div className="flex items-center justify-between mb-1.5 px-0.5">
-                <span className="text-[13px] font-extrabold text-[#1B1815] tracking-tight">
-                  {isUsdMode ? `${activeCategoryLabel} · Real IRL` : activeCategoryLabel}
-                  <span className="ml-1.5 font-mono-tabular font-semibold text-[#6D5F4D]">
+              <div className="flex items-center justify-between gap-1 mb-1.5 px-0.5">
+                <span className="text-[12px] sm:text-[13px] font-extrabold text-[#1B1815] tracking-tight truncate">
+                  {isUsdMode ? `${activeCategoryLabel} · IRL` : activeCategoryLabel}
+                  <span className="ml-1 font-mono-tabular font-semibold text-[#6D5F4D]">
                     ({itemsInCategory.length})
                   </span>
                 </span>
-                <span className="text-[12px] font-semibold text-[#6D5F4D]">
-                  {isUsdMode ? 'Tap piece to add IRL' : 'Tap piece to try on'}
+                <span className="text-[10.5px] sm:text-[12px] font-semibold text-[#6D5F4D] whitespace-nowrap shrink-0">
+                  {isUsdMode ? 'Drag or tap' : 'Drag to model'}
                 </span>
               </div>
             )}
 
             {clothingTypeFilter === 'bundles' ? (
               <div className="space-y-2 pb-2">
-                <div className="flex items-center justify-between px-0.5 text-[13px] font-semibold text-slate-600">
-                  <span>Bundles / Outfits / Sets ({PRESET_LOOKS.length})</span>
+                <div className="flex items-center justify-between px-0.5 text-[12px] sm:text-[13px] font-semibold text-slate-600">
+                  <span>Outfits / Sets ({PRESET_LOOKS.length})</span>
                   <button
                     type="button"
                     onClick={resetAllFilters}
                     className="text-[#0D2F8A] font-bold hover:underline cursor-pointer"
                   >
-                    Clear filter
+                    Clear
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 sm:gap-2">
                   {PRESET_LOOKS.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
+                      onPointerDown={(e) => startPresetDrag(e, preset.id, preset.name)}
+                      onContextMenu={(e) => e.preventDefault()}
                       onClick={() => {
+                        if (shouldSuppressPieceClick()) return;
                         onApplyPreset(preset);
                         setShowFilters(false);
                       }}
-                      className="sims4-btn px-3 py-2.5 rounded-2xl text-left cursor-pointer flex items-center justify-between gap-2"
+                      style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
+                      className="sims4-btn px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-2xl text-left cursor-grab active:cursor-grabbing flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold text-[#1B1815] truncate">
                           {preset.name}
                         </div>
-                        <div className="text-[12px] text-[#5E5242] truncate">
-                          {preset.subtitle} · {preset.itemIds.length} pieces
+                        <div className="text-[11px] sm:text-[12px] text-[#5E5242] truncate">
+                          {preset.subtitle} · {preset.itemIds.length} pcs
                         </div>
                       </div>
-                      <span className="text-[12px] font-extrabold text-[#0D2F8A] shrink-0 whitespace-nowrap">
-                        Try Set
+                      <span className="text-[11px] sm:text-[12px] font-extrabold text-[#0D2F8A] shrink-0 whitespace-nowrap">
+                        Wear
                       </span>
                     </button>
                   ))}
@@ -1403,7 +1401,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             ) : (
               <div
                 key={`${activeCategory}-${isCatalogFilteredView ? 'filtered' : 'tab'}`}
-                className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-3 gap-1.5 sm:gap-2 pb-2"
+                className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-1.5 sm:gap-2 pb-2"
               >
                 {itemsInCategory.map((item) => {
                   const qty = countEquipped(item.id);
@@ -1423,7 +1421,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       data-haptic-equip="true"
                       onPointerDown={(e) => {
                         if (isSoldOut) return;
-                        startPieceDrag(e, item.id);
+                        startPieceDrag(e, item.id, { label: item.name });
                       }}
                       onContextMenu={(e) => e.preventDefault()}
                       onClick={() => {
@@ -1438,12 +1436,12 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           onEquipItem(item);
                         }
                       }}
-                      className={`group relative flex flex-col items-center justify-between aspect-[1/1.24] sm:aspect-[1/1.28] p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-center transition-all duration-150 ${
+                      className={`group relative flex flex-col items-center justify-between aspect-[1/1.22] sm:aspect-[1/1.28] p-1 sm:p-2 rounded-xl sm:rounded-2xl text-center transition-all duration-150 ${
                         isSoldOut
                           ? 'sims4-btn opacity-75 cursor-not-allowed'
                           : isEquipped
-                          ? 'sims4-active-cyan cursor-pointer'
-                          : 'sims4-btn cursor-pointer'
+                          ? 'sims4-active-cyan cursor-grab active:cursor-grabbing'
+                          : 'sims4-btn cursor-grab active:cursor-grabbing'
                       }`}
                     >
                       {/* Favorite Heart Toggle Button */}
@@ -1461,20 +1459,20 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         }
                         aria-pressed={isFavorite}
                         title={isFavorite ? 'Remove from favorites' : 'Save to favorites'}
-                        className={`absolute top-1.5 left-1.5 z-10 w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                        className={`absolute top-1 left-1 sm:top-1.5 sm:left-1.5 z-10 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                           isFavorite
                             ? 'bg-rose-500/12 text-rose-500 scale-105'
                             : 'bg-white/75 text-slate-400 hover:text-rose-500 hover:bg-white'
                         }`}
                       >
                         <Heart
-                          className={`w-3.5 h-3.5 transition-transform active:scale-90 ${
+                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 transition-transform active:scale-90 ${
                             isFavorite ? 'fill-rose-500 text-rose-500' : ''
                           }`}
                         />
                       </button>
 
-                      {/* Quick Export-to-Social Piece Button */}
+                      {/* Quick Export-to-Social Piece Button (shown on sm+ sidebar for clean mobile drag targets) */}
                       {onSharePiece && !isSoldOut && (
                         <button
                           type="button"
@@ -1485,7 +1483,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           onPointerDown={(e) => e.stopPropagation()}
                           aria-label={`Export ${item.name} to social`}
                           title={`Share ${item.name} to social`}
-                          className={`absolute right-1.5 z-10 w-6 h-6 rounded-full bg-[#FFFDF7]/90 text-[#5E5242] hover:text-[#0D2F8A] hover:bg-white flex items-center justify-center transition-all cursor-pointer opacity-80 group-hover:opacity-100 ${
+                          className={`hidden sm:flex absolute right-1.5 z-10 w-6 h-6 rounded-full bg-[#FFFDF7]/90 text-[#5E5242] hover:text-[#0D2F8A] hover:bg-white items-center justify-center transition-all cursor-pointer opacity-80 group-hover:opacity-100 ${
                             isEquipped ? 'top-7' : 'top-1.5'
                           }`}
                         >
@@ -1494,12 +1492,12 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       )}
 
                       {isEquipped && (
-                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#0D2F8A] text-[#8CF7BE] flex items-center justify-center text-[11px] font-mono-tabular font-bold shadow-xs">
-                          {qty > 1 ? qty : <Check className="w-3 h-3" />}
+                        <span className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#0D2F8A] text-[#8CF7BE] flex items-center justify-center text-[10px] sm:text-[11px] font-mono-tabular font-bold shadow-xs">
+                          {qty > 1 ? qty : <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />}
                         </span>
                       )}
 
-                      <div data-drag-art className="relative flex-1 w-full flex items-center justify-center p-1 transition-transform duration-150 group-hover:scale-105 min-h-0">
+                      <div data-drag-art className="relative flex-1 w-full flex items-center justify-center p-0.5 sm:p-1 transition-transform duration-150 group-hover:scale-105 min-h-0">
                         <ItemArtwork
                           itemId={item.id}
                           className={`max-w-full max-h-full object-contain ${
@@ -1507,14 +1505,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           }`}
                         />
                         {isSoldOut && (
-                          <span className="absolute inset-x-1 top-1/2 -translate-y-1/2 py-0.5 rounded bg-red-600 text-white text-[11px] font-black uppercase tracking-wider shadow">
+                          <span className="absolute inset-x-1 top-1/2 -translate-y-1/2 py-0.5 rounded bg-red-600 text-white text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow">
                             Sold Out
                           </span>
                         )}
                       </div>
 
                       <div className="w-full pt-0.5 space-y-0.5">
-                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D2F8A] truncate leading-tight">
+                        <div className="hidden sm:block text-[11px] font-extrabold uppercase tracking-wider text-[#0D2F8A] truncate leading-tight">
                           {isUsdMode && activeIrlLookIdSet.has(item.id)
                             ? 'On IRL Model · '
                             : isPreOrder
@@ -1522,23 +1520,23 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                             : ''}
                           {partner.brand}
                         </div>
-                        <div className="text-[12px] font-bold text-[#1B1815] truncate leading-tight">
+                        <div className="text-[10.5px] sm:text-[12px] font-bold text-[#1B1815] truncate leading-tight">
                           {item.name}
                         </div>
                         {item.tagline && (
-                          <div className="text-[11px] text-[#6D5F4D] truncate leading-tight">
+                          <div className="hidden sm:block text-[11px] text-[#6D5F4D] truncate leading-tight">
                             {item.tagline}
                           </div>
                         )}
                         {(() => {
                           if (isUsdMode) {
                             return (
-                              <div className="flex items-center justify-between gap-1 text-[11px] font-mono-tabular">
-                                <span className="font-extrabold text-[#111111]">
+                              <div className="flex items-center justify-center sm:justify-between gap-1 text-[10px] sm:text-[11px] font-mono-tabular">
+                                <span className="font-extrabold text-[#111111] truncate">
                                   ${item.price.toLocaleString()}
                                 </span>
                                 <span
-                                  className={`truncate ${
+                                  className={`hidden sm:inline truncate ${
                                     isSoldOut
                                       ? 'text-red-600 font-bold'
                                       : isPreOrder
@@ -1560,9 +1558,9 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           const wTier = getItemWTier(item);
                           const isOwned = ownedSet.has(item.id);
                           return (
-                            <div className="flex items-center justify-between gap-1 text-[11px] font-mono-tabular">
+                            <div className="flex items-center justify-center sm:justify-between gap-1 text-[10px] sm:text-[11px] font-mono-tabular">
                               <span
-                                className={`font-extrabold ${
+                                className={`font-extrabold truncate ${
                                   isOwned
                                     ? 'text-emerald-700'
                                     : wTier === 'high'
@@ -1584,7 +1582,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                                 {isOwned ? 'Owned' : `${wCost.toLocaleString()} W's`}
                               </span>
                               <span
-                                className={`truncate ${
+                                className={`hidden sm:inline truncate ${
                                   isSoldOut
                                     ? 'text-red-600 font-bold'
                                     : isPreOrder

@@ -46,10 +46,15 @@ export type SlotKey =
   | 'shirt'
   | 'outer'
   | 'bottoms'
+  | 'socks'
   | 'shoes'
   | 'belt'
   | 'bag'
   | 'wings'
+  | 'tattoo-chest'
+  | 'tattoo-sleeve'
+  | 'tattoo-neck'
+  | 'tattoo-hand'
   | 'free';
 
 export interface AnchorPoint {
@@ -74,6 +79,7 @@ export type MerchFilterCategory =
   | 'tee-shirts'
   | 'shorts'
   | 'pants'
+  | 'tattoos'
   | 'bundles'
   | 'basketball-shoes'
   | 'music-media';

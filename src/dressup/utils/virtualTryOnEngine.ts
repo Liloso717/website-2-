@@ -7,6 +7,7 @@ import {
   getFlatLayPieceDataUrl,
 } from './flatLayExtractor';
 import {
+  AvatarModelBaseId,
   getModelBaseAngleCanvas,
   getModelBaseTPoseFrontCanvas,
   ModelAngle,
@@ -22,6 +23,8 @@ export interface DigitalTwinConfig {
   imageDataUrl: string;
   removeBg: boolean;
   fitProfile: TwinFitProfile;
+  preserveLightGarments?: boolean;
+  waistRatio?: number;
 }
 
 export interface BodyAnatomy {
@@ -157,7 +160,8 @@ function detectBodyAnatomy(
   luma: Uint8Array,
   w: number,
   h: number,
-  hasAlphaCutout: boolean
+  hasAlphaCutout: boolean,
+  waistRatioOverride?: number
 ): BodyAnatomy {
   const rowMinX = new Int16Array(h);
   const rowMaxX = new Int16Array(h);
@@ -356,23 +360,25 @@ function detectBodyAnatomy(
     mouthY - Math.round(figureH * 0.044)
   );
 
-  // Detect exact top waistband (compression shorts on Mrbiggs or natural waist on twin)
-  let waistY = Math.round(headTopY + figureH * 0.468);
-  for (
-    let y = Math.round(headTopY + figureH * 0.41);
-    y <= Math.round(headTopY + figureH * 0.53);
-    y++
-  ) {
-    let darkPixels = 0;
-    const sampleHalf = Math.round(w * 0.045);
-    for (let x = cx - sampleHalf; x <= cx + sampleHalf; x++) {
-      if (x >= 0 && x < w && alpha[y * w + x] > 180 && luma[y * w + x] < 54) {
-        darkPixels++;
+  // Detect exact top waistband (or calibrated waist ratio on clothed Avatar / NFT models)
+  let waistY = Math.round(headTopY + figureH * (waistRatioOverride ?? 0.468));
+  if (waistRatioOverride === undefined) {
+    for (
+      let y = Math.round(headTopY + figureH * 0.41);
+      y <= Math.round(headTopY + figureH * 0.53);
+      y++
+    ) {
+      let darkPixels = 0;
+      const sampleHalf = Math.round(w * 0.045);
+      for (let x = cx - sampleHalf; x <= cx + sampleHalf; x++) {
+        if (x >= 0 && x < w && alpha[y * w + x] > 180 && luma[y * w + x] < 54) {
+          darkPixels++;
+        }
       }
-    }
-    if (darkPixels > sampleHalf * 1.15) {
-      waistY = y;
-      break;
+      if (darkPixels > sampleHalf * 1.15) {
+        waistY = y;
+        break;
+      }
     }
   }
 
@@ -519,13 +525,14 @@ function detectBodyAnatomy(
 async function getBaseModelAssets(
   twin?: DigitalTwinConfig | null,
   angle: ModelAngle = 'front',
-  useArticulatedTPose = false
+  useArticulatedTPose = false,
+  modelBaseId: AvatarModelBaseId = 'base-1'
 ): Promise<BaseModelAssets | null> {
   const key = twin
     ? `twin:${twin.id}:${twin.removeBg ? 'cut' : 'full'}`
     : useArticulatedTPose
-    ? 'mrbiggs-tpose-front'
-    : `mrbiggs-base:${angle}`;
+    ? `mrbiggs-tpose-front:${modelBaseId}`
+    : `mrbiggs-base:${modelBaseId}:${angle}`;
   const existing = baseAssetsCache.get(key);
   if (existing) return existing;
 
@@ -535,8 +542,9 @@ async function getBaseModelAssets(
 
     if (!twin) {
       const baseAngleCanvas = useArticulatedTPose
-        ? (await getModelBaseTPoseFrontCanvas()) || (await getModelBaseAngleCanvas(angle))
-        : await getModelBaseAngleCanvas(angle);
+        ? (await getModelBaseTPoseFrontCanvas(modelBaseId)) ||
+          (await getModelBaseAngleCanvas(angle, modelBaseId))
+        : await getModelBaseAngleCanvas(angle, modelBaseId);
       if (baseAngleCanvas && baseAngleCanvas.width > 0) {
         canvas.width = baseAngleCanvas.width;
         canvas.height = baseAngleCanvas.height;
@@ -555,7 +563,13 @@ async function getBaseModelAssets(
       if (!img || !img.naturalWidth) return null;
 
       if (hasAlphaCutout) {
-        renderTransparentImageToCanvas(img, canvas, WORK_HEIGHT, true);
+        renderTransparentImageToCanvas(
+          img,
+          canvas,
+          WORK_HEIGHT,
+          true,
+          Boolean(twin.preserveLightGarments)
+        );
         const probeCtx = canvas.getContext('2d', { willReadFrequently: true });
         if (probeCtx) {
           const pData = probeCtx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -607,7 +621,17 @@ async function getBaseModelAssets(
       luma[i] = (d[o] * 77 + d[o + 1] * 150 + d[o + 2] * 29) >> 8;
     }
 
-    const anatomy = detectBodyAnatomy(alpha, luma, w, h, hasAlphaCutout);
+    const waistOverride =
+      twin?.waistRatio ??
+      (modelBaseId === 'base-2' || modelBaseId === 'base-3' ? 0.5 : undefined);
+    const anatomy = detectBodyAnatomy(
+      alpha,
+      luma,
+      w,
+      h,
+      hasAlphaCutout,
+      waistOverride
+    );
     return { canvas, alpha, luma, anatomy };
   })();
 
@@ -1432,12 +1456,13 @@ async function synthesizeDressedTryOnCanvas(
   colorwayId: SuitColorwayId,
   digitalTwin: DigitalTwinConfig | null | undefined,
   effectiveAngle: ModelAngle,
-  useArticulatedTPose: boolean
+  useArticulatedTPose: boolean,
+  modelBaseId: AvatarModelBaseId = 'base-1'
 ): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy } | null> {
   const itemIds = equippedItems.map((e) => e.itemId);
   const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
   const [base, swatches] = await Promise.all([
-    getBaseModelAssets(digitalTwin, effectiveAngle, useArticulatedTPose),
+    getBaseModelAssets(digitalTwin, effectiveAngle, useArticulatedTPose, modelBaseId),
     getFabricSwatches(),
   ]);
   if (!base || !swatches) return null;
@@ -1457,11 +1482,106 @@ async function synthesizeDressedTryOnCanvas(
   // 1. Base Model / Digital Twin (natural skin tone preserved)
   ctx.drawImage(base.canvas, 0, 0);
 
+  const isSideProfile =
+    effectiveAngle === 'side-left' ||
+    effectiveAngle === 'side-right' ||
+    effectiveAngle === 'three-quarter-left' ||
+    effectiveAngle === 'three-quarter-right';
+
   // 2. Fitted Croc Dress Loafers
   if (activeSet.has('croc-loafers')) {
     const loafers = renderLoafersLayer(base, swatches.loaferTile, colorwayFilter);
     ctx.drawImage(loafers, 0, 0);
     releaseCanvas(loafers);
+  }
+
+  // 2b. Fitted White Strap High-Tops & White AF1 Sneakers + Crew Socks
+  const activeSneakerId = activeSet.has('white-af1-sneakers')
+    ? 'white-af1-sneakers'
+    : activeSet.has('white-hightops')
+    ? 'white-hightops'
+    : null;
+  if (activeSneakerId) {
+    const shoesImg = await getAccessoryImage(activeSneakerId);
+    if (shoesImg && shoesImg.naturalWidth > 0) {
+      const sockTopY = Math.max(
+        a.crotchY + 8,
+        Math.round(a.ankleY - (a.ankleY - a.crotchY) * 0.28)
+      );
+      const shoeBotY = Math.min(h - 1, a.feetBottomY + 4);
+      const drawH = Math.max(24, shoeBotY - sockTopY);
+      const halfSrcW = Math.floor(shoesImg.naturalWidth / 2);
+      const singleAspect = halfSrcW / Math.max(1, shoesImg.naturalHeight);
+
+      const drawSingleShoe = (
+        srcX: number,
+        minX: number,
+        maxX: number,
+        flipX = false
+      ) => {
+        if (minX < 0 || maxX <= minX) return;
+        const footCx = (minX + maxX) * 0.5;
+        const footW = maxX - minX;
+        const drawW = Math.max(
+          Math.round(footW * 1.48),
+          Math.round(drawH * singleAspect * 1.04)
+        );
+        ctx.save();
+        ctx.translate(footCx, sockTopY + drawH * 0.5);
+        if (flipX) ctx.scale(-1, 1);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 3;
+        ctx.drawImage(
+          shoesImg,
+          srcX,
+          0,
+          halfSrcW,
+          shoesImg.naturalHeight,
+          -drawW / 2,
+          -drawH / 2,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      };
+
+      const footSampleY = Math.min(
+        h - 1,
+        Math.max(0, Math.round(a.ankleY + (a.feetBottomY - a.ankleY) * 0.55))
+      );
+
+      if (isSideProfile) {
+        const minX = a.rowMinX[footSampleY];
+        const maxX = a.rowMaxX[footSampleY];
+        const isFacingLeft =
+          effectiveAngle === 'side-left' ||
+          effectiveAngle === 'three-quarter-left';
+        drawSingleShoe(
+          isFacingLeft ? 0 : halfSrcW,
+          minX >= 0 ? minX : cx - 28,
+          maxX >= 0 ? maxX : cx + 28,
+          false
+        );
+      } else {
+        let lMin = w;
+        let lMax = -1;
+        let rMin = w;
+        let rMax = -1;
+        for (let y = a.ankleY; y <= a.feetBottomY && y < h; y++) {
+          if (a.leftLegMinX[y] >= 0) {
+            if (a.leftLegMinX[y] < lMin) lMin = a.leftLegMinX[y];
+            if (a.leftLegMaxX[y] > lMax) lMax = a.leftLegMaxX[y];
+          }
+          if (a.rightLegMinX[y] >= 0) {
+            if (a.rightLegMinX[y] < rMin) rMin = a.rightLegMinX[y];
+            if (a.rightLegMaxX[y] > rMax) rMax = a.rightLegMaxX[y];
+          }
+        }
+        if (lMax > lMin) drawSingleShoe(0, lMin, lMax);
+        if (rMax > rMin) drawSingleShoe(halfSrcW, rMin, rMax);
+      }
+    }
   }
 
   // 3. Fitted Caramel Croc Trousers
@@ -1475,6 +1595,89 @@ async function synthesizeDressedTryOnCanvas(
     );
     ctx.drawImage(trousers, 0, 0);
     releaseCanvas(trousers);
+  }
+
+  // 3b. Fitted Timber Plaid Shorts & Green Tartan Plaid Shorts
+  const activePlaidShortsId = activeSet.has('green-plaid-shorts')
+    ? 'green-plaid-shorts'
+    : activeSet.has('plaid-shorts')
+    ? 'plaid-shorts'
+    : null;
+  if (activePlaidShortsId) {
+    const shortsImg = await getAccessoryImage(activePlaidShortsId);
+    if (shortsImg && shortsImg.naturalWidth > 0) {
+      const shortsTopY = Math.max(0, a.waistY - 5);
+      const kneeY = Math.min(
+        h - 1,
+        Math.round(a.crotchY + (a.ankleY - a.crotchY) * 0.44)
+      );
+      const drawH = Math.max(24, kneeY - shortsTopY);
+
+      if (isSideProfile) {
+        const rawMask = new Uint8Array(w * h);
+        for (let y = shortsTopY; y <= kneeY; y++) {
+          const rowOff = y * w;
+          const minX = a.rowMinX[y];
+          const maxX = a.rowMaxX[y];
+          if (minX >= 0 && maxX >= minX) {
+            const pad = 4;
+            const x0 = Math.max(0, minX - pad);
+            const x1 = Math.min(w - 1, maxX + pad);
+            for (let x = x0; x <= x1; x++) rawMask[rowOff + x] = 255;
+          }
+        }
+        const plaidTile = createMirroredTile(
+          shortsImg,
+          0.18,
+          0.42,
+          0.22,
+          0.28,
+          120
+        );
+        const mask = dilateMask(rawMask, w, h, 2, 1);
+        const shortsLayer = buildTexturedGarmentLayer(mask, base, plaidTile, 0.75, {
+          colorwayFilter,
+          bodyShadeStrength: 0.3,
+          edgeDarkenStrength: 0.22,
+        });
+        ctx.drawImage(shortsLayer, 0, 0);
+        releaseCanvas(shortsLayer);
+        releaseCanvas(plaidTile);
+      } else {
+        let hipSpan = a.torsoHalfW * 2;
+        for (let y = a.waistY; y <= a.crotchY && y < h; y++) {
+          if (a.rowMinX[y] >= 0 && a.rowMaxX[y] > a.rowMinX[y]) {
+            hipSpan = Math.max(hipSpan, a.rowMaxX[y] - a.rowMinX[y]);
+          }
+        }
+        const drawW = Math.round(hipSpan * 1.24);
+        ctx.save();
+        if (colorwayFilter !== 'none') ctx.filter = colorwayFilter;
+        ctx.shadowColor = 'rgba(18, 10, 4, 0.28)';
+        ctx.shadowBlur = 7;
+        ctx.shadowOffsetY = 3;
+        ctx.drawImage(shortsImg, cx - drawW / 2, shortsTopY, drawW, drawH);
+
+        // On back view, cleanly cover front white drawstrings with matching plaid swatch
+        if (effectiveAngle === 'back') {
+          const patchW = Math.round(drawW * 0.22);
+          const patchH = Math.round(drawH * 0.42);
+          const patchY = shortsTopY + Math.round(drawH * 0.08);
+          ctx.drawImage(
+            shortsImg,
+            Math.round(shortsImg.naturalWidth * 0.14),
+            Math.round(shortsImg.naturalHeight * 0.22),
+            Math.round(shortsImg.naturalWidth * 0.2),
+            Math.round(shortsImg.naturalHeight * 0.36),
+            cx - patchW / 2,
+            patchY,
+            patchW,
+            patchH
+          );
+        }
+        ctx.restore();
+      }
+    }
   }
 
   // 4. Fitted Sand Silk Shirt
@@ -1503,6 +1706,133 @@ async function synthesizeDressedTryOnCanvas(
     releaseCanvas(blazer);
   }
 
+  // 5b. Fitted Half-Zip Pullovers (Espresso Stripe & Heather Grey Zip Sweatshirt)
+  const activeHalfZipId = activeSet.has('grey-zip-sweatshirt')
+    ? 'grey-zip-sweatshirt'
+    : activeSet.has('stripe-halfzip')
+    ? 'stripe-halfzip'
+    : null;
+  if (activeHalfZipId) {
+    const topAssetId =
+      activeHalfZipId === 'stripe-halfzip' && a.isTPose
+        ? 'stripe-halfzip-tpose'
+        : activeHalfZipId;
+    const topImg = await getAccessoryImage(topAssetId);
+    if (topImg && topImg.naturalWidth > 0) {
+      const torsoH = Math.max(40, a.waistY - a.neckY);
+      const topY = Math.max(0, a.neckY - Math.round(torsoH * 0.14));
+      const botY = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.15));
+      const drawH = Math.max(36, botY - topY);
+
+      if (a.isTPose && !isSideProfile) {
+        const spanLeft = Math.max(0, a.leftWristX - 8);
+        const spanRight = Math.min(w - 1, a.rightWristX + 8);
+        const drawW = Math.max(a.torsoHalfW * 3, spanRight - spanLeft);
+        const drawX = Math.round((spanLeft + spanRight) * 0.5 - drawW * 0.5);
+
+        ctx.save();
+        if (colorwayFilter !== 'none') ctx.filter = colorwayFilter;
+        ctx.shadowColor = 'rgba(18, 10, 4, 0.28)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+        ctx.drawImage(topImg, drawX, topY, drawW, drawH);
+
+        if (effectiveAngle === 'back') {
+          const zipPatchW = Math.max(12, Math.round(a.torsoHalfW * 0.34));
+          const zipPatchH = Math.round(drawH * 0.42);
+          ctx.drawImage(
+            topImg,
+            Math.round(topImg.naturalWidth * 0.42),
+            Math.round(topImg.naturalHeight * 0.54),
+            Math.round(topImg.naturalWidth * 0.14),
+            Math.round(topImg.naturalHeight * 0.28),
+            cx - zipPatchW / 2,
+            topY + Math.round(drawH * 0.06),
+            zipPatchW,
+            zipPatchH
+          );
+        }
+        ctx.restore();
+      } else if (!isSideProfile) {
+        // Relaxed-arms standing Front & Back: fit relaxed long-sleeve pullover across shoulders & hanging arms
+        let minArmX = w;
+        let maxArmX = 0;
+        const scanStart = Math.max(0, a.neckY + Math.round(torsoH * 0.12));
+        const scanEnd = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.05));
+        for (let y = scanStart; y <= scanEnd; y++) {
+          if (a.rowMinX[y] >= 0 && a.rowMinX[y] < minArmX) minArmX = a.rowMinX[y];
+          if (a.rowMaxX[y] >= 0 && a.rowMaxX[y] > maxArmX) maxArmX = a.rowMaxX[y];
+        }
+        const spanW =
+          maxArmX > minArmX ? maxArmX - minArmX : Math.round(a.torsoHalfW * 2.4);
+        const drawW = Math.round(spanW * 1.04);
+        const relaxedBotY = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.24));
+        const relaxedDrawH = Math.max(40, relaxedBotY - topY);
+        const drawX = Math.round(cx - drawW * 0.5);
+
+        ctx.save();
+        if (colorwayFilter !== 'none') ctx.filter = colorwayFilter;
+        ctx.shadowColor = 'rgba(18, 10, 4, 0.28)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 3;
+        ctx.drawImage(topImg, drawX, topY, drawW, relaxedDrawH);
+
+        // On back view, smoothly cover front silver zipper with matching espresso knit
+        if (effectiveAngle === 'back') {
+          const zipPatchW = Math.max(14, Math.round(drawW * 0.18));
+          const zipPatchH = Math.round(relaxedDrawH * 0.36);
+          ctx.drawImage(
+            topImg,
+            Math.round(topImg.naturalWidth * 0.34),
+            Math.round(topImg.naturalHeight * 0.52),
+            Math.round(topImg.naturalWidth * 0.24),
+            Math.round(topImg.naturalHeight * 0.28),
+            cx - zipPatchW / 2,
+            topY + Math.round(relaxedDrawH * 0.05),
+            zipPatchW,
+            zipPatchH
+          );
+        }
+        ctx.restore();
+      } else {
+        // Side profiles: drape espresso fleece + striped sleeve knit over side torso & arm silhouette
+        const rawMask = new Uint8Array(w * h);
+        const sideBotY = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.2));
+        for (let y = Math.max(0, a.neckY - 4); y <= sideBotY; y++) {
+          const rowOff = y * w;
+          const minX = a.rowMinX[y];
+          const maxX = a.rowMaxX[y];
+          if (minX >= 0 && maxX >= minX) {
+            const x0 = Math.max(0, minX - 3);
+            const x1 = Math.min(w - 1, maxX + 3);
+            for (let x = x0; x <= x1; x++) {
+              if (!a.hasAlphaCutout || base.alpha[rowOff + x] > 40) {
+                rawMask[rowOff + x] = 255;
+              }
+            }
+          }
+        }
+        const sleeveTile = createMirroredTile(
+          topImg,
+          0.08,
+          0.42,
+          0.11,
+          0.26,
+          110
+        );
+        const mask = dilateMask(rawMask, w, h, 3, 2);
+        const topLayer = buildTexturedGarmentLayer(mask, base, sleeveTile, 0.78, {
+          colorwayFilter,
+          bodyShadeStrength: 0.34,
+          edgeDarkenStrength: 0.24,
+        });
+        ctx.drawImage(topLayer, 0, 0);
+        releaseCanvas(topLayer);
+        releaseCanvas(sleeveTile);
+      }
+    }
+  }
+
   const isFrontVisible =
     effectiveAngle === 'front' ||
     effectiveAngle === 'three-quarter-left' ||
@@ -1514,13 +1844,19 @@ async function synthesizeDressedTryOnCanvas(
       ? -Math.round(a.torsoHalfW * 0.24)
       : 0;
 
-  // 6. Fitted Mrbiggs Bust Cuban Chain (front & 3/4 views only)
-  if (isFrontVisible && activeSet.has('mrbiggs-bust-chain')) {
-    const chainImg = await getAccessoryImage('mrbiggs-bust-chain');
+  // 6. Fitted Custom Chains (Mrbiggs Bust Cuban & Custom Gold Pendant)
+  const activeChainId = activeSet.has('iced-gold-pendant')
+    ? 'iced-gold-pendant'
+    : activeSet.has('mrbiggs-bust-chain')
+    ? 'mrbiggs-bust-chain'
+    : null;
+  if (isFrontVisible && activeChainId) {
+    const chainImg = await getAccessoryImage(activeChainId);
     if (chainImg && chainImg.naturalWidth > 0) {
       const widthScale = effectiveAngle === 'front' ? 1 : 0.78;
+      const widthRatio = activeChainId === 'iced-gold-pendant' ? 1.24 : 1.15;
       const drawW = Math.round(
-        Math.min(w * 0.24, a.torsoHalfW * 1.15) * widthScale
+        Math.min(w * 0.28, a.torsoHalfW * widthRatio) * widthScale
       );
       const drawH = Math.round(
         (chainImg.naturalHeight / chainImg.naturalWidth) * drawW
@@ -1545,12 +1881,17 @@ async function synthesizeDressedTryOnCanvas(
     }
   }
 
-  // 7. Fitted Iced Chrono Watch (visible on front & back T-pose wrists)
+  // 7. Fitted Watches (Iced Chrono Watch & Gold Diamond Watch)
+  const activeWatchId = activeSet.has('gold-diamond-watch')
+    ? 'gold-diamond-watch'
+    : activeSet.has('chrono-watch')
+    ? 'chrono-watch'
+    : null;
   if (
     (effectiveAngle === 'front' || effectiveAngle === 'back') &&
-    activeSet.has('chrono-watch')
+    activeWatchId
   ) {
-    const watchImg = await getAccessoryImage('chrono-watch');
+    const watchImg = await getAccessoryImage(activeWatchId);
     if (watchImg && watchImg.naturalWidth > 0) {
       const drawH = Math.round(a.leftArmThickness * 1.48);
       const drawW = Math.round(
@@ -1604,11 +1945,16 @@ async function synthesizeDressedTryOnCanvas(
     }
   }
 
-  // 9. Fitted Obsidian Wayfarers (front & 3/4 views only)
-  if (isFrontVisible && activeSet.has('wayfarer-shades')) {
-    const shadesImg = await getAccessoryImage('wayfarer-shades');
+  // 9. Fitted Obsidian Wayfarers & Amber Wrap Shades (front & 3/4 views only)
+  const activeShadesId = activeSet.has('amber-wrap-shades')
+    ? 'amber-wrap-shades'
+    : activeSet.has('wayfarer-shades')
+    ? 'wayfarer-shades'
+    : null;
+  if (isFrontVisible && activeShadesId) {
+    const shadesImg = await getAccessoryImage(activeShadesId);
     if (shadesImg && shadesImg.naturalWidth > 0) {
-      const widthScale = effectiveAngle === 'front' ? 0.72 : 0.52;
+      const widthScale = effectiveAngle === 'front' ? 0.74 : 0.52;
       const drawW = Math.round(a.headWidth * widthScale);
       const drawH = Math.round(
         (shadesImg.naturalHeight / shadesImg.naturalWidth) * drawW
@@ -1634,15 +1980,21 @@ async function synthesizeDressedTryOnCanvas(
     }
   }
 
-  // 10. Fitted Brown Croc Fedora
-  if (activeSet.has('croc-fedora')) {
-    const fedoraImg = await getAccessoryImage('croc-fedora');
-    if (fedoraImg && fedoraImg.naturalWidth > 0) {
-      const drawW = Math.round(a.headWidth * 1.38);
+  // 10. Fitted Headwear (Brown Croc Fedora & Navy NY Cap)
+  const activeHatId = activeSet.has('navy-ny-cap')
+    ? 'navy-ny-cap'
+    : activeSet.has('croc-fedora')
+    ? 'croc-fedora'
+    : null;
+  if (activeHatId) {
+    const hatImg = await getAccessoryImage(activeHatId);
+    if (hatImg && hatImg.naturalWidth > 0) {
+      const isCap = activeHatId === 'navy-ny-cap';
+      const drawW = Math.round(a.headWidth * (isCap ? 1.24 : 1.38));
       const drawH = Math.round(
-        (fedoraImg.naturalHeight / fedoraImg.naturalWidth) * drawW
+        (hatImg.naturalHeight / hatImg.naturalWidth) * drawW
       );
-      const fy = a.headTopY + Math.round(drawH * 0.36);
+      const fy = a.headTopY + Math.round(drawH * (isCap ? 0.34 : 0.36));
 
       ctx.save();
       const brimShadowY = a.headTopY + Math.round(drawH * 0.56);
@@ -1655,7 +2007,7 @@ async function synthesizeDressedTryOnCanvas(
         brimShadowY,
         brimOuterR
       );
-      brimShadow.addColorStop(0, 'rgba(18, 10, 4, 0.36)');
+      brimShadow.addColorStop(0, 'rgba(18, 10, 4, 0.34)');
       brimShadow.addColorStop(1, 'rgba(18, 10, 4, 0)');
       ctx.fillStyle = brimShadow;
       ctx.beginPath();
@@ -1673,14 +2025,14 @@ async function synthesizeDressedTryOnCanvas(
 
       ctx.save();
       ctx.translate(cx, fy);
-      ctx.rotate((-3 * Math.PI) / 180);
-      if (colorwayFilter !== 'none') {
+      ctx.rotate(((isCap ? -2 : -3) * Math.PI) / 180);
+      if (!isCap && colorwayFilter !== 'none') {
         ctx.filter = colorwayFilter;
       }
       ctx.shadowColor = 'rgba(15, 23, 42, 0.34)';
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 5;
-      ctx.drawImage(fedoraImg, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.drawImage(hatImg, -drawW / 2, -drawH / 2, drawW, drawH);
       ctx.restore();
     }
   }
@@ -1697,7 +2049,8 @@ export async function renderVirtualTryOnCanvas(
   colorwayId: SuitColorwayId,
   digitalTwin?: DigitalTwinConfig | null,
   angle: ModelAngle = 'front',
-  poseId: ModelPoseId = 'default'
+  poseId: ModelPoseId = 'default',
+  modelBaseId: AvatarModelBaseId = 'base-1'
 ): Promise<HTMLCanvasElement | null> {
   const pose = getPoseById(poseId);
   const effectiveAngle: ModelAngle = digitalTwin
@@ -1709,7 +2062,7 @@ export async function renderVirtualTryOnCanvas(
   const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
   const twinKey = digitalTwin
     ? `${digitalTwin.id}:${digitalTwin.removeBg ? 'cut' : 'full'}:${fitProfile}:${pose.id}`
-    : `mrbiggs:${effectiveAngle}:${pose.id}`;
+    : `mrbiggs:${modelBaseId}:${effectiveAngle}:${pose.id}`;
   const cacheKey = `${twinKey}::${colorwayId}::${[...itemIds].sort().join(',')}`;
   const cached = tryOnResultCache.get(cacheKey);
   if (cached) return cached;
@@ -1722,7 +2075,8 @@ export async function renderVirtualTryOnCanvas(
     colorwayId,
     digitalTwin,
     effectiveAngle,
-    useArticulatedTPose
+    useArticulatedTPose,
+    modelBaseId
   );
   if (!synthesized) return null;
 

@@ -1,23 +1,103 @@
 import { createKeyerBuffers } from './chromaKey';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
+import stripeHalfZipRelaxedImg from '../../assets/images/stripe_halfzip_relaxed_1796826571929.jpg';
+import stripeHalfZipTPoseImg from '../../assets/images/stripe_halfzip_top_1796826173374.jpg';
+import plaidShortsImg from '../../assets/images/plaid_shorts_bottoms_1796826176684.jpg';
+import whiteHightopsImg from '../../assets/images/white_hightop_sneakers_1796826175025.jpg';
+import amberWrapShadesImg from '../../assets/images/amber_wrap_shades_1796826175398.jpg';
 
 export const CLOTHING_FLAT_LAY_SRC = '/assets/aistudio/IMG_3787_d65c0f84.webp';
+export const ICED_BREAKDOWN_SHEET_SRC = '/assets/aistudio/IMG_4085_075f4ebc.jpeg';
+
+export interface NormalizedClearRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 
 export interface FlatLayRegion {
-  /** Normalized crop bounds [0..1] on the 2400x1792 flat-lay photo */
+  /** Normalized crop bounds [0..1] on the source flat-lay sheet */
   x: number;
   y: number;
   w: number;
   h: number;
+  /** Optional custom source flat-lay sheet URL (defaults to CLOTHING_FLAT_LAY_SRC) */
+  sourceSrc?: string;
+  /** Optional normalized sheet rects to white-out before keying (e.g. callout leader lines) */
+  clearRects?: NormalizedClearRect[];
   /** Output max dimension in pixels */
   maxDim?: number;
+  /** Preserve bright white fabric/leather/laces/socks by keying only pure outer studio white */
+  preserveLightGarments?: boolean;
 }
 
 /**
  * Exact non-overlapping crop coordinates for every luxury piece in
- * /assets/aistudio/IMG_3787_d65c0f84.jpeg (2400x1792).
+ * /assets/aistudio/IMG_3787_d65c0f84.webp, the 6-piece Iced Medallion breakdown
+ * sheet (/assets/aistudio/IMG_4085_075f4ebc.jpeg), plus dedicated studio-isolated
+ * garments added via HD_PIECE_OVERRIDES.
  */
 export const FLAT_LAY_REGIONS: Record<string, FlatLayRegion> = {
+  // ICED MEDALLION BREAKDOWN PIECES (IMG_4085_075f4ebc.jpeg, 1792x1008)
+  'navy-ny-cap': {
+    sourceSrc: ICED_BREAKDOWN_SHEET_SRC,
+    x: 0.046,
+    y: 0.025,
+    w: 0.1375,
+    h: 0.185,
+    maxDim: 520,
+  },
+  'iced-gold-pendant': {
+    sourceSrc: ICED_BREAKDOWN_SHEET_SRC,
+    x: 0.088,
+    y: 0.42,
+    w: 0.0748,
+    h: 0.262,
+    maxDim: 620,
+  },
+  'gold-diamond-watch': {
+    sourceSrc: ICED_BREAKDOWN_SHEET_SRC,
+    x: 0.07,
+    y: 0.68,
+    w: 0.106,
+    h: 0.312,
+    maxDim: 480,
+  },
+  'grey-zip-sweatshirt': {
+    sourceSrc: ICED_BREAKDOWN_SHEET_SRC,
+    x: 0.628,
+    y: 0.014,
+    w: 0.236,
+    h: 0.386,
+    maxDim: 760,
+    clearRects: [{ x0: 0.849, y0: 0.186, x1: 0.87, y1: 0.199 }],
+  },
+  'green-plaid-shorts': {
+    sourceSrc: ICED_BREAKDOWN_SHEET_SRC,
+    x: 0.648,
+    y: 0.388,
+    w: 0.2,
+    h: 0.314,
+    maxDim: 680,
+    preserveLightGarments: true,
+    clearRects: [{ x0: 0.8375, y0: 0.551, x1: 0.855, y1: 0.565 }],
+  },
+  'white-af1-sneakers': {
+    sourceSrc: ICED_BREAKDOWN_SHEET_SRC,
+    x: 0.622,
+    y: 0.718,
+    w: 0.198,
+    h: 0.245,
+    maxDim: 640,
+    preserveLightGarments: true,
+    clearRects: [{ x0: 0.812, y0: 0.83, x1: 0.83, y1: 0.843 }],
+  },
+  'stripe-halfzip': { x: 0, y: 0, w: 1, h: 1, maxDim: 760 },
+  'stripe-halfzip-tpose': { x: 0, y: 0, w: 1, h: 1, maxDim: 820 },
+  'plaid-shorts': { x: 0, y: 0, w: 1, h: 1, maxDim: 680, preserveLightGarments: true },
+  'white-hightops': { x: 0, y: 0, w: 1, h: 1, maxDim: 640, preserveLightGarments: true },
+  'amber-wrap-shades': { x: 0, y: 0, w: 1, h: 1, maxDim: 480 },
   'croc-fedora': { x: 0.02, y: 0.02, w: 0.25, h: 0.225, maxDim: 520 },
   'wayfarer-shades': { x: 0.275, y: 0.09, w: 0.16, h: 0.125, maxDim: 440 },
   'tan-silk-shirt': { x: 0.455, y: 0.03, w: 0.23, h: 0.37, maxDim: 560 },
@@ -34,11 +114,14 @@ export function isFlatLayPiece(itemId: string): boolean {
 }
 
 /**
- * Optional high-detail renders (Higgsfield) that replace the flat-lay crop for
- * a piece. Drop a white-background PNG at the path to upgrade that item; if the
- * file is missing the original flat-lay crop is used automatically.
+ * Optional high-detail renders that provide standalone studio-white garment assets.
  */
 export const HD_PIECE_OVERRIDES: Record<string, string> = {
+  'stripe-halfzip': stripeHalfZipRelaxedImg,
+  'stripe-halfzip-tpose': stripeHalfZipTPoseImg,
+  'plaid-shorts': plaidShortsImg,
+  'white-hightops': whiteHightopsImg,
+  'amber-wrap-shades': amberWrapShadesImg,
   'croc-blazer': '/assets/dressup-hd/croc-blazer.png',
   'mrbiggs-bust-chain': '/assets/dressup-hd/mrbiggs-bust-chain.png',
   'croc-fedora': '/assets/dressup-hd/croc-fedora.png',
@@ -57,22 +140,24 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 const pieceCache = new Map<string, string>();
-let sheetPromise: Promise<HTMLImageElement | null> | null = null;
+const sheetPromises = new Map<string, Promise<HTMLImageElement | null>>();
 const pendingPiecePromises = new Map<string, Promise<string | null>>();
 
-function loadFlatLaySheet(): Promise<HTMLImageElement | null> {
-  if (sheetPromise) return sheetPromise;
-  sheetPromise = new Promise<HTMLImageElement | null>((resolve) => {
+function loadFlatLaySheet(src: string = CLOTHING_FLAT_LAY_SRC): Promise<HTMLImageElement | null> {
+  const existing = sheetPromises.get(src);
+  if (existing) return existing;
+  const task = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => {
-      sheetPromise = null;
+      sheetPromises.delete(src);
       resolve(null);
     };
-    img.src = CLOTHING_FLAT_LAY_SRC;
+    img.src = src;
   });
-  return sheetPromise;
+  sheetPromises.set(src, task);
+  return task;
 }
 
 /**
@@ -80,7 +165,10 @@ function loadFlatLaySheet(): Promise<HTMLImageElement | null> {
  * tuned for flat-lay garments & silver/diamond jewelry so bright metallic
  * interior highlights (watch dial, platinum ring, VVS chain) stay 100% solid.
  */
-function keyOutFlatLayWhite(imageData: ImageData): void {
+function keyOutFlatLayWhite(
+  imageData: ImageData,
+  preserveLightGarments = false
+): void {
   const { width, height, data } = imageData;
   const buffers = createKeyerBuffers(width, height);
   const { visited, queue, isBg } = buffers;
@@ -98,6 +186,12 @@ function keyOutFlatLayWhite(imageData: ImageData): void {
     const min = r < g ? (r < b ? r : b) : g < b ? g : b;
     const sat = max - min;
     const luma = (r * 77 + g * 150 + b * 29) >> 8;
+
+    if (preserveLightGarments) {
+      // Strictly strip pure studio-white exterior while keeping white leather, laces, socks & drawstrings solid
+      if (luma >= 245 && sat <= 10) return true;
+      return false;
+    }
 
     // Pure white studio surface & soft neutral drop shadows connected to border
     if (luma >= 224 && sat <= 24) return true;
@@ -125,18 +219,20 @@ function keyOutFlatLayWhite(imageData: ImageData): void {
   }
 
   // Also seed pure studio white inside open loops (like inside the Cuban chain neck hole or ring hole)
-  for (let y = 4; y < height - 4; y += 3) {
-    for (let x = 4; x < width - 4; x += 3) {
-      const idx = y * width + x;
-      if (visited[idx]) continue;
-      const o = idx * 4;
-      const r = data[o];
-      const g = data[o + 1];
-      const b = data[o + 2];
-      if (r >= 247 && g >= 247 && b >= 247) {
-        visited[idx] = 1;
-        isBg[idx] = 1;
-        queue[qTail++] = idx;
+  if (!preserveLightGarments) {
+    for (let y = 4; y < height - 4; y += 3) {
+      for (let x = 4; x < width - 4; x += 3) {
+        const idx = y * width + x;
+        if (visited[idx]) continue;
+        const o = idx * 4;
+        const r = data[o];
+        const g = data[o + 1];
+        const b = data[o + 2];
+        if (r >= 247 && g >= 247 && b >= 247) {
+          visited[idx] = 1;
+          isBg[idx] = 1;
+          queue[qTail++] = idx;
+        }
       }
     }
   }
@@ -209,8 +305,12 @@ function keyOutFlatLayWhite(imageData: ImageData): void {
       const sat = max - min;
       const luma = (r * 77 + g * 150 + b * 29) >> 8;
 
-      if (luma > 180 && sat < 36) {
-        const alpha = Math.max(0.12, 1 - ((luma - 175) / 78) * 0.85);
+      const fringeLuma = preserveLightGarments ? 236 : 180;
+      const fringeSat = preserveLightGarments ? 12 : 36;
+      if (luma > fringeLuma && sat < fringeSat) {
+        const alpha = preserveLightGarments
+          ? Math.max(0.2, 1 - ((luma - 234) / 22) * 0.72)
+          : Math.max(0.12, 1 - ((luma - 175) / 78) * 0.85);
         data[o + 3] = Math.round(alpha * 255);
       }
     }
@@ -239,7 +339,8 @@ export async function getFlatLayPieceDataUrl(
       const hdSrc = HD_PIECE_OVERRIDES[itemId];
       const hdImg = hdSrc ? await loadImage(hdSrc) : null;
 
-      const sheet = hdImg ?? (await loadFlatLaySheet());
+      const sheet =
+        hdImg ?? (await loadFlatLaySheet(region.sourceSrc ?? CLOTHING_FLAT_LAY_SRC));
       if (!sheet || !sheet.naturalWidth) return null;
 
       const sx = hdImg ? 0 : Math.round(region.x * sheet.naturalWidth);
@@ -269,8 +370,24 @@ export async function getFlatLayPieceDataUrl(
       }
 
       ctx.drawImage(sheet, sx, sy, sw, sh, 0, 0, w, h);
+      if (!hdImg && region.clearRects && region.clearRects.length > 0) {
+        ctx.fillStyle = '#FFFFFF';
+        for (const rect of region.clearRects) {
+          const rx0 = ((rect.x0 * sheet.naturalWidth - sx) / sw) * w;
+          const ry0 = ((rect.y0 * sheet.naturalHeight - sy) / sh) * h;
+          const rx1 = ((rect.x1 * sheet.naturalWidth - sx) / sw) * w;
+          const ry1 = ((rect.y1 * sheet.naturalHeight - sy) / sh) * h;
+          const cx0 = Math.max(0, Math.floor(rx0));
+          const cy0 = Math.max(0, Math.floor(ry0));
+          const cx1 = Math.min(w, Math.ceil(rx1));
+          const cy1 = Math.min(h, Math.ceil(ry1));
+          if (cx1 > cx0 && cy1 > cy0) {
+            ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+          }
+        }
+      }
       const imgData = ctx.getImageData(0, 0, w, h);
-      keyOutFlatLayWhite(imgData);
+      keyOutFlatLayWhite(imgData, Boolean(region.preserveLightGarments));
       ctx.putImageData(imgData, 0, 0);
 
       // Find tight non-transparent bounding box so piece centers cleanly in UI & on hero

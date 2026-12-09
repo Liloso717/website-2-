@@ -21,15 +21,27 @@ export const PIECE_DROP_EVENT = 'dressup:piece-drop';
 export const PIECE_HOVER_EVENT = 'dressup:piece-hover';
 
 export interface PieceDropDetail {
-  itemId: string;
+  itemId?: string;
+  presetId?: string;
 }
 
 export interface PieceHoverDetail {
   over: boolean;
+  label?: string;
 }
 
-const LONG_PRESS_MS = 200;
-const TOUCH_CANCEL_PX = 10;
+export interface StartDragOptions {
+  /** Allow instant horizontal pull-left pickup on touch (ideal for right-hand vertical sidebars). */
+  sidebarPull?: boolean;
+  /** Optional preset fit ID instead of an individual wardrobe item ID. */
+  presetId?: string;
+  /** Optional hover label shown on the stage drop target. */
+  label?: string;
+}
+
+const LONG_PRESS_MS = 180;
+const TOUCH_SCROLL_CANCEL_PX = 10;
+const TOUCH_PULL_LEFT_PX = 11;
 const MOUSE_START_PX = 6;
 
 function vibrate(pattern: number | number[]) {
@@ -53,7 +65,10 @@ function dropZoneCenter(): { x: number; y: number } | null {
 }
 
 interface ActiveDrag {
-  itemId: string;
+  itemId?: string;
+  presetId?: string;
+  label?: string;
+  sidebarPull: boolean;
   pointerId: number;
   pointerType: string;
   startX: number;
@@ -84,22 +99,30 @@ function buildGhost(drag: ActiveDrag): HTMLElement {
   const art =
     (drag.sourceEl.querySelector('[data-drag-art]') as HTMLElement | null) ?? drag.sourceEl;
   const r = art.getBoundingClientRect();
-  const size = Math.max(72, Math.min(132, Math.max(r.width, r.height) * 1.15));
+  const isPresetCard = !!drag.presetId && art === drag.sourceEl;
+  const width = isPresetCard
+    ? Math.max(120, Math.min(180, r.width))
+    : Math.max(72, Math.min(128, Math.max(r.width, r.height) * 1.15));
+  const height = isPresetCard
+    ? Math.max(52, Math.min(84, r.height))
+    : width;
   const ghost = document.createElement('div');
   ghost.setAttribute('aria-hidden', 'true');
   Object.assign(ghost.style, {
     position: 'fixed',
     left: '0px',
     top: '0px',
-    width: `${size}px`,
-    height: `${size}px`,
+    width: `${width}px`,
+    height: `${height}px`,
     zIndex: '9999',
     pointerEvents: 'none',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: '18px',
-    background: 'radial-gradient(circle, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 70%)',
+    background: isPresetCard
+      ? 'rgba(255, 253, 247, 0.96)'
+      : 'radial-gradient(circle, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0) 70%)',
     filter: 'drop-shadow(0 14px 18px rgba(0,0,0,0.38))',
     transition: 'transform 60ms linear',
     willChange: 'transform',
@@ -123,21 +146,30 @@ function placeGhost(drag: ActiveDrag, x: number, y: number, scale = 1.12) {
   if (!drag.ghost) return;
   const w = drag.ghost.offsetWidth;
   const h = drag.ghost.offsetHeight;
-  drag.ghost.style.transform = `translate(${x - w / 2}px, ${y - h * 0.62}px) rotate(${drag.tilt}deg) scale(${scale})`;
+  drag.ghost.style.transform = `translate(${x - w / 2}px, ${y - h * 0.6}px) rotate(${drag.tilt}deg) scale(${scale})`;
 }
 
 function setHover(drag: ActiveDrag, over: boolean) {
   if (drag.over === over) return;
   drag.over = over;
   if (over) vibrate(6);
-  window.dispatchEvent(new CustomEvent<PieceHoverDetail>(PIECE_HOVER_EVENT, { detail: { over } }));
+  window.dispatchEvent(
+    new CustomEvent<PieceHoverDetail>(PIECE_HOVER_EVENT, {
+      detail: { over, label: drag.label },
+    })
+  );
 }
 
 function pickUp(drag: ActiveDrag) {
+  if (drag.timer) {
+    window.clearTimeout(drag.timer);
+    drag.timer = null;
+  }
   drag.ghost = buildGhost(drag);
   drag.sourceEl.style.opacity = '0.45';
   drag.sourceEl.style.transform = 'scale(0.94)';
   placeGhost(drag, drag.lastX, drag.lastY);
+  setHover(drag, isOverDropZone(drag.lastX, drag.lastY));
   vibrate(12);
 }
 
@@ -177,21 +209,36 @@ function onMove(e: PointerEvent) {
   if (!drag || e.pointerId !== drag.pointerId) return;
   const dx = e.clientX - drag.startX;
   const dy = e.clientY - drag.startY;
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
   const dist = Math.hypot(dx, dy);
 
   if (!drag.ghost) {
     if (drag.pointerType === 'touch') {
-      // Moving before the hold finishes means the user is scrolling.
-      if (dist > TOUCH_CANCEL_PX) {
+      // Pull sideways (left toward the model stage) picks up the piece immediately
+      // from a vertical right-hand sidebar without waiting for a long press.
+      if (drag.sidebarPull && dx < -TOUCH_PULL_LEFT_PX && absX > absY * 1.25) {
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+        pickUp(drag);
+      } else if (absY > TOUCH_SCROLL_CANCEL_PX && absY >= absX) {
+        // Vertical gesture = scrolling the sidebar list smoothly.
         cleanup();
         active = null;
+        return;
+      } else if (dist > TOUCH_SCROLL_CANCEL_PX && !drag.sidebarPull) {
+        cleanup();
+        active = null;
+        return;
+      } else {
+        return;
       }
-      return;
+    } else {
+      if (dist < MOUSE_START_PX) return;
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
+      pickUp(drag);
     }
-    if (dist < MOUSE_START_PX) return;
-    drag.lastX = e.clientX;
-    drag.lastY = e.clientY;
-    pickUp(drag);
   }
 
   const vx = e.clientX - drag.lastX;
@@ -212,7 +259,9 @@ function onUp(e: PointerEvent) {
   finish(drag, dropped);
   if (dropped) {
     window.dispatchEvent(
-      new CustomEvent<PieceDropDetail>(PIECE_DROP_EVENT, { detail: { itemId: drag.itemId } })
+      new CustomEvent<PieceDropDetail>(PIECE_DROP_EVENT, {
+        detail: { itemId: drag.itemId, presetId: drag.presetId },
+      })
     );
   }
 }
@@ -225,12 +274,19 @@ function onCancel(e: PointerEvent) {
   finish(drag, false);
 }
 
-/** Call from a wardrobe tile's onPointerDown. */
-export function startPieceDrag(e: React.PointerEvent<HTMLElement>, itemId: string) {
+/** Call from a wardrobe piece tile's onPointerDown. */
+export function startPieceDrag(
+  e: React.PointerEvent<HTMLElement>,
+  itemId: string,
+  options: StartDragOptions = {}
+) {
   if (active || e.button > 0) return;
   const sourceEl = e.currentTarget;
   const drag: ActiveDrag = {
-    itemId,
+    itemId: options.presetId ? undefined : itemId,
+    presetId: options.presetId,
+    label: options.label,
+    sidebarPull: options.sidebarPull ?? true,
     pointerId: e.pointerId,
     pointerType: e.pointerType,
     startX: e.clientX,
@@ -254,4 +310,13 @@ export function startPieceDrag(e: React.PointerEvent<HTMLElement>, itemId: strin
       if (active === drag && !drag.ghost) pickUp(drag);
     }, LONG_PRESS_MS);
   }
+}
+
+/** Call from a starter fit / preset card's onPointerDown so full outfits can be dragged onto the model too. */
+export function startPresetDrag(
+  e: React.PointerEvent<HTMLElement>,
+  presetId: string,
+  label?: string
+) {
+  startPieceDrag(e, '', { presetId, label, sidebarPull: true });
 }

@@ -1122,6 +1122,291 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
         </svg>
       );
 
+    case 'stage-performer-vest':
+      return (
+        <svg viewBox="0 0 180 155" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Crisp white long sleeves & bottom hem */}
+          <path d="M64 22L24 40L12 118L34 122L50 68V134H130V68L146 122L168 118L156 40L116 22H64Z" fill="#F8FAFC" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          {/* Black sleeveless knit vest */}
+          <path d="M56 22H124L132 52V124H48V52L56 22Z" fill="#14161B" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          {/* Iced silver chain collar */}
+          <path d="M68 22C74 44 106 44 112 22" stroke="#E2E8F0" strokeWidth="7" strokeLinecap="round" strokeDasharray="4 4" />
+          <path d="M68 22C74 44 106 44 112 22" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" strokeDasharray="4 4" />
+          <text x="90" y="76" textAnchor="middle" fill="#FFFFFF" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="900" fontSize="22">
+            Biggs
+          </text>
+        </svg>
+      );
+
+    case 'black-puffer-jacket':
+      return (
+        <svg viewBox="0 0 180 155" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Hood */}
+          <path d="M66 28C66 10 114 10 114 28Z" fill="#1F2229" stroke="#111216" strokeWidth="4" />
+          {/* Puffy silhouette */}
+          <path d="M60 26L22 44L10 118L36 122L48 76V134H132V76L144 122L170 118L158 44L120 26H60Z" fill="#181A20" stroke="#0B0C0F" strokeWidth="4.5" strokeLinejoin="round" />
+          {/* Horizontal quilted puffer baffles */}
+          <path d="M48 54H132M48 80H132M48 106H132" stroke="#333842" strokeWidth="3.5" />
+          <path d="M18 68L42 74M14 94L38 98M162 68L138 74M166 94L142 98" stroke="#333842" strokeWidth="3" />
+          {/* Center metal zipper */}
+          <path d="M90 28V134" stroke="#94A3B8" strokeWidth="3" />
+          <rect x="48" y="124" width="84" height="10" rx="3" fill="#0B0C0F" />
+        </svg>
+      );
+
+    case 'nascar-2000-jacket':
+      return (
+        <svg viewBox="0 0 180 155" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Checkered sleeves */}
+          <path d="M62 22L22 40L10 118L34 122L48 72V132H132V72L146 122L170 118L158 40L118 22H62Z" fill="#14171F" stroke="#111216" strokeWidth="4" strokeLinejoin="round" />
+          {/* White checker accents on sleeves */}
+          <rect x="20" y="54" width="12" height="12" fill="#F8FAFC" />
+          <rect x="30" y="66" width="12" height="12" fill="#F8FAFC" />
+          <rect x="16" y="78" width="12" height="12" fill="#F8FAFC" />
+          <rect x="148" y="54" width="12" height="12" fill="#F8FAFC" />
+          <rect x="138" y="66" width="12" height="12" fill="#F8FAFC" />
+          <rect x="152" y="78" width="12" height="12" fill="#F8FAFC" />
+          {/* Royal blue & gold racing stripes */}
+          <path d="M52 46L78 72L52 104V46Z" fill="#1D4ED8" />
+          <path d="M128 46L102 72L128 104V46Z" fill="#1D4ED8" />
+          <path d="M54 34L84 124M126 34L96 124" stroke="#F59E0B" strokeWidth="5" />
+          <path d="M90 22V132" stroke="#FACC15" strokeWidth="3.5" />
+          {/* NASCAR 2000 badge */}
+          <rect x="96" y="44" width="30" height="18" rx="3" fill="#F8FAFC" stroke="#111216" strokeWidth="2" />
+          <text x="111" y="54" textAnchor="middle" fill="#111216" fontSize="6" fontWeight="900">NASCAR</text>
+          <text x="111" y="60" textAnchor="middle" fill="#DC2626" fontSize="5.5" fontWeight="900">2000</text>
+        </svg>
+      );
+
+    case 'spiked-leather-pants':
+      return (
+        <svg viewBox="0 0 150 165" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M38 18H112L118 150H86L75 68L64 150H32L38 18Z" fill="#18191E" stroke="#0B0C0F" strokeWidth="4" strokeLinejoin="round" />
+          {/* Studded belt */}
+          <rect x="35" y="18" width="80" height="14" rx="3" fill="#0B0C0F" stroke="#475569" strokeWidth="2" />
+          {[46, 58, 92, 104].map((x) => (
+            <circle key={x} cx={x} cy="25" r="3" fill="#E2E8F0" />
+          ))}
+          <rect x="68" y="17" width="14" height="16" rx="2" fill="#CBD5E1" stroke="#111216" strokeWidth="2" />
+          {/* Silver hip chain */}
+          <path d="M94 32C112 52 114 70 108 86" stroke="#E2E8F0" strokeWidth="3.5" strokeDasharray="4 3" strokeLinecap="round" />
+          {/* Leather sheen highlights */}
+          <path d="M48 56V128M102 56V128" stroke="#475569" strokeWidth="3" strokeLinecap="round" opacity="0.5" />
+        </svg>
+      );
+
+    case 'baggy-leather-pants':
+      return (
+        <svg viewBox="0 0 160 165" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 18H124L142 150H88L80 72L72 150H18L36 18Z" fill="#17181D" stroke="#0B0C0F" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M36 30H124" stroke="#94A3B8" strokeWidth="3" strokeDasharray="5 5" />
+          {/* Wide cargo panel seams */}
+          <path d="M28 84H76M84 84H132" stroke="#334155" strokeWidth="3" />
+          <path d="M44 48L36 132M116 48L124 132" stroke="#475569" strokeWidth="3" opacity="0.45" />
+        </svg>
+      );
+
+    case 'relaxed-dark-denim':
+      return (
+        <svg viewBox="0 0 150 165" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 18H114L124 150H85L75 70L65 150H26L36 18Z" fill="#1E2D45" stroke="#0F172A" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M36 31H114" stroke="#B45309" strokeWidth="2.5" strokeDasharray="4 3" />
+          <path d="M75 18V58" stroke="#B45309" strokeWidth="2.5" />
+          <circle cx="75" cy="24" r="3" fill="#F59E0B" />
+          <path d="M44 74L58 76M92 74L106 76" stroke="#64748B" strokeWidth="3" strokeLinecap="round" opacity="0.45" />
+        </svg>
+      );
+
+    case 'silver-toe-stage-boots':
+      return (
+        <svg viewBox="0 0 175 135" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 18H82V66L134 74C148 77 156 88 156 100V106H28V28C28 22 31 18 36 18Z" fill="#16181D" stroke="#0B0C0F" strokeWidth="4" strokeLinejoin="round" />
+          {/* Metallic chrome steel toe cap */}
+          <path d="M114 72L136 76C148 79 156 89 156 100V106H112C112 88 113 78 114 72Z" fill="#CBD5E1" stroke="#1E293B" strokeWidth="3" />
+          <path d="M126 82L144 88" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+          {/* Chunky sole */}
+          <path d="M28 104H156V118H28V104Z" fill="#0B0C0F" stroke="#181412" strokeWidth="3" />
+          {/* Silver laces & buckle */}
+          <path d="M76 34H88M78 46H92M82 58H96" stroke="#E2E8F0" strokeWidth="3.5" strokeLinecap="round" />
+          <rect x="42" y="34" width="16" height="10" rx="2" fill="#CBD5E1" stroke="#111216" strokeWidth="2" />
+        </svg>
+      );
+
+    case 'furry-black-boots':
+      return (
+        <svg viewBox="0 0 175 135" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 24C44 18 78 18 88 26C92 42 94 56 96 64C122 66 154 74 156 96V108H24V44C24 34 28 28 36 24Z" fill="#18181D" stroke="#0B0C0F" strokeWidth="4.5" strokeLinejoin="round" />
+          {/* Plush fur texture strokes */}
+          <path d="M38 42L46 50M58 36L64 46M72 52L80 60M44 74L54 82M82 80L94 86M116 82L126 90" stroke="#52525B" strokeWidth="3.5" strokeLinecap="round" />
+          <rect x="24" y="106" width="132" height="14" rx="4" fill="#09090B" stroke="#27272A" strokeWidth="2.5" />
+        </svg>
+      );
+
+    case 'lug-combat-boots':
+      return (
+        <svg viewBox="0 0 175 135" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 18H82V66L134 74C148 77 156 88 156 100V104H28V28C28 22 31 18 36 18Z" fill="#1A1B20" stroke="#0B0C0F" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M74 34H88M78 46H92M82 58H96" stroke="#64748B" strokeWidth="3" strokeLinecap="round" />
+          {/* Heavy serrated lug sole */}
+          <path d="M26 104H156V116H144V122H130V116H116V122H102V116H88V122H74V116H60V122H44V116H26V104Z" fill="#0B0C0F" stroke="#181412" strokeWidth="3" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'black-rimmed-glasses':
+      return (
+        <svg viewBox="0 0 180 76" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="12" y="14" width="68" height="48" rx="9" fill="#E0F2FE" fillOpacity="0.28" stroke="#111317" strokeWidth="6.5" />
+          <rect x="100" y="14" width="68" height="48" rx="9" fill="#E0F2FE" fillOpacity="0.28" stroke="#111317" strokeWidth="6.5" />
+          <path d="M80 28C86 22 94 22 100 28" stroke="#111317" strokeWidth="6" strokeLinecap="round" />
+          <circle cx="20" cy="23" r="2.5" fill="#CBD5E1" />
+          <circle cx="160" cy="23" r="2.5" fill="#CBD5E1" />
+          <path d="M24 24L42 24L28 48H20L24 24Z" fill="#FFFFFF" opacity="0.5" />
+          <path d="M112 24L130 24L116 48H108L112 24Z" fill="#FFFFFF" opacity="0.5" />
+        </svg>
+      );
+
+    case 'blackout-street-shades':
+      return (
+        <svg viewBox="0 0 180 76" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="16" width="74" height="44" rx="8" fill="#090A0D" stroke="#1F2229" strokeWidth="6" />
+          <rect x="98" y="16" width="74" height="44" rx="8" fill="#090A0D" stroke="#1F2229" strokeWidth="6" />
+          <rect x="80" y="22" width="20" height="10" rx="2" fill="#1F2229" />
+          <path d="M20 24L38 24L26 48H16L20 24Z" fill="#FFFFFF" opacity="0.22" />
+          <path d="M110 24L128 24L116 48H106L110 24Z" fill="#FFFFFF" opacity="0.22" />
+        </svg>
+      );
+
+    case 'luxury-tinted-aviators':
+      return (
+        <svg viewBox="0 0 180 80" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="aviatorTint" x1="0" y1="12" x2="0" y2="68" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#451A03" stopOpacity="0.92" />
+              <stop offset="55%" stopColor="#92400E" stopOpacity="0.72" />
+              <stop offset="100%" stopColor="#FDE68A" stopOpacity="0.45" />
+            </linearGradient>
+          </defs>
+          <path d="M14 20C14 14 78 14 80 24C82 48 64 66 44 64C22 62 12 42 14 20Z" fill="url(#aviatorTint)" stroke="#D97706" strokeWidth="3.5" />
+          <path d="M166 20C166 14 102 14 100 24C98 48 116 66 136 64C158 62 168 42 166 20Z" fill="url(#aviatorTint)" stroke="#D97706" strokeWidth="3.5" />
+          <path d="M62 16H118" stroke="#FACC15" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M78 26C86 22 94 22 102 26" stroke="#FACC15" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'chest-shoulder-ink':
+      return (
+        <svg viewBox="0 0 160 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="104" cy="60" r="38" stroke="#181A20" strokeWidth="5" />
+          <circle cx="104" cy="60" r="24" stroke="#181A20" strokeWidth="4" strokeDasharray="6 4" />
+          <circle cx="104" cy="60" r="10" fill="#181A20" />
+          <path d="M18 40C48 22 76 34 86 52M24 68C52 54 74 62 84 74M38 92C60 80 76 82 90 92" stroke="#181A20" strokeWidth="5.5" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'full-sleeve-ink':
+      return (
+        <svg viewBox="0 0 110 175" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 16C52 10 74 16 78 36L72 158C56 164 42 160 36 148L36 16Z" stroke="#181A20" strokeWidth="4" fill="#181A20" fillOpacity="0.14" />
+          <path d="M36 42C52 34 62 50 76 42M36 74C52 66 62 82 74 74M36 106C52 98 62 114 72 106M36 134C52 128 62 140 70 134" stroke="#181A20" strokeWidth="4.5" strokeLinecap="round" />
+          <circle cx="56" cy="58" r="10" stroke="#181A20" strokeWidth="3.5" />
+          <circle cx="54" cy="92" r="10" stroke="#181A20" strokeWidth="3.5" />
+        </svg>
+      );
+
+    case 'throat-neck-ink':
+      return (
+        <svg viewBox="0 0 160 85" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <text x="80" y="50" textAnchor="middle" fill="#14171D" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="900" fontSize="34">
+            Biggs
+          </text>
+          <path d="M26 62C60 72 100 72 134 62" stroke="#14171D" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M44 20C68 12 92 12 116 20" stroke="#14171D" strokeWidth="2.8" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'forearm-hand-ink':
+      return (
+        <svg viewBox="0 0 130 160" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <text x="65" y="48" textAnchor="middle" fill="#14171D" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="900" fontSize="22" transform="rotate(-10 65 48)">
+            717 Club
+          </text>
+          <circle cx="65" cy="108" r="28" stroke="#14171D" strokeWidth="4.5" />
+          <circle cx="65" cy="108" r="14" stroke="#14171D" strokeWidth="3.5" />
+          <path d="M65 72V144M29 108H101" stroke="#14171D" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'stage-headband':
+      return (
+        <svg viewBox="0 0 180 110" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22 52C36 28 144 28 158 52L152 74C116 62 64 62 28 74L22 52Z" fill="#141519" stroke="#090A0D" strokeWidth="4.5" strokeLinejoin="round" />
+          <path d="M36 52C68 42 112 42 144 52" stroke="#334155" strokeWidth="3" strokeLinecap="round" />
+          <path d="M148 64L168 92L152 98L138 72" fill="#141519" stroke="#090A0D" strokeWidth="3.5" strokeLinejoin="round" />
+        </svg>
+      );
+
+    case 'black-trucker-cap':
+      return (
+        <svg viewBox="0 0 180 115" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22 76C22 36 52 14 90 14C128 14 156 36 156 76H22Z" fill="#121318" stroke="#090A0D" strokeWidth="4.5" />
+          <path d="M46 74C46 34 64 15 90 15C116 15 134 34 134 74H46Z" fill="#1E2028" stroke="#090A0D" strokeWidth="3.5" />
+          <path d="M12 80C44 64 136 64 168 82C146 102 36 102 12 80Z" fill="#0D0E12" stroke="#090A0D" strokeWidth="4.5" strokeLinejoin="round" />
+          <circle cx="90" cy="48" r="14" fill="#272A33" stroke="#475569" strokeWidth="2.5" />
+        </svg>
+      );
+
+    case 'two-tone-trucker':
+      return (
+        <svg viewBox="0 0 180 115" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22 76C22 36 52 14 90 14C128 14 156 36 156 76H22Z" fill="#4B2E1B" stroke="#181412" strokeWidth="4.5" />
+          <path d="M46 74C46 34 64 15 90 15C116 15 134 34 134 74H46Z" fill="#F3EBD8" stroke="#181412" strokeWidth="3.5" />
+          <path d="M12 80C44 64 136 64 168 82C146 102 36 102 12 80Z" fill="#5C3821" stroke="#181412" strokeWidth="4.5" strokeLinejoin="round" />
+          <circle cx="90" cy="48" r="15" fill="#166534" stroke="#181412" strokeWidth="3" />
+          <circle cx="90" cy="48" r="9" fill="none" stroke="#FAF3E1" strokeWidth="2" />
+        </svg>
+      );
+
+    case 'white-athletic-socks':
+      return (
+        <svg viewBox="0 0 140 140" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 20H66V78L88 94C96 100 94 114 82 118L60 122C46 124 36 114 36 100V20Z" fill="#FFFFFF" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M44 26V64M54 26V64" stroke="#CBD5E1" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M74 26H104V80L122 94C128 100 126 112 116 116L94 120C82 122 74 114 74 102V26Z" fill="#F1F5F9" stroke="#181412" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M84 32V68M94 32V68" stroke="#CBD5E1" strokeWidth="2.5" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'spiked-cuffs-belt':
+      return (
+        <svg viewBox="0 0 220 110" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          {/* Spiked cuffs top */}
+          <rect x="28" y="14" width="66" height="24" rx="10" fill="#141518" stroke="#090A0D" strokeWidth="3.5" />
+          <rect x="126" y="14" width="66" height="24" rx="10" fill="#141518" stroke="#090A0D" strokeWidth="3.5" />
+          {[42, 60, 78, 140, 158, 176].map((x) => (
+            <polygon key={x} points={`${x},8 ${x + 6},22 ${x - 6},22`} fill="#E2E8F0" stroke="#111216" strokeWidth="2" />
+          ))}
+          {/* Studded grommet belt bottom */}
+          <rect x="12" y="58" width="196" height="32" rx="8" fill="#141518" stroke="#090A0D" strokeWidth="4" />
+          {[30, 50, 70, 150, 170, 190].map((x) => (
+            <polygon key={x} points={`${x},64 ${x + 6},74 ${x},84 ${x - 6},74`} fill="#CBD5E1" stroke="#090A0D" strokeWidth="2" />
+          ))}
+          <rect x="88" y="50" width="44" height="48" rx="8" fill="#E2E8F0" stroke="#090A0D" strokeWidth="4" />
+          <rect x="98" y="60" width="24" height="28" rx="4" fill="#141518" />
+        </svg>
+      );
+
+    case 'designer-logo-socks':
+      return (
+        <svg viewBox="0 0 140 140" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 20H66V78L88 94C96 100 94 114 82 118L60 122C46 124 36 114 36 100V20Z" fill="#141417" stroke="#090A0D" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M36 32H66M36 40H66" stroke="#FFFFFF" strokeWidth="3.5" />
+          <path d="M46 54L52 60L46 66L40 60Z M58 70L64 76L58 82L52 76Z" fill="#E2E8F0" />
+          <path d="M74 26H104V80L122 94C128 100 126 112 116 116L94 120C82 122 74 114 74 102V26Z" fill="#1C1C21" stroke="#090A0D" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M74 38H104M74 46H104" stroke="#FFFFFF" strokeWidth="3.5" />
+          <path d="M84 60L90 66L84 72L78 66Z M96 76L102 82L96 88L90 82Z" fill="#E2E8F0" />
+        </svg>
+      );
+
     case 'glint-burst':
     default:
       return (

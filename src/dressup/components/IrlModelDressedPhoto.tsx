@@ -39,6 +39,11 @@ function getIrlModelAnchor(
 
   const slotMap: Record<SlotKey, IrlBodyAnchor> = {
     wings: { x: 44, y: 46, widthPct: 58, zIndex: 6 },
+    'tattoo-chest': { x: 44.5, y: 44, widthPct: 22, zIndex: 12 },
+    'tattoo-sleeve': { x: 34, y: 48, widthPct: 12, zIndex: 12 },
+    'tattoo-neck': { x: 44.5, y: 38.5, widthPct: 10, zIndex: 13 },
+    'tattoo-hand': { x: 56.5, y: 53, widthPct: 10, zIndex: 13 },
+    socks: { x: 45, y: 83.5, widthPct: 16, zIndex: 14 },
     bottoms: { x: 44, y: 73, widthPct: 26, zIndex: 15 },
     shoes: { x: 47, y: 88.5, widthPct: 23, zIndex: 17 },
     shirt: { x: 44, y: 48, widthPct: 27, zIndex: 19 },
