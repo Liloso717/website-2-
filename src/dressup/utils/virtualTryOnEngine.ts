@@ -2078,6 +2078,50 @@ async function synthesizeDressedTryOnCanvas(
  * Generates a unified transparent Virtual Try-On canvas on either the shirtless
  * Mrbiggs717o base model OR the user's custom uploaded Digital Twin.
  */
+/**
+ * Body landmarks for a rendered try-on canvas, normalized 0..1 (x by width,
+ * y by height). The live model motion uses them to know where the head,
+ * chest and feet are. Only kept for canvases that share the anatomy's size.
+ */
+export interface RigLandmarks {
+  cx: number;
+  headTop: number;
+  eye: number;
+  neck: number;
+  waist: number;
+  crotch: number;
+  feet: number;
+  headHalfW: number;
+  torsoHalfW: number;
+  hasAlpha: boolean;
+}
+
+const rigLandmarksByCanvas = new WeakMap<HTMLCanvasElement, RigLandmarks>();
+
+function rememberRigLandmarks(canvas: HTMLCanvasElement, a: BodyAnatomy): void {
+  const w = Math.max(1, canvas.width);
+  const h = Math.max(1, canvas.height);
+  if (Math.abs(a.width - w) > 2 || Math.abs(a.height - h) > 2) return;
+  rigLandmarksByCanvas.set(canvas, {
+    cx: a.cx / w,
+    headTop: a.headTopY / h,
+    eye: a.eyeY / h,
+    neck: a.neckY / h,
+    waist: a.waistY / h,
+    crotch: a.crotchY / h,
+    feet: a.feetBottomY / h,
+    headHalfW: a.headWidth / 2 / w,
+    torsoHalfW: a.torsoHalfW / w,
+    hasAlpha: a.hasAlphaCutout,
+  });
+}
+
+export function getRigLandmarks(
+  canvas: HTMLCanvasElement | null | undefined
+): RigLandmarks | null {
+  return canvas ? rigLandmarksByCanvas.get(canvas) ?? null : null;
+}
+
 export async function renderVirtualTryOnCanvas(
   equippedItems: EquippedItem[],
   colorwayId: SuitColorwayId,
@@ -2130,6 +2174,9 @@ export async function renderVirtualTryOnCanvas(
     const evicted = tryOnResultCache.get(firstKey);
     tryOnResultCache.delete(firstKey);
     releaseCanvas(evicted);
+  }
+  if (finalCanvas === out) {
+    rememberRigLandmarks(finalCanvas, a);
   }
   tryOnResultCache.set(cacheKey, finalCanvas);
   return finalCanvas;

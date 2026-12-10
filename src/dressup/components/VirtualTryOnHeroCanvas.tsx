@@ -1,11 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { EquippedItem, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
 import {
   DigitalTwinConfig,
+  getRigLandmarks,
   renderVirtualTryOnCanvas,
 } from '../utils/virtualTryOnEngine';
+import { measureLandmarksFromAlpha, RigLandmarks } from '../utils/liveRig';
+import {
+  createLiveRigHandle,
+  LiveModelRig,
+  LiveRigContext,
+} from './LiveModelRig';
 import { AvatarModelBaseId, ModelAngle } from '../utils/modelBaseExtractor';
-import { releaseCanvas } from '../utils/mobilePerf';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 
 interface VirtualTryOnHeroCanvasProps {
   canvasRef?: React.MutableRefObject<HTMLCanvasElement | null>;
@@ -23,6 +30,11 @@ interface VirtualTryOnHeroCanvasProps {
   settlePulse?: number;
   overlayBehind?: React.ReactNode;
   overlayFront?: React.ReactNode;
+  /**
+   * Brings the picture to life: breathing, leaning toward your finger, a
+   * bounce on tap, and swinging chains. Off when the user prefers less motion.
+   */
+  liveMotion?: boolean;
 }
 
 /**
@@ -44,10 +56,16 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
   className = '',
   overlayBehind,
   overlayFront,
+  liveMotion = false,
+  settlePulse = 0,
 }) => {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const internalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [ready, setReady] = useState(false);
+  const [drawVersion, setDrawVersion] = useState(0);
+  const [rigLandmarks, setRigLandmarks] = useState<RigLandmarks | null>(null);
+  const [rigActive, setRigActive] = useState(false);
+  const rigHandle = useMemo(() => createLiveRigHandle(), []);
   const [canvasDims, setCanvasDims] = useState<{ w: number; h: number } | null>(
     null
   );
@@ -111,6 +129,12 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
       if (!ctx) return;
       ctx.clearRect(0, 0, target.width, target.height);
       ctx.drawImage(rendered, 0, 0);
+      if (liveMotion) {
+        setRigLandmarks(
+          getRigLandmarks(rendered) ?? measureLandmarksFromAlpha(target)
+        );
+        setDrawVersion((n) => n + 1);
+      }
       setCanvasDims((prev) =>
         prev && prev.w === rendered.width && prev.h === rendered.height
           ? prev
@@ -122,7 +146,16 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
     return () => {
       active = false;
     };
-  }, [fitSignature, equippedItems, colorwayId, digitalTwin, angle, poseId, modelBaseId]);
+  }, [
+    fitSignature,
+    equippedItems,
+    colorwayId,
+    digitalTwin,
+    angle,
+    poseId,
+    modelBaseId,
+    liveMotion,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -152,19 +185,36 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
           fittedStyle ? '' : 'h-full w-full'
         }`}
       >
-        {overlayBehind}
-        <canvas
-          ref={setCanvasNode}
-          role="img"
-          aria-label={alt}
-          style={{ opacity: ready ? 1 : 0 }}
-          className={`relative z-10 drop-shadow-[0_14px_18px_rgba(24,52,102,0.16)] ${
-            fittedStyle
-              ? 'w-full h-full'
-              : 'h-full w-auto max-w-full object-contain'
-          }`}
-        />
-        {overlayFront}
+        <LiveRigContext.Provider value={liveMotion && rigActive ? rigHandle : null}>
+          {overlayBehind}
+          <canvas
+            ref={setCanvasNode}
+            role="img"
+            aria-label={alt}
+            style={{ opacity: ready && !(liveMotion && rigActive) ? 1 : 0 }}
+            className={`relative z-10 drop-shadow-[0_14px_18px_rgba(24,52,102,0.16)] ${
+              fittedStyle
+                ? 'w-full h-full'
+                : 'h-full w-auto max-w-full object-contain'
+            }`}
+          />
+          {liveMotion && ready && (
+            <LiveModelRig
+              handle={rigHandle}
+              sourceRef={internalCanvasRef}
+              version={drawVersion}
+              landmarks={rigLandmarks}
+              settlePulse={settlePulse}
+              onActiveChange={setRigActive}
+              className={
+                isMobileOrLowMemDevice()
+                  ? 'z-10'
+                  : 'z-10 drop-shadow-[0_14px_18px_rgba(24,52,102,0.16)]'
+              }
+            />
+          )}
+          {overlayFront}
+        </LiveRigContext.Provider>
       </div>
     </div>
   );
