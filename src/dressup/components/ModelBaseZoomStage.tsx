@@ -35,14 +35,29 @@ export const ModelBaseZoomStage: React.FC<ModelBaseZoomStageProps> = ({
   });
   const [activeSpecIdx, setActiveSpecIdx] = useState<number | null>(null);
 
-  const config = MODEL_BASE_ZOOM_SPECS[modelBaseId];
+  const [showAltLook, setShowAltLook] = useState(false);
+  const baseConfig = MODEL_BASE_ZOOM_SPECS[modelBaseId];
+  const altLook = baseConfig.altLook;
+  const usingAlt = showAltLook && !!altLook;
+  const config = usingAlt
+    ? {
+        ...baseConfig,
+        editionTitle: altLook!.editionTitle,
+        specs: altLook!.specs,
+        anchors: altLook!.anchors,
+      }
+    : baseConfig;
+
+  useEffect(() => {
+    setShowAltLook(false);
+  }, [modelBaseId]);
 
   useEffect(() => {
     let active = true;
     setReady(false);
     setActiveSpecIdx(null);
 
-    getModelBaseZoomCanvas(modelBaseId).then((rendered) => {
+    getModelBaseZoomCanvas(modelBaseId, undefined, usingAlt).then((rendered) => {
       if (!active || !rendered || !canvasRef.current) return;
       const target = canvasRef.current;
       if (target.width !== rendered.width || target.height !== rendered.height) {
@@ -59,7 +74,7 @@ export const ModelBaseZoomStage: React.FC<ModelBaseZoomStageProps> = ({
     return () => {
       active = false;
     };
-  }, [modelBaseId]);
+  }, [modelBaseId, usingAlt]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -185,6 +200,42 @@ export const ModelBaseZoomStage: React.FC<ModelBaseZoomStageProps> = ({
           isMacroZoom ? 'cursor-zoom-out' : 'cursor-zoom-in'
         }`}
       >
+        {altLook && (
+          <div
+            role="group"
+            aria-label="Switch close-up look"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-2 right-2 z-30 p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-0.5"
+          >
+            {[
+              { alt: false, label: altLook.defaultToggleLabel },
+              { alt: true, label: altLook.toggleLabel },
+            ].map((opt) => {
+              const active = usingAlt === opt.alt;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (active) return;
+                    setIsMacroZoom(false);
+                    setActiveSpecIdx(null);
+                    setShowAltLook(opt.alt);
+                  }}
+                  className={`h-7 px-2.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#111111] text-white'
+                      : 'text-[#3F3A34] hover:text-[#111111]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div
           style={{
             transform: isMacroZoom ? 'scale(1.62)' : 'scale(1)',

@@ -14,6 +14,7 @@ import base3IcedFrontImg from '../../assets/images/base3_iced_front_179683559168
 import base3IcedSideImg from '../../assets/images/base3_iced_side_1796835592222.jpg';
 import base3IcedBackImg from '../../assets/images/base3_iced_back_1796835592658.jpg';
 import base3IcedZoomImg from '../../assets/images/base3_iced_zoom_1796835594008.jpg';
+import base2IcedNoCapZoomImg from '../../assets/images/base2_iced_nocap_zoom_1797000000000.jpg';
 
 export type AvatarModelBaseId = 'base-1' | 'base-1-shades' | 'base-2' | 'base-3';
 
@@ -56,6 +57,23 @@ interface NormalizedClearRect {
   y1: number;
 }
 
+/** Alternate up-close portrait for the same base (e.g. Base #2 with no cap + iced chain). */
+export interface ModelBaseZoomAltLook {
+  /** Short toggle label for the default portrait */
+  defaultToggleLabel: string;
+  /** Short toggle label for this alternate portrait */
+  toggleLabel: string;
+  editionTitle: string;
+  portraitSrc: string;
+  cropRect?: NormalizedClearRect;
+  specs: ModelBaseZoomSpecItem[];
+  anchors: {
+    hat: ModelBaseZoomAnchor;
+    eyewear: ModelBaseZoomAnchor;
+    chain: ModelBaseZoomAnchor;
+  };
+}
+
 export interface ModelBaseZoomConfig {
   id: AvatarModelBaseId;
   label: string;
@@ -69,6 +87,7 @@ export interface ModelBaseZoomConfig {
     eyewear: ModelBaseZoomAnchor;
     chain: ModelBaseZoomAnchor;
   };
+  altLook?: ModelBaseZoomAltLook;
 }
 
 /**
@@ -138,6 +157,23 @@ export const MODEL_BASE_ZOOM_SPECS: Record<
       eyewear: { x: 50, y: 34.5, widthPct: 38 },
       chain: { x: 50, y: 76, widthPct: 54 },
     },
+    altLook: {
+      defaultToggleLabel: 'Cap',
+      toggleLabel: 'No Cap',
+      editionTitle: 'Street Edition Base (No Cap · Iced)',
+      portraitSrc: base2IcedNoCapZoomImg,
+      specs: [
+        { label: 'Locs', value: 'Copper-Twisted', focusX: 50, focusY: 14 },
+        { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 22 },
+        { label: 'Grillz', value: 'Gold & Chrome Fangs', focusX: 50, focusY: 35 },
+        { label: 'Chain', value: 'Iced Locs Medallion', focusX: 48, focusY: 80 },
+      ],
+      anchors: {
+        hat: { x: 50, y: 10.0, widthPct: 58 },
+        eyewear: { x: 50, y: 22.0, widthPct: 33 },
+        chain: { x: 50, y: 66.0, widthPct: 54 },
+      },
+    },
   },
   'base-3': {
     id: 'base-3',
@@ -190,9 +226,9 @@ const tPoseFrontPromises = new Map<
   AvatarModelBaseId,
   Promise<HTMLCanvasElement | null>
 >();
-const zoomPortraitCache = new Map<AvatarModelBaseId, HTMLCanvasElement>();
+const zoomPortraitCache = new Map<string, HTMLCanvasElement>();
 const zoomPortraitPromises = new Map<
-  AvatarModelBaseId,
+  string,
   Promise<HTMLCanvasElement | null>
 >();
 
@@ -449,15 +485,21 @@ export async function getModelBaseTPoseFrontCanvas(
  */
 export async function getModelBaseZoomCanvas(
   baseId: AvatarModelBaseId = 'base-1',
-  targetHeight = isMobileOrLowMemDevice() ? 640 : 1080
+  targetHeight = isMobileOrLowMemDevice() ? 640 : 1080,
+  useAltLook = false
 ): Promise<HTMLCanvasElement | null> {
-  const cached = zoomPortraitCache.get(baseId);
+  const baseConfig = MODEL_BASE_ZOOM_SPECS[baseId];
+  const alt = useAltLook ? baseConfig.altLook : undefined;
+  const zoomKey = alt ? `${baseId}:alt` : baseId;
+  const cached = zoomPortraitCache.get(zoomKey);
   if (cached) return cached;
-  const inflight = zoomPortraitPromises.get(baseId);
+  const inflight = zoomPortraitPromises.get(zoomKey);
   if (inflight) return inflight;
 
   const task = (async (): Promise<HTMLCanvasElement | null> => {
-    const config = MODEL_BASE_ZOOM_SPECS[baseId];
+    const config = alt
+      ? { portraitSrc: alt.portraitSrc, cropRect: alt.cropRect }
+      : baseConfig;
     const img = await loadImage(config.portraitSrc);
     if (img && img.naturalWidth > 0) {
       const out = document.createElement('canvas');
@@ -494,14 +536,14 @@ export async function getModelBaseZoomCanvas(
       } else {
         renderTransparentImageToCanvas(img, out, targetHeight, false, true);
       }
-      zoomPortraitCache.set(baseId, out);
+      zoomPortraitCache.set(zoomKey, out);
       return out;
     }
-    zoomPortraitPromises.delete(baseId);
+    zoomPortraitPromises.delete(zoomKey);
     return null;
   })();
 
-  zoomPortraitPromises.set(baseId, task);
+  zoomPortraitPromises.set(zoomKey, task);
   return task;
 }
 
