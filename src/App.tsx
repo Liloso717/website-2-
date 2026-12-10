@@ -3474,8 +3474,8 @@ export default function App() {
     const navConn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
     if (navConn?.saveData) return;
     const prefetchLightweightModals = () => {
-      void import('./components/MusicPlayerModal');
-      void import('./components/ContactModal');
+      void import('./components/MusicPlayerModal').catch(() => {});
+      void import('./components/ContactModal').catch(() => {});
     };
     const schedulePrefetch = () => {
       const w = window as Window & {

@@ -14,6 +14,7 @@ export interface IrlModelLook {
   location: string;
   photoSrc: string;
   objectPosition?: string;
+  isProductShowcase?: boolean;
   caption: string;
   hotspots: IrlHotspot[];
 }
@@ -34,6 +35,20 @@ export const IRL_MODEL_LOOKS: IrlModelLook[] = [
       { itemId: 'irl-leather-belt', xPct: 46, yPct: 58, label: 'Leather Belt' },
       { itemId: 'irl-lightwash-denim', xPct: 43, yPct: 73, label: 'Bootcut Jeans' },
       { itemId: 'irl-suede-boots', xPct: 51, yPct: 89, label: 'Suede Boots' },
+    ],
+  },
+  {
+    id: 'some-smooth-wellness',
+    title: 'Some Smooth · Wellness Drink',
+    shortLabel: 'Some Smooth',
+    location: 'TheWclubbiggs · Health & Wellness',
+    photoSrc: '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.png',
+    objectPosition: 'center center',
+    isProductShowcase: true,
+    caption:
+      'Some Smooth 16 fl oz (473 mL) health & wellness supplement drink — real fruit, vegetables, electrolytes, low in sugar & high protein. Ships IRL.',
+    hotspots: [
+      { itemId: 'wcb-some-smooth', xPct: 50, yPct: 54, label: 'Some Smooth' },
     ],
   },
 ];

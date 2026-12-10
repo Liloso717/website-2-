@@ -51,6 +51,7 @@ export interface MerchOrderRecord {
 type StoreFilterKey =
   | 'all'
   | 'wcb'
+  | 'wellness'
   | 'music-media'
   | 'fits'
   | 'headwear'
@@ -62,6 +63,7 @@ type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'in-stock';
 
 const STORE_FILTERS: { id: StoreFilterKey; label: string }[] = [
   { id: 'all', label: 'All Pieces' },
+  { id: 'wellness', label: 'Health & Wellness' },
   { id: 'music-media', label: 'IRL Vinyl · CD · Tape' },
   { id: 'wcb', label: 'W Club Merch' },
   { id: 'fits', label: 'Apparel & Fits' },
@@ -134,6 +136,10 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
         if (!item.id.startsWith('wcb-') && item.merchCategory === undefined) {
           return false;
         }
+      } else if (activeFilter === 'wellness') {
+        if (item.merchCategory !== 'wellness') {
+          return false;
+        }
       } else if (activeFilter === 'music-media') {
         if (item.merchCategory !== 'music-media') {
           return false;
@@ -160,8 +166,10 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
     if (sortBy === 'price-desc') {
       return [...list].sort((a, b) => b.price - a.price);
     }
-    // Featured puts W Club direct merch & signature flat-lay garments first
+    // Featured puts W Club direct merch (starting with Some Smooth) first
     return [...list].sort((a, b) => {
+      if (a.id === 'wcb-some-smooth' && b.id !== 'wcb-some-smooth') return -1;
+      if (b.id === 'wcb-some-smooth' && a.id !== 'wcb-some-smooth') return 1;
       const aWcb = a.id.startsWith('wcb-') ? 0 : 1;
       const bWcb = b.id.startsWith('wcb-') ? 0 : 1;
       if (aWcb !== bWcb) return aWcb - bWcb;

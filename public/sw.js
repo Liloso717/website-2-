@@ -1,6 +1,6 @@
-const SHELL_CACHE = 'wclubbiggs-shell-v2';
-const ASSET_CACHE = 'wclubbiggs-assets-v2';
-const SHELL_URLS = ['/', '/index.html', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png'];
+const SHELL_CACHE = 'wclubbiggs-shell-v3';
+const ASSET_CACHE = 'wclubbiggs-assets-v3';
+const SHELL_URLS = ['/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -28,16 +28,23 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).catch(() => caches.match('/index.html'))
-    );
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/@')
+  ) {
     return;
   }
 
-  if (/\.(?:js|css|webp|png|jpe?g|svg|ico|woff2?)$/i.test(url.pathname)) {
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  // Only cache static media/font assets; never cache-first .js/.css ES modules
+  if (/\.(?:webp|png|jpe?g|svg|ico|woff2?)$/i.test(url.pathname)) {
     event.respondWith(
       caches.open(ASSET_CACHE).then(async (cache) => {
         const cached = await cache.match(request);

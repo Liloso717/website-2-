@@ -954,6 +954,20 @@ function drawIrlPouchItemIcon(
     ctx.moveTo(6, -24);
     ctx.lineTo(34, -24);
     ctx.stroke();
+  } else if (itemId === 'wcb-some-smooth') {
+    // Some Smooth magenta berry wellness bottle + golden yellow ribbed cap
+    ctx.fillStyle = '#D90B5C';
+    ctx.beginPath();
+    ctx.roundRect(-24, -36, 48, 86, 14);
+    ctx.fill();
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.roundRect(-18, -54, 36, 20, 5);
+    ctx.fill();
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(-18, -2, 36, 14);
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(-20, 26, 40, 8);
   }
   ctx.restore();
 }
@@ -975,6 +989,7 @@ const IRL_VECTOR_POUCH_ITEMS = new Set([
   'irl-broadway-bandana',
   'irl-leather-belt',
   'wcb-ribbed-socks',
+  'wcb-some-smooth',
 ]);
 
 /**

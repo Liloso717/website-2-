@@ -6,7 +6,7 @@ import {
   DigitalTwinConfig,
   renderVirtualTryOnCanvas,
 } from '../utils/virtualTryOnEngine';
-import { ModelAngle } from '../utils/modelBaseExtractor';
+import { AvatarModelBaseId, ModelAngle } from '../utils/modelBaseExtractor';
 import { ItemArtwork } from './ItemArtwork';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 
@@ -20,7 +20,8 @@ async function renderCachedThumbDataUrl(
   colorwayId: SuitColorwayId,
   digitalTwin: DigitalTwinConfig | null,
   angle: ModelAngle,
-  poseId: ModelPoseId
+  poseId: ModelPoseId,
+  modelBaseId: AvatarModelBaseId
 ): Promise<string | null> {
   const existing = thumbDataUrlCache.get(cacheKey);
   if (existing) return existing;
@@ -34,7 +35,8 @@ async function renderCachedThumbDataUrl(
       colorwayId,
       digitalTwin,
       angle,
-      poseId
+      poseId,
+      modelBaseId
     );
     if (!rendered || !rendered.width || !rendered.height) return null;
 
@@ -77,13 +79,14 @@ interface LookbookFigureThumbProps {
   digitalTwin?: DigitalTwinConfig | null;
   angle?: ModelAngle;
   poseId?: ModelPoseId;
+  modelBaseId?: AvatarModelBaseId;
   alt: string;
   className?: string;
 }
 
 /**
  * Lightweight cached full-body dressed figure renderer for luxury editorial
- * contact sheets (Lookbook right-page 4x3 grid & Roll Call floor lineup).
+ * contact sheets (Lookbook right-page 4x3 grid & WClub Social 3D Looks Grid).
  */
 export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
   equippedItems,
@@ -91,12 +94,13 @@ export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
   digitalTwin = null,
   angle = 'front',
   poseId = 'relaxed-stand',
+  modelBaseId = 'base-1',
   alt,
   className = '',
 }) => {
   const twinKey = digitalTwin
     ? `${digitalTwin.id}:${digitalTwin.removeBg ? 'cut' : 'full'}:${digitalTwin.fitProfile}`
-    : 'mrbiggs';
+    : `mrbiggs:${modelBaseId}`;
   const cacheKey = `${twinKey}:${angle}:${poseId}:${colorwayId}:${equippedItems
     .map((e) => e.itemId)
     .sort()
@@ -119,14 +123,15 @@ export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
       colorwayId,
       digitalTwin,
       angle,
-      poseId
+      poseId,
+      modelBaseId
     ).then((url) => {
       if (active && url) setSrc(url);
     });
     return () => {
       active = false;
     };
-  }, [cacheKey, equippedItems, colorwayId, digitalTwin, angle, poseId]);
+  }, [cacheKey, equippedItems, colorwayId, digitalTwin, angle, poseId, modelBaseId]);
 
   const extraAccessories = equippedItems.filter(
     (eq) => !isFlatLayPiece(eq.itemId)

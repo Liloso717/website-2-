@@ -112,8 +112,8 @@ export const TopHeader = React.memo(function TopHeader({
         },
         {
           id: 'club',
-          label: 'The WClub Biggs VIP',
-          meta: 'Social · Talent · Charts',
+          label: 'WClub Social',
+          meta: '3D Looks · Feed · VIP',
           plateTone: 'navy',
           Icon: Trophy,
         },

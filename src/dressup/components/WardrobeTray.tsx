@@ -73,6 +73,7 @@ const CLOTHING_TYPE_OPTIONS: { id: ClothingTypeFilter; label: string }[] = [
   { id: 'bundles', label: 'Bundles / Outfits / Sets' },
   { id: 'basketball-shoes', label: 'Basketball Shoes' },
   { id: 'music-media', label: 'Vinyl · Tape · CD' },
+  { id: 'wellness', label: 'Health & Wellness' },
 ];
 
 const WS_PRICE_RANGE_OPTIONS: { id: PriceRangeFilter; label: string }[] = [
@@ -129,6 +130,13 @@ function matchesClothingType(item: WardrobeItem, filter: ClothingTypeFilter): bo
       return item.slot === 'bottoms' && !lowerName.includes('short') && !lowerName.includes('underwear');
     case 'tattoos':
       return item.slot.startsWith('tattoo-') || lowerName.includes('ink') || lowerName.includes('tattoo');
+    case 'wellness':
+      return (
+        lowerName.includes('smooth') ||
+        lowerName.includes('wellness') ||
+        lowerName.includes('drink') ||
+        lowerName.includes('supplement')
+      );
     case 'bundles':
       return false;
     default:
@@ -194,6 +202,7 @@ interface WardrobeTrayProps {
   ownedAvatarItemIds?: string[];
   pricingMode?: 'ws' | 'usd';
   activeIrlLook?: IrlModelLook | null;
+  lockerItemIds?: string[];
   /** Opens the Edit Style customizer (rows of options per body slot) */
   onOpenEditStyle?: () => void;
 }
@@ -260,6 +269,17 @@ const CategoryIcon: React.FC<{ id: CategoryId; active?: boolean }> = ({ id, acti
       return (
         <svg viewBox="0 0 32 32" className="w-5 h-5" fill="currentColor" aria-hidden="true">
           <path d="M11 11V9C11 6.2 13.2 4 16 4C18.8 4 21 6.2 21 9V11H25C26.1 11 27 11.9 27 13V25C27 26.6 25.6 28 24 28H8C6.4 28 5 26.6 5 25V13C5 11.9 5.9 11 7 11H11ZM13.5 11H18.5V9C18.5 7.6 17.4 6.5 16 6.5C14.6 6.5 13.5 7.6 13.5 9V11Z" />
+        </svg>
+      );
+    case 'cars':
+      return (
+        <svg
+          viewBox="0 0 36 24"
+          className="w-6 h-4"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M5 13L8.8 7.5C9.7 6.2 11.2 5.5 12.8 5.5H22.2C23.8 5.5 25.3 6.2 26.2 7.5L30 12.2L32.8 13.1C33.8 13.4 34.5 14.3 34.5 15.4V17.5C34.5 18.3 33.8 19 33 19H30.3A3.8 3.8 0 0 1 23 19H13A3.8 3.8 0 0 1 5.7 19H3C2.2 19 1.5 18.3 1.5 17.5V15.5C1.5 14.2 2.4 13.2 3.7 13L5 13ZM12.6 8C11.7 8 10.9 8.4 10.4 9.1L8.5 11.8H26.4L24.5 9.1C24 8.4 23.2 8 22.3 8H12.6ZM9.3 15.8A2.1 2.1 0 1 0 9.3 20A2.1 2.1 0 1 0 9.3 15.8ZM26.7 15.8A2.1 2.1 0 1 0 26.7 20A2.1 2.1 0 1 0 26.7 15.8Z" />
         </svg>
       );
     case 'stage':
@@ -411,6 +431,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   ownedAvatarItemIds = [],
   pricingMode = 'ws',
   activeIrlLook = null,
+  lockerItemIds = [],
   onOpenEditStyle,
 }) => {
   const isUsdMode = pricingMode === 'usd';
@@ -437,6 +458,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   }, [activeCategory]);
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const lockerSet = useMemo(() => new Set(lockerItemIds), [lockerItemIds]);
   const ownedSet = useMemo(
     () => new Set(ownedAvatarItemIds),
     [ownedAvatarItemIds]
@@ -584,9 +606,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
   const activeIrlLookItems = useMemo(() => {
     if (!isUsdMode || !activeIrlLook) return [];
-    return activeIrlLook.hotspots
+    const items = activeIrlLook.hotspots
       .map((h) => getItemById(h.itemId))
       .filter((x): x is WardrobeItem => Boolean(x));
+    if (!items.some((i) => i.id === 'wcb-some-smooth')) {
+      const someSmooth = getItemById('wcb-some-smooth');
+      if (someSmooth) items.push(someSmooth);
+    }
+    return items;
   }, [isUsdMode, activeIrlLook]);
 
   const activeIrlLookIdSet = useMemo(
@@ -747,12 +774,16 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           </button>
         )}
 
-        {/* 8 Rounded Category Icon Buttons (4x2 on narrow mobile sidebar, 8x1 on wider sidebar) */}
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1">
+        {/* 9 Rounded Category Icon Buttons (5+4 on narrow mobile sidebar, 9x1 on wider sidebar) */}
+        <div className="grid grid-cols-5 sm:grid-cols-9 gap-1">
           {CATEGORIES.map((cat) => {
             const isActive = !isCatalogFilteredView && cat.id === activeCategory;
             const isFavTab = cat.id === 'favorites';
             const isPoseTab = cat.id === 'poses';
+            const isCarsTab = cat.id === 'cars';
+            const hasActiveCar = BACKDROPS.some(
+              (bp) => bp.isCar && bp.id === activeBackdrop
+            );
             return (
               <button
                 key={cat.id}
@@ -791,6 +822,12 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   </span>
                 )}
                 {isPoseTab && activePoseId !== 'default' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#34C786] ring-2 ring-[#FFFDF7]"
+                  />
+                )}
+                {isCarsTab && hasActiveCar && (
                   <span
                     aria-hidden="true"
                     className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#34C786] ring-2 ring-[#FFFDF7]"
@@ -1034,7 +1071,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[12px] font-extrabold uppercase tracking-wider text-[#6D5F4D]">
-                  Filter by Category (15)
+                  Filter by Category ({CLOTHING_TYPE_OPTIONS.length - 1})
                 </span>
                 {hasActiveClothingFilters && (
                   <button
@@ -1209,6 +1246,94 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
               })}
             </div>
           </div>
+        ) : !isCatalogFilteredView && activeCategory === 'cars' ? (
+          <div className="space-y-2.5 pb-2">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div>
+                <h3 className="text-xs font-extrabold text-[#0F172A]">
+                  Cars Collection
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Pick a car to park behind your dress-up model
+                </p>
+              </div>
+              {BACKDROPS.some((b) => b.isCar && b.id === activeBackdrop) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.triggerTap();
+                    onSelectBackdrop('studio');
+                  }}
+                  className="h-7 px-2.5 rounded-full sims4-btn text-[11px] font-bold text-[#0D2F8A] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  Remove Car
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
+              {BACKDROPS.filter((bp) => bp.isCar).map((car) => {
+                const isSelected = car.id === activeBackdrop;
+                return (
+                  <button
+                    key={car.id}
+                    type="button"
+                    onClick={() => {
+                      haptics.triggerEquip();
+                      onSelectBackdrop(isSelected ? 'studio' : car.id);
+                    }}
+                    aria-pressed={isSelected}
+                    className={`group relative flex flex-col overflow-hidden rounded-2xl text-left transition-all cursor-pointer ${
+                      isSelected ? 'sims4-active-cyan' : 'sims4-btn'
+                    }`}
+                  >
+                    <div className="relative w-full aspect-[16/9] bg-white overflow-hidden border-b border-slate-200/80">
+                      {car.imageSrc && (
+                        <img
+                          src={car.imageSrc}
+                          alt={car.name}
+                          draggable={false}
+                          className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      )}
+                      {isSelected ? (
+                        <span className="absolute top-2 right-2 h-6 px-2 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[10.5px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1 shadow-sm">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                          In Background
+                        </span>
+                      ) : (
+                        <span className="absolute top-2 right-2 h-5 px-2 rounded-full bg-white/90 text-[#1B1815] text-[10px] font-bold uppercase tracking-wider border border-[#1E1B18]/15">
+                          +650 Aura
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-extrabold text-[#0F172A] truncate leading-tight">
+                          {car.name}
+                        </div>
+                        {car.subtitle && (
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {car.subtitle}
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 text-[11px] font-extrabold px-2 py-0.5 rounded-lg ${
+                          isSelected
+                            ? 'bg-[#0D2F8A] text-[#8CF7BE]'
+                            : 'bg-[#F3EDE0] text-[#4B4135]'
+                        }`}
+                      >
+                        {isSelected ? 'Active' : 'Park'}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ) : !isCatalogFilteredView && activeCategory === 'stage' ? (
           <div className="space-y-3 pb-1">
             <div>
@@ -1217,7 +1342,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                 <span className="text-[13px] text-slate-500">Scene lighting</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
-                {BACKDROPS.map((bp) => {
+                {BACKDROPS.filter((bp) => !bp.isCar).map((bp) => {
                   const active = bp.id === activeBackdrop;
                   return (
                     <button
@@ -1237,6 +1362,50 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         </div>
                         <div className="text-[13px] text-slate-500 truncate">
                           {bp.editionLabel}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-xs font-bold text-[#0F172A]">Cars Collection</h3>
+                <button
+                  type="button"
+                  onClick={() => onSelectCategory('cars')}
+                  className="text-[12px] font-bold text-[#0D2F8A] hover:underline cursor-pointer"
+                >
+                  Open Garage
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
+                {BACKDROPS.filter((bp) => bp.isCar).map((car) => {
+                  const active = car.id === activeBackdrop;
+                  return (
+                    <button
+                      key={car.id}
+                      type="button"
+                      onClick={() => onSelectBackdrop(active ? 'studio' : car.id)}
+                      className={`flex items-center gap-2 p-2 min-h-[48px] rounded-2xl text-left transition-all cursor-pointer ${
+                        active ? 'sims4-active-cyan' : 'sims4-btn'
+                      }`}
+                    >
+                      {car.imageSrc && (
+                        <img
+                          src={car.imageSrc}
+                          alt={car.name}
+                          className="w-11 h-7 rounded-lg object-cover shrink-0 border border-slate-300/70 bg-white"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#0F172A] truncate">
+                          {car.name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {active ? 'In Background' : 'Park behind model'}
                         </div>
                       </div>
                     </button>
@@ -1298,38 +1467,56 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    {activeIrlLookItems.map((irlItem) => (
-                      <button
-                        key={irlItem.id}
-                        type="button"
-                        onPointerDown={(e) =>
-                          startPieceDrag(e, irlItem.id, {
-                            sidebarPull: false,
-                            label: irlItem.name,
-                          })
-                        }
-                        onContextMenu={(e) => e.preventDefault()}
-                        onClick={() => {
-                          if (shouldSuppressPieceClick()) return;
-                          onEquipItem(irlItem);
-                        }}
-                        style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
-                        className="shrink-0 w-[86px] sm:w-[92px] p-1.5 rounded-xl bg-[#FAF3E1]/75 hover:bg-white border border-[#1E1B18]/15 text-left transition-colors cursor-grab active:cursor-grabbing"
-                      >
-                        <div data-drag-art className="h-11 w-full flex items-center justify-center mb-1">
-                          <ItemArtwork
-                            itemId={irlItem.id}
-                            className="max-w-full max-h-full object-contain"
-                          />
-                        </div>
-                        <div className="text-[11px] font-bold text-[#1B1815] truncate leading-tight">
-                          {irlItem.name}
-                        </div>
-                        <div className="text-[11px] font-mono-tabular font-extrabold text-[#111111]">
-                          ${irlItem.price.toLocaleString()} IRL
-                        </div>
-                      </button>
-                    ))}
+                    {activeIrlLookItems.map((irlItem) => {
+                      const isSomeSmooth = irlItem.id === 'wcb-some-smooth';
+                      const isInBag =
+                        isSomeSmooth &&
+                        (lockerSet.has(irlItem.id) || countEquipped(irlItem.id) > 0);
+                      return (
+                        <button
+                          key={irlItem.id}
+                          type="button"
+                          onPointerDown={(e) =>
+                            startPieceDrag(e, irlItem.id, {
+                              sidebarPull: false,
+                              label: irlItem.name,
+                            })
+                          }
+                          onContextMenu={(e) => e.preventDefault()}
+                          onClick={() => {
+                            if (shouldSuppressPieceClick()) return;
+                            onEquipItem(irlItem);
+                          }}
+                          style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
+                          className={`shrink-0 w-[86px] sm:w-[92px] p-1.5 rounded-xl border text-left transition-colors cursor-grab active:cursor-grabbing ${
+                            isInBag
+                              ? 'bg-[#E6FFF1] hover:bg-[#D5FCE6] border-[#0D7A5F]/45'
+                              : 'bg-[#FAF3E1]/75 hover:bg-white border-[#1E1B18]/15'
+                          }`}
+                        >
+                          <div data-drag-art className="h-11 w-full flex items-center justify-center mb-1">
+                            <ItemArtwork
+                              itemId={irlItem.id}
+                              className="max-w-full max-h-full object-contain"
+                            />
+                          </div>
+                          <div className="text-[11px] font-bold text-[#1B1815] truncate leading-tight">
+                            {irlItem.name}
+                          </div>
+                          <div
+                            className={`text-[11px] font-mono-tabular font-extrabold ${
+                              isInBag ? 'text-[#0B6E4F]' : 'text-[#111111]'
+                            }`}
+                          >
+                            {isSomeSmooth
+                              ? isInBag
+                                ? `In Bag · $${irlItem.price}`
+                                : `+ Bag · $${irlItem.price}`
+                              : `$${irlItem.price.toLocaleString()} IRL`}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1544,6 +1731,9 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         )}
                         {(() => {
                           if (isUsdMode) {
+                            const isSomeSmooth = item.id === 'wcb-some-smooth';
+                            const isSomeSmoothInBag =
+                              isSomeSmooth && (lockerSet.has(item.id) || isEquipped);
                             return (
                               <div className="flex items-center justify-center sm:justify-between gap-1 text-[10px] sm:text-[11px] font-mono-tabular">
                                 <span className="font-extrabold text-[#111111] truncate">
@@ -1555,6 +1745,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                                       ? 'text-red-600 font-bold'
                                       : isPreOrder
                                       ? 'text-amber-700 font-bold'
+                                      : isSomeSmoothInBag
+                                      ? 'text-[#0B6E4F] font-extrabold'
+                                      : isSomeSmooth
+                                      ? 'text-[#0D2F8A] font-bold'
                                       : 'text-[#6D5F4D]'
                                   }`}
                                   title={`Drip Score ${dripScore} · Aura ${auraScore}`}
@@ -1563,6 +1757,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                                     ? 'Sold Out'
                                     : isPreOrder
                                     ? 'Pre-Order'
+                                    : isSomeSmoothInBag
+                                    ? 'In Bag'
+                                    : isSomeSmooth
+                                    ? '+ Bag'
                                     : `D${dripScore}·A${auraScore}`}
                                 </span>
                               </div>

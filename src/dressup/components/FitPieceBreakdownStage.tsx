@@ -143,7 +143,7 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
       };
     }
 
-    if (modelBaseId === 'base-2') {
+    if (modelBaseId === 'base-2' || modelBaseId === 'base-2-amber') {
       const left = BASE2_LEFT_IDS.map(toEntry).filter(
         (e): e is BreakdownSlotEntry => e !== null
       );

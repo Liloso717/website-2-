@@ -1,26 +1,38 @@
 import { BackdropId, SuitColorwayId } from '../types/wardrobe';
 import { BACKDROPS, SUIT_COLORWAYS, WARDROBE_ITEMS } from '../data/wardrobe';
+import type { AvatarModelBaseId } from '../utils/modelBaseExtractor';
 
 export interface ShareableFitData {
   colorwayId: SuitColorwayId;
   backdropId: BackdropId;
   itemIds: string[];
+  modelBaseId?: AvatarModelBaseId;
   name?: string;
 }
 
 const VALID_COLORWAYS = new Set<string>(SUIT_COLORWAYS.map((c) => c.id));
 const VALID_BACKDROPS = new Set<string>(BACKDROPS.map((b) => b.id));
 const VALID_ITEMS = new Set<string>(WARDROBE_ITEMS.map((i) => i.id));
+const VALID_MODEL_BASES = new Set<string>([
+  'base-1',
+  'base-1-shades',
+  'base-2',
+  'base-2-amber',
+  'base-3',
+]);
 
 /**
- * Encodes an exact styled outfit (suit colorway, studio backdrop, equipped pieces,
- * and optional look name) into a clean shareable URL query parameter (?fit=...).
+ * Encodes an exact styled outfit (suit colorway, studio backdrop, model base,
+ * equipped pieces, and optional look name) into a clean shareable URL (?fit=...).
  */
 export function encodeFitToUrl(data: ShareableFitData): string {
   const payload: Record<string, string> = {
     c: data.colorwayId,
     b: data.backdropId,
   };
+  if (data.modelBaseId && VALID_MODEL_BASES.has(data.modelBaseId)) {
+    payload.m = data.modelBaseId;
+  }
   if (data.itemIds.length > 0) {
     payload.i = data.itemIds.slice(0, 12).join('.');
   }
@@ -54,6 +66,7 @@ export function decodeFitFromSearch(search: string): ShareableFitData | null {
 
     let colorwayId: SuitColorwayId = 'chocolate';
     let backdropId: BackdropId = 'studio';
+    let modelBaseId: AvatarModelBaseId | undefined;
     let itemIds: string[] = [];
     let name: string | undefined;
 
@@ -67,6 +80,8 @@ export function decodeFitFromSearch(search: string): ShareableFitData | null {
         colorwayId = val as SuitColorwayId;
       } else if (key === 'b' && VALID_BACKDROPS.has(val)) {
         backdropId = val as BackdropId;
+      } else if (key === 'm' && VALID_MODEL_BASES.has(val)) {
+        modelBaseId = val as AvatarModelBaseId;
       } else if (key === 'i' && val) {
         itemIds = val
           .split('.')
@@ -77,7 +92,7 @@ export function decodeFitFromSearch(search: string): ShareableFitData | null {
       }
     }
 
-    return { colorwayId, backdropId, itemIds, name };
+    return { colorwayId, backdropId, modelBaseId, itemIds, name };
   } catch {
     return null;
   }

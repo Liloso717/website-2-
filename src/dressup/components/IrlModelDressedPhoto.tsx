@@ -22,6 +22,9 @@ function getIrlModelAnchor(
   item: WardrobeItem,
   freeIndex: number
 ): IrlBodyAnchor {
+  if (item.id === 'wcb-some-smooth') {
+    return { x: 59.5, y: 49.5, widthPct: 11.5, zIndex: 31, rotation: -10 };
+  }
   const lower = item.name.toLowerCase();
 
   if (item.merchCategory === 'socks' || lower.includes('sock')) {
@@ -72,6 +75,8 @@ interface IrlModelDressedPhotoProps {
   equippedItems: EquippedItem[];
   className?: string;
   compact?: boolean;
+  inBag?: boolean;
+  onProductShowcaseClick?: (look: IrlModelLook) => void;
 }
 
 /**
@@ -83,25 +88,95 @@ export const IrlModelDressedPhoto: React.FC<IrlModelDressedPhotoProps> = ({
   equippedItems,
   className = '',
   compact = false,
+  inBag = false,
+  onProductShowcaseClick,
 }) => {
   let freeCounter = 0;
+  const isClickableShowcase = Boolean(look.isProductShowcase && onProductShowcaseClick);
+  const showcaseItem = look.isProductShowcase
+    ? getItemById(look.hotspots[0]?.itemId ?? '')
+    : undefined;
 
   return (
     <div
-      className={`relative w-full h-full flex items-center justify-center bg-[#121110] overflow-hidden select-none ${className}`}
+      className={`relative w-full h-full flex items-center justify-center overflow-hidden select-none ${
+        look.isProductShowcase ? 'bg-[#FAF7F2]' : 'bg-[#121110]'
+      } ${className}`}
     >
       {/* Locked 2:3 aspect frame so every garment coordinate aligns pixel-for-pixel on mobile & desktop */}
-      <div className="relative h-full max-w-full aspect-[2/3] overflow-hidden">
-        <img
-          src={look.photoSrc}
-          alt={`${look.title} — IRL Model`}
-          referrerPolicy="no-referrer"
-          draggable={false}
-          className="w-full h-full object-cover select-none block"
-        />
+      <div
+        role={isClickableShowcase ? 'button' : undefined}
+        tabIndex={isClickableShowcase ? 0 : undefined}
+        aria-label={
+          isClickableShowcase
+            ? `Add ${showcaseItem?.name ?? look.title} ($${showcaseItem?.price ?? 8}) to bag for checkout`
+            : undefined
+        }
+        onClick={
+          isClickableShowcase
+            ? (e) => {
+                e.stopPropagation();
+                onProductShowcaseClick?.(look);
+              }
+            : undefined
+        }
+        onKeyDown={
+          isClickableShowcase
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onProductShowcaseClick?.(look);
+                }
+              }
+            : undefined
+        }
+        className={`relative h-full max-w-full aspect-[2/3] overflow-hidden ${
+          look.isProductShowcase
+            ? `bg-white flex flex-col items-center justify-between gap-1.5 p-2 sm:p-3 ${
+                isClickableShowcase ? 'cursor-pointer group' : ''
+              }`
+            : ''
+        }`}
+      >
+        <div
+          className={
+            look.isProductShowcase
+              ? 'flex-1 min-h-0 w-full flex items-center justify-center'
+              : 'w-full h-full'
+          }
+        >
+          <img
+            src={look.photoSrc}
+            alt={`${look.title} — IRL Model`}
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className={`w-full h-full select-none block transition-transform duration-200 ${
+              look.isProductShowcase
+                ? 'object-contain group-hover:scale-[1.02]'
+                : 'object-cover'
+            }`}
+          />
+        </div>
+
+        {isClickableShowcase && !compact && (
+          <div className="pointer-events-none shrink-0 flex justify-center">
+            <span className="px-3 py-1 rounded-full bg-[#111111]/92 text-white text-[11px] sm:text-xs font-extrabold tracking-tight shadow-sm flex items-center gap-1.5 font-mono-tabular">
+              <span>
+                {inBag ? 'In Bag · Checkout' : 'Tap to Add to Bag'}
+              </span>
+              {showcaseItem && (
+                <span className="text-[#8CF7BE]">
+                  ${showcaseItem.price.toLocaleString()}
+                </span>
+              )}
+            </span>
+          </div>
+        )}
 
         {/* Live Equipped Clothing & Accessories Layered on the IRL Model */}
-        {equippedItems.map((eq) => {
+        {!look.isProductShowcase &&
+          equippedItems.map((eq) => {
           const meta = getItemById(eq.itemId);
           if (!meta) return null;
           const idx = meta.slot === 'free' ? freeCounter++ : 0;

@@ -44,7 +44,8 @@ import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { CalendarDayStickyPopup } from './CalendarDayStickyPopup';
 import { playIpodSound } from '../utils/ipodSounds';
 import type { GlobeScheduledStop } from './WorldBookingMap';
-const WorldBookingMap = lazy(() =>
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+const WorldBookingMap = lazyWithRetry(() =>
   import('./WorldBookingMap').then((m) => ({ default: m.WorldBookingMap }))
 );
 

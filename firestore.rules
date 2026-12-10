@@ -1907,5 +1907,62 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(receiptId) && isAdmin();
     }
+
+    function isValidSocialLook(data) {
+      return data.keys().hasAll([
+        'lookId', 'lookType', 'title', 'authorName', 'authorHandle',
+        'ownerUid', 'modelBaseId', 'colorwayId', 'backdropId', 'poseId',
+        'itemIds', 'likes', 'remixCount', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'lookId', 'lookType', 'title', 'caption', 'authorName', 'authorHandle',
+        'profileId', 'ownerUid', 'modelBaseId', 'colorwayId', 'backdropId',
+        'poseId', 'itemIds', 'likes', 'remixCount', 'createdAt'
+      ]) &&
+      isValidId(data.lookId) &&
+      data.lookType in ['character_3d', 'outfit_look'] &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+      (!('caption' in data) || (data.caption is string && data.caption.size() <= 240)) &&
+      data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50 &&
+      data.authorHandle is string && data.authorHandle.size() >= 1 && data.authorHandle.size() <= 32 &&
+      (!('profileId' in data) || (data.profileId is string && data.profileId.size() <= 64)) &&
+      data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+      data.modelBaseId in ['base-1', 'base-1-shades', 'base-2', 'base-2-amber', 'base-3'] &&
+      data.colorwayId is string && data.colorwayId.size() >= 1 && data.colorwayId.size() <= 32 &&
+      data.backdropId is string && data.backdropId.size() >= 1 && data.backdropId.size() <= 36 &&
+      data.poseId is string && data.poseId.size() >= 1 && data.poseId.size() <= 36 &&
+      data.itemIds is list && data.itemIds.size() <= 14 &&
+      data.likes is int && data.likes >= 0 && data.likes <= 1000000 &&
+      data.remixCount is int && data.remixCount >= 0 && data.remixCount <= 1000000 &&
+      data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40;
+    }
+
+    // WClub Social — Player-submitted 3D character looks & outfit looks (Public showcase, zero PII)
+    match /social_looks/{lookId} {
+      allow read: if true;
+      allow create: if hasAnyAuth() &&
+                    isValidId(lookId) &&
+                    isValidSocialLook(incoming()) &&
+                    incoming().lookId == lookId &&
+                    stampsOwnUid() &&
+                    incoming().likes == 0 &&
+                    incoming().remixCount == 0;
+      allow update: if hasAnyAuth() &&
+                    isValidId(lookId) &&
+                    isValidSocialLook(incoming()) &&
+                    incoming().lookId == existing().lookId &&
+                    incoming().ownerUid == existing().ownerUid &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (existing().ownerUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'lookType'])) ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['likes']) &&
+                       incoming().likes == existing().likes + 1) ||
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['remixCount']) &&
+                       incoming().remixCount == existing().remixCount + 1)
+                    );
+      allow delete: if isValidId(lookId) && (isAdmin() || (hasAnyAuth() && existing().ownerUid == request.auth.uid));
+    }
   }
 }

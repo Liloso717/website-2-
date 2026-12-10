@@ -207,6 +207,9 @@ export function calculateDripStats(
     if (meta.category === 'props') propCount += 1;
   }
 
+  const isCarBackdrop =
+    backdropId === 'car-maybach-s680' || backdropId === 'car-teal-supercar';
+
   // Sub-meters matching the Drip Meter breakdown
   const aura = Math.min(
     100,
@@ -215,7 +218,7 @@ export function calculateDripStats(
         blingCount * 22 +
         shadesCount * 18 +
         fitCount * 7 +
-        (backdropId !== 'studio' ? 16 : 0) +
+        (isCarBackdrop ? 22 : backdropId !== 'studio' ? 16 : 0) +
         Math.min(18, Math.max(0, Math.floor((totalPrice - 1450) / 3000) * 4))
     )
   );
@@ -238,7 +241,7 @@ export function calculateDripStats(
         blingCount * 14 +
         categories.size * 10 +
         (colorwayId !== 'chocolate' ? 8 : 0) +
-        (backdropId !== 'studio' ? 8 : 0)
+        (isCarBackdrop ? 14 : backdropId !== 'studio' ? 8 : 0)
     )
   );
 
@@ -249,7 +252,8 @@ export function calculateDripStats(
   const valueBoost = Math.min(12, Math.floor((totalPrice - 1450) / 2200) * 2);
   score += Math.max(0, valueBoost) + Math.min(4, blingCount * 2);
   if (colorwayId !== 'chocolate') score += 5;
-  if (backdropId !== 'studio') score += 5;
+  if (isCarBackdrop) score += 8;
+  else if (backdropId !== 'studio') score += 5;
 
   score = Math.max(18, Math.min(100, Math.round(score)));
 
@@ -267,7 +271,7 @@ export function calculateDripStats(
     500 +
     pieceAuraSum +
     (colorwayId !== 'chocolate' ? 350 : 0) +
-    (backdropId !== 'studio' ? 250 : 0);
+    (isCarBackdrop ? 650 : backdropId !== 'studio' ? 250 : 0);
 
   let nextHint = 'MAXED OUT — ready for the Fit Check Storefront.';
   if (score < 93) {
@@ -282,7 +286,7 @@ export function calculateDripStats(
     } else if (!categories.has('props')) {
       nextHint = 'Drop a cash sack, flip phone, or boombox prop.';
     } else if (colorwayId === 'chocolate' || backdropId === 'studio') {
-      nextHint = 'Switch Suit Colorway or Backdrop to hit W Club Legend.';
+      nextHint = 'Pick a Car, Suit Colorway, or Backdrop to hit W Club Legend.';
     } else {
       nextHint = 'Stack one more piece to hit 100% MAX.';
     }

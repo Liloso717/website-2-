@@ -122,7 +122,11 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
   return (
     <div className="flex-1 md:min-h-0 flex flex-col md:flex-row gap-2.5 md:overflow-hidden">
       {/* LEFT: 100% UNOBSTRUCTED FULL-BODY IRL MODEL PHOTO STAGE */}
-      <div className="relative h-[400px] sm:h-[460px] shrink-0 md:h-auto md:flex-1 md:min-h-[420px] min-w-0 w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-[#121110] border border-[#1B1815]/15 select-none flex items-center justify-center">
+      <div
+        className={`relative h-[400px] sm:h-[460px] shrink-0 md:h-auto md:flex-1 md:min-h-[420px] min-w-0 w-full rounded-2xl sm:rounded-3xl overflow-hidden border border-[#1B1815]/15 select-none flex items-center justify-center ${
+          activeLook.isProductShowcase ? 'bg-white p-3' : 'bg-[#121110]'
+        }`}
+      >
         {!imgFailed ? (
           <img
             src={activeLook.photoSrc}
@@ -231,7 +235,9 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
           <div
             role="tablist"
             aria-label="Select IRL model look"
-            className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F2ECE2]"
+            className={`grid gap-1 p-1 rounded-xl bg-[#F2ECE2] ${
+              IRL_MODEL_LOOKS.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
+            }`}
           >
             {IRL_MODEL_LOOKS.map((look) => {
               const active = look.id === activeLook.id;
@@ -420,6 +426,8 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
               <span>
                 {selectedBagIds.length > 0
                   ? `Checkout IRL (${selectedBagIds.length})`
+                  : activeLook.isProductShowcase
+                  ? 'Buy Product IRL'
                   : 'Buy Full Fit IRL'}
               </span>
             </button>

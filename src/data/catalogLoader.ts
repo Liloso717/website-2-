@@ -59,10 +59,13 @@ export function loadFullCatalogTracks(): Promise<{
         appleAlbums: APPLE_MUSIC_ALBUMS,
       };
     })
-    .catch(() => ({
-      tracks: SOUNDCLOUD_ALL_109_TRACKS,
-      appleAlbums: [],
-    }));
+    .catch(() => {
+      cachedMergedPromise = null;
+      return {
+        tracks: SOUNDCLOUD_ALL_109_TRACKS,
+        appleAlbums: [],
+      };
+    });
 
   return cachedMergedPromise;
 }

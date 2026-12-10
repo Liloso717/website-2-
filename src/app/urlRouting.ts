@@ -30,6 +30,8 @@ export const VIEW_SLUG_TO_MODAL: Record<string, Exclude<ModalType, null>> = {
   club: 'club',
   vip: 'club',
   social: 'club',
+  'wclub-social': 'club',
+  looks: 'club',
   wall: 'club',
   games: 'games',
   quests: 'games',
@@ -116,7 +118,7 @@ export function parseModalFromUrl(
     if (rawView === 'trivia') {
       return { modal: 'games', tab: 'trivia' };
     }
-    if (rawView === 'social' || rawView === 'wall') {
+    if (rawView === 'social' || rawView === 'wclub-social' || rawView === 'looks' || rawView === 'wall') {
       return { modal: 'club', tab: 'socialWall' };
     }
     if (rawView === 'analytics') {

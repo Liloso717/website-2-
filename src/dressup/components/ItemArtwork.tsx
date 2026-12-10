@@ -3,9 +3,15 @@ import { get3DItemThumbnail } from '../three/thumbnailRenderer3D';
 import { preloadBlenderPieces } from '../three/blenderPieces';
 import {
   getCachedFlatLayPiece,
+  getCachedStandaloneCutout,
   getFlatLayPieceDataUrl,
+  getStandaloneCutoutDataUrl,
   isFlatLayPiece,
 } from '../utils/flatLayExtractor';
+
+const STUDIO_PRODUCT_PHOTOS: Record<string, string> = {
+  'wcb-some-smooth': '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.png',
+};
 
 interface ItemArtworkProps {
   itemId: string;
@@ -14,18 +20,41 @@ interface ItemArtworkProps {
 
 /**
  * Renders every virtual wardrobe asset — photorealistic extracted flat-lay
- * garments for the 9 signature clothing/jewelry pieces, and real 3D PBR
- * Three.js studio renders for legacy accessories.
+ * garments for signature clothing/jewelry pieces, studio physical product photos,
+ * and real 3D PBR Three.js studio renders for legacy accessories.
  */
 export const ItemArtwork: React.FC<ItemArtworkProps> = ({
   itemId,
   className = 'w-full h-full',
 }) => {
   const isFlatLay = isFlatLayPiece(itemId);
+  const studioProductSrc = STUDIO_PRODUCT_PHOTOS[itemId] ?? null;
   const [flatLaySrc, setFlatLaySrc] = useState<string | null>(() =>
     isFlatLay ? getCachedFlatLayPiece(itemId) : null
   );
   const [flatLayFailed, setFlatLayFailed] = useState(false);
+  const [productCutoutSrc, setProductCutoutSrc] = useState<string | null>(() =>
+    studioProductSrc ? getCachedStandaloneCutout(itemId) : null
+  );
+
+  useEffect(() => {
+    if (!studioProductSrc) {
+      setProductCutoutSrc(null);
+      return;
+    }
+    const cached = getCachedStandaloneCutout(itemId);
+    if (cached) {
+      setProductCutoutSrc(cached);
+      return;
+    }
+    let active = true;
+    getStandaloneCutoutDataUrl(itemId, studioProductSrc, 680).then((url) => {
+      if (active && url) setProductCutoutSrc(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [itemId, studioProductSrc]);
 
   useEffect(() => {
     if (!isFlatLay) return;
@@ -58,7 +87,7 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
   const [thumbGeneration, setThumbGeneration] = useState(0);
 
   useEffect(() => {
-    if (isFlatLay) return;
+    if (isFlatLay || studioProductSrc) return;
     let alive = true;
     preloadBlenderPieces().then(() => {
       if (alive) setThumbGeneration(1);
@@ -66,12 +95,23 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
     return () => {
       alive = false;
     };
-  }, [isFlatLay, itemId]);
+  }, [isFlatLay, studioProductSrc, itemId]);
 
   const thumb3D = useMemo(
-    () => (isFlatLay ? null : get3DItemThumbnail(itemId)),
-    [itemId, isFlatLay, thumbGeneration]
+    () => (isFlatLay || studioProductSrc ? null : get3DItemThumbnail(itemId)),
+    [itemId, isFlatLay, studioProductSrc, thumbGeneration]
   );
+
+  if (studioProductSrc) {
+    return (
+      <img
+        src={productCutoutSrc ?? studioProductSrc}
+        alt=""
+        draggable={false}
+        className={`${className} object-contain select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]`}
+      />
+    );
+  }
 
   if (isFlatLay) {
     if (!flatLaySrc) {

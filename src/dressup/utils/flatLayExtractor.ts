@@ -453,6 +453,110 @@ export function getCachedFlatLayPiece(itemId: string): string | null {
   return pieceCache.get(itemId) ?? null;
 }
 
+const standaloneCutoutCache = new Map<string, string>();
+const pendingStandalonePromises = new Map<string, Promise<string | null>>();
+
+export function getCachedStandaloneCutout(key: string): string | null {
+  return standaloneCutoutCache.get(key) ?? null;
+}
+
+/**
+ * Keys pure outer studio white from a standalone physical product photo
+ * (preserving interior white text/highlights) and trims to a tight transparent PNG.
+ */
+export async function getStandaloneCutoutDataUrl(
+  key: string,
+  src: string,
+  maxDimBase = 680
+): Promise<string | null> {
+  const cached = standaloneCutoutCache.get(key);
+  if (cached) return cached;
+
+  const inflight = pendingStandalonePromises.get(key);
+  if (inflight) return inflight;
+
+  const task = (async (): Promise<string | null> => {
+    try {
+      const img = await loadImage(src);
+      if (!img || !img.naturalWidth) return null;
+
+      const mobileScale = isMobileOrLowMemDevice() ? 0.65 : 1;
+      const maxDim = Math.round(maxDimBase * mobileScale);
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(2, Math.round(img.naturalWidth * scale));
+      const h = Math.max(2, Math.round(img.naturalHeight * scale));
+
+      const workCanvas = document.createElement('canvas');
+      workCanvas.width = w;
+      workCanvas.height = h;
+      const ctx = workCanvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) {
+        releaseCanvas(workCanvas);
+        return null;
+      }
+
+      ctx.drawImage(img, 0, 0, w, h);
+      const imgData = ctx.getImageData(0, 0, w, h);
+      keyOutFlatLayWhite(imgData, true);
+      ctx.putImageData(imgData, 0, 0);
+
+      const d = imgData.data;
+      let minX = w;
+      let minY = h;
+      let maxX = 0;
+      let maxY = 0;
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          if (d[(row + x) * 4 + 3] > 28) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (maxX <= minX || maxY <= minY) {
+        const url = workCanvas.toDataURL('image/png');
+        releaseCanvas(workCanvas);
+        standaloneCutoutCache.set(key, url);
+        return url;
+      }
+
+      const pad = 6;
+      const tx = Math.max(0, minX - pad);
+      const ty = Math.max(0, minY - pad);
+      const tw = Math.min(w - tx, maxX - minX + 1 + pad * 2);
+      const th = Math.min(h - ty, maxY - minY + 1 + pad * 2);
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = tw;
+      outCanvas.height = th;
+      const outCtx = outCanvas.getContext('2d');
+      if (!outCtx) {
+        releaseCanvas(workCanvas);
+        releaseCanvas(outCanvas);
+        return null;
+      }
+      outCtx.drawImage(workCanvas, tx, ty, tw, th, 0, 0, tw, th);
+      releaseCanvas(workCanvas);
+
+      const dataUrl = outCanvas.toDataURL('image/png');
+      releaseCanvas(outCanvas);
+      standaloneCutoutCache.set(key, dataUrl);
+      return dataUrl;
+    } catch {
+      return null;
+    }
+  })();
+
+  pendingStandalonePromises.set(key, task);
+  const res = await task;
+  pendingStandalonePromises.delete(key);
+  return res;
+}
+
 let preloadingStarted = false;
 
 /** Pre-extracts signature pieces sequentially in background without spiking mobile memory */

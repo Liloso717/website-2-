@@ -192,6 +192,13 @@ function paintStudioBackdrop(
     ctx.fillStyle = '#64748B';
     ctx.font = '600 22px "Space Mono", monospace';
     ctx.fillText('ISSUE 00  ·  THEWCLUBBIGGS', width / 2, 204);
+  } else if (backdrop.isCar) {
+    const carBg = ctx.createLinearGradient(0, 0, 0, height);
+    carBg.addColorStop(0, '#EDEEF1');
+    carBg.addColorStop(0.55, '#FAFAFB');
+    carBg.addColorStop(1, '#F2F2F4');
+    ctx.fillStyle = carBg;
+    ctx.fillRect(0, 0, width, height);
   } else {
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
     bgGrad.addColorStop(0, '#A5C7F2');
@@ -270,6 +277,25 @@ export async function renderSocialCard(
   if (!ctx) return null;
 
   paintStudioBackdrop(ctx, options.backdrop, width, height);
+
+  if (options.mode === 'outfit' && options.backdrop.isCar && options.backdrop.imageSrc) {
+    const carImg = await loadImage(options.backdrop.imageSrc);
+    if (carImg && carImg.naturalWidth > 0 && carImg.naturalHeight > 0) {
+      const carZoneTop = 120;
+      const carZoneH = height - 276 - carZoneTop;
+      const isTealSupercar = options.backdrop.id === 'car-teal-supercar';
+      const maxW = isTealSupercar ? width * 1.18 : width * 0.96;
+      const maxH = carZoneH * 0.68;
+      const scale = Math.min(maxW / carImg.naturalWidth, maxH / carImg.naturalHeight);
+      const drawW = carImg.naturalWidth * scale;
+      const drawH = carImg.naturalHeight * scale;
+      const drawX = (width - drawW) / 2 - (isTealSupercar ? width * 0.13 : 0);
+      const drawY = carZoneTop + carZoneH - drawH - 12;
+      ctx.save();
+      ctx.drawImage(carImg, drawX, drawY, drawW, drawH);
+      ctx.restore();
+    }
+  }
 
   // Top editorial studio bar (clean unboxed branding)
   ctx.save();

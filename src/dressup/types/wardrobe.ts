@@ -6,6 +6,7 @@ export type CategoryId =
   | 'bling'
   | 'fits'
   | 'props'
+  | 'cars'
   | 'stage';
 
 export type ModelPoseId =
@@ -34,7 +35,9 @@ export type BackdropId =
   | 'chrome-grid'
   | 'magazine'
   | 'airbrush'
-  | 'spotlight';
+  | 'spotlight'
+  | 'car-maybach-s680'
+  | 'car-teal-supercar';
 
 export type SlotKey =
   | 'hat'
@@ -82,14 +85,15 @@ export type MerchFilterCategory =
   | 'tattoos'
   | 'bundles'
   | 'basketball-shoes'
-  | 'music-media';
+  | 'music-media'
+  | 'wellness';
 
 export type WardrobeAvailability = 'in_stock' | 'pre_order' | 'sold_out';
 
 export interface WardrobeItem {
   id: string;
   name: string;
-  category: Exclude<CategoryId, 'stage' | 'favorites' | 'poses'>;
+  category: Exclude<CategoryId, 'stage' | 'favorites' | 'poses' | 'cars'>;
   slot: SlotKey;
   merchCategory?: Exclude<MerchFilterCategory, 'all' | 'bundles'>;
   availability?: WardrobeAvailability;
@@ -139,6 +143,10 @@ export interface BackdropOption {
   previewClass: string;
   stageClass: string;
   editionLabel: string;
+  isCar?: boolean;
+  imageSrc?: string;
+  subtitle?: string;
+  mobileObjectPosition?: string;
 }
 
 export interface PresetLook {

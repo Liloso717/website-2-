@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 
-export type TooltipPlacement = 'top' | 'bottom';
+export type TooltipPlacement = 'top' | 'bottom' | 'right';
 
 export const DISMISS_STUDIO_TOOLTIPS_EVENT = 'wcb:dismiss-studio-tooltips';
 
@@ -94,6 +94,15 @@ export const StudioTooltip: React.FC<StudioTooltipProps> = ({
     if (isTriggerObscuredByModal(el)) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return null;
+
+    if (placement === 'right') {
+      const left = Math.min(window.innerWidth - 180, rect.right + GAP_PX);
+      const top = Math.max(
+        36,
+        Math.min(window.innerHeight - 36, rect.top + rect.height / 2)
+      );
+      return { left, top, resolvedPlacement: 'right' };
+    }
 
     const estimatedH = hint ? 56 : 34;
     let resolved: TooltipPlacement = placement;
@@ -236,17 +245,25 @@ export const StudioTooltip: React.FC<StudioTooltipProps> = ({
                 role="tooltip"
                 initial={{
                   opacity: 0,
-                  y: coords.resolvedPlacement === 'top' ? 5 : -5,
+                  x: coords.resolvedPlacement === 'right' ? -5 : 0,
+                  y:
+                    coords.resolvedPlacement === 'right'
+                      ? 0
+                      : coords.resolvedPlacement === 'top'
+                      ? 5
+                      : -5,
                   scale: 0.96,
                 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
+                animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                 style={{
                   left: coords.left,
                   top: coords.top,
                   transform:
-                    coords.resolvedPlacement === 'top'
+                    coords.resolvedPlacement === 'right'
+                      ? 'translate(0, -50%)'
+                      : coords.resolvedPlacement === 'top'
                       ? 'translate(-50%, -100%)'
                       : 'translate(-50%, 0)',
                 }}

@@ -38,6 +38,9 @@ import { ItemArtwork } from './ItemArtwork';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import type { AvatarModelBaseId } from '../utils/modelBaseExtractor';
 import { LookbookFigureThumb } from './LookbookFigureThumb';
+import { CarStageBackdrop } from './CarStageBackdrop';
+import { FloatingJadeEmerald } from './FloatingJadeEmerald';
+import { LookbookDetailsBoard } from './LookbookDetailsBoard';
 import {
   AtelierCrestMark,
   CouturePatternWatermark,
@@ -65,6 +68,7 @@ interface LookbookStudioProps {
   onClearLocker: () => void;
   onTryLockerItem: (item: WardrobeItem) => void;
   onEquipLockerBag: () => void;
+  onCheckoutLockerBag?: () => void;
   onSaveLockerAsOutfit?: (name: string) => void;
   onOpenFitCheck?: () => void;
   onLoadLookToDressUp: (look: {
@@ -156,6 +160,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   onClearLocker,
   onTryLockerItem,
   onEquipLockerBag,
+  onCheckoutLockerBag,
   onSaveLockerAsOutfit,
   onOpenFitCheck,
   onLoadLookToDressUp,
@@ -163,10 +168,12 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   onTickSound,
 }) => {
   const haptics = useHaptics();
-  const [activeTab, setActiveTab] = useState<'closet' | 'locker'>(() =>
+  const [activeTab, setActiveTab] = useState<'closet' | 'details' | 'locker'>(() =>
     initialTab === 'locker' ? 'locker' : 'closet'
   );
   const [selectedId, setSelectedId] = useState<string>('');
+  const [previewBackdropOverride, setPreviewBackdropOverride] =
+    useState<BackdropId | null>(null);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const [showSaveBar, setShowSaveBar] = useState(false);
   const [quickName, setQuickName] = useState('');
@@ -175,6 +182,10 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   const [lockerSearch, setLockerSearch] = useState('');
   const [showLockerPicker, setShowLockerPicker] = useState(false);
   const [lockerSavedToast, setLockerSavedToast] = useState(false);
+
+  useEffect(() => {
+    setPreviewBackdropOverride(null);
+  }, [selectedId]);
 
   useEffect(() => {
     if (initialTab === 'locker') {
@@ -305,14 +316,17 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
     return activeList.find((item) => item.id === selectedId) ?? activeList[0] ?? null;
   }, [activeList, selectedId]);
 
+  const effectiveSelectedBackdropId: BackdropId =
+    previewBackdropOverride ?? selectedLook?.backdropId ?? 'studio';
+
   const selectedValuation = useMemo(() => {
     if (!selectedLook) return null;
     return computeLookValuation(
       selectedLook.colorwayId,
-      selectedLook.backdropId,
+      effectiveSelectedBackdropId,
       selectedLook.itemIds
     );
-  }, [selectedLook]);
+  }, [selectedLook, effectiveSelectedBackdropId]);
 
   const selectedIndex = selectedLook
     ? Math.max(
@@ -721,9 +735,23 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                     animate={{ opacity: 1, x: 0, scale: 1 }}
                     exit={{ opacity: 0, x: -slideDir * 20, scale: 0.988 }}
                     transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.85 }}
-                    className="relative h-full w-full flex items-end justify-center"
+                    className="relative h-full w-full flex flex-col items-center justify-end pt-1"
                   >
-                    <div className="relative h-[96%] aspect-[3/5] max-w-full flex items-end justify-center">
+                    {(() => {
+                      const lookBackdrop = getBackdropById(effectiveSelectedBackdropId);
+                      return lookBackdrop.isCar && lookBackdrop.imageSrc ? (
+                        <CarStageBackdrop
+                          backdrop={lookBackdrop}
+                          compact
+                          className="z-[1]"
+                        />
+                      ) : null;
+                    })()}
+                    <FloatingJadeEmerald
+                      size="sm"
+                      className="relative z-[26] shrink-0 mb-1"
+                    />
+                    <div className="relative z-10 flex-1 min-h-0 aspect-[3/5] max-w-full flex items-end justify-center">
                       <VirtualTryOnHeroCanvas
                         equippedItems={selectedLook.equippedItems}
                         colorwayId={selectedLook.colorwayId}
@@ -881,6 +909,28 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
 
                   {/* Minimal High-Fashion Action Row */}
                   <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTickSound();
+                        haptics.triggerTap();
+                        setActiveTab((prev) =>
+                          prev === 'details' ? 'closet' : 'details'
+                        );
+                        gridSectionRef.current?.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'nearest',
+                        });
+                      }}
+                      className={`h-8 px-2.5 border text-[12px] font-mono-tabular font-bold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        activeTab === 'details'
+                          ? 'bg-black text-emerald-300 border-black'
+                          : 'border-neutral-300 hover:border-black bg-white text-black'
+                      }`}
+                    >
+                      <span>Details</span>
+                    </button>
+
                     <StudioTooltip
                       label="Style in Studio"
                       hint="Load this outfit & pose into Dress Up"
@@ -890,7 +940,10 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                         type="button"
                         onClick={() => {
                           haptics.triggerEquip();
-                          onLoadLookToDressUp(selectedLook);
+                          onLoadLookToDressUp({
+                            ...selectedLook,
+                            backdropId: effectiveSelectedBackdropId,
+                          });
                         }}
                         className="h-8 px-3 border border-black bg-white hover:bg-neutral-100 text-[13px] font-bold uppercase tracking-wider text-black inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
@@ -1021,7 +1074,23 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       : 'text-neutral-400 hover:text-black'
                   }`}
                 >
-                  Fit Check Outfits ({lookbookEntries.length})
+                  Outfits ({lookbookEntries.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'details'}
+                  onClick={() => {
+                    onTickSound();
+                    setActiveTab('details');
+                  }}
+                  className={`pb-0.5 text-[12px] sm:text-[13px] font-mono-tabular font-bold uppercase tracking-[0.14em] whitespace-nowrap transition-colors cursor-pointer ${
+                    activeTab === 'details'
+                      ? 'text-black border-b-[1.5px] border-black'
+                      : 'text-neutral-400 hover:text-black'
+                  }`}
+                >
+                  Look Details
                 </button>
                 <button
                   type="button"
@@ -1038,7 +1107,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                   }`}
                 >
                   <ShoppingBag className="w-3 h-3" />
-                  <span>Saved Locker ({lockerItems.length})</span>
+                  <span>Locker ({lockerItems.length})</span>
                 </button>
               </div>
 
@@ -1085,7 +1154,39 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
               )}
             </div>
 
-            {activeTab === 'locker' ? (
+            {activeTab === 'details' && selectedLook && selectedValuation ? (
+              <LookbookDetailsBoard
+                lookName={selectedLook.name}
+                seasonCode={selectedLook.seasonCode}
+                creator={selectedLook.creator}
+                editorialNote={selectedLook.editorialNote}
+                pageNumber={selectedIndex + 1}
+                colorwayId={selectedLook.colorwayId}
+                backdropId={effectiveSelectedBackdropId}
+                poseId={selectedLook.poseId}
+                equippedItems={selectedLook.equippedItems}
+                totalValue={selectedValuation.total}
+                drip={selectedValuation.drip}
+                lockerSet={lockerSet}
+                onToggleLockerItem={onToggleLockerItem}
+                onTryItem={(item) => {
+                  haptics.triggerEquip();
+                  onTryLockerItem(item);
+                }}
+                onSelectPreviewBackdrop={(id) => {
+                  onTickSound();
+                  haptics.triggerTap();
+                  setPreviewBackdropOverride(id);
+                }}
+                onStyleLook={() => {
+                  haptics.triggerEquip();
+                  onLoadLookToDressUp({
+                    ...selectedLook,
+                    backdropId: effectiveSelectedBackdropId,
+                  });
+                }}
+              />
+            ) : activeTab === 'locker' ? (
               /* ============================================================= */
               /* SAVED LOCKER BAG — INDIVIDUAL SAVED ITEMS + QUICK PICKER      */
               /* ============================================================= */
@@ -1093,10 +1194,28 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                 {/* Saved Bag Items List */}
                 {lockerItems.length > 0 && (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between text-[12px] font-mono-tabular uppercase tracking-[0.14em] text-neutral-500">
+                    <div className="flex items-center justify-between gap-2 text-[12px] font-mono-tabular uppercase tracking-[0.14em] text-neutral-500">
                       <span>Items In Your Bag ({lockerItems.length})</span>
                       <span>Total ${lockerTotalValue.toLocaleString()}</span>
                     </div>
+
+                    {onCheckoutLockerBag && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onTickSound();
+                          haptics.triggerBuy();
+                          onCheckoutLockerBag();
+                        }}
+                        className="w-full h-10 px-4 rounded-xl bg-[#111111] hover:bg-neutral-800 text-white text-xs font-mono-tabular font-extrabold uppercase tracking-[0.14em] flex items-center justify-between cursor-pointer transition-colors"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <ShoppingBag className="w-3.5 h-3.5 text-[#8CF7BE]" />
+                          <span>Checkout Bag ({lockerItems.length})</span>
+                        </span>
+                        <span>${lockerTotalValue.toLocaleString()}</span>
+                      </button>
+                    )}
 
                     <div className="divide-y divide-neutral-200/80 border border-neutral-200 rounded-xl overflow-hidden bg-white">
                       {lockerItems.map((item) => (

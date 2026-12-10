@@ -63,6 +63,8 @@ import { SafeVideoPlayer } from '../../components/SafeVideoPlayer';
 import { IRL_MODEL_LOOKS, IrlModelLook } from '../data/irlModels';
 import { IrlOrderDetailsReceipt } from './IrlOrderDetailsReceipt';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
+import { CarStageBackdrop } from './CarStageBackdrop';
+import { FloatingJadeEmerald } from './FloatingJadeEmerald';
 import {
   AvatarIrlWhereToBuyInvoice,
   AvatarVirtualWsReceipt,
@@ -626,15 +628,15 @@ export const PresentModal: React.FC<PresentModalProps> = ({
             </div>
           </div>
 
-          {/* Asymmetric 2-Column Editorial Spread */}
+          {/* Asymmetric 2-Column Editorial Spread (Full-Width Centered on Invoice / Receipt Tabs) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            {/* LEFT PLATE COLUMN (Full Editorial Lookbook Plate on Desktop, or active in 360° / Reel tabs) */}
+            {/* LEFT PLATE COLUMN (Hidden on Invoice / Receipt tabs so invoice sits clean & uncluttered) */}
+            {presentTab !== 'irl-invoice' &&
+              presentTab !== 'invoice' &&
+              presentTab !== 'virtual-receipt' && (
             <aside
               className={`lg:col-span-5 flex-col gap-4 ${
-                presentTab === 'storefront' ||
-                presentTab === 'virtual-receipt' ||
-                presentTab === 'irl-invoice' ||
-                presentTab === 'invoice'
+                presentTab === 'storefront'
                   ? 'hidden lg:flex'
                   : 'flex'
               }`}
@@ -665,7 +667,15 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                     />
                   </div>
                 ) : presentTab !== 'reel' ? (
-                  <div className="relative flex-1 min-h-0 w-full flex items-end justify-center px-3 pb-3">
+                  <div className="relative flex-1 min-h-0 w-full flex flex-col items-center justify-end px-3 pt-1 pb-3 overflow-hidden">
+                    {backdrop.isCar && backdrop.imageSrc && (
+                      <CarStageBackdrop backdrop={backdrop} compact className="z-[1]" />
+                    )}
+                    <FloatingJadeEmerald
+                      size="sm"
+                      className="relative z-[26] shrink-0 mb-1"
+                    />
+                    <div className="relative z-10 flex-1 min-h-0 w-full flex items-end justify-center">
                     {viewMode === 'profile2d' ? (
                       <>
                         {behindItems.length > 0 && (
@@ -738,6 +748,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         }
                       />
                     )}
+                    </div>
                   </div>
                 ) : !reelError ? (
                   <div className="flex-1 min-h-0 p-3">
@@ -907,16 +918,18 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 </button>
               </div>
             </aside>
+            )}
 
-            {/* RIGHT EDITORIAL CATALOGUE SPREAD (or Receipt / Invoice) */}
+            {/* RIGHT EDITORIAL CATALOGUE SPREAD (or Full-Width Centered Receipt / Invoice) */}
             <div
-              className={`lg:col-span-7 flex-col ${
-                presentTab === 'storefront' ||
+              className={`flex-col ${
                 presentTab === 'virtual-receipt' ||
                 presentTab === 'irl-invoice' ||
                 presentTab === 'invoice'
-                  ? 'flex'
-                  : 'hidden lg:flex'
+                  ? 'lg:col-span-12 flex items-center'
+                  : presentTab === 'storefront'
+                  ? 'lg:col-span-7 flex'
+                  : 'lg:col-span-7 hidden lg:flex'
               }`}
             >
               {isAvatarVirtualShop && presentTab === 'virtual-receipt' ? (

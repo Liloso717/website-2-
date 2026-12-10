@@ -61,6 +61,7 @@ export const ITEM_3D_ANATOMY: Record<string, Asset3DAnatomy> = {
   'tag-webstepper': { depthOffset: 0.32, stageScale: 0.96, thumbDistance: 2.55, thumbRotation: [0.1, -0.22, 0] },
   'tag-y2k': { depthOffset: 0.28, stageScale: 0.9, thumbDistance: 2.4, thumbRotation: [0.18, -0.35, 0] },
   'glint-burst': { depthOffset: 0.35, stageScale: 0.85, thumbDistance: 2.25, thumbRotation: [0.15, -0.35, 0] },
+  'wcb-some-smooth': { depthOffset: 0.24, stageScale: 0.92, thumbDistance: 2.45, thumbRotation: [0.08, -0.22, 0] },
 
   // Drip Wardrobe Collection — Shirts & Jackets
   'stage-performer-vest': { depthOffset: 0.24, stageScale: 1.05, thumbDistance: 2.75, thumbRotation: [0.12, -0.22, 0] },
@@ -1966,6 +1967,86 @@ export function build3DWardrobeItem(itemId: string): THREE.Group {
         }
         root.add(cuff);
       }
+      break;
+    }
+
+    case 'wcb-some-smooth': {
+      const berryMat = new THREE.MeshPhysicalMaterial({
+        color: 0xd90b5c,
+        roughness: 0.16,
+        metalness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+      });
+      const capMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfacc15,
+        roughness: 0.32,
+        metalness: 0.08,
+        clearcoat: 0.55,
+      });
+      const labelTex = makeCanvasTexture('some-smooth-label', 512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#D90B5C';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#38BDF8';
+        ctx.font = '900 54px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Some Smooth', w / 2, h * 0.56);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          ctx.drawImage(
+            img,
+            img.naturalWidth * 0.22,
+            img.naturalHeight * 0.16,
+            img.naturalWidth * 0.56,
+            img.naturalHeight * 0.78,
+            0,
+            0,
+            w,
+            h
+          );
+          const cached = textureCache.get('some-smooth-label');
+          if (cached) cached.needsUpdate = true;
+        };
+        img.src = '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.png';
+      });
+      const labelMat = new THREE.MeshPhysicalMaterial({
+        map: labelTex,
+        roughness: 0.22,
+        metalness: 0.04,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.1,
+      });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.72, 28), berryMat);
+      body.position.y = -0.06;
+      const labelWrap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.244, 0.244, 0.66, 28, 1, true, -Math.PI * 0.45, Math.PI * 0.9),
+        labelMat
+      );
+      labelWrap.position.y = -0.06;
+      const shoulder = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        berryMat
+      );
+      shoulder.position.y = 0.3;
+      shoulder.scale.set(1, 0.58, 1);
+      const base = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 24, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+        berryMat
+      );
+      base.position.y = -0.42;
+      base.scale.set(1, 0.25, 1);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.09, 20), berryMat);
+      neck.position.y = 0.42;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.18, 0.14, 24), capMat);
+      cap.position.y = 0.51;
+      const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.176, 0.016, 8, 24), capMat);
+      capRing.rotation.x = Math.PI / 2;
+      capRing.position.y = 0.445;
+
+      root.add(body, labelWrap, shoulder, base, neck, cap, capRing);
       break;
     }
 

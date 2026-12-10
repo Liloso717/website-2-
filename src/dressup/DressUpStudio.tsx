@@ -58,6 +58,7 @@ import { StudioTooltip, dismissAllStudioTooltips } from './components/StudioTool
 import { ContextNavTip } from './components/ContextNavTip';
 import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
+import { addWardrobeItemToStorefrontBag } from './utils/storefrontBag';
 import { calculateDripStats } from './utils/dripMeter';
 import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
 import {
@@ -206,8 +207,9 @@ export function DressUpStudio({
   const [isWardrobeOpen, setIsWardrobeOpen] = useState(true);
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
-  const [avatarModelBaseId, setAvatarModelBaseId] =
-    useState<AvatarModelBaseId>('base-3');
+  const [avatarModelBaseId, setAvatarModelBaseId] = useState<AvatarModelBaseId>(
+    () => initialSharedFit?.modelBaseId ?? 'base-3'
+  );
   const [activeIrlLookId, setActiveIrlLookId] = useState<string>(
     () => IRL_MODEL_LOOKS[0].id
   );
@@ -246,6 +248,7 @@ export function DressUpStudio({
   );
   const [isNavTipsOpen, setIsNavTipsOpen] = useState(false);
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
+  const [isStagePhotoMode, setIsStagePhotoMode] = useState(false);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
   const [showNavTipBar, setShowNavTipBar] = useState<boolean>(() => {
     try {
@@ -633,6 +636,17 @@ export function DressUpStudio({
     haptics.triggerTap();
   }, [haptics]);
 
+  const [irlBagToast, setIrlBagToast] = useState<{
+    label: string;
+    price: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!irlBagToast) return;
+    const timer = window.setTimeout(() => setIrlBagToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [irlBagToast]);
+
   const stageRef = useRef<HTMLDivElement | null>(null);
   const mediaRef = useRef<HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null>(null);
 
@@ -790,11 +804,82 @@ export function DressUpStudio({
     });
   };
 
+  const addSomeSmoothToIrlBag = useCallback(
+    (openCheckout = false) => {
+      const someSmooth = getItemById('wcb-some-smooth');
+      if (!someSmooth) return;
+
+      // Ensure Some Smooth is equipped once on the IRL model so Shop · $X includes it
+      setEquippedItems((prev) => {
+        if (prev.some((eq) => eq.itemId === someSmooth.id)) return prev;
+        const maxZ = prev.reduce((m, i) => Math.max(m, i.zIndex), 0);
+        return [...prev, buildEquippedItem(someSmooth, viewMode, maxZ + 1)];
+      });
+
+      // Sync into Saved Locker Bag (TopHeader "Bag") & Storefront Checkout Bag
+      setLockerItemIds((prev) =>
+        prev.includes(someSmooth.id) ? prev : [someSmooth.id, ...prev]
+      );
+      addWardrobeItemToStorefrontBag(someSmooth, '12 oz');
+
+      setIrlBagToast({ label: someSmooth.name, price: someSmooth.price });
+      haptics.triggerEquip();
+      soundEngine.playBling();
+
+      if (openCheckout) {
+        const targetLook =
+          IRL_MODEL_LOOKS.find((l) => l.id === activeIrlLookId) ??
+          IRL_MODEL_LOOKS.find((l) => l.id === 'some-smooth-wellness') ??
+          IRL_MODEL_LOOKS[0];
+        const mergedIds: string[] = [someSmooth.id];
+        const seen = new Set<string>([someSmooth.id]);
+        for (const eq of equippedItems) {
+          if (!seen.has(eq.itemId)) {
+            seen.add(eq.itemId);
+            mergedIds.push(eq.itemId);
+          }
+        }
+        for (const h of targetLook.hotspots) {
+          if (!seen.has(h.itemId)) {
+            seen.add(h.itemId);
+            mergedIds.push(h.itemId);
+          }
+        }
+        const builtItems = mergedIds
+          .map((id, idx) => {
+            const meta = getItemById(id);
+            return meta ? buildEquippedItem(meta, viewMode, idx + 1) : null;
+          })
+          .filter((x): x is EquippedItem => x !== null);
+        const sum = builtItems.reduce((acc, eq) => {
+          const meta = getItemById(eq.itemId);
+          return acc + (meta?.price ?? 0);
+        }, 0);
+        setPresentIrlContext({
+          look: targetLook,
+          items: builtItems,
+          totalPrice: sum,
+        });
+        setIsPresentOpen(true);
+        haptics.triggerBuy();
+        soundEngine.playPresentFanfare();
+      }
+    },
+    [activeIrlLookId, equippedItems, haptics, viewMode]
+  );
+
   const handleEquipItem = (
     item: WardrobeItem,
     overridePos?: { x: number; y: number },
     basePreset?: PresetLook
   ) => {
+    // In IRL Dress-Up mode, clicking "Some Smooth" puts it straight into the checkout bag like normal
+    if (modelViewMode === 'irl' && item.id === 'wcb-some-smooth') {
+      pushHistory();
+      addSomeSmoothToIrlBag(false);
+      return;
+    }
+
     pushHistory();
 
     // If styling directly on top of a viewed preset look, seed the live outfit atomically first
@@ -906,9 +991,40 @@ export function DressUpStudio({
       const activeLook =
         IRL_MODEL_LOOKS.find((l) => l.id === activeIrlLookId) ??
         IRL_MODEL_LOOKS[0];
+      const equippedMetas = equippedItems
+        .map((eq) => getItemById(eq.itemId))
+        .filter((m): m is WardrobeItem => Boolean(m && m.availability !== 'sold_out'));
+      const seen = new Set<string>();
+      const merged: string[] = [];
+      if (activeLook.isProductShowcase) {
+        for (const h of activeLook.hotspots) {
+          if (!seen.has(h.itemId)) {
+            seen.add(h.itemId);
+            merged.push(h.itemId);
+          }
+        }
+      }
+      const occupiedSlots = new Set(
+        equippedMetas.filter((m) => m.slot !== 'free').map((m) => m.slot)
+      );
+      for (const m of equippedMetas) {
+        if (!seen.has(m.id)) {
+          seen.add(m.id);
+          merged.push(m.id);
+        }
+      }
+      for (const h of activeLook.hotspots) {
+        if (seen.has(h.itemId)) continue;
+        const baseMeta = getItemById(h.itemId);
+        if (baseMeta && baseMeta.slot !== 'free' && occupiedSlots.has(baseMeta.slot)) {
+          continue;
+        }
+        seen.add(h.itemId);
+        merged.push(h.itemId);
+      }
       handleBuyIrlItems({
         look: activeLook,
-        itemIds: activeLook.hotspots.map((h) => h.itemId),
+        itemIds: merged.length > 0 ? merged : activeLook.hotspots.map((h) => h.itemId),
       });
       return;
     }
@@ -1207,10 +1323,11 @@ export function DressUpStudio({
       encodeFitToUrl({
         colorwayId,
         backdropId,
+        modelBaseId: avatarModelBaseId,
         itemIds: equippedItems.map((i) => i.itemId),
         name: editionTitle,
       }),
-    [colorwayId, backdropId, equippedItems, editionTitle]
+    [colorwayId, backdropId, avatarModelBaseId, equippedItems, editionTitle]
   );
 
   const handleOpenSocialShare = useCallback((piece?: WardrobeItem | null) => {
@@ -1275,6 +1392,7 @@ export function DressUpStudio({
               ]
             }
             poseId={activePoseId}
+            modelBaseId={avatarModelBaseId}
             onPostToWClubSocial={
               onOpenSocialApp
                 ? () => {
@@ -1448,8 +1566,8 @@ export function DressUpStudio({
           </div>
         </header>
 
-        {/* Whisper-Quiet Dismissible Contextual Navigation Tip Bar (Hidden on compact mobile so stage+wardrobe fill the screen) */}
-        {showNavTipBar && (
+        {/* Whisper-Quiet Dismissible Contextual Navigation Tip Bar (Hidden in Fit Check so the model commands maximum focus) */}
+        {showNavTipBar && studioMode !== 'queue' && (
           <div className="hidden sm:block shrink-0">
             <ContextNavTip
               studioMode={studioMode}
@@ -1478,6 +1596,34 @@ export function DressUpStudio({
               onClick={() => setSharedFitBanner(null)}
               aria-label="Dismiss shared fit notice"
               className="w-5 h-5 rounded-full bg-white/80 hover:bg-white text-[#07226B] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
+        {/* Crisp Bag Confirmation Banner when Adding Some Smooth in IRL Mode */}
+        {irlBagToast && studioMode === 'queue' && (
+          <div className="shrink-0 mx-auto inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#111111] text-white text-xs font-bold shadow-md">
+            <ShoppingBag className="w-3.5 h-3.5 text-[#8CF7BE] shrink-0" />
+            <span className="truncate">
+              {irlBagToast.label} (${irlBagToast.price}) added to bag
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setIrlBagToast(null);
+                handleOpenPresent();
+              }}
+              className="px-2.5 py-0.5 rounded-full bg-[#8CF7BE] hover:bg-[#6EE7A8] text-[#0A1F18] text-[11px] font-extrabold uppercase tracking-wider cursor-pointer whitespace-nowrap"
+            >
+              Checkout
+            </button>
+            <button
+              type="button"
+              onClick={() => setIrlBagToast(null)}
+              aria-label="Dismiss bag confirmation"
+              className="w-4 h-4 rounded-full text-white/70 hover:text-white flex items-center justify-center cursor-pointer"
             >
               <X className="w-3 h-3" />
             </button>
@@ -1557,6 +1703,20 @@ export function DressUpStudio({
                     applyLookToStudio({
                       colorwayId,
                       backdropId,
+                      itemIds: lockerItemIds,
+                    });
+                  }}
+                  onCheckoutLockerBag={() => {
+                    if (lockerItemIds.length === 0) return;
+                    const preferredLook =
+                      lockerItemIds.length === 1 &&
+                      lockerItemIds[0] === 'wcb-some-smooth'
+                        ? IRL_MODEL_LOOKS.find((l) => l.id === 'some-smooth-wellness') ??
+                          IRL_MODEL_LOOKS[0]
+                        : IRL_MODEL_LOOKS.find((l) => l.id === activeIrlLookId) ??
+                          IRL_MODEL_LOOKS[0];
+                    handleBuyIrlItems({
+                      look: preferredLook,
                       itemIds: lockerItemIds,
                     });
                   }}
@@ -1686,15 +1846,20 @@ export function DressUpStudio({
                   availableWs={availableWs}
                   avatarFitWCost={avatarFitWCost}
                   ownedAvatarItemIds={virtualWallet.ownedItemIds}
+                  lockerItemIds={lockerItemIds}
+                  onAddSomeSmoothToBag={() => addSomeSmoothToIrlBag(false)}
+                  onSomeSmoothStageCheckout={() => addSomeSmoothToIrlBag(true)}
+                  onOpenSocialShare={() => handleOpenSocialShare(null)}
+                  onPhotoModeChange={setIsStagePhotoMode}
                 />
               </Suspense>
             </motion.main>
           )}
         </AnimatePresence>
 
-        {/* Streamlined Non-Scrolling Bottom Bar: Wardrobe | Reset Fit | Tools | Save Fit */}
-        {studioMode === 'queue' && (
-          <footer className="relative flex items-center justify-between gap-1.5 sm:gap-2 pt-1 shrink-0 min-w-0">
+        {/* Streamlined Non-Scrolling Bottom Bar: Wardrobe | Reset Fit | Tools | Save Fit (Hidden in Photo Mode for 100% Stage Focus) */}
+        {studioMode === 'queue' && !isStagePhotoMode && (
+          <footer className="relative flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0 min-w-0">
             {/* Bottom-Left: Single Wardrobe Toggle + Direct Reset Fit Button */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
@@ -1711,18 +1876,14 @@ export function DressUpStudio({
                   }
                 }}
                 aria-pressed={stageFormation === 'queue' && isWardrobeOpen}
-                className={`sims4-btn h-9 sm:h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                className={`sims4-btn h-8 sm:h-9 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
                   stageFormation === 'queue' && isWardrobeOpen
                     ? 'sims4-active-cyan text-[#0D2F8A]'
                     : 'text-[#1B1815]'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {stageFormation === 'queue' && isWardrobeOpen
-                    ? 'Wardrobe'
-                    : 'Wardrobe'}
-                </span>
+                <span>Wardrobe</span>
               </button>
 
               <StudioTooltip
@@ -1737,7 +1898,7 @@ export function DressUpStudio({
                     handleResetOutfit();
                   }}
                   disabled={!canResetOutfit}
-                  className="sims4-btn h-9 sm:h-10 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  className="sims4-btn h-8 sm:h-9 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                   aria-label="Reset fit"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0" />
@@ -1762,7 +1923,7 @@ export function DressUpStudio({
                       haptics.triggerTap();
                       setIsToolsMenuOpen((prev) => !prev);
                     }}
-                    className={`sims4-btn relative h-9 sm:h-10 w-9 sm:w-auto sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
+                    className={`sims4-btn relative h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
                       isToolsMenuOpen
                         ? 'sims4-active-cyan text-[#0D2F8A]'
                         : 'text-[#1B1815]'
@@ -1934,7 +2095,7 @@ export function DressUpStudio({
                     setIsToolsMenuOpen(false);
                     setIsSaveLookOpen(true);
                   }}
-                  className="sims4-btn flex h-9 sm:h-10 px-3 rounded-full items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap cursor-pointer"
+                  className="sims4-btn flex h-8 sm:h-9 px-3 rounded-full items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap cursor-pointer"
                   aria-label="Save fit to lookbook"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0" />

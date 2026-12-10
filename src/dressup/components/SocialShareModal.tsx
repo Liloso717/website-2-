@@ -24,7 +24,7 @@ import {
   SocialAspectFormat,
 } from '../utils/exportCard';
 import { soundEngine } from '../utils/sound';
-import { ModelAngle } from '../utils/modelBaseExtractor';
+import { AvatarModelBaseId, ModelAngle } from '../utils/modelBaseExtractor';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
 import { savePendingSocialFit } from '../../utils/socialFitBridge';
 
@@ -45,6 +45,7 @@ interface SocialShareModalProps {
   figurineOverrideDataUrl?: string | null;
   angle?: ModelAngle;
   poseId?: ModelPoseId;
+  modelBaseId?: AvatarModelBaseId;
   onPostToWClubSocial?: () => void;
 }
 
@@ -65,6 +66,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
   figurineOverrideDataUrl = null,
   angle = 'front',
   poseId = 'default',
+  modelBaseId = 'base-1',
   onPostToWClubSocial,
 }) => {
   const [format, setFormat] = useState<SocialAspectFormat>('story');
@@ -514,6 +516,8 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                       name: editionTitle || 'Fitcheck Look',
                       colorwayId: colorway.id,
                       backdropId: backdrop.id,
+                      modelBaseId,
+                      poseId,
                       itemIds: equippedItems.map((e) => e.itemId),
                       caption: captionText.trim(),
                     });

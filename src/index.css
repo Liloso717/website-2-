@@ -2267,13 +2267,92 @@ button, a, [role="button"], input[type="range"] {
   }
 }
 
+/* ── Editorial Magazine Print Serif Utility ────────────────────────── */
+.font-editorial-serif {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}
+
+/* ── Floating 3D Rotating Jaded Emerald Over Dress-Up Model Head ───── */
+.jade-emerald-float {
+  animation: jadeEmeraldFloat 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.jade-emerald-spin {
+  transform-style: preserve-3d;
+  animation: jadeEmeraldSpin 4.4s linear infinite;
+  will-change: transform;
+}
+
+.jade-emerald-halo {
+  background: radial-gradient(
+    circle,
+    rgba(52, 211, 153, 0.52) 0%,
+    rgba(16, 185, 129, 0.22) 45%,
+    transparent 74%
+  );
+  filter: blur(6px);
+  animation: jadeEmeraldHalo 2.6s ease-in-out infinite;
+}
+
+.jade-emerald-sparkle {
+  animation: jadeEmeraldSparkle 2.4s ease-in-out infinite;
+}
+
+@keyframes jadeEmeraldFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes jadeEmeraldSpin {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes jadeEmeraldHalo {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes jadeEmeraldSparkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.7) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(35deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dressup-idle-sway,
   .dressup-sparkle,
   .dressup-piece-sway,
   .dressup-piece-rock,
   .dressup-piece-gleam,
-  .dressup-piece-breathe {
+  .dressup-piece-breathe,
+  .jade-emerald-float,
+  .jade-emerald-spin,
+  .jade-emerald-halo,
+  .jade-emerald-sparkle {
     animation: none;
   }
   .dressup-sparkle {

@@ -5,6 +5,7 @@ import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { DissolveProvider } from './components/dissolve/DissolveProvider';
 import {
   clearStaleServiceWorkersAndCaches,
+  isModuleLoadError,
   lazyWithRetry,
   triggerChunkRecoveryReload,
 } from './utils/lazyWithRetry';
@@ -23,11 +24,23 @@ if (import.meta.env.DEV) {
   );
 }
 
-// Recover cleanly if Vite reports a stale chunk preload error after an update
+// Recover cleanly if Vite or Safari reports a stale chunk / module script import error
 if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault();
     triggerChunkRecoveryReload();
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    if (isModuleLoadError(event.reason)) {
+      event.preventDefault();
+      triggerChunkRecoveryReload();
+    }
+  });
+  window.addEventListener('error', (event) => {
+    if (isModuleLoadError(event.error ?? event.message)) {
+      event.preventDefault();
+      triggerChunkRecoveryReload();
+    }
   });
 }
 

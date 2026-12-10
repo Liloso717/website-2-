@@ -1818,6 +1818,51 @@
         "crowdConsensus",
         "stampedAt"
       ]
+    },
+    "SocialLook": {
+      "title": "SocialLook",
+      "description": "Player-submitted 3D character look or outfit look displayed in the WClub Social Looks Grid (zero PII)",
+      "type": "object",
+      "properties": {
+        "lookId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lookType": { "type": "string", "enum": ["character_3d", "outfit_look"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "caption": { "type": "string", "maxLength": 240 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "authorHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "profileId": { "type": "string", "maxLength": 64 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "modelBaseId": {
+          "type": "string",
+          "enum": ["base-1", "base-1-shades", "base-2", "base-2-amber", "base-3"]
+        },
+        "colorwayId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "backdropId": { "type": "string", "minLength": 1, "maxLength": 36 },
+        "poseId": { "type": "string", "minLength": 1, "maxLength": 36 },
+        "itemIds": {
+          "type": "array",
+          "description": "Equipped wardrobe item IDs (max 14)"
+        },
+        "likes": { "type": "number" },
+        "remixCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "lookId",
+        "lookType",
+        "title",
+        "authorName",
+        "authorHandle",
+        "ownerUid",
+        "modelBaseId",
+        "colorwayId",
+        "backdropId",
+        "poseId",
+        "itemIds",
+        "likes",
+        "remixCount",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1964,6 +2009,10 @@
     "/fashion_receipts/{receiptId}": {
       "schema": "FashionBattleReceipt",
       "description": "Stamped Battle Report Card Verdict Receipts for live fashion show bouts"
+    },
+    "/social_looks/{lookId}": {
+      "schema": "SocialLook",
+      "description": "Player-submitted 3D character looks and outfit looks showcased in the WClub Social Looks Grid (zero PII)"
     }
   }
 }

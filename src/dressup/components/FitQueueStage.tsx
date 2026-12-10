@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Flame, Glasses, Layers, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { Camera, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -32,6 +32,8 @@ import { EditStylePanel } from './EditStylePanel';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { ModelBaseZoomStage } from './ModelBaseZoomStage';
 import { FitPieceBreakdownStage } from './FitPieceBreakdownStage';
+import { FloatingJadeEmerald } from './FloatingJadeEmerald';
+import { CarStageBackdrop } from './CarStageBackdrop';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import {
   PIECE_DROP_EVENT,
@@ -53,6 +55,23 @@ const RunwayLineupStage = lazyWithRetry(() =>
 import { IRL_MODEL_LOOKS } from '../data/irlModels';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
 import type { IrlCheckoutSelection } from './IrlModelStage';
+import {
+  applyStudioLightPreset,
+  captureStudioPhotoDataUrl,
+  createInitialStudioLighting,
+  DEFAULT_PHOTO_MODE_SETTINGS,
+  PHOTO_GRADE_OPTIONS,
+  PhotoModeSettings,
+  StudioLightingState,
+} from '../utils/studioLighting';
+import {
+  PhotoModeBottomDock,
+  PhotoModeStageFrame,
+  PhotoModeTopBar,
+  StudioLightControlsBar,
+  StudioLightFrontWashAndHandles,
+  StudioLightStageBackdropLayer,
+} from './StudioLightOverlay';
 
 export type StageFormation = 'queue' | 'rollcall';
 export type ModelViewMode = 'avatar' | 'irl';
@@ -115,6 +134,11 @@ interface FitQueueStageProps {
   availableWs?: number;
   avatarFitWCost?: number;
   ownedAvatarItemIds?: string[];
+  lockerItemIds?: string[];
+  onAddSomeSmoothToBag?: () => void;
+  onSomeSmoothStageCheckout?: () => void;
+  onOpenSocialShare?: () => void;
+  onPhotoModeChange?: (active: boolean) => void;
 }
 
 function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
@@ -190,6 +214,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   availableWs = 0,
   avatarFitWCost = 0,
   ownedAvatarItemIds = [],
+  lockerItemIds = [],
+  onAddSomeSmoothToBag,
+  onSomeSmoothStageCheckout,
+  onOpenSocialShare,
+  onPhotoModeChange,
 }) => {
   const [queuePos, setQueuePos] = useState(0);
   const [isDraggingLine, setIsDraggingLine] = useState(false);
@@ -201,6 +230,28 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [railDriftPx, setRailDriftPx] = useState(0);
   const [isZoomSpecsOpen, setIsZoomSpecsOpen] = useState(false);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
+  const [studioLighting, setStudioLighting] = useState<StudioLightingState>(() =>
+    createInitialStudioLighting()
+  );
+  const [isLightingPanelOpen, setIsLightingPanelOpen] = useState(false);
+  const [isPhotoMode, setIsPhotoMode] = useState(false);
+  const [photoSettings, setPhotoSettings] = useState<PhotoModeSettings>(() => ({
+    ...DEFAULT_PHOTO_MODE_SETTINGS,
+  }));
+  const [capturedShots, setCapturedShots] = useState<string[]>([]);
+  const [activePreviewShot, setActivePreviewShot] = useState<string | null>(null);
+  const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
+  const [shutterFlash, setShutterFlash] = useState(false);
+
+  useEffect(() => {
+    onPhotoModeChange?.(isPhotoMode);
+  }, [isPhotoMode, onPhotoModeChange]);
+
+  useEffect(() => {
+    return () => {
+      onPhotoModeChange?.(false);
+    };
+  }, [onPhotoModeChange]);
 
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const servedHeroCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -233,9 +284,15 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const lastBase1VariantRef = useRef<'base-1' | 'base-1-shades'>(
     avatarModelBaseId === 'base-1' ? 'base-1' : 'base-1-shades'
   );
+  const lastBase2VariantRef = useRef<'base-2' | 'base-2-amber'>(
+    avatarModelBaseId === 'base-2-amber' ? 'base-2-amber' : 'base-2'
+  );
   useEffect(() => {
     if (avatarModelBaseId === 'base-1' || avatarModelBaseId === 'base-1-shades') {
       lastBase1VariantRef.current = avatarModelBaseId;
+    }
+    if (avatarModelBaseId === 'base-2' || avatarModelBaseId === 'base-2-amber') {
+      lastBase2VariantRef.current = avatarModelBaseId;
     }
   }, [avatarModelBaseId]);
 
@@ -249,6 +306,14 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     if (avatarModelBaseId === 'base-1' || avatarModelBaseId === 'base-1-shades') {
       const alt: AvatarModelBaseId =
         avatarModelBaseId === 'base-1' ? 'base-1-shades' : 'base-1';
+      preloadModelBaseAngles(alt);
+      preloadModelBaseZoom(alt);
+    } else if (
+      avatarModelBaseId === 'base-2' ||
+      avatarModelBaseId === 'base-2-amber'
+    ) {
+      const alt: AvatarModelBaseId =
+        avatarModelBaseId === 'base-2' ? 'base-2-amber' : 'base-2';
       preloadModelBaseAngles(alt);
       preloadModelBaseZoom(alt);
     }
@@ -326,7 +391,17 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     const merged: string[] = [];
     const seen = new Set<string>();
 
-    // Start with the user's selected pieces on the IRL model so they appear first
+    // When viewing a product showcase (e.g. Some Smooth), keep the showcase item first
+    if (activeIrlLook.isProductShowcase) {
+      for (const h of activeIrlLook.hotspots) {
+        if (!seen.has(h.itemId)) {
+          seen.add(h.itemId);
+          merged.push(h.itemId);
+        }
+      }
+    }
+
+    // Include the user's selected pieces on the IRL model
     for (const m of equippedMetas) {
       if (!seen.has(m.id)) {
         seen.add(m.id);
@@ -740,9 +815,16 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     if (!activeLook.isUserLive) serveLookAt(0);
   };
 
+  const activeBackdropOption = getBackdropById(activeLook.backdropId);
+  const isCarBackdrop = Boolean(
+    formation !== 'rollcall' &&
+      activeBackdropOption.isCar &&
+      activeBackdropOption.imageSrc
+  );
+
   const activeStageBackdropClass =
     formation !== 'rollcall' && activeLook.backdropId !== 'studio'
-      ? getBackdropById(activeLook.backdropId).stageClass
+      ? activeBackdropOption.stageClass
       : '';
 
   const lockstepRailPx = queuePos * 310 + railDriftPx;
@@ -819,13 +901,17 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     return () => anim.cancel();
   }, [posePulse, prefersReducedMotion]);
 
+  /**
+   * Top Horizontal Axis: Strictly Model Identity controls (Avatar/IRL + Base #1/#2/#3 + active variant).
+   * Single clean row that never bunches or wraps over the model.
+   */
   const renderStageToolbar = () => (
-    <div className="shrink-0 flex items-center justify-between gap-1.5 px-0.5">
-      <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+    <div className="shrink-0 relative z-20 flex items-center justify-between gap-2 px-0.5 overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-1.5 shrink-0">
         <div
           role="group"
           aria-label="Switch between Avatar mode and IRL Model mode"
-          className="p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
+          className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
         >
           <button
             type="button"
@@ -869,7 +955,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           <div
             role="group"
             aria-label="Select dress-up avatar model base"
-            className="p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
+            className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
           >
             {(
               [
@@ -883,7 +969,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 },
                 {
                   id: 'base-2' as const,
-                  active: avatarModelBaseId === 'base-2',
+                  active:
+                    avatarModelBaseId === 'base-2' ||
+                    avatarModelBaseId === 'base-2-amber',
                   short: '#2',
                   full: 'Base #2',
                 },
@@ -904,6 +992,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                     onChangeAvatarModelBaseId(
                       opt.id === 'base-1'
                         ? lastBase1VariantRef.current
+                        : opt.id === 'base-2'
+                        ? lastBase2VariantRef.current
                         : opt.id
                     );
                   }
@@ -916,13 +1006,16 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                     : 'text-[#3F3A34] hover:text-[#111111]'
                 }`}
               >
-                <span className="md:hidden">{opt.short}</span>
-                <span className="hidden md:inline">{opt.full}</span>
+                <span className="lg:hidden">{opt.short}</span>
+                <span className="hidden lg:inline">{opt.full}</span>
               </button>
             ))}
           </div>
         )}
+      </div>
 
+      {/* Right Side of Horizontal Top Strip: Active Model Variant or IRL Look Switcher */}
+      <div className="flex items-center gap-1.5 shrink-0">
         {modelViewMode === 'avatar' &&
           onChangeAvatarModelBaseId &&
           (avatarModelBaseId === 'base-1' ||
@@ -948,10 +1041,10 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   ? 'With Glasses · Tap to remove'
                   : 'Without Glasses · Tap to add'
               }
-              className={`h-8 sm:h-9 w-8 sm:w-auto sm:px-2.5 rounded-full border inline-flex items-center justify-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`h-7 sm:h-8 px-2.5 rounded-full border inline-flex items-center justify-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 avatarModelBaseId === 'base-1-shades'
                   ? 'bg-[#111111] text-white border-[#111111]'
-                  : 'bg-white/90 text-[#111111] border-[#1B1815]/15 hover:bg-white'
+                  : 'bg-white/95 text-[#111111] border-[#1B1815]/15 hover:bg-white'
               }`}
             >
               <Glasses className="w-3.5 h-3.5 shrink-0" />
@@ -962,16 +1055,72 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               </span>
             </button>
           )}
-      </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+        {modelViewMode === 'avatar' &&
+          onChangeAvatarModelBaseId &&
+          (avatarModelBaseId === 'base-2' ||
+            avatarModelBaseId === 'base-2-amber') && (
+            <div
+              role="group"
+              aria-label="Select Base #2 outfit color"
+              className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
+            >
+              {(
+                [
+                  {
+                    id: 'base-2' as const,
+                    label: 'Crimson',
+                    swatch: 'bg-[#B91C1C]',
+                  },
+                  {
+                    id: 'base-2-amber' as const,
+                    label: 'Orange',
+                    swatch: 'bg-gradient-to-tr from-[#5C3317] to-[#EA580C]',
+                  },
+                ]
+              ).map((colorOpt) => {
+                const active = avatarModelBaseId === colorOpt.id;
+                return (
+                  <button
+                    key={colorOpt.id}
+                    type="button"
+                    onClick={() => {
+                      if (!active) {
+                        onTickSound();
+                        onChangeAvatarModelBaseId(colorOpt.id);
+                      }
+                    }}
+                    aria-pressed={active}
+                    aria-label={`Switch Base #2 outfit color to ${colorOpt.label}`}
+                    title={`${colorOpt.label} colorway`}
+                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#111111] text-white'
+                        : 'text-[#3F3A34] hover:text-[#111111]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`w-3 h-3 rounded-full shrink-0 ring-1 ${
+                        active ? 'ring-white/80' : 'ring-black/20'
+                      } ${colorOpt.swatch}`}
+                    />
+                    <span className="hidden min-[380px]:inline">
+                      {colorOpt.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
         {modelViewMode === 'irl' &&
           formation !== 'rollcall' &&
           IRL_MODEL_LOOKS.length > 1 && (
             <div
               role="tablist"
               aria-label="Select IRL model photo"
-              className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/90 border border-[#1B1815]/15 shrink-0"
+              className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 shrink-0"
             >
               {IRL_MODEL_LOOKS.map((look) => {
                 const active = look.id === activeIrlLook.id;
@@ -984,8 +1133,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                     onClick={() => {
                       onTickSound();
                       onSelectIrlLookId(look.id);
+                      if (look.id === 'some-smooth-wellness') {
+                        onAddSomeSmoothToBag?.();
+                      }
                     }}
-                    className={`h-7 px-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`h-7 sm:h-8 px-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#4F4840] hover:text-[#111111]'
@@ -997,83 +1149,201 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               })}
             </div>
           )}
-
-        {modelViewMode === 'avatar' && formation !== 'rollcall' && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                onTickSound();
-                setIsBreakdownOpen((prev) => {
-                  const next = !prev;
-                  if (next) setIsZoomSpecsOpen(false);
-                  return next;
-                });
-              }}
-              aria-pressed={isBreakdownOpen}
-              aria-label={
-                isBreakdownOpen
-                  ? 'Exit piece breakdown view'
-                  : 'View piece breakdown around model'
-              }
-              title={isBreakdownOpen ? 'Back to 360°' : 'Piece Breakdown'}
-              className={`h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-full border inline-flex items-center justify-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                isBreakdownOpen
-                  ? 'bg-[#111111] text-white border-[#111111]'
-                  : 'bg-white/90 text-[#111111] border-[#1B1815]/15 hover:bg-white'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Pieces</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onTickSound();
-                setIsZoomSpecsOpen((prev) => {
-                  const next = !prev;
-                  if (next) setIsBreakdownOpen(false);
-                  return next;
-                });
-              }}
-              aria-pressed={isZoomSpecsOpen}
-              aria-label={
-                isZoomSpecsOpen
-                  ? 'Zoom out to full body model'
-                  : 'Zoom in for close-up character detail specs'
-              }
-              title={isZoomSpecsOpen ? 'Back to Full Body' : 'Zoom Specs'}
-              className={`h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-full border inline-flex items-center justify-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                isZoomSpecsOpen
-                  ? 'bg-[#111111] text-white border-[#111111]'
-                  : 'bg-white/90 text-[#111111] border-[#1B1815]/15 hover:bg-white'
-              }`}
-            >
-              {isZoomSpecsOpen ? (
-                <ZoomOut className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <ZoomIn className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span className="hidden sm:inline">
-                {isZoomSpecsOpen ? 'Full Body' : 'Zoom'}
-              </span>
-            </button>
-          </>
-        )}
       </div>
     </div>
   );
 
+  /**
+   * Left Vertical Axis Tool Rail: Sits strictly OUTSIDE the left edge of the model stage
+   * so buttons split evenly across both X & Y axes and ZERO HUD overlaps the model.
+   */
+  const renderLeftStageToolRail = () => {
+    if (formation === 'rollcall' || isPhotoMode) return null;
+
+    const btnBase =
+      'w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl border flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer shadow-[0_2px_8px_rgba(27,24,21,0.06)]';
+    const btnIdle =
+      'bg-[#FFFDF7]/95 text-[#1B1815] border-[#1B1815]/15 hover:bg-white hover:border-[#1B1815]/30';
+    const btnActive = 'bg-[#111111] text-white border-[#111111] shadow-md';
+
+    return (
+      <aside
+        aria-label="Stage view and studio tools"
+        className="shrink-0 flex flex-col items-center justify-center gap-2 sm:gap-2.5 py-1 select-none"
+      >
+        {modelViewMode === 'avatar' && (
+          <>
+            <StudioTooltip
+              label="Rotate Model 90°"
+              hint="Spin turntable to inspect front, side & back"
+              placement="right"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  onTickSound();
+                  if (activePoseId !== 'default') {
+                    onSelectPose('default');
+                  }
+                  onChangeTurntableStep(
+                    (turntableStep + 1) % MODEL_TURNTABLE_ANGLES.length
+                  );
+                }}
+                aria-label="Rotate model 90 degrees"
+                className={`${btnBase} ${btnIdle}`}
+              >
+                <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
+                  Turn
+                </span>
+              </button>
+            </StudioTooltip>
+
+            <StudioTooltip
+              label={isBreakdownOpen ? 'Back to 360°' : 'Piece Breakdown'}
+              hint="Inspect individual outfit pieces around the model"
+              placement="right"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  onTickSound();
+                  setIsBreakdownOpen((prev) => {
+                    const next = !prev;
+                    if (next) setIsZoomSpecsOpen(false);
+                    return next;
+                  });
+                }}
+                aria-pressed={isBreakdownOpen}
+                aria-label={
+                  isBreakdownOpen
+                    ? 'Exit piece breakdown view'
+                    : 'View piece breakdown around model'
+                }
+                className={`${btnBase} ${isBreakdownOpen ? btnActive : btnIdle}`}
+              >
+                <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
+                  Pieces
+                </span>
+              </button>
+            </StudioTooltip>
+
+            <StudioTooltip
+              label={isZoomSpecsOpen ? 'Back to Full Body' : 'Close-Up Zoom'}
+              hint="Zoom in to inspect character detail specs"
+              placement="right"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  onTickSound();
+                  setIsZoomSpecsOpen((prev) => {
+                    const next = !prev;
+                    if (next) setIsBreakdownOpen(false);
+                    return next;
+                  });
+                }}
+                aria-pressed={isZoomSpecsOpen}
+                aria-label={
+                  isZoomSpecsOpen
+                    ? 'Zoom out to full body model'
+                    : 'Zoom in for close-up character detail specs'
+                }
+                className={`${btnBase} ${isZoomSpecsOpen ? btnActive : btnIdle}`}
+              >
+                {isZoomSpecsOpen ? (
+                  <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                ) : (
+                  <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                )}
+                <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
+                  {isZoomSpecsOpen ? 'Full' : 'Zoom'}
+                </span>
+              </button>
+            </StudioTooltip>
+
+            <div
+              aria-hidden="true"
+              className="w-5 h-px bg-[#1B1815]/15 my-0.5"
+            />
+          </>
+        )}
+
+        <StudioTooltip
+          label="Studio Lighting"
+          hint="Drag key & rim lights around the model"
+          placement="right"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onTickSound();
+              setIsLightingPanelOpen((prev) => {
+                const next = !prev;
+                if (next && !studioLighting.enabled) {
+                  setStudioLighting((curr) =>
+                    applyStudioLightPreset('editorial', curr)
+                  );
+                }
+                return next;
+              });
+            }}
+            aria-pressed={isLightingPanelOpen || studioLighting.enabled}
+            aria-label="Toggle draggable studio lighting"
+            className={`${btnBase} ${
+              isLightingPanelOpen || studioLighting.enabled
+                ? 'bg-[#111111] text-[#FFC37A] border-[#111111] shadow-md'
+                : btnIdle
+            }`}
+          >
+            <Lightbulb className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
+              Lights
+            </span>
+          </button>
+        </StudioTooltip>
+
+        <StudioTooltip
+          label="Studio Photo Mode"
+          hint="Frame shots, apply film grades & save PNG"
+          placement="right"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onTickSound();
+              setIsZoomSpecsOpen(false);
+              setIsBreakdownOpen(false);
+              setIsLightingPanelOpen(false);
+              setIsPhotoMode(true);
+            }}
+            aria-label="Open Studio Photo Mode"
+            className={`${btnBase} ${btnIdle} hover:bg-[#111111] hover:text-white hover:border-[#111111]`}
+          >
+            <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
+              Photo
+            </span>
+          </button>
+        </StudioTooltip>
+      </aside>
+    );
+  };
+
+  /**
+   * Bottom Horizontal Axis: Compact single-line Drip/Aura/Shop dock strictly below the model.
+   * Never stacks into 2 rows on mobile so the dress-up model claims maximum vertical focus.
+   */
   const renderUnderModelDock = () => {
     if (formation === 'rollcall') return null;
     const isIrl = modelViewMode === 'irl';
 
     return (
-      <div className="shrink-0 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
+      <div className="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-row items-center justify-between gap-2 min-w-0">
         {dripStats ? (
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-none">
+            <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-none">
               <span className="inline-flex items-center gap-1 text-[#1B1815] whitespace-nowrap shrink-0">
                 <Flame className="w-3.5 h-3.5 text-[#FF6B57] shrink-0" />
                 <span>
@@ -1095,7 +1365,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 </span>
               )}
             </div>
-            <div className="mt-1 sm:mt-1.5 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
+            <div className="mt-1 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
               <div
                 className="h-full rounded-full sims4-meter-fill transition-all duration-300"
                 style={{ width: `${Math.max(10, dripStats.score)}%` }}
@@ -1120,7 +1390,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   itemIds: irlCheckoutItemIds,
                 })
               }
-              className="sims4-btn-confirm w-full sm:w-auto h-7 sm:h-9 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+              className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
               <span>Shop · ${irlCheckoutTotalUsd.toLocaleString()}</span>
@@ -1135,7 +1405,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             <button
               type="button"
               onClick={onOpenShopFit}
-              className="sims4-btn-confirm w-full sm:w-auto h-7 sm:h-9 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+              className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
               <span>
@@ -1150,12 +1420,92 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     );
   };
 
+  const activePhotoGradeCss = useMemo(() => {
+    if (!isPhotoMode) return undefined;
+    const g = PHOTO_GRADE_OPTIONS.find((opt) => opt.id === photoSettings.grade);
+    return g && g.cssFilter !== 'none' ? g.cssFilter : undefined;
+  }, [isPhotoMode, photoSettings.grade]);
+
+  const handleSnapStudioPhoto = useCallback(async () => {
+    if (isCapturingPhoto) return;
+    setIsCapturingPhoto(true);
+    onTickSound();
+    setShutterFlash(true);
+    window.setTimeout(() => setShutterFlash(false), 180);
+
+    try {
+      const dataUrl = await captureStudioPhotoDataUrl({
+        modelViewMode,
+        avatarCanvas: servedHeroCanvasRef.current,
+        irlPhotoSrc: activeIrlLook.photoSrc,
+        isIrlProductShowcase: Boolean(activeIrlLook.isProductShowcase),
+        backdrop: activeBackdropOption,
+        lighting: studioLighting,
+        photoSettings,
+        lookTitle:
+          modelViewMode === 'irl' ? activeIrlLook.title : activeLook.name,
+      });
+      if (dataUrl) {
+        setCapturedShots((prev) => [dataUrl, ...prev].slice(0, 12));
+        setActivePreviewShot(dataUrl);
+      }
+    } finally {
+      setIsCapturingPhoto(false);
+    }
+  }, [
+    isCapturingPhoto,
+    onTickSound,
+    modelViewMode,
+    activeIrlLook,
+    activeBackdropOption,
+    studioLighting,
+    photoSettings,
+    activeLook.name,
+  ]);
+
+  const handleDownloadStudioPhoto = useCallback((dataUrl: string) => {
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = `wclub-studio-${Date.now().toString(36)}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }, []);
+
   return (
     <div className="flex-1 min-h-0 flex flex-col justify-between gap-1.5">
-      {renderStageToolbar()}
+      {/* Top Horizontal Axis: Identity Strip OR Exterior Photo Mode Top Bar (Zero Model Overlap) */}
+      {isPhotoMode && formation === 'queue' ? (
+        <PhotoModeTopBar
+          settings={photoSettings}
+          onChangeSettings={setPhotoSettings}
+          lighting={studioLighting}
+          showLightTray={isLightingPanelOpen}
+          onToggleLightTray={() => {
+            setIsLightingPanelOpen((prev) => {
+              const next = !prev;
+              if (next && !studioLighting.enabled) {
+                setStudioLighting((curr) =>
+                  applyStudioLightPreset('editorial', curr)
+                );
+              }
+              return next;
+            });
+          }}
+          onExitPhotoMode={() => {
+            setActivePreviewShot(null);
+            setIsLightingPanelOpen(false);
+            setIsPhotoMode(false);
+          }}
+          onTickSound={onTickSound}
+        />
+      ) : (
+        renderStageToolbar()
+      )}
 
-      {/* Pure Unobstructed Hero-First Stage + Under-Model Aura/Drip/Shop Dock + Side-by-Side Fits & Pieces Sidebar */}
-      <div className="relative flex-1 min-h-0 flex flex-row gap-2 sm:gap-2.5 overflow-hidden">
+      {/* Dual-Axis Studio Workspace: [Left Vertical Tool Rail] | [100% Unobstructed Hero Stage] | [Right Wardrobe Drawer] */}
+      <div className="relative flex-1 min-h-0 flex flex-row gap-1.5 sm:gap-2.5 overflow-hidden">
+        {renderLeftStageToolRail()}
         <div className="flex-1 h-full min-h-0 min-w-0 flex flex-col gap-1.5">
         <div
           ref={stageContainerRef}
@@ -1183,6 +1533,24 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               : 'cursor-grab'
           }`}
         >
+          {/* Studio Lighting Backdrop Wash + Dynamic Floor Shadow (Works in Avatar & IRL Mode) */}
+          {formation === 'queue' && (
+            <StudioLightStageBackdropLayer lighting={studioLighting} />
+          )}
+
+          {/* Photo Mode Film Grade & Camera Zoom/Pan Subject Wrapper */}
+          <div
+            style={
+              isPhotoMode
+                ? {
+                    filter: activePhotoGradeCss,
+                    transform: `scale(${photoSettings.zoom}) translateY(${photoSettings.panY * 0.6}%)`,
+                    transformOrigin: '50% 60%',
+                  }
+                : undefined
+            }
+            className="relative w-full h-full transition-transform duration-150"
+          >
           {/* Drag & drop feedback: "Drop to wear" hint while hovering, burst when a piece lands */}
           {isDropTarget && (
             <div className="pointer-events-none absolute inset-0 z-30 flex items-start justify-center pt-3 sm:pt-4 px-2">
@@ -1222,6 +1590,20 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             <IrlModelDressedPhoto
               look={activeIrlLook}
               equippedItems={liveEquippedItems}
+              inBag={
+                lockerItemIds.includes('wcb-some-smooth') ||
+                liveEquippedItems.some((eq) => eq.itemId === 'wcb-some-smooth')
+              }
+              onProductShowcaseClick={(clickedLook) => {
+                if (clickedLook.id === 'some-smooth-wellness') {
+                  onSomeSmoothStageCheckout?.();
+                } else {
+                  onBuyIrlItems({
+                    look: clickedLook,
+                    itemIds: irlCheckoutItemIds,
+                  });
+                }
+              }}
             />
           )}
 
@@ -1259,10 +1641,29 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               ) : (
                 <>
 
+              {/* Selected Car Collection Background (Full-Fit Uncropped Behind Dress-Up Model) */}
+              <AnimatePresence mode="wait">
+                {isCarBackdrop && activeBackdropOption.imageSrc && (
+                  <motion.div
+                    key={activeBackdropOption.id}
+                    aria-hidden="true"
+                    initial={{ opacity: 0, scale: 1.02 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.99 }}
+                    transition={{ duration: 0.32, ease: 'easeOut' }}
+                    className="pointer-events-none absolute inset-0 z-[4] overflow-hidden"
+                  >
+                    <CarStageBackdrop backdrop={activeBackdropOption} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               {/* Soft Studio Spotlight & Ambient Aura Halo (Zero Hero Clutter) */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                className={`pointer-events-none absolute inset-0 z-[5] flex items-center justify-center transition-opacity duration-300 ${
+                  isCarBackdrop ? 'opacity-25' : 'opacity-100'
+                }`}
               >
                 <div
                   className="w-[340px] sm:w-[480px] h-[340px] sm:h-[480px] rounded-full blur-3xl transition-all duration-500"
@@ -1318,7 +1719,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   {queueLooks.map((look, idx) => {
                     const rel = idx - queuePos;
                     const isServed = Math.abs(rel) < 0.45;
-                    if ((isWardrobeOpen || isMobileOrLowMemDevice()) && !isServed) return null;
+                    if (
+                      (isWardrobeOpen || isMobileOrLowMemDevice() || isCarBackdrop) &&
+                      !isServed
+                    )
+                      return null;
                     if (rel < -1.4 || rel > 1.6) return null;
 
                     const leftPct = isServed
@@ -1353,7 +1758,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         style={{
                           left: `${leftPct}%`,
                           bottom: `${bottomPx}px`,
-                          height: isServed ? 'calc(100% - 2px)' : 'calc(78% - 10px)',
+                          height: isServed ? 'calc(100% - 6px)' : 'calc(75% - 10px)',
                           zIndex,
                           opacity,
                           transform: `translateX(-50%) scale(${scale})`,
@@ -1363,7 +1768,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                           isServed
                             ? 'w-full max-w-[860px]'
                             : 'aspect-[3/5]'
-                        } flex items-end justify-center transition-[opacity] duration-200 ${
+                        } flex flex-col items-center justify-end transition-[opacity] duration-200 ${
                           isServed
                             ? 'pointer-events-none'
                             : 'cursor-pointer hover:opacity-75'
@@ -1377,9 +1782,16 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                           />
                         )}
 
+                        {/* Dedicated non-overlapping slot directly above the subject's head */}
+                        {isServed && (
+                          <div className="shrink-0 pt-1 pb-1 sm:pt-1.5 sm:pb-1.5 flex items-center justify-center">
+                            <FloatingJadeEmerald />
+                          </div>
+                        )}
+
                         <div
                           ref={isServed ? servedFigureRef : undefined}
-                          className={`relative h-full w-full flex items-end justify-center pointer-events-none ${
+                          className={`relative flex-1 min-h-0 w-full flex items-end justify-center pointer-events-none ${
                             isServed ? 'dressup-idle-sway' : ''
                           }`}
                         >
@@ -1508,15 +1920,69 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               />
             </Suspense>
           )}
+          </div>
+
+          {/* Directional Specular Sheen + Draggable Key/Rim Studio Light Handles */}
+          {formation === 'queue' && (
+            <StudioLightFrontWashAndHandles
+              lighting={studioLighting}
+              onChangeLighting={setStudioLighting}
+              interactiveHandles={isLightingPanelOpen || isPhotoMode}
+              stageContainerRef={stageContainerRef}
+            />
+          )}
+
+          {/* Non-Blocking Hairline Photo Mode Viewfinder Brackets & Captured Preview Sheet */}
+          {formation === 'queue' && isPhotoMode && (
+            <PhotoModeStageFrame
+              settings={photoSettings}
+              flashPulse={shutterFlash}
+              capturedShots={capturedShots}
+              activePreviewShot={activePreviewShot}
+              onSelectPreviewShot={setActivePreviewShot}
+              onDownloadShot={handleDownloadStudioPhoto}
+              onShareShot={onOpenSocialShare}
+            />
+          )}
         </div>
 
-        {/* Grounded Aura · Drip · Shop Fit Dock Strictly Under Model */}
-        {renderUnderModelDock()}
+        {/* Bottom Horizontal Axis Strictly BELOW the Model Stage (Zero Overlap!) */}
+        {formation === 'queue' && isLightingPanelOpen && (
+          <StudioLightControlsBar
+            lighting={studioLighting}
+            onChangeLighting={setStudioLighting}
+            onClose={() => setIsLightingPanelOpen(false)}
+            onTickSound={onTickSound}
+          />
+        )}
+
+        {formation === 'queue' && isPhotoMode ? (
+          <PhotoModeBottomDock
+            settings={photoSettings}
+            onChangeSettings={setPhotoSettings}
+            canRotateAvatar={modelViewMode === 'avatar'}
+            onRotateAvatar={() => {
+              if (activePoseId !== 'default') {
+                onSelectPose('default');
+              }
+              onChangeTurntableStep(
+                (turntableStep + 1) % MODEL_TURNTABLE_ANGLES.length
+              );
+            }}
+            onSnapPhoto={handleSnapStudioPhoto}
+            isCapturing={isCapturingPhoto}
+            capturedShots={capturedShots}
+            onSelectPreviewShot={setActivePreviewShot}
+            onTickSound={onTickSound}
+          />
+        ) : (
+          !isLightingPanelOpen && renderUnderModelDock()
+        )}
         </div>
 
         {/* Docked Side-by-Side Fits & Pieces Sidebar (Always Beside Model for Instant Drag & Drop) */}
         <AnimatePresence initial={false}>
-          {isWardrobeOpen && (
+          {isWardrobeOpen && !isPhotoMode && (
             <motion.aside
               key="wardrobe-drawer"
               initial={{ opacity: 0, x: 24 }}
@@ -1559,14 +2025,15 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 ownedAvatarItemIds={ownedAvatarItemIds}
                 pricingMode={modelViewMode === 'irl' ? 'usd' : 'ws'}
                 activeIrlLook={modelViewMode === 'irl' ? activeIrlLook : null}
+                lockerItemIds={lockerItemIds}
               />
             </motion.aside>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Compact Garment Rail Strictly Below the Turntable Hero (Hidden when Wardrobe is Open or in Live Runway Lineup) */}
-      {!isWardrobeOpen && formation !== 'rollcall' && (
+      {/* Compact Garment Rail Strictly Below the Turntable Hero (Hidden when Wardrobe is Open, Photo Mode, or Live Runway Lineup) */}
+      {!isWardrobeOpen && !isPhotoMode && formation !== 'rollcall' && (
         <div className="shrink-0">
           <HangTagRail
             items={railItems}

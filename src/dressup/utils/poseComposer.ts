@@ -153,17 +153,17 @@ function trimAndGroundCanvas(
 
   if (maxX <= minX || maxY <= minY) return canvas;
 
-  const padX = 18;
-  const padTop = 10;
-  const padBottom = 4;
+  const padX = 4;
+  const padTop = 0;
+  const padBottom = 0;
   const cropW = maxX - minX + 1;
   const cropH = maxY - minY + 1;
 
   const outH = targetHeight;
-  const scale = Math.min(1.06, (outH - padTop - padBottom) / Math.max(1, cropH));
+  const scale = (outH - padTop - padBottom) / Math.max(1, cropH);
   const drawW = Math.round(cropW * scale);
   const drawH = Math.round(cropH * scale);
-  const outW = Math.max(drawW + padX * 2, Math.round(outH * 0.42));
+  const outW = Math.max(drawW + padX * 2, Math.round(outH * 0.36));
 
   const out = document.createElement('canvas');
   out.width = outW;
@@ -749,6 +749,24 @@ function renderEditorialTilt(
 }
 
 /**
+ * Natural relaxed standing rig that lowers wide T-pose arms smoothly to the
+ * model's sides so T-pose base models (like Base #2) stand at full portrait
+ * height on Front & Back instead of shrinking down to fit their outstretched arms.
+ */
+export const RELAXED_STANDING_RIG: PoseRigSpec = {
+  torsoLeanDeg: 0,
+  headTiltDeg: 0,
+  leftShoulderDeg: -77,
+  leftElbowDeg: -5,
+  rightShoulderDeg: 77,
+  rightElbowDeg: 5,
+  leftHipDeg: 0,
+  leftKneeDeg: 0,
+  rightHipDeg: 0,
+  rightKneeDeg: 0,
+};
+
+/**
  * Transforms an already-dressed Virtual Try-On canvas into the chosen static Y2K
  * model pose while preserving 100% of the equipped outfit and accessories.
  */
@@ -757,11 +775,23 @@ export function composePosedTryOnCanvas(
   anatomy: BodyAnatomy,
   pose: ModelPoseOption
 ): HTMLCanvasElement {
-  if (pose.id === 'default') return dressed;
+  if (pose.id === 'default') {
+    return anatomy.isTPose
+      ? renderArticulatedTPose(dressed, anatomy, RELAXED_STANDING_RIG)
+      : dressed;
+  }
 
   if (anatomy.isTPose && pose.rig) {
     return renderArticulatedTPose(dressed, anatomy, pose.rig);
   }
 
-  return renderEditorialTilt(dressed, pose.editorialTiltDeg ?? 0);
+  const base = anatomy.isTPose
+    ? renderArticulatedTPose(dressed, anatomy, RELAXED_STANDING_RIG)
+    : dressed;
+  const tilted = renderEditorialTilt(base, pose.editorialTiltDeg ?? 0);
+  if (base !== dressed && tilted !== base) {
+    base.width = 0;
+    base.height = 0;
+  }
+  return tilted;
 }

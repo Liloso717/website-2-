@@ -10,6 +10,7 @@ import {
   type DirectThread,
 } from '../services/collabDeals';
 import { CollabStatusBadge, DirectThreadView, useLatestCollabOffers } from './CollabOffersBoard';
+import { WClubSocialLooksGrid } from './WClubSocialLooksGrid';
 import { ensureGuestAuth } from '../firebase';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -31,6 +32,7 @@ import {
   Globe,
   Heart,
   KeyRound,
+  LayoutGrid,
   Lightbulb,
   Link2,
   Lock,
@@ -472,7 +474,7 @@ export function SocialWallModal({
     return 'chat';
   });
   const [chatSubView, setChatSubView] = useState<
-    'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
+    'looks' | 'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
   >(
     initialSectionTab === 'profile'
       ? 'profile'
@@ -480,7 +482,7 @@ export function SocialWallModal({
       ? 'mentions'
       : initialSectionTab === 'deals'
       ? 'deals'
-      : 'feed'
+      : 'looks'
   );
   const [ownProfileResetNonce, setOwnProfileResetNonce] = useState<number>(0);
   const [feedTab, setFeedTab] = useState<'for-you'>('for-you');
@@ -1156,7 +1158,7 @@ export function SocialWallModal({
   };
 
   const isSocialFeedMode =
-    (sectionTab === 'chat' && (chatSubView === 'feed' || chatSubView === 'deals')) ||
+    (sectionTab === 'chat' && (chatSubView === 'looks' || chatSubView === 'feed' || chatSubView === 'deals')) ||
     sectionTab === 'notes' ||
     sectionTab === 'forum' ||
     sectionTab === 'suggestions';
@@ -1169,7 +1171,9 @@ export function SocialWallModal({
 
   const sectionTitle =
     sectionTab === 'chat'
-      ? chatSubView === 'deals'
+      ? chatSubView === 'looks'
+        ? 'WClub Social · 3D Looks'
+        : chatSubView === 'deals'
         ? 'Talent & Deals'
         : chatSubView === 'feed'
         ? 'WClub Social'
@@ -1192,7 +1196,8 @@ export function SocialWallModal({
       ? 'Forum & Votes'
       : 'Feedback & Votes';
 
-  const isHomeFeedActive = sectionTab === 'chat' && (chatSubView === 'feed' || chatSubView === 'deals');
+  const isHomeFeedActive =
+    sectionTab === 'chat' && (chatSubView === 'looks' || chatSubView === 'feed' || chatSubView === 'deals');
 
   // ---------------------------------------------------------------------------
   // Twitter-style navigation (left sidebar on wide screens, drawer on phones)
@@ -1205,6 +1210,19 @@ export function SocialWallModal({
     Icon: React.ComponentType<{ className?: string }>;
     onClick: () => void;
   }> = [
+        {
+          id: 'looks',
+          label: '3D Looks Grid',
+          meta: 'Player 3D & outfit fits',
+          active: sectionTab === 'chat' && chatSubView === 'looks',
+          Icon: LayoutGrid,
+          onClick: () => {
+            setSectionTab('chat');
+            setChatSubView('looks');
+            setShowAppMenu(false);
+            onTriggerHaptic(5);
+          },
+        },
         {
           id: 'feed',
           label: 'For You',
@@ -1501,14 +1519,25 @@ export function SocialWallModal({
         </button>
       </header>
 
-      {/* CLEAN 2-TAB BAR: FOR YOU · PROFILE */}
+      {/* CLEAN 3-TAB BAR: 3D LOOKS · FOR YOU · PROFILE */}
       <div
         role="tablist"
         aria-label="WClub Social tabs"
-        className="grid grid-cols-2 border-b border-neutral-100 bg-white"
+        className="grid grid-cols-3 border-b border-neutral-100 bg-white"
       >
         {(
           [
+            {
+              id: 'looks',
+              label: '3D Looks',
+              active: sectionTab === 'chat' && chatSubView === 'looks',
+              onClick: () => {
+                setSectionTab('chat');
+                setChatSubView('looks');
+                setShowAppMenu(false);
+                onTriggerHaptic(5);
+              },
+            },
             {
               id: 'for-you',
               label: 'For You',
@@ -1645,10 +1674,11 @@ export function SocialWallModal({
         </div>
       )}
 
-      {/* SECTION 1: WCLUB SOCIAL FEED, DEALS, PROFILE & GROUP CHAT */}
+      {/* SECTION 1: WCLUB SOCIAL 3D LOOKS GRID, FEED, DEALS, PROFILE & GROUP CHAT */}
       {sectionTab === 'chat' && (
         <div
           className={
+            chatSubView === 'looks' ||
             chatSubView === 'feed' ||
             chatSubView === 'deals' ||
             chatSubView === 'following' ||
@@ -1658,7 +1688,14 @@ export function SocialWallModal({
               : 'p-3.5 sm:p-4 space-y-3.5 pb-20 overflow-visible'
           }
         >
-          {chatSubView === 'feed' ||
+          {chatSubView === 'looks' ? (
+            <WClubSocialLooksGrid
+              listenerProfile={listenerProfile}
+              onNavigateModal={onNavigateModal}
+              onTriggerHaptic={onTriggerHaptic}
+              onRecordCommunityAction={onRecordCommunityAction}
+            />
+          ) : chatSubView === 'feed' ||
           chatSubView === 'deals' ||
           chatSubView === 'following' ||
           chatSubView === 'followers' ||

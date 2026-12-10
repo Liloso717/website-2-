@@ -27,6 +27,7 @@ import {
 import { ItemArtwork } from './ItemArtwork';
 import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
+import { STOREFRONT_BAG_UPDATED_EVENT } from '../utils/storefrontBag';
 
 export interface StreamEquivalence {
   avgPaidStreams: number;
@@ -241,6 +242,19 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
   useEffect(() => {
     setSection(initialSection);
   }, [initialSection]);
+
+  useEffect(() => {
+    const handleExternalBagSync = () => {
+      setBag(loadBag());
+    };
+    window.addEventListener(STOREFRONT_BAG_UPDATED_EVENT, handleExternalBagSync);
+    return () => {
+      window.removeEventListener(
+        STOREFRONT_BAG_UPDATED_EVENT,
+        handleExternalBagSync
+      );
+    };
+  }, []);
 
   useEffect(() => {
     if (collectorName && !buyerName) setBuyerName(collectorName);
@@ -498,7 +512,7 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
               </span>
             </div>
             <p className="text-[13px] text-white/55 mt-1">
-              Shop IRL apparel, physical 12&quot; Vinyl LPs, CDs &amp; Cassette Tapes (shipped to your door), plus Digital Vinyls.
+              Shop IRL apparel, Some Smooth wellness drink, physical 12&quot; Vinyl LPs, CDs &amp; Cassette Tapes (shipped to your door), plus Digital Vinyls.
             </p>
           </div>
 

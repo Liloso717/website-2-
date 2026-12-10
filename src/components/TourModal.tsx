@@ -70,8 +70,9 @@ import { RadioAdsView } from './tour/RadioAdsView';
 import { VirtualAmbassadorView } from './tour/VirtualAmbassadorView';
 import { IrlAmbassadorView } from './tour/IrlAmbassadorView';
 export { type BookingSubView } from './tour/types';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-const WorldBookingMap = lazy(() =>
+const WorldBookingMap = lazyWithRetry(() =>
   import('./WorldBookingMap').then((m) => ({ default: m.WorldBookingMap }))
 );
 

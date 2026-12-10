@@ -34,6 +34,7 @@ export const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: 'bling', label: 'Bling' },
   { id: 'fits', label: 'Fits' },
   { id: 'props', label: 'Props' },
+  { id: 'cars', label: 'Cars' },
   { id: 'stage', label: 'Stage' },
 ];
 
@@ -1069,7 +1070,23 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     baseWidthPct: 16,
     tagline: 'Crisp four-point studio star glint.',
   },
-  // W CLUB MERCH COLLECTION — IRL PHYSICAL MUSIC & FULL APPAREL COVERAGE
+  // W CLUB MERCH COLLECTION — IRL PHYSICAL MUSIC, WELLNESS & FULL APPAREL COVERAGE
+  {
+    id: 'wcb-some-smooth',
+    name: 'Some Smooth · Wellness Drink',
+    category: 'props',
+    slot: 'free',
+    merchCategory: 'wellness',
+    availability: 'in_stock',
+    price: 8,
+    zLayer: 'front',
+    heroAnchor: { x: 75, y: 55, scale: 0.72, rotation: -6 },
+    frontAnchor: { x: 75, y: 55, scale: 0.76, rotation: -6 },
+    profileAnchor: { x: 73, y: 54, scale: 0.72, rotation: -5 },
+    baseWidthPct: 14,
+    tagline:
+      '16 fl oz (473 mL) health & wellness supplement drink — real fruit, vegetables, electrolytes, low in sugar & high protein · Nourish · Energize · Stay Fresh · Ships IRL.',
+  },
   {
     id: 'wcb-vinyl-lp',
     name: '12" Vinyl LP (IRL Physical)',
@@ -1434,6 +1451,30 @@ export const BACKDROPS: BackdropOption[] = [
     stageClass: 'y2k-spotlight-backdrop',
     editionLabel: 'VIP Runway',
   },
+  {
+    id: 'car-maybach-s680',
+    name: 'Maybach S 680 Bronze',
+    subtitle: 'Two-tone copper & champagne · Monoblock rims',
+    price: 0,
+    previewClass: 'bg-[#F3F2EE]',
+    stageClass: 'bg-gradient-to-b from-[#E9EBEE] via-[#F7F8FA] to-[#FFFFFF]',
+    editionLabel: 'Garage Collection',
+    isCar: true,
+    imageSrc: '/assets/aistudio/3AC3B5CB-D374-4D3B-9A4D-A03E7100AFC8_9f7fd380.png',
+    mobileObjectPosition: '50% 80%',
+  },
+  {
+    id: 'car-teal-supercar',
+    name: 'Aqua Y2K Supercar',
+    subtitle: 'Mid-engine teal exotic · 3-spoke silver wheels',
+    price: 0,
+    previewClass: 'bg-[#F8F8F8]',
+    stageClass: 'bg-gradient-to-b from-[#F4F4F4] via-[#FAFAFA] to-[#F2F2F2]',
+    editionLabel: 'Garage Collection',
+    isCar: true,
+    imageSrc: '/assets/aistudio/IMG_4102_c7b19ce2.jpeg',
+    mobileObjectPosition: '70% 82%',
+  },
 ];
 
 export const PRESET_LOOKS: PresetLook[] = [
@@ -1650,6 +1691,15 @@ const ITEM_PARTNER_DIRECTORY: Record<
     stockLabel: 'Authenticated · Ships IRL',
     sizes: ['9', '10', '11'],
     query: 'platinum square signet ring',
+  },
+  'wcb-some-smooth': {
+    brand: 'TheWclubbiggs',
+    retailer: 'TheWclubbiggs IRL',
+    commissionPct: 15,
+    fulfillmentType: 'phygital-direct',
+    stockLabel: 'In Stock · Ships IRL',
+    sizes: ['16 fl oz (473 mL)'],
+    query: 'some smooth health wellness supplement drink',
   },
   'wcb-vinyl-lp': {
     brand: 'TheWclubbiggs',

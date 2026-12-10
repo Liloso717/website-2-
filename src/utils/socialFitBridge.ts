@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { BackdropId, EquippedItem, SuitColorwayId } from '../dressup/types/wardrobe';
+import type { BackdropId, EquippedItem, ModelPoseId, SuitColorwayId } from '../dressup/types/wardrobe';
+import type { AvatarModelBaseId } from '../dressup/utils/modelBaseExtractor';
 import { BACKDROPS, getItemById, SUIT_COLORWAYS, WARDROBE_ITEMS } from '../dressup/data/wardrobe';
 import type { SavedCustomLook } from '../dressup/data/lookbook';
 
@@ -17,6 +18,8 @@ export interface SocialFitMeta {
   location?: string;
   colorwayId?: SuitColorwayId;
   backdropId?: BackdropId;
+  modelBaseId?: AvatarModelBaseId;
+  poseId?: ModelPoseId;
   itemIds?: string[];
   caption?: string;
 }
@@ -27,12 +30,20 @@ export interface SelectableGameFit {
   sourceLabel: string;
   colorwayId: SuitColorwayId;
   backdropId: BackdropId;
+  modelBaseId?: AvatarModelBaseId;
   itemIds: string[];
 }
 
 const VALID_COLORWAYS = new Set<string>(SUIT_COLORWAYS.map((c) => c.id));
 const VALID_BACKDROPS = new Set<string>(BACKDROPS.map((b) => b.id));
 const VALID_ITEMS = new Set<string>(WARDROBE_ITEMS.map((i) => i.id));
+const VALID_MODEL_BASES = new Set<string>([
+  'base-1',
+  'base-1-shades',
+  'base-2',
+  'base-2-amber',
+  'base-3',
+]);
 
 const REPLY_PREFIX_RE = /^\[reply:([^\]]+)\]\s*/i;
 const FIT_PREFIX_RE = /^\[fit:(game|irl)\|([^\]]*)\]\s*/i;
@@ -66,6 +77,11 @@ export function consumePendingSocialFit(): SocialFitMeta | null {
         typeof parsed.backdropId === 'string' && VALID_BACKDROPS.has(parsed.backdropId)
           ? (parsed.backdropId as BackdropId)
           : 'studio',
+      modelBaseId:
+        typeof parsed.modelBaseId === 'string' && VALID_MODEL_BASES.has(parsed.modelBaseId)
+          ? (parsed.modelBaseId as AvatarModelBaseId)
+          : 'base-1',
+      poseId: typeof parsed.poseId === 'string' ? (parsed.poseId as ModelPoseId) : undefined,
       itemIds: Array.isArray(parsed.itemIds)
         ? parsed.itemIds.filter((id): id is string => typeof id === 'string' && VALID_ITEMS.has(id))
         : [],

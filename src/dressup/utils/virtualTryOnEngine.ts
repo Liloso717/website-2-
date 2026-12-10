@@ -306,7 +306,7 @@ function detectBodyAnatomy(
     if (y >= 0 && y < h && rowMinX[y] >= 0) {
       const span = rowMaxX[y] - rowMinX[y];
       if (span > maxUpperSpan) maxUpperSpan = span;
-      if (span > Math.max(w * 0.54, torsoHalfW * 4.2)) {
+      if (span > Math.max(w * 0.52, torsoHalfW * 2.55)) {
         if (!foundTPose) {
           armTopY = y;
           foundTPose = true;
@@ -625,7 +625,11 @@ async function getBaseModelAssets(
 
     const waistOverride =
       twin?.waistRatio ??
-      (modelBaseId === 'base-2' || modelBaseId === 'base-3' ? 0.5 : undefined);
+      (modelBaseId === 'base-2' ||
+      modelBaseId === 'base-2-amber' ||
+      modelBaseId === 'base-3'
+        ? 0.5
+        : undefined);
     const anatomy = detectBodyAnatomy(
       alpha,
       luma,
@@ -2112,7 +2116,9 @@ export async function renderVirtualTryOnCanvas(
 
   const { canvas: out, anatomy: a } = synthesized;
   const finalCanvas =
-    pose.id !== 'default' ? composePosedTryOnCanvas(out, a, pose) : out;
+    pose.id !== 'default' || (!digitalTwin && a.isTPose)
+      ? composePosedTryOnCanvas(out, a, pose)
+      : out;
   if (finalCanvas !== out) {
     releaseCanvas(out);
   }
