@@ -370,15 +370,14 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
       torso.style.transform = `rotate(${(-sample.hipSwayDeg * 0.42).toFixed(2)}deg)`;
     }
     const pieceStride = sample.hipSwayDeg / 4.6;
-    const lockToStride = sample.phase === 'approach' || sample.phase === 'exit';
     const pieceNodes = piecesRef.current?.querySelectorAll<HTMLElement>('[data-piece]');
     if (pieceNodes) {
       pieceNodes.forEach((node) => {
-        const motion = stridePieceStyle(node.dataset.piece || '', pieceStride);
-        if (!motion || !lockToStride) {
+        const motion = manual ? undefined : stridePieceStyle(node.dataset.piece || '', pieceStride);
+        if (!motion) {
+          node.style.animation = manual ? 'none' : '';
           node.style.transform = '';
           node.style.transformOrigin = '';
-          node.style.animation = '';
           return;
         }
         node.style.animation = 'none';
@@ -404,16 +403,6 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
       'stroke-opacity',
       (0.28 + bloom * 0.25).toFixed(3)
     );
-    const stride = Math.max(-1, Math.min(1, sample.hipShiftPx / 7.2));
-    walker?.querySelectorAll<HTMLElement>('[data-stride-piece]').forEach((node) => {
-      const motion = stridePieceStyle(node.dataset.stridePiece || '', stride);
-      if (!motion) {
-        node.style.transform = '';
-        return;
-      }
-      node.style.transform = motion.transform;
-      node.style.transformOrigin = motion.transformOrigin;
-    });
 
     const key = `${sample.angle}|${sample.poseId}`;
     if (key !== figureKeyRef.current) {
