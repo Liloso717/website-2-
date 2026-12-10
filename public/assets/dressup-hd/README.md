@@ -7,3 +7,8 @@ Missing files fall back to the original flat-lay crop automatically.
 - mrbiggs-bust-chain.png
 - croc-fedora.png
 - croc-loafers.png
+
+Transparent cut-outs already wired in (no white keying applied):
+
+- iced-jesus-piece.webp
+- crystal-locs-medallion.webp

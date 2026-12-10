@@ -109,6 +109,8 @@ export function getItemDripAura(item: WardrobeItem): ItemDripAura {
     'croc-loafers',
     'mrbiggs-bust-chain',
     'iced-gold-pendant',
+    'iced-jesus-piece',
+    'crystal-locs-medallion',
     'chrono-watch',
     'gold-diamond-watch',
     'iced-crown',
