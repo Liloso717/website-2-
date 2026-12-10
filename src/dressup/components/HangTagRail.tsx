@@ -53,7 +53,7 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
     moved: boolean;
     axisLocked: 'x' | 'y' | null;
   } | null>(null);
-  const suppressNextClickRef = useRef(false);
+  const suppressClickUntilRef = useRef(0);
 
   const safeItems = useMemo(() => (items.length > 0 ? items : []), [items]);
   const singleSetWidth = Math.max(TAG_SLOT_WIDTH, safeItems.length * TAG_SLOT_WIDTH);
@@ -80,8 +80,7 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
   };
 
   const handleTagClick = (item: WardrobeItem) => {
-    if (suppressNextClickRef.current) {
-      suppressNextClickRef.current = false;
+    if (Date.now() < suppressClickUntilRef.current) {
       return;
     }
     onEquipItem(item);
@@ -107,7 +106,6 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
       return;
     }
     if ((e.target as HTMLElement).closest('button')) return;
-    suppressNextClickRef.current = false;
     railDragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
@@ -125,12 +123,14 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
 
     if (drag.axisLocked === null) {
       if (totalDy > 6 && totalDy > totalDx) {
+        suppressClickUntilRef.current = Date.now() + 350;
         railDragRef.current = null;
         return;
       }
       if (totalDx > 6 && totalDx >= totalDy) {
         drag.axisLocked = 'x';
         drag.moved = true;
+        suppressClickUntilRef.current = Date.now() + 350;
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -153,7 +153,7 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
   const handleRailPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (railDragRef.current) {
       if (railDragRef.current.moved) {
-        suppressNextClickRef.current = true;
+        suppressClickUntilRef.current = Date.now() + 350;
       }
       railDragRef.current = null;
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {

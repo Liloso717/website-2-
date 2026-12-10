@@ -216,6 +216,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     lastTime: number;
     moved: boolean;
     axisLocked: 'x' | 'y' | null;
+    startStep: number;
   } | null>(null);
   const pedestalDragRef = useRef<{ startX: number; startStep: number } | null>(
     null
@@ -497,14 +498,16 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     }
   };
 
-  // Drag open stage horizontally to slide through the runway lineup carousel (axis-locked so vertical scroll never jams on mobile)
+  // Drag open stage horizontally:
+  // - While dressing up (isWardrobeOpen), spins the 360° model base instead of swapping onto random preset outfits.
+  // - When browsing the full runway queue (wardrobe closed), slides smoothly through the lineup carousel.
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (formation === 'rollcall') return;
     if ((e.target as HTMLElement).closest('button, [data-turntable="true"]')) {
       return;
     }
     velRef.current = 0;
-    targetPosRef.current = null;
+    targetPosRef.current = isWardrobeOpen ? 0 : null;
     dragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
@@ -512,6 +515,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       lastTime: performance.now(),
       moved: false,
       axisLocked: null,
+      startStep: turntableStep,
     };
   };
 
@@ -531,7 +535,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         drag.moved = true;
         drag.lastX = e.clientX;
         drag.lastTime = performance.now();
-        setIsDraggingLine(true);
+        if (!isWardrobeOpen) {
+          setIsDraggingLine(true);
+        }
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -540,6 +546,24 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       } else {
         return;
       }
+    }
+
+    // In active dress-up mode, dragging horizontally spins the 360° avatar without attaching preset clothes
+    if (isWardrobeOpen) {
+      if (modelViewMode === 'avatar' && !isZoomSpecsOpen && !isBreakdownOpen) {
+        const totalDx = e.clientX - drag.startX;
+        const stepDelta = Math.round(totalDx / 75);
+        const len = MODEL_TURNTABLE_ANGLES.length;
+        const nextStep = (((drag.startStep + stepDelta) % len) + len) % len;
+        if (nextStep !== turntableStep) {
+          if (activePoseId !== 'default') onSelectPose('default');
+          onChangeTurntableStep(nextStep);
+          onTickSound();
+        }
+      }
+      drag.lastX = e.clientX;
+      drag.lastTime = performance.now();
+      return;
     }
 
     const now = performance.now();
@@ -607,6 +631,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       ) {
         return;
       }
+      if (isWardrobeOpen && formation === 'queue') {
+        return;
+      }
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stepActiveLook(-1);
@@ -617,9 +644,12 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepActiveLook]);
+  }, [stepActiveLook, isWardrobeOpen, formation]);
 
   const handleStageWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    // Never switch onto preset outfits while actively dressing up the live model
+    if (isWardrobeOpen && formation === 'queue') return;
+
     // Never hijack vertical page/modal scrolling — only scrub the look carousel on horizontal or Shift+wheel gestures
     const isHorizontalGesture = Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey;
     if (!isHorizontalGesture) return;
@@ -642,16 +672,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     setQueuePos(next);
   };
 
+  // Scrolling the bottom hang-tag rail only scrolls the rail — never swaps the model onto a preset outfit
   const handleRailScrollDelta = (deltaPx: number) => {
-    setRailDriftPx((prev) => prev + deltaPx * 0.35);
-    velRef.current = 0;
-    const next = Math.max(
-      0,
-      Math.min(maxIndex, posRef.current + deltaPx / 420)
-    );
-    posRef.current = next;
-    targetPosRef.current = Math.max(0, Math.min(maxIndex, Math.round(next)));
-    setQueuePos(next);
+    setRailDriftPx((prev) => prev + deltaPx);
   };
 
   const ensureLiveLookEditable = useCallback(() => {
@@ -667,12 +690,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     const itemId = e.dataTransfer.getData('text/plain');
     const item = getItemById(itemId);
     if (!item) return;
-    if (!activeLook.isUserLive && activeLook.preset) {
-      onEquipItemOnLive(item, undefined, activeLook.preset);
-      serveLookAt(0);
-    } else {
-      onEquipItemOnLive(item);
-    }
+    onEquipItemOnLive(item);
+    if (!activeLook.isUserLive) serveLookAt(0);
   };
 
   // Touch & mouse drag & drop from the Fits & Pieces sidebar (see utils/pieceDrag.ts)
@@ -689,12 +708,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     if (!detail.itemId) return;
     const item = getItemById(detail.itemId);
     if (!item) return;
-    if (!activeLook.isUserLive && activeLook.preset) {
-      onEquipItemOnLive(item, undefined, activeLook.preset);
-      serveLookAt(0);
-    } else {
-      onEquipItemOnLive(item);
-    }
+    onEquipItemOnLive(item);
+    if (!activeLook.isUserLive) serveLookAt(0);
     setDropFlashKey((k) => k + 1);
   };
   useEffect(() => {
@@ -721,12 +736,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   }, []);
 
   const handleRailEquip = (item: WardrobeItem) => {
-    if (!activeLook.isUserLive && activeLook.preset) {
-      onEquipItemOnLive(item, undefined, activeLook.preset);
-      serveLookAt(0);
-    } else {
-      onEquipItemOnLive(item);
-    }
+    onEquipItemOnLive(item);
+    if (!activeLook.isUserLive) serveLookAt(0);
   };
 
   const activeStageBackdropClass =

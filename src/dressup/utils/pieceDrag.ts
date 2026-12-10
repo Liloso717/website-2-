@@ -39,10 +39,10 @@ export interface StartDragOptions {
   label?: string;
 }
 
-const LONG_PRESS_MS = 180;
-const TOUCH_SCROLL_CANCEL_PX = 10;
-const TOUCH_PULL_LEFT_PX = 11;
-const MOUSE_START_PX = 6;
+const LONG_PRESS_MS = 340;
+const TOUCH_SCROLL_CANCEL_PX = 9;
+const TOUCH_PULL_LEFT_PX = 28;
+const MOUSE_START_PX = 10;
 
 function vibrate(pattern: number | number[]) {
   try {
@@ -54,7 +54,16 @@ function vibrate(pattern: number | number[]) {
 
 function isOverDropZone(x: number, y: number): boolean {
   const el = document.elementFromPoint(x, y);
-  return !!el?.closest('[data-dress-drop-zone]');
+  const zone = el?.closest('[data-dress-drop-zone]') as HTMLElement | null;
+  if (!zone) return false;
+  const r = zone.getBoundingClientRect();
+  const inset = 12;
+  return (
+    x >= r.left + inset &&
+    x <= r.right - inset &&
+    y >= r.top + inset &&
+    y <= r.bottom - inset
+  );
 }
 
 function dropZoneCenter(): { x: number; y: number } | null {
@@ -215,18 +224,20 @@ function onMove(e: PointerEvent) {
 
   if (!drag.ghost) {
     if (drag.pointerType === 'touch') {
-      // Pull sideways (left toward the model stage) picks up the piece immediately
-      // from a vertical right-hand sidebar without waiting for a long press.
-      if (drag.sidebarPull && dx < -TOUCH_PULL_LEFT_PX && absX > absY * 1.25) {
+      // Pull deliberately sideways left (with minimal vertical drift) to pick up a piece
+      // from a vertical right-hand sidebar without interfering with scrolling.
+      if (drag.sidebarPull && dx < -TOUCH_PULL_LEFT_PX && absX > absY * 1.8 && absY < 14) {
         drag.lastX = e.clientX;
         drag.lastY = e.clientY;
         pickUp(drag);
       } else if (absY > TOUCH_SCROLL_CANCEL_PX && absY >= absX) {
-        // Vertical gesture = scrolling the sidebar list smoothly.
+        // Vertical gesture = scrolling the sidebar list smoothly; suppress stray trailing click.
+        suppressClickUntil = Date.now() + 350;
         cleanup();
         active = null;
         return;
-      } else if (dist > TOUCH_SCROLL_CANCEL_PX && !drag.sidebarPull) {
+      } else if (dist > TOUCH_SCROLL_CANCEL_PX && (!drag.sidebarPull || dx > 0)) {
+        suppressClickUntil = Date.now() + 350;
         cleanup();
         active = null;
         return;
@@ -254,7 +265,16 @@ function onUp(e: PointerEvent) {
   if (!drag || e.pointerId !== drag.pointerId) return;
   cleanup();
   active = null;
-  if (!drag.ghost) return; // plain tap: the normal click handler equips it
+  if (!drag.ghost) {
+    // If the finger drifted during a touch gesture, don't let a stray click equip a random piece
+    if (
+      drag.pointerType === 'touch' &&
+      Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > TOUCH_SCROLL_CANCEL_PX
+    ) {
+      suppressClickUntil = Date.now() + 350;
+    }
+    return;
+  }
   const dropped = isOverDropZone(e.clientX, e.clientY);
   finish(drag, dropped);
   if (dropped) {
