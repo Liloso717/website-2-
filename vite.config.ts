@@ -45,23 +45,19 @@ export default defineConfig(() => {
       reportCompressedSize: false,
       rolldownOptions: {
         output: {
-          manualChunks(id) {
-            if (id.includes('node_modules/@firebase') || id.includes('node_modules/firebase')) {
-              return 'vendor-firebase';
-            }
-            if (
-              id.includes('node_modules/react/') ||
-              id.includes('node_modules/react-dom/') ||
-              id.includes('node_modules/scheduler/')
-            ) {
-              return 'vendor-react';
-            }
-            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
-              return 'vendor-motion';
-            }
-            if (id.includes('node_modules/three')) return 'vendor-three';
-            if (id.includes('src/data/appleMusicFullCatalog')) return 'apple-catalog';
-            if (id.includes('src/data/soundcloudPlaylist')) return 'music-catalog';
+          // Named vendor groups. Higher priority wins, so React is always kept in
+          // vendor-react. Before this, React's core was pulled into vendor-motion
+          // (motion depends on React), which forced the whole motion library to
+          // download before the first screen could show.
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 50 },
+              { name: 'vendor-firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/, priority: 40 },
+              { name: 'vendor-three', test: /node_modules[\\/]three[\\/]/, priority: 30 },
+              { name: 'vendor-motion', test: /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/, priority: 20 },
+              { name: 'apple-catalog', test: /src[\\/]data[\\/]appleMusicFullCatalog/, priority: 10 },
+              { name: 'music-catalog', test: /src[\\/]data[\\/]soundcloudPlaylist/, priority: 10 },
+            ],
           },
         },
       },
