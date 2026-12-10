@@ -1677,7 +1677,7 @@ function buildFanBookingSystemInstruction(context: {
     'You are the fast, friendly AI concierge for mrbiggs717o (Thewclubbiggs® / The W Club Biggs LLC), Nashville Rap & Pop artist.',
     catalogContext,
     trackContext,
-    'Facts: Email biggs717o@gmail.com | Links: IG @biggs717og, TikTok/YT @thewclubbiggs, X @mrbiggs717o.',
+    'Facts: Email biggs717o@gmail.com | Links: IG @biggs717og, TikTok/YT @thewclubbiggs, X @biggs717o.',
     'Sections: Music (Latest + Mixtapes + All Songs with live persistent floating iPod Classic Widget), Live Calendar (upcoming events, experiences, past Twitch livestreams on calendar dates & Tour Dates button to request city, song & country), Book Me (grouped In-Person, Social Media, Music & Products/Brand bookings), Photo & Visuals (3D Carousel of Recent Social Photos & Vids, Photos, Music Videos, YT Shorts, Health & Fitness), Profile (includes optional Paid Member Sign Up for Courses, 4K Music Videos & Exclusive Behind-the-Scenes Vids), Merch (with top-right Bag cart button), VIP Club, and Menu at the bottom of the floating totem under AI Chat.',
     `Book Me categories: ${VALID_BOOKING_TYPES.join(', ')}.`,
     'Rules: Reply in 2-3 punchy sentences. Never invent tour dates (say there are no tour dates right now and invite them to request their city & song). For bookings, populate bookingDraft quickly. Always return 2-3 short followUps (<36 chars).',
@@ -2104,6 +2104,11 @@ async function startServer() {
     }
   });
 
+  app.use('/api', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).json({ error: 'API endpoint not found' });
+  });
+
   const server = http.createServer(app);
 
   let mountedViteDev = false;
@@ -2197,7 +2202,9 @@ async function startServer() {
           res.setHeader('Content-Length', String(buf.length));
           if (ext === '.html') {
             res.setHeader('Cache-Control', 'no-cache');
-          } else if (resolved.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`)) {
+          } else if (resolved.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`) ||
+            resolved.includes(`${path.sep}assets${path.sep}dressup-hd${path.sep}`) ||
+            resolved.includes(`${path.sep}assets${path.sep}dressup-3d${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
           } else if (resolved.includes(`${path.sep}assets${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -2254,7 +2261,9 @@ async function startServer() {
         setHeaders(res, filePath) {
           if (filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-cache');
-          } else if (filePath.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`)) {
+          } else if (filePath.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`) ||
+            filePath.includes(`${path.sep}assets${path.sep}dressup-hd${path.sep}`) ||
+            filePath.includes(`${path.sep}assets${path.sep}dressup-3d${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
           } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

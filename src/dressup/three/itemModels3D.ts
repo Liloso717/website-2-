@@ -2009,7 +2009,7 @@ export function build3DWardrobeItem(itemId: string): THREE.Group {
           const cached = textureCache.get('some-smooth-label');
           if (cached) cached.needsUpdate = true;
         };
-        img.src = '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.png';
+        img.src = '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.webp';
       });
       const labelMat = new THREE.MeshPhysicalMaterial({
         map: labelTex,
