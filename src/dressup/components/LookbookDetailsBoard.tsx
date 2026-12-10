@@ -38,10 +38,10 @@ interface LookbookDetailsBoardProps {
 }
 
 const SOME_SMOOTH_IMG =
-  '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.png';
+  '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.webp';
 const TEAL_CAR_IMG = '/assets/aistudio/IMG_4102_c7b19ce2.jpeg';
 const MAYBACH_IMG =
-  '/assets/aistudio/3AC3B5CB-D374-4D3B-9A4D-A03E7100AFC8_9f7fd380.png';
+  '/assets/aistudio/3AC3B5CB-D374-4D3B-9A4D-A03E7100AFC8_9f7fd380.webp';
 
 /**
  * Editorial Magazine Page — Lookbook Detail Sheet styled like a printed

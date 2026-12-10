@@ -10,7 +10,7 @@ import {
 } from '../utils/flatLayExtractor';
 
 const STUDIO_PRODUCT_PHOTOS: Record<string, string> = {
-  'wcb-some-smooth': '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.png',
+  'wcb-some-smooth': '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.webp',
 };
 
 interface ItemArtworkProps {

@@ -1460,7 +1460,7 @@ export const BACKDROPS: BackdropOption[] = [
     stageClass: 'bg-gradient-to-b from-[#E9EBEE] via-[#F7F8FA] to-[#FFFFFF]',
     editionLabel: 'Garage Collection',
     isCar: true,
-    imageSrc: '/assets/aistudio/3AC3B5CB-D374-4D3B-9A4D-A03E7100AFC8_9f7fd380.png',
+    imageSrc: '/assets/aistudio/3AC3B5CB-D374-4D3B-9A4D-A03E7100AFC8_9f7fd380.webp',
     mobileObjectPosition: '50% 80%',
   },
   {

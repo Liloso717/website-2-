@@ -42,7 +42,7 @@ export const IRL_MODEL_LOOKS: IrlModelLook[] = [
     title: 'Some Smooth · Wellness Drink',
     shortLabel: 'Some Smooth',
     location: 'TheWclubbiggs · Health & Wellness',
-    photoSrc: '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.png',
+    photoSrc: '/assets/aistudio/694DAA63-5396-46BF-9C5D-4037AA1AA627_ed88099f.webp',
     objectPosition: 'center center',
     isProductShowcase: true,
     caption:
