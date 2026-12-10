@@ -36,6 +36,7 @@ export default defineConfig(() => {
         'three',
         'three/addons/controls/OrbitControls.js',
         'three/addons/environments/RoomEnvironment.js',
+        'three/addons/loaders/GLTFLoader.js',
       ],
     },
     build: {

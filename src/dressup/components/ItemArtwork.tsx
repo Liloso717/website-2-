@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { get3DItemThumbnail } from '../three/thumbnailRenderer3D';
+import { preloadBlenderPieces } from '../three/blenderPieces';
 import {
   getCachedFlatLayPiece,
   getFlatLayPieceDataUrl,
@@ -54,9 +55,22 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
     };
   }, [itemId, isFlatLay]);
 
+  const [thumbGeneration, setThumbGeneration] = useState(0);
+
+  useEffect(() => {
+    if (isFlatLay) return;
+    let alive = true;
+    preloadBlenderPieces().then(() => {
+      if (alive) setThumbGeneration(1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isFlatLay, itemId]);
+
   const thumb3D = useMemo(
     () => (isFlatLay ? null : get3DItemThumbnail(itemId)),
-    [itemId, isFlatLay]
+    [itemId, isFlatLay, thumbGeneration]
   );
 
   if (isFlatLay) {

@@ -197,6 +197,18 @@ declare module 'three' {
   export const PCFSoftShadowMap: any;
 }
 
+declare module 'three/addons/loaders/GLTFLoader.js' {
+  import type { Object3D } from 'three';
+  export class GLTFLoader {
+    load(
+      url: string,
+      onLoad: (gltf: { scene: Object3D }) => void,
+      onProgress?: (event: ProgressEvent) => void,
+      onError?: (event: unknown) => void
+    ): void;
+  }
+}
+
 declare module 'three/addons/environments/RoomEnvironment.js' {
   import type { Scene } from 'three';
   export class RoomEnvironment extends Scene {

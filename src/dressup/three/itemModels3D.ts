@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cloneBlenderPiece } from './blenderPieces';
 
 /**
  * Procedural 3D PBR Wardrobe Asset Factory (Three.js).
@@ -720,6 +721,9 @@ function buildFlipPhone(shellColor: number, isPink: boolean): THREE.Group {
  * Builds a complete multi-part 3D PBR THREE.Group for any wardrobe item ID.
  */
 export function build3DWardrobeItem(itemId: string): THREE.Group {
+  const blenderPiece = cloneBlenderPiece(itemId);
+  if (blenderPiece) return blenderPiece;
+
   const root = new THREE.Group();
   root.name = `item3d_${itemId}`;
 

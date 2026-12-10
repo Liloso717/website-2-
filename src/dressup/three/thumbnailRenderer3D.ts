@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { build3DWardrobeItem, disposeObject3D, ITEM_3D_ANATOMY } from './itemModels3D';
+import { blenderPiecesReady, preloadBlenderPieces } from './blenderPieces';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 
 /**
@@ -119,6 +120,9 @@ export function get3DItemThumbnail(itemId: string): string | null {
   const studio = ensureStudioRenderer();
   if (!studio) return null;
 
+  const blenderReady = blenderPiecesReady();
+  if (!blenderReady) void preloadBlenderPieces();
+
   const { renderer, scene, camera } = studio;
   try {
     if (renderer.getContext().isContextLost()) {
@@ -167,7 +171,7 @@ export function get3DItemThumbnail(itemId: string): string | null {
       return null;
     }
 
-    thumbnailCache.set(itemId, dataUrl);
+    if (blenderReady) thumbnailCache.set(itemId, dataUrl);
     scheduleIdleDispose();
     return dataUrl;
   } catch {

@@ -8,6 +8,7 @@ import {
   disposeObject3D,
   ITEM_3D_ANATOMY,
 } from '../three/itemModels3D';
+import { preloadBlenderPieces } from '../three/blenderPieces';
 import { isFlatLayPiece } from '../utils/flatLayExtractor';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 import { ItemArtwork } from './ItemArtwork';
@@ -238,8 +239,17 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
 
-    // Mount initial items immediately
+    // Mount initial items immediately, then swap in Blender meshes once the GLB arrives.
     syncMeshes();
+    preloadBlenderPieces().then(() => {
+      if (disposed) return;
+      for (const entry of entriesRef.current.values()) {
+        scene.remove(entry.pivot);
+        disposeObject3D(entry.pivot);
+      }
+      entriesRef.current.clear();
+      syncMeshes();
+    });
 
     let disposed = false;
     let rafId = 0;
