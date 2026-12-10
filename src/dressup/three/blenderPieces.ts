@@ -8,8 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  * dollar medallion the stage overlay rotates.
  */
 
-// Bump ?v= whenever pieces.glb is rebuilt so phones skip the cached copy.
-export const BLENDER_PIECE_URL = '/assets/dressup-3d/pieces.glb?v=2';
+export const BLENDER_PIECE_URL = '/assets/dressup-3d/pieces.glb';
 
 const templates = new Map<string, THREE.Object3D>();
 let ready = false;
