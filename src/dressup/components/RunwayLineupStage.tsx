@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -29,6 +29,7 @@ import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { ItemArtwork } from './ItemArtwork';
 import { LookbookFigureThumb } from './LookbookFigureThumb';
+import { pieceMotionClass, stridePieceStyle } from '../utils/pieceMotion';
 
 export interface RunwayQueueLook {
   id: string;
@@ -59,12 +60,24 @@ interface RunwayLineupStageProps {
 
 type WalkPhase = 'approach' | 'mark' | 'turn' | 'exit';
 
-const APPROACH_MS = 3100;
-const MARK_MS = 2100;
-const TURN_MS = 2400;
-const EXIT_MS = 1800;
-const TOTAL_CYCLE_MS = APPROACH_MS + MARK_MS + TURN_MS + EXIT_MS; // 9400ms
-const MARK_REST_MS = APPROACH_MS + 450; // Clean pose frame when paused
+const APPROACH_MS = 4000;
+const MARK_MS = 1900;
+const TURN_MS = 4200;
+const EXIT_MS = 2600;
+const TOTAL_CYCLE_MS = APPROACH_MS + MARK_MS + TURN_MS + EXIT_MS;
+const MARK_AT = APPROACH_MS;
+const TURN_AT = MARK_AT + MARK_MS;
+const EXIT_AT = TURN_AT + TURN_MS;
+const MARK_REST_MS = APPROACH_MS + 520;
+
+const TURN_ANGLES: ModelAngle[] = [
+  'three-quarter-right',
+  'side-right',
+  'back',
+  'side-left',
+  'three-quarter-left',
+  'front',
+];
 
 const RUNWAY_MARK_POSES: ModelPoseId[] = [
   'hip-pop',
@@ -74,14 +87,176 @@ const RUNWAY_MARK_POSES: ModelPoseId[] = [
   'relaxed-stand',
 ];
 
-function easeOutCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return 1 - Math.pow(1 - c, 3);
+interface WalkSample {
+  phase: WalkPhase;
+  phaseLabel: string;
+  scale: number;
+  yPct: number;
+  opacity: number;
+  strideBobPx: number;
+  hipSwayDeg: number;
+  hipShiftPx: number;
+  shadowScale: number;
+  spotlightBloom: number;
+  angle: ModelAngle;
+  poseId: ModelPoseId;
 }
 
-function easeInCubic(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return c * c * c;
+function clamp01(t: number): number {
+  return t < 0 ? 0 : t > 1 ? 1 : t;
+}
+
+/** Zero speed at both ends so the walk accelerates and settles instead of lunging. */
+function smootherstep(t: number): number {
+  const c = clamp01(t);
+  return c * c * c * (c * (c * 6 - 15) + 10);
+}
+
+function smoothstep(t: number): number {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+}
+
+/** Shared stride clock. bob is 0 between steps and -1 on each footfall. */
+function strideCycle(ms: number): { sway: number; follow: number; bob: number } {
+  const phase = (ms / 1000) * 2.05 * Math.PI;
+  return {
+    sway: Math.sin(phase),
+    follow: Math.sin(phase - 0.42),
+    bob: (Math.cos(phase * 2) - 1) * 0.5,
+  };
+}
+
+/**
+ * Stride size across the whole show. Values meet at each phase boundary
+ * so the hips don't pop when the pose or the turn starts.
+ */
+function gaitAmp(ms: number): number {
+  if (ms < MARK_AT) {
+    const u = ms / APPROACH_MS;
+    const cruise = 0.28 + 0.72 * (1 - smoothstep((u - 0.66) / 0.34));
+    return smoothstep(u / 0.14) * cruise;
+  }
+  if (ms < TURN_AT) {
+    const u = (ms - MARK_AT) / MARK_MS;
+    return 0.18 * (1 - smoothstep(u / 0.42)) + 0.1;
+  }
+  if (ms < EXIT_AT) return 0.1;
+  const u = (ms - EXIT_AT) / EXIT_MS;
+  const rise = smoothstep(u / 0.16);
+  const fall = 1 - smoothstep((u - 0.58) / 0.42);
+  return 0.1 * (1 - smoothstep((u - 0.5) / 0.5)) + rise * 0.9 * fall;
+}
+
+function sampleWalk(
+  ms: number,
+  lookIndex: number,
+  playing: boolean,
+  manualAngle: ModelAngle | null
+): WalkSample {
+  if (manualAngle) {
+    return {
+      phase: 'mark',
+      phaseLabel: '360° INSPECT',
+      scale: 1,
+      yPct: 0,
+      opacity: 1,
+      strideBobPx: 0,
+      hipSwayDeg: 0,
+      hipShiftPx: 0,
+      shadowScale: 1,
+      spotlightBloom: 0.5,
+      angle: manualAngle,
+      poseId: 'default',
+    };
+  }
+
+  const t = Math.max(0, Math.min(TOTAL_CYCLE_MS, ms));
+  const stride = strideCycle(t);
+  const amp = gaitAmp(t);
+  const bobPx = stride.bob * 10 * amp;
+  const swayDeg = stride.follow * 4.6 * amp;
+  const shiftPx = stride.sway * 7.2 * amp;
+  const shadowLift = 1 + (stride.bob + 1) * -0.07 * Math.max(amp, 0.15);
+
+  if (t < MARK_AT) {
+    const travel = smootherstep(t / APPROACH_MS);
+    return {
+      phase: 'approach',
+      phaseLabel: 'WALKING RUNWAY',
+      scale: 0.4 + travel * 0.6,
+      yPct: -34 * (1 - travel),
+      opacity: smootherstep(t / 640),
+      strideBobPx: bobPx,
+      hipSwayDeg: swayDeg,
+      hipShiftPx: shiftPx,
+      shadowScale: (0.46 + travel * 0.54) * shadowLift,
+      spotlightBloom: 0.12 + travel * 0.5,
+      angle: 'front',
+      poseId: 'relaxed-stand',
+    };
+  }
+
+  if (t < TURN_AT) {
+    const local = t - MARK_AT;
+    const breath = Math.sin((local / 1000) * Math.PI * 0.7);
+    const flash = local < 480 ? 1 - smoothstep(local / 480) : 0;
+    return {
+      phase: 'mark',
+      phaseLabel: playing ? 'AT THE MARK' : 'PAUSED AT MARK',
+      scale: 1 + breath * 0.006,
+      yPct: breath * -0.35,
+      opacity: 1,
+      strideBobPx: bobPx + breath * 1.4,
+      hipSwayDeg: swayDeg + breath * 0.55,
+      hipShiftPx: shiftPx + breath * 2.2,
+      shadowScale: shadowLift,
+      spotlightBloom: 0.58 + flash * 0.34 + breath * 0.04,
+      angle: 'front',
+      poseId: RUNWAY_MARK_POSES[lookIndex % RUNWAY_MARK_POSES.length],
+    };
+  }
+
+  if (t < EXIT_AT) {
+    const local = t - TURN_AT;
+    const slotF = (local / TURN_MS) * TURN_ANGLES.length;
+    const slot = Math.min(TURN_ANGLES.length - 1, Math.floor(slotF));
+    const frac = slotF - slot;
+    const step = Math.sin(frac * Math.PI);
+    const dir = slot % 2 === 0 ? 1 : -1;
+    return {
+      phase: 'turn',
+      phaseLabel: '360° TURNAROUND',
+      scale: 1 + step * 0.014,
+      yPct: (Math.cos(frac * Math.PI * 2) - 1) * 0.8,
+      opacity: 1,
+      strideBobPx: bobPx + (Math.cos(frac * Math.PI * 2) - 1) * 1.6,
+      hipSwayDeg: swayDeg + step * 2.6 * dir,
+      hipShiftPx: shiftPx + step * 6 * dir,
+      shadowScale: 0.98 * shadowLift,
+      spotlightBloom: 0.56 + step * 0.08,
+      angle: TURN_ANGLES[slot],
+      poseId: 'default',
+    };
+  }
+
+  const local = t - EXIT_AT;
+  const travel = smootherstep(local / EXIT_MS);
+  const fade = travel > 0.74 ? 1 - smoothstep((travel - 0.74) / 0.26) : 1;
+  return {
+    phase: 'exit',
+    phaseLabel: 'WALK OFF',
+    scale: 1 - travel * 0.58,
+    yPct: -34 * travel,
+    opacity: fade,
+    strideBobPx: bobPx,
+    hipSwayDeg: swayDeg,
+    hipShiftPx: shiftPx,
+    shadowScale: (1 - travel * 0.5) * shadowLift,
+    spotlightBloom: Math.max(0.08, 0.52 - travel * 0.42),
+    angle: 'front',
+    poseId: 'default',
+  };
 }
 
 function prefersReducedMotion(): boolean {
@@ -131,11 +306,37 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
 }) => {
   const reducedMotion = useMemo(() => prefersReducedMotion(), []);
   const [isPlaying, setIsPlaying] = useState(!reducedMotion);
-  const [cycleMs, setCycleMs] = useState(reducedMotion ? MARK_REST_MS : 0);
   const [manualAngleIdx, setManualAngleIdx] = useState<number | null>(null);
+  const [figure, setFigure] = useState(() => {
+    const start = sampleWalk(
+      reducedMotion ? MARK_REST_MS : 0,
+      activeIndex,
+      !reducedMotion,
+      null
+    );
+    return { angle: start.angle, poseId: start.poseId, showPieces: true };
+  });
 
-  const cycleMsRef = useRef(cycleMs);
-  cycleMsRef.current = cycleMs;
+  const cycleMsRef = useRef(reducedMotion ? MARK_REST_MS : 0);
+  const playingRef = useRef(isPlaying);
+  playingRef.current = isPlaying;
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
+  const manualIdxRef = useRef(manualAngleIdx);
+  manualIdxRef.current = manualAngleIdx;
+  const figureKeyRef = useRef(`${figure.angle}|${figure.poseId}`);
+
+  const walkerRef = useRef<HTMLDivElement | null>(null);
+  const torsoRef = useRef<HTMLDivElement | null>(null);
+  const piecesRef = useRef<HTMLDivElement | null>(null);
+  const shadowRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLDivElement | null>(null);
+  const phaseDeskRef = useRef<HTMLSpanElement | null>(null);
+  const phaseStageRef = useRef<HTMLDivElement | null>(null);
+  const spotCoreRef = useRef<SVGStopElement | null>(null);
+  const spotMidRef = useRef<SVGStopElement | null>(null);
+  const beamRef = useRef<SVGStopElement | null>(null);
+  const spotRingRef = useRef<SVGEllipseElement | null>(null);
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const onStepLookRef = useRef(onStepLook);
@@ -144,35 +345,113 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
   const activeLook = looks[activeIndex] ?? looks[0];
   const colorway = getColorwayById(activeLook.colorwayId);
 
+  const paintWalk = useCallback((ms: number) => {
+    const manual =
+      manualIdxRef.current === null
+        ? null
+        : MODEL_TURNTABLE_ANGLES[manualIdxRef.current];
+    const sample = sampleWalk(
+      ms,
+      activeIndexRef.current,
+      playingRef.current,
+      manual
+    );
+    const walker = walkerRef.current;
+    if (walker) {
+      walker.style.opacity = String(sample.opacity);
+      walker.style.transform = `translate3d(${sample.hipShiftPx}px, calc(${sample.yPct}% + ${sample.strideBobPx}px), 0) scale(${sample.scale}) rotate(${sample.hipSwayDeg}deg)`;
+    }
+    const shadow = shadowRef.current;
+    if (shadow) {
+      shadow.style.transform = `translateX(-50%) scale(${sample.shadowScale})`;
+    }
+    const torso = torsoRef.current;
+    if (torso) {
+      torso.style.transform = `rotate(${(-sample.hipSwayDeg * 0.42).toFixed(2)}deg)`;
+    }
+    const pieceStride = sample.hipSwayDeg / 4.6;
+    const lockToStride = sample.phase === 'approach' || sample.phase === 'exit';
+    const pieceNodes = piecesRef.current?.querySelectorAll<HTMLElement>('[data-piece]');
+    if (pieceNodes) {
+      pieceNodes.forEach((node) => {
+        const motion = stridePieceStyle(node.dataset.piece || '', pieceStride);
+        if (!motion || !lockToStride) {
+          node.style.transform = '';
+          node.style.transformOrigin = '';
+          node.style.animation = '';
+          return;
+        }
+        node.style.animation = 'none';
+        node.style.transform = motion.transform;
+        node.style.transformOrigin = motion.transformOrigin;
+      });
+    }
+    const bar = progressRef.current;
+    if (bar) {
+      bar.style.width = `${Math.min(100, (ms / TOTAL_CYCLE_MS) * 100)}%`;
+    }
+    if (phaseDeskRef.current && phaseDeskRef.current.textContent !== sample.phaseLabel) {
+      phaseDeskRef.current.textContent = sample.phaseLabel;
+    }
+    if (phaseStageRef.current && phaseStageRef.current.textContent !== sample.phaseLabel) {
+      phaseStageRef.current.textContent = sample.phaseLabel;
+    }
+    const bloom = sample.spotlightBloom;
+    spotCoreRef.current?.setAttribute('stop-opacity', (0.28 + bloom * 0.22).toFixed(3));
+    spotMidRef.current?.setAttribute('stop-opacity', (0.07 + bloom * 0.06).toFixed(3));
+    beamRef.current?.setAttribute('stop-opacity', (0.14 + bloom * 0.14).toFixed(3));
+    spotRingRef.current?.setAttribute(
+      'stroke-opacity',
+      (0.28 + bloom * 0.25).toFixed(3)
+    );
+    const stride = Math.max(-1, Math.min(1, sample.hipShiftPx / 7.2));
+    walker?.querySelectorAll<HTMLElement>('[data-stride-piece]').forEach((node) => {
+      const motion = stridePieceStyle(node.dataset.stridePiece || '', stride);
+      if (!motion) {
+        node.style.transform = '';
+        return;
+      }
+      node.style.transform = motion.transform;
+      node.style.transformOrigin = motion.transformOrigin;
+    });
+
+    const key = `${sample.angle}|${sample.poseId}`;
+    if (key !== figureKeyRef.current) {
+      figureKeyRef.current = key;
+      const showPieces =
+        sample.angle === 'front' || sample.angle.startsWith('three-quarter');
+      setFigure({ angle: sample.angle, poseId: sample.poseId, showPieces });
+    }
+  }, []);
+
   // Reset walk cycle whenever the active look changes
   useEffect(() => {
     setManualAngleIdx(null);
-    const startMs = !isPlaying || reducedMotion ? MARK_REST_MS : 0;
+    manualIdxRef.current = null;
+    const startMs = !playingRef.current || reducedMotion ? MARK_REST_MS : 0;
     cycleMsRef.current = startMs;
-    setCycleMs(startMs);
+    paintWalk(startMs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex, reducedMotion]);
+  }, [activeIndex, reducedMotion, paintWalk]);
 
-  // Live runway walk loop
+  // The walk writes straight to the DOM. React only hears about a new photo angle.
   useEffect(() => {
     if (!isPlaying || reducedMotion) return;
     let rafId = 0;
     let lastTs = performance.now();
 
     const tick = (now: number) => {
-      const dt = Math.min(64, Math.max(0, now - lastTs));
+      const dt = Math.min(48, Math.max(0, now - lastTs));
       lastTs = now;
       const nextMs = cycleMsRef.current + dt;
 
       if (nextMs >= TOTAL_CYCLE_MS) {
         cycleMsRef.current = 0;
-        setCycleMs(0);
-        if (looks.length > 1) {
-          onStepLookRef.current(1);
-        }
+        paintWalk(0);
+        if (looks.length > 1) onStepLookRef.current(1);
       } else {
         cycleMsRef.current = nextMs;
-        setCycleMs(nextMs);
+        paintWalk(nextMs);
       }
 
       rafId = requestAnimationFrame(tick);
@@ -180,117 +459,11 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, reducedMotion, looks.length]);
+  }, [isPlaying, reducedMotion, looks.length, paintWalk]);
 
-  // Compute walking model kinematics, pose, and angle from cycleMs
-  const walkState = useMemo(() => {
-    if (manualAngleIdx !== null) {
-      return {
-        phase: 'mark' as WalkPhase,
-        phaseLabel: '360° INSPECT',
-        scale: 1,
-        yPct: 0,
-        opacity: 1,
-        strideBobPx: 0,
-        hipSwayDeg: 0,
-        hipShiftPx: 0,
-        shadowScale: 1,
-        spotlightBloom: 0.45,
-        angle: MODEL_TURNTABLE_ANGLES[manualAngleIdx] as ModelAngle,
-        poseId: 'default' as ModelPoseId,
-      };
-    }
-
-    const t = cycleMs;
-
-    if (t < APPROACH_MS) {
-      const p = easeOutCubic(t / APPROACH_MS);
-      const stepRad = (t / 1000) * 1.95 * Math.PI;
-      const stride = Math.sin(stepRad);
-      const lift = Math.abs(stride);
-      const settle = p > 0.88 ? Math.max(0, 1 - (p - 0.88) / 0.12) : 1;
-      return {
-        phase: 'approach' as WalkPhase,
-        phaseLabel: 'WALKING RUNWAY',
-        scale: 0.44 + p * 0.56,
-        yPct: -29 * (1 - p),
-        opacity: Math.min(1, 0.22 + (t / 700) * 0.78),
-        strideBobPx: -lift * (4.5 + p * 4.5) * settle,
-        hipSwayDeg: stride * 1.75 * settle,
-        hipShiftPx: stride * (1.8 + p * 2.6) * settle,
-        shadowScale: 0.52 + p * 0.48 - lift * 0.05 * settle,
-        spotlightBloom: 0.12 + p * 0.48,
-        angle: 'front' as ModelAngle,
-        poseId: 'relaxed-stand' as ModelPoseId,
-      };
-    }
-
-    if (t < APPROACH_MS + MARK_MS) {
-      const local = t - APPROACH_MS;
-      const flash = local < 420 ? 1 - local / 420 : 0;
-      const poseForLook =
-        RUNWAY_MARK_POSES[activeIndex % RUNWAY_MARK_POSES.length];
-      return {
-        phase: 'mark' as WalkPhase,
-        phaseLabel: isPlaying ? 'AT THE MARK' : 'PAUSED AT MARK',
-        scale: 1,
-        yPct: 0,
-        opacity: 1,
-        strideBobPx: 0,
-        hipSwayDeg: 0,
-        hipShiftPx: 0,
-        shadowScale: 1,
-        spotlightBloom: 0.55 + flash * 0.45,
-        angle: 'front' as ModelAngle,
-        poseId: poseForLook,
-      };
-    }
-
-    if (t < APPROACH_MS + MARK_MS + TURN_MS) {
-      const local = t - (APPROACH_MS + MARK_MS);
-      let angle: ModelAngle = 'three-quarter-right';
-      if (local >= 1600) {
-        angle = 'three-quarter-left';
-      } else if (local >= 780) {
-        angle = 'back';
-      }
-      return {
-        phase: 'turn' as WalkPhase,
-        phaseLabel: '360° TURNAROUND',
-        scale: 1,
-        yPct: 0,
-        opacity: 1,
-        strideBobPx: 0,
-        hipSwayDeg: 0,
-        hipShiftPx: 0,
-        shadowScale: 0.98,
-        spotlightBloom: 0.52,
-        angle,
-        poseId: 'default' as ModelPoseId,
-      };
-    }
-
-    // Exit walk back down the runway
-    const local = Math.max(0, t - (APPROACH_MS + MARK_MS + TURN_MS));
-    const p = easeInCubic(local / EXIT_MS);
-    const stepRad = (local / 1000) * 2.05 * Math.PI;
-    const stride = Math.sin(stepRad);
-    const lift = Math.abs(stride);
-    return {
-      phase: 'exit' as WalkPhase,
-      phaseLabel: 'BACKSTAGE EXIT',
-      scale: 1 - p * 0.56,
-      yPct: -29 * p,
-      opacity: p > 0.72 ? Math.max(0.06, 1 - (p - 0.72) / 0.28) : 1,
-      strideBobPx: -lift * (4.5 + (1 - p) * 4),
-      hipSwayDeg: stride * 1.5,
-      hipShiftPx: stride * (1.6 + (1 - p) * 2.2),
-      shadowScale: 1 - p * 0.48,
-      spotlightBloom: Math.max(0.1, 0.5 - p * 0.4),
-      angle: 'back' as ModelAngle,
-      poseId: 'default' as ModelPoseId,
-    };
-  }, [cycleMs, manualAngleIdx, activeIndex, isPlaying]);
+  useLayoutEffect(() => {
+    paintWalk(cycleMsRef.current);
+  }, [paintWalk, isPlaying, manualAngleIdx, activeIndex]);
 
   // Itemized garments worn by the active walking model
   const wornPieces = useMemo(() => {
@@ -313,40 +486,44 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
   const handleTogglePlay = useCallback(() => {
     onTickSound();
     setManualAngleIdx(null);
+    manualIdxRef.current = null;
     setIsPlaying((prev) => {
       if (prev) {
         cycleMsRef.current = MARK_REST_MS;
-        setCycleMs(MARK_REST_MS);
+        playingRef.current = false;
         return false;
       }
       if (
-        cycleMsRef.current >= APPROACH_MS &&
-        cycleMsRef.current < APPROACH_MS + MARK_MS
+        cycleMsRef.current >= MARK_AT &&
+        cycleMsRef.current < TURN_AT
       ) {
-        cycleMsRef.current = APPROACH_MS + MARK_MS;
-        setCycleMs(APPROACH_MS + MARK_MS);
+        cycleMsRef.current = TURN_AT;
       }
+      playingRef.current = true;
       return true;
     });
   }, [onTickSound]);
 
   const handleManualSpin = useCallback(() => {
     onTickSound();
+    playingRef.current = false;
     setIsPlaying(false);
     cycleMsRef.current = MARK_REST_MS;
-    setCycleMs(MARK_REST_MS);
-    setManualAngleIdx((prev) =>
-      prev === null ? 1 : (prev + 1) % MODEL_TURNTABLE_ANGLES.length
-    );
+    setManualAngleIdx((prev) => {
+      const next = prev === null ? 1 : (prev + 1) % MODEL_TURNTABLE_ANGLES.length;
+      manualIdxRef.current = next;
+      return next;
+    });
   }, [onTickSound]);
 
   const handleJumpLook = useCallback(
     (idx: number) => {
       onTickSound();
       setManualAngleIdx(null);
+      manualIdxRef.current = null;
       if (idx === activeIndex) {
         cycleMsRef.current = 0;
-        setCycleMs(0);
+        playingRef.current = true;
         setIsPlaying(true);
         return;
       }
@@ -355,7 +532,6 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
     [activeIndex, onSelectLookIndex, onTickSound]
   );
 
-  const cycleProgressPct = Math.min(100, (cycleMs / TOTAL_CYCLE_MS) * 100);
   const lookIndexPadded = String(activeIndex + 1).padStart(2, '0');
   const lookCountPadded = String(looks.length).padStart(2, '0');
 
@@ -375,7 +551,8 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
             className="hidden sm:inline-block w-[1.5px] h-3.5 bg-[#0E0E0E]/25"
           />
           <span className="hidden sm:inline font-mono-tabular text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#0E0E0E]/70 truncate">
-            LOOK {lookIndexPadded} / {lookCountPadded} · {walkState.phaseLabel}
+            LOOK {lookIndexPadded} / {lookCountPadded} ·{' '}
+            <span ref={phaseDeskRef}>WALKING RUNWAY</span>
           </span>
         </div>
 
@@ -656,22 +833,25 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
               </linearGradient>
               <radialGradient id="rw-front-spot" cx="50%" cy="82%" r="42%">
                 <stop
+                  ref={spotCoreRef}
                   offset="0%"
                   stopColor="#FFF4D6"
-                  stopOpacity={0.28 + walkState.spotlightBloom * 0.22}
+                  stopOpacity="0.31"
                 />
                 <stop
+                  ref={spotMidRef}
                   offset="55%"
                   stopColor="#C7D2FE"
-                  stopOpacity={0.07 + walkState.spotlightBloom * 0.06}
+                  stopOpacity="0.08"
                 />
                 <stop offset="100%" stopColor="#0B0C10" stopOpacity="0" />
               </radialGradient>
               <linearGradient id="rw-beam-cone" x1="0.5" y1="0" x2="0.5" y2="1">
                 <stop
+                  ref={beamRef}
                   offset="0%"
                   stopColor="#FFF8E7"
-                  stopOpacity={0.14 + walkState.spotlightBloom * 0.14}
+                  stopOpacity="0.16"
                 />
                 <stop offset="100%" stopColor="#FFF8E7" stopOpacity="0" />
               </linearGradient>
@@ -779,13 +959,14 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
               fill="url(#rw-front-spot)"
             />
             <ellipse
+              ref={spotRingRef}
               cx="500"
               cy="610"
               rx="118"
               ry="20"
               fill="none"
               stroke="#F5E4BC"
-              strokeOpacity={0.28 + walkState.spotlightBloom * 0.25}
+              strokeOpacity="0.32"
               strokeWidth="1.4"
               strokeDasharray="6 6"
             />
@@ -797,8 +978,8 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
               <div className="font-display font-black text-[10px] sm:text-[11px] uppercase tracking-[0.08em] text-white/90 drop-shadow">
                 THEWCLUBBIGGS RUNWAY
               </div>
-              <div className="font-mono-tabular text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.1em] text-[#F5E4BC]/85 mt-0.5">
-                {walkState.phaseLabel}
+              <div ref={phaseStageRef} className="font-mono-tabular text-[9.5px] sm:text-[10px] font-bold uppercase tracking-[0.1em] text-[#F5E4BC]/85 mt-0.5">
+                WALKING RUNWAY
               </div>
             </div>
             <div className="font-mono-tabular text-[10px] font-black uppercase tracking-[0.1em] text-white/75">
@@ -809,6 +990,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
           {/* CENTER: WALKING MODEL ON THE PERSPECTIVE CATWALK */}
           <div className="relative flex-1 min-h-0 flex items-end justify-center pointer-events-none z-20 pb-2 sm:pb-3">
             <div
+              ref={walkerRef}
               onClick={handleManualSpin}
               role="button"
               tabIndex={0}
@@ -820,8 +1002,6 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
               }}
               aria-label={`${activeLook.name} walking runway — tap to turn 360 degrees`}
               style={{
-                opacity: walkState.opacity,
-                transform: `translate3d(${walkState.hipShiftPx}px, calc(${walkState.yPct}% + ${walkState.strideBobPx}px), 0) scale(${walkState.scale}) rotate(${walkState.hipSwayDeg}deg)`,
                 transformOrigin: 'center bottom',
                 willChange: 'transform, opacity',
               }}
@@ -829,28 +1009,34 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
             >
               {/* Dynamic Grounded Footstep Shadow */}
               <div
+                ref={shadowRef}
                 aria-hidden="true"
-                style={{
-                  transform: `translateX(-50%) scale(${walkState.shadowScale})`,
-                }}
                 className="absolute -bottom-1.5 left-1/2 w-[42%] max-w-[210px] h-4 sm:h-5 rounded-full bg-black/75 blur-md pointer-events-none"
               />
 
+              <div
+                ref={torsoRef}
+                className="relative h-full w-full flex items-end justify-center"
+                style={{ transformOrigin: '50% 22%' }}
+              >
               <VirtualTryOnHeroCanvas
                 canvasRef={servedHeroCanvasRef}
                 equippedItems={activeLook.equippedItems}
                 colorwayId={activeLook.colorwayId}
                 digitalTwin={activeLook.isUserLive ? digitalTwin : null}
                 modelBaseId={modelBaseId}
-                angle={walkState.angle}
-                poseId={walkState.poseId}
+                angle={figure.angle}
+                poseId={figure.poseId}
                 alt={`${activeLook.name} walking the runway`}
                 className="relative z-10 h-full w-full drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
               />
 
-              {/* Accessory / Non-Flat-Lay Overlays */}
-              {walkState.angle !== 'back' && (
-                <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-20">
+              {/* Accessory / Non-Flat-Lay Overlays. Hidden on pure side and back photos. */}
+              {figure.showPieces && (
+                <div
+                  ref={piecesRef}
+                  className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-20"
+                >
                   {activeLook.equippedItems
                     .filter((eq) => !isFlatLayPiece(eq.itemId))
                     .map((eq) => {
@@ -870,15 +1056,21 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                           }}
                           className="absolute pointer-events-none"
                         >
-                          <ItemArtwork
-                            itemId={eq.itemId}
-                            className="w-full h-auto block"
-                          />
+                          <div
+                            data-piece={eq.itemId}
+                            className={pieceMotionClass(eq.itemId)}
+                          >
+                            <ItemArtwork
+                              itemId={eq.itemId}
+                              className="w-full h-auto block"
+                            />
+                          </div>
                         </div>
                       );
                     })}
                 </div>
               )}
+              </div>
             </div>
           </div>
 
@@ -886,8 +1078,8 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
           <div className="relative z-30 px-2 sm:px-3.5 pb-2 sm:pb-2.5 pt-1 bg-gradient-to-t from-[#090A0E] via-[#090A0E]/90 to-transparent">
             <div className="w-full h-[2px] bg-white/15 overflow-hidden mb-2">
               <div
-                style={{ width: `${cycleProgressPct}%` }}
-                className="h-full bg-[#F5F4F0] transition-[width] duration-75"
+                ref={progressRef}
+                className="h-full bg-[#F5F4F0]"
               />
             </div>
 

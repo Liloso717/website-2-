@@ -12,6 +12,12 @@ import { preloadBlenderPieces } from '../three/blenderPieces';
 import { isFlatLayPiece } from '../utils/flatLayExtractor';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 import { ItemArtwork } from './ItemArtwork';
+import {
+  motionPhase,
+  PIECE_MOTION,
+  PIECE_MOTION_3D,
+  pieceMotionClass,
+} from '../utils/pieceMotion';
 
 interface Stage3DItemsOverlayProps {
   items: EquippedItem[];
@@ -409,6 +415,21 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
           const pulse = 0.88 + Math.sin(elapsed * 4.5) * 0.16;
           entry.model.scale.setScalar(pulse);
           entry.model.rotation.y = elapsed * 1.3;
+        } else {
+          const kind = PIECE_MOTION[eq.itemId];
+          if (kind) {
+            const spec = PIECE_MOTION_3D[kind];
+            const damp = isWorn ? 0.5 : 1;
+            const t = elapsed * spec.speed + motionPhase(eq.instanceId);
+            entry.model.rotation.set(
+              Math.sin(t) * spec.rx * damp,
+              Math.sin(t * 0.73 + 0.4) * spec.ry * damp,
+              Math.cos(t) * spec.rz * damp
+            );
+            entry.model.scale.setScalar(
+              spec.breathe ? 1 + Math.sin(t) * spec.breathe * damp : 1
+            );
+          }
         }
       }
 
@@ -484,7 +505,7 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
             >
               <ItemArtwork
                 itemId={eq.itemId}
-                className="w-full h-auto block"
+                className={`w-full h-auto block ${pieceMotionClass(eq.itemId)}`}
               />
             </div>
           );

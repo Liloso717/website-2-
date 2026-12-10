@@ -2207,9 +2207,73 @@ button, a, [role="button"], input[type="range"] {
   }
 }
 
+.dressup-piece-sway {
+  transform-origin: 50% 0%;
+  animation: dressupPieceSway 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+.dressup-piece-rock {
+  transform-origin: 50% 88%;
+  animation: dressupPieceRock 1.65s ease-in-out infinite;
+  will-change: transform;
+}
+.dressup-piece-gleam {
+  transform-origin: 50% 50%;
+  animation: dressupPieceGleam 3.3s ease-in-out infinite;
+  will-change: transform, filter;
+}
+.dressup-piece-breathe {
+  transform-origin: 50% 72%;
+  animation: dressupPieceBreathe 3.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes dressupPieceSway {
+  0%,
+  100% {
+    transform: rotate(-3.4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(3.4deg) translateY(1.4%);
+  }
+}
+@keyframes dressupPieceRock {
+  0%,
+  100% {
+    transform: rotate(-4.5deg);
+  }
+  50% {
+    transform: rotate(4.5deg);
+  }
+}
+@keyframes dressupPieceGleam {
+  0%,
+  100% {
+    transform: rotate(-1.6deg) scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: rotate(1.8deg) scale(1.035);
+    filter: brightness(1.2);
+  }
+}
+@keyframes dressupPieceBreathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.018, 1.024);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dressup-idle-sway,
-  .dressup-sparkle {
+  .dressup-sparkle,
+  .dressup-piece-sway,
+  .dressup-piece-rock,
+  .dressup-piece-gleam,
+  .dressup-piece-breathe {
     animation: none;
   }
   .dressup-sparkle {
