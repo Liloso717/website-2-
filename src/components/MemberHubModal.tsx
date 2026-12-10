@@ -61,7 +61,7 @@ const VIP_PLANS: Record<
       'Collab, sell & get booked under the W Club umbrella',
       'Task Reward: 25% off all Merch (code WCLUBVIP25)',
       '30% off Event Tickets + priority backstage RSVP',
-      'Lower 5% Platform Service Fee on UGC bookings',
+      '$0 Platform Fee on UGC bookings (5% Agency Fee only)',
       'Full Courses, Uncut 4K Music Videos & Exclusive IRL Vault',
     ],
     taskReward: 'Task Unlocked: Become VIP → 25% Merch Discount + 30% Event Discount',
@@ -69,17 +69,17 @@ const VIP_PLANS: Record<
   brand: {
     tierName: 'Brand VIP Club',
     headline: 'Brands & Clubs VIP Membership',
-    subtitle: 'Cheaper ad promo, collab discounts, and reduced agency fees.',
+    subtitle: 'Cheaper ad promo, collab discounts, and agency-fee-only pricing.',
     monthlyUsd: 79,
     yearlyUsd: 696, // $58/mo — saves $252/yr (27%)
     benefits: [
       'Cheaper Radio & Main-Page Ad Promo slots',
       'Preferred discounts on Creator UGC collabs & shoots',
-      '50% lower W Club Agency Fee (2.5% instead of 5%)',
+      '$0 Platform & Booking Fees (5% W Club Agency Fee only)',
       'Dedicated Event Planner & multi-creator Project Dashboard',
       'Full VIP Vault access + VIP event tickets (30% off)',
     ],
-    taskReward: 'VIP Club Perk: Reduced Ad Promo + 2.5% Agency Fee + 25% Merch Off',
+    taskReward: 'VIP Club Perk: Reduced Ad Promo + Agency Fee Only + 25% Merch Off',
   },
 };
 
@@ -269,7 +269,7 @@ export function MemberHubModal({
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
               Choose Creator VIP to collab, sell &amp; get booked with merch discounts — or Brand VIP
-              Club for cheaper ad promo &amp; reduced agency fees.
+              Club for cheaper ad promo &amp; agency-fee-only pricing.
             </p>
           </div>
 
