@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -38,6 +38,8 @@ import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import {
   PIECE_DROP_EVENT,
   PIECE_HOVER_EVENT,
+  shouldSuppressPieceClick,
+  startPresetDrag,
   type PieceDropDetail,
   type PieceHoverDetail,
 } from '../utils/pieceDrag';
@@ -242,6 +244,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [activePreviewShot, setActivePreviewShot] = useState<string | null>(null);
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
   const [shutterFlash, setShutterFlash] = useState(false);
+  const [showSponsorInfo, setShowSponsorInfo] = useState(false);
 
   useEffect(() => {
     onPhotoModeChange?.(isPhotoMode);
@@ -1155,7 +1158,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
 
   /**
    * Left Vertical Axis Tool Rail: Sits strictly OUTSIDE the left edge of the model stage
-   * so buttons split evenly across both X & Y axes and ZERO HUD overlaps the model.
+   * with Turn, Pieces, Zoom, Lights, and Photo cleanly aligned vertically.
    */
   const renderLeftStageToolRail = () => {
     if (formation === 'rollcall' || isPhotoMode) return null;
@@ -1332,90 +1335,193 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   };
 
   /**
-   * Bottom Horizontal Axis: Compact single-line Drip/Aura/Shop dock strictly below the model.
-   * Never stacks into 2 rows on mobile so the dress-up model claims maximum vertical focus.
+   * Bottom Horizontal Axis Strictly BELOW the Hero Model (Zero Hero Overlap):
+   * Houses both the compact Exclusive Sponsored Ad Slot and the Drip/Aura/Shop Fit dock.
    */
   const renderUnderModelDock = () => {
     if (formation === 'rollcall') return null;
     const isIrl = modelViewMode === 'irl';
+    const exclusiveSponsor = PRESET_LOOKS.find((p) => p.sponsored);
 
     return (
-      <div className="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-row items-center justify-between gap-2 min-w-0">
-        {dripStats ? (
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-none">
-              <span className="inline-flex items-center gap-1 text-[#1B1815] whitespace-nowrap shrink-0">
-                <Flame className="w-3.5 h-3.5 text-[#FF6B57] shrink-0" />
-                <span>
-                  DRIP {dripStats.score >= 95 ? 'MAX' : dripStats.score}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[#0D2F8A] whitespace-nowrap shrink-0">
-                <Sparkles className="w-3.5 h-3.5 text-[#34C786] shrink-0" />
-                <span>
-                  AURA {dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
-                </span>
-                <span className="hidden lg:inline text-[#7C6643] font-bold">
-                  +{dripStats.auraPoints.toLocaleString()}
-                </span>
-              </span>
-              {!isIrl && (
-                <span className="hidden md:inline text-[#6D5F4D] font-bold whitespace-nowrap shrink-0">
-                  {availableWs.toLocaleString()} W&apos;s
-                </span>
-              )}
-            </div>
-            <div className="mt-1 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
-              <div
-                className="h-full rounded-full sims4-meter-fill transition-all duration-300"
-                style={{ width: `${Math.max(10, dripStats.score)}%` }}
-              />
+      <div className="shrink-0 flex flex-col gap-1.5 min-w-0">
+        <div className="flex flex-col xl:flex-row items-stretch gap-1.5 min-w-0">
+          {/* Drip · Aura · Shop Fit Dock (Auto-wraps when narrow so Shop Fit NEVER overlaps Aura) */}
+          <div className="flex-1 min-w-0 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
+            {dripStats ? (
+              <div className="flex-1 min-w-[148px] max-w-full">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-tight">
+                  <span className="inline-flex items-center gap-1 text-[#1B1815] whitespace-nowrap shrink-0">
+                    <Flame className="w-3.5 h-3.5 text-[#FF6B57] shrink-0" />
+                    <span>
+                      DRIP {dripStats.score >= 95 ? 'MAX' : dripStats.score}
+                    </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#0D2F8A] whitespace-nowrap shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 text-[#34C786] shrink-0" />
+                    <span>
+                      AURA {dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
+                    </span>
+                  </span>
+                  {!isIrl && (
+                    <span className="hidden 2xl:inline text-[#6D5F4D] font-bold whitespace-nowrap shrink-0">
+                      {availableWs.toLocaleString()} W&apos;s
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 w-full h-1.5 rounded-full bg-[#E7DEC8] overflow-hidden">
+                  <div
+                    className="h-full rounded-full sims4-meter-fill transition-all duration-300"
+                    style={{ width: `${Math.max(10, dripStats.score)}%` }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 min-w-0" />
+            )}
+
+            <div className="shrink-0 ml-auto">
+              {isIrl ? (
+                <StudioTooltip
+                  label="Buy IRL Fit (USD)"
+                  hint="Purchase real physical clothing items in USD"
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onBuyIrlItems({
+                        look: activeIrlLook,
+                        itemIds: irlCheckoutItemIds,
+                      })
+                    }
+                    className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+                    <span>Shop · ${irlCheckoutTotalUsd.toLocaleString()}</span>
+                  </button>
+                </StudioTooltip>
+              ) : onOpenShopFit ? (
+                <StudioTooltip
+                  label="Shop Fit (Virtual W's)"
+                  hint="Unlock equipped Avatar pieces using your virtual W's balance"
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    onClick={onOpenShopFit}
+                    className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+                    <span>
+                      {avatarFitWCost > 0
+                        ? `Shop · ${avatarFitWCost.toLocaleString()} W's`
+                        : 'Shop Fit'}
+                    </span>
+                  </button>
+                </StudioTooltip>
+              ) : null}
             </div>
           </div>
-        ) : (
-          <div className="flex-1 min-w-0" />
-        )}
 
-        {isIrl ? (
-          <StudioTooltip
-            label="Buy IRL Fit (USD)"
-            hint="Purchase real physical clothing items in USD"
-            placement="top"
-          >
-            <button
-              type="button"
-              onClick={() =>
-                onBuyIrlItems({
-                  look: activeIrlLook,
-                  itemIds: irlCheckoutItemIds,
-                })
-              }
-              className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
-              <span>Shop · ${irlCheckoutTotalUsd.toLocaleString()}</span>
-            </button>
-          </StudioTooltip>
-        ) : onOpenShopFit ? (
-          <StudioTooltip
-            label="Shop Fit (Virtual W's)"
-            hint="Unlock equipped Avatar pieces using your virtual W's balance"
-            placement="top"
-          >
-            <button
-              type="button"
-              onClick={onOpenShopFit}
-              className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
-              <span>
-                {avatarFitWCost > 0
-                  ? `Shop · ${avatarFitWCost.toLocaleString()} W's`
-                  : 'Shop Fit'}
-              </span>
-            </button>
-          </StudioTooltip>
-        ) : null}
+          {/* Exclusive Single-Brand Sponsored Ad Slot (2-Row Layout so Brand Name is 100% unobstructed by Try Fit) */}
+          {exclusiveSponsor && (
+            <div className="xl:w-[320px] 2xl:w-[360px] shrink-0 relative overflow-hidden rounded-2xl border border-[#C9A24A] bg-gradient-to-r from-[#2A1F14] via-[#4A3220] to-[#1B140D] shadow-[0_4px_14px_rgba(42,31,20,0.22)] px-2.5 py-1.5 flex flex-col justify-center gap-1 min-w-0">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 opacity-25 bg-[radial-gradient(circle_at_85%_15%,#F3D48A_0%,transparent_55%)]"
+              />
+
+              {/* Row 1: Unobstructed Brand Placement + Info Toggle */}
+              <div className="relative flex items-center justify-between gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#C9A24A] text-[9px] font-black uppercase tracking-[0.12em] text-[#1B140D] shrink-0">
+                    Ad
+                  </span>
+                  <span className="text-[12px] sm:text-[13px] leading-tight font-black text-white tracking-tight truncate">
+                    {exclusiveSponsor.sponsorBrand || exclusiveSponsor.name}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSponsorInfo((prev) => !prev)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  aria-expanded={showSponsorInfo}
+                  aria-label="Sponsored slot info"
+                  className="shrink-0 h-5 px-1.5 rounded-full text-[10px] font-bold text-[#E9D3A0] hover:text-white inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                >
+                  <span>{showSponsorInfo ? 'Close' : 'Info'}</span>
+                  <ChevronDown
+                    className={`w-3 h-3 transition-transform ${
+                      showSponsorInfo ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Row 2: Subtitle + Separate Try Fit Action Pill */}
+              <div className="relative flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[10.5px] sm:text-[11px] text-[#E9D3A0]/90 leading-tight truncate min-w-0 flex-1">
+                  {exclusiveSponsor.subtitle}
+                </span>
+                <button
+                  type="button"
+                  onPointerDown={(e) =>
+                    startPresetDrag(
+                      e,
+                      exclusiveSponsor.id,
+                      exclusiveSponsor.sponsorBrand || exclusiveSponsor.name
+                    )
+                  }
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={() => {
+                    if (shouldSuppressPieceClick()) return;
+                    onTickSound();
+                    onLoadPresetToStudio(exclusiveSponsor, false);
+                    serveLookAt(0);
+                  }}
+                  title={`Try ${exclusiveSponsor.sponsorBrand || exclusiveSponsor.name} fit`}
+                  style={{
+                    WebkitTouchCallout: 'none',
+                    WebkitUserSelect: 'none',
+                    userSelect: 'none',
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-white hover:bg-[#F3D48A] text-[10.5px] font-extrabold text-[#1B140D] transition-colors whitespace-nowrap cursor-grab active:cursor-grabbing"
+                >
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  <span>Try fit</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Expandable Sponsor Placement Info Drawer (Strictly Below Hero) */}
+        {exclusiveSponsor && showSponsorInfo && (
+          <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/15 px-3 py-2 text-[11.5px] text-[#3B332A] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+            <p className="leading-snug text-[#5E5242]">
+              <strong className="text-[#1B1815]">
+                Exclusive 1-Brand Outfit Placement:
+              </strong>{' '}
+              Only one brand holds this featured dress-up slot at a time. Approved
+              partners rotate in by priority bid.
+            </p>
+            {onAdvertiseBrand && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSponsorInfo(false);
+                  onAdvertiseBrand();
+                }}
+                className="shrink-0 inline-flex items-center gap-1 text-[11.5px] font-extrabold text-[#0D2F8A] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                <span>Apply for Sponsored Slot</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   };

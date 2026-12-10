@@ -285,8 +285,8 @@ export function calculateDripStats(
       nextHint = 'Layer tailored croc pieces or chrome wings for Fit.';
     } else if (!categories.has('props')) {
       nextHint = 'Drop a cash sack, flip phone, or boombox prop.';
-    } else if (colorwayId === 'chocolate' || backdropId === 'studio') {
-      nextHint = 'Pick a Car, Suit Colorway, or Backdrop to hit W Club Legend.';
+    } else if (backdropId === 'studio') {
+      nextHint = 'Pick a Car or Backdrop to hit W Club Legend.';
     } else {
       nextHint = 'Stack one more piece to hit 100% MAX.';
     }

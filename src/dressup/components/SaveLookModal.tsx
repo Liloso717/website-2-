@@ -93,7 +93,7 @@ export const SaveLookModal: React.FC<SaveLookModalProps> = ({
                 {savedNow ? 'Saved to Closet!' : 'Save Custom Fit'}
               </h2>
               <p className="text-[13px] text-slate-600">
-                {colorway.name} Suit · {equippedItems.length}{' '}
+                {equippedItems.length}{' '}
                 {equippedItems.length === 1 ? 'piece' : 'pieces'} · $
                 {totalPrice.toLocaleString()}
               </p>

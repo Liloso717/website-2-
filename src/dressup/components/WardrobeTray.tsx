@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
   Check,
   ChevronDown,
   Flame,
@@ -28,7 +27,6 @@ import {
   getItemById,
   getItemPartnerListing,
   PRESET_LOOKS,
-  SUIT_COLORWAYS,
   WARDROBE_ITEMS,
 } from '../data/wardrobe';
 import { MODEL_POSES } from '../data/poses';
@@ -417,15 +415,15 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   onEquipItem,
   favoriteIds,
   onToggleFavorite,
-  activeColorway,
-  onSelectColorway,
+  activeColorway: _activeColorway,
+  onSelectColorway: _onSelectColorway,
   activeBackdrop,
   onSelectBackdrop,
   onApplyPreset,
   onSharePiece,
   dripStats,
   totalPrice,
-  onAdvertiseBrand,
+  onAdvertiseBrand: _onAdvertiseBrand,
   availableWs = 0,
   avatarFitWCost = 0,
   ownedAvatarItemIds = [],
@@ -440,7 +438,6 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const [showPresets, setShowPresets] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [showSponsorInfo, setShowSponsorInfo] = useState(false);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [clothingTypeFilter, setClothingTypeFilter] =
@@ -838,31 +835,6 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           })}
         </div>
 
-        {/* Pinned Color Swatches on Desktop (md+); tucked into scrollable shelf on mobile to maximize item scrolling height */}
-        <div className="hidden md:flex mt-2 items-center gap-2.5 overflow-x-auto no-scrollbar py-0.5">
-          {SUIT_COLORWAYS.map((cw) => {
-            const active = cw.id === activeColorway;
-            return (
-              <button
-                key={cw.id}
-                type="button"
-                onClick={() => onSelectColorway(cw.id)}
-                title={`Suit: ${cw.name}`}
-                aria-label={`Set suit colorway ${cw.name}`}
-                className={`w-6 h-6 rounded-full shrink-0 transition-transform active:scale-95 cursor-pointer flex items-center justify-center ${
-                  active
-                    ? 'ring-[2.5px] ring-[#0D2F8A] ring-offset-2 ring-offset-[#FAF3E1] shadow-[0_0_8px_rgba(13,47,138,0.35)] scale-105'
-                    : 'border border-[#1E1B18]/25 hover:scale-105'
-                }`}
-                style={{
-                  background: `linear-gradient(135deg, ${cw.swatch} 55%, ${cw.swatchAccent} 100%)`,
-                }}
-              >
-                {active && <Check className="w-3 h-3 text-white drop-shadow" />}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {/* Independent Full-Height Scrollable Sidebar Region (Model stays locked on left) */}
@@ -870,128 +842,6 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         ref={scrollAreaRef}
         className="px-1.5 sm:px-3 pb-3 pt-1 flex-1 min-h-0 overflow-y-auto overscroll-y-contain sims4-scroll"
       >
-        {/* Mobile Color Swatch Strip shown cleanly on Fits tab so other categories open directly to their pieces */}
-        {!isCatalogFilteredView && activeCategory === 'fits' && (
-          <div className="md:hidden mb-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar touch-pan-x py-0.5 px-0.5">
-            <span className="text-[12px] font-bold uppercase tracking-wider text-[#6D5F4D] shrink-0">
-              Suit
-            </span>
-            {SUIT_COLORWAYS.map((cw) => {
-              const active = cw.id === activeColorway;
-              return (
-                <button
-                  key={cw.id}
-                  type="button"
-                  onClick={() => onSelectColorway(cw.id)}
-                  title={`Suit: ${cw.name}`}
-                  aria-label={`Set suit colorway ${cw.name}`}
-                  className={`w-5 h-5 rounded-full shrink-0 transition-transform active:scale-95 cursor-pointer flex items-center justify-center ${
-                    active
-                      ? 'ring-[2px] ring-[#0D2F8A] ring-offset-1 ring-offset-[#FAF3E1] scale-105'
-                      : 'border border-[#1E1B18]/25'
-                  }`}
-                  style={{
-                    background: `linear-gradient(135deg, ${cw.swatch} 55%, ${cw.swatchAccent} 100%)`,
-                  }}
-                >
-                  {active && <Check className="w-2.5 h-2.5 text-white drop-shadow" />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {/* Exclusive Single-Brand Sponsored Slot (1/1) */}
-        {!isCatalogFilteredView && (() => {
-          const exclusiveSponsor = PRESET_LOOKS.find((p) => p.sponsored);
-          if (!exclusiveSponsor) return null;
-          return (
-            <div className="mb-2.5 space-y-1.5">
-              <div className="relative overflow-hidden rounded-2xl border-2 border-[#C9A24A] bg-gradient-to-br from-[#2A1F14] via-[#4A3220] to-[#1B140D] shadow-[0_6px_18px_rgba(42,31,20,0.35)]">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 opacity-30 bg-[radial-gradient(circle_at_85%_15%,#F3D48A_0%,transparent_55%)]"
-                />
-                <button
-                  type="button"
-                  onPointerDown={(e) =>
-                    startPresetDrag(
-                      e,
-                      exclusiveSponsor.id,
-                      exclusiveSponsor.sponsorBrand || exclusiveSponsor.name
-                    )
-                  }
-                  onContextMenu={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (shouldSuppressPieceClick()) return;
-                    onApplyPreset(exclusiveSponsor);
-                  }}
-                  title={`${exclusiveSponsor.sponsorBrand || exclusiveSponsor.name} — ${exclusiveSponsor.subtitle}`}
-                  className="relative w-full text-left px-2.5 sm:px-4 pt-2 sm:pt-3 pb-2.5 sm:pb-3.5 cursor-grab active:cursor-grabbing group"
-                  style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
-                >
-                  <div className="flex items-center gap-1 sm:gap-1.5 mb-1 sm:mb-1.5 pr-9">
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#C9A24A] text-[9px] sm:text-[10px] font-black uppercase tracking-[0.14em] text-[#1B140D]">
-                      Ad
-                    </span>
-                    <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-[#E9D3A0]/80 truncate">
-                      {exclusiveSponsor.sponsorBadge || 'Sponsored'}
-                    </span>
-                  </div>
-                  <div className="text-[15px] sm:text-[20px] md:text-[22px] leading-tight font-black text-white tracking-tight truncate">
-                    {exclusiveSponsor.sponsorBrand || exclusiveSponsor.name}
-                  </div>
-                  <div className="text-[11px] sm:text-[13px] text-[#E9D3A0] leading-snug mt-0.5 line-clamp-2">
-                    {exclusiveSponsor.subtitle}
-                  </div>
-                  <span className="mt-2 sm:mt-2.5 inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white text-[11px] sm:text-[12px] font-extrabold text-[#1B140D] group-hover:bg-[#F3D48A] transition-colors">
-                    <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                    Try this fit
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSponsorInfo((prev) => !prev)}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  aria-expanded={showSponsorInfo}
-                  className="absolute top-2 sm:top-2.5 right-2 sm:right-3 text-[11px] sm:text-[12px] font-bold text-[#E9D3A0] hover:text-white inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <span>{showSponsorInfo ? 'Close' : 'Info'}</span>
-                  <ChevronDown
-                    className={`w-3 h-3 transition-transform ${showSponsorInfo ? 'rotate-180' : ''}`}
-                  />
-                </button>
-              </div>
-
-              {showSponsorInfo && (
-                <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/15 p-2.5 text-[12px] text-[#3B332A] space-y-1.5 animate-fadeIn">
-                  <div className="font-extrabold text-[#1B1815]">
-                    Exclusive 1-Brand Outfit Placement
-                  </div>
-                  <p className="leading-snug text-[#5E5242]">
-                    Only one brand holds this featured dress-up slot at a time. To feature your
-                    brand&apos;s outfit or piece(s) next, submit your pieces and desired campaign
-                    dates through Virtual Brand Ambassador booking—approved partners rotate into
-                    the exclusive slot by priority bid.
-                  </p>
-                  {onAdvertiseBrand && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowSponsorInfo(false);
-                        onAdvertiseBrand();
-                      }}
-                      className="inline-flex items-center gap-1 text-[12px] font-extrabold text-[#0D2F8A] hover:underline cursor-pointer"
-                    >
-                      <span>Apply for the next Sponsored Slot</span>
-                      <ArrowUpRight className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
         {/* Collapsible Starter Fits Quick Drawer */}
         <AnimatePresence initial={false}>
           {showPresets && (
