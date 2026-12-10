@@ -1871,24 +1871,28 @@ async function synthesizeDressedTryOnCanvas(
       ? -Math.round(a.torsoHalfW * 0.24)
       : 0;
 
-  // 6. Fitted Custom Chains (Mrbiggs Bust Cuban & Custom Gold Pendant)
-  const activeChainId = activeSet.has('iced-gold-pendant')
-    ? 'iced-gold-pendant'
-    : activeSet.has('mrbiggs-bust-chain')
-    ? 'mrbiggs-bust-chain'
-    : null;
+  // 6. Fitted Custom Chains (photo cut-out pendants drawn onto the chest)
+  const FITTED_CHAINS: Record<string, { widthRatio: number; topShift: number }> = {
+    'iced-gold-pendant': { widthRatio: 1.24, topShift: -0.05 },
+    'mrbiggs-bust-chain': { widthRatio: 1.15, topShift: -0.05 },
+    'iced-jesus-piece': { widthRatio: 1.22, topShift: -0.04 },
+    // No chain on this cut-out, so hang the bail lower on the chest
+    'crystal-locs-medallion': { widthRatio: 0.92, topShift: 0.22 },
+  };
+  const activeChainId =
+    Object.keys(FITTED_CHAINS).find((id) => activeSet.has(id)) ?? null;
   if (isFrontVisible && activeChainId) {
     const chainImg = await getAccessoryImage(activeChainId);
     if (chainImg && chainImg.naturalWidth > 0) {
       const widthScale = effectiveAngle === 'front' ? 1 : 0.78;
-      const widthRatio = activeChainId === 'iced-gold-pendant' ? 1.24 : 1.15;
+      const { widthRatio, topShift } = FITTED_CHAINS[activeChainId];
       const drawW = Math.round(
         Math.min(w * 0.28, a.torsoHalfW * widthRatio) * widthScale
       );
       const drawH = Math.round(
         (chainImg.naturalHeight / chainImg.naturalWidth) * drawW
       );
-      const topY = a.neckY - Math.round(drawH * 0.05);
+      const topY = a.neckY + Math.round(drawH * topShift);
 
       ctx.save();
       ctx.beginPath();

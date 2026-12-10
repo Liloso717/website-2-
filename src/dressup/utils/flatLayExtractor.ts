@@ -31,6 +31,8 @@ export interface FlatLayRegion {
   maxDim?: number;
   /** Preserve bright white fabric/leather/laces/socks by keying only pure outer studio white */
   preserveLightGarments?: boolean;
+  /** Source is already a transparent cut-out: skip white keying so diamond highlights stay solid */
+  preKeyed?: boolean;
 }
 
 /**
@@ -108,6 +110,25 @@ export const FLAT_LAY_REGIONS: Record<string, FlatLayRegion> = {
   'chrono-watch': { x: 0.658, y: 0.685, w: 0.088, h: 0.185, maxDim: 420 },
   'signet-ring': { x: 0.355, y: 0.835, w: 0.08, h: 0.095, maxDim: 320 },
   'croc-loafers': { x: 0.765, y: 0.665, w: 0.215, h: 0.305, maxDim: 520 },
+  // Transparent iced pendant cut-outs (public/assets/dressup-hd)
+  'iced-jesus-piece': {
+    sourceSrc: '/assets/dressup-hd/iced-jesus-piece.webp',
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 1,
+    maxDim: 620,
+    preKeyed: true,
+  },
+  'crystal-locs-medallion': {
+    sourceSrc: '/assets/dressup-hd/crystal-locs-medallion.webp',
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 1,
+    maxDim: 620,
+    preKeyed: true,
+  },
 };
 
 export function isFlatLayPiece(itemId: string): boolean {
@@ -388,8 +409,10 @@ export async function getFlatLayPieceDataUrl(
         }
       }
       const imgData = ctx.getImageData(0, 0, w, h);
-      keyOutFlatLayWhite(imgData, Boolean(region.preserveLightGarments));
-      ctx.putImageData(imgData, 0, 0);
+      if (!region.preKeyed) {
+        keyOutFlatLayWhite(imgData, Boolean(region.preserveLightGarments));
+        ctx.putImageData(imgData, 0, 0);
+      }
 
       // Find tight non-transparent bounding box so piece centers cleanly in UI & on hero
       const d = imgData.data;
