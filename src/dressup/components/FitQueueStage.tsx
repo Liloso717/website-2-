@@ -1898,7 +1898,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         <div
                           ref={isServed ? servedFigureRef : undefined}
                           className={`relative flex-1 min-h-0 w-full flex items-end justify-center pointer-events-none ${
-                            isServed ? 'dressup-idle-sway' : ''
+                            isServed && prefersReducedMotion ? 'dressup-idle-sway' : ''
                           }`}
                         >
                           <VirtualTryOnHeroCanvas
@@ -1912,6 +1912,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                             enableNedo3D={isServed}
                             turntableDeg={isServed ? pedestalDeg : 0}
                             settlePulse={isServed ? equipPulse + posePulse : 0}
+                            liveMotion={isServed && !prefersReducedMotion}
                             alt={
                               look.isUserLive && digitalTwin
                                 ? `${digitalTwin.name} virtual try-on`

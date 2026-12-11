@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EquippedItem } from '../types/wardrobe';
@@ -18,6 +18,8 @@ import {
   PIECE_MOTION_3D,
   pieceMotionClass,
 } from '../utils/pieceMotion';
+import { LiveRigContext, rigDisplaceBoxPoint } from './LiveModelRig';
+import { createPendulum, Pendulum, stepPendulum } from '../utils/liveRig';
 
 interface Stage3DItemsOverlayProps {
   items: EquippedItem[];
@@ -31,6 +33,7 @@ interface Mounted3DEntry {
   pivot: THREE.Group;
   model: THREE.Group;
   normScale: number;
+  pendulum: Pendulum;
 }
 
 // Reusable scratch objects at module scope (zero per-frame GC allocations)
@@ -87,6 +90,14 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
   const [use2DFallback, setUse2DFallback] = useState<boolean>(() =>
     isMobileOrLowMemDevice()
   );
+  // When the model is alive (breathing, leaning), pieces ride the same motion
+  // and hanging chains swing on springs instead of a fixed loop.
+  const rig = useContext(LiveRigContext);
+  const rigRef = useRef(rig);
+  rigRef.current = rig;
+  const motionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const swingRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const pendulums2DRef = useRef<Map<string, Pendulum>>(new Map());
 
   const overlayItems = items.filter((i) => !isFlatLayPiece(i.itemId));
   const has3DItems = overlayItems.length > 0;
@@ -149,6 +160,7 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
         pivot,
         model,
         normScale,
+        pendulum: createPendulum(),
       });
     }
   };
@@ -367,13 +379,23 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
         let posY = anchorY;
         let posZ = 0;
 
+        const liveRig = rigRef.current;
+        const rigMove =
+          liveRig && liveRig.enabled && isWorn
+            ? rigDisplaceBoxPoint(liveRig, eq.x, eq.y)
+            : null;
+
         if (isWorn) {
           posX = anchorX + sinA * radialDepth;
           posZ = cosA * radialDepth;
+          if (rigMove) {
+            posX += rigMove.dx * worldH;
+            posY -= rigMove.dy * worldH;
+          }
           entry.pivot.rotation.set(
             0.05,
             heroRad,
-            -(eq.rotation * Math.PI) / 180
+            -(eq.rotation * Math.PI) / 180 - (rigMove ? rigMove.angle : 0)
           );
         } else {
           // Floating 3D props get a lively hover bob & showcase yaw
@@ -419,7 +441,17 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
           entry.model.rotation.y = elapsed * 1.3;
         } else {
           const kind = PIECE_MOTION[eq.itemId];
-          if (kind) {
+          if (kind === 'sway' && rigMove && liveRig) {
+            // Hangs from the body and swings when the body moves.
+            const swing = stepPendulum(
+              entry.pendulum,
+              posX / worldH,
+              liveRig.lastDt,
+              rigMove.angle
+            );
+            entry.model.rotation.set(0, 0, -swing * (eq.flipped ? -1 : 1));
+            entry.model.scale.setScalar(1);
+          } else if (kind) {
             const spec = PIECE_MOTION_3D[kind];
             const damp = isWorn ? 0.5 : 1;
             const t = elapsed * spec.speed + motionPhase(eq.instanceId);
@@ -465,6 +497,55 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     };
   }, [has3DItems, use2DFallback]);
 
+  // 2D pieces: follow the live model every frame it draws.
+  useEffect(() => {
+    if (!rig || !use2DFallback) return;
+    const pendulums = pendulums2DRef.current;
+    const unsubscribe = rig.subscribe((dt) => {
+      if (!rig.enabled) return;
+      for (const [id, el] of motionRefs.current) {
+        const root = el.parentElement;
+        if (!root) continue;
+        const h = root.clientHeight;
+        if (h < 2) continue;
+        if (el.dataset.worn !== '1') {
+          el.style.transform = '';
+          continue;
+        }
+        const x = Number(el.dataset.anchorX);
+        const y = Number(el.dataset.anchorY);
+        const move = rigDisplaceBoxPoint(rig, x, y);
+        el.style.transform = `translate(${(move.dx * h).toFixed(2)}px, ${(
+          move.dy * h
+        ).toFixed(2)}px) rotate(${move.angle.toFixed(4)}rad)`;
+
+        const swingEl = swingRefs.current.get(id);
+        if (!swingEl) continue;
+        if (el.dataset.swing === '1') {
+          let p = pendulums.get(id);
+          if (!p) {
+            p = createPendulum();
+            pendulums.set(id, p);
+          }
+          const hangX = ((x / 100) * root.clientWidth) / h + move.dx;
+          const swing = stepPendulum(p, hangX, dt, move.angle);
+          const flip = Number(el.dataset.flip) || 1;
+          swingEl.style.transform = `rotate(${(swing * flip).toFixed(4)}rad)`;
+        } else if (swingEl.style.transform) {
+          swingEl.style.transform = '';
+        }
+      }
+      for (const id of pendulums.keys()) {
+        if (!motionRefs.current.has(id)) pendulums.delete(id);
+      }
+    });
+    return () => {
+      unsubscribe();
+      for (const el of motionRefs.current.values()) el.style.transform = '';
+      for (const el of swingRefs.current.values()) el.style.transform = '';
+    };
+  }, [rig, use2DFallback]);
+
   if (!has3DItems) return null;
 
   if (use2DFallback) {
@@ -490,25 +571,53 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
           }
 
           const shiftX = isWorn ? sinA * 6 : 0;
+          const zIndex = isBehind ? 5 : 22 + eq.zIndex;
+          const physicsSwing =
+            Boolean(rig) && isWorn && PIECE_MOTION[eq.itemId] === 'sway';
+          const artworkClass = physicsSwing ? '' : pieceMotionClass(eq.itemId);
 
           return (
             <div
               key={eq.instanceId}
-              style={{
-                left: `${eq.x + shiftX}%`,
-                top: `${eq.y}%`,
-                width: `${meta.baseWidthPct}%`,
-                zIndex: isBehind ? 5 : 22 + eq.zIndex,
-                transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
-                  eq.rotation
-                }deg) scaleX(${eq.flipped ? -1 : 1})`,
+              ref={(node) => {
+                if (node) motionRefs.current.set(eq.instanceId, node);
+                else motionRefs.current.delete(eq.instanceId);
               }}
-              className="absolute pointer-events-none drop-shadow-[0_4px_8px_rgba(15,23,42,0.22)]"
+              data-anchor-x={eq.x + shiftX}
+              data-anchor-y={eq.y}
+              data-worn={isWorn ? '1' : '0'}
+              data-flip={eq.flipped ? '-1' : '1'}
+              data-swing={physicsSwing ? '1' : '0'}
+              style={{
+                zIndex,
+                transformOrigin: `${eq.x + shiftX}% ${eq.y}%`,
+              }}
+              className="absolute inset-0 pointer-events-none"
             >
-              <ItemArtwork
-                itemId={eq.itemId}
-                className={`w-full h-auto block ${pieceMotionClass(eq.itemId)}`}
-              />
+              <div
+                style={{
+                  left: `${eq.x + shiftX}%`,
+                  top: `${eq.y}%`,
+                  width: `${meta.baseWidthPct}%`,
+                  transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
+                    eq.rotation
+                  }deg) scaleX(${eq.flipped ? -1 : 1})`,
+                }}
+                className="absolute pointer-events-none drop-shadow-[0_4px_8px_rgba(15,23,42,0.22)]"
+              >
+                <div
+                  ref={(node) => {
+                    if (node) swingRefs.current.set(eq.instanceId, node);
+                    else swingRefs.current.delete(eq.instanceId);
+                  }}
+                  style={{ transformOrigin: '50% 0%' }}
+                >
+                  <ItemArtwork
+                    itemId={eq.itemId}
+                    className={`w-full h-auto block ${artworkClass}`}
+                  />
+                </div>
+              </div>
             </div>
           );
         })}
