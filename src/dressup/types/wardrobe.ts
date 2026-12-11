@@ -114,6 +114,19 @@ export interface WardrobeItem {
   affiliateUrl?: string;
   commissionPct?: number;
   fulfillmentType?: 'partner-affiliate' | 'phygital-direct';
+  /** Same piece in another color: shown as one card with a color picker */
+  variant?: ItemVariant;
+}
+
+export interface ItemVariant {
+  /** Shared id for every color of this piece, e.g. 'tiger-jersey' */
+  group: string;
+  /** Name shown on the single card, e.g. '615 Tiger Jersey' */
+  groupName: string;
+  /** This color's name, e.g. 'Red/White/Blue' */
+  label: string;
+  /** Swatch colors (hex), main color first */
+  colors: string[];
 }
 
 export interface EquippedItem {

@@ -40,6 +40,8 @@ import {
   startPieceDrag,
   startPresetDrag,
 } from '../utils/pieceDrag';
+import { collapseVariants, getVariantSiblings, hasColorOptions, swatchBackground } from '../utils/variants';
+import { ColorwayPicker } from './ColorwayPicker';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import {
   getItemWCost,
@@ -437,6 +439,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   const haptics = useHaptics();
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const [showPresets, setShowPresets] = useState(false);
+  const [colorPickerItem, setColorPickerItem] = useState<WardrobeItem | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -583,8 +586,9 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
       });
     }
 
-    return list;
+    return collapseVariants(list, equippedItems);
   }, [
+    equippedItems,
     isCatalogFilteredView,
     isSearching,
     normalizedQuery,
@@ -1477,6 +1481,13 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       onContextMenu={(e) => e.preventDefault()}
                       onClick={() => {
                         if (isSoldOut || shouldSuppressPieceClick()) return;
+                        if (hasColorOptions(item)) {
+                          // One card per piece: tap wears it (if no color is on yet) and opens its colors.
+                          const anyWorn = getVariantSiblings(item).some((v) => countEquipped(v.id) > 0);
+                          if (!anyWorn) onEquipItem(item);
+                          setColorPickerItem(item);
+                          return;
+                        }
                         onEquipItem(item);
                       }}
                       style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
@@ -1572,8 +1583,26 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           {partner.brand}
                         </div>
                         <div className="text-[10.5px] sm:text-[12px] font-bold text-[#1B1815] truncate leading-tight">
-                          {item.name}
+                          {item.variant?.groupName ?? item.name}
                         </div>
+                        {hasColorOptions(item) && (
+                          <div className="flex items-center gap-1 leading-tight">
+                            <span className="flex -space-x-1" aria-hidden>
+                              {getVariantSiblings(item)
+                                .slice(0, 4)
+                                .map((v) => (
+                                  <span
+                                    key={v.id}
+                                    className="w-2.5 h-2.5 rounded-full border border-[#1E1B18]/40"
+                                    style={{ background: swatchBackground(v.variant?.colors ?? []) }}
+                                  />
+                                ))}
+                            </span>
+                            <span className="text-[10px] sm:text-[11px] font-bold text-[#0D2F8A] truncate">
+                              {getVariantSiblings(item).length} colors
+                            </span>
+                          </div>
+                        )}
                         {item.tagline && (
                           <div className="hidden sm:block text-[11px] text-[#6D5F4D] truncate leading-tight">
                             {item.tagline}
@@ -1675,6 +1704,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           </div>
         )}
       </div>
+
+      <ColorwayPicker
+        item={colorPickerItem}
+        equippedItems={equippedItems}
+        onPick={(v) => onEquipItem(v)}
+        onTakeOff={(v) => onEquipItem(v)}
+        onClose={() => setColorPickerItem(null)}
+      />
     </section>
   );
 };

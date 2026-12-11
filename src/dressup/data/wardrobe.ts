@@ -1388,6 +1388,13 @@ const TIGER_JERSEY_COLORWAYS: [string, string, string][] = [
 ];
 
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+const JERSEY_HEX: Record<string, string> = {
+  red: '#C81A26',
+  white: '#F6F6F4',
+  blue: '#163ECD',
+  black: '#18181C',
+  silver: '#BEC0C6',
+};
 
 WARDROBE_ITEMS.push(
   ...TIGER_JERSEY_COLORWAYS.map(
@@ -1403,6 +1410,12 @@ WARDROBE_ITEMS.push(
       profileAnchor: { x: 50, y: 38, scale: 0.95, rotation: 0 },
       baseWidthPct: 34,
       tagline: `Long-sleeve tiger-stripe collared jersey, ${base} with ${stripe} stripes and ${accent} 615.`,
+      variant: {
+        group: 'tiger-jersey',
+        groupName: '615 Tiger Jersey',
+        label: `${cap(base)}/${cap(stripe)}/${cap(accent)}`,
+        colors: [JERSEY_HEX[base], JERSEY_HEX[stripe], JERSEY_HEX[accent]],
+      },
     })
   )
 );
