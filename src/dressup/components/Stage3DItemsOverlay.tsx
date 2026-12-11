@@ -245,21 +245,23 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
 
-    // Mount initial items immediately, then swap in Blender meshes once the GLB arrives.
-    syncMeshes();
-    preloadBlenderPieces().then(() => {
-      if (disposed) return;
-      for (const entry of entriesRef.current.values()) {
-        scene.remove(entry.pivot);
-        disposeObject3D(entry.pivot);
-      }
-      entriesRef.current.clear();
-      syncMeshes();
-    });
-
     let disposed = false;
     let rafId = 0;
     let timerId: number | null = null;
+
+    // Mount initial items immediately, then swap in Blender meshes once the GLB arrives.
+    syncMeshes();
+    preloadBlenderPieces()
+      .then(() => {
+        if (disposed) return;
+        for (const entry of entriesRef.current.values()) {
+          scene.remove(entry.pivot);
+          disposeObject3D(entry.pivot);
+        }
+        entriesRef.current.clear();
+        syncMeshes();
+      })
+      .catch(() => {});
     const startTime = performance.now();
 
     const glCtx = renderer.getContext();

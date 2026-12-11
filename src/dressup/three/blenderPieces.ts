@@ -26,52 +26,72 @@ export function blenderPiecesReady(): boolean {
 export function preloadBlenderPieces(): Promise<void> {
   if (pending) return pending;
   pending = new Promise((resolve) => {
-    const loader = new GLTFLoader();
-    loader.load(
-      BLENDER_PIECE_URL,
-      (gltf) => {
-        gltf.scene.updateMatrixWorld(true);
-        for (const child of gltf.scene.children) {
-          if (!child.name || child.name === 'spin') continue;
-          templates.set(child.name, child);
+    try {
+      const loader = new GLTFLoader();
+      loader.load(
+        BLENDER_PIECE_URL,
+        (gltf) => {
+          try {
+            gltf.scene.updateMatrixWorld(true);
+            for (const child of gltf.scene.children) {
+              if (!child.name || child.name === 'spin') continue;
+              templates.set(child.name, child);
+            }
+          } catch {
+            // Fall back to procedural 3D meshes if GLB traversal fails
+          }
+          ready = true;
+          resolve();
+        },
+        undefined,
+        () => {
+          ready = true;
+          resolve();
         }
-        ready = true;
-        resolve();
-      },
-      undefined,
-      () => {
-        ready = true;
-        resolve();
-      }
-    );
+      );
+    } catch {
+      ready = true;
+      resolve();
+    }
   });
   return pending;
 }
 
 function cloneMaterials(mesh: THREE.Mesh): void {
   const source = mesh.material;
-  mesh.material = Array.isArray(source) ? source.map((mat) => mat.clone()) : source.clone();
+  if (!source) return;
+  mesh.material = Array.isArray(source)
+    ? source.map((mat) => (mat && typeof mat.clone === 'function' ? mat.clone() : mat))
+    : typeof source.clone === 'function'
+    ? source.clone()
+    : source;
 }
 
 /** Deep copy so disposing one worn piece does not wipe the shared template. */
 export function cloneBlenderPiece(itemId: string): THREE.Group | null {
   const source = templates.get(itemId);
   if (!source) return null;
-  const clone = source.clone(true);
-  const group = new THREE.Group();
-  group.name = itemId;
-  group.add(clone);
-  clone.traverse((obj: THREE.Object3D) => {
-    const mesh = obj as THREE.Mesh;
-    if (mesh.isMesh) {
-      mesh.geometry = mesh.geometry.clone();
-      cloneMaterials(mesh);
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
-    }
-    if (obj.name === 'spin') {
-      group.userData.spinPart = obj;
-    }
-  });
-  return group;
+  try {
+    const clone = source.clone(true);
+    const group = new THREE.Group();
+    group.name = itemId;
+    group.add(clone);
+    clone.traverse((obj: THREE.Object3D) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        if (mesh.geometry && typeof mesh.geometry.clone === 'function') {
+          mesh.geometry = mesh.geometry.clone();
+        }
+        cloneMaterials(mesh);
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+      }
+      if (obj.name === 'spin') {
+        group.userData.spinPart = obj;
+      }
+    });
+    return group;
+  } catch {
+    return null;
+  }
 }

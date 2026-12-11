@@ -2083,11 +2083,11 @@ export function build3DWardrobeItem(itemId: string): THREE.Group {
 export function disposeObject3D(root: THREE.Object3D): void {
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
-      obj.geometry.dispose();
+      obj.geometry?.dispose?.();
       if (Array.isArray(obj.material)) {
-        obj.material.forEach((m) => m.dispose());
+        obj.material.forEach((m) => m?.dispose?.());
       } else {
-        obj.material.dispose();
+        obj.material?.dispose?.();
       }
     }
   });

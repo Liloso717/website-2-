@@ -115,13 +115,25 @@
     <!-- Defer non-critical 3P scripts (AdSense) until after initial load so hero frame gets full priority -->
     <script>
       window.addEventListener('load', function () {
+        var host = window.location && window.location.hostname ? window.location.hostname : '';
+        if (
+          !host ||
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          /\.run\.app$/i.test(host)
+        ) {
+          return;
+        }
         var schedule = window.requestIdleCallback || function (cb) { return setTimeout(cb, 3500); };
         schedule(function () {
-          var s = document.createElement('script');
-          s.async = true;
-          s.crossOrigin = 'anonymous';
-          s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7288741114597890';
-          document.head.appendChild(s);
+          try {
+            var s = document.createElement('script');
+            s.async = true;
+            s.crossOrigin = 'anonymous';
+            s.onerror = function () {};
+            s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7288741114597890';
+            document.head.appendChild(s);
+          } catch (_) {}
         }, { timeout: 4500 });
       }, { once: true });
     </script>

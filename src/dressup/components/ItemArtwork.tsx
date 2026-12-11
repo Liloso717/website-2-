@@ -64,9 +64,11 @@ const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
       return;
     }
     let active = true;
-    getStandaloneCutoutDataUrl(itemId, studioProductSrc, 680).then((url) => {
-      if (active && url) setProductCutoutSrc(url);
-    });
+    getStandaloneCutoutDataUrl(itemId, studioProductSrc, 680)
+      .then((url) => {
+        if (active && url) setProductCutoutSrc(url);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -105,9 +107,11 @@ const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
   useEffect(() => {
     if (isFlatLay || studioProductSrc) return;
     let alive = true;
-    preloadBlenderPieces().then(() => {
-      if (alive) setThumbGeneration(1);
-    });
+    preloadBlenderPieces()
+      .then(() => {
+        if (alive) setThumbGeneration(1);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };

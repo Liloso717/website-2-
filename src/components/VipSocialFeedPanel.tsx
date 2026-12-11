@@ -592,7 +592,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         : window.location.href;
     const text = `${post.authorName}: "${post.cleanBody}" · ${fitUrl}`;
     try {
-      navigator.clipboard?.writeText(text);
+      navigator.clipboard?.writeText(text)?.catch?.(() => {});
     } catch {
       // Ignore clipboard errors
     }
@@ -1801,9 +1801,11 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                       onClick={() => {
                         onTriggerHaptic(5);
                         try {
-                          navigator.clipboard?.writeText(
-                            `${activeProfile.displayName} (${formattedHandle}) on WClub Social`
-                          );
+                          navigator.clipboard
+                            ?.writeText(
+                              `${activeProfile.displayName} (${formattedHandle}) on WClub Social`
+                            )
+                            ?.catch?.(() => {});
                         } catch {
                           // Ignore clipboard errors
                         }

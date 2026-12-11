@@ -31,6 +31,10 @@ if (typeof window !== 'undefined') {
     triggerChunkRecoveryReload();
   });
   window.addEventListener('unhandledrejection', (event) => {
+    if (event.reason === undefined || event.reason === null) {
+      event.preventDefault();
+      return;
+    }
     if (isModuleLoadError(event.reason)) {
       event.preventDefault();
       triggerChunkRecoveryReload();
