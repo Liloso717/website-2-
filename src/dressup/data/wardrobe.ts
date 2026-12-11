@@ -1359,6 +1359,67 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   },
 ];
 
+/**
+ * 615 Tiger Jersey colorways (base / stripe / accent). Each one has product art in
+ * src/assets/product-art and a fitted layer for base-1, both built by
+ * scripts/dressup/build_tiger_jerseys.py.
+ */
+const TIGER_JERSEY_COLORWAYS: [string, string, string][] = [
+  ['white', 'blue', 'red'],
+  ['red', 'white', 'blue'],
+  ['red', 'blue', 'white'],
+  ['red', 'blue', 'black'],
+  ['white', 'red', 'blue'],
+  ['white', 'blue', 'black'],
+  ['white', 'black', 'blue'],
+  ['blue', 'red', 'white'],
+  ['blue', 'white', 'red'],
+  ['blue', 'black', 'red'],
+  ['blue', 'silver', 'red'],
+  ['blue', 'red', 'black'],
+  ['blue', 'white', 'black'],
+  ['black', 'blue', 'red'],
+  ['black', 'red', 'blue'],
+  ['black', 'white', 'blue'],
+  ['silver', 'red', 'blue'],
+  ['silver', 'blue', 'red'],
+  ['silver', 'blue', 'black'],
+  ['silver', 'black', 'blue'],
+];
+
+const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
+const JERSEY_HEX: Record<string, string> = {
+  red: '#C81A26',
+  white: '#F6F6F4',
+  blue: '#163ECD',
+  black: '#18181C',
+  silver: '#BEC0C6',
+};
+
+WARDROBE_ITEMS.push(
+  ...TIGER_JERSEY_COLORWAYS.map(
+    ([base, stripe, accent]): WardrobeItem => ({
+      id: `tiger-jersey-${base}-${stripe}-${accent}`,
+      name: `615 Tiger Jersey · ${cap(base)}/${cap(stripe)}/${cap(accent)}`,
+      category: 'fits',
+      slot: 'shirt',
+      price: 65,
+      zLayer: 'front',
+      heroAnchor: { x: 50, y: 38, scale: 1, rotation: 0 },
+      frontAnchor: { x: 50, y: 38, scale: 1, rotation: 0 },
+      profileAnchor: { x: 50, y: 38, scale: 0.95, rotation: 0 },
+      baseWidthPct: 34,
+      tagline: `Long-sleeve tiger-stripe collared jersey, ${base} with ${stripe} stripes and ${accent} 615.`,
+      variant: {
+        group: 'tiger-jersey',
+        groupName: '615 Tiger Jersey',
+        label: `${cap(base)}/${cap(stripe)}/${cap(accent)}`,
+        colors: [JERSEY_HEX[base], JERSEY_HEX[stripe], JERSEY_HEX[accent]],
+      },
+    })
+  )
+);
+
 export const SUIT_COLORWAYS: SuitColorway[] = [
   {
     id: 'chocolate',

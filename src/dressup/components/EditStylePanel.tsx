@@ -13,6 +13,8 @@ import { getFitLayerUrl } from '../data/fitLayers';
 import { getSourceFrame } from '../utils/chromaKey';
 import { getModelBaseAngleCanvas, type AvatarModelBaseId } from '../utils/modelBaseExtractor';
 import { ItemArtwork } from './ItemArtwork';
+import { ColorSwatchGrid } from './ColorwayPicker';
+import { collapseVariants, hasColorOptions } from '../utils/variants';
 
 /**
  * "Edit Style" customizer: Upper / Lower / Bling tabs, one row per body slot,
@@ -292,14 +294,27 @@ export const EditStylePanel: React.FC<EditStylePanelProps> = ({
               className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-[max(14px,env(safe-area-inset-bottom))]"
             >
               {active.rows.map((row) => {
-                const options = itemsBySlot.get(row.slot) ?? [];
+                const options = collapseVariants(itemsBySlot.get(row.slot) ?? [], equippedItems);
                 if (!options.length) return null;
                 const current = equippedBySlot.get(row.slot) ?? null;
+                const colorRow =
+                  current && hasColorOptions(current) ? (
+                    <div className="py-2.5 border-b-[1.5px] border-dashed border-[#1E1B18]/15">
+                      <div className="font-mono-tabular text-[12px] font-extrabold text-[#1B1815] uppercase mb-2">
+                        {current.variant?.groupName} color{' '}
+                        <span className="text-[#0D2F8A]">( {current.variant?.label} )</span>
+                      </div>
+                      <ColorSwatchGrid item={current} equippedItems={equippedItems} onPick={onEquipItem} size={40} />
+                    </div>
+                  ) : null;
                 return (
-                  <div key={row.slot} className="py-2.5 border-b-[1.5px] border-dashed border-[#1E1B18]/15 last:border-0">
+                  <React.Fragment key={row.slot}>
+                  <div className="py-2.5 border-b-[1.5px] border-dashed border-[#1E1B18]/15 last:border-0">
                     <div className="font-mono-tabular text-[12px] font-extrabold text-[#1B1815] uppercase mb-2">
                       {row.label}{' '}
-                      <span className="text-[#0D2F8A]">( {current ? current.name : row.offLabel} )</span>
+                      <span className="text-[#0D2F8A]">
+                        ( {current ? current.variant?.groupName ?? current.name : row.offLabel} )
+                      </span>
                     </div>
                     <div className="flex gap-2 overflow-x-auto pb-1.5 pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       {[null, ...options].map((item) => {
@@ -327,6 +342,8 @@ export const EditStylePanel: React.FC<EditStylePanelProps> = ({
                       })}
                     </div>
                   </div>
+                  {colorRow}
+                  </React.Fragment>
                 );
               })}
             </div>

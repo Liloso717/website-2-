@@ -123,10 +123,6 @@ export const HD_PIECE_OVERRIDES: Record<string, string> = {
   'plaid-shorts': plaidShortsImg,
   'white-hightops': whiteHightopsImg,
   'amber-wrap-shades': amberWrapShadesImg,
-  'croc-blazer': '/assets/dressup-hd/croc-blazer.png',
-  'mrbiggs-bust-chain': '/assets/dressup-hd/mrbiggs-bust-chain.png',
-  'croc-fedora': '/assets/dressup-hd/croc-fedora.png',
-  'croc-loafers': '/assets/dressup-hd/croc-loafers.png',
 };
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {

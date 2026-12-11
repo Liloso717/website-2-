@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { get3DItemThumbnail } from '../three/thumbnailRenderer3D';
 import { preloadBlenderPieces } from '../three/blenderPieces';
+import { getProductArtUrl } from '../data/productArt';
 import {
   getCachedFlatLayPiece,
   getCachedStandaloneCutout,
@@ -23,7 +24,22 @@ interface ItemArtworkProps {
  * garments for signature clothing/jewelry pieces, studio physical product photos,
  * and real 3D PBR Three.js studio renders for legacy accessories.
  */
-export const ItemArtwork: React.FC<ItemArtworkProps> = ({
+export const ItemArtwork: React.FC<ItemArtworkProps> = (props) => {
+  const productArt = getProductArtUrl(props.itemId);
+  if (productArt) {
+    return (
+      <img
+        src={productArt}
+        alt=""
+        draggable={false}
+        className={`${props.className ?? 'w-full h-full'} object-contain select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]`}
+      />
+    );
+  }
+  return <GeneratedItemArtwork {...props} />;
+};
+
+const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
   itemId,
   className = 'w-full h-full',
 }) => {
@@ -48,9 +64,11 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
       return;
     }
     let active = true;
-    getStandaloneCutoutDataUrl(itemId, studioProductSrc, 680).then((url) => {
-      if (active && url) setProductCutoutSrc(url);
-    });
+    getStandaloneCutoutDataUrl(itemId, studioProductSrc, 680)
+      .then((url) => {
+        if (active && url) setProductCutoutSrc(url);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -89,9 +107,11 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = ({
   useEffect(() => {
     if (isFlatLay || studioProductSrc) return;
     let alive = true;
-    preloadBlenderPieces().then(() => {
-      if (alive) setThumbGeneration(1);
-    });
+    preloadBlenderPieces()
+      .then(() => {
+        if (alive) setThumbGeneration(1);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };

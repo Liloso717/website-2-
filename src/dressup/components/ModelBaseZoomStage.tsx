@@ -57,19 +57,21 @@ export const ModelBaseZoomStage: React.FC<ModelBaseZoomStageProps> = ({
     setReady(false);
     setActiveSpecIdx(null);
 
-    getModelBaseZoomCanvas(modelBaseId, undefined, usingAlt).then((rendered) => {
-      if (!active || !rendered || !canvasRef.current) return;
-      const target = canvasRef.current;
-      if (target.width !== rendered.width || target.height !== rendered.height) {
-        target.width = rendered.width;
-        target.height = rendered.height;
-      }
-      const ctx = target.getContext('2d');
-      if (!ctx) return;
-      ctx.clearRect(0, 0, target.width, target.height);
-      ctx.drawImage(rendered, 0, 0);
-      setReady(true);
-    });
+    getModelBaseZoomCanvas(modelBaseId, undefined, usingAlt)
+      .then((rendered) => {
+        if (!active || !rendered || !canvasRef.current) return;
+        const target = canvasRef.current;
+        if (target.width !== rendered.width || target.height !== rendered.height) {
+          target.width = rendered.width;
+          target.height = rendered.height;
+        }
+        const ctx = target.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, target.width, target.height);
+        ctx.drawImage(rendered, 0, 0);
+        setReady(true);
+      })
+      .catch(() => {});
 
     return () => {
       active = false;

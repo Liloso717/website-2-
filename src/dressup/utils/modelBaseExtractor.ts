@@ -33,9 +33,11 @@ export const MODEL_TURNTABLE_ANGLES: ModelAngle[] = [
   'side-left',
 ];
 
-const MODEL_BASE2_CRIMSON_FRONT_SRC = '/assets/aistudio/IMG_4120_8739ae7f.jpeg';
+const MODEL_BASE2_CRIMSON_TURNAROUND_SRC =
+  '/assets/aistudio/IMG_4142_01a650e4.jpeg';
 const MODEL_BASE2_AMBER_FRONT_SRC = '/assets/aistudio/IMG_4119_8535ec5c.jpeg';
-const MODEL_BASE2_TURNAROUND_SRC = '/assets/aistudio/IMG_4118_24603455.jpeg';
+const MODEL_BASE2_AMBER_TURNAROUND_SRC =
+  '/assets/aistudio/IMG_4118_24603455.jpeg';
 const MODEL_BASE3_TPOSE_SRC = '/assets/aistudio/IMG_4084_0f926a39.jpeg';
 
 export interface ModelBaseZoomSpecItem {
@@ -104,10 +106,18 @@ const BASE1_ZOOM_CROP_RECT: NormalizedClearRect = {
 };
 
 /**
- * Pixel-aligned 3:4 upper-body portrait crop on both Base #2 front T-pose renders
- * (2693x1504) so toggling Crimson / Brown & Orange in Zoom Specs flips with zero shift.
+ * Pixel-aligned 3:4 upper-body portrait crops for Base #2 Crimson (left panel of
+ * 3-view turnaround sheet 2720x1530) and Brown & Orange (standalone front 2048x1144)
+ * so toggling Crimson / Brown & Orange in Zoom Specs flips with zero shift.
  */
-const BASE2_ZOOM_CROP_RECT: NormalizedClearRect = {
+const BASE2_CRIMSON_ZOOM_CROP_RECT: NormalizedClearRect = {
+  x0: 0.126,
+  y0: 0.104,
+  x1: 0.317,
+  y1: 0.558,
+};
+
+const BASE2_AMBER_ZOOM_CROP_RECT: NormalizedClearRect = {
   x0: 0.395,
   y0: 0.055,
   x1: 0.605,
@@ -158,8 +168,8 @@ export const MODEL_BASE_ZOOM_SPECS: Record<
     id: 'base-2',
     label: 'Base #2',
     editionTitle: 'Crimson Tartan Knit Edition',
-    portraitSrc: MODEL_BASE2_CRIMSON_FRONT_SRC,
-    cropRect: BASE2_ZOOM_CROP_RECT,
+    portraitSrc: MODEL_BASE2_CRIMSON_TURNAROUND_SRC,
+    cropRect: BASE2_CRIMSON_ZOOM_CROP_RECT,
     specs: [
       { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 21 },
       { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 29 },
@@ -176,7 +186,7 @@ export const MODEL_BASE_ZOOM_SPECS: Record<
       toggleLabel: 'Brown / Orange',
       editionTitle: 'Espresso & Burnt Orange Edition',
       portraitSrc: MODEL_BASE2_AMBER_FRONT_SRC,
-      cropRect: BASE2_ZOOM_CROP_RECT,
+      cropRect: BASE2_AMBER_ZOOM_CROP_RECT,
       specs: [
         { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 21 },
         { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 29 },
@@ -195,7 +205,7 @@ export const MODEL_BASE_ZOOM_SPECS: Record<
     label: 'Base #2',
     editionTitle: 'Espresso & Burnt Orange Edition',
     portraitSrc: MODEL_BASE2_AMBER_FRONT_SRC,
-    cropRect: BASE2_ZOOM_CROP_RECT,
+    cropRect: BASE2_AMBER_ZOOM_CROP_RECT,
     specs: [
       { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 21 },
       { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 29 },
@@ -211,8 +221,8 @@ export const MODEL_BASE_ZOOM_SPECS: Record<
       defaultToggleLabel: 'Brown / Orange',
       toggleLabel: 'Crimson',
       editionTitle: 'Crimson Tartan Knit Edition',
-      portraitSrc: MODEL_BASE2_CRIMSON_FRONT_SRC,
-      cropRect: BASE2_ZOOM_CROP_RECT,
+      portraitSrc: MODEL_BASE2_CRIMSON_TURNAROUND_SRC,
+      cropRect: BASE2_CRIMSON_ZOOM_CROP_RECT,
       specs: [
         { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 21 },
         { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 29 },
@@ -263,9 +273,15 @@ const BASE1_TPOSE_FRONT_SPEC: TurnaroundCropSpec = {
   clearRects: [{ x0: 0.365, y0: 0.8, x1: 0.405, y1: 1.0 }],
 };
 
+const BASE2_TURNAROUND_FRONT_SPEC: TurnaroundCropSpec = {
+  angle: 'front',
+  x0: 0.005,
+  x1: 0.439,
+};
+
 const BASE2_TURNAROUND_SIDE_LEFT_SPEC: TurnaroundCropSpec = {
   angle: 'side-left',
-  x0: 0.442,
+  x0: 0.44,
   x1: 0.562,
 };
 
@@ -511,14 +527,48 @@ async function ensureAllAnglesExtracted(
   if (existing) return existing;
 
   const task = (async () => {
-    if (baseId === 'base-2' || baseId === 'base-2-amber') {
-      const frontSrc =
-        baseId === 'base-2-amber'
-          ? MODEL_BASE2_AMBER_FRONT_SRC
-          : MODEL_BASE2_CRIMSON_FRONT_SRC;
+    if (baseId === 'base-2') {
+      const turnaroundSheet = await loadImage(MODEL_BASE2_CRIMSON_TURNAROUND_SRC);
+
+      if (turnaroundSheet && turnaroundSheet.naturalWidth > 0) {
+        const front = cropPoseToTransparentCanvas(
+          turnaroundSheet,
+          BASE2_TURNAROUND_FRONT_SPEC,
+          targetHeight,
+          true
+        );
+        const sideLeft = cropPoseToTransparentCanvas(
+          turnaroundSheet,
+          BASE2_TURNAROUND_SIDE_LEFT_SPEC,
+          targetHeight,
+          true
+        );
+        const back = cropPoseToTransparentCanvas(
+          turnaroundSheet,
+          BASE2_TURNAROUND_BACK_SPEC,
+          targetHeight,
+          true
+        );
+        const sideRight = mirrorCanvasHorizontally(sideLeft);
+
+        angleCanvasCache.set(cacheKey(baseId, 'front'), front);
+        angleCanvasCache.set(cacheKey(baseId, 'back'), back);
+        angleCanvasCache.set(cacheKey(baseId, 'side-left'), sideLeft);
+        angleCanvasCache.set(cacheKey(baseId, 'three-quarter-left'), sideLeft);
+        angleCanvasCache.set(cacheKey(baseId, 'side-right'), sideRight);
+        angleCanvasCache.set(cacheKey(baseId, 'three-quarter-right'), sideRight);
+      }
+
+      if (!angleCanvasCache.has(cacheKey(baseId, 'front'))) {
+        extractAllPromises.delete(baseId);
+      }
+      return;
+    }
+
+    if (baseId === 'base-2-amber') {
       const [frontImg, turnaroundSheet] = await Promise.all([
-        loadImage(frontSrc),
-        loadImage(MODEL_BASE2_TURNAROUND_SRC),
+        loadImage(MODEL_BASE2_AMBER_FRONT_SRC),
+        loadImage(MODEL_BASE2_AMBER_TURNAROUND_SRC),
       ]);
 
       if (frontImg && frontImg.naturalWidth > 0) {
@@ -542,18 +592,10 @@ async function ensureAllAnglesExtracted(
           true
         );
 
-        const sideLeft =
-          baseId === 'base-2-amber'
-            ? recolorCrimsonGarmentsToAmber(rawSideLeft)
-            : rawSideLeft;
-        const back =
-          baseId === 'base-2-amber'
-            ? recolorCrimsonGarmentsToAmber(rawBack)
-            : rawBack;
-        if (baseId === 'base-2-amber') {
-          releaseCanvas(rawSideLeft);
-          releaseCanvas(rawBack);
-        }
+        const sideLeft = recolorCrimsonGarmentsToAmber(rawSideLeft);
+        const back = recolorCrimsonGarmentsToAmber(rawBack);
+        releaseCanvas(rawSideLeft);
+        releaseCanvas(rawBack);
 
         const sideRight = mirrorCanvasHorizontally(sideLeft);
         angleCanvasCache.set(cacheKey(baseId, 'back'), back);
@@ -660,18 +702,30 @@ export async function getModelBaseTPoseFrontCanvas(
   if (inflight) return inflight;
 
   const task = (async (): Promise<HTMLCanvasElement | null> => {
-    if (baseId === 'base-2' || baseId === 'base-2-amber') {
-      const src =
-        baseId === 'base-2-amber'
-          ? MODEL_BASE2_AMBER_FRONT_SRC
-          : MODEL_BASE2_CRIMSON_FRONT_SRC;
-      const img = await loadImage(src);
-      if (img && img.naturalWidth > 0) {
-        const out = renderFullPoseToTransparentCanvas(img, targetHeight, true);
-        tPoseFrontCache.set(baseId, out);
+    if (baseId === 'base-2') {
+      const sheet = await loadImage(MODEL_BASE2_CRIMSON_TURNAROUND_SRC);
+      if (sheet && sheet.naturalWidth > 0) {
+        const out = cropPoseToTransparentCanvas(
+          sheet,
+          BASE2_TURNAROUND_FRONT_SPEC,
+          targetHeight,
+          true
+        );
+        tPoseFrontCache.set('base-2', out);
         return out;
       }
-      tPoseFrontPromises.delete(baseId);
+      tPoseFrontPromises.delete('base-2');
+      return null;
+    }
+
+    if (baseId === 'base-2-amber') {
+      const img = await loadImage(MODEL_BASE2_AMBER_FRONT_SRC);
+      if (img && img.naturalWidth > 0) {
+        const out = renderFullPoseToTransparentCanvas(img, targetHeight, true);
+        tPoseFrontCache.set('base-2-amber', out);
+        return out;
+      }
+      tPoseFrontPromises.delete('base-2-amber');
       return null;
     }
 

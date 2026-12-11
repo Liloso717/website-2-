@@ -118,30 +118,32 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
       angle,
       poseId,
       modelBaseId
-    ).then((rendered) => {
-      if (!active || !rendered || !internalCanvasRef.current) return;
-      const target = internalCanvasRef.current;
-      if (target.width !== rendered.width || target.height !== rendered.height) {
-        target.width = rendered.width;
-        target.height = rendered.height;
-      }
-      const ctx = target.getContext('2d');
-      if (!ctx) return;
-      ctx.clearRect(0, 0, target.width, target.height);
-      ctx.drawImage(rendered, 0, 0);
-      if (liveMotion) {
-        setRigLandmarks(
-          getRigLandmarks(rendered) ?? measureLandmarksFromAlpha(target)
+    )
+      .then((rendered) => {
+        if (!active || !rendered || !internalCanvasRef.current) return;
+        const target = internalCanvasRef.current;
+        if (target.width !== rendered.width || target.height !== rendered.height) {
+          target.width = rendered.width;
+          target.height = rendered.height;
+        }
+        const ctx = target.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, target.width, target.height);
+        ctx.drawImage(rendered, 0, 0);
+        if (liveMotion) {
+          setRigLandmarks(
+            getRigLandmarks(rendered) ?? measureLandmarksFromAlpha(target)
+          );
+          setDrawVersion((n) => n + 1);
+        }
+        setCanvasDims((prev) =>
+          prev && prev.w === rendered.width && prev.h === rendered.height
+            ? prev
+            : { w: rendered.width, h: rendered.height }
         );
-        setDrawVersion((n) => n + 1);
-      }
-      setCanvasDims((prev) =>
-        prev && prev.w === rendered.width && prev.h === rendered.height
-          ? prev
-          : { w: rendered.width, h: rendered.height }
-      );
-      setReady(true);
-    });
+        setReady(true);
+      })
+      .catch(() => {});
 
     return () => {
       active = false;
