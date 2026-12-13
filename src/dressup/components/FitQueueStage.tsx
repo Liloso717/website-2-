@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Award, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -152,6 +152,7 @@ interface FitQueueStageProps {
   onSomeSmoothStageCheckout?: () => void;
   onOpenSocialShare?: () => void;
   onPhotoModeChange?: (active: boolean) => void;
+  onOpenReportCard?: () => void;
 }
 
 function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
@@ -232,6 +233,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onSomeSmoothStageCheckout,
   onOpenSocialShare,
   onPhotoModeChange,
+  onOpenReportCard,
 }) => {
   const [queuePos, setQueuePos] = useState(0);
   const [isDraggingLine, setIsDraggingLine] = useState(false);
@@ -1566,7 +1568,24 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               <div className="flex-1 min-w-0" />
             )}
 
-            <div className="shrink-0 ml-auto">
+            <div className="shrink-0 ml-auto flex items-center gap-1.5">
+              {!isIrl && onOpenReportCard && (
+                <StudioTooltip
+                  label="Runway Report Card"
+                  hint="Get a 3-judge grade & score breakdown for your current fit"
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    onClick={onOpenReportCard}
+                    className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1B1815] shadow-[1px_2px_0_#1B1815] inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-display font-black tracking-tight cursor-pointer whitespace-nowrap shrink-0 active:translate-y-0.5"
+                  >
+                    <Award className="w-3.5 h-3.5 shrink-0" />
+                    <span>Report Card</span>
+                  </button>
+                </StudioTooltip>
+              )}
+
               {isIrl ? (
                 <StudioTooltip
                   label="Buy IRL Fit (USD)"

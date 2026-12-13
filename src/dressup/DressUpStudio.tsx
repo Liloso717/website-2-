@@ -78,6 +78,10 @@ import {
   subscribeVirtualWallet,
   VirtualWalletState,
 } from './utils/virtualWallet';
+import {
+  evaluateRunwayReportCard,
+  RunwayReportCard,
+} from './utils/runwayReportCard';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 const DryCleaningRackStudio = lazyWithRetry(() =>
@@ -105,6 +109,11 @@ const SiteNavTipsModal = lazyWithRetry(() =>
 );
 const CashBrickCursor3D = lazyWithRetry(() =>
   import('./components/CashBrickCursor3D').then((m) => ({ default: m.CashBrickCursor3D }))
+);
+const RunwayJudgeRevealModal = lazyWithRetry(() =>
+  import('./components/RunwayJudgeRevealModal').then((m) => ({
+    default: m.RunwayJudgeRevealModal,
+  }))
 );
 
 interface HistorySnapshot {
@@ -247,6 +256,7 @@ export function DressUpStudio({
     null
   );
   const [isNavTipsOpen, setIsNavTipsOpen] = useState(false);
+  const [reportCard, setReportCard] = useState<RunwayReportCard | null>(null);
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const [isStagePhotoMode, setIsStagePhotoMode] = useState(false);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
@@ -277,7 +287,8 @@ export function DressUpStudio({
       isPresentOpen ||
       isSaveLookOpen ||
       isSocialShareOpen ||
-      isNavTipsOpen;
+      isNavTipsOpen ||
+      Boolean(reportCard);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -285,6 +296,12 @@ export function DressUpStudio({
           e.preventDefault();
           e.stopPropagation();
           setIsToolsMenuOpen(false);
+          return;
+        }
+        if (reportCard) {
+          e.preventDefault();
+          e.stopPropagation();
+          setReportCard(null);
           return;
         }
         if (isNavTipsOpen) {
@@ -375,6 +392,7 @@ export function DressUpStudio({
     isSaveLookOpen,
     isSocialShareOpen,
     isToolsMenuOpen,
+    reportCard,
   ]);
 
   useEffect(() => {
@@ -1336,10 +1354,27 @@ export function DressUpStudio({
     setIsSocialShareOpen(true);
   }, []);
 
+  const handleOpenReportCard = useCallback(() => {
+    soundEngine.playShutter();
+    haptics.triggerTap();
+    setIsToolsMenuOpen(false);
+    setReportCard(
+      evaluateRunwayReportCard({
+        equippedItems,
+        colorwayId,
+        backdropId,
+        poseId: activePoseId,
+        dripStats,
+        editionTitle,
+      })
+    );
+  }, [equippedItems, colorwayId, backdropId, activePoseId, dripStats, editionTitle, haptics]);
+
   const hasAnyPortalModalOpen =
     isSaveLookOpen ||
     isSocialShareOpen ||
-    isNavTipsOpen;
+    isNavTipsOpen ||
+    Boolean(reportCard);
   const hasAnySubModalOpen = isPresentOpen || hasAnyPortalModalOpen;
 
   useEffect(() => {
@@ -1358,6 +1393,25 @@ export function DressUpStudio({
       className="dressup-studio-root relative z-[110] text-[#1B1815]"
     >
       <Suspense fallback={null}>
+
+        {reportCard && (
+          <RunwayJudgeRevealModal
+            report={reportCard}
+            onClose={() => {
+              soundEngine.playTick();
+              setReportCard(null);
+            }}
+            onSaveLook={() => {
+              soundEngine.playTick();
+              setReportCard(null);
+              setIsSaveLookOpen(true);
+            }}
+            onShareFit={() => {
+              setReportCard(null);
+              handleOpenSocialShare(null);
+            }}
+          />
+        )}
 
         {isSaveLookOpen && (
           <SaveLookModal
@@ -1851,6 +1905,7 @@ export function DressUpStudio({
                   onSomeSmoothStageCheckout={() => addSomeSmoothToIrlBag(true)}
                   onOpenSocialShare={() => handleOpenSocialShare(null)}
                   onPhotoModeChange={setIsStagePhotoMode}
+                  onOpenReportCard={handleOpenReportCard}
                 />
               </Suspense>
             </motion.main>
