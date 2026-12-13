@@ -1549,20 +1549,6 @@ WARDROBE_ITEMS.push(
   )
 );
 
-// 615 Titans Jersey: product art and base-1 fitted layer from scripts/dressup/build_titans_jersey.py
-WARDROBE_ITEMS.push({
-  id: 'titans-615-jersey',
-  name: '615 Titans Jersey',
-  category: 'tops',
-  slot: 'shirt',
-  price: 75,
-  zLayer: 'front',
-  heroAnchor: { x: 50, y: 38, scale: 1, rotation: 0 },
-  frontAnchor: { x: 50, y: 38, scale: 1, rotation: 0 },
-  profileAnchor: { x: 50, y: 38, scale: 0.95, rotation: 0 },
-  baseWidthPct: 34,
-  tagline: 'Navy long-sleeve collared jersey with light-blue slash graphics, 615 front and TITAN UP sleeves.',
-});
 
 export const SUIT_COLORWAYS: SuitColorway[] = [
   {

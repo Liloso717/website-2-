@@ -1,7 +1,7 @@
 """
 Build the 615 Titans Jersey for the dress-up game from its 3-view photo.
 
-Writes src/assets/product-art/<id>.webp and src/assets/fit-layers/base-1/<id>.webp.
+Writes src/assets/fit-layers/base-1/titan-615-jersey.webp (the fitted layer).
 Usage: python3 scripts/dressup/build_titans_jersey.py <titans-photo.jpg>
 """
 import os
@@ -13,7 +13,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from build_tiger_jerseys import ART_DIR, FIT_DIR, warp_to_body  # noqa: E402
 
-ITEM_ID = 'titans-615-jersey'
+# Fitted layer for the Titan Up 615 Jersey (product art comes from the shop listing)
+ITEM_ID = 'titan-615-jersey'
 
 # Front-jersey photo points -> base-1 body points (848x1264 base image)
 PAIRS = [
@@ -67,7 +68,6 @@ def main(path):
     scale = 520 / art.shape[0]
     art = cv2.resize(art, (round(art.shape[1] * scale), 520), interpolation=cv2.INTER_AREA)
     os.makedirs(ART_DIR, exist_ok=True)
-    cv2.imwrite(os.path.join(ART_DIR, f'{ITEM_ID}.webp'), art, [cv2.IMWRITE_WEBP_QUALITY, 85])
     fit = warp_to_body(rgba, PAIRS)
     cv2.imwrite(os.path.join(FIT_DIR, f'{ITEM_ID}.webp'), fit, [cv2.IMWRITE_WEBP_QUALITY, 85])
     print(ITEM_ID)
