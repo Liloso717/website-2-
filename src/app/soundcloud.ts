@@ -1,9 +1,10 @@
-import { SOUNDCLOUD_ALL_109_TRACKS, SoundCloudTrackItem } from '../data/soundcloudPlaylist';
+import type { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
+import { DEFAULT_FEATURED_TRACK } from '../data/featuredTrackStub';
 
 export function getSoundCloudTrackApiUrl(track: SoundCloudTrackItem): string {
   const target =
     track.audioPreviewUrl || track.source === 'apple_music'
-      ? SOUNDCLOUD_ALL_109_TRACKS.find((t) => !t.audioPreviewUrl) || SOUNDCLOUD_ALL_109_TRACKS[0]
+      ? DEFAULT_FEATURED_TRACK
       : track;
   return target.scId ? `https://api.soundcloud.com/tracks/${target.scId}` : target.streamUrl;
 }
@@ -52,28 +53,37 @@ export function ensureSoundCloudWidgetApi(): Promise<boolean> {
   return scApiLoadPromise;
 }
 
-export function getInitialTrackIndexFromUrl(): { index: number; fromShareLink: boolean } {
+export function getInitialTrackIndexFromUrl(): {
+  index: number;
+  fromShareLink: boolean;
+  shareParam: string | null;
+} {
   if (typeof window === 'undefined') {
-    const fallbackIdx = Math.floor(Math.random() * SOUNDCLOUD_ALL_109_TRACKS.length);
-    return { index: fallbackIdx, fromShareLink: false };
+    return { index: 0, fromShareLink: false, shareParam: null };
   }
   try {
     const params = new URLSearchParams(window.location.search);
     const trackParam = params.get('track') || params.get('song');
-    if (trackParam) {
-      const cleaned = trackParam.trim().replace(/^#/, '');
-      const byId = SOUNDCLOUD_ALL_109_TRACKS.findIndex(
-        (t) =>
-          t.id.toLowerCase() === cleaned.toLowerCase() ||
-          t.title.toLowerCase() === cleaned.toLowerCase()
-      );
-      if (byId !== -1) return { index: byId, fromShareLink: true };
-      const num = parseInt(cleaned, 10);
-      if (!isNaN(num) && num >= 1 && num <= SOUNDCLOUD_ALL_109_TRACKS.length) {
-        return { index: num - 1, fromShareLink: true };
-      }
+    if (trackParam && trackParam.trim()) {
+      return { index: 0, fromShareLink: true, shareParam: trackParam.trim().replace(/^#/, '') };
     }
   } catch {}
-  const randomIdx = Math.floor(Math.random() * SOUNDCLOUD_ALL_109_TRACKS.length);
-  return { index: randomIdx, fromShareLink: false };
+  return { index: 0, fromShareLink: false, shareParam: null };
+}
+
+export function resolveTrackIndexFromParam(
+  tracks: SoundCloudTrackItem[],
+  cleaned: string
+): number {
+  const byId = tracks.findIndex(
+    (t) =>
+      t.id.toLowerCase() === cleaned.toLowerCase() ||
+      t.title.toLowerCase() === cleaned.toLowerCase()
+  );
+  if (byId !== -1) return byId;
+  const num = parseInt(cleaned, 10);
+  if (!isNaN(num) && num >= 1 && num <= tracks.length) {
+    return num - 1;
+  }
+  return 0;
 }

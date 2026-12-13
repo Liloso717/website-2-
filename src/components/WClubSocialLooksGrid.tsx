@@ -498,7 +498,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
 
         {/* FILTER & SORT BAR — CLEAN ARCHITECTURAL CONTROLS */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-4 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-4">
             {(
               [
                 { id: 'all', label: 'All Looks' },
@@ -1007,7 +1007,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   <div className="text-xs font-bold text-neutral-700 mb-1.5">
                     Load Saved Studio Fit or Preset
                   </div>
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => {

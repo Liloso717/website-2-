@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { SOUNDCLOUD_ALL_109_TRACKS, SoundCloudTrackItem } from './soundcloudPlaylist';
+import type { SoundCloudTrackItem } from './soundcloudPlaylist';
+import { DEFAULT_FEATURED_TRACK } from './featuredTrackStub';
 
 let cachedMergedPromise: Promise<{
   tracks: SoundCloudTrackItem[];
@@ -11,8 +12,8 @@ let cachedMergedPromise: Promise<{
 }> | null = null;
 
 /**
- * Lazily loads the full 200-track agentmdg007 Apple Music catalog chunk and merges it
- * with the 108 SoundCloud tracks (deduplicated & re-indexed) without inflating initial load.
+ * Lazily loads both the SoundCloud track catalog (~63KB) and the full 200-track
+ * agentmdg007 Apple Music catalog (~168KB) on demand so initial page load stays light.
  */
 export function loadFullCatalogTracks(): Promise<{
   tracks: SoundCloudTrackItem[];
@@ -20,8 +21,14 @@ export function loadFullCatalogTracks(): Promise<{
 }> {
   if (cachedMergedPromise) return cachedMergedPromise;
 
-  cachedMergedPromise = import('./appleMusicFullCatalog')
-    .then(({ FULL_APPLE_MUSIC_CATALOG, APPLE_MUSIC_ALBUMS }) => {
+  cachedMergedPromise = Promise.all([
+    import('./soundcloudPlaylist'),
+    import('./appleMusicFullCatalog').catch(() => ({
+      FULL_APPLE_MUSIC_CATALOG: [] as SoundCloudTrackItem[],
+      APPLE_MUSIC_ALBUMS: [] as string[],
+    })),
+  ])
+    .then(([{ SOUNDCLOUD_ALL_109_TRACKS }, { FULL_APPLE_MUSIC_CATALOG, APPLE_MUSIC_ALBUMS }]) => {
       const soundcloudCore = SOUNDCLOUD_ALL_109_TRACKS.filter(
         (t) => t.source !== 'apple_music'
       );
@@ -62,7 +69,7 @@ export function loadFullCatalogTracks(): Promise<{
     .catch(() => {
       cachedMergedPromise = null;
       return {
-        tracks: SOUNDCLOUD_ALL_109_TRACKS,
+        tracks: [DEFAULT_FEATURED_TRACK],
         appleAlbums: [],
       };
     });

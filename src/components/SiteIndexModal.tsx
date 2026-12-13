@@ -49,11 +49,11 @@ const SITE_INDEX_ITEMS: SiteIndexItem[] = [
   },
   {
     id: 'talent-deals',
-    title: 'Talent Market & Deals',
+    title: 'Talent, Deals & UGC Marketplace',
     section: 'Social & Collabs',
     description:
-      'Blended right inside WClub Social — discover verified creators, view talents & scores, pitch brand collabs, or launch rev-split deals.',
-    keywords: ['talent', 'deals', 'collabs', 'marketplace', 'hire', 'creator', 'ugc', 'split'],
+      'One unified hub for creator UGC ad campaigns (CPM bidding, briefs & auto-payouts), open collab deals, social-verified talent by city, and escrow bookings.',
+    keywords: ['talent', 'deals', 'collabs', 'marketplace', 'hire', 'creator', 'ugc', 'cpm', 'agentio', 'ads', 'split'],
     targetModal: 'talent',
     Icon: Briefcase,
     accent: '#0D9488',

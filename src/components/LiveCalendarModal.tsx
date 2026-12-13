@@ -1299,7 +1299,7 @@ export function LiveCalendarModal({
               </div>
 
               {activeMonths.length > 0 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-[55%]">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {activeMonths.map((item) => {
                     const isActive = item.year === currentYear && item.month === currentMonth;
                     return (

@@ -231,7 +231,7 @@ export function DressUpStudio({
   const [activePoseId, setActivePoseId] = useState<ModelPoseId>('default');
   const [resetOutfitSignal, setResetOutfitSignal] = useState(0);
   const [viewMode] = useState<StageViewMode>('spin360');
-  const [activeCategory, setActiveCategory] = useState<CategoryId>('fits');
+  const [activeCategory, setActiveCategory] = useState<CategoryId>('tops');
   const [colorwayId, setColorwayId] = useState<SuitColorwayId>(
     () => initialSharedFit?.colorwayId ?? 'chocolate'
   );
@@ -1515,7 +1515,7 @@ export function DressUpStudio({
           {/* Center Studio Mode Switcher (Unified Landing Page Crayon Tiles across all modes) */}
           <nav
             aria-label="Studio mode"
-            className="flex-1 min-w-0 flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar touch-pan-x py-1 px-0.5"
+            className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-1 px-0.5"
           >
             <StudioTooltip
               label="3D Order Rack"
@@ -1884,7 +1884,7 @@ export function DressUpStudio({
                     if (next === 'irl') {
                       setStageFormation('queue');
                       if (activeCategory === 'poses' || activeCategory === 'stage') {
-                        setActiveCategory('fits');
+                        setActiveCategory('tops');
                       }
                     }
                   }}

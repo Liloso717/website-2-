@@ -158,7 +158,7 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
       )}
 
 
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Filter by deal status">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by deal status">
         {[{ id: 'all' as const, label: 'All' }, ...COLLAB_OFFER_STATUSES].map((s) => (
           <button
             key={s.id}

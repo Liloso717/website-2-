@@ -790,7 +790,7 @@ export function LookbookModal({
       </div>
 
       {/* CLEAN SEGMENTED CATEGORY BAR */}
-      <div className="flex items-center gap-1 p-1 rounded-2xl bg-white/45 backdrop-blur-md border border-white/65 overflow-x-auto no-scrollbar">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1 p-1 rounded-2xl bg-white/45 backdrop-blur-md border border-white/65">
         {(
           [
             { id: 'all', label: 'Recent YouTube' },
@@ -810,7 +810,7 @@ export function LookbookModal({
                 onTriggerHaptic(6);
                 setActiveTab(tab.id);
               }}
-              className={`px-3.5 py-2 min-h-[36px] rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-all ${
+              className={`px-2.5 py-2 min-h-[36px] rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap truncate transition-all ${
                 active
                   ? 'bg-white text-[#16182B] shadow-[0_6px_16px_rgba(32,30,78,0.12)]'
                   : 'text-[#424365] hover:text-[#16182B] hover:bg-white/45'

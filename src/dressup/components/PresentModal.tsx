@@ -504,7 +504,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
 
           <nav
             aria-label="Catalogue views"
-            className="flex items-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar h-full"
+            className="flex flex-wrap items-center justify-center gap-3 sm:gap-7 py-1"
           >
             {(isAvatarVirtualShop
               ? [
@@ -1073,7 +1073,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       </div>
 
                       {(!irlModelLook || IRL_MODEL_LOOKS.length > 1) ? (
-                        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                           {irlModelLook
                             ? IRL_MODEL_LOOKS.map((look) => {
                                 const selected = look.id === irlModelLook.id;

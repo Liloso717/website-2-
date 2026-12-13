@@ -301,8 +301,8 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
         />
       )}
 
-      {/* Event Selector Cards — Horizontal snap carousel on mobile, 3-col grid on md+ */}
-      <div className="flex md:grid md:grid-cols-3 gap-2.5 overflow-x-auto md:overflow-visible no-scrollbar snap-x snap-mandatory pb-0.5">
+      {/* Event Selector Cards — Clean Responsive Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
         {UPCOMING_WCLUB_EVENTS.map((evt) => {
           const active = evt.id === selectedEventId;
           const evtPricing = computeEventTicketTotals({
@@ -323,7 +323,7 @@ export const EventsProfileTicketsCard: React.FC<EventsProfileTicketsCardProps> =
                   setSelectedEventId(evt.id);
                 }
               }}
-              className={`min-w-[235px] max-w-[260px] md:min-w-0 md:max-w-none snap-start shrink-0 rounded-2xl p-3.5 text-left border transition-all cursor-pointer space-y-2 ${
+              className={`rounded-2xl p-3.5 text-left border transition-all cursor-pointer space-y-2 ${
                 active
                   ? 'bg-white text-[#0F172A] border-amber-400'
                   : 'bg-white/[0.06] text-white border-white/15 hover:bg-white/[0.1]'

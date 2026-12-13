@@ -229,7 +229,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
               <div
                 role="tablist"
                 aria-label="Navigation tip sections"
-                className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 overflow-x-auto no-scrollbar max-w-full"
+                className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100"
               >
                 {(
                   [

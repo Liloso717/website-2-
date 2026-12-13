@@ -144,6 +144,15 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
         if (item.merchCategory !== 'music-media') {
           return false;
         }
+      } else if (activeFilter === 'fits') {
+        if (
+          item.category !== 'tops' &&
+          item.category !== 'bottoms' &&
+          item.category !== 'socks' &&
+          item.category !== 'shoes'
+        ) {
+          return false;
+        }
       } else if (activeFilter !== 'all' && item.category !== activeFilter) {
         return false;
       }
@@ -579,7 +588,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
       <div
         role="tablist"
         aria-label="Filter merch pieces by category"
-        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+        className="flex flex-wrap items-center gap-1.5"
       >
         {STORE_FILTERS.map((tab) => {
           const isActive = activeFilter === tab.id;

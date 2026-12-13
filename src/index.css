@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@source not "../src/data";
+@source not "../server.ts";
+@source not "../public";
+@source not "../scripts";
 
 :root {
   --font-heading: 'Syne', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -119,16 +123,6 @@ html[data-scrolling="true"] .compass-scroll-spin {
     radial-gradient(82% 82% at 50% 45%, transparent 64%, rgba(0, 0, 0, 0.24) 100%);
 }
 
-.lighting-golden {
-  background: radial-gradient(640px circle at 68% 38%, rgba(255, 200, 110, 0.26), transparent 72%);
-  mix-blend-mode: screen;
-}
-
-.lighting-noir {
-  background: radial-gradient(580px circle at 68% 38%, rgba(255, 255, 255, 0.22), transparent 70%);
-  mix-blend-mode: screen;
-}
-
 /* Glossy Multi-Color 8-Tone Palette & Specular Lacquer Finish */
 @layer components {
   .toy-btn {
@@ -188,172 +182,6 @@ html[data-scrolling="true"] .compass-scroll-spin {
   .toy-btn:focus-visible {
     outline: 2px solid #F3E4CD;
     outline-offset: 2px;
-  }
-}
-
-/* Refined Compact Glossy Lacquer Finishes (Crisp Specular Top Sheen) */
-@layer components {
-  .glossy-gold,
-  .glossy-dark,
-  .glossy-glass,
-  .glossy-gold-tint {
-    position: relative;
-    overflow: hidden;
-    transition:
-      transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
-      filter 140ms ease,
-      border-color 140ms ease,
-      box-shadow 140ms ease;
-  }
-
-  .glossy-gold::before,
-  .glossy-dark::before,
-  .glossy-glass::before,
-  .glossy-gold-tint::before {
-    content: '';
-    position: absolute;
-    inset: 1px 4px auto 4px;
-    height: 48%;
-    border-radius: 9999px;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .glossy-gold > *,
-  .glossy-dark > *,
-  .glossy-glass > *,
-  .glossy-gold-tint > * {
-    position: relative;
-    z-index: 1;
-  }
-
-  .glossy-gold {
-    background: linear-gradient(180deg, #FBF0BE 0%, #E5C158 48%, #B9872F 100%);
-    color: #161006;
-    border: 1px solid rgba(255, 244, 198, 0.78);
-    box-shadow:
-      inset 0 1px 1.5px rgba(255, 255, 255, 0.85),
-      inset 0 -1px 2px rgba(102, 64, 10, 0.35),
-      0 6px 18px rgba(229, 193, 88, 0.32),
-      0 2px 5px rgba(0, 0, 0, 0.45);
-  }
-
-  .glossy-gold::before {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.04) 100%);
-  }
-
-  .glossy-dark {
-    background: linear-gradient(180deg, rgba(54, 42, 31, 0.96) 0%, rgba(27, 21, 16, 0.97) 52%, rgba(14, 11, 9, 0.99) 100%);
-    color: #FAF7F0;
-    border: 1px solid rgba(229, 193, 88, 0.52);
-    box-shadow:
-      inset 0 1px 1px rgba(255, 245, 220, 0.32),
-      inset 0 -1px 2px rgba(0, 0, 0, 0.55),
-      0 6px 18px rgba(0, 0, 0, 0.62);
-  }
-
-  .glossy-dark::before {
-    background: linear-gradient(180deg, rgba(255, 250, 236, 0.24) 0%, rgba(255, 255, 255, 0.02) 100%);
-  }
-
-  .glossy-glass {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 52%, rgba(18, 14, 10, 0.38) 100%);
-    color: #FAF7F0;
-    border: 1px solid rgba(255, 255, 255, 0.26);
-    box-shadow:
-      inset 0 1px 1px rgba(255, 255, 255, 0.4),
-      inset 0 -1px 2px rgba(0, 0, 0, 0.35),
-      0 4px 14px rgba(0, 0, 0, 0.4);
-  }
-
-  .glossy-glass::before {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.02) 100%);
-  }
-
-  .glossy-gold-tint {
-    background: linear-gradient(180deg, rgba(247, 223, 148, 0.3) 0%, rgba(229, 193, 88, 0.16) 54%, rgba(120, 84, 24, 0.26) 100%);
-    color: #FBF0BE;
-    border: 1px solid rgba(247, 223, 148, 0.48);
-    box-shadow:
-      inset 0 1px 1px rgba(255, 248, 220, 0.45),
-      inset 0 -1px 2px rgba(0, 0, 0, 0.35),
-      0 4px 14px rgba(0, 0, 0, 0.38);
-  }
-
-  .glossy-gold-tint::before {
-    background: linear-gradient(180deg, rgba(255, 250, 230, 0.34) 0%, rgba(255, 255, 255, 0.02) 100%);
-  }
-
-  .glossy-gold:hover,
-  .glossy-dark:hover,
-  .glossy-glass:hover,
-  .glossy-gold-tint:hover {
-    filter: brightness(1.1);
-  }
-
-  .glossy-gold:active,
-  .glossy-dark:active,
-  .glossy-glass:active,
-  .glossy-gold-tint:active {
-    transform: scale(0.97);
-    filter: brightness(0.96);
-  }
-
-  /* Transparent Frosted Glass Mini Audio Player (Home Scheme) */
-  .glass-mini-player {
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(
-      135deg,
-      rgba(255, 246, 232, 0.14) 0%,
-      rgba(28, 20, 15, 0.32) 48%,
-      rgba(16, 30, 46, 0.36) 100%
-    );
-    -webkit-backdrop-filter: blur(20px) saturate(170%);
-    backdrop-filter: blur(20px) saturate(170%);
-    border: 1px solid rgba(247, 223, 148, 0.34);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 252, 242, 0.42),
-      inset 0 -1px 0 rgba(53, 200, 194, 0.2),
-      0 14px 36px rgba(0, 0, 0, 0.38),
-      0 2px 10px rgba(238, 107, 32, 0.12);
-    color: #FAF7F0;
-  }
-
-  .glass-mini-player::before {
-    content: '';
-    position: absolute;
-    inset: 0 12px auto 12px;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 190, 136, 0.72) 25%,
-      rgba(255, 250, 234, 0.85) 50%,
-      rgba(118, 238, 232, 0.65) 75%,
-      transparent 100%
-    );
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .glass-mini-player::after {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 46%;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.14) 0%,
-      rgba(255, 255, 255, 0.02) 100%
-    );
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .glass-mini-player > * {
-    position: relative;
-    z-index: 1;
   }
 }
 
@@ -1418,18 +1246,6 @@ button, a, [role="button"], input[type="range"] {
       0 2px 6px rgba(15, 23, 42, 0.12);
   }
 
-  .lg-social-shell {
-    background:
-      radial-gradient(90% 55% at 12% 0%, rgba(255, 255, 255, 0.95) 0%, transparent 56%),
-      radial-gradient(75% 55% at 92% 8%, rgba(214, 228, 248, 0.55) 0%, transparent 54%),
-      linear-gradient(168deg, #F3F5F9 0%, #EAEEF5 55%, #E3E8F1 100%);
-    color: #0F172A;
-    border: 1px solid rgba(255, 255, 255, 0.95);
-    box-shadow:
-      inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-      0 14px 34px -12px rgba(15, 23, 42, 0.18);
-  }
-
   .lg-imessage-bar {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 245, 251, 0.92) 100%);
     border: 1.5px solid rgba(255, 255, 255, 0.96);
@@ -1555,18 +1371,6 @@ button, a, [role="button"], input[type="range"] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .glass-mini-player {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.96) 0%,
-      rgba(236, 242, 252, 0.94) 100%
-    );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.98),
-      0 8px 22px rgba(15, 23, 42, 0.28);
-  }
   .crystal-card,
   .crystal-modal-surface {
     contain: layout style;
@@ -1583,11 +1387,7 @@ button, a, [role="button"], input[type="range"] {
 }
 
 @media (hover: none) {
-  .toy-btn:hover,
-  .glossy-gold:hover,
-  .glossy-dark:hover,
-  .glossy-glass:hover,
-  .glossy-gold-tint:hover {
+  .toy-btn:hover {
     filter: none;
   }
 }
@@ -1751,19 +1551,6 @@ button, a, [role="button"], input[type="range"] {
 
 .font-handwritten {
   font-family: 'Caveat', cursive;
-}
-
-.sims4-studio-bg {
-  background-color: #f4eee0;
-  background-image:
-    radial-gradient(
-      ellipse 78% 72% at 50% 44%,
-      rgba(255, 253, 247, 0.78) 0%,
-      rgba(244, 238, 224, 0.24) 60%,
-      rgba(214, 200, 174, 0.5) 100%
-    ),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' viewBox='0 0 480 480'%3E%3Cg fill='none' stroke='%23B9AA8F' stroke-linecap='round'%3E%3Cpath d='M-20 74 C 60 32, 134 118, 220 84 C 304 52, 378 14, 500 74' stroke-width='1.35' opacity='0.58'/%3E%3Cpath d='M-20 112 C 74 70, 148 158, 236 122 C 322 88, 396 50, 500 112' stroke-width='1.1' opacity='0.48'/%3E%3Cpath d='M-20 156 C 84 122, 166 200, 260 162 C 350 124, 412 96, 500 156' stroke-width='0.95' opacity='0.4'/%3E%3Cpath d='M48 272 C 42 222, 114 196, 178 214 C 234 230, 252 288, 212 326 C 170 366, 56 332, 48 272 Z' stroke-width='1.35' opacity='0.56'/%3E%3Cpath d='M78 272 C 74 238, 126 220, 168 232 C 206 244, 218 282, 192 308 C 164 334, 84 312, 78 272 Z' stroke-width='1.1' opacity='0.48'/%3E%3Cpath d='M284 358 C 276 306, 336 266, 404 282 C 458 296, 466 356, 434 398 C 398 446, 294 420, 284 358 Z' stroke-width='1.35' opacity='0.54'/%3E%3Cpath d='M-20 426 C 72 396, 152 454, 246 430 C 338 406, 414 452, 500 426' stroke-width='1.2' opacity='0.46'/%3E%3Cpath d='M292 64 C 318 28, 398 22, 430 62 C 456 96, 420 144, 368 144 C 314 144, 270 96, 292 64 Z' stroke-width='1.15' opacity='0.46'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 480px 480px;
 }
 
 .sims4-panel {
@@ -1989,21 +1776,6 @@ button, a, [role="button"], input[type="range"] {
     2px 3px 0 rgba(30, 27, 24, 0.22),
     0 4px 10px rgba(30, 27, 24, 0.08),
     inset 0 1px 0 #ffffff;
-}
-
-.fisheye-lens-ring {
-  box-shadow:
-    0 18px 42px rgba(15, 23, 42, 0.32),
-    0 0 0 2.5px rgba(255, 255, 255, 0.95),
-    0 0 0 5px rgba(0, 216, 255, 0.48),
-    inset 0 0 22px rgba(14, 165, 233, 0.22),
-    inset 0 0 8px rgba(255, 255, 255, 0.85);
-}
-
-.fisheye-dome-gloss {
-  background:
-    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 24%, transparent 52%),
-    radial-gradient(circle at 50% 50%, transparent 64%, rgba(56, 189, 248, 0.16) 84%, rgba(30, 64, 175, 0.28) 100%);
 }
 
 .topographic-paper-bg {

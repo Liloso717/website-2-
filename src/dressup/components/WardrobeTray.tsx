@@ -259,10 +259,33 @@ const CategoryIcon: React.FC<{ id: CategoryId; active?: boolean }> = ({ id, acti
           <circle cx="16" cy="25.5" r="3" fill="currentColor" stroke="none" />
         </svg>
       );
-    case 'fits':
+    case 'tops':
       return (
         <svg viewBox="0 0 32 32" className="w-5 h-5" fill="currentColor" aria-hidden="true">
-          <path d="M11 4L6 7L3 18L8 19L10 12V28H15V14H17V28H22V12L24 19L29 18L26 7L21 4L16 9L11 4Z" />
+          <path d="M11 5L4.5 9L2.5 16L7.5 17.5L9.5 13V27H22.5V13L24.5 17.5L29.5 16L27.5 9L21 5C19.8 7.4 18 8.6 16 8.6C14 8.6 12.2 7.4 11 5Z" />
+        </svg>
+      );
+    case 'bottoms':
+      return (
+        <svg viewBox="0 0 32 32" className="w-5 h-5" fill="currentColor" aria-hidden="true">
+          <path d="M8 4H24L26 28H18.5L16.5 14.5H15.5L13.5 28H6L8 4Z" />
+          <rect x="8.2" y="7.5" width="15.6" height="1.8" fill="#FFFFFF" opacity="0.55" />
+        </svg>
+      );
+    case 'socks':
+      return (
+        <svg viewBox="0 0 32 32" className="w-5 h-5" fill="currentColor" aria-hidden="true">
+          <path d="M12 4H21V16.8L25.4 20.6C27.2 22.1 27.1 25 25.1 26.5C23.5 27.7 21.3 28.2 19 27.8L13.2 26.5C11.1 26 9.8 24.1 10.1 21.9L12 15.2V4Z" />
+          <rect x="12" y="7.2" width="9" height="1.8" fill="#FFFFFF" opacity="0.65" />
+          <rect x="12" y="10.2" width="9" height="1.6" fill="#FFFFFF" opacity="0.45" />
+        </svg>
+      );
+    case 'shoes':
+      return (
+        <svg viewBox="0 0 36 28" className="w-6 h-4" fill="currentColor" aria-hidden="true">
+          <path d="M6 6H14.5L16.2 11.2C18.2 12.8 21.6 14 25.5 14.6C29.4 15.2 32 16.9 32 19.8V21.5H4V10.5C4 8 4.8 6 6 6Z" />
+          <rect x="3.5" y="22.8" width="29" height="2.7" rx="1.35" />
+          <path d="M15.5 11.5L18.5 10.5M17.5 13.6L20.5 12.6" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.75" />
         </svg>
       );
     case 'props':
@@ -775,8 +798,8 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           </button>
         )}
 
-        {/* 9 Rounded Category Icon Buttons (5+4 on narrow mobile sidebar, 9x1 on wider sidebar) */}
-        <div className="grid grid-cols-5 sm:grid-cols-9 gap-1">
+        {/* 12 Rounded Category Icon Buttons (balanced 6x2 grid across mobile & desktop) */}
+        <div className="grid grid-cols-6 gap-1">
           {CATEGORIES.map((cat) => {
             const isActive = !isCatalogFilteredView && cat.id === activeCategory;
             const isFavTab = cat.id === 'favorites';
@@ -998,7 +1021,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
                 {/* Price Tier & Min Drip/Aura Row */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  <div className="flex flex-wrap items-center gap-1">
                     {priceRangeOptions.map((opt) => {
                       const active = priceFilter === opt.id;
                       return (
@@ -1320,7 +1343,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         .toLocaleString()}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
                     {activeIrlLookItems.map((irlItem) => {
                       const isSomeSmooth = irlItem.id === 'wcb-some-smooth';
                       const isInBag =
@@ -1342,7 +1365,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                             onEquipItem(irlItem);
                           }}
                           style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
-                          className={`shrink-0 w-[86px] sm:w-[92px] p-1.5 rounded-xl border text-left transition-colors cursor-grab active:cursor-grabbing ${
+                          className={`w-full p-1.5 rounded-xl border text-left transition-colors cursor-grab active:cursor-grabbing ${
                             isInBag
                               ? 'bg-[#E6FFF1] hover:bg-[#D5FCE6] border-[#0D7A5F]/45'
                               : 'bg-[#FAF3E1]/75 hover:bg-white border-[#1E1B18]/15'

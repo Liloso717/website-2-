@@ -527,7 +527,7 @@ export function FanBookingChatWidget({
 
           {/* Contextual Starter / Follow-Up Chips */}
           {!sending && (
-            <div className="px-3.5 pb-2 pt-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-white/[0.06]">
+            <div className="px-3.5 pb-2 pt-1.5 flex flex-wrap items-center gap-1.5 border-t border-white/[0.06]">
               {(messages.length <= 1
                 ? ALL_IN_ONE_STARTERS
                 : lastAssistantMsg?.followUps && lastAssistantMsg.followUps.length > 0

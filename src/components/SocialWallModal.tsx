@@ -155,6 +155,7 @@ interface SocialWallModalProps {
   initialSectionTabKey?: number;
   embeddedInVip?: boolean;
   talentMarketSlot?: React.ReactNode;
+  renderTalentMarket?: (dealsBoardSlot: React.ReactNode) => React.ReactNode;
   leaderboardSlot?: React.ReactNode;
   analyticsSlot?: React.ReactNode;
   profileSlot?: React.ReactNode;
@@ -453,6 +454,7 @@ export function SocialWallModal({
   initialSectionTabKey,
   embeddedInVip = false,
   talentMarketSlot,
+  renderTalentMarket,
   leaderboardSlot,
   analyticsSlot,
   profileSlot,
@@ -1239,8 +1241,8 @@ export function SocialWallModal({
         },
         {
           id: 'deals',
-          label: 'Talent & Deals',
-          meta: 'Market & collabs',
+          label: 'Talent, Deals & UGC',
+          meta: 'UGC ads · deals · talent',
           active: sectionTab === 'chat' && chatSubView === 'deals',
           Icon: Briefcase,
           onClick: () => {
@@ -1393,14 +1395,14 @@ export function SocialWallModal({
         )}
       </section>
 
-      {/* UGC Marketplace */}
-      <section aria-label="UGC Marketplace" className="rounded-[20px] bg-[#F7F7F8] border border-neutral-200/80 p-3.5 space-y-2.5">
+      {/* Talent, Deals & UGC Marketplace */}
+      <section aria-label="Talent, Deals & UGC Marketplace" className="rounded-[20px] bg-[#F7F7F8] border border-neutral-200/80 p-3.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="text-[15px] font-extrabold text-[#111111]">UGC Marketplace</h4>
-          <span className="text-xs text-neutral-500 tabular-nums">{activeDealsCount} active deals</span>
+          <h4 className="text-[15px] font-extrabold text-[#111111]">Talent, Deals &amp; UGC</h4>
+          <span className="text-xs text-neutral-500 tabular-nums">{activeDealsCount} active</span>
         </div>
         {railOffers.length === 0 ? (
-          <p className="text-sm text-neutral-500">No collab offers yet. Post one from the feed with + Offer.</p>
+          <p className="text-sm text-neutral-500">Launch a UGC ad offer, post a collab deal, or browse verified creators.</p>
         ) : (
           <ul className="space-y-1.5">
             {railOffers.map((offer) => (
@@ -1428,7 +1430,7 @@ export function SocialWallModal({
           onClick={openDealsView}
           className="w-full min-h-[40px] rounded-full bg-[#111111] hover:bg-black text-white text-sm font-bold cursor-pointer"
         >
-          Open Marketplace
+          Open Talent, Deals &amp; UGC
         </button>
       </section>
     </div>
@@ -1618,7 +1620,7 @@ export function SocialWallModal({
 
       {/* SUB-TABS WHEN IN MESSAGES / NOTIFICATIONS */}
       {isMessagesMode && (
-        <div className="px-4 pb-2.5 border-b border-neutral-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-4 pb-2.5 border-b border-neutral-100 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -1721,6 +1723,7 @@ export function SocialWallModal({
               onTriggerHaptic={onTriggerHaptic}
               onRecordCommunityAction={onRecordCommunityAction}
               talentMarketSlot={talentMarketSlot}
+              renderTalentMarket={renderTalentMarket}
               userProfileSlot={profileSlot}
               ownProfileResetKey={ownProfileResetNonce}
               onStartOfferGroupNegotiation={handleStartOfferGroupNegotiation}
@@ -1882,7 +1885,7 @@ export function SocialWallModal({
             <>
               {/* Creator Group Chats Switcher Rail (Main Room + Public & Private Creator Groups) */}
               <div className="space-y-2.5">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {

@@ -1023,7 +1023,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
    * Single clean row that never bunches or wraps over the model.
    */
   const renderStageToolbar = () => (
-    <div className="shrink-0 relative z-20 flex items-center justify-between gap-2 px-0.5 overflow-x-auto no-scrollbar">
+    <div className="shrink-0 relative z-20 flex flex-wrap items-center justify-between gap-2 px-0.5">
       <div className="flex items-center gap-1.5 shrink-0">
         <div
           role="group"

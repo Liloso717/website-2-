@@ -4,7 +4,10 @@ export type CategoryId =
   | 'headwear'
   | 'shades'
   | 'bling'
-  | 'fits'
+  | 'tops'
+  | 'bottoms'
+  | 'socks'
+  | 'shoes'
   | 'props'
   | 'cars'
   | 'stage';

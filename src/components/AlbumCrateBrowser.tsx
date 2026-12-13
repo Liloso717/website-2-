@@ -292,7 +292,7 @@ export function AlbumCrateBrowser({
           </div>
 
           {/* Sort Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'featured', label: 'Featured' },

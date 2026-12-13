@@ -275,7 +275,7 @@ export const ProfileFeedSection: React.FC<ProfileFeedSectionProps> = ({
       <div
         role="tablist"
         aria-label="Profile feed views"
-        className="flex items-center gap-1 p-1.5 rounded-2xl bg-[#EEF3FC] border border-[#DCE8FC] overflow-x-auto no-scrollbar"
+        className="grid grid-cols-3 gap-1 p-1.5 rounded-2xl bg-[#EEF3FC] border border-[#DCE8FC]"
       >
         {(
           [
@@ -295,7 +295,7 @@ export const ProfileFeedSection: React.FC<ProfileFeedSectionProps> = ({
                 setFeedTab(tab.id);
                 onTriggerHaptic?.(4);
               }}
-              className={`flex-1 min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors tabular-nums ${
+              className={`min-h-[40px] px-2 py-2 rounded-xl text-xs font-bold whitespace-nowrap truncate cursor-pointer transition-colors tabular-nums ${
                 active
                   ? 'bg-white text-[#0F172A] shadow-xs'
                   : 'text-slate-600 hover:text-[#0F172A]'

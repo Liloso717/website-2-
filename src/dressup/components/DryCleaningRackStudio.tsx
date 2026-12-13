@@ -274,7 +274,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
               <div
                 role="tablist"
                 aria-label="Filter orders by logistics stage"
-                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+                className="flex flex-wrap items-center gap-1.5"
               >
                 <button
                   type="button"

@@ -356,7 +356,7 @@ export function CalendarDayStickyPopup({
 
               {/* Multi-Event Sticky Tab Switcher if multiple items exist on this day */}
               {dayEvents.length > 1 && (
-                <div className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   {dayEvents.map((evt, idx) => {
                     const active = idx === activeTabIdx;
                     return (

@@ -350,7 +350,7 @@ export function SiteSearchModal({
         </div>
 
         {/* Quick Filter Chips */}
-        <div className="px-4 sm:px-5 py-2.5 bg-[#F8F9FB] border-b border-black/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="px-4 sm:px-5 py-2.5 bg-[#F8F9FB] border-b border-black/10 flex flex-wrap items-center gap-1.5">
           {[
             { label: 'Who to Follow', value: 'Who to Follow' },
             { label: '@handles', value: '@' },

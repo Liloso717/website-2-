@@ -465,7 +465,7 @@ export function MenuView({
             className="space-y-4"
           >
             {/* Quick Colored Index Tab Switcher Bar (Sorted by Service Quantity) */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex flex-wrap items-center gap-1.5">
               {SORTED_BOOK_ME_GROUPS.map((g) => {
                 const t = COLORED_FOLDER_THEMES[g.id];
                 const active = g.id === selectedGroup.id;

@@ -232,6 +232,7 @@ export interface VipSocialFeedPanelProps {
   onTriggerHaptic: (pattern?: number | number[]) => void;
   onRecordCommunityAction?: (taskId: 'post_chat' | 'leave_note' | 'forum_topic') => Promise<void>;
   talentMarketSlot?: React.ReactNode;
+  renderTalentMarket?: (dealsBoardSlot: React.ReactNode) => React.ReactNode;
   userProfileSlot?: React.ReactNode;
   ownProfileResetKey?: number;
   /** Start a private group chat to negotiate a collab offer. */
@@ -258,6 +259,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   onTriggerHaptic,
   onRecordCommunityAction,
   talentMarketSlot,
+  renderTalentMarket,
   userProfileSlot,
   ownProfileResetKey = 0,
   onStartOfferGroupNegotiation,
@@ -1154,8 +1156,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 </button>
               </div>
 
-              {/* Horizontal Picker of Live Dress-Up Game Fits */}
-              <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+              {/* Responsive Grid Picker of Live Dress-Up Game Fits */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
                 {gameFits.map((fit) => {
                   const active = selectedGameFit?.id === fit.id;
                   const equipped = buildEquippedItemsForSocialFit(fit.itemIds);
@@ -1168,7 +1170,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         setSelectedGameFitId(fit.id);
                         setCustomGameFitName(fit.name);
                       }}
-                      className={`w-[122px] shrink-0 rounded-2xl overflow-hidden text-left border transition-all cursor-pointer bg-white ${
+                      className={`w-full rounded-2xl overflow-hidden text-left border transition-all cursor-pointer bg-white ${
                         active
                           ? 'border-[#111111] ring-2 ring-[#111111]/15'
                           : 'border-neutral-200 hover:border-neutral-400'
@@ -1462,20 +1464,28 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       .filter((p) => p.availableForHire || p.primaryTalent)
       .slice(0, 8);
 
-    const statusBadgeClass = (status: UgcBooking['status']) => {
-      if (status === 'completed') {
-        return 'text-emerald-700';
-      }
-      return 'text-neutral-600';
-    };
+    const dealsBoardNode = (
+      <CollabOffersBoard
+        listenerProfile={listenerProfile}
+        onTriggerHaptic={onTriggerHaptic}
+        onStartGroupNegotiation={onStartOfferGroupNegotiation}
+        onOpenDirectThread={onOpenDirectThread}
+      />
+    );
+
+    const unifiedHubNode = renderTalentMarket
+      ? renderTalentMarket(dealsBoardNode)
+      : talentMarketSlot;
 
     return (
-      <div className="bg-white text-[#111111]">
-        <div className="px-4 py-3.5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="bg-[#F8FAFC] text-[#111111]">
+        <div className="px-4 py-3 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h4 className="text-base font-bold text-[#111111]">Talent &amp; Deals</h4>
-            <p className="text-xs text-neutral-500">
-              Live creator collabs, UGC deals &amp; Talent Marketplace inside WClub Social
+            <h4 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+              Talent, Deals &amp; UGC
+            </h4>
+            <p className="text-xs text-slate-500">
+              UGC Ad Exchange, open collab deals, verified creators &amp; escrow bookings under one hub
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -1503,76 +1513,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           </div>
         </div>
 
-        <div className="p-4 space-y-5 max-h-[64dvh] overflow-y-auto pb-20">
-          {/* Collab Offers board: post offers, track deal status, negotiate 1:1 or in a group */}
-          <CollabOffersBoard
-            listenerProfile={listenerProfile}
-            onTriggerHaptic={onTriggerHaptic}
-            onStartGroupNegotiation={onStartOfferGroupNegotiation}
-            onOpenDirectThread={onOpenDirectThread}
-          />
-
-          {/* Active Deals Summary */}
-          {ugcBookings.length > 0 && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-neutral-500">
-                <span className="font-bold text-[#111111]">
-                  Latest Deals &amp; Collabs ({ugcBookings.length})
-                </span>
-                <span>Updated live</span>
-              </div>
-
-              <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
-                {ugcBookings.slice(0, 10).map((deal) => (
-                  <div
-                    key={deal.bookingId}
-                    className="w-[240px] shrink-0 rounded-[22px] border border-neutral-200/80 bg-[#FAFAFB] p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#111111] truncate">
-                          {deal.campaignTitle || 'Creator Deal'}
-                        </div>
-                        <div className="text-[13px] text-neutral-500 truncate">
-                          {deal.ownerHandle || deal.ownerName} → {deal.creatorHandle || deal.creatorName}
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[12px] font-semibold shrink-0 ${statusBadgeClass(
-                          deal.status
-                        )}`}
-                      >
-                        {deal.status === 'completed' ? 'Done' : 'Live'}
-                      </span>
-                    </div>
-
-                    {deal.deliverables && (
-                      <p className="text-[13px] text-neutral-600 line-clamp-2">{deal.deliverables}</p>
-                    )}
-
-                    <div className="flex items-center justify-between gap-2 pt-1 text-xs tabular-nums">
-                      <span className="font-bold text-[#111111]">
-                        {deal.pricingModel === 'percentage_split'
-                          ? `${deal.splitPercentage}% Rev Split`
-                          : `$${(deal.firmPriceUsd || deal.estimatedValueUsd || 0).toLocaleString()}`}
-                      </span>
-                      <span className="text-[13px] text-neutral-400">
-                        {deal.eventDate || formatShortTime(deal.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Blended Full Talent Marketplace Directly Inside WClub Social */}
-          {talentMarketSlot ? (
-            <div className="rounded-[26px] bg-[#0B0D12] text-white p-3.5 sm:p-4 border border-neutral-200/80 shadow-sm">
-              {talentMarketSlot}
-            </div>
+        <div className="p-3.5 sm:p-5 space-y-5 max-h-[72dvh] overflow-y-auto pb-20">
+          {unifiedHubNode ? (
+            unifiedHubNode
           ) : (
             <>
+              {dealsBoardNode}
               {ugcBookings.length === 0 && (
                 <div className="rounded-[24px] bg-[#F7F7F8] p-5 text-center space-y-2.5">
                   <Briefcase className="w-6 h-6 text-[#111111] mx-auto" />

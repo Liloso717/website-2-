@@ -284,7 +284,7 @@ export const ModelBaseZoomStage: React.FC<ModelBaseZoomStageProps> = ({
           compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
         }`}
       >
-        <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap items-center justify-center gap-1">
           {specCells.map((cell, idx) => {
             const isSelected = activeSpecIdx === idx && isMacroZoom;
             return (

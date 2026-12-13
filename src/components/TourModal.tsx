@@ -410,8 +410,8 @@ export function TourModal({
 
   return (
     <div ref={containerRef} className="space-y-2.5 sm:space-y-3 animate-fadeIn">
-      {/* Top Bar: Compact Single-Row Navigation & Calendar Utilities */}
-      <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      {/* Top Bar: Clean Wrapping Navigation & Calendar Utilities */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {subView === 'menu' && bookMeHubView === 'intro-folder' ? (
           <div className="hidden sm:flex items-center gap-1.5 text-xs text-white/75 shrink-0">
             <Calendar className="w-3.5 h-3.5 text-[#E9DFC9] shrink-0" />

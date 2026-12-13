@@ -678,7 +678,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
             </div>
 
             {profiles.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[12px] font-bold text-slate-500 shrink-0">Quick add:</span>
                 {profiles.slice(0, 6).map((p) => (
                   <button
@@ -1060,8 +1060,8 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
         </form>
       )}
 
-      {/* Collab Bundles Cards — Horizontal Snap Rail on Mobile, Grid on Desktop */}
-      <div className="flex md:grid md:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-x-auto md:overflow-visible no-scrollbar snap-x snap-mandatory pb-0.5">
+      {/* Collab Bundles Cards — Clean Responsive Grid (No Horizontal Scroll) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
         {visibleBundles.map((bundle) => {
           const coSponsorPool = bundle.participatingBrands.reduce(
             (sum, b) => sum + b.contributionUsd,
@@ -1076,7 +1076,7 @@ export const CollabBundlesSection: React.FC<CollabBundlesSectionProps> = ({
           return (
             <article
               key={bundle.id}
-              className="min-w-[280px] max-w-[310px] md:min-w-0 md:max-w-none snap-start shrink-0 rounded-2xl bg-white/[0.07] border border-white/15 p-3.5 flex flex-col justify-between gap-2.5"
+              className="rounded-2xl bg-white/[0.07] border border-white/15 p-3.5 flex flex-col justify-between gap-2.5"
             >
               <div className="space-y-2">
                 {/* Top Row: Audience Tag + Share */}
