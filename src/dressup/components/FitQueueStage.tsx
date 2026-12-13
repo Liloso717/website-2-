@@ -28,6 +28,7 @@ import {
   preloadModelBaseZoom,
 } from '../utils/modelBaseExtractor';
 import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
+import { ThreeDressUpStage } from './ThreeDressUpStage';
 import { EditStylePanel } from './EditStylePanel';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { ModelBaseZoomStage } from './ModelBaseZoomStage';
@@ -245,6 +246,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
   const [shutterFlash, setShutterFlash] = useState(false);
   const [showSponsorInfo, setShowSponsorInfo] = useState(false);
+  const [threeStageFailed, setThreeStageFailed] = useState(false);
+
+  const handleThreeStageUnavailable = useCallback(() => {
+    setThreeStageFailed(true);
+  }, []);
 
   useEffect(() => {
     onPhotoModeChange?.(isPhotoMode);
@@ -258,6 +264,14 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
 
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const servedHeroCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const webglStageCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const useThreeStage =
+    formation === 'queue' &&
+    modelViewMode === 'avatar' &&
+    !isZoomSpecsOpen &&
+    !isBreakdownOpen &&
+    !threeStageFailed;
 
   const posRef = useRef(0);
   const targetPosRef = useRef<number | null>(null);
@@ -1543,6 +1557,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       const dataUrl = await captureStudioPhotoDataUrl({
         modelViewMode,
         avatarCanvas: servedHeroCanvasRef.current,
+        webglStageCanvas: useThreeStage ? webglStageCanvasRef.current : null,
         irlPhotoSrc: activeIrlLook.photoSrc,
         isIrlProductShowcase: Boolean(activeIrlLook.isProductShowcase),
         backdrop: activeBackdropOption,
@@ -1562,6 +1577,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     isCapturingPhoto,
     onTickSound,
     modelViewMode,
+    useThreeStage,
     activeIrlLook,
     activeBackdropOption,
     studioLighting,
@@ -1639,8 +1655,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               : 'cursor-grab'
           }`}
         >
-          {/* Studio Lighting Backdrop Wash + Dynamic Floor Shadow (Works in Avatar & IRL Mode) */}
-          {formation === 'queue' && (
+          {/* Studio Lighting Backdrop Wash + Dynamic Floor Shadow (2D fallback & IRL Mode; Three.js renders real 3D lights) */}
+          {formation === 'queue' && !useThreeStage && (
             <StudioLightStageBackdropLayer lighting={studioLighting} />
           )}
 
@@ -1764,7 +1780,60 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 )}
               </AnimatePresence>
 
-              {/* Soft Studio Spotlight & Ambient Aura Halo (Zero Hero Clutter) */}
+              {!threeStageFailed ? (
+                <div className="relative z-[15] w-full h-full">
+                  <ThreeDressUpStage
+                    equippedItems={activeLook.equippedItems}
+                    colorwayId={activeLook.colorwayId}
+                    digitalTwin={activeLook.isUserLive ? digitalTwin : null}
+                    modelBaseId={avatarModelBaseId}
+                    activeAngle={activeAngle}
+                    poseId={activePoseId}
+                    pedestalDeg={pedestalDeg}
+                    turntableStep={turntableStep}
+                    onChangeTurntableStep={onChangeTurntableStep}
+                    backdropId={activeLook.backdropId}
+                    isCarBackdrop={isCarBackdrop}
+                    studioLighting={studioLighting}
+                    auraGlowCss={dripStats?.auraGlowCss}
+                    equipPulse={equipPulse}
+                    posePulse={posePulse}
+                    isWardrobeOpen={isWardrobeOpen}
+                    prefersReducedMotion={prefersReducedMotion}
+                    webglCanvasRef={webglStageCanvasRef}
+                    avatarCanvasRef={servedHeroCanvasRef}
+                    onWebGLUnavailable={handleThreeStageUnavailable}
+                    onTickSound={onTickSound}
+                    onResetPose={() => {
+                      if (activePoseId !== 'default') onSelectPose('default');
+                    }}
+                  />
+                  {equipPulse > 0 && !prefersReducedMotion && (
+                    <div
+                      key={`sparkle-${equipPulse}`}
+                      aria-hidden="true"
+                      className="dressup-sparkle-burst pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[40]"
+                    >
+                      {SPARKLE_POINTS.map((pt, i) => (
+                        <span
+                          key={i}
+                          className="dressup-sparkle"
+                          style={
+                            {
+                              left: `${pt.x}%`,
+                              top: `${pt.y}%`,
+                              '--sparkle-delay': `${pt.delay}ms`,
+                              '--sparkle-size': `${pt.size}px`,
+                            } as React.CSSProperties
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+              {/* Soft Studio Spotlight & Ambient Aura Halo (2D Fallback) */}
               <div
                 aria-hidden="true"
                 className={`pointer-events-none absolute inset-0 z-[5] flex items-center justify-center transition-opacity duration-300 ${
@@ -1780,7 +1849,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 />
               </div>
 
-              {/* Interactive Brushed-Chrome Turntable Pedestal (Low-profile so Hero Model stands tall edge-to-edge) */}
+              {/* Interactive Brushed-Chrome Turntable Pedestal (2D Fallback) */}
               <div
                 data-turntable="true"
                 onPointerDown={handlePedestalPointerDown}
@@ -1821,7 +1890,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                     <div className="w-[94%] h-3 sm:h-4 -mt-2.5 sm:-mt-3.5 rounded-b-[48%] sims4-pedestal-base" />
                   </div>
 
-                  {/* Commanding Center Hero + Quiet Left/Right Background Flankers */}
+                  {/* Commanding Center Hero + Quiet Left/Right Background Flankers (2D Fallback) */}
                   {queueLooks.map((look, idx) => {
                     const rel = idx - queuePos;
                     const isServed = Math.abs(rel) < 0.45;
@@ -1975,6 +2044,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               })}
                 </>
               )}
+                </>
+              )}
             </>
           )}
 
@@ -2035,6 +2106,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               onChangeLighting={setStudioLighting}
               interactiveHandles={isLightingPanelOpen || isPhotoMode}
               stageContainerRef={stageContainerRef}
+              handlesOnly={useThreeStage}
             />
           )}
 
