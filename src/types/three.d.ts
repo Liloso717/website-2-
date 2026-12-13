@@ -70,50 +70,12 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
-  export class ShaderMaterial extends Material {
-    uniforms: Record<string, { value: any }>;
-    constructor(...args: any[]);
-  }
-
-  export class PointsMaterial extends Material {
-    constructor(...args: any[]);
-  }
-
-  export class SpriteMaterial extends Material {
-    constructor(...args: any[]);
-  }
-
-  export class Points<TGeometry = any, TMaterial = Material | Material[]> extends Object3D {
-    constructor(geometry?: TGeometry, material?: TMaterial);
-    geometry: TGeometry;
-    material: TMaterial;
-  }
-
-  export class Sprite extends Object3D {
-    constructor(material?: SpriteMaterial);
-    material: SpriteMaterial;
-  }
-
   export class Texture {
     [key: string]: any;
     constructor(...args: any[]);
   }
 
   export class CanvasTexture extends Texture {
-    constructor(...args: any[]);
-  }
-
-  export class DataTexture extends Texture {
-    constructor(...args: any[]);
-  }
-
-  export class Fog {
-    [key: string]: any;
-    constructor(...args: any[]);
-  }
-
-  export class FogExp2 {
-    [key: string]: any;
     constructor(...args: any[]);
   }
 
@@ -172,15 +134,6 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
-  export class BufferAttribute {
-    [key: string]: any;
-    constructor(...args: any[]);
-  }
-
-  export class Float32BufferAttribute extends BufferAttribute {
-    constructor(...args: any[]);
-  }
-
   export class BufferGeometry {
     [key: string]: any;
     constructor(...args: any[]);
@@ -210,10 +163,6 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
-  export class IcosahedronGeometry extends BufferGeometry {
-    constructor(...args: any[]);
-  }
-
   export class LatheGeometry extends BufferGeometry {
     constructor(...args: any[]);
   }
@@ -223,10 +172,6 @@ declare module 'three' {
   }
 
   export class PlaneGeometry extends BufferGeometry {
-    constructor(...args: any[]);
-  }
-
-  export class RingGeometry extends BufferGeometry {
     constructor(...args: any[]);
   }
 
@@ -245,19 +190,11 @@ declare module 'three' {
   export const MathUtils: Record<string, any>;
   export const ACESFilmicToneMapping: any;
   export const SRGBColorSpace: any;
-  export const NoColorSpace: any;
   export const DoubleSide: any;
-  export const FrontSide: any;
-  export const BackSide: any;
   export const RepeatWrapping: any;
-  export const ClampToEdgeWrapping: any;
   export const LinearFilter: any;
   export const LinearMipmapLinearFilter: any;
   export const PCFSoftShadowMap: any;
-  export const RGBAFormat: any;
-  export const UnsignedByteType: any;
-  export const AdditiveBlending: any;
-  export const NormalBlending: any;
 }
 
 declare module 'three/addons/loaders/GLTFLoader.js' {

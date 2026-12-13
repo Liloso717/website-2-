@@ -155,22 +155,12 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
         }`}
       >
         {overlayBehind}
-        {/* Grounded contact shadow beneath shoes instead of a floating paper-cutout drop-shadow */}
-        <div
-          aria-hidden="true"
-          style={{
-            opacity: ready ? 1 : 0,
-            background:
-              'radial-gradient(ellipse at center, rgba(10, 14, 24, 0.34) 0%, rgba(10, 14, 24, 0.12) 52%, rgba(10, 14, 24, 0) 76%)',
-          }}
-          className="pointer-events-none absolute bottom-[1%] left-1/2 -translate-x-1/2 w-[58%] h-[4.5%] min-h-[10px] rounded-full blur-[5px] z-[6] transition-opacity duration-200"
-        />
         <canvas
           ref={setCanvasNode}
           role="img"
           aria-label={alt}
           style={{ opacity: ready ? 1 : 0 }}
-          className={`relative z-10 ${
+          className={`relative z-10 drop-shadow-[0_14px_18px_rgba(24,52,102,0.16)] ${
             fittedStyle
               ? 'w-full h-full'
               : 'h-full w-auto max-w-full object-contain'
