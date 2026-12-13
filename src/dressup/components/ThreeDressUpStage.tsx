@@ -1324,8 +1324,38 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     let smoothCamX = 0;
     let smoothCamY = CAMERA_BASE_Y;
 
+    // Phones: draw at most ~30 frames a second, and stop drawing while the
+    // stage is scrolled off screen or covered, so the page stays light.
+    const minFrameMs = isMobile ? 1000 / 30 : 0;
+    let lastDrawAt = 0;
+    let stageOnScreen = true;
+    const visibilityObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              stageOnScreen = entries.some((e) => e.isIntersecting);
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    visibilityObserver?.observe(container);
+
     const renderFrame = () => {
       if (disposed) return;
+      if (!stageOnScreen) {
+        timerId = window.setTimeout(() => {
+          if (!disposed) rafId = requestAnimationFrame(renderFrame);
+        }, 250);
+        return;
+      }
+      if (minFrameMs > 0) {
+        const t = performance.now();
+        if (t - lastDrawAt < minFrameMs - 2) {
+          rafId = requestAnimationFrame(renderFrame);
+          return;
+        }
+        lastDrawAt = t;
+      }
       if (document.hidden) {
         timerId = window.setTimeout(() => {
           if (!disposed) rafId = requestAnimationFrame(renderFrame);
@@ -1642,6 +1672,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
 
     return () => {
       disposed = true;
+      visibilityObserver?.disconnect();
       sceneDisposedRef.current = true;
       cancelAnimationFrame(rafId);
       if (timerId !== null) clearTimeout(timerId);

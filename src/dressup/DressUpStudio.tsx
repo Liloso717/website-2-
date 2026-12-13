@@ -213,7 +213,11 @@ export function DressUpStudio({
       ? initialSharedFit.name || 'Shared Fit Link Loaded'
       : null
   );
-  const [isWardrobeOpen, setIsWardrobeOpen] = useState(true);
+  // Phones start with the wardrobe closed so the model has the whole width;
+  // the Wardrobe button opens it as a bottom sheet.
+  const [isWardrobeOpen, setIsWardrobeOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= 640
+  );
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
   const [avatarModelBaseId, setAvatarModelBaseId] = useState<AvatarModelBaseId>(
@@ -1861,6 +1865,7 @@ export function DressUpStudio({
                   }}
                   onTickSound={() => soundEngine.playTick()}
                   isWardrobeOpen={isWardrobeOpen}
+                  onCloseWardrobe={() => setIsWardrobeOpen(false)}
                   resetSignal={resetOutfitSignal}
                   onSharePiece={(item) => handleOpenSocialShare(item)}
                   dripStats={dripStats}
