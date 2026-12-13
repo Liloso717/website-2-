@@ -48,6 +48,8 @@ import { WhoToFollowList } from './WhoToFollowList';
 import { ProfileQuickFactsCard, loadProfileQuickFacts } from './ProfileQuickFactsCard';
 import { LookbookFigureThumb } from '../dressup/components/LookbookFigureThumb';
 import { ProfileWardrobeGrid, WardrobeTitle, type WardrobeFit } from './ProfileWardrobeGrid';
+import { TopFriendsCards } from './TopFriendsCards';
+import { rankTopFriends, type FriendFit } from '../utils/topFriends';
 import { subscribeSocialLooks, type SocialLookEntry } from '../services/socialLooks';
 import { getItemById } from '../dressup/data/wardrobe';
 import { encodeFitToUrl } from '../dressup/utils/fitShareLink';
@@ -1651,6 +1653,44 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
     const isFollowingViewed = activeProfile ? isFollowing(activeProfile.profileId) : false;
 
+    // Top 10 Friends: people this profile follows or is followed by, ranked by
+    // profile score, UGC deals and their best Fitcheck report card.
+    const fitsByProfileId = new Map<string, FriendFit[]>();
+    const addFriendFit = (pid: string | undefined, fit: FriendFit) => {
+      if (!pid || !fit.itemIds.length) return;
+      const list = fitsByProfileId.get(pid) ?? [];
+      list.push(fit);
+      fitsByProfileId.set(pid, list);
+    };
+    for (const post of topLevelPosts) {
+      if (post.fitMeta?.kind === 'game') {
+        addFriendFit(post.profileId, {
+          itemIds: post.fitMeta.itemIds || [],
+          colorwayId: post.fitMeta.colorwayId,
+          backdropId: post.fitMeta.backdropId,
+          name: post.fitMeta.name,
+        });
+      }
+    }
+    for (const look of socialLooks) {
+      addFriendFit(look.profileId, {
+        itemIds: look.itemIds,
+        colorwayId: look.colorwayId,
+        backdropId: look.backdropId,
+        name: look.title,
+      });
+    }
+    const topFriends = activeProfile
+      ? rankTopFriends({
+          friends: [...activeFollowingList, ...activeFollowerList].filter(
+            (p) => p.profileId !== activeProfile.profileId
+          ),
+          fitsByProfileId,
+          profileReviews,
+          bookings: ugcBookings,
+        })
+      : [];
+
     const formattedHandle = activeProfile?.handle
       ? activeProfile.handle.startsWith('@')
         ? activeProfile.handle
@@ -1861,6 +1901,17 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             </div>
           )}
         </div>
+
+        {activeProfile && activeProfileSub !== 'hub' && (
+          <TopFriendsCards
+            friends={topFriends}
+            renderAvatar={(p, size) => renderAvatar(p.displayName, p, p.avatarTone, size)}
+            onOpenProfile={(p) => {
+              onTriggerHaptic(5);
+              openInSocialProfile(p);
+            }}
+          />
+        )}
 
         {/* Clean 4-Tab Profile Navigation */}
         {Boolean(activeProfile) && (
