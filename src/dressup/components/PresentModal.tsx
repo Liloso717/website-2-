@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -32,8 +32,14 @@ import {
 import { getPoseById, MODEL_POSES } from '../data/poses';
 import { DripStats, getItemDripAura } from '../utils/dripMeter';
 import { TransparentImageCanvas } from './TransparentHeroMedia';
-import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const Stage3DItemsOverlay = lazyWithRetry(() =>
+  import('./Stage3DItemsOverlay').then((m) => ({
+    default: m.Stage3DItemsOverlay,
+  }))
+);
 import { ModelBaseZoomStage } from './ModelBaseZoomStage';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
 import {
@@ -680,11 +686,13 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       <>
                         {behindItems.length > 0 && (
                           <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
-                            <Stage3DItemsOverlay
-                              items={behindItems}
-                              heroAngleDeg={angleStep * 60}
-                              layer="behind"
-                            />
+                            <Suspense fallback={null}>
+                              <Stage3DItemsOverlay
+                                items={behindItems}
+                                heroAngleDeg={angleStep * 60}
+                                layer="behind"
+                              />
+                            </Suspense>
                           </div>
                         )}
                         <TransparentImageCanvas
@@ -695,11 +703,13 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         />
                         {frontItems.some((eq) => !isFlatLayPiece(eq.itemId)) && (
                           <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
-                            <Stage3DItemsOverlay
-                              items={frontItems}
-                              heroAngleDeg={angleStep * 60}
-                              layer="front"
-                            />
+                            <Suspense fallback={null}>
+                              <Stage3DItemsOverlay
+                                items={frontItems}
+                                heroAngleDeg={angleStep * 60}
+                                layer="front"
+                              />
+                            </Suspense>
                           </div>
                         )}
                       </>
@@ -727,22 +737,26 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         overlayBehind={
                           behindItems.length > 0 ? (
                             <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
-                              <Stage3DItemsOverlay
-                                items={behindItems}
-                                heroAngleDeg={angleStep * (360 / MODEL_TURNTABLE_ANGLES.length)}
-                                layer="behind"
-                              />
+                              <Suspense fallback={null}>
+                                <Stage3DItemsOverlay
+                                  items={behindItems}
+                                  heroAngleDeg={angleStep * (360 / MODEL_TURNTABLE_ANGLES.length)}
+                                  layer="behind"
+                                />
+                              </Suspense>
                             </div>
                           ) : undefined
                         }
                         overlayFront={
                           frontItems.some((eq) => !isFlatLayPiece(eq.itemId)) ? (
                             <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
-                              <Stage3DItemsOverlay
-                                items={frontItems}
-                                heroAngleDeg={angleStep * (360 / MODEL_TURNTABLE_ANGLES.length)}
-                                layer="front"
-                              />
+                              <Suspense fallback={null}>
+                                <Stage3DItemsOverlay
+                                  items={frontItems}
+                                  heroAngleDeg={angleStep * (360 / MODEL_TURNTABLE_ANGLES.length)}
+                                  layer="front"
+                                />
+                              </Suspense>
                             </div>
                           ) : undefined
                         }

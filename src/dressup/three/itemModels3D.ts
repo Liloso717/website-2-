@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cloneBlenderPiece } from './blenderPieces';
+import { cloneBlenderPiece, isBlenderPiece } from './blenderPieces';
 
 /**
  * Procedural 3D PBR Wardrobe Asset Factory (Three.js).
@@ -86,7 +86,6 @@ export const ITEM_3D_ANATOMY: Record<string, Asset3DAnatomy> = {
   // Drip Wardrobe Collection — Tattoos & Ink
   'chest-shoulder-ink': { depthOffset: 0.33, stageScale: 0.92, thumbDistance: 2.25, thumbRotation: [0.06, -0.18, 0] },
   'full-sleeve-ink': { depthOffset: 0.24, stageScale: 0.94, thumbDistance: 2.55, thumbRotation: [0.08, -0.24, 0] },
-  'throat-neck-ink': { depthOffset: 0.34, stageScale: 0.84, thumbDistance: 2.15, thumbRotation: [0.06, -0.14, 0] },
   'forearm-hand-ink': { depthOffset: 0.26, stageScale: 0.88, thumbDistance: 2.35, thumbRotation: [0.1, -0.22, 0] },
 
   // Drip Wardrobe Collection — Hats & Headwear
@@ -99,6 +98,17 @@ export const ITEM_3D_ANATOMY: Record<string, Asset3DAnatomy> = {
   'spiked-cuffs-belt': { depthOffset: 0.34, stageScale: 0.96, thumbDistance: 2.55, thumbRotation: [0.18, -0.3, 0] },
   'designer-logo-socks': { depthOffset: 0.18, stageScale: 0.92, thumbDistance: 2.55, thumbRotation: [0.14, -0.32, 0] },
 };
+
+/**
+ * True only for wardrobe items that have a dedicated procedural or Blender 3D mesh
+ * (excludes 2D SVG apparel items like wcb-* and irl-* so they render their real clothing art).
+ */
+export function has3DWardrobeModel(itemId: string): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(ITEM_3D_ANATOMY, itemId) ||
+    isBlenderPiece(itemId)
+  );
+}
 
 // Procedural texture cache (disposed never since shared across lifetime of app)
 const textureCache = new Map<string, THREE.CanvasTexture>();
@@ -1772,15 +1782,12 @@ export function build3DWardrobeItem(itemId: string): THREE.Group {
     // === DRIP WARDROBE COLLECTION — TATTOOS & INK ===
     case 'chest-shoulder-ink':
     case 'full-sleeve-ink':
-    case 'throat-neck-ink':
     case 'forearm-hand-ink': {
       const variant =
         itemId === 'chest-shoulder-ink'
           ? 'chest'
           : itemId === 'full-sleeve-ink'
           ? 'sleeve'
-          : itemId === 'throat-neck-ink'
-          ? 'neck'
           : 'hand';
       const inkTex = getTattooInkTexture(variant);
       const inkMat = new THREE.MeshStandardMaterial({
@@ -1797,13 +1804,6 @@ export function build3DWardrobeItem(itemId: string): THREE.Group {
           inkMat
         );
         root.add(sleeveCyl);
-      } else if (variant === 'neck') {
-        const neckArc = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.32, 0.34, 0.42, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84),
-          inkMat
-        );
-        neckArc.position.z = -0.18;
-        root.add(neckArc);
       } else if (variant === 'hand') {
         const forearm = new THREE.Mesh(
           new THREE.CylinderGeometry(0.18, 0.15, 0.82, 20, 1, true, -Math.PI * 0.5, Math.PI),

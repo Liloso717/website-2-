@@ -487,7 +487,7 @@ export function LookbookModal({
     return Math.max(minRadius, Math.min(maxRadius, geometric));
   }, [cardWidth, count, isMobile, isTablet]);
 
-  // Silky 60fps physics loop: smooth spring interpolation, drag inertia, gentle auto-orbit, and organic 3D float + parallax tilt
+  // Battery-friendly physics loop: 60fps during active drag/flick, 30fps ambient float/orbit, paused when hidden
   useEffect(() => {
     const reducedMotion =
       typeof window !== 'undefined' &&
@@ -495,9 +495,13 @@ export function LookbookModal({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let lastCommitAt = 0;
     const startTime = lastTime;
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (document.hidden) return;
+
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
@@ -536,34 +540,64 @@ export function LookbookModal({
       const nextTiltZ =
         currentTiltRef.current.z + (targetTiltRef.current.z - currentTiltRef.current.z) * tiltAlpha;
 
-      // Subtle weightless levitation
-      const elapsed = (now - startTime) / 1000;
-      const nextFloat = reducedMotion || pausedByOverlayRef.current ? 0 : Math.sin(elapsed * 1.15) * 5.5;
+      const isActivelyInteracting =
+        isDraggingRef.current ||
+        Math.abs(velocityRef.current) > 0.4 ||
+        Math.abs(targetRotRef.current - currentRotRef.current) > 0.08;
 
-      const rotChanged = Math.abs(nextRot - currentRotRef.current) > 0.004;
-      const tiltChanged =
-        Math.abs(nextTiltX - currentTiltRef.current.x) > 0.004 ||
-        Math.abs(nextTiltZ - currentTiltRef.current.z) > 0.004;
+      // Commit React state at 60fps during active drag/flick, and 30fps during calm orbit/float
+      const shouldCommit = isActivelyInteracting || now - lastCommitAt >= 33;
+      if (shouldCommit && !pausedByOverlayRef.current) {
+        lastCommitAt = now;
+        const elapsed = (now - startTime) / 1000;
+        const nextFloat = reducedMotion ? 0 : Math.sin(elapsed * 1.15) * 5.5;
 
-      currentRotRef.current = nextRot;
-      currentTiltRef.current = { x: nextTiltX, z: nextTiltZ };
+        const rotChanged = Math.abs(nextRot - currentRotRef.current) > 0.004;
+        const tiltChanged =
+          Math.abs(nextTiltX - currentTiltRef.current.x) > 0.004 ||
+          Math.abs(nextTiltZ - currentTiltRef.current.z) > 0.004;
 
-      if (rotChanged || !reducedMotion) {
-        setRenderRotDeg(nextRot);
-      }
-      if (tiltChanged) {
-        setTiltXDeg(nextTiltX);
-        setTiltZDeg(nextTiltZ);
-      }
-      if (!reducedMotion) {
-        setFloatOffsetY(nextFloat);
+        currentRotRef.current = nextRot;
+        currentTiltRef.current = { x: nextTiltX, z: nextTiltZ };
+
+        if (rotChanged) {
+          setRenderRotDeg(nextRot);
+        }
+        if (tiltChanged) {
+          setTiltXDeg(nextTiltX);
+          setTiltZDeg(nextTiltZ);
+        }
+        if (!reducedMotion) {
+          setFloatOffsetY(nextFloat);
+        }
+      } else {
+        currentRotRef.current = nextRot;
+        currentTiltRef.current = { x: nextTiltX, z: nextTiltZ };
       }
 
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = requestAnimationFrame(tick);
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [count, stepDeg]);
 
   // Determine which card is currently closest to front-center (0 deg)

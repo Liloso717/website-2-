@@ -45,7 +45,10 @@ for (const [path, url] of Object.entries(files)) {
 
 /** URL of the fitted layer for this item on this base, if one exists. */
 export function getFitLayerUrl(itemId: string, baseId: AvatarModelBaseId): string | undefined {
-  return LAYERS[baseId]?.[itemId];
+  const direct = LAYERS[baseId]?.[itemId];
+  if (direct) return direct;
+  if (baseId === 'base-1-shades') return LAYERS['base-1']?.[itemId];
+  return undefined;
 }
 
 /** True if any base has a fitted layer for this item. */

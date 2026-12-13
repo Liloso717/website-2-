@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { get3DItemThumbnail } from '../three/thumbnailRenderer3D';
-import { preloadBlenderPieces } from '../three/blenderPieces';
+import React, { useEffect, useState } from 'react';
 import { getProductArtUrl } from '../data/productArt';
+import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import {
   getCachedFlatLayPiece,
   getCachedStandaloneCutout,
@@ -22,9 +21,9 @@ interface ItemArtworkProps {
 /**
  * Renders every virtual wardrobe asset — photorealistic extracted flat-lay
  * garments for signature clothing/jewelry pieces, studio physical product photos,
- * and real 3D PBR Three.js studio renders for legacy accessories.
+ * and real 3D PBR Three.js studio renders for legacy accessories on desktop.
  */
-export const ItemArtwork: React.FC<ItemArtworkProps> = (props) => {
+export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo((props) => {
   const productArt = getProductArtUrl(props.itemId);
   if (productArt) {
     return (
@@ -32,12 +31,14 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = (props) => {
         src={productArt}
         alt=""
         draggable={false}
+        loading="lazy"
+        decoding="async"
         className={`${props.className ?? 'w-full h-full'} object-contain select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]`}
       />
     );
   }
   return <GeneratedItemArtwork {...props} />;
-};
+});
 
 const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
   itemId,
@@ -102,14 +103,27 @@ const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
     };
   }, [itemId, isFlatLay]);
 
-  const [thumbGeneration, setThumbGeneration] = useState(0);
+  const [thumb3D, setThumb3D] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isFlatLay || studioProductSrc) return;
+    if (isFlatLay || studioProductSrc || isMobileOrLowMemDevice()) {
+      setThumb3D(null);
+      return;
+    }
     let alive = true;
-    preloadBlenderPieces()
-      .then(() => {
-        if (alive) setThumbGeneration(1);
+    Promise.all([
+      import('../three/thumbnailRenderer3D'),
+      import('../three/blenderPieces'),
+    ])
+      .then(([thumbMod, blenderMod]) => {
+        if (!alive) return;
+        const initial = thumbMod.get3DItemThumbnail(itemId);
+        if (initial) setThumb3D(initial);
+        return blenderMod.preloadBlenderPieces().then(() => {
+          if (!alive) return;
+          const upgraded = thumbMod.get3DItemThumbnail(itemId);
+          if (upgraded) setThumb3D(upgraded);
+        });
       })
       .catch(() => {});
     return () => {
@@ -117,17 +131,14 @@ const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
     };
   }, [isFlatLay, studioProductSrc, itemId]);
 
-  const thumb3D = useMemo(
-    () => (isFlatLay || studioProductSrc ? null : get3DItemThumbnail(itemId)),
-    [itemId, isFlatLay, studioProductSrc, thumbGeneration]
-  );
-
   if (studioProductSrc) {
     return (
       <img
         src={productCutoutSrc ?? studioProductSrc}
         alt=""
         draggable={false}
+        loading="lazy"
+        decoding="async"
         className={`${className} object-contain select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]`}
       />
     );
@@ -169,6 +180,8 @@ const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
         src={flatLaySrc}
         alt=""
         draggable={false}
+        loading="lazy"
+        decoding="async"
         className={`${className} object-contain select-none drop-shadow-[0_4px_8px_rgba(15,23,42,0.16)]`}
       />
     );
@@ -180,6 +193,8 @@ const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
         src={thumb3D}
         alt=""
         draggable={false}
+        loading="lazy"
+        decoding="async"
         className={`${className} object-contain select-none`}
       />
     );
@@ -1384,17 +1399,6 @@ const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
           <path d="M36 42C52 34 62 50 76 42M36 74C52 66 62 82 74 74M36 106C52 98 62 114 72 106M36 134C52 128 62 140 70 134" stroke="#181A20" strokeWidth="4.5" strokeLinecap="round" />
           <circle cx="56" cy="58" r="10" stroke="#181A20" strokeWidth="3.5" />
           <circle cx="54" cy="92" r="10" stroke="#181A20" strokeWidth="3.5" />
-        </svg>
-      );
-
-    case 'throat-neck-ink':
-      return (
-        <svg viewBox="0 0 160 85" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-          <text x="80" y="50" textAnchor="middle" fill="#14171D" fontFamily="Georgia, serif" fontStyle="italic" fontWeight="900" fontSize="34">
-            Biggs
-          </text>
-          <path d="M26 62C60 72 100 72 134 62" stroke="#14171D" strokeWidth="3.5" strokeLinecap="round" />
-          <path d="M44 20C68 12 92 12 116 20" stroke="#14171D" strokeWidth="2.8" strokeLinecap="round" />
         </svg>
       );
 

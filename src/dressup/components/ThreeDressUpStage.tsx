@@ -833,16 +833,31 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     headTopY: DECK_TOP_Y + SNEAKER_CLEARANCE + AVATAR_WORLD_H * 0.96,
   });
 
+  const blenderPreloadTriggeredRef = useRef(false);
+  const sceneDisposedRef = useRef(false);
+
   // Reconcile equipped 3D wardrobe items inside the unified scene
   const syncWardrobeMeshes = () => {
     const itemsGroup = itemsGroupRef.current;
     if (!itemsGroup) return;
     const entries = entriesRef.current;
-    const activeIds = new Set(
-      itemsRef.current
-        .filter((i) => !isFlatLayPiece(i.itemId))
-        .map((i) => i.instanceId)
-    );
+    const nonFlatItems = itemsRef.current.filter((i) => !isFlatLayPiece(i.itemId));
+    const activeIds = new Set(nonFlatItems.map((i) => i.instanceId));
+
+    if (nonFlatItems.length > 0 && !blenderPreloadTriggeredRef.current) {
+      blenderPreloadTriggeredRef.current = true;
+      preloadBlenderPieces()
+        .then(() => {
+          if (sceneDisposedRef.current || !itemsGroupRef.current) return;
+          for (const entry of entriesRef.current.values()) {
+            itemsGroupRef.current.remove(entry.pivot);
+            disposeObject3D(entry.pivot);
+          }
+          entriesRef.current.clear();
+          syncWardrobeMeshes();
+        })
+        .catch(() => {});
+    }
 
     for (const [instanceId, entry] of entries.entries()) {
       if (!activeIds.has(instanceId)) {
@@ -852,8 +867,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       }
     }
 
-    for (const eq of itemsRef.current) {
-      if (isFlatLayPiece(eq.itemId)) continue;
+    for (const eq of nonFlatItems) {
       const existing = entries.get(eq.instanceId);
       if (existing && existing.itemId === eq.itemId) continue;
       if (existing) {
@@ -1241,18 +1255,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     syncWardrobeMeshes();
 
     let disposed = false;
-
-    preloadBlenderPieces()
-      .then(() => {
-        if (disposed) return;
-        for (const entry of entriesRef.current.values()) {
-          itemsGroup.remove(entry.pivot);
-          disposeObject3D(entry.pivot);
-        }
-        entriesRef.current.clear();
-        syncWardrobeMeshes();
-      })
-      .catch(() => {});
+    sceneDisposedRef.current = false;
 
     const updateSize = () => {
       const w = Math.max(1, container.clientWidth);
@@ -1639,6 +1642,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
 
     return () => {
       disposed = true;
+      sceneDisposedRef.current = true;
       cancelAnimationFrame(rafId);
       if (timerId !== null) clearTimeout(timerId);
       ro.disconnect();

@@ -9,7 +9,20 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
 import type { EquippedItem, WardrobeItem } from '../types/wardrobe';
 import { getVariantSiblings, swatchBackground } from '../utils/variants';
+import { getFitLayerUrl } from '../data/fitLayers';
+import { getProductArtUrl } from '../data/productArt';
+import { prefetchFitLayerUrls } from '../utils/virtualTryOnEngine';
+import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import { ItemArtwork } from './ItemArtwork';
+
+function prefetchVariantAssets(variantId: string): void {
+  const urls: string[] = [];
+  const fitUrl = getFitLayerUrl(variantId, 'base-1');
+  if (fitUrl) urls.push(fitUrl);
+  const artUrl = getProductArtUrl(variantId);
+  if (artUrl) urls.push(artUrl);
+  if (urls.length > 0) prefetchFitLayerUrls(urls);
+}
 
 /** Grid of color swatches for one piece; every color is visible at once, no scrolling. */
 export const ColorSwatchGrid: React.FC<{
@@ -31,6 +44,8 @@ export const ColorSwatchGrid: React.FC<{
             aria-checked={on}
             aria-label={v.variant?.label ?? v.name}
             title={v.variant?.label ?? v.name}
+            onPointerEnter={() => prefetchVariantAssets(v.id)}
+            onFocus={() => prefetchVariantAssets(v.id)}
             onClick={() => {
               if (!on) onPick(v);
             }}
@@ -68,6 +83,31 @@ export const ColorwayPicker: React.FC<{
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [item, onClose]);
+
+  // Warm sibling fit layers in idle time after the sheet opens so every swatch tap is instant
+  useEffect(() => {
+    if (!item) return;
+    const siblings = getVariantSiblings(item);
+    const limit = isMobileOrLowMemDevice() ? 6 : siblings.length;
+    const urls: string[] = [];
+    for (let i = 0; i < Math.min(limit, siblings.length); i++) {
+      const fitUrl = getFitLayerUrl(siblings[i].id, 'base-1');
+      if (fitUrl) urls.push(fitUrl);
+      const artUrl = getProductArtUrl(siblings[i].id);
+      if (artUrl) urls.push(artUrl);
+    }
+    if (urls.length === 0) return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => prefetchFitLayerUrls(urls), { timeout: 600 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => prefetchFitLayerUrls(urls), 120);
+    return () => window.clearTimeout(timer);
+  }, [item]);
 
   if (typeof document === 'undefined') return null;
   const worn = item

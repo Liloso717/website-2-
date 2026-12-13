@@ -3,6 +3,7 @@ import { getColorwayById, getItemById, MEDIA_ASSETS } from '../data/wardrobe';
 import { getPoseById } from '../data/poses';
 import { copySourceFrame, getSourceFrame, renderTransparentImageToCanvas } from './chromaKey';
 import { FIT_LAYER_SLOT_ORDER, FIT_LAYER_UNDER_SLOTS, getFitLayerUrl } from '../data/fitLayers';
+import { getProductArtUrl } from '../data/productArt';
 import {
   CLOTHING_FLAT_LAY_SRC,
   getFlatLayPieceDataUrl,
@@ -78,17 +79,57 @@ const WORK_HEIGHT = isMobileOrLowMemDevice() ? 480 : 760;
 const baseAssetsCache = new Map<string, Promise<BaseModelAssets | null>>();
 let swatchesPromise: Promise<FabricSwatches | null> | null = null;
 const accessoryImgCache = new Map<string, HTMLImageElement>();
+const decodedImageCache = new Map<string, Promise<HTMLImageElement | null>>();
 const tryOnResultCache = new Map<string, HTMLCanvasElement>();
+const inFlightTryOnMap = new Map<string, Promise<HTMLCanvasElement | null>>();
+
+const MAX_DECODED_IMAGE_CACHE = isMobileOrLowMemDevice() ? 28 : 64;
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
-    img.onload = () => resolve(img);
+    img.decoding = 'async';
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(() => resolve(img));
+      } else {
+        resolve(img);
+      }
+    };
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+function loadCachedImage(src: string): Promise<HTMLImageElement | null> {
+  const existing = decodedImageCache.get(src);
+  if (existing) return existing;
+
+  if (decodedImageCache.size >= MAX_DECODED_IMAGE_CACHE) {
+    const oldestKey = decodedImageCache.keys().next().value;
+    if (oldestKey) decodedImageCache.delete(oldestKey);
+  }
+
+  const promise = loadImage(src).then((img) => {
+    if (!img) decodedImageCache.delete(src);
+    return img;
+  });
+  decodedImageCache.set(src, promise);
+  return promise;
+}
+
+/**
+ * Quietly preloads & decodes fit-layer URLs so switching colorways renders with zero latency.
+ */
+export function prefetchFitLayerUrls(urls: string[]): void {
+  if (typeof window === 'undefined') return;
+  for (const url of urls) {
+    if (url && !decodedImageCache.has(url)) {
+      void loadCachedImage(url);
+    }
+  }
 }
 
 function createMirroredTile(
@@ -627,7 +668,10 @@ async function getBaseModelAssets(
       twin?.waistRatio ??
       (modelBaseId === 'base-2' ||
       modelBaseId === 'base-2-amber' ||
-      modelBaseId === 'base-3'
+      modelBaseId === 'base-3' ||
+      modelBaseId === 'base-4' ||
+      modelBaseId === 'base-5' ||
+      modelBaseId === 'base-5-sky'
         ? 0.5
         : undefined);
     const anatomy = detectBodyAnatomy(
@@ -1467,18 +1511,25 @@ async function synthesizeDressedTryOnCanvas(
 ): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy } | null> {
   const itemIds = equippedItems.map((e) => e.itemId);
   const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
+  const needsCrocSwatches = itemIds.some(
+    (id) =>
+      id === 'croc-loafers' ||
+      id === 'croc-trousers' ||
+      id === 'tan-silk-shirt' ||
+      id === 'croc-blazer'
+  );
   const [base, swatches] = await Promise.all([
     getBaseModelAssets(digitalTwin, effectiveAngle, useArticulatedTPose, modelBaseId),
-    getFabricSwatches(),
+    needsCrocSwatches ? getFabricSwatches() : Promise.resolve(null),
   ]);
-  if (!base || !swatches) return null;
+  if (!base) return null;
 
   const a = base.anatomy;
   const { width: w, height: h, cx } = a;
   const cw = getColorwayById(colorwayId);
   const colorwayFilter = cw.cssFilter;
 
-  // Fitted layers: full-canvas PNGs authored on this base's front image.
+  // Fitted layers: full-canvas PNGs/WebPs authored on this base's front image.
   const frame = getSourceFrame(base.canvas);
   const canUseFitLayers =
     !digitalTwin && !useArticulatedTPose && effectiveAngle === 'front' && !!frame;
@@ -1488,30 +1539,317 @@ async function synthesizeDressedTryOnCanvas(
         .filter((l): l is { id: string; url: string; slot: SlotKey } => !!l.url)
         .sort((x, y) => FIT_LAYER_SLOT_ORDER.indexOf(x.slot) - FIT_LAYER_SLOT_ORDER.indexOf(y.slot))
     : [];
-  const fitLayerImgs = await Promise.all(fitLayerItems.map((l) => loadImage(l.url)));
-  const fitIds = new Set(fitLayerItems.map((l) => l.id));
+  const fitLayerImgs = await Promise.all(fitLayerItems.map((l) => loadCachedImage(l.url)));
+  const fitIds = new Set<string>();
+  fitLayerItems.forEach((l, i) => {
+    const img = fitLayerImgs[i];
+    if (img && img.naturalWidth > 0) fitIds.add(l.id);
+  });
   const activeSet = new Set(itemIds.filter((id) => !fitIds.has(id)));
+
+  // Fallback product-art items (e.g. Tiger Jersey, Titan 615 Jersey, Biggs Shorts across all bases & angles)
+  const fallbackArtItems = itemIds
+    .filter((id) => activeSet.has(id))
+    .map((id) => {
+      const meta = getItemById(id);
+      const slot = (meta?.slot ?? 'free') as SlotKey;
+      const tposeUrl =
+        a.isTPose && (slot === 'shirt' || slot === 'outer')
+          ? getProductArtUrl(`${id}-tpose`)
+          : undefined;
+      const backUrl =
+        effectiveAngle === 'back' ? getProductArtUrl(`${id}-back`) : undefined;
+      const url = tposeUrl ?? backUrl ?? getProductArtUrl(id);
+      return {
+        id,
+        url,
+        slot,
+        isTPoseArt: Boolean(tposeUrl),
+        isShorts: meta?.merchCategory === 'shorts' || id.includes('shorts'),
+      };
+    })
+    .filter(
+      (
+        l
+      ): l is {
+        id: string;
+        url: string;
+        slot: SlotKey;
+        isTPoseArt: boolean;
+        isShorts: boolean;
+      } => !!l.url
+    )
+    .sort((x, y) => FIT_LAYER_SLOT_ORDER.indexOf(x.slot) - FIT_LAYER_SLOT_ORDER.indexOf(y.slot));
+  const fallbackArtImgs = await Promise.all(
+    fallbackArtItems.map((l) => loadCachedImage(l.url))
+  );
+
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
   const ctx = out.getContext('2d');
   if (!ctx) return null;
 
-  const drawFitLayers = (under: boolean) => {
+  const drawFitLayersByPhase = (phase: 'under' | 'shirt' | 'over') => {
     if (!frame) return;
     fitLayerItems.forEach((l, i) => {
       const img = fitLayerImgs[i];
       if (!img || !img.naturalWidth) return;
-      if (FIT_LAYER_UNDER_SLOTS.has(l.slot) !== under) return;
+      const isShirt = l.slot === 'shirt';
+      const isUnder = !isShirt && FIT_LAYER_UNDER_SLOTS.has(l.slot);
+      const itemPhase = isShirt ? 'shirt' : isUnder ? 'under' : 'over';
+      if (itemPhase !== phase) return;
       ctx.drawImage(img, -frame.tx, -frame.ty, frame.fullW, frame.fullH);
+    });
+  };
+
+  const drawFallbackProductArtByPhase = (
+    phase: 'under' | 'shirt' | 'over',
+    sideProfile: boolean
+  ) => {
+    fallbackArtItems.forEach((l, i) => {
+      const img = fallbackArtImgs[i];
+      if (!img || !img.naturalWidth) return;
+      const isShirt = l.slot === 'shirt';
+      const isUnder = !isShirt && FIT_LAYER_UNDER_SLOTS.has(l.slot);
+      const itemPhase = isShirt ? 'shirt' : isUnder ? 'under' : 'over';
+      if (itemPhase !== phase) return;
+
+      const torsoH = Math.max(40, a.waistY - a.neckY);
+
+      if (l.slot === 'shirt' || l.slot === 'outer') {
+        const topY = Math.max(0, a.neckY - Math.round(torsoH * 0.13));
+        const botY = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.24));
+        const drawH = Math.max(40, botY - topY);
+
+        if (sideProfile) {
+          const rawMask = new Uint8Array(w * h);
+          const sideBotY = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.2));
+          for (let y = Math.max(0, a.neckY - 4); y <= sideBotY; y++) {
+            const rowOff = y * w;
+            const minX = a.rowMinX[y];
+            const maxX = a.rowMaxX[y];
+            if (minX >= 0 && maxX >= minX) {
+              const x0 = Math.max(0, minX - 3);
+              const x1 = Math.min(w - 1, maxX + 3);
+              for (let x = x0; x <= x1; x++) {
+                if (!a.hasAlphaCutout || base.alpha[rowOff + x] > 40) {
+                  rawMask[rowOff + x] = 255;
+                }
+              }
+            }
+          }
+          const fabricTile = createMirroredTile(img, 0.24, 0.56, 0.5, 0.34, 124);
+          const mask = dilateMask(rawMask, w, h, 3, 2);
+          const sideLayer = buildTexturedGarmentLayer(mask, base, fabricTile, 0.82, {
+            colorwayFilter: 'none',
+            bodyShadeStrength: 0.3,
+            edgeDarkenStrength: 0.2,
+          });
+          ctx.drawImage(sideLayer, 0, 0);
+          releaseCanvas(sideLayer);
+          releaseCanvas(fabricTile);
+        } else if (l.isTPoseArt && a.isTPose) {
+          const spanLeft = Math.max(0, a.leftWristX - 8);
+          const spanRight = Math.min(w - 1, a.rightWristX + 8);
+          const drawW = Math.max(a.torsoHalfW * 3, spanRight - spanLeft);
+          const drawX = Math.round((spanLeft + spanRight) * 0.5 - drawW * 0.5);
+          const tposeBotY = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.16));
+          const tposeDrawH = Math.max(40, tposeBotY - topY);
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(18, 10, 4, 0.28)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 3;
+          ctx.drawImage(img, drawX, topY, drawW, tposeDrawH);
+          ctx.restore();
+        } else {
+          let minArmX = w;
+          let maxArmX = 0;
+          const scanStart = Math.max(0, a.neckY + Math.round(torsoH * 0.12));
+          const scanEnd = Math.min(h - 1, a.waistY + Math.round(torsoH * 0.05));
+          for (let y = scanStart; y <= scanEnd; y++) {
+            if (a.rowMinX[y] >= 0 && a.rowMinX[y] < minArmX) minArmX = a.rowMinX[y];
+            if (a.rowMaxX[y] >= 0 && a.rowMaxX[y] > maxArmX) maxArmX = a.rowMaxX[y];
+          }
+          const spanW =
+            maxArmX > minArmX ? maxArmX - minArmX : Math.round(a.torsoHalfW * 2.4);
+          const drawW = a.isTPose
+            ? Math.round(a.torsoHalfW * 2.55)
+            : Math.round(spanW * 1.04);
+          const drawX = Math.round(cx - drawW * 0.5);
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(18, 10, 4, 0.26)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 3;
+          ctx.drawImage(img, drawX, topY, drawW, drawH);
+          ctx.restore();
+        }
+        return;
+      }
+
+      if (l.slot === 'bottoms') {
+        const topY = Math.max(0, a.waistY - 5);
+        const botY = l.isShorts
+          ? Math.min(h - 1, Math.round(a.crotchY + (a.ankleY - a.crotchY) * 0.48))
+          : Math.min(h - 1, Math.max(a.ankleY + 12, a.feetBottomY - 12));
+        const drawH = Math.max(28, botY - topY);
+
+        if (sideProfile) {
+          const rawMask = new Uint8Array(w * h);
+          for (let y = topY; y <= botY; y++) {
+            const rowOff = y * w;
+            const minX = a.rowMinX[y];
+            const maxX = a.rowMaxX[y];
+            if (minX >= 0 && maxX >= minX) {
+              const pad = 4;
+              const x0 = Math.max(0, minX - pad);
+              const x1 = Math.min(w - 1, maxX + pad);
+              for (let x = x0; x <= x1; x++) rawMask[rowOff + x] = 255;
+            }
+          }
+          const pantsTile = l.isShorts
+            ? createMirroredTile(img, 0.14, 0.46, 0.24, 0.34, 120)
+            : createMirroredTile(img, 0.14, 0.2, 0.24, 0.44, 128);
+          const mask = dilateMask(rawMask, w, h, 2, 1);
+          const pantsLayer = buildTexturedGarmentLayer(mask, base, pantsTile, 0.8, {
+            colorwayFilter: 'none',
+            bodyShadeStrength: 0.28,
+            edgeDarkenStrength: 0.2,
+          });
+          ctx.drawImage(pantsLayer, 0, 0);
+          releaseCanvas(pantsLayer);
+          releaseCanvas(pantsTile);
+        } else {
+          let legSpan = a.torsoHalfW * 2;
+          const spanEndY = l.isShorts ? Math.min(h - 1, a.crotchY + 8) : botY;
+          for (let y = a.waistY; y <= spanEndY && y < h; y++) {
+            if (a.rowMinX[y] >= 0 && a.rowMaxX[y] > a.rowMinX[y]) {
+              legSpan = Math.max(legSpan, a.rowMaxX[y] - a.rowMinX[y]);
+            }
+          }
+          const aspectW = Math.round((img.naturalWidth / Math.max(1, img.naturalHeight)) * drawH);
+          const drawW = l.isShorts
+            ? Math.max(Math.round(legSpan * 1.24), Math.round(aspectW * 0.98))
+            : Math.max(Math.round(legSpan * 1.18), Math.round(aspectW * 0.94));
+          ctx.save();
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+          ctx.shadowBlur = 7;
+          ctx.shadowOffsetY = 3;
+          ctx.drawImage(img, Math.round(cx - drawW * 0.5), topY, drawW, drawH);
+          ctx.restore();
+        }
+        return;
+      }
+
+      if (l.slot === 'shoes') {
+        const isPairArt = img.naturalWidth > img.naturalHeight * 1.6;
+        const shoeBotY = Math.min(h - 1, a.feetBottomY + 4);
+        const shoeTopY = Math.max(a.crotchY + 8, a.ankleY - 6);
+        const drawH = Math.max(22, shoeBotY - shoeTopY);
+
+        if (isPairArt) {
+          const halfSrcW = Math.floor(img.naturalWidth / 2);
+          const singleAspect = halfSrcW / Math.max(1, img.naturalHeight);
+          const drawSingle = (srcX: number, minX: number, maxX: number) => {
+            if (minX < 0 || maxX <= minX) return;
+            const footCx = (minX + maxX) * 0.5;
+            const footW = maxX - minX;
+            const targetW = Math.max(Math.round(footW * 1.4), Math.round(drawH * singleAspect * 0.92));
+            const targetH = Math.max(18, Math.round(targetW / Math.max(0.5, singleAspect)));
+            ctx.save();
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+            ctx.shadowBlur = 6;
+            ctx.shadowOffsetY = 3;
+            ctx.drawImage(
+              img,
+              srcX,
+              0,
+              halfSrcW,
+              img.naturalHeight,
+              Math.round(footCx - targetW / 2),
+              Math.round(shoeBotY - targetH),
+              targetW,
+              targetH
+            );
+            ctx.restore();
+          };
+
+          const footSampleY = Math.min(
+            h - 1,
+            Math.max(0, Math.round(a.ankleY + (a.feetBottomY - a.ankleY) * 0.55))
+          );
+          if (sideProfile) {
+            const minX = a.rowMinX[footSampleY];
+            const maxX = a.rowMaxX[footSampleY];
+            const isFacingLeft =
+              effectiveAngle === 'side-left' ||
+              effectiveAngle === 'three-quarter-left';
+            drawSingle(
+              isFacingLeft ? 0 : halfSrcW,
+              minX >= 0 ? minX : cx - 28,
+              maxX >= 0 ? maxX : cx + 28
+            );
+          } else {
+            let lMin = w;
+            let lMax = -1;
+            let rMin = w;
+            let rMax = -1;
+            for (let y = a.ankleY; y <= a.feetBottomY && y < h; y++) {
+              if (a.leftLegMinX[y] >= 0) {
+                if (a.leftLegMinX[y] < lMin) lMin = a.leftLegMinX[y];
+                if (a.leftLegMaxX[y] > lMax) lMax = a.leftLegMaxX[y];
+              }
+              if (a.rightLegMinX[y] >= 0) {
+                if (a.rightLegMinX[y] < rMin) rMin = a.rightLegMinX[y];
+                if (a.rightLegMaxX[y] > rMax) rMax = a.rightLegMaxX[y];
+              }
+            }
+            if (lMax > lMin) drawSingle(0, lMin, lMax);
+            if (rMax > rMin) drawSingle(halfSrcW, rMin, rMax);
+          }
+        } else {
+          const drawW = Math.round(a.torsoHalfW * 2.1);
+          ctx.drawImage(img, Math.round(cx - drawW * 0.5), shoeTopY, drawW, drawH);
+        }
+        return;
+      }
+
+      if (l.slot === 'hat') {
+        const drawW = Math.round(a.headWidth * 1.28);
+        const drawH = Math.round((img.naturalHeight / img.naturalWidth) * drawW);
+        const fy = a.headTopY + Math.round(drawH * 0.34);
+        const flipForSideRight =
+          effectiveAngle === 'side-right' || effectiveAngle === 'three-quarter-right';
+        ctx.save();
+        ctx.translate(cx, fy);
+        if (flipForSideRight) ctx.scale(-1, 1);
+        ctx.rotate((-2 * Math.PI) / 180);
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
+        ctx.shadowBlur = 9;
+        ctx.shadowOffsetY = 4;
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        ctx.restore();
+        return;
+      }
+
+      if (l.slot === 'eyewear' && !sideProfile && effectiveAngle !== 'back') {
+        const drawW = Math.round(a.headWidth * 0.74);
+        const drawH = Math.round((img.naturalHeight / img.naturalWidth) * drawW);
+        ctx.drawImage(
+          img,
+          Math.round(cx - drawW * 0.5),
+          Math.round(a.eyeY - drawH * 0.5),
+          drawW,
+          drawH
+        );
+      }
     });
   };
 
   // 1. Base Model / Digital Twin (natural skin tone preserved)
   ctx.drawImage(base.canvas, 0, 0);
-
-  // 1b. Fitted layers that sit on the body (tattoos, socks, pants, shoes, shirts)
-  drawFitLayers(true);
 
   const isSideProfile =
     effectiveAngle === 'side-left' ||
@@ -1519,8 +1857,12 @@ async function synthesizeDressedTryOnCanvas(
     effectiveAngle === 'three-quarter-left' ||
     effectiveAngle === 'three-quarter-right';
 
+  // 1b. Fitted layers that sit on the body (tattoos, socks, pants, shoes)
+  drawFitLayersByPhase('under');
+  drawFallbackProductArtByPhase('under', isSideProfile);
+
   // 2. Fitted Croc Dress Loafers
-  if (activeSet.has('croc-loafers')) {
+  if (swatches && activeSet.has('croc-loafers')) {
     const loafers = renderLoafersLayer(base, swatches.loaferTile, colorwayFilter);
     ctx.drawImage(loafers, 0, 0);
     releaseCanvas(loafers);
@@ -1616,7 +1958,7 @@ async function synthesizeDressedTryOnCanvas(
   }
 
   // 3. Fitted Caramel Croc Trousers
-  if (activeSet.has('croc-trousers')) {
+  if (swatches && activeSet.has('croc-trousers')) {
     const trousers = renderTrousersLayer(
       base,
       swatches.trouserTile,
@@ -1712,7 +2054,7 @@ async function synthesizeDressedTryOnCanvas(
   }
 
   // 4. Fitted Sand Silk Shirt
-  if (activeSet.has('tan-silk-shirt')) {
+  if (swatches && activeSet.has('tan-silk-shirt')) {
     const shirt = renderSilkShirtLayer(
       base,
       swatches.shirtTile,
@@ -1724,8 +2066,12 @@ async function synthesizeDressedTryOnCanvas(
     releaseCanvas(shirt);
   }
 
+  // 4b. Fitted shirt/jersey layers (draped over bottoms & under jackets/chains)
+  drawFitLayersByPhase('shirt');
+  drawFallbackProductArtByPhase('shirt', isSideProfile);
+
   // 5. Fitted Espresso Croc Blazer
-  if (activeSet.has('croc-blazer')) {
+  if (swatches && activeSet.has('croc-blazer')) {
     const blazer = renderCrocBlazerLayer(
       base,
       swatches.blazerTile,
@@ -2069,9 +2415,56 @@ async function synthesizeDressedTryOnCanvas(
   }
 
   // Final: fitted layers that go over everything (jackets, belts, chains, glasses, hats)
-  drawFitLayers(false);
+  drawFitLayersByPhase('over');
+  drawFallbackProductArtByPhase('over', isSideProfile);
 
   return { canvas: out, anatomy: a };
+}
+
+function buildTryOnCacheKey(
+  equippedItems: EquippedItem[],
+  colorwayId: SuitColorwayId,
+  digitalTwin: DigitalTwinConfig | null | undefined,
+  angle: ModelAngle,
+  poseId: ModelPoseId,
+  modelBaseId: AvatarModelBaseId
+): { cacheKey: string; effectiveAngle: ModelAngle; pose: ReturnType<typeof getPoseById> } {
+  const pose = getPoseById(poseId);
+  const effectiveAngle: ModelAngle = digitalTwin
+    ? 'front'
+    : pose.id !== 'default' && pose.sourceAngle
+    ? pose.sourceAngle
+    : angle;
+  const itemIds = equippedItems.map((e) => e.itemId);
+  const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
+  const twinKey = digitalTwin
+    ? `${digitalTwin.id}:${digitalTwin.removeBg ? 'cut' : 'full'}:${fitProfile}:${pose.id}`
+    : `mrbiggs:${modelBaseId}:${effectiveAngle}:${pose.id}`;
+  const cacheKey = `${twinKey}::${colorwayId}::${[...itemIds].sort().join(',')}`;
+  return { cacheKey, effectiveAngle, pose };
+}
+
+/**
+ * Synchronous cache lookup so previously rendered outfits and colorways paint
+ * onto the stage canvas on the very same frame with zero async latency.
+ */
+export function getCachedVirtualTryOnCanvas(
+  equippedItems: EquippedItem[],
+  colorwayId: SuitColorwayId,
+  digitalTwin?: DigitalTwinConfig | null,
+  angle: ModelAngle = 'front',
+  poseId: ModelPoseId = 'default',
+  modelBaseId: AvatarModelBaseId = 'base-1'
+): HTMLCanvasElement | null {
+  const { cacheKey } = buildTryOnCacheKey(
+    equippedItems,
+    colorwayId,
+    digitalTwin,
+    angle,
+    poseId,
+    modelBaseId
+  );
+  return tryOnResultCache.get(cacheKey) ?? null;
 }
 
 /**
@@ -2086,51 +2479,57 @@ export async function renderVirtualTryOnCanvas(
   poseId: ModelPoseId = 'default',
   modelBaseId: AvatarModelBaseId = 'base-1'
 ): Promise<HTMLCanvasElement | null> {
-  const pose = getPoseById(poseId);
-  const effectiveAngle: ModelAngle = digitalTwin
-    ? 'front'
-    : pose.id !== 'default' && pose.sourceAngle
-    ? pose.sourceAngle
-    : angle;
-  const itemIds = equippedItems.map((e) => e.itemId);
-  const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
-  const twinKey = digitalTwin
-    ? `${digitalTwin.id}:${digitalTwin.removeBg ? 'cut' : 'full'}:${fitProfile}:${pose.id}`
-    : `mrbiggs:${modelBaseId}:${effectiveAngle}:${pose.id}`;
-  const cacheKey = `${twinKey}::${colorwayId}::${[...itemIds].sort().join(',')}`;
-  const cached = tryOnResultCache.get(cacheKey);
-  if (cached) return cached;
-
-  const useArticulatedTPose = Boolean(
-    !digitalTwin && pose.id !== 'default' && pose.rig
-  );
-  const synthesized = await synthesizeDressedTryOnCanvas(
+  const { cacheKey, effectiveAngle, pose } = buildTryOnCacheKey(
     equippedItems,
     colorwayId,
     digitalTwin,
-    effectiveAngle,
-    useArticulatedTPose,
+    angle,
+    poseId,
     modelBaseId
   );
-  if (!synthesized) return null;
+  const cached = tryOnResultCache.get(cacheKey);
+  if (cached) return cached;
 
-  const { canvas: out, anatomy: a } = synthesized;
-  const finalCanvas =
-    pose.id !== 'default' || (!digitalTwin && a.isTPose)
-      ? composePosedTryOnCanvas(out, a, pose)
-      : out;
-  if (finalCanvas !== out) {
-    releaseCanvas(out);
-  }
+  const existingInFlight = inFlightTryOnMap.get(cacheKey);
+  if (existingInFlight) return existingInFlight;
 
-  const maxCacheSize = isMobileOrLowMemDevice() ? 10 : 24;
-  while (tryOnResultCache.size >= maxCacheSize) {
-    const firstKey = tryOnResultCache.keys().next().value;
-    if (!firstKey) break;
-    const evicted = tryOnResultCache.get(firstKey);
-    tryOnResultCache.delete(firstKey);
-    releaseCanvas(evicted);
-  }
-  tryOnResultCache.set(cacheKey, finalCanvas);
-  return finalCanvas;
+  const task = (async (): Promise<HTMLCanvasElement | null> => {
+    const useArticulatedTPose = Boolean(
+      !digitalTwin && pose.id !== 'default' && pose.rig
+    );
+    const synthesized = await synthesizeDressedTryOnCanvas(
+      equippedItems,
+      colorwayId,
+      digitalTwin,
+      effectiveAngle,
+      useArticulatedTPose,
+      modelBaseId
+    );
+    if (!synthesized) return null;
+
+    const { canvas: out, anatomy: a } = synthesized;
+    const finalCanvas =
+      pose.id !== 'default' || (!digitalTwin && a.isTPose)
+        ? composePosedTryOnCanvas(out, a, pose)
+        : out;
+    if (finalCanvas !== out) {
+      releaseCanvas(out);
+    }
+
+    const maxCacheSize = isMobileOrLowMemDevice() ? 10 : 28;
+    while (tryOnResultCache.size >= maxCacheSize) {
+      const firstKey = tryOnResultCache.keys().next().value;
+      if (!firstKey) break;
+      const evicted = tryOnResultCache.get(firstKey);
+      tryOnResultCache.delete(firstKey);
+      releaseCanvas(evicted);
+    }
+    tryOnResultCache.set(cacheKey, finalCanvas);
+    return finalCanvas;
+  })().finally(() => {
+    inFlightTryOnMap.delete(cacheKey);
+  });
+
+  inFlightTryOnMap.set(cacheKey, task);
+  return task;
 }

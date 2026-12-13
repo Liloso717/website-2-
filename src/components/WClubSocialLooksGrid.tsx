@@ -53,7 +53,7 @@ interface WClubSocialLooksGridProps {
 }
 
 type TypeFilter = 'all' | 'character_3d' | 'outfit_look';
-type BaseGroupFilter = 'all' | 'base-1' | 'base-2' | 'base-3';
+type BaseGroupFilter = 'all' | 'base-1' | 'base-2' | 'base-3' | 'base-4' | 'base-5';
 type SortMode = 'newest' | 'liked';
 
 const LIKED_STORAGE_KEY = 'wcb_liked_social_looks_v1';
@@ -79,6 +79,24 @@ const MODEL_BASE_OPTIONS: {
     swatch: 'bg-gradient-to-tr from-[#5C3317] to-[#EA580C]',
   },
   { id: 'base-3', shortLabel: '#3 Cut', fullLabel: 'Base #3' },
+  {
+    id: 'base-4',
+    shortLabel: '#4 615 Tiger',
+    fullLabel: 'Base #4 · 615 Tiger',
+    swatch: 'bg-gradient-to-tr from-[#163ECD] to-[#FFFFFF]',
+  },
+  {
+    id: 'base-5',
+    shortLabel: '#5 Navy Flame',
+    fullLabel: 'Base #5 · Navy Flame',
+    swatch: 'bg-[#1D2D50]',
+  },
+  {
+    id: 'base-5-sky',
+    shortLabel: '#5 Sky Flame',
+    fullLabel: 'Base #5 · Sky Blue Flame',
+    swatch: 'bg-[#4B9CD3]',
+  },
 ];
 
 const MODEL_BASE_LABELS: Record<AvatarModelBaseId, string> = {
@@ -87,6 +105,9 @@ const MODEL_BASE_LABELS: Record<AvatarModelBaseId, string> = {
   'base-2': 'Base #2 · Crimson',
   'base-2-amber': 'Base #2 · Orange',
   'base-3': 'Base #3',
+  'base-4': 'Base #4 · 615 Tiger',
+  'base-5': 'Base #5 · Navy Flame',
+  'base-5-sky': 'Base #5 · Sky Blue Flame',
 };
 
 const ANGLE_OPTIONS: { id: ModelAngle; label: string }[] = [
@@ -96,9 +117,11 @@ const ANGLE_OPTIONS: { id: ModelAngle; label: string }[] = [
   { id: 'side-left', label: 'Left' },
 ];
 
-function getBaseGroup(baseId: AvatarModelBaseId): 'base-1' | 'base-2' | 'base-3' {
+function getBaseGroup(baseId: AvatarModelBaseId): 'base-1' | 'base-2' | 'base-3' | 'base-4' | 'base-5' {
   if (baseId === 'base-2' || baseId === 'base-2-amber') return 'base-2';
   if (baseId === 'base-3') return 'base-3';
+  if (baseId === 'base-4') return 'base-4';
+  if (baseId === 'base-5' || baseId === 'base-5-sky') return 'base-5';
   return 'base-1';
 }
 
@@ -521,6 +544,8 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   { id: 'base-1', label: '#1' },
                   { id: 'base-2', label: '#2' },
                   { id: 'base-3', label: '#3' },
+                  { id: 'base-4', label: '#4' },
+                  { id: 'base-5', label: '#5' },
                 ] as const
               ).map((b) => {
                 const active = baseFilter === b.id;

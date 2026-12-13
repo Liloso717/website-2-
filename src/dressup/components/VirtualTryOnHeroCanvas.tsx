@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EquippedItem, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
 import {
   DigitalTwinConfig,
+  getCachedVirtualTryOnCanvas,
   renderVirtualTryOnCanvas,
 } from '../utils/virtualTryOnEngine';
 import { AvatarModelBaseId, ModelAngle } from '../utils/modelBaseExtractor';
@@ -47,6 +48,11 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
 }) => {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const internalCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const equippedRef = useRef(equippedItems);
+  const twinRef = useRef(digitalTwin);
+  equippedRef.current = equippedItems;
+  twinRef.current = digitalTwin;
+
   const [ready, setReady] = useState(false);
   const [canvasDims, setCanvasDims] = useState<{ w: number; h: number } | null>(
     null
@@ -93,38 +99,57 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
   useEffect(() => {
     let active = true;
 
-    renderVirtualTryOnCanvas(
-      equippedItems,
+    const paintCanvas = (rendered: HTMLCanvasElement) => {
+      if (!active || !internalCanvasRef.current) return;
+      const target = internalCanvasRef.current;
+      if (target.width !== rendered.width || target.height !== rendered.height) {
+        target.width = rendered.width;
+        target.height = rendered.height;
+      }
+      const ctx = target.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, target.width, target.height);
+      ctx.drawImage(rendered, 0, 0);
+      setCanvasDims((prev) =>
+        prev && prev.w === rendered.width && prev.h === rendered.height
+          ? prev
+          : { w: rendered.width, h: rendered.height }
+      );
+      setReady(true);
+    };
+
+    const cached = getCachedVirtualTryOnCanvas(
+      equippedRef.current,
       colorwayId,
-      digitalTwin,
+      twinRef.current,
+      angle,
+      poseId,
+      modelBaseId
+    );
+    if (cached) {
+      paintCanvas(cached);
+      return () => {
+        active = false;
+      };
+    }
+
+    renderVirtualTryOnCanvas(
+      equippedRef.current,
+      colorwayId,
+      twinRef.current,
       angle,
       poseId,
       modelBaseId
     )
       .then((rendered) => {
-        if (!active || !rendered || !internalCanvasRef.current) return;
-        const target = internalCanvasRef.current;
-        if (target.width !== rendered.width || target.height !== rendered.height) {
-          target.width = rendered.width;
-          target.height = rendered.height;
-        }
-        const ctx = target.getContext('2d');
-        if (!ctx) return;
-        ctx.clearRect(0, 0, target.width, target.height);
-        ctx.drawImage(rendered, 0, 0);
-        setCanvasDims((prev) =>
-          prev && prev.w === rendered.width && prev.h === rendered.height
-            ? prev
-            : { w: rendered.width, h: rendered.height }
-        );
-        setReady(true);
+        if (rendered) paintCanvas(rendered);
       })
       .catch(() => {});
 
     return () => {
       active = false;
     };
-  }, [fitSignature, equippedItems, colorwayId, digitalTwin, angle, poseId, modelBaseId]);
+  }, [fitSignature, colorwayId, angle, poseId, modelBaseId]);
 
   useEffect(() => {
     return () => {

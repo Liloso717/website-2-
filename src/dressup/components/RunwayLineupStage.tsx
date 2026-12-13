@@ -430,6 +430,8 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
     let lastTs = performance.now();
 
     const tick = (now: number) => {
+      rafId = 0;
+      if (document.hidden) return;
       const dt = Math.min(48, Math.max(0, now - lastTs));
       lastTs = now;
       const nextMs = cycleMsRef.current + dt;
@@ -446,8 +448,26 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (rafId === 0) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = requestAnimationFrame(tick);
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [isPlaying, reducedMotion, looks.length, paintWalk]);
 
   useLayoutEffect(() => {

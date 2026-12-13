@@ -19,6 +19,9 @@ const VALID_MODEL_BASES = new Set<string>([
   'base-2',
   'base-2-amber',
   'base-3',
+  'base-4',
+  'base-5',
+  'base-5-sky',
 ]);
 
 /**

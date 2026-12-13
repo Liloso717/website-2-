@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { build3DWardrobeItem, disposeObject3D, ITEM_3D_ANATOMY } from './itemModels3D';
+import {
+  build3DWardrobeItem,
+  disposeObject3D,
+  has3DWardrobeModel,
+  ITEM_3D_ANATOMY,
+} from './itemModels3D';
 import { blenderPiecesReady, preloadBlenderPieces } from './blenderPieces';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 
@@ -12,6 +17,7 @@ import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
  */
 
 const thumbnailCache = new Map<string, string>();
+const proceduralThumbCache = new Map<string, string>();
 
 let sharedRenderer: THREE.WebGLRenderer | null = null;
 let sharedScene: THREE.Scene | null = null;
@@ -65,7 +71,7 @@ function ensureStudioRenderer(): {
       antialias: !isMobile,
       alpha: true,
       preserveDrawingBuffer: true,
-      powerPreference: isMobile ? 'default' : 'high-performance',
+      powerPreference: 'low-power',
     });
     renderer.setSize(thumbSize, thumbSize);
     renderer.setPixelRatio(1);
@@ -113,15 +119,19 @@ function ensureStudioRenderer(): {
  */
 export function get3DItemThumbnail(itemId: string): string | null {
   if (isMobileOrLowMemDevice()) return null;
+  if (!has3DWardrobeModel(itemId)) return null;
 
+  const blenderReady = blenderPiecesReady();
   const cached = thumbnailCache.get(itemId);
   if (cached) return cached;
+  if (!blenderReady) {
+    const procCached = proceduralThumbCache.get(itemId);
+    if (procCached) return procCached;
+    void preloadBlenderPieces();
+  }
 
   const studio = ensureStudioRenderer();
   if (!studio) return null;
-
-  const blenderReady = blenderPiecesReady();
-  if (!blenderReady) void preloadBlenderPieces();
 
   const { renderer, scene, camera } = studio;
   try {
@@ -171,7 +181,12 @@ export function get3DItemThumbnail(itemId: string): string | null {
       return null;
     }
 
-    if (blenderReady) thumbnailCache.set(itemId, dataUrl);
+    if (blenderReady) {
+      thumbnailCache.set(itemId, dataUrl);
+      proceduralThumbCache.delete(itemId);
+    } else {
+      proceduralThumbCache.set(itemId, dataUrl);
+    }
     scheduleIdleDispose();
     return dataUrl;
   } catch {

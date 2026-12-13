@@ -597,7 +597,7 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
       renderer = new THREE.WebGLRenderer({
         alpha: true,
         antialias: !isLowPowerGl,
-        powerPreference: isMobile ? 'default' : 'high-performance',
+        powerPreference: 'low-power',
       });
     } catch {
       setContextLost(true);
@@ -1399,15 +1399,29 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
       }
     );
 
+    let isInViewport = true;
+    let lastRenderAt = 0;
+
     const tick = () => {
-      if (disposed) return;
-      if (document.hidden) {
+      rafId = 0;
+      if (disposed || document.hidden || !isInViewport) {
         return;
       }
 
       const now = performance.now();
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      const isCalmState =
+        !isDragging &&
+        targetPhaseRef.current === null &&
+        Math.abs(rackVelRef.current) < 0.008 &&
+        Math.abs(roarBoostRef.current) < 0.02;
+      if (!isSoftwareGl && isCalmState && now - lastRenderAt < 32) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
+      lastRenderAt = now;
       const elapsed = now * 0.001;
 
       roarBoostRef.current = THREE.MathUtils.damp(
@@ -1586,15 +1600,39 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
       }
     };
 
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const visible = entries[0]?.isIntersecting ?? true;
+              isInViewport = visible;
+              if (!visible) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+                if (timerId !== null) {
+                  clearTimeout(timerId);
+                  timerId = null;
+                }
+              } else if (!disposed && !document.hidden && rafId === 0) {
+                lastTs = performance.now();
+                rafId = requestAnimationFrame(tick);
+              }
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    io?.observe(container);
+
     const onVisibilityChange = () => {
       if (disposed) return;
       if (document.hidden) {
         cancelAnimationFrame(rafId);
+        rafId = 0;
         if (timerId !== null) {
           clearTimeout(timerId);
           timerId = null;
         }
-      } else {
+      } else if (isInViewport) {
         lastTs = performance.now();
         cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(tick);
@@ -1607,6 +1645,7 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
     return () => {
       disposed = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      io?.disconnect();
       cancelAnimationFrame(rafId);
       if (timerId !== null) clearTimeout(timerId);
       if (hydrationTimerId !== null) clearTimeout(hydrationTimerId);

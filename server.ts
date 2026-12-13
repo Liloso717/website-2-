@@ -2127,6 +2127,20 @@ async function startServer() {
         },
       })
     );
+    app.use(
+      '/assets/dressup-3d',
+      express.static(path.resolve(__dirname, 'public', 'assets', 'dressup-3d'), {
+        etag: true,
+        lastModified: true,
+        maxAge: '1d',
+        setHeaders(res) {
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=86400, stale-while-revalidate=604800'
+          );
+        },
+      })
+    );
     try {
       const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
@@ -2154,6 +2168,7 @@ async function startServer() {
       '.svg': 'image/svg+xml; charset=utf-8',
       '.json': 'application/json; charset=utf-8',
       '.webmanifest': 'application/manifest+json; charset=utf-8',
+      '.glb': 'model/gltf-binary',
     };
     const compressedAssetCache = new Map<string, { buf: Buffer; mtimeMs: number }>();
     const MAX_COMPRESSED_CACHE_ENTRIES = 96;

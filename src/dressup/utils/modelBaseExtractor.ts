@@ -1,5 +1,9 @@
 import { MEDIA_ASSETS } from '../data/wardrobe';
-import { renderTransparentImageToCanvas } from './chromaKey';
+import {
+  copySourceFrame,
+  renderTransparentImageToCanvas,
+  scaleSourceFrame,
+} from './chromaKey';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
 import base1ShadesFrontImg from '../../assets/images/base1_shades_front_1796833496100.jpg';
 import base1ShadesSideImg from '../../assets/images/base1_shades_side_1796833495898.jpg';
@@ -16,7 +20,10 @@ export type AvatarModelBaseId =
   | 'base-1-shades'
   | 'base-2'
   | 'base-2-amber'
-  | 'base-3';
+  | 'base-3'
+  | 'base-4'
+  | 'base-5'
+  | 'base-5-sky';
 
 export type ModelAngle =
   | 'front'
@@ -35,10 +42,32 @@ export const MODEL_TURNTABLE_ANGLES: ModelAngle[] = [
 
 const MODEL_BASE2_CRIMSON_TURNAROUND_SRC =
   '/assets/aistudio/IMG_4142_01a650e4.jpeg';
+const MODEL_BASE2_CRIMSON_TURNAROUND_MOBILE_SRC =
+  '/assets/aistudio/base2_crimson_mobile.webp';
 const MODEL_BASE2_AMBER_FRONT_SRC = '/assets/aistudio/IMG_4119_8535ec5c.jpeg';
+const MODEL_BASE2_AMBER_FRONT_MOBILE_SRC =
+  '/assets/aistudio/base2_amber_front_mobile.webp';
 const MODEL_BASE2_AMBER_TURNAROUND_SRC =
   '/assets/aistudio/IMG_4118_24603455.jpeg';
+const MODEL_BASE2_AMBER_TURNAROUND_MOBILE_SRC =
+  '/assets/aistudio/base2_amber_sheet_mobile.webp';
 const MODEL_BASE3_TPOSE_SRC = '/assets/aistudio/IMG_4084_0f926a39.jpeg';
+const MODEL_BASE4_TIGER_TURNAROUND_SRC =
+  '/assets/aistudio/IMG_4188_0d42fc60.jpeg';
+const MODEL_BASE4_TIGER_TURNAROUND_MOBILE_SRC =
+  '/assets/aistudio/base4_tiger_mobile.webp';
+const MODEL_BASE5_NAVY_TURNAROUND_SRC =
+  '/assets/aistudio/IMG_4242_e734cefc.jpeg';
+const MODEL_BASE5_NAVY_TURNAROUND_MOBILE_SRC =
+  '/assets/aistudio/base5_navy_mobile.webp';
+const MODEL_BASE5_SKY_TURNAROUND_SRC =
+  '/assets/aistudio/IMG_4241_7c657464.jpeg';
+const MODEL_BASE5_SKY_TURNAROUND_MOBILE_SRC =
+  '/assets/aistudio/base5_sky_mobile.webp';
+
+function pickSheetSrc(desktopSrc: string, mobileSrc: string): string {
+  return isMobileOrLowMemDevice() ? mobileSrc : desktopSrc;
+}
 
 export interface ModelBaseZoomSpecItem {
   label: string;
@@ -122,6 +151,20 @@ const BASE2_AMBER_ZOOM_CROP_RECT: NormalizedClearRect = {
   y0: 0.055,
   x1: 0.605,
   y1: 0.555,
+};
+
+const BASE4_ZOOM_CROP_RECT: NormalizedClearRect = {
+  x0: 0.12,
+  y0: 0.104,
+  x1: 0.314,
+  y1: 0.562,
+};
+
+const BASE5_ZOOM_CROP_RECT: NormalizedClearRect = {
+  x0: 0.124,
+  y0: 0.104,
+  x1: 0.318,
+  y1: 0.562,
 };
 
 export const MODEL_BASE_ZOOM_SPECS: Record<
@@ -253,6 +296,97 @@ export const MODEL_BASE_ZOOM_SPECS: Record<
       chain: { x: 50, y: 66.0, widthPct: 54 },
     },
   },
+  'base-4': {
+    id: 'base-4',
+    label: 'Base #4',
+    editionTitle: 'TSU 615 Tiger Tracksuit Edition',
+    portraitSrc: MODEL_BASE4_TIGER_TURNAROUND_SRC,
+    cropRect: BASE4_ZOOM_CROP_RECT,
+    specs: [
+      { label: 'Cap', value: '615 Tiger Snapback', focusX: 50, focusY: 11 },
+      { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 20 },
+      { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 27 },
+      { label: 'Jersey', value: 'TSU 615 Tiger', focusX: 50, focusY: 52 },
+      { label: 'Chain', value: 'Iced Locs Medallion', focusX: 50, focusY: 74 },
+    ],
+    anchors: {
+      hat: { x: 50, y: 11.0, widthPct: 52 },
+      eyewear: { x: 50, y: 20.5, widthPct: 30 },
+      chain: { x: 50, y: 58.0, widthPct: 48 },
+    },
+  },
+  'base-5': {
+    id: 'base-5',
+    label: 'Base #5',
+    editionTitle: 'Titan Up 615 & Navy Flame Edition',
+    portraitSrc: MODEL_BASE5_NAVY_TURNAROUND_SRC,
+    cropRect: BASE5_ZOOM_CROP_RECT,
+    specs: [
+      { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 20 },
+      { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 27 },
+      { label: 'Chain', value: 'Iced Locs Medallion', focusX: 50, focusY: 54 },
+      { label: 'Jersey', value: 'White Titan Up 615', focusX: 50, focusY: 76 },
+    ],
+    anchors: {
+      hat: { x: 50, y: 11.0, widthPct: 52 },
+      eyewear: { x: 50, y: 20.5, widthPct: 30 },
+      chain: { x: 50, y: 56.0, widthPct: 48 },
+    },
+    altLook: {
+      defaultToggleLabel: 'Navy',
+      toggleLabel: 'Sky Blue',
+      editionTitle: 'Titan Up 615 & Sky Blue Flame Edition',
+      portraitSrc: MODEL_BASE5_SKY_TURNAROUND_SRC,
+      cropRect: BASE5_ZOOM_CROP_RECT,
+      specs: [
+        { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 20 },
+        { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 27 },
+        { label: 'Chain', value: 'Iced Locs Medallion', focusX: 50, focusY: 54 },
+        { label: 'Jersey', value: 'White Titan Up 615', focusX: 50, focusY: 76 },
+      ],
+      anchors: {
+        hat: { x: 50, y: 11.0, widthPct: 52 },
+        eyewear: { x: 50, y: 20.5, widthPct: 30 },
+        chain: { x: 50, y: 56.0, widthPct: 48 },
+      },
+    },
+  },
+  'base-5-sky': {
+    id: 'base-5-sky',
+    label: 'Base #5',
+    editionTitle: 'Titan Up 615 & Sky Blue Flame Edition',
+    portraitSrc: MODEL_BASE5_SKY_TURNAROUND_SRC,
+    cropRect: BASE5_ZOOM_CROP_RECT,
+    specs: [
+      { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 20 },
+      { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 27 },
+      { label: 'Chain', value: 'Iced Locs Medallion', focusX: 50, focusY: 54 },
+      { label: 'Jersey', value: 'White Titan Up 615', focusX: 50, focusY: 76 },
+    ],
+    anchors: {
+      hat: { x: 50, y: 11.0, widthPct: 52 },
+      eyewear: { x: 50, y: 20.5, widthPct: 30 },
+      chain: { x: 50, y: 56.0, widthPct: 48 },
+    },
+    altLook: {
+      defaultToggleLabel: 'Sky Blue',
+      toggleLabel: 'Navy',
+      editionTitle: 'Titan Up 615 & Navy Flame Edition',
+      portraitSrc: MODEL_BASE5_NAVY_TURNAROUND_SRC,
+      cropRect: BASE5_ZOOM_CROP_RECT,
+      specs: [
+        { label: 'Shades', value: 'Crimson Wrap', focusX: 50, focusY: 20 },
+        { label: 'Grillz', value: 'Iced VVS Set', focusX: 50, focusY: 27 },
+        { label: 'Chain', value: 'Iced Locs Medallion', focusX: 50, focusY: 54 },
+        { label: 'Jersey', value: 'White Titan Up 615', focusX: 50, focusY: 76 },
+      ],
+      anchors: {
+        hat: { x: 50, y: 11.0, widthPct: 52 },
+        eyewear: { x: 50, y: 20.5, widthPct: 30 },
+        chain: { x: 50, y: 56.0, widthPct: 48 },
+      },
+    },
+  },
 };
 
 interface TurnaroundCropSpec {
@@ -298,7 +432,45 @@ const BASE3_TPOSE_FRONT_SPEC: TurnaroundCropSpec = {
   clearRects: [{ x0: 0.365, y0: 0.385, x1: 0.405, y1: 1.0 }],
 };
 
+const BASE4_TURNAROUND_FRONT_SPEC: TurnaroundCropSpec = {
+  angle: 'front',
+  x0: 0.005,
+  x1: 0.436,
+};
+
+const BASE4_TURNAROUND_SIDE_LEFT_SPEC: TurnaroundCropSpec = {
+  angle: 'side-left',
+  x0: 0.437,
+  x1: 0.562,
+};
+
+const BASE4_TURNAROUND_BACK_SPEC: TurnaroundCropSpec = {
+  angle: 'back',
+  x0: 0.563,
+  x1: 0.996,
+};
+
+const BASE5_TURNAROUND_FRONT_SPEC: TurnaroundCropSpec = {
+  angle: 'front',
+  x0: 0.005,
+  x1: 0.434,
+};
+
+const BASE5_TURNAROUND_SIDE_LEFT_SPEC: TurnaroundCropSpec = {
+  angle: 'side-left',
+  x0: 0.435,
+  x1: 0.562,
+};
+
+const BASE5_TURNAROUND_BACK_SPEC: TurnaroundCropSpec = {
+  angle: 'back',
+  x0: 0.563,
+  x1: 0.996,
+};
+
 const angleCanvasCache = new Map<string, HTMLCanvasElement>();
+const loadedSheetCache = new Map<string, HTMLImageElement>();
+const extractFrontPromises = new Map<AvatarModelBaseId, Promise<void>>();
 const extractAllPromises = new Map<AvatarModelBaseId, Promise<void>>();
 const tPoseFrontCache = new Map<AvatarModelBaseId, HTMLCanvasElement>();
 const tPoseFrontPromises = new Map<
@@ -343,6 +515,7 @@ function normalizeCanvasToHeight(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, outW, targetHeight);
+  scaleSourceFrame(src, out, scale);
   releaseCanvas(src);
   return out;
 }
@@ -516,7 +689,178 @@ function recolorCrimsonGarmentsToAmber(
   }
 
   ctx.putImageData(imgData, 0, 0);
+  copySourceFrame(src, out);
   return out;
+}
+
+async function loadCachedSheet(src: string): Promise<HTMLImageElement | null> {
+  const cached = loadedSheetCache.get(src);
+  if (cached) return cached;
+  const img = await loadImage(src);
+  if (img && img.naturalWidth > 0) {
+    loadedSheetCache.set(src, img);
+    return img;
+  }
+  return null;
+}
+
+function getBaseSheetAndSpecs(baseId: AvatarModelBaseId): {
+  sheetSrc: string;
+  frontSpec: TurnaroundCropSpec;
+  sideLeftSpec: TurnaroundCropSpec;
+  backSpec: TurnaroundCropSpec;
+} | null {
+  if (baseId === 'base-2') {
+    return {
+      sheetSrc: pickSheetSrc(
+        MODEL_BASE2_CRIMSON_TURNAROUND_SRC,
+        MODEL_BASE2_CRIMSON_TURNAROUND_MOBILE_SRC
+      ),
+      frontSpec: BASE2_TURNAROUND_FRONT_SPEC,
+      sideLeftSpec: BASE2_TURNAROUND_SIDE_LEFT_SPEC,
+      backSpec: BASE2_TURNAROUND_BACK_SPEC,
+    };
+  }
+  if (baseId === 'base-4') {
+    return {
+      sheetSrc: pickSheetSrc(
+        MODEL_BASE4_TIGER_TURNAROUND_SRC,
+        MODEL_BASE4_TIGER_TURNAROUND_MOBILE_SRC
+      ),
+      frontSpec: BASE4_TURNAROUND_FRONT_SPEC,
+      sideLeftSpec: BASE4_TURNAROUND_SIDE_LEFT_SPEC,
+      backSpec: BASE4_TURNAROUND_BACK_SPEC,
+    };
+  }
+  if (baseId === 'base-5' || baseId === 'base-5-sky') {
+    return {
+      sheetSrc:
+        baseId === 'base-5-sky'
+          ? pickSheetSrc(
+              MODEL_BASE5_SKY_TURNAROUND_SRC,
+              MODEL_BASE5_SKY_TURNAROUND_MOBILE_SRC
+            )
+          : pickSheetSrc(
+              MODEL_BASE5_NAVY_TURNAROUND_SRC,
+              MODEL_BASE5_NAVY_TURNAROUND_MOBILE_SRC
+            ),
+      frontSpec: BASE5_TURNAROUND_FRONT_SPEC,
+      sideLeftSpec: BASE5_TURNAROUND_SIDE_LEFT_SPEC,
+      backSpec: BASE5_TURNAROUND_BACK_SPEC,
+    };
+  }
+  return null;
+}
+
+function getStandaloneAngleSources(baseId: AvatarModelBaseId): {
+  front: string;
+  sideLeft: string;
+  back: string;
+} {
+  if (baseId === 'base-3') {
+    return {
+      front: base3IcedFrontImg,
+      sideLeft: base3IcedSideImg,
+      back: base3IcedBackImg,
+    };
+  }
+  if (baseId === 'base-1-shades') {
+    return {
+      front: base1ShadesFrontImg,
+      sideLeft: base1ShadesSideImg,
+      back: base1RelaxedBackImg,
+    };
+  }
+  return {
+    front: base1NoGlassesFrontImg,
+    sideLeft: base1NoGlassesSideImg,
+    back: base1RelaxedBackImg,
+  };
+}
+
+function scheduleSecondaryAngleWarmup(
+  baseId: AvatarModelBaseId,
+  targetHeight: number
+): void {
+  if (extractAllPromises.has(baseId) || typeof window === 'undefined') return;
+  const run = () => {
+    void ensureAllAnglesExtracted(baseId, targetHeight);
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(run, { timeout: 1600 });
+  } else {
+    window.setTimeout(run, 180);
+  }
+}
+
+/**
+ * Extracts ONLY the front pose first so mobile & desktop paint the hero avatar
+ * immediately without blocking the main thread on side/back poses.
+ */
+async function ensureFrontAngleExtracted(
+  baseId: AvatarModelBaseId = 'base-1',
+  targetHeight = isMobileOrLowMemDevice() ? 480 : 760
+): Promise<void> {
+  if (angleCanvasCache.has(cacheKey(baseId, 'front'))) return;
+  const existing = extractFrontPromises.get(baseId);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const sheetInfo = getBaseSheetAndSpecs(baseId);
+    if (sheetInfo) {
+      const turnaroundSheet = await loadCachedSheet(sheetInfo.sheetSrc);
+      if (turnaroundSheet) {
+        const front = cropPoseToTransparentCanvas(
+          turnaroundSheet,
+          sheetInfo.frontSpec,
+          targetHeight,
+          true
+        );
+        angleCanvasCache.set(cacheKey(baseId, 'front'), front);
+      }
+      if (!angleCanvasCache.has(cacheKey(baseId, 'front'))) {
+        extractFrontPromises.delete(baseId);
+      }
+      return;
+    }
+
+    if (baseId === 'base-2-amber') {
+      const frontImg = await loadImage(
+        pickSheetSrc(
+          MODEL_BASE2_AMBER_FRONT_SRC,
+          MODEL_BASE2_AMBER_FRONT_MOBILE_SRC
+        )
+      );
+      if (frontImg && frontImg.naturalWidth > 0) {
+        angleCanvasCache.set(
+          cacheKey(baseId, 'front'),
+          renderFullPoseToTransparentCanvas(frontImg, targetHeight, true)
+        );
+      }
+      if (!angleCanvasCache.has(cacheKey(baseId, 'front'))) {
+        extractFrontPromises.delete(baseId);
+      }
+      return;
+    }
+
+    const angleSources = getStandaloneAngleSources(baseId);
+    const frontImg = await loadImage(angleSources.front);
+    if (frontImg && frontImg.naturalWidth > 0) {
+      angleCanvasCache.set(
+        cacheKey(baseId, 'front'),
+        renderFullPoseToTransparentCanvas(frontImg, targetHeight, true)
+      );
+    }
+    if (!angleCanvasCache.has(cacheKey(baseId, 'front'))) {
+      extractFrontPromises.delete(baseId);
+    }
+  })();
+
+  extractFrontPromises.set(baseId, task);
+  return task;
 }
 
 async function ensureAllAnglesExtracted(
@@ -527,31 +871,26 @@ async function ensureAllAnglesExtracted(
   if (existing) return existing;
 
   const task = (async () => {
-    if (baseId === 'base-2') {
-      const turnaroundSheet = await loadImage(MODEL_BASE2_CRIMSON_TURNAROUND_SRC);
+    await ensureFrontAngleExtracted(baseId, targetHeight);
 
-      if (turnaroundSheet && turnaroundSheet.naturalWidth > 0) {
-        const front = cropPoseToTransparentCanvas(
-          turnaroundSheet,
-          BASE2_TURNAROUND_FRONT_SPEC,
-          targetHeight,
-          true
-        );
+    const sheetInfo = getBaseSheetAndSpecs(baseId);
+    if (sheetInfo) {
+      const turnaroundSheet = await loadCachedSheet(sheetInfo.sheetSrc);
+      if (turnaroundSheet) {
         const sideLeft = cropPoseToTransparentCanvas(
           turnaroundSheet,
-          BASE2_TURNAROUND_SIDE_LEFT_SPEC,
+          sheetInfo.sideLeftSpec,
           targetHeight,
           true
         );
         const back = cropPoseToTransparentCanvas(
           turnaroundSheet,
-          BASE2_TURNAROUND_BACK_SPEC,
+          sheetInfo.backSpec,
           targetHeight,
           true
         );
         const sideRight = mirrorCanvasHorizontally(sideLeft);
 
-        angleCanvasCache.set(cacheKey(baseId, 'front'), front);
         angleCanvasCache.set(cacheKey(baseId, 'back'), back);
         angleCanvasCache.set(cacheKey(baseId, 'side-left'), sideLeft);
         angleCanvasCache.set(cacheKey(baseId, 'three-quarter-left'), sideLeft);
@@ -559,26 +898,21 @@ async function ensureAllAnglesExtracted(
         angleCanvasCache.set(cacheKey(baseId, 'three-quarter-right'), sideRight);
       }
 
-      if (!angleCanvasCache.has(cacheKey(baseId, 'front'))) {
+      if (!angleCanvasCache.has(cacheKey(baseId, 'back'))) {
         extractAllPromises.delete(baseId);
       }
       return;
     }
 
     if (baseId === 'base-2-amber') {
-      const [frontImg, turnaroundSheet] = await Promise.all([
-        loadImage(MODEL_BASE2_AMBER_FRONT_SRC),
-        loadImage(MODEL_BASE2_AMBER_TURNAROUND_SRC),
-      ]);
+      const turnaroundSheet = await loadCachedSheet(
+        pickSheetSrc(
+          MODEL_BASE2_AMBER_TURNAROUND_SRC,
+          MODEL_BASE2_AMBER_TURNAROUND_MOBILE_SRC
+        )
+      );
 
-      if (frontImg && frontImg.naturalWidth > 0) {
-        angleCanvasCache.set(
-          cacheKey(baseId, 'front'),
-          renderFullPoseToTransparentCanvas(frontImg, targetHeight, true)
-        );
-      }
-
-      if (turnaroundSheet && turnaroundSheet.naturalWidth > 0) {
+      if (turnaroundSheet) {
         const rawSideLeft = cropPoseToTransparentCanvas(
           turnaroundSheet,
           BASE2_TURNAROUND_SIDE_LEFT_SPEC,
@@ -605,43 +939,18 @@ async function ensureAllAnglesExtracted(
         angleCanvasCache.set(cacheKey(baseId, 'three-quarter-right'), sideRight);
       }
 
-      if (!angleCanvasCache.has(cacheKey(baseId, 'front'))) {
+      if (!angleCanvasCache.has(cacheKey(baseId, 'back'))) {
         extractAllPromises.delete(baseId);
       }
       return;
     }
 
-    const angleSources =
-      baseId === 'base-3'
-        ? {
-            front: base3IcedFrontImg,
-            sideLeft: base3IcedSideImg,
-            back: base3IcedBackImg,
-          }
-        : baseId === 'base-1-shades'
-        ? {
-            front: base1ShadesFrontImg,
-            sideLeft: base1ShadesSideImg,
-            back: base1RelaxedBackImg,
-          }
-        : {
-            front: base1NoGlassesFrontImg,
-            sideLeft: base1NoGlassesSideImg,
-            back: base1RelaxedBackImg,
-          };
-
-    const [frontImg, sideLeftImg, backImg] = await Promise.all([
-      loadImage(angleSources.front),
+    const angleSources = getStandaloneAngleSources(baseId);
+    const [sideLeftImg, backImg] = await Promise.all([
       loadImage(angleSources.sideLeft),
       loadImage(angleSources.back),
     ]);
 
-    if (frontImg && frontImg.naturalWidth > 0) {
-      angleCanvasCache.set(
-        cacheKey(baseId, 'front'),
-        renderFullPoseToTransparentCanvas(frontImg, targetHeight, true)
-      );
-    }
     if (backImg && backImg.naturalWidth > 0) {
       angleCanvasCache.set(
         cacheKey(baseId, 'back'),
@@ -661,7 +970,7 @@ async function ensureAllAnglesExtracted(
       angleCanvasCache.set(cacheKey(baseId, 'three-quarter-right'), sideRight);
     }
 
-    if (!angleCanvasCache.has(cacheKey(baseId, 'front'))) {
+    if (!angleCanvasCache.has(cacheKey(baseId, 'back'))) {
       extractAllPromises.delete(baseId);
     }
   })();
@@ -673,14 +982,27 @@ async function ensureAllAnglesExtracted(
 export function preloadModelBaseAngles(
   baseId: AvatarModelBaseId = 'base-1'
 ): void {
-  void ensureAllAnglesExtracted(baseId);
+  const targetHeight = isMobileOrLowMemDevice() ? 480 : 760;
+  void ensureFrontAngleExtracted(baseId, targetHeight).then(() => {
+    if (!isMobileOrLowMemDevice()) {
+      scheduleSecondaryAngleWarmup(baseId, targetHeight);
+    }
+  });
 }
 
 export async function getModelBaseAngleCanvas(
   angle: ModelAngle = 'front',
   baseId: AvatarModelBaseId = 'base-1'
 ): Promise<HTMLCanvasElement | null> {
-  await ensureAllAnglesExtracted(baseId);
+  const targetHeight = isMobileOrLowMemDevice() ? 480 : 760;
+  if (angle === 'front') {
+    await ensureFrontAngleExtracted(baseId, targetHeight);
+    if (!isMobileOrLowMemDevice()) {
+      scheduleSecondaryAngleWarmup(baseId, targetHeight);
+    }
+    return angleCanvasCache.get(cacheKey(baseId, 'front')) ?? null;
+  }
+  await ensureAllAnglesExtracted(baseId, targetHeight);
   return (
     angleCanvasCache.get(cacheKey(baseId, angle)) ??
     angleCanvasCache.get(cacheKey(baseId, 'front')) ??
@@ -702,24 +1024,30 @@ export async function getModelBaseTPoseFrontCanvas(
   if (inflight) return inflight;
 
   const task = (async (): Promise<HTMLCanvasElement | null> => {
-    if (baseId === 'base-2') {
-      const sheet = await loadImage(MODEL_BASE2_CRIMSON_TURNAROUND_SRC);
-      if (sheet && sheet.naturalWidth > 0) {
+    const sheetInfo = getBaseSheetAndSpecs(baseId);
+    if (sheetInfo) {
+      const sheet = await loadCachedSheet(sheetInfo.sheetSrc);
+      if (sheet) {
         const out = cropPoseToTransparentCanvas(
           sheet,
-          BASE2_TURNAROUND_FRONT_SPEC,
+          sheetInfo.frontSpec,
           targetHeight,
           true
         );
-        tPoseFrontCache.set('base-2', out);
+        tPoseFrontCache.set(baseId, out);
         return out;
       }
-      tPoseFrontPromises.delete('base-2');
+      tPoseFrontPromises.delete(baseId);
       return null;
     }
 
     if (baseId === 'base-2-amber') {
-      const img = await loadImage(MODEL_BASE2_AMBER_FRONT_SRC);
+      const img = await loadImage(
+        pickSheetSrc(
+          MODEL_BASE2_AMBER_FRONT_SRC,
+          MODEL_BASE2_AMBER_FRONT_MOBILE_SRC
+        )
+      );
       if (img && img.naturalWidth > 0) {
         const out = renderFullPoseToTransparentCanvas(img, targetHeight, true);
         tPoseFrontCache.set('base-2-amber', out);
@@ -730,8 +1058,8 @@ export async function getModelBaseTPoseFrontCanvas(
     }
 
     if (baseId === 'base-3') {
-      const sheet = await loadImage(MODEL_BASE3_TPOSE_SRC);
-      if (sheet && sheet.naturalWidth > 0) {
+      const sheet = await loadCachedSheet(MODEL_BASE3_TPOSE_SRC);
+      if (sheet) {
         const out = cropPoseToTransparentCanvas(
           sheet,
           BASE3_TPOSE_FRONT_SPEC,

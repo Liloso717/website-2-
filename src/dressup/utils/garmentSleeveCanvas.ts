@@ -1,6 +1,5 @@
 import { RackOrderCard } from '../data/rackOrders';
 import { getItemById } from '../data/wardrobe';
-import { get3DItemThumbnail } from '../three/thumbnailRenderer3D';
 import {
   getCachedFlatLayPiece,
   getFlatLayPieceDataUrl,
@@ -167,6 +166,7 @@ export async function loadWardrobeItemImage(
     if (isFlatLayPiece(itemId)) {
       dataUrl = getCachedFlatLayPiece(itemId) || (await getFlatLayPieceDataUrl(itemId));
     } else {
+      const { get3DItemThumbnail } = await import('../three/thumbnailRenderer3D');
       dataUrl = get3DItemThumbnail(itemId);
     }
     if (!dataUrl) return null;

@@ -27,8 +27,6 @@ import {
   preloadModelBaseAngles,
   preloadModelBaseZoom,
 } from '../utils/modelBaseExtractor';
-import { Stage3DItemsOverlay } from './Stage3DItemsOverlay';
-import { ThreeDressUpStage } from './ThreeDressUpStage';
 import { EditStylePanel } from './EditStylePanel';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { ModelBaseZoomStage } from './ModelBaseZoomStage';
@@ -51,6 +49,18 @@ import { StudioTooltip } from './StudioTooltip';
 import { DripStats } from '../utils/dripMeter';
 import type { RunwayQueueLook } from './RunwayLineupStage';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+
+const Stage3DItemsOverlay = lazyWithRetry(() =>
+  import('./Stage3DItemsOverlay').then((m) => ({
+    default: m.Stage3DItemsOverlay,
+  }))
+);
+
+const ThreeDressUpStage = lazyWithRetry(() =>
+  import('./ThreeDressUpStage').then((m) => ({
+    default: m.ThreeDressUpStage,
+  }))
+);
 
 const RunwayLineupStage = lazyWithRetry(() =>
   import('./RunwayLineupStage').then((m) => ({ default: m.RunwayLineupStage }))
@@ -246,7 +256,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
   const [shutterFlash, setShutterFlash] = useState(false);
   const [showSponsorInfo, setShowSponsorInfo] = useState(false);
-  const [threeStageFailed, setThreeStageFailed] = useState(false);
+  const [threeStageFailed, setThreeStageFailed] = useState<boolean>(() =>
+    isMobileOrLowMemDevice()
+  );
 
   const handleThreeStageUnavailable = useCallback(() => {
     setThreeStageFailed(true);
@@ -304,12 +316,18 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const lastBase2VariantRef = useRef<'base-2' | 'base-2-amber'>(
     avatarModelBaseId === 'base-2-amber' ? 'base-2-amber' : 'base-2'
   );
+  const lastBase5VariantRef = useRef<'base-5' | 'base-5-sky'>(
+    avatarModelBaseId === 'base-5-sky' ? 'base-5-sky' : 'base-5'
+  );
   useEffect(() => {
     if (avatarModelBaseId === 'base-1' || avatarModelBaseId === 'base-1-shades') {
       lastBase1VariantRef.current = avatarModelBaseId;
     }
     if (avatarModelBaseId === 'base-2' || avatarModelBaseId === 'base-2-amber') {
       lastBase2VariantRef.current = avatarModelBaseId;
+    }
+    if (avatarModelBaseId === 'base-5' || avatarModelBaseId === 'base-5-sky') {
+      lastBase5VariantRef.current = avatarModelBaseId;
     }
   }, [avatarModelBaseId]);
 
@@ -333,6 +351,14 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         avatarModelBaseId === 'base-2' ? 'base-2-amber' : 'base-2';
       preloadModelBaseAngles(alt);
       preloadModelBaseZoom(alt);
+    } else if (
+      avatarModelBaseId === 'base-5' ||
+      avatarModelBaseId === 'base-5-sky'
+    ) {
+      const alt: AvatarModelBaseId =
+        avatarModelBaseId === 'base-5' ? 'base-5-sky' : 'base-5';
+      preloadModelBaseAngles(alt);
+      preloadModelBaseZoom(alt);
     }
   }, [avatarModelBaseId]);
 
@@ -343,11 +369,14 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     }
   }, [modelViewMode, formation]);
 
+  const wakePhysicsRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     if (isWardrobeOpen) {
       onFormationChange('queue');
       velRef.current = 0;
       targetPosRef.current = 0;
+      wakePhysicsRef.current();
     }
   }, [isWardrobeOpen, onFormationChange]);
 
@@ -356,6 +385,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       onFormationChange('queue');
       velRef.current = 0;
       targetPosRef.current = 0;
+      wakePhysicsRef.current();
     }
   }, [resetSignal, onFormationChange]);
 
@@ -475,45 +505,52 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     activePoseId,
   ]);
 
-  // Smooth spring & inertia physics for dragging the runway lineup carousel
+  // Demand-driven spring & inertia physics for dragging the runway lineup carousel (sleeps at 0% CPU when settled)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
 
     const step = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      rafId = 0;
+      if (document.hidden || isDraggingLine) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
-      if (!isDraggingLine) {
-        if (targetPosRef.current !== null) {
-          const diff = targetPosRef.current - posRef.current;
-          if (Math.abs(diff) < 0.002) {
-            posRef.current = targetPosRef.current;
-            targetPosRef.current = null;
-          } else {
-            posRef.current += diff * Math.min(1, dt * 11);
-          }
-          setQueuePos(posRef.current);
-        } else if (Math.abs(velRef.current) > 0.02) {
-          posRef.current += velRef.current * dt;
-          velRef.current *= Math.pow(0.05, dt);
+      let stillMoving = false;
 
-          if (posRef.current < 0) {
-            posRef.current = 0;
-            velRef.current = 0;
-          } else if (posRef.current > maxIndex) {
-            posRef.current = maxIndex;
-            velRef.current = 0;
-          }
-          setQueuePos(posRef.current);
+      if (targetPosRef.current !== null) {
+        const diff = targetPosRef.current - posRef.current;
+        if (Math.abs(diff) < 0.002) {
+          posRef.current = targetPosRef.current;
+          targetPosRef.current = null;
+        } else {
+          posRef.current += diff * Math.min(1, dt * 11);
+          stillMoving = true;
+        }
+        setQueuePos(posRef.current);
+      } else if (Math.abs(velRef.current) > 0.02) {
+        posRef.current += velRef.current * dt;
+        velRef.current *= Math.pow(0.05, dt);
 
-          if (Math.abs(velRef.current) <= 0.14) {
-            velRef.current = 0;
-            targetPosRef.current = Math.max(
-              0,
-              Math.min(maxIndex, Math.round(posRef.current))
-            );
-          }
+        if (posRef.current < 0) {
+          posRef.current = 0;
+          velRef.current = 0;
+        } else if (posRef.current > maxIndex) {
+          posRef.current = maxIndex;
+          velRef.current = 0;
+        }
+        setQueuePos(posRef.current);
+
+        if (Math.abs(velRef.current) <= 0.14) {
+          velRef.current = 0;
+          targetPosRef.current = Math.max(
+            0,
+            Math.min(maxIndex, Math.round(posRef.current))
+          );
+          stillMoving = true;
+        } else {
+          stillMoving = true;
         }
       }
 
@@ -526,11 +563,40 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         onTickSound();
       }
 
-      rafId = requestAnimationFrame(step);
+      if (stillMoving) {
+        rafId = requestAnimationFrame(step);
+      }
     };
 
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    const wake = () => {
+      if (document.hidden || isDraggingLine) return;
+      if (
+        rafId === 0 &&
+        (targetPosRef.current !== null || Math.abs(velRef.current) > 0.02)
+      ) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    wakePhysicsRef.current = wake;
+
+    const onVisibilityChange = () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (!document.hidden) {
+        wake();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    wake();
+
+    return () => {
+      wakePhysicsRef.current = () => {};
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [isDraggingLine, maxIndex, onTickSound]);
 
   const serveLookAt = useCallback(
@@ -544,6 +610,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         setQueuePos(clamped);
       } else {
         targetPosRef.current = clamped;
+        wakePhysicsRef.current();
       }
     },
     [maxIndex, formation]
@@ -692,6 +759,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           Math.min(maxIndex, Math.round(posRef.current))
         );
       }
+      wakePhysicsRef.current();
     }
   };
 
@@ -762,6 +830,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     posRef.current = next;
     targetPosRef.current = Math.max(0, Math.min(maxIndex, Math.round(next)));
     setQueuePos(next);
+    wakePhysicsRef.current();
   };
 
   // Scrolling the bottom hang-tag rail only scrolls the rail — never swaps the model onto a preset outfit
@@ -829,7 +898,36 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
 
   const handleRailEquip = (item: WardrobeItem) => {
     onEquipItemOnLive(item);
-    if (!activeLook.isUserLive) serveLookAt(0);
+    if (
+      isZoomSpecsOpen &&
+      item.slot !== 'hat' &&
+      item.slot !== 'eyewear' &&
+      item.slot !== 'face' &&
+      item.slot !== 'chain'
+    ) {
+      setIsZoomSpecsOpen(false);
+    }
+    if (
+      modelViewMode === 'irl' &&
+      activeIrlLook.isProductShowcase &&
+      item.id !== 'wcb-some-smooth'
+    ) {
+      const wearableLook = IRL_MODEL_LOOKS.find((l) => !l.isProductShowcase);
+      if (wearableLook) {
+        onSelectIrlLookId(wearableLook.id);
+      }
+    }
+    if (!activeLook.isUserLive) {
+      if (isWardrobeOpen) {
+        velRef.current = 0;
+        targetPosRef.current = null;
+        posRef.current = 0;
+        lastSnappedIndexRef.current = 0;
+        setQueuePos(0);
+      } else {
+        serveLookAt(0);
+      }
+    }
   };
 
   const activeBackdropOption = getBackdropById(activeLook.backdropId);
@@ -998,6 +1096,20 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   short: '#3',
                   full: 'Base #3',
                 },
+                {
+                  id: 'base-4' as const,
+                  active: avatarModelBaseId === 'base-4',
+                  short: '#4',
+                  full: 'Base #4',
+                },
+                {
+                  id: 'base-5' as const,
+                  active:
+                    avatarModelBaseId === 'base-5' ||
+                    avatarModelBaseId === 'base-5-sky',
+                  short: '#5',
+                  full: 'Base #5',
+                },
               ]
             ).map((opt) => (
               <button
@@ -1011,6 +1123,8 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         ? lastBase1VariantRef.current
                         : opt.id === 'base-2'
                         ? lastBase2VariantRef.current
+                        : opt.id === 'base-5'
+                        ? lastBase5VariantRef.current
                         : opt.id
                     );
                   }
@@ -1109,6 +1223,64 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                     }}
                     aria-pressed={active}
                     aria-label={`Switch Base #2 outfit color to ${colorOpt.label}`}
+                    title={`${colorOpt.label} colorway`}
+                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#111111] text-white'
+                        : 'text-[#3F3A34] hover:text-[#111111]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`w-3 h-3 rounded-full shrink-0 ring-1 ${
+                        active ? 'ring-white/80' : 'ring-black/20'
+                      } ${colorOpt.swatch}`}
+                    />
+                    <span className="hidden min-[380px]:inline">
+                      {colorOpt.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+        {modelViewMode === 'avatar' &&
+          onChangeAvatarModelBaseId &&
+          (avatarModelBaseId === 'base-5' ||
+            avatarModelBaseId === 'base-5-sky') && (
+            <div
+              role="group"
+              aria-label="Select Base #5 flame pants color"
+              className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
+            >
+              {(
+                [
+                  {
+                    id: 'base-5' as const,
+                    label: 'Navy',
+                    swatch: 'bg-[#1D2D50]',
+                  },
+                  {
+                    id: 'base-5-sky' as const,
+                    label: 'Sky Blue',
+                    swatch: 'bg-[#4B9CD3]',
+                  },
+                ]
+              ).map((colorOpt) => {
+                const active = avatarModelBaseId === colorOpt.id;
+                return (
+                  <button
+                    key={colorOpt.id}
+                    type="button"
+                    onClick={() => {
+                      if (!active) {
+                        onTickSound();
+                        onChangeAvatarModelBaseId(colorOpt.id);
+                      }
+                    }}
+                    aria-pressed={active}
+                    aria-label={`Switch Base #5 flame pants color to ${colorOpt.label}`}
                     title={`${colorOpt.label} colorway`}
                     className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active
@@ -1782,32 +1954,34 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
 
               {!threeStageFailed ? (
                 <div className="relative z-[15] w-full h-full">
-                  <ThreeDressUpStage
-                    equippedItems={activeLook.equippedItems}
-                    colorwayId={activeLook.colorwayId}
-                    digitalTwin={activeLook.isUserLive ? digitalTwin : null}
-                    modelBaseId={avatarModelBaseId}
-                    activeAngle={activeAngle}
-                    poseId={activePoseId}
-                    pedestalDeg={pedestalDeg}
-                    turntableStep={turntableStep}
-                    onChangeTurntableStep={onChangeTurntableStep}
-                    backdropId={activeLook.backdropId}
-                    isCarBackdrop={isCarBackdrop}
-                    studioLighting={studioLighting}
-                    auraGlowCss={dripStats?.auraGlowCss}
-                    equipPulse={equipPulse}
-                    posePulse={posePulse}
-                    isWardrobeOpen={isWardrobeOpen}
-                    prefersReducedMotion={prefersReducedMotion}
-                    webglCanvasRef={webglStageCanvasRef}
-                    avatarCanvasRef={servedHeroCanvasRef}
-                    onWebGLUnavailable={handleThreeStageUnavailable}
-                    onTickSound={onTickSound}
-                    onResetPose={() => {
-                      if (activePoseId !== 'default') onSelectPose('default');
-                    }}
-                  />
+                  <Suspense fallback={null}>
+                    <ThreeDressUpStage
+                      equippedItems={activeLook.equippedItems}
+                      colorwayId={activeLook.colorwayId}
+                      digitalTwin={activeLook.isUserLive ? digitalTwin : null}
+                      modelBaseId={avatarModelBaseId}
+                      activeAngle={activeAngle}
+                      poseId={activePoseId}
+                      pedestalDeg={pedestalDeg}
+                      turntableStep={turntableStep}
+                      onChangeTurntableStep={onChangeTurntableStep}
+                      backdropId={activeLook.backdropId}
+                      isCarBackdrop={isCarBackdrop}
+                      studioLighting={studioLighting}
+                      auraGlowCss={dripStats?.auraGlowCss}
+                      equipPulse={equipPulse}
+                      posePulse={posePulse}
+                      isWardrobeOpen={isWardrobeOpen}
+                      prefersReducedMotion={prefersReducedMotion}
+                      webglCanvasRef={webglStageCanvasRef}
+                      avatarCanvasRef={servedHeroCanvasRef}
+                      onWebGLUnavailable={handleThreeStageUnavailable}
+                      onTickSound={onTickSound}
+                      onResetPose={() => {
+                        if (activePoseId !== 'default') onSelectPose('default');
+                      }}
+                    />
+                  </Suspense>
                   {equipPulse > 0 && !prefersReducedMotion && (
                     <div
                       key={`sparkle-${equipPulse}`}
@@ -1990,11 +2164,13 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                             overlayBehind={
                               isServed && activeBehindItems.length > 0 ? (
                                 <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[5]">
-                                  <Stage3DItemsOverlay
-                                    items={activeBehindItems}
-                                    heroAngleDeg={pedestalDeg}
-                                    layer="behind"
-                                  />
+                                  <Suspense fallback={null}>
+                                    <Stage3DItemsOverlay
+                                      items={activeBehindItems}
+                                      heroAngleDeg={pedestalDeg}
+                                      layer="behind"
+                                    />
+                                  </Suspense>
                                 </div>
                               ) : undefined
                             }
@@ -2027,11 +2203,13 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                                     (eq) => !isFlatLayPiece(eq.itemId)
                                   ) && (
                                     <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
-                                      <Stage3DItemsOverlay
-                                        items={activeFrontItems}
-                                        heroAngleDeg={pedestalDeg}
-                                        layer="front"
-                                      />
+                                      <Suspense fallback={null}>
+                                        <Stage3DItemsOverlay
+                                          items={activeFrontItems}
+                                          heroAngleDeg={pedestalDeg}
+                                          layer="front"
+                                        />
+                                      </Suspense>
                                     </div>
                                   )}
                                 </>
