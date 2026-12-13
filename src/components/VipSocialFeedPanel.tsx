@@ -27,6 +27,7 @@ import {
   Repeat2,
   Share2,
   Shirt,
+  LayoutGrid,
   UserPlus,
   Users,
   X,
@@ -46,6 +47,8 @@ import { TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import { WhoToFollowList } from './WhoToFollowList';
 import { ProfileQuickFactsCard, loadProfileQuickFacts } from './ProfileQuickFactsCard';
 import { LookbookFigureThumb } from '../dressup/components/LookbookFigureThumb';
+import { ProfileWardrobeGrid, WardrobeTitle, type WardrobeFit } from './ProfileWardrobeGrid';
+import { subscribeSocialLooks, type SocialLookEntry } from '../services/socialLooks';
 import { getItemById } from '../dressup/data/wardrobe';
 import { encodeFitToUrl } from '../dressup/utils/fitShareLink';
 import {
@@ -333,10 +336,21 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   );
   const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
   const [profileSubTab, setProfileSubTab] = useState<
-    'posts' | 'followers' | 'following' | 'hub'
+    'posts' | 'fits' | 'followers' | 'following' | 'hub'
   >('posts');
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [copiedProfileShare, setCopiedProfileShare] = useState(false);
+  // Dress-up looks posted to the WClub looks grid, shown in each profile's Fits tab
+  const [socialLooks, setSocialLooks] = useState<SocialLookEntry[]>([]);
+  const isProfileView = mode === 'profile';
+  useEffect(() => {
+    if (!isProfileView) return;
+    try {
+      return subscribeSocialLooks(setSocialLooks, () => setSocialLooks([]));
+    } catch {
+      return undefined;
+    }
+  }, [isProfileView]);
 
   // Refresh saved Fitcheck outfits whenever composer opens, and consume any fit sent from Dress-Up game
   useEffect(() => {
@@ -1697,7 +1711,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         : `@${activeProfile.handle}`
       : '';
 
-    const switchProfileTab = (tab: 'posts' | 'followers' | 'following' | 'hub') => {
+    const switchProfileTab = (tab: 'posts' | 'fits' | 'followers' | 'following' | 'hub') => {
       onTriggerHaptic(4);
       setProfileSubTab(tab);
       onChangeMode('profile');
@@ -1772,29 +1786,73 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             </div>
           ) : (
             <div>
-              {/* Avatar + Primary Actions Row */}
-              <div className="flex items-center justify-between gap-3">
-                {renderAvatar(
-                  activeProfile.displayName,
-                  activeProfile,
-                  activeProfile.avatarTone,
-                  'w-16 h-16'
-                )}
+              {/* Instagram-style header: avatar left, counts right */}
+              <div className="flex items-center gap-5">
+                <div className="shrink-0 rounded-full p-[3px] bg-[conic-gradient(from_200deg,#F7CB3D,#E8531E,#C13584,#5851DB,#F7CB3D)]">
+                  <div className="rounded-full p-[2px] bg-white">
+                    {renderAvatar(
+                      activeProfile.displayName,
+                      activeProfile,
+                      activeProfile.avatarTone,
+                      'w-[76px] h-[76px]'
+                    )}
+                  </div>
+                </div>
+                <div className="flex-1 grid grid-cols-3 text-center">
+                  {(
+                    [
+                      { id: 'posts', n: activeProfilePosts.length, label: 'posts' },
+                      { id: 'followers', n: activeFollowerList.length, label: 'followers' },
+                      { id: 'following', n: activeFollowingList.length, label: 'following' },
+                    ] as const
+                  ).map(({ id, n, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => switchProfileTab(id)}
+                      className="min-h-[44px] flex flex-col items-center justify-center bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      <span className="text-[17px] font-bold text-[#111111] tabular-nums leading-tight">
+                        {n.toLocaleString()}
+                      </span>
+                      <span className="text-[13px] text-[#111111] leading-tight">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
+              {/* Name, category & bio */}
+              <div className="mt-2.5">
+                <div className="flex items-center gap-1 min-w-0">
+                  <h3 className="text-[14px] font-bold text-[#111111] truncate">
+                    {activeProfile.displayName}
+                  </h3>
+                  <BadgeCheck className="w-3.5 h-3.5 text-[#0095F6] shrink-0" />
+                </div>
+                <div className="text-[13px] text-neutral-500 leading-snug">
+                  {activePrimaryTalent}
+                  {activeLocation ? ` · ${activeLocation}` : ''}
+                </div>
+                <p className="text-[13.5px] text-[#111111] leading-snug mt-0.5 whitespace-pre-line">
+                  {activeBio}
+                </p>
+                {formattedHandle && (
+                  <div className="text-[13px] font-semibold text-[#00376B] mt-0.5 truncate">
+                    {formattedHandle} · WClub score {activeScore}
+                  </div>
+                )}
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center gap-1.5 mt-3">
                 {isOwnProfile ? (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <>
                     <button
                       type="button"
-                      onClick={() =>
-                        switchProfileTab(activeProfileSub === 'hub' ? 'posts' : 'hub')
-                      }
-                      className={`min-h-[38px] px-4 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                        activeProfileSub === 'hub'
-                          ? 'bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] border border-neutral-200'
-                          : 'bg-[#111111] hover:bg-black text-white'
-                      }`}
+                      onClick={() => switchProfileTab(activeProfileSub === 'hub' ? 'posts' : 'hub')}
+                      className="flex-1 min-h-[34px] px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#111111] text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
                     >
-                      {activeProfileSub === 'hub' ? 'View Posts' : 'Edit Profile'}
+                      {activeProfileSub === 'hub' ? 'View posts' : 'Edit profile'}
                     </button>
                     <button
                       type="button"
@@ -1812,23 +1870,23 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         setCopiedProfileShare(true);
                         window.setTimeout(() => setCopiedProfileShare(false), 1600);
                       }}
-                      className="min-h-[38px] px-3.5 rounded-full bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                      className="flex-1 min-h-[34px] px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#111111] text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
                     >
                       {copiedProfileShare ? 'Copied' : 'Share'}
                     </button>
-                  </div>
+                  </>
                 ) : (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <>
                     <button
                       type="button"
                       onClick={() => {
                         onTriggerHaptic(6);
                         toggleFollow(activeProfile.profileId);
                       }}
-                      className={`min-h-[38px] px-4 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                      className={`flex-1 min-h-[34px] px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                         isFollowingViewed
-                          ? 'bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] border border-neutral-200'
-                          : 'bg-[#111111] hover:bg-black text-white'
+                          ? 'bg-neutral-100 hover:bg-neutral-200 text-[#111111]'
+                          : 'bg-[#0095F6] hover:bg-[#1877F2] text-white'
                       }`}
                     >
                       {isFollowingViewed ? 'Following' : 'Follow'}
@@ -1840,88 +1898,18 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         setViewedProfile(null);
                         onChangeMode('deals');
                       }}
-                      className="min-h-[38px] px-3.5 rounded-full bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                      className="flex-1 min-h-[34px] px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#111111] text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
                     >
                       Collab
                     </button>
-                  </div>
+                  </>
                 )}
-              </div>
-
-              {/* Name, Handle & Bio */}
-              <div className="mt-3">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <h3 className="text-lg font-extrabold tracking-tight text-[#111111] truncate">
-                    {activeProfile.displayName}
-                  </h3>
-                  <BadgeCheck className="w-4 h-4 text-[#111111] shrink-0" />
-                </div>
-                {formattedHandle && (
-                  <div className="text-xs font-medium text-neutral-500 mt-0.5 truncate">
-                    {formattedHandle}
-                  </div>
-                )}
-                <p className="text-[13.5px] text-neutral-700 leading-relaxed mt-2">{activeBio}</p>
-
-                {/* Quiet unboxed metadata line */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-2 text-xs text-neutral-500">
-                  <span className="font-medium text-neutral-700">{activePrimaryTalent}</span>
-                  {activeLocation && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{activeLocation}</span>
-                    </>
-                  )}
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">Score {activeScore}</span>
-                </div>
-              </div>
-
-              {/* Prominent Clickable Following & Followers Counts */}
-              <div className="flex items-center gap-5 mt-3 pt-1">
                 <button
                   type="button"
-                  onClick={() => switchProfileTab('following')}
-                  className={`min-h-[36px] inline-flex items-baseline gap-1.5 text-left bg-transparent border-0 p-0 cursor-pointer group ${
-                    activeProfileSub === 'following' ? 'underline underline-offset-4 decoration-2' : ''
-                  }`}
+                  onClick={() => switchProfileTab('fits')}
+                  className="flex-1 min-h-[34px] px-3 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-[#111111] text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  <span className="text-sm font-extrabold text-[#111111] tabular-nums">
-                    {activeFollowingList.length}
-                  </span>
-                  <span className="text-xs font-medium text-neutral-500 group-hover:text-[#111111] transition-colors">
-                    Following
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => switchProfileTab('followers')}
-                  className={`min-h-[36px] inline-flex items-baseline gap-1.5 text-left bg-transparent border-0 p-0 cursor-pointer group ${
-                    activeProfileSub === 'followers' ? 'underline underline-offset-4 decoration-2' : ''
-                  }`}
-                >
-                  <span className="text-sm font-extrabold text-[#111111] tabular-nums">
-                    {activeFollowerList.length}
-                  </span>
-                  <span className="text-xs font-medium text-neutral-500 group-hover:text-[#111111] transition-colors">
-                    Followers
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => switchProfileTab('posts')}
-                  className={`min-h-[36px] inline-flex items-baseline gap-1.5 text-left bg-transparent border-0 p-0 cursor-pointer group ${
-                    activeProfileSub === 'posts' ? 'underline underline-offset-4 decoration-2' : ''
-                  }`}
-                >
-                  <span className="text-sm font-extrabold text-[#111111] tabular-nums">
-                    {activeProfilePosts.length}
-                  </span>
-                  <span className="text-xs font-medium text-neutral-500 group-hover:text-[#111111] transition-colors">
-                    Posts
-                  </span>
+                  Fits
                 </button>
               </div>
             </div>
@@ -1931,26 +1919,27 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         {/* Clean 4-Tab Profile Navigation */}
         {Boolean(activeProfile) && (
           <>
-            <div className="grid grid-cols-4 border-b border-neutral-100 bg-white">
+            <div className="grid grid-cols-3 border-t border-neutral-200 bg-white">
               {(
                 [
-                  { id: 'posts', label: 'Posts' },
-                  { id: 'followers', label: 'Followers' },
-                  { id: 'following', label: 'Following' },
-                  { id: 'hub', label: isOwnProfile ? 'Hub' : 'About' },
+                  { id: 'posts', label: 'Posts', Icon: LayoutGrid },
+                  { id: 'fits', label: 'Fits', Icon: Shirt },
+                  { id: 'hub', label: isOwnProfile ? 'Hub' : 'About', Icon: Users },
                 ] as const
-              ).map(({ id, label }) => (
+              ).map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
+                  aria-label={label}
+                  title={label}
                   onClick={() => switchProfileTab(id)}
-                  className={`min-h-[44px] px-1 text-xs font-bold inline-flex items-center justify-center whitespace-nowrap cursor-pointer border-b-2 transition-colors ${
+                  className={`min-h-[44px] inline-flex items-center justify-center cursor-pointer border-t-[1.5px] -mt-px transition-colors ${
                     activeProfileSub === id
                       ? 'border-[#111111] text-[#111111]'
                       : 'border-transparent text-neutral-400 hover:text-[#111111]'
                   }`}
                 >
-                  {label}
+                  <Icon className="w-[22px] h-[22px]" strokeWidth={1.8} />
                 </button>
               ))}
             </div>
@@ -1982,7 +1971,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-1 p-1.5 bg-white max-h-[48dvh] overflow-y-auto pb-20">
+                <div className="grid grid-cols-3 gap-[2px] bg-neutral-200 pb-20">
                   {activeProfilePosts.map((post) => {
                     const hasVid = isDisplayableVideoSrc(post.mediaUrl);
                     const hasImg = isDisplayableImageSrc(post.mediaUrl);
@@ -1992,18 +1981,21 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         key={post.id}
                         type="button"
                         onClick={() => setActivePostId(post.id)}
-                        className="aspect-square relative rounded-xl overflow-hidden bg-[#F5F4F0] text-left cursor-pointer group"
+                        className="aspect-[4/5] relative overflow-hidden bg-white text-left cursor-pointer group"
                       >
                         {isGame && post.fitMeta ? (
-                          <div className="w-full h-full pt-2 flex items-end justify-center">
-                            <LookbookFigureThumb
-                              equippedItems={buildEquippedItemsForSocialFit(
-                                post.fitMeta.itemIds || []
-                              )}
-                              colorwayId={post.fitMeta.colorwayId || 'chocolate'}
-                              alt={post.fitMeta.name || 'Game Fit'}
-                              className="h-full"
-                            />
+                          <div className="w-full h-full flex flex-col">
+                            <WardrobeTitle name={post.fitMeta.name || activeProfile?.displayName || 'Fit'} small />
+                            <div className="flex-1 min-h-0 flex items-end justify-center">
+                              <LookbookFigureThumb
+                                equippedItems={buildEquippedItemsForSocialFit(
+                                  post.fitMeta.itemIds || []
+                                )}
+                                colorwayId={post.fitMeta.colorwayId || 'chocolate'}
+                                alt={post.fitMeta.name || 'Game Fit'}
+                                className="h-[94%]"
+                              />
+                            </div>
                           </div>
                         ) : hasVid && post.mediaUrl ? (
                           <div className="w-full h-full bg-black relative">
@@ -2041,6 +2033,51 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   })}
                 </div>
               )
+            ) : activeProfileSub === 'fits' ? (
+              <ProfileWardrobeGrid
+                displayName={activeProfile?.displayName || 'WClub'}
+                isOwnProfile={isOwnProfile}
+                fits={(() => {
+                  const out: WardrobeFit[] = [];
+                  const seen = new Set<string>();
+                  const add = (f: WardrobeFit) => {
+                    const key = [...f.itemIds].sort().join(',');
+                    if (!f.itemIds.length || seen.has(key)) return;
+                    seen.add(key);
+                    out.push(f);
+                  };
+                  for (const post of activeProfilePosts) {
+                    if (post.fitMeta?.kind === 'game') {
+                      add({
+                        id: post.id,
+                        name: post.fitMeta.name || 'Fit',
+                        itemIds: post.fitMeta.itemIds || [],
+                        colorwayId: post.fitMeta.colorwayId,
+                      });
+                    }
+                  }
+                  for (const look of socialLooks) {
+                    if (activeProfile && look.profileId === activeProfile.profileId) {
+                      add({ id: look.lookId, name: look.title, itemIds: look.itemIds, colorwayId: look.colorwayId });
+                    }
+                  }
+                  if (isOwnProfile) {
+                    for (const fit of loadLocalDressUpFits()) {
+                      add({ id: fit.id, name: fit.name, itemIds: fit.itemIds, colorwayId: fit.colorwayId });
+                    }
+                  }
+                  return out;
+                })()}
+                onOpenFit={(fit) =>
+                  handleTryGameFit({
+                    kind: 'game',
+                    name: fit.name,
+                    itemIds: fit.itemIds,
+                    colorwayId: fit.colorwayId,
+                  })
+                }
+                onMakeFit={() => onNavigateModal('shop')}
+              />
             ) : activeProfileSub === 'followers' ? (
               <div className="bg-white pb-20">
                 <WhoToFollowList
