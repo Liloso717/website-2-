@@ -127,7 +127,17 @@
           return;
         }
         var schedule = window.requestIdleCallback || function (cb) { return setTimeout(cb, 3500); };
-        schedule(function () {
+        // Phones on slow data: wait until the visitor first taps or scrolls,
+        // so ads never compete with the first screen.
+        var started = false;
+        var start = function () {
+          if (started) return;
+          started = true;
+          ['pointerdown', 'scroll', 'keydown'].forEach(function (t) { window.removeEventListener(t, start); });
+          setTimeout(function () { schedule(loadAds, { timeout: 4500 }); }, 2500);
+        };
+        ['pointerdown', 'scroll', 'keydown'].forEach(function (t) { window.addEventListener(t, start, { passive: true, once: true }); });
+        function loadAds() {
           try {
             var s = document.createElement('script');
             s.async = true;
@@ -136,7 +146,7 @@
             s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7288741114597890';
             document.head.appendChild(s);
           } catch (_) {}
-        }, { timeout: 4500 });
+        }
       }, { once: true });
     </script>
   </body>

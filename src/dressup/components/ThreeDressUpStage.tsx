@@ -773,6 +773,11 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
   const isWardrobeOpenRef = useRef<boolean>(isWardrobeOpen);
 
   itemsRef.current = equippedItems;
+  // Last time the outfit changed: the stage draws at full speed for a few seconds after.
+  const lastOutfitChangeRef = useRef(0);
+  useEffect(() => {
+    lastOutfitChangeRef.current = performance.now();
+  }, [equippedItems]);
   lightingRef.current = studioLighting;
   backdropIdRef.current = backdropId;
   isCarBackdropRef.current = isCarBackdrop;
@@ -1324,9 +1329,18 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     let smoothCamX = 0;
     let smoothCamY = CAMERA_BASE_Y;
 
-    // Phones: draw at most ~30 frames a second, and stop drawing while the
-    // stage is scrolled off screen or covered, so the page stays light.
-    const minFrameMs = isMobile ? 1000 / 30 : 0;
+    // Phones: draw at most ~30 frames a second while someone is touching the
+    // stage, drop to ~15 when it's left alone, and stop drawing while it's
+    // scrolled off screen, so the page stays light and the phone stays cool.
+    const activeFrameMs = isMobile ? 1000 / 30 : 0;
+    const idleFrameMs = isMobile ? 1000 / 15 : 0;
+    const IDLE_AFTER_MS = 4000;
+    let lastInteractAt = performance.now();
+    const markInteract = () => {
+      lastInteractAt = performance.now();
+    };
+    container.addEventListener('pointerdown', markInteract, { passive: true });
+    container.addEventListener('pointermove', markInteract, { passive: true });
     let lastDrawAt = 0;
     let stageOnScreen = true;
     const visibilityObserver =
@@ -1348,6 +1362,9 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         }, 250);
         return;
       }
+      const lastActivity = Math.max(lastInteractAt, lastOutfitChangeRef.current);
+      const minFrameMs =
+        performance.now() - lastActivity > IDLE_AFTER_MS ? idleFrameMs : activeFrameMs;
       if (minFrameMs > 0) {
         const t = performance.now();
         if (t - lastDrawAt < minFrameMs - 2) {
@@ -1673,6 +1690,8 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     return () => {
       disposed = true;
       visibilityObserver?.disconnect();
+      container.removeEventListener('pointerdown', markInteract);
+      container.removeEventListener('pointermove', markInteract);
       sceneDisposedRef.current = true;
       cancelAnimationFrame(rafId);
       if (timerId !== null) clearTimeout(timerId);

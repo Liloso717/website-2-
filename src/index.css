@@ -2164,3 +2164,27 @@ button, a, [role="button"], input[type="range"] {
     backdrop-filter: blur(10px);
   }
 }
+
+/* Phones and tablets: turn off decorative loops that never stop (button wobbles,
+   swaying pieces, floating sparkles). They keep the GPU busy, which drains the
+   battery and makes the phone warm. Loading spinners still spin. */
+@media (pointer: coarse) {
+  .compass-scroll-spin,
+  .animate-glint,
+  .animate-float-subtle,
+  .crayon-wobble-1,
+  .crayon-wobble-2,
+  .crayon-wobble-3,
+  .crayon-wobble-4,
+  .dressup-idle-sway,
+  .dressup-piece-sway,
+  .dressup-piece-rock,
+  .dressup-piece-gleam,
+  .dressup-piece-breathe,
+  .jade-emerald-float,
+  .jade-emerald-spin,
+  .jade-emerald-halo,
+  .jade-emerald-sparkle {
+    animation: none !important;
+  }
+}
