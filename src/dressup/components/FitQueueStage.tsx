@@ -128,6 +128,8 @@ interface FitQueueStageProps {
   onLoadPresetToStudio: (preset: PresetLook, openDressUp: boolean) => void;
   onTickSound: () => void;
   isWardrobeOpen: boolean;
+  /** Closes the wardrobe (used by the phone bottom sheet's scrim and handle) */
+  onCloseWardrobe?: () => void;
   resetSignal?: number;
   onSharePiece?: (item: WardrobeItem) => void;
   digitalTwin?: DigitalTwinConfig | null;
@@ -209,6 +211,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onLoadPresetToStudio,
   onTickSound,
   isWardrobeOpen,
+  onCloseWardrobe,
   resetSignal = 0,
   onSharePiece,
   digitalTwin = null,
@@ -2358,15 +2361,38 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         {/* Docked Side-by-Side Fits & Pieces Sidebar (Always Beside Model for Instant Drag & Drop) */}
         <AnimatePresence initial={false}>
           {isWardrobeOpen && !isPhotoMode && (
+            <>
+            {/* Phones: the wardrobe opens as a full-width bottom sheet over the
+                lower part of the screen instead of a skinny side column, so the
+                model keeps the full width and the buttons get room. */}
+            <motion.div
+              key="wardrobe-scrim"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={onCloseWardrobe}
+              aria-hidden="true"
+              className="sm:hidden fixed inset-0 z-[64] bg-[#1E1B18]/15"
+            />
             <motion.aside
               key="wardrobe-drawer"
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 40 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              aria-label="Fits and pieces sidebar"
-              className="w-[138px] min-[400px]:w-[154px] sm:w-[218px] md:w-[272px] lg:w-[304px] shrink-0 flex-none min-h-0 h-full flex flex-col"
+              aria-label="Fits and pieces"
+              className="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-[65] max-sm:h-[58dvh] max-sm:rounded-t-[22px] max-sm:bg-[#F3EDE1] max-sm:border-t-2 max-sm:border-[#1E1B18] max-sm:shadow-[0_-8px_24px_rgba(30,27,24,0.25)] max-sm:pt-1 max-sm:px-1 max-sm:pb-[env(safe-area-inset-bottom)] sm:w-[218px] md:w-[272px] lg:w-[304px] shrink-0 flex-none min-h-0 sm:h-full flex flex-col"
             >
+              {onCloseWardrobe && (
+                <button
+                  type="button"
+                  onClick={onCloseWardrobe}
+                  aria-label="Close wardrobe"
+                  className="sm:hidden mx-auto mb-1 h-5 w-16 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="block w-10 h-1.5 rounded-full bg-[#1E1B18]/25" />
+                </button>
+              )}
               <WardrobeTray
                 activeCategory={activeCategory}
                 onSelectCategory={onSelectCategory}
@@ -2403,6 +2429,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 lockerItemIds={lockerItemIds}
               />
             </motion.aside>
+            </>
           )}
         </AnimatePresence>
       </div>
