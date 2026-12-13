@@ -93,6 +93,8 @@ interface StudioLightFrontWashAndHandlesProps {
   onChangeLighting: React.Dispatch<React.SetStateAction<StudioLightingState>>;
   interactiveHandles: boolean;
   stageContainerRef: React.RefObject<HTMLDivElement | null>;
+  /** When true, only render the interactive Key/Rim light handle orbs (3D WebGL stage renders real lighting). */
+  handlesOnly?: boolean;
 }
 
 /**
@@ -101,7 +103,13 @@ interface StudioLightFrontWashAndHandlesProps {
  */
 export const StudioLightFrontWashAndHandles: React.FC<
   StudioLightFrontWashAndHandlesProps
-> = ({ lighting, onChangeLighting, interactiveHandles, stageContainerRef }) => {
+> = ({
+  lighting,
+  onChangeLighting,
+  interactiveHandles,
+  stageContainerRef,
+  handlesOnly = false,
+}) => {
   const dragLightIdRef = useRef<StudioLightId | null>(null);
 
   if (!lighting.enabled) return null;
@@ -137,31 +145,33 @@ export const StudioLightFrontWashAndHandles: React.FC<
 
   return (
     <>
-      {/* Directional Specular Sheen Across Model */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[36] overflow-hidden"
-      >
-        {lighting.lights.map((light) => {
-          if (!light.enabled || light.intensity <= 0) return null;
-          const alpha = (light.intensity / 100) * 0.34;
-          return (
-            <div
-              key={`front-${light.id}`}
-              className="absolute inset-0"
-              style={{
-                mixBlendMode: 'soft-light',
-                background: `radial-gradient(circle at ${light.x}% ${light.y}%, ${hexToRgba(
-                  light.color,
-                  alpha
-                )} 0%, ${hexToRgba(light.color, alpha * 0.3)} ${Math.round(
-                  light.spread * 0.5
-                )}%, rgba(0,0,0,0) ${Math.round(light.spread * 0.95)}%)`,
-              }}
-            />
-          );
-        })}
-      </div>
+      {/* Directional Specular Sheen Across Model (skipped when unified Three.js 3D lights handle shading) */}
+      {!handlesOnly && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[36] overflow-hidden"
+        >
+          {lighting.lights.map((light) => {
+            if (!light.enabled || light.intensity <= 0) return null;
+            const alpha = (light.intensity / 100) * 0.34;
+            return (
+              <div
+                key={`front-${light.id}`}
+                className="absolute inset-0"
+                style={{
+                  mixBlendMode: 'soft-light',
+                  background: `radial-gradient(circle at ${light.x}% ${light.y}%, ${hexToRgba(
+                    light.color,
+                    alpha
+                  )} 0%, ${hexToRgba(light.color, alpha * 0.3)} ${Math.round(
+                    light.spread * 0.5
+                  )}%, rgba(0,0,0,0) ${Math.round(light.spread * 0.95)}%)`,
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
 
       {/* Draggable Studio Lamp Handles */}
       {interactiveHandles && lighting.showHandles && (
