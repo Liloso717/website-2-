@@ -50,6 +50,35 @@ const BASE2_RIGHT_IDS = [
   'white-hightops',
 ] as const;
 
+const BASE4_LEFT_IDS = [
+  'tiger-615-cap',
+  'amber-wrap-shades',
+  'iced-gold-pendant',
+  'gold-diamond-watch',
+] as const;
+
+const BASE4_RIGHT_IDS = [
+  'tiger-jersey-white-blue-red',
+  'tiger-615-pants',
+  'tiger-615-sneakers',
+] as const;
+
+const BASE5_LEFT_IDS = [
+  'amber-wrap-shades',
+  'iced-gold-pendant',
+  'gold-diamond-watch',
+] as const;
+
+const BASE5_RIGHT_NAVY_IDS = [
+  'titan-615-jersey-white',
+  'biggs-flame-pants-navy',
+] as const;
+
+const BASE5_RIGHT_SKY_IDS = [
+  'titan-615-jersey-white',
+  'biggs-flame-pants-sky',
+] as const;
+
 const CALLOUT_LABELS: Record<string, string> = {
   'navy-ny-cap': 'NAVY CAP',
   'iced-gold-pendant': 'CUSTOM GOLD PENDANT',
@@ -57,6 +86,14 @@ const CALLOUT_LABELS: Record<string, string> = {
   'grey-zip-sweatshirt': 'GREY ZIP SWEATSHIRT',
   'green-plaid-shorts': 'PLAID SHORTS',
   'white-af1-sneakers': 'WHITE SNEAKERS',
+  'tiger-615-cap': '615 TIGER SNAPBACK',
+  'tiger-jersey-white-blue-red': '615 TIGER JERSEY',
+  'tiger-615-pants': '615 TIGER TRACK PANTS',
+  'tiger-615-sneakers': '615 TIGER SNEAKERS',
+  'titan-615-jersey-white': 'WHITE TITAN UP 615 JERSEY',
+  'biggs-flame-pants-royal': '717 FLAME PANTS · ROYAL',
+  'biggs-flame-pants-navy': '717 FLAME PANTS · NAVY',
+  'biggs-flame-pants-sky': '717 FLAME PANTS · SKY BLUE',
 };
 
 const LEFT_SLOTS = new Set(['hat', 'eyewear', 'face', 'chain', 'wrist', 'ring', 'belt']);
@@ -140,6 +177,47 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
         rightPieces: right.slice(0, 4),
         breakdownTitle: 'Current Fit Breakdown',
         matchingPreset: null as PresetLook | null,
+      };
+    }
+
+    if (modelBaseId === 'base-4') {
+      const left = BASE4_LEFT_IDS.map(toEntry).filter(
+        (e): e is BreakdownSlotEntry => e !== null
+      );
+      const right = BASE4_RIGHT_IDS.map(toEntry).filter(
+        (e): e is BreakdownSlotEntry => e !== null
+      );
+      const preset =
+        PRESET_LOOKS.find((p) => p.id === 'tiger-615-full-fit') ?? null;
+      return {
+        leftPieces: left,
+        rightPieces: right,
+        breakdownTitle: 'Base #4 TSU 615 Breakdown',
+        matchingPreset: preset,
+      };
+    }
+
+    if (modelBaseId === 'base-5' || modelBaseId === 'base-5-sky') {
+      const left = BASE5_LEFT_IDS.map(toEntry).filter(
+        (e): e is BreakdownSlotEntry => e !== null
+      );
+      const rightIds =
+        modelBaseId === 'base-5-sky'
+          ? BASE5_RIGHT_SKY_IDS
+          : BASE5_RIGHT_NAVY_IDS;
+      const right = rightIds
+        .map(toEntry)
+        .filter((e): e is BreakdownSlotEntry => e !== null);
+      const preset =
+        PRESET_LOOKS.find((p) => p.id === 'titan-white-flame-fit') ?? null;
+      return {
+        leftPieces: left,
+        rightPieces: right,
+        breakdownTitle:
+          modelBaseId === 'base-5-sky'
+            ? 'Base #5 Sky Blue Flame Breakdown'
+            : 'Base #5 Navy Flame Breakdown',
+        matchingPreset: preset,
       };
     }
 

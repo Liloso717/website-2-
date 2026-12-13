@@ -352,6 +352,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
   useEffect(() => {
     if (activeSponsors.length <= 1 || paused || hidden) return;
     const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setActiveIndex((prev) => (prev + 1) % activeSponsors.length);
     }, 8000);
     return () => window.clearInterval(id);

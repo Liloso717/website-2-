@@ -553,6 +553,22 @@ export function copySourceFrame(from: HTMLCanvasElement, to: HTMLCanvasElement):
   if (f) sourceFrames.set(to, f);
 }
 
+export function scaleSourceFrame(
+  from: HTMLCanvasElement,
+  to: HTMLCanvasElement,
+  scale: number
+): void {
+  const f = sourceFrames.get(from);
+  if (f && Number.isFinite(scale) && scale > 0) {
+    sourceFrames.set(to, {
+      fullW: f.fullW * scale,
+      fullH: f.fullH * scale,
+      tx: f.tx * scale,
+      ty: f.ty * scale,
+    });
+  }
+}
+
 /**
  * Processes a loaded HTMLImageElement once into a transparent offscreen canvas.
  * When autoTrim is true, trims excess transparent margin so wide studio shots

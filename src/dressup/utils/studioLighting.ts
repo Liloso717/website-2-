@@ -340,6 +340,8 @@ function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
 export interface CaptureStudioPhotoParams {
   modelViewMode: 'avatar' | 'irl';
   avatarCanvas: HTMLCanvasElement | null;
+  /** Optional live Three.js WebGL stage canvas (includes 3D cyclorama, podium, emerald, lighting & 3D bling) */
+  webglStageCanvas?: HTMLCanvasElement | null;
   irlPhotoSrc?: string | null;
   isIrlProductShowcase?: boolean;
   backdrop: BackdropOption;
@@ -351,11 +353,13 @@ export interface CaptureStudioPhotoParams {
 /**
  * Composites a high-resolution studio photograph baking the active backdrop
  * (including car collection backgrounds), draggable studio lighting beams &
- * directional highlights, model figure, camera zoom/pan, and film color grade.
+ * directional highlights, model figure (or live Three.js 3D WebGL stage),
+ * camera zoom/pan, and film color grade.
  */
 export async function captureStudioPhotoDataUrl({
   modelViewMode,
   avatarCanvas,
+  webglStageCanvas = null,
   irlPhotoSrc,
   isIrlProductShowcase = false,
   backdrop,
@@ -388,6 +392,10 @@ export async function captureStudioPhotoDataUrl({
   const sctx = scene.getContext('2d');
   if (!sctx) return null;
 
+  const useLiveWebGLCapture =
+    modelViewMode === 'avatar' &&
+    Boolean(webglStageCanvas && webglStageCanvas.width > 0 && webglStageCanvas.height > 0);
+
   // 1. Stage Backdrop Fill
   const [c0, c1, c2] = getBackdropGradientStops(backdrop.id);
   const bgGrad = sctx.createLinearGradient(0, 0, 0, h);
@@ -412,9 +420,9 @@ export async function captureStudioPhotoDataUrl({
     }
   }
 
-  // 2. Studio Lighting Backdrop Wash (Behind Subject)
+  // 2. Studio Lighting Backdrop Wash (Behind Subject — skipped when capturing lit 3D WebGL stage)
   const keyLight = lighting.lights[0];
-  if (lighting.enabled) {
+  if (lighting.enabled && !useLiveWebGLCapture) {
     // Subtle studio vignette so studio lights pop dramatically
     const vig = sctx.createRadialGradient(
       w * 0.5,
@@ -506,6 +514,22 @@ export async function captureStudioPhotoDataUrl({
       const dy = (h - drawH) * 0.5 + panOffsetY;
       sctx.drawImage(irlImg, dx, dy, drawW, drawH);
     }
+  } else if (useLiveWebGLCapture && webglStageCanvas) {
+    // Cover-fit live Three.js 3D studio render (cyclorama, turntable, emerald, PBR avatar & 3D bling)
+    const srcRatio = webglStageCanvas.width / webglStageCanvas.height;
+    const dstRatio = w / h;
+    let drawW = w;
+    let drawH = h;
+    if (srcRatio > dstRatio) {
+      drawH = h * zoom;
+      drawW = drawH * srcRatio;
+    } else {
+      drawW = w * zoom;
+      drawH = drawW / srcRatio;
+    }
+    const dx = (w - drawW) * 0.5;
+    const dy = (h - drawH) * 0.5 + panOffsetY;
+    sctx.drawImage(webglStageCanvas, dx, dy, drawW, drawH);
   } else if (avatarCanvas && avatarCanvas.width > 0 && avatarCanvas.height > 0) {
     const baseFit = Math.min(
       (w * 0.86) / avatarCanvas.width,
@@ -519,15 +543,12 @@ export async function captureStudioPhotoDataUrl({
     const dy = baseBottomY - drawH + panOffsetY;
 
     sctx.save();
-    sctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
-    sctx.shadowBlur = 24;
-    sctx.shadowOffsetY = 12;
     sctx.drawImage(avatarCanvas, dx, dy, drawW, drawH);
     sctx.restore();
   }
 
-  // 4. Studio Lighting Directional Specular Rim Wash Over Subject
-  if (lighting.enabled) {
+  // 4. Studio Lighting Directional Specular Rim Wash Over Subject (2D fallback & IRL only)
+  if (lighting.enabled && !useLiveWebGLCapture) {
     for (const light of lighting.lights) {
       if (!light.enabled || light.intensity <= 0) continue;
       const lx = (light.x / 100) * w;

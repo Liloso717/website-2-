@@ -237,6 +237,8 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
   const clickBoostRef = useRef(0);
   const pointerPosRef = useRef({ x: -200, y: -200, targetX: -200, targetY: -200 });
   const visibleRef = useRef(false);
+  const lastActivityRef = useRef(0);
+  const wakeLoopRef = useRef<() => void>(() => {});
 
   // Detect desktop fine pointer so touch devices never get stuck with a floating cursor
   useEffect(() => {
@@ -268,6 +270,7 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
     const onPointerMove = (e: PointerEvent) => {
       pointerPosRef.current.targetX = e.clientX;
       pointerPosRef.current.targetY = e.clientY;
+      lastActivityRef.current = performance.now();
       if (!visibleRef.current) {
         pointerPosRef.current.x = e.clientX;
         pointerPosRef.current.y = e.clientY;
@@ -280,10 +283,13 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
           e.clientX - half + 14
         }px, ${e.clientY - half + 14}px, 0)`;
       }
+      wakeLoopRef.current();
     };
 
     const onPointerDown = () => {
       clickBoostRef.current = 1.0;
+      lastActivityRef.current = performance.now();
+      wakeLoopRef.current();
     };
 
     const onMouseLeave = () => {
@@ -302,7 +308,7 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
     };
   }, [active]);
 
-  // Lightweight dedicated Three.js WebGL renderer for the continuously orbiting $100 brick
+  // Lightweight dedicated Three.js WebGL renderer for the orbiting $100 brick (low-power & idle-sleeping)
   useEffect(() => {
     if (!active) return;
     const container = mountRef.current;
@@ -315,7 +321,7 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
       renderer = new THREE.WebGLRenderer({
         alpha: true,
         antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
+        powerPreference: 'low-power',
       });
     } catch {
       setWebglFailed(true);
@@ -329,7 +335,7 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
 
     renderer.setPixelRatio(
-      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
     );
     renderer.setSize(CURSOR_CANVAS_SIZE, CURSOR_CANVAS_SIZE, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -460,7 +466,10 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
     let rafId = 0;
     let timerId: number | null = null;
     let lastTs = performance.now();
+    let lastRenderAt = 0;
     let orbitAngle = 0.55;
+    const CURSOR_FRAME_INTERVAL_MS = 32; // ~30fps keeps the tiny cursor buttery at half the GPU cost
+    const IDLE_SLEEP_MS = 3200;
 
     const afterDraw = createAfterDraw(
       renderer.getContext(),
@@ -471,15 +480,25 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
     );
 
     const tick = () => {
-      if (disposed) return;
-      if (document.hidden) {
-        timerId = window.setTimeout(tick, 250);
+      rafId = 0;
+      if (disposed || document.hidden || !visibleRef.current) return;
+
+      const now = performance.now();
+      const idleElapsed = now - lastActivityRef.current;
+
+      // Throttle to ~30fps when smoothly orbiting (instant on clicks)
+      if (
+        !isSoftwareGl &&
+        clickBoostRef.current < 0.05 &&
+        now - lastRenderAt < CURSOR_FRAME_INTERVAL_MS
+      ) {
+        rafId = requestAnimationFrame(tick);
         return;
       }
 
-      const now = performance.now();
-      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
+      lastRenderAt = now;
 
       // Decay click spin boost smoothly
       clickBoostRef.current = THREE.MathUtils.damp(
@@ -491,7 +510,6 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
 
       if (!reducedMotion) {
         orbitAngle += dt * (1.75 + clickBoostRef.current * 6.5);
-        // Continuous 3D orbital tumble & circular micro-orbit
         brickGroup.rotation.y = orbitAngle;
         brickGroup.rotation.x = 0.44 + Math.sin(orbitAngle * 0.72) * 0.28;
         brickGroup.rotation.z = -0.22 + Math.cos(orbitAngle * 0.55) * 0.18;
@@ -506,6 +524,15 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
       orbitRig.scale.setScalar(scalePop);
 
       renderer.render(scene, camera);
+
+      // Sleep cleanly when pointer is stationary or reduced motion is enabled (wakes on next pointermove/down)
+      if (
+        (reducedMotion && clickBoostRef.current < 0.01) ||
+        (idleElapsed > IDLE_SLEEP_MS && clickBoostRef.current < 0.01)
+      ) {
+        return;
+      }
+
       if (isSoftwareGl) {
         afterDraw(tick);
       } else {
@@ -513,10 +540,45 @@ export const CashBrickCursor3D: React.FC<CashBrickCursor3DProps> = ({
       }
     };
 
-    rafId = requestAnimationFrame(tick);
+    const wakeLoop = () => {
+      if (disposed || document.hidden || !visibleRef.current) return;
+      if (rafId === 0 && timerId === null) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    wakeLoopRef.current = wakeLoop;
+
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+      } else if (visibleRef.current) {
+        lastActivityRef.current = performance.now();
+        wakeLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Render one initial frame so the canvas is crisp the instant the pointer enters
+    brickGroup.rotation.set(0.44, orbitAngle, -0.22);
+    renderer.render(scene, camera);
+    if (visibleRef.current) {
+      lastActivityRef.current = performance.now();
+      wakeLoop();
+    }
 
     return () => {
       disposed = true;
+      wakeLoopRef.current = () => {};
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       cancelAnimationFrame(rafId);
       if (timerId !== null) clearTimeout(timerId);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);

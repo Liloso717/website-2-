@@ -1,5 +1,6 @@
 import { createKeyerBuffers } from './chromaKey';
 import { hasAnyFitLayer } from '../data/fitLayers';
+import { getProductArtUrl } from '../data/productArt';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
 import stripeHalfZipRelaxedImg from '../../assets/images/stripe_halfzip_relaxed_1796826571929.jpg';
 import stripeHalfZipTPoseImg from '../../assets/images/stripe_halfzip_top_1796826173374.jpg';
@@ -111,7 +112,11 @@ export const FLAT_LAY_REGIONS: Record<string, FlatLayRegion> = {
 };
 
 export function isFlatLayPiece(itemId: string): boolean {
-  return Object.prototype.hasOwnProperty.call(FLAT_LAY_REGIONS, itemId) || hasAnyFitLayer(itemId);
+  return (
+    Object.prototype.hasOwnProperty.call(FLAT_LAY_REGIONS, itemId) ||
+    hasAnyFitLayer(itemId) ||
+    Boolean(getProductArtUrl(itemId))
+  );
 }
 
 /**
@@ -325,7 +330,9 @@ export async function getFlatLayPieceDataUrl(
   if (cached) return cached;
 
   const region = FLAT_LAY_REGIONS[itemId];
-  if (!region) return null;
+  if (!region) {
+    return getProductArtUrl(itemId) ?? null;
+  }
 
   const inflight = pendingPiecePromises.get(itemId);
   if (inflight) return inflight;
@@ -446,7 +453,7 @@ export async function getFlatLayPieceDataUrl(
 }
 
 export function getCachedFlatLayPiece(itemId: string): string | null {
-  return pieceCache.get(itemId) ?? null;
+  return pieceCache.get(itemId) ?? getProductArtUrl(itemId) ?? null;
 }
 
 const standaloneCutoutCache = new Map<string, string>();

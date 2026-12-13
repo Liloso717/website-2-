@@ -7,7 +7,6 @@ import {
   WardrobeItem,
 } from '../types/wardrobe';
 import { CATEGORIES, getItemById } from '../data/wardrobe';
-import { get3DItemThumbnail } from '../three/thumbnailRenderer3D';
 import {
   getFlatLayPieceDataUrl,
   isFlatLayPiece,
@@ -350,7 +349,7 @@ export async function renderSocialCard(
 
     const pieceSrc = isFlatLayPiece(piece.id)
       ? await getFlatLayPieceDataUrl(piece.id)
-      : get3DItemThumbnail(piece.id);
+      : (await import('../three/thumbnailRenderer3D')).get3DItemThumbnail(piece.id);
     if (pieceSrc) {
       const img = await loadImage(pieceSrc);
       if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -433,6 +432,9 @@ export async function renderSocialCard(
           if (orderA !== orderB) return orderA - orderB;
           return a.zIndex - b.zIndex;
         });
+
+      if (items.length === 0) return;
+      const { get3DItemThumbnail } = await import('../three/thumbnailRenderer3D');
 
       for (const eq of items) {
         const meta = getItemById(eq.itemId);

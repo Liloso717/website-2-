@@ -39,10 +39,10 @@ export interface StartDragOptions {
   label?: string;
 }
 
-const LONG_PRESS_MS = 340;
-const TOUCH_SCROLL_CANCEL_PX = 9;
+const LONG_PRESS_MS = 420;
+const TOUCH_SCROLL_CANCEL_PX = 14;
 const TOUCH_PULL_LEFT_PX = 28;
-const MOUSE_START_PX = 10;
+const MOUSE_START_PX = 14;
 
 function vibrate(pattern: number | number[]) {
   try {
@@ -196,7 +196,10 @@ function finish(drag: ActiveDrag, dropped: boolean) {
   drag.sourceEl.style.transform = '';
   setHover(drag, false);
   if (!ghost) return;
-  suppressClickUntil = Date.now() + 350;
+  const totalTravel = Math.hypot(drag.lastX - drag.startX, drag.lastY - drag.startY);
+  if (dropped || totalTravel >= 24) {
+    suppressClickUntil = Date.now() + 350;
+  }
   ghost.style.transition = 'transform 260ms cubic-bezier(0.22, 1.2, 0.36, 1), opacity 260ms ease';
   if (dropped) {
     const c = dropZoneCenter() ?? { x: drag.lastX, y: drag.lastY };

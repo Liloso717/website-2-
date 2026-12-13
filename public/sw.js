@@ -1,6 +1,8 @@
-const SHELL_CACHE = 'wclubbiggs-shell-v3';
-const ASSET_CACHE = 'wclubbiggs-assets-v3';
+const SHELL_CACHE = 'wclubbiggs-shell-v4';
+const ASSET_CACHE = 'wclubbiggs-assets-v4';
 const SHELL_URLS = ['/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png'];
+const IMMUTABLE_BUNDLE_RE = /^\/assets\/.+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/i;
+const STATIC_MEDIA_RE = /\.(?:webp|png|jpe?g|svg|ico|woff2?)$/i;
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -43,8 +45,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only cache static media/font assets; never cache-first .js/.css ES modules
-  if (/\.(?:webp|png|jpe?g|svg|ico|woff2?)$/i.test(url.pathname)) {
+  // Cache static media/fonts and immutable content-hashed Vite JS/CSS bundles
+  if (STATIC_MEDIA_RE.test(url.pathname) || IMMUTABLE_BUNDLE_RE.test(url.pathname)) {
     event.respondWith(
       caches.open(ASSET_CACHE).then(async (cache) => {
         const cached = await cache.match(request);

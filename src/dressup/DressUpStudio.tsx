@@ -208,7 +208,7 @@ export function DressUpStudio({
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
   const [avatarModelBaseId, setAvatarModelBaseId] = useState<AvatarModelBaseId>(
-    () => initialSharedFit?.modelBaseId ?? 'base-3'
+    () => initialSharedFit?.modelBaseId ?? 'base-5'
   );
   const [activeIrlLookId, setActiveIrlLookId] = useState<string>(
     () => IRL_MODEL_LOOKS[0].id

@@ -1,18 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EquippedItem, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
 import {
   DigitalTwinConfig,
-  getRigLandmarks,
+  getCachedVirtualTryOnCanvas,
   renderVirtualTryOnCanvas,
 } from '../utils/virtualTryOnEngine';
-import { measureLandmarksFromAlpha, RigLandmarks } from '../utils/liveRig';
-import {
-  createLiveRigHandle,
-  LiveModelRig,
-  LiveRigContext,
-} from './LiveModelRig';
 import { AvatarModelBaseId, ModelAngle } from '../utils/modelBaseExtractor';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { releaseCanvas } from '../utils/mobilePerf';
 
 interface VirtualTryOnHeroCanvasProps {
   canvasRef?: React.MutableRefObject<HTMLCanvasElement | null>;
@@ -30,11 +24,6 @@ interface VirtualTryOnHeroCanvasProps {
   settlePulse?: number;
   overlayBehind?: React.ReactNode;
   overlayFront?: React.ReactNode;
-  /**
-   * Brings the picture to life: breathing, leaning toward your finger, a
-   * bounce on tap, and swinging chains. Off when the user prefers less motion.
-   */
-  liveMotion?: boolean;
 }
 
 /**
@@ -56,16 +45,15 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
   className = '',
   overlayBehind,
   overlayFront,
-  liveMotion = false,
-  settlePulse = 0,
 }) => {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const internalCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const equippedRef = useRef(equippedItems);
+  const twinRef = useRef(digitalTwin);
+  equippedRef.current = equippedItems;
+  twinRef.current = digitalTwin;
+
   const [ready, setReady] = useState(false);
-  const [drawVersion, setDrawVersion] = useState(0);
-  const [rigLandmarks, setRigLandmarks] = useState<RigLandmarks | null>(null);
-  const [rigActive, setRigActive] = useState(false);
-  const rigHandle = useMemo(() => createLiveRigHandle(), []);
   const [canvasDims, setCanvasDims] = useState<{ w: number; h: number } | null>(
     null
   );
@@ -111,53 +99,57 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
   useEffect(() => {
     let active = true;
 
-    renderVirtualTryOnCanvas(
-      equippedItems,
+    const paintCanvas = (rendered: HTMLCanvasElement) => {
+      if (!active || !internalCanvasRef.current) return;
+      const target = internalCanvasRef.current;
+      if (target.width !== rendered.width || target.height !== rendered.height) {
+        target.width = rendered.width;
+        target.height = rendered.height;
+      }
+      const ctx = target.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, target.width, target.height);
+      ctx.drawImage(rendered, 0, 0);
+      setCanvasDims((prev) =>
+        prev && prev.w === rendered.width && prev.h === rendered.height
+          ? prev
+          : { w: rendered.width, h: rendered.height }
+      );
+      setReady(true);
+    };
+
+    const cached = getCachedVirtualTryOnCanvas(
+      equippedRef.current,
       colorwayId,
-      digitalTwin,
+      twinRef.current,
+      angle,
+      poseId,
+      modelBaseId
+    );
+    if (cached) {
+      paintCanvas(cached);
+      return () => {
+        active = false;
+      };
+    }
+
+    renderVirtualTryOnCanvas(
+      equippedRef.current,
+      colorwayId,
+      twinRef.current,
       angle,
       poseId,
       modelBaseId
     )
       .then((rendered) => {
-        if (!active || !rendered || !internalCanvasRef.current) return;
-        const target = internalCanvasRef.current;
-        if (target.width !== rendered.width || target.height !== rendered.height) {
-          target.width = rendered.width;
-          target.height = rendered.height;
-        }
-        const ctx = target.getContext('2d');
-        if (!ctx) return;
-        ctx.clearRect(0, 0, target.width, target.height);
-        ctx.drawImage(rendered, 0, 0);
-        if (liveMotion) {
-          setRigLandmarks(
-            getRigLandmarks(rendered) ?? measureLandmarksFromAlpha(target)
-          );
-          setDrawVersion((n) => n + 1);
-        }
-        setCanvasDims((prev) =>
-          prev && prev.w === rendered.width && prev.h === rendered.height
-            ? prev
-            : { w: rendered.width, h: rendered.height }
-        );
-        setReady(true);
+        if (rendered) paintCanvas(rendered);
       })
       .catch(() => {});
 
     return () => {
       active = false;
     };
-  }, [
-    fitSignature,
-    equippedItems,
-    colorwayId,
-    digitalTwin,
-    angle,
-    poseId,
-    modelBaseId,
-    liveMotion,
-  ]);
+  }, [fitSignature, colorwayId, angle, poseId, modelBaseId]);
 
   useEffect(() => {
     return () => {
@@ -187,36 +179,29 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
           fittedStyle ? '' : 'h-full w-full'
         }`}
       >
-        <LiveRigContext.Provider value={liveMotion && rigActive ? rigHandle : null}>
-          {overlayBehind}
-          <canvas
-            ref={setCanvasNode}
-            role="img"
-            aria-label={alt}
-            style={{ opacity: ready && !(liveMotion && rigActive) ? 1 : 0 }}
-            className={`relative z-10 drop-shadow-[0_14px_18px_rgba(24,52,102,0.16)] ${
-              fittedStyle
-                ? 'w-full h-full'
-                : 'h-full w-auto max-w-full object-contain'
-            }`}
-          />
-          {liveMotion && ready && (
-            <LiveModelRig
-              handle={rigHandle}
-              sourceRef={internalCanvasRef}
-              version={drawVersion}
-              landmarks={rigLandmarks}
-              settlePulse={settlePulse}
-              onActiveChange={setRigActive}
-              className={
-                isMobileOrLowMemDevice()
-                  ? 'z-10'
-                  : 'z-10 drop-shadow-[0_14px_18px_rgba(24,52,102,0.16)]'
-              }
-            />
-          )}
-          {overlayFront}
-        </LiveRigContext.Provider>
+        {overlayBehind}
+        {/* Grounded contact shadow beneath shoes instead of a floating paper-cutout drop-shadow */}
+        <div
+          aria-hidden="true"
+          style={{
+            opacity: ready ? 1 : 0,
+            background:
+              'radial-gradient(ellipse at center, rgba(10, 14, 24, 0.34) 0%, rgba(10, 14, 24, 0.12) 52%, rgba(10, 14, 24, 0) 76%)',
+          }}
+          className="pointer-events-none absolute bottom-[1%] left-1/2 -translate-x-1/2 w-[58%] h-[4.5%] min-h-[10px] rounded-full blur-[5px] z-[6] transition-opacity duration-200"
+        />
+        <canvas
+          ref={setCanvasNode}
+          role="img"
+          aria-label={alt}
+          style={{ opacity: ready ? 1 : 0 }}
+          className={`relative z-10 ${
+            fittedStyle
+              ? 'w-full h-full'
+              : 'h-full w-auto max-w-full object-contain'
+          }`}
+        />
+        {overlayFront}
       </div>
     </div>
   );

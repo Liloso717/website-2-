@@ -104,25 +104,6 @@ function FirstScreenHeroShell() {
 }
 
 function DeferredAppRoot() {
-  const [firstScreenPainted, setFirstScreenPainted] = useState(false);
-
-  useEffect(() => {
-    let raf2 = 0;
-    const raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        setFirstScreenPainted(true);
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
-    };
-  }, []);
-
-  if (!firstScreenPainted) {
-    return <FirstScreenHeroShell />;
-  }
-
   return (
     <Suspense fallback={<FirstScreenHeroShell />}>
       <LazyApp />

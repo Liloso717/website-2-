@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EquippedItem } from '../types/wardrobe';
@@ -6,6 +6,7 @@ import { getItemById } from '../data/wardrobe';
 import {
   build3DWardrobeItem,
   disposeObject3D,
+  has3DWardrobeModel,
   ITEM_3D_ANATOMY,
 } from '../three/itemModels3D';
 import { preloadBlenderPieces } from '../three/blenderPieces';
@@ -18,8 +19,6 @@ import {
   PIECE_MOTION_3D,
   pieceMotionClass,
 } from '../utils/pieceMotion';
-import { LiveRigContext, rigDisplaceBoxPoint } from './LiveModelRig';
-import { createPendulum, Pendulum, stepPendulum } from '../utils/liveRig';
 
 interface Stage3DItemsOverlayProps {
   items: EquippedItem[];
@@ -33,7 +32,6 @@ interface Mounted3DEntry {
   pivot: THREE.Group;
   model: THREE.Group;
   normScale: number;
-  pendulum: Pendulum;
 }
 
 // Reusable scratch objects at module scope (zero per-frame GC allocations)
@@ -90,35 +88,32 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
   const [use2DFallback, setUse2DFallback] = useState<boolean>(() =>
     isMobileOrLowMemDevice()
   );
-  // When the model is alive (breathing, leaning), pieces ride the same motion
-  // and hanging chains swing on springs instead of a fixed loop.
-  const rig = useContext(LiveRigContext);
-  const rigRef = useRef(rig);
-  rigRef.current = rig;
-  const motionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const swingRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const pendulums2DRef = useRef<Map<string, Pendulum>>(new Map());
 
   const overlayItems = items.filter((i) => !isFlatLayPiece(i.itemId));
-  const has3DItems = overlayItems.length > 0;
+  const items3D = use2DFallback
+    ? []
+    : overlayItems.filter((i) => has3DWardrobeModel(i.itemId));
+  const items2D = use2DFallback
+    ? overlayItems
+    : overlayItems.filter((i) => !has3DWardrobeModel(i.itemId));
+  const has3DItems = items3D.length > 0;
+  const hasAnyItems = overlayItems.length > 0;
 
-  itemsRef.current = items;
+  itemsRef.current = items3D;
   angleRef.current = heroAngleDeg;
   layerRef.current = layer;
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const entriesRef = useRef<Map<string, Mounted3DEntry>>(new Map());
+  const wakeRenderRef = useRef<() => void>(() => {});
+  const dirtyRef = useRef(true);
 
   // Reconcile equipped 3D meshes whenever items array changes (without recreating WebGL context)
   const syncMeshes = () => {
     const scene = sceneRef.current;
     if (!scene) return;
     const entries = entriesRef.current;
-    const activeIds = new Set(
-      itemsRef.current
-        .filter((i) => !isFlatLayPiece(i.itemId))
-        .map((i) => i.instanceId)
-    );
+    const activeIds = new Set(itemsRef.current.map((i) => i.instanceId));
 
     // Remove unequipped meshes
     for (const [instanceId, entry] of entries.entries()) {
@@ -131,7 +126,6 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
 
     // Add newly equipped meshes (or replace if itemId changed)
     for (const eq of itemsRef.current) {
-      if (isFlatLayPiece(eq.itemId)) continue;
       const existing = entries.get(eq.instanceId);
       if (existing && existing.itemId === eq.itemId) continue;
       if (existing) {
@@ -160,7 +154,6 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
         pivot,
         model,
         normScale,
-        pendulum: createPendulum(),
       });
     }
   };
@@ -168,8 +161,17 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
   useEffect(() => {
     if (!use2DFallback) {
       syncMeshes();
+      dirtyRef.current = true;
+      wakeRenderRef.current();
     }
   }, [items, use2DFallback]);
+
+  useEffect(() => {
+    if (!use2DFallback) {
+      dirtyRef.current = true;
+      wakeRenderRef.current();
+    }
+  }, [heroAngleDeg, layer, use2DFallback]);
 
   useEffect(() => {
     if (!has3DItems || use2DFallback) return;
@@ -186,7 +188,7 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
         alpha: true,
         antialias: !isLowPowerGl,
         preserveDrawingBuffer: !isMobile,
-        powerPreference: isMobile ? 'default' : 'high-performance',
+        powerPreference: 'low-power',
       });
     } catch {
       setUse2DFallback(true);
@@ -251,6 +253,8 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
+      dirtyRef.current = true;
+      wakeRenderRef.current();
     };
     updateSize();
 
@@ -260,6 +264,34 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     let disposed = false;
     let rafId = 0;
     let timerId: number | null = null;
+    let isInViewport = true;
+    let lastRenderAt = 0;
+    const AMBIENT_FRAME_INTERVAL_MS = 32; // ~30fps for subtle ambient bob/spin saves 50% GPU
+
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const visible = entries[0]?.isIntersecting ?? true;
+              isInViewport = visible;
+              if (visible) {
+                dirtyRef.current = true;
+                wakeRenderRef.current();
+              } else {
+                if (rafId) {
+                  cancelAnimationFrame(rafId);
+                  rafId = 0;
+                }
+                if (timerId !== null) {
+                  clearTimeout(timerId);
+                  timerId = null;
+                }
+              }
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    io?.observe(container);
 
     // Mount initial items immediately, then swap in Blender meshes once the GLB arrives.
     syncMeshes();
@@ -272,6 +304,8 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
         }
         entriesRef.current.clear();
         syncMeshes();
+        dirtyRef.current = true;
+        wakeRenderRef.current();
       })
       .catch(() => {});
     const startTime = performance.now();
@@ -282,7 +316,7 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
       glCtx instanceof WebGL2RenderingContext;
 
     const scheduleNext = (fn: () => void) => {
-      if (disposed) return;
+      if (disposed || document.hidden || !isInViewport) return;
       if (!isSoftwareGl) {
         rafId = requestAnimationFrame(fn);
         return;
@@ -290,9 +324,12 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
 
       // Software GL pacing with WebGL2 fenceSync so the main thread stays buttery responsive
       const wait = () => {
-        if (disposed) return;
+        if (disposed || document.hidden || !isInViewport) return;
         timerId = window.setTimeout(() => {
-          if (!disposed) rafId = requestAnimationFrame(fn);
+          timerId = null;
+          if (!disposed && !document.hidden && isInViewport) {
+            rafId = requestAnimationFrame(fn);
+          }
         }, 80);
       };
 
@@ -324,25 +361,27 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     let clearedWhenEmpty = false;
 
     const renderFrame = () => {
-      if (disposed) return;
-      if (document.hidden) {
-        timerId = window.setTimeout(() => {
-          if (!disposed) rafId = requestAnimationFrame(renderFrame);
-        }, 300);
-        return;
-      }
+      rafId = 0;
+      if (disposed || document.hidden || !isInViewport) return;
 
       if (itemsRef.current.length === 0) {
         if (!clearedWhenEmpty) {
           renderer.clear();
           clearedWhenEmpty = true;
         }
-        timerId = window.setTimeout(() => {
-          if (!disposed) rafId = requestAnimationFrame(renderFrame);
-        }, 180);
         return;
       }
       clearedWhenEmpty = false;
+
+      const now = performance.now();
+      const isDirty = dirtyRef.current;
+      if (!isDirty && !isSoftwareGl && now - lastRenderAt < AMBIENT_FRAME_INTERVAL_MS) {
+        rafId = requestAnimationFrame(renderFrame);
+        return;
+      }
+      dirtyRef.current = false;
+      lastRenderAt = now;
+      let hasContinuousMotion = false;
 
       const elapsed = (performance.now() - startTime) * 0.001;
       const worldH = 2 * CAMERA_Z * HALF_TAN_FOV;
@@ -379,26 +418,17 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
         let posY = anchorY;
         let posZ = 0;
 
-        const liveRig = rigRef.current;
-        const rigMove =
-          liveRig && liveRig.enabled && isWorn
-            ? rigDisplaceBoxPoint(liveRig, eq.x, eq.y)
-            : null;
-
         if (isWorn) {
           posX = anchorX + sinA * radialDepth;
           posZ = cosA * radialDepth;
-          if (rigMove) {
-            posX += rigMove.dx * worldH;
-            posY -= rigMove.dy * worldH;
-          }
           entry.pivot.rotation.set(
             0.05,
             heroRad,
-            -(eq.rotation * Math.PI) / 180 - (rigMove ? rigMove.angle : 0)
+            -(eq.rotation * Math.PI) / 180
           );
         } else {
           // Floating 3D props get a lively hover bob & showcase yaw
+          hasContinuousMotion = true;
           posY = anchorY + Math.sin(elapsed * 2.1 + eq.zIndex) * 0.045;
           posZ = 0.25;
           entry.pivot.rotation.set(
@@ -427,31 +457,26 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
         // Live 3D procedural micro-animations built into itemModels3D.ts
         const ud = entry.model.userData;
         if (ud.spinPart && ud.spinPart instanceof THREE.Object3D) {
+          hasContinuousMotion = true;
           ud.spinPart.rotation.z = elapsed * 2.6;
         }
         if (ud.wingLeft && ud.wingLeft instanceof THREE.Object3D) {
+          hasContinuousMotion = true;
           ud.wingLeft.rotation.y = 0.18 + Math.sin(elapsed * 2.2) * 0.14;
         }
         if (ud.wingRight && ud.wingRight instanceof THREE.Object3D) {
+          hasContinuousMotion = true;
           ud.wingRight.rotation.y = -0.18 - Math.sin(elapsed * 2.2) * 0.14;
         }
         if (ud.twinkle) {
+          hasContinuousMotion = true;
           const pulse = 0.88 + Math.sin(elapsed * 4.5) * 0.16;
           entry.model.scale.setScalar(pulse);
           entry.model.rotation.y = elapsed * 1.3;
         } else {
           const kind = PIECE_MOTION[eq.itemId];
-          if (kind === 'sway' && rigMove && liveRig) {
-            // Hangs from the body and swings when the body moves.
-            const swing = stepPendulum(
-              entry.pendulum,
-              posX / worldH,
-              liveRig.lastDt,
-              rigMove.angle
-            );
-            entry.model.rotation.set(0, 0, -swing * (eq.flipped ? -1 : 1));
-            entry.model.scale.setScalar(1);
-          } else if (kind) {
+          if (kind) {
+            hasContinuousMotion = true;
             const spec = PIECE_MOTION_3D[kind];
             const damp = isWorn ? 0.5 : 1;
             const t = elapsed * spec.speed + motionPhase(eq.instanceId);
@@ -468,13 +493,46 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
       }
 
       renderer.render(scene, camera);
-      scheduleNext(renderFrame);
+      if (hasContinuousMotion || dirtyRef.current) {
+        scheduleNext(renderFrame);
+      }
     };
 
-    rafId = requestAnimationFrame(renderFrame);
+    const wakeRender = () => {
+      if (disposed || document.hidden || !isInViewport) return;
+      if (rafId === 0 && timerId === null) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+    wakeRenderRef.current = wakeRender;
+
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+      } else if (isInViewport) {
+        dirtyRef.current = true;
+        wakeRender();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    dirtyRef.current = true;
+    renderFrame();
+    wakeRender();
 
     return () => {
       disposed = true;
+      wakeRenderRef.current = () => {};
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      io?.disconnect();
       cancelAnimationFrame(rafId);
       if (timerId !== null) clearTimeout(timerId);
       ro.disconnect();
@@ -497,139 +555,63 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     };
   }, [has3DItems, use2DFallback]);
 
-  // 2D pieces: follow the live model every frame it draws.
-  useEffect(() => {
-    if (!rig || !use2DFallback) return;
-    const pendulums = pendulums2DRef.current;
-    const unsubscribe = rig.subscribe((dt) => {
-      if (!rig.enabled) return;
-      for (const [id, el] of motionRefs.current) {
-        const root = el.parentElement;
-        if (!root) continue;
-        const h = root.clientHeight;
-        if (h < 2) continue;
-        if (el.dataset.worn !== '1') {
-          el.style.transform = '';
-          continue;
-        }
-        const x = Number(el.dataset.anchorX);
-        const y = Number(el.dataset.anchorY);
-        const move = rigDisplaceBoxPoint(rig, x, y);
-        el.style.transform = `translate(${(move.dx * h).toFixed(2)}px, ${(
-          move.dy * h
-        ).toFixed(2)}px) rotate(${move.angle.toFixed(4)}rad)`;
+  if (!hasAnyItems) return null;
 
-        const swingEl = swingRefs.current.get(id);
-        if (!swingEl) continue;
-        if (el.dataset.swing === '1') {
-          let p = pendulums.get(id);
-          if (!p) {
-            p = createPendulum();
-            pendulums.set(id, p);
-          }
-          const hangX = ((x / 100) * root.clientWidth) / h + move.dx;
-          const swing = stepPendulum(p, hangX, dt, move.angle);
-          const flip = Number(el.dataset.flip) || 1;
-          swingEl.style.transform = `rotate(${(swing * flip).toFixed(4)}rad)`;
-        } else if (swingEl.style.transform) {
-          swingEl.style.transform = '';
-        }
-      }
-      for (const id of pendulums.keys()) {
-        if (!motionRefs.current.has(id)) pendulums.delete(id);
-      }
-    });
-    return () => {
-      unsubscribe();
-      for (const el of motionRefs.current.values()) el.style.transform = '';
-      for (const el of swingRefs.current.values()) el.style.transform = '';
-    };
-  }, [rig, use2DFallback]);
+  const heroRad = (heroAngleDeg * Math.PI) / 180;
+  const cosA = Math.cos(heroRad);
+  const sinA = Math.sin(heroRad);
 
-  if (!has3DItems) return null;
+  return (
+    <>
+      {has3DItems && !use2DFallback && (
+        <div
+          ref={mountRef}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
+        />
+      )}
+      {items2D.length > 0 && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 overflow-visible ${className}`}
+        >
+          {items2D.map((eq) => {
+            const meta = getItemById(eq.itemId);
+            if (!meta) return null;
 
-  if (use2DFallback) {
-    const heroRad = (heroAngleDeg * Math.PI) / 180;
-    const cosA = Math.cos(heroRad);
-    const sinA = Math.sin(heroRad);
+            const isWorn = meta.slot !== 'free';
+            const isHeadwear = meta.category === 'headwear';
+            const isBehind = layer === 'behind';
 
-    return (
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 overflow-visible ${className}`}
-      >
-        {overlayItems.map((eq) => {
-          const meta = getItemById(eq.itemId);
-          if (!meta) return null;
+            if (isWorn && !isBehind && !isHeadwear && cosA < -0.28) {
+              return null;
+            }
 
-          const isWorn = meta.slot !== 'free';
-          const isHeadwear = meta.category === 'headwear';
-          const isBehind = layer === 'behind';
+            const shiftX = isWorn ? sinA * 6 : 0;
 
-          if (isWorn && !isBehind && !isHeadwear && cosA < -0.28) {
-            return null;
-          }
-
-          const shiftX = isWorn ? sinA * 6 : 0;
-          const zIndex = isBehind ? 5 : 22 + eq.zIndex;
-          const physicsSwing =
-            Boolean(rig) && isWorn && PIECE_MOTION[eq.itemId] === 'sway';
-          const artworkClass = physicsSwing ? '' : pieceMotionClass(eq.itemId);
-
-          return (
-            <div
-              key={eq.instanceId}
-              ref={(node) => {
-                if (node) motionRefs.current.set(eq.instanceId, node);
-                else motionRefs.current.delete(eq.instanceId);
-              }}
-              data-anchor-x={eq.x + shiftX}
-              data-anchor-y={eq.y}
-              data-worn={isWorn ? '1' : '0'}
-              data-flip={eq.flipped ? '-1' : '1'}
-              data-swing={physicsSwing ? '1' : '0'}
-              style={{
-                zIndex,
-                transformOrigin: `${eq.x + shiftX}% ${eq.y}%`,
-              }}
-              className="absolute inset-0 pointer-events-none"
-            >
+            return (
               <div
+                key={eq.instanceId}
                 style={{
                   left: `${eq.x + shiftX}%`,
                   top: `${eq.y}%`,
                   width: `${meta.baseWidthPct}%`,
+                  zIndex: isBehind ? 5 : 22 + eq.zIndex,
                   transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
                     eq.rotation
                   }deg) scaleX(${eq.flipped ? -1 : 1})`,
                 }}
                 className="absolute pointer-events-none drop-shadow-[0_4px_8px_rgba(15,23,42,0.22)]"
               >
-                <div
-                  ref={(node) => {
-                    if (node) swingRefs.current.set(eq.instanceId, node);
-                    else swingRefs.current.delete(eq.instanceId);
-                  }}
-                  style={{ transformOrigin: '50% 0%' }}
-                >
-                  <ItemArtwork
-                    itemId={eq.itemId}
-                    className={`w-full h-auto block ${artworkClass}`}
-                  />
-                </div>
+                <ItemArtwork
+                  itemId={eq.itemId}
+                  className={`w-full h-auto block ${pieceMotionClass(eq.itemId)}`}
+                />
               </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      ref={mountRef}
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
-    />
+            );
+          })}
+        </div>
+      )}
+    </>
   );
 };

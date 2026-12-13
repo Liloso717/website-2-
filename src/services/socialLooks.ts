@@ -63,6 +63,9 @@ const VALID_MODEL_BASES = new Set<AvatarModelBaseId>([
   'base-2',
   'base-2-amber',
   'base-3',
+  'base-4',
+  'base-5',
+  'base-5-sky',
 ]);
 const VALID_COLORWAYS = new Set<string>(SUIT_COLORWAYS.map((c) => c.id));
 const VALID_BACKDROPS = new Set<string>(BACKDROPS.map((b) => b.id));
