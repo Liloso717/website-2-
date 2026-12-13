@@ -453,7 +453,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
   const currentIsAdmin = isOwnerAdminUser(auth.currentUser);
 
   return (
-    <section aria-label="WClub Social 3D Character and Outfit Looks" className="bg-white">
+    <section aria-label="WClub Social Fits" className="bg-white">
       {/* EDITORIAL GALLERY HEADER */}
       <div className="px-4 sm:px-6 pt-5 pb-4 border-b border-neutral-100">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -462,21 +462,21 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#111111] leading-tight"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
-              Player 3D &amp; Outfit Looks
+              Fits
             </h2>
             <p className="text-xs sm:text-[13px] text-neutral-500 mt-1 tabular-nums">
-              {filteredLooks.length} looks · {liveLooks.length} player-submitted · Tap any look for 360° view
+              {filteredLooks.length} fits · {liveLooks.length} player-submitted · Tap any fit for 360° view
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 onTriggerHaptic(6);
                 onNavigateModal('shop');
               }}
-              className="h-9 px-3.5 rounded-full border border-neutral-200 hover:border-neutral-400 bg-white text-xs font-bold text-[#111111] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[40px] px-3.5 rounded-full border border-neutral-200 hover:border-neutral-400 bg-white text-xs font-bold text-[#111111] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <Shirt className="w-3.5 h-3.5" />
               <span>Dress-Up Studio</span>
@@ -488,10 +488,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                 setSubmitError(null);
                 setComposerOpen(true);
               }}
-              className="h-9 px-4 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[40px] px-4 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Submit Look</span>
+              <span>Post Fit</span>
             </button>
           </div>
         </div>
@@ -501,9 +501,9 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
           <div className="flex flex-wrap items-center gap-4">
             {(
               [
-                { id: 'all', label: 'All Looks' },
-                { id: 'character_3d', label: '3D Characters' },
-                { id: 'outfit_look', label: 'Outfit Looks' },
+                { id: 'all', label: 'All Fits' },
+                { id: 'character_3d', label: '3D Fits' },
+                { id: 'outfit_look', label: 'Styled Fits' },
               ] as const
             ).map((tab) => {
               const active = typeFilter === tab.id;
@@ -532,11 +532,11 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
             <div
               role="group"
               aria-label="Filter by 3D base model"
-              className="inline-flex items-center gap-1"
+              className="inline-flex flex-wrap items-center gap-1"
             >
               {(
                 [
@@ -558,7 +558,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       setBaseFilter(b.id);
                     }}
                     aria-pressed={active}
-                    className={`h-7 px-2.5 rounded-full font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`min-h-[34px] min-w-[34px] px-2.5 rounded-full font-bold whitespace-nowrap cursor-pointer transition-colors ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-neutral-600 hover:bg-neutral-100'
@@ -570,7 +570,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               })}
             </div>
 
-            <span className="text-neutral-300" aria-hidden="true">
+            <span className="hidden sm:inline text-neutral-300" aria-hidden="true">
               |
             </span>
 
@@ -580,7 +580,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                 onTriggerHaptic(4);
                 setSortMode((prev) => (prev === 'newest' ? 'liked' : 'newest'));
               }}
-              className="h-7 px-2 font-bold text-neutral-600 hover:text-[#111111] whitespace-nowrap cursor-pointer transition-colors"
+              className="min-h-[34px] px-2 font-bold text-neutral-600 hover:text-[#111111] whitespace-nowrap cursor-pointer transition-colors"
             >
               {sortMode === 'newest' ? 'Sort: Newest' : 'Sort: Most Liked'}
             </button>
@@ -589,9 +589,9 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
       </div>
 
       {/* EDITORIAL LOOKS GRID */}
-      <div className="px-4 sm:px-6 py-5 pb-16">
+      <div className="px-3 sm:px-6 py-4 sm:py-5 pb-16">
         {loadingLive && combinedLooks.length === 0 ? (
-          <div className="grid grid-cols-2 @2xl:grid-cols-3 gap-x-4 gap-y-7">
+          <div className="grid grid-cols-2 @xl:grid-cols-3 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-7">
             {[0, 1, 2, 3, 4, 5].map((n) => (
               <div key={n} className="space-y-2.5 animate-pulse">
                 <div className="aspect-[3/4] rounded-xl bg-neutral-100" />
@@ -603,10 +603,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
         ) : filteredLooks.length === 0 ? (
           <div className="py-16 text-center space-y-3">
             <p className="text-sm font-bold text-[#111111]">
-              No looks match that filter yet.
+              No fits match that filter yet.
             </p>
             <p className="text-xs text-neutral-500 max-w-xs mx-auto">
-              Be the first player to drop a 3D character or styled outfit in this lane.
+              Be the first player to drop a 3D build or styled fit in this lane.
             </p>
             <button
               type="button"
@@ -616,11 +616,11 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               }}
               className="h-9 px-4 rounded-full border border-neutral-300 text-xs font-bold text-[#111111] cursor-pointer"
             >
-              Show All Looks
+              Show All Fits
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 @2xl:grid-cols-3 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-8">
+          <div className="grid grid-cols-2 @xl:grid-cols-3 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-8">
             {filteredLooks.map((look) => {
               const equipped = buildEquippedItemsForSocialFit(look.itemIds);
               const isLiked = likedIds.includes(look.lookId);
@@ -704,10 +704,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl max-h-[92dvh] bg-white rounded-2xl overflow-hidden shadow-2xl border border-neutral-200 grid grid-cols-1 md:grid-cols-[1.08fr_0.92fr]"
+            className="w-full max-w-4xl max-h-[92dvh] bg-white rounded-2xl overflow-y-auto md:overflow-hidden shadow-2xl border border-neutral-200 grid grid-cols-1 md:grid-cols-[1.08fr_0.92fr]"
           >
             {/* LEFT: 360° INTERACTIVE STAGE */}
-            <div className="relative min-h-[340px] sm:min-h-[460px] md:min-h-[540px] flex flex-col overflow-hidden border-b md:border-b-0 md:border-r border-neutral-100">
+            <div className="relative min-h-[250px] sm:min-h-[380px] md:min-h-[540px] flex flex-col overflow-hidden border-b md:border-b-0 md:border-r border-neutral-100">
               <StageBackdropLayer backdropId={activeLookResolved.backdropId} />
 
               <div className="relative z-10 flex-1 min-h-0 px-4 pt-5 pb-3 flex items-end justify-center">
@@ -756,7 +756,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
             </div>
 
             {/* RIGHT: EDITORIAL SPECIFICATION SHEET */}
-            <div className="flex flex-col min-h-0 max-h-[48dvh] md:max-h-[92dvh]">
+            <div className="flex flex-col min-h-0 md:max-h-[92dvh]">
               <div className="px-5 pt-4 pb-3 border-b border-neutral-100 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-500">
@@ -924,10 +924,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl max-h-[92dvh] bg-white rounded-2xl overflow-hidden shadow-2xl border border-neutral-200 grid grid-cols-1 md:grid-cols-[0.95fr_1.05fr]"
+            className="w-full max-w-4xl max-h-[92dvh] bg-white rounded-2xl overflow-y-auto md:overflow-hidden shadow-2xl border border-neutral-200 grid grid-cols-1 md:grid-cols-[0.95fr_1.05fr]"
           >
             {/* LIVE 3D CHARACTER PREVIEW */}
-            <div className="relative min-h-[260px] sm:min-h-[340px] md:min-h-[540px] flex flex-col overflow-hidden border-b md:border-b-0 md:border-r border-neutral-100">
+            <div className="relative min-h-[230px] sm:min-h-[320px] md:min-h-[540px] flex flex-col overflow-hidden border-b md:border-b-0 md:border-r border-neutral-100">
               <StageBackdropLayer backdropId={draftBackdrop} />
               <div className="relative z-10 flex-1 min-h-0 px-4 pt-5 pb-4 flex items-end justify-center">
                 <LookbookFigureThumb
@@ -947,7 +947,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
             {/* SUBMISSION FORM */}
             <form
               onSubmit={handlePublishLook}
-              className="flex flex-col min-h-0 max-h-[58dvh] md:max-h-[92dvh]"
+              className="flex flex-col min-h-0 md:max-h-[92dvh]"
             >
               <div className="px-5 pt-4 pb-3 border-b border-neutral-100 flex items-center justify-between gap-3">
                 <div>
@@ -955,10 +955,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                     className="text-base sm:text-lg font-extrabold text-[#111111]"
                     style={{ fontFamily: 'var(--font-heading)' }}
                   >
-                    Submit to WClub Social Grid
+                    Post to WClub Fits
                   </h3>
                   <p className="text-xs text-neutral-500">
-                    Share a 3D character build or styled outfit look with everyone.
+                    Share a 3D character build or styled outfit fit with everyone.
                   </p>
                 </div>
                 <button
@@ -972,14 +972,14 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               </div>
 
               <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-                {/* LOOK CATEGORY */}
+                {/* FIT CATEGORY */}
                 <div>
-                  <div className="text-xs font-bold text-neutral-700 mb-1.5">Look Type</div>
+                  <div className="text-xs font-bold text-neutral-700 mb-1.5">Fit Type</div>
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        { id: 'character_3d', label: '3D Character Look' },
-                        { id: 'outfit_look', label: 'Outfit Look' },
+                        { id: 'character_3d', label: '3D Fit' },
+                        { id: 'outfit_look', label: 'Styled Fit' },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -1124,7 +1124,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       htmlFor="social-look-title"
                       className="block text-xs font-bold text-neutral-700 mb-1"
                     >
-                      Look Title
+                      Fit Title
                     </label>
                     <input
                       id="social-look-title"
@@ -1214,7 +1214,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   disabled={submitting}
                   className="h-10 px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  {submitting ? 'Publishing...' : 'Publish to Looks Grid'}
+                  {submitting ? 'Publishing...' : 'Publish to Fits'}
                 </button>
               </div>
             </form>

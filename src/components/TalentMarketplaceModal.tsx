@@ -8,6 +8,7 @@ import {
   Briefcase,
   CheckCircle2,
   Copy,
+  DollarSign,
   ExternalLink,
   Link2,
   MapPin,
@@ -51,6 +52,7 @@ import { MarketplaceFeaturedListingsSection } from './MarketplaceFeaturedListing
 import { CollabBundlesSection } from './CollabBundlesSection';
 import { CollabOffersBoard } from './CollabOffersBoard';
 import { UgcAdExchangeWorkspace } from './UgcAdExchangeWorkspace';
+import { UgcCashPayPanel } from './UgcCashPayPanel';
 import { shareFeatureLink } from '../utils/shareFeature';
 import { ToyTone } from './ToyIconPlate';
 
@@ -121,7 +123,8 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
   onTriggerHaptic,
   onShowToast,
 }) => {
-  const [viewMode, setViewMode] = useState<'exchange' | 'creators' | 'planner'>('exchange');
+  const [viewMode, setViewMode] = useState<'exchange' | 'pay' | 'creators' | 'planner'>('exchange');
+  const [cashRecipientId, setCashRecipientId] = useState<string | null>(null);
   const [bookingTarget, setBookingTarget] = useState<BookingCreatorTarget | null>(null);
   const [bookingPreset, setBookingPreset] = useState<BookingServicePreset | null>(null);
   const [selectedCity, setSelectedCity] = useState<string>('ALL');
@@ -379,6 +382,18 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               type="button"
               onClick={() => {
                 onTriggerHaptic(8);
+                setViewMode('pay');
+              }}
+              className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs transition-colors"
+            >
+              <DollarSign className="w-3.5 h-3.5 stroke-[2.75] shrink-0" />
+              <span>Pay &amp; Request</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(8);
                 onNavigateModal('profile');
               }}
               className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs transition-colors"
@@ -409,8 +424,8 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
         </div>
       </div>
 
-      {/* Unified Umbrella Navigation: UGC Ad Exchange · Deals & Bookings · Talent Directory */}
-      <div className="grid grid-cols-3 sm:inline-grid w-full sm:w-auto gap-1 p-1 rounded-xl bg-slate-200/70">
+      {/* Unified Umbrella Navigation: UGC Ad Exchange · Pay & Request · Deals & Bookings · Talent Directory */}
+      <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-4 w-full sm:w-auto gap-1 p-1 rounded-xl bg-slate-200/70">
         <button
           type="button"
           onClick={() => {
@@ -425,6 +440,21 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
         >
           <span className="sm:hidden">UGC Exchange</span>
           <span className="hidden sm:inline">UGC Ad Exchange</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(5);
+            setViewMode('pay');
+          }}
+          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-extrabold cursor-pointer whitespace-nowrap truncate inline-flex items-center justify-center gap-1 transition-colors ${
+            viewMode === 'pay'
+              ? 'bg-[#00D632] text-[#052E16] shadow-xs'
+              : 'text-slate-700 hover:text-slate-900'
+          }`}
+        >
+          <DollarSign className="w-3.5 h-3.5 stroke-[2.75] shrink-0" />
+          <span>Pay &amp; Request</span>
         </button>
         <button
           type="button"
@@ -468,6 +498,19 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
           ugcBookings={ugcBookings}
           isVipMember={isVipMember}
           onBookingCompleted={onBookingCompleted}
+          onNavigateProfile={() => onNavigateModal('profile')}
+          onTriggerHaptic={onTriggerHaptic}
+          onShowToast={onShowToast}
+        />
+      )}
+
+      {/* VIEW: CASH APP-STYLE PAY & REQUEST */}
+      {viewMode === 'pay' && (
+        <UgcCashPayPanel
+          currentProfile={currentProfile}
+          profiles={profiles}
+          initialRecipientProfileId={cashRecipientId}
+          onClearInitialRecipient={() => setCashRecipientId(null)}
           onNavigateProfile={() => onNavigateModal('profile')}
           onTriggerHaptic={onTriggerHaptic}
           onShowToast={onShowToast}
@@ -746,6 +789,21 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                       );
                     })()}
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {currentProfile?.profileId !== creator.profileId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onTriggerHaptic(6);
+                            setCashRecipientId(creator.profileId);
+                            setViewMode('pay');
+                          }}
+                          aria-label={`Pay or request money from ${creator.displayName}`}
+                          className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-xs font-extrabold cursor-pointer whitespace-nowrap inline-flex items-center gap-0.5 transition-colors"
+                        >
+                          <DollarSign className="w-3.5 h-3.5 stroke-[2.75]" />
+                          <span>Pay</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {

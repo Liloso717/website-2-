@@ -2142,5 +2142,75 @@ service cloud.firestore {
                     );
       allow delete: if isValidId(lookId) && (isAdmin() || (hasAnyAuth() && existing().ownerUid == request.auth.uid));
     }
+
+    // Entity Validation: UgcTransfer (Peer-to-peer UGC Marketplace Pay & Request — zero PII)
+    function isValidUgcTransfer(data) {
+      return data.keys().hasAll([
+               'transferId', 'transferType', 'amountUsd',
+               'fromProfileId', 'fromName', 'fromHandle',
+               'toProfileId', 'toName', 'toHandle',
+               'status', 'ownerUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'transferId', 'transferType', 'amountUsd', 'note',
+               'fromProfileId', 'fromName', 'fromHandle',
+               'toProfileId', 'toName', 'toHandle',
+               'status', 'ownerUid', 'createdAt', 'updatedAt', 'settledAt'
+             ]) &&
+             isValidId(data.transferId) &&
+             data.transferType in ['pay', 'request'] &&
+             data.amountUsd is number && data.amountUsd >= 1 && data.amountUsd <= 50000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 160)) &&
+             isValidId(data.fromProfileId) &&
+             isValidId(data.toProfileId) &&
+             data.fromProfileId != data.toProfileId &&
+             data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 60 &&
+             data.fromHandle is string && data.fromHandle.size() >= 1 && data.fromHandle.size() <= 32 &&
+             data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 60 &&
+             data.toHandle is string && data.toHandle.size() >= 1 && data.toHandle.size() <= 32 &&
+             data.status in ['pending', 'completed', 'declined', 'cancelled'] &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40 &&
+             (!('settledAt' in data) || (data.settledAt is string && data.settledAt.size() <= 40));
+    }
+
+    // UGC Marketplace Cash App-Style Pay & Request Transfers (zero PII, terminal state locked)
+    match /ugc_transfers/{transferId} {
+      allow read: if true;
+      allow create: if hasAnyAuth() &&
+                    isValidId(transferId) &&
+                    stampsOwnUid() &&
+                    incoming().transferId == transferId &&
+                    isValidUgcTransfer(incoming()) &&
+                    (
+                      (incoming().transferType == 'pay' && incoming().status == 'completed') ||
+                      (incoming().transferType == 'request' && incoming().status == 'pending')
+                    );
+      allow update: if hasAnyAuth() &&
+                    isValidId(transferId) &&
+                    isValidUgcTransfer(incoming()) &&
+                    incoming().transferId == existing().transferId &&
+                    incoming().transferType == existing().transferType &&
+                    incoming().amountUsd == existing().amountUsd &&
+                    incoming().fromProfileId == existing().fromProfileId &&
+                    incoming().toProfileId == existing().toProfileId &&
+                    incoming().ownerUid == existing().ownerUid &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (
+                        existing().status == 'pending' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'settledAt']) &&
+                        (
+                          // Action 1: Requester cancels their own pending request
+                          (existing().ownerUid == request.auth.uid && incoming().status == 'cancelled') ||
+                          // Action 2: Recipient pays or declines a pending request
+                          (existing().ownerUid != request.auth.uid && incoming().status in ['completed', 'declined'])
+                        )
+                      )
+                    );
+      allow delete: if isValidId(transferId) && isAdmin();
+    }
   }
 }

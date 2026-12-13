@@ -1174,7 +1174,7 @@ export function SocialWallModal({
   const sectionTitle =
     sectionTab === 'chat'
       ? chatSubView === 'looks'
-        ? 'WClub Social · 3D Looks'
+        ? 'WClub Social · Fits'
         : chatSubView === 'deals'
         ? 'Talent & Deals'
         : chatSubView === 'feed'
@@ -1214,7 +1214,7 @@ export function SocialWallModal({
   }> = [
         {
           id: 'looks',
-          label: '3D Looks Grid',
+          label: 'Fits',
           meta: 'Player 3D & outfit fits',
           active: sectionTab === 'chat' && chatSubView === 'looks',
           Icon: LayoutGrid,
@@ -1439,11 +1439,11 @@ export function SocialWallModal({
   return (
     <div
       ref={containerRef}
-      className="@container relative rounded-[28px] bg-white text-[#111111] animate-fadeIn overflow-hidden"
+      className="@container relative rounded-2xl sm:rounded-[26px] bg-white text-[#111111] animate-fadeIn overflow-x-clip"
     >
       <div className="flex items-start">
       {/* WIDE: left sidebar with every Social section */}
-      <aside className="hidden @3xl:block w-60 shrink-0 self-stretch border-r border-neutral-100 p-3">
+      <aside className="hidden @3xl:block w-52 @5xl:w-60 shrink-0 self-stretch border-r border-neutral-100 p-2.5 @5xl:p-3">
         <div className="sticky top-3 space-y-3">
           <div className="px-3 pt-1 text-lg font-extrabold text-[#111111]">WClub Social</div>
           {renderSocialNav()}
@@ -1452,7 +1452,7 @@ export function SocialWallModal({
 
       <div className="flex-1 min-w-0">
       {/* MINIMALIST MINI-APP TOP BAR: [Menu]   [★ Starburst]   [Bell] */}
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md px-3 sm:px-4 pt-2.5 sm:pt-3.5 pb-2 sm:pb-2.5 flex items-center justify-between gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => {
@@ -1521,17 +1521,17 @@ export function SocialWallModal({
         </button>
       </header>
 
-      {/* CLEAN 3-TAB BAR: 3D LOOKS · FOR YOU · PROFILE */}
+      {/* CLEAN 3-TAB BAR: FITS · FOR YOU · PROFILE */}
       <div
         role="tablist"
         aria-label="WClub Social tabs"
-        className="grid grid-cols-3 border-b border-neutral-100 bg-white"
+        className="grid grid-cols-3 border-b border-neutral-200/80 bg-white"
       >
         {(
           [
             {
               id: 'looks',
-              label: '3D Looks',
+              label: 'Fits',
               active: sectionTab === 'chat' && chatSubView === 'looks',
               onClick: () => {
                 setSectionTab('chat');
@@ -1568,7 +1568,7 @@ export function SocialWallModal({
             role="tab"
             aria-selected={active}
             onClick={onClick}
-            className={`relative py-3 text-[13px] font-bold text-center cursor-pointer transition-colors ${
+            className={`relative min-h-[44px] py-2.5 text-[13px] sm:text-sm font-bold text-center cursor-pointer transition-colors ${
               active
                 ? 'text-[#0F1419]'
                 : 'text-neutral-500 hover:bg-neutral-50 hover:text-[#0F1419]'
@@ -1589,19 +1589,19 @@ export function SocialWallModal({
       {/* PHONE: Twitter-style slide-out drawer with every Social section + analytics & marketplace */}
       {showAppMenu && (
         <div
-          className="@3xl:hidden absolute inset-0 z-40 flex animate-fadeIn"
+          className="@3xl:hidden fixed inset-0 z-50 flex animate-fadeIn"
           role="dialog"
           aria-modal="true"
           aria-label="WClub Social menu"
         >
-          <div className="w-[86%] max-w-[340px] h-full bg-white shadow-2xl overflow-y-auto p-3 pb-8 space-y-4">
+          <div className="w-[86%] max-w-[340px] h-full bg-white shadow-2xl overflow-y-auto p-3.5 pb-10 space-y-4">
             <div className="flex items-center justify-between px-1 pt-1">
               <span className="text-base font-extrabold text-[#111111]">WClub Social</span>
               <button
                 type="button"
                 onClick={() => setShowAppMenu(false)}
                 aria-label="Close menu"
-                className="w-10 h-10 rounded-full hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
+                className="w-11 h-11 rounded-full hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1613,21 +1613,21 @@ export function SocialWallModal({
             type="button"
             aria-label="Close menu"
             onClick={() => setShowAppMenu(false)}
-            className="flex-1 bg-black/40 cursor-default"
+            className="flex-1 bg-black/45 backdrop-blur-[2px] cursor-default"
           />
         </div>
       )}
 
       {/* SUB-TABS WHEN IN MESSAGES / NOTIFICATIONS */}
       {isMessagesMode && (
-        <div className="px-4 pb-2.5 border-b border-neutral-100 flex flex-wrap items-center gap-2">
+        <div className="px-3 sm:px-4 py-2 border-b border-neutral-100 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
               setChatSubView('room');
               onTriggerHaptic(5);
             }}
-            className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               chatSubView === 'room'
                 ? 'bg-[#111111] text-white'
                 : 'bg-[#F4F4F6] text-neutral-600 hover:text-[#111111]'
@@ -1643,7 +1643,7 @@ export function SocialWallModal({
               setChatSubView('announcements');
               onTriggerHaptic(5);
             }}
-            className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               chatSubView === 'announcements'
                 ? 'bg-[#111111] text-white'
                 : 'bg-[#F4F4F6] text-neutral-600 hover:text-[#111111]'
@@ -1659,7 +1659,7 @@ export function SocialWallModal({
               setChatSubView('mentions');
               onTriggerHaptic(5);
             }}
-            className={`min-h-[34px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            className={`min-h-[40px] px-3.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
               chatSubView === 'mentions'
                 ? 'bg-[#111111] text-white'
                 : 'bg-[#F4F4F6] text-neutral-600 hover:text-[#111111]'
@@ -3669,7 +3669,7 @@ export function SocialWallModal({
       </div>
 
       {/* WIDE: right sidebar with analytics & UGC marketplace */}
-      <aside className="hidden @5xl:block w-72 shrink-0 self-stretch border-l border-neutral-100 p-3">
+      <aside className="hidden @5xl:block w-68 shrink-0 self-stretch border-l border-neutral-100 p-3">
         <div className="sticky top-3">{renderSocialRail()}</div>
       </aside>
       </div>

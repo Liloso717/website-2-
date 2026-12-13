@@ -1982,6 +1982,43 @@
         "remixCount",
         "createdAt"
       ]
+    },
+    "UgcTransfer": {
+      "title": "UgcTransfer",
+      "description": "Peer-to-peer UGC Marketplace Pay & Request transfer record (zero PII)",
+      "type": "object",
+      "properties": {
+        "transferId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transferType": { "type": "string", "enum": ["pay", "request"] },
+        "amountUsd": { "type": "number" },
+        "note": { "type": "string", "maxLength": 160 },
+        "fromProfileId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "fromHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "toProfileId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "toHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["pending", "completed", "declined", "cancelled"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "settledAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "transferId",
+        "transferType",
+        "amountUsd",
+        "fromProfileId",
+        "fromName",
+        "fromHandle",
+        "toProfileId",
+        "toName",
+        "toHandle",
+        "status",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -2140,6 +2177,10 @@
     "/social_looks/{lookId}": {
       "schema": "SocialLook",
       "description": "Player-submitted 3D character looks and outfit looks showcased in the WClub Social Looks Grid (zero PII)"
+    },
+    "/ugc_transfers/{transferId}": {
+      "schema": "UgcTransfer",
+      "description": "Cash App-style peer-to-peer Pay & Request transfers between creators and brands in the UGC Marketplace (zero PII)"
     }
   }
 }

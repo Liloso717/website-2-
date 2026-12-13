@@ -80,6 +80,7 @@ import {
 } from './utils/virtualWallet';
 import {
   evaluateRunwayReportCard,
+  saveBestRunwayReportCard,
   RunwayReportCard,
 } from './utils/runwayReportCard';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
@@ -1362,16 +1363,16 @@ export function DressUpStudio({
     soundEngine.playShutter();
     haptics.triggerTap();
     setIsToolsMenuOpen(false);
-    setReportCard(
-      evaluateRunwayReportCard({
-        equippedItems,
-        colorwayId,
-        backdropId,
-        poseId: activePoseId,
-        dripStats,
-        editionTitle,
-      })
-    );
+    const nextReport = evaluateRunwayReportCard({
+      equippedItems,
+      colorwayId,
+      backdropId,
+      poseId: activePoseId,
+      dripStats,
+      editionTitle,
+    });
+    saveBestRunwayReportCard(nextReport);
+    setReportCard(nextReport);
   }, [equippedItems, colorwayId, backdropId, activePoseId, dripStats, editionTitle, haptics]);
 
   const hasAnyPortalModalOpen =

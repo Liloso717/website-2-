@@ -25,13 +25,6 @@ export interface JudgeVerdict {
   comment: string;
 }
 
-export interface ReportCardCheck {
-  id: string;
-  label: string;
-  met: boolean;
-  detail: string;
-}
-
 export interface RunwayReportCard {
   fitTitle: string;
   totalScore: number; // 0 .. 100
@@ -39,7 +32,6 @@ export interface RunwayReportCard {
   grade: 'S+' | 'S' | 'A' | 'B' | 'C';
   verdictLabel: string;
   isHighScore: boolean;
-  checks: ReportCardCheck[];
   synergies: StyleSynergy[];
   judges: JudgeVerdict[];
   breakdown: {
@@ -187,7 +179,6 @@ export function evaluateRunwayReportCard(params: {
   const hasShadesOrHat = items.some(
     (i) => i.category === 'shades' || i.category === 'headwear'
   );
-  const hasLayeredFit = items.length >= 3 || categories.size >= 2;
   const hasStageOrPose = backdropId !== 'studio' || poseId !== 'default' || colorwayId !== 'chocolate';
 
   const synergies = detectSynergies(items, colorwayId, backdropId, poseId);
@@ -332,33 +323,6 @@ export function evaluateRunwayReportCard(params: {
     },
   ];
 
-  const checks: ReportCardCheck[] = [
-    {
-      id: 'layers',
-      label: 'Layered Silhouette',
-      met: hasLayeredFit,
-      detail: `${items.length} pcs`,
-    },
-    {
-      id: 'bling',
-      label: 'Iced Bling / Jewelry',
-      met: hasBling,
-      detail: hasBling ? 'Equipped' : 'Add Bling',
-    },
-    {
-      id: 'topoff',
-      label: 'Shades or Headwear',
-      met: hasShadesOrHat,
-      detail: hasShadesOrHat ? 'Equipped' : 'Optional',
-    },
-    {
-      id: 'stage-pose',
-      label: 'Stage, Finish or Pose',
-      met: hasStageOrPose,
-      detail: hasStageOrPose ? 'Styled' : 'Default',
-    },
-  ];
-
   return {
     fitTitle: editionTitle,
     totalScore,
@@ -366,7 +330,6 @@ export function evaluateRunwayReportCard(params: {
     grade,
     verdictLabel,
     isHighScore: stars >= 3,
-    checks,
     synergies,
     judges,
     breakdown: {
@@ -379,4 +342,46 @@ export function evaluateRunwayReportCard(params: {
     dripScore: dripStats.score,
     auraScore: dripStats.aura,
   };
+}
+
+const BEST_REPORT_STORAGE_KEY = 'wcb_best_runway_report_v1';
+
+export interface BestRunwayReportSummary {
+  score: number;
+  grade: RunwayReportCard['grade'];
+  fitTitle: string;
+  updatedAt: string;
+}
+
+export function loadBestRunwayReportCard(): BestRunwayReportSummary | null {
+  try {
+    const raw = window.localStorage.getItem(BEST_REPORT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BestRunwayReportSummary>;
+    if (typeof parsed.score !== 'number' || !parsed.grade) return null;
+    return {
+      score: parsed.score,
+      grade: parsed.grade,
+      fitTitle: typeof parsed.fitTitle === 'string' ? parsed.fitTitle : 'Fit',
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveBestRunwayReportCard(card: RunwayReportCard): void {
+  try {
+    const existing = loadBestRunwayReportCard();
+    if (existing && existing.score > card.totalScore) return;
+    const summary: BestRunwayReportSummary = {
+      score: card.totalScore,
+      grade: card.grade,
+      fitTitle: card.fitTitle,
+      updatedAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(BEST_REPORT_STORAGE_KEY, JSON.stringify(summary));
+  } catch {
+    // Ignore storage quota errors
+  }
 }

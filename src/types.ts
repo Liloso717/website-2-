@@ -884,6 +884,27 @@ export interface UgcBooking {
   completedAt?: string;
 }
 
+export type UgcTransferType = 'pay' | 'request';
+export type UgcTransferStatus = 'pending' | 'completed' | 'declined' | 'cancelled';
+
+export interface UgcTransfer {
+  transferId: string;
+  transferType: UgcTransferType;
+  amountUsd: number;
+  note?: string;
+  fromProfileId: string;
+  fromName: string;
+  fromHandle: string;
+  toProfileId: string;
+  toName: string;
+  toHandle: string;
+  status: UgcTransferStatus;
+  ownerUid: string;
+  createdAt: string;
+  updatedAt: string;
+  settledAt?: string;
+}
+
 export type UgcAdChannel = 'youtube' | 'instagram' | 'tiktok' | 'multi';
 export type UgcAdFormat =
   | 'midroll_60s'

@@ -40,7 +40,7 @@ export interface TopFriend {
 
 export const FRIEND_WEIGHTS = { profile: 0.45, ugc: 0.25, fit: 0.3 };
 
-function bestFitReport(fits: FriendFit[]): { score: number; grade: string | null } {
+export function bestFitReport(fits: FriendFit[]): { score: number; grade: string | null } {
   let best = { score: 0, grade: null as string | null };
   for (const fit of fits) {
     if (!fit.itemIds.length) continue;

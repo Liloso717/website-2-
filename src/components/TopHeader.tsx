@@ -113,7 +113,7 @@ export const TopHeader = React.memo(function TopHeader({
         {
           id: 'club',
           label: 'WClub Social',
-          meta: '3D Looks · Feed · VIP',
+          meta: 'Fits · Feed · VIP',
           plateTone: 'navy',
           Icon: Trophy,
         },

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookmarkPlus,
-  Check,
   Flame,
   Share2,
   Sparkles,
@@ -22,7 +21,7 @@ interface RunwayJudgeRevealModalProps {
 /**
  * Standalone Runway Report Card modal.
  * Sequentially flips 3 Judge Score Paddles (Mr. Biggs, Velvet V, DJ 615), then reveals
- * the overall fit grade, 1–5 star rating, fit checklist, and score breakdown.
+ * the overall fit grade, 1–5 star rating, and score breakdown.
  */
 export const RunwayJudgeRevealModal: React.FC<RunwayJudgeRevealModalProps> = ({
   report,
@@ -256,40 +255,12 @@ export const RunwayJudgeRevealModal: React.FC<RunwayJudgeRevealModalProps> = ({
                     </div>
                   )}
 
-                  {/* Fit Checklist & Score Breakdown */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="rounded-2xl bg-[#FFFDF7] border border-[#1B1815]/15 p-3 space-y-1.5">
-                      <div className="text-[11px] font-black uppercase tracking-wider text-[#6D5F4D]">
-                        Fit Checklist
-                      </div>
-                      {report.checks.map((c) => (
-                        <div
-                          key={c.id}
-                          className="flex items-center justify-between gap-2 text-xs font-bold"
-                        >
-                          <span className="inline-flex items-center gap-1.5 truncate">
-                            <span
-                              className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                                c.met ? 'bg-[#34C786] text-white' : 'bg-[#E7DEC8] text-[#6D5F4D]'
-                              }`}
-                            >
-                              {c.met ? <Check className="w-2.5 h-2.5 stroke-[3]" /> : <X className="w-2.5 h-2.5" />}
-                            </span>
-                            <span className={c.met ? 'text-[#1B1815]' : 'text-[#6D5F4D]'}>
-                              {c.label}
-                            </span>
-                          </span>
-                          <span className="font-mono-tabular text-[11px] font-bold text-[#6D5F4D] shrink-0">
-                            {c.detail}
-                          </span>
-                        </div>
-                      ))}
+                  {/* Score Breakdown */}
+                  <div className="rounded-2xl bg-[#FFFDF7] border border-[#1B1815]/15 p-3 sm:p-3.5 space-y-2">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#6D5F4D]">
+                      Score Breakdown
                     </div>
-
-                    <div className="rounded-2xl bg-[#FFFDF7] border border-[#1B1815]/15 p-3 space-y-1.5">
-                      <div className="text-[11px] font-black uppercase tracking-wider text-[#6D5F4D]">
-                        Score Breakdown
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5">
                       <div className="flex justify-between text-xs font-bold">
                         <span>Silhouette &amp; Layers</span>
                         <span className="font-mono-tabular">+{report.breakdown.silhouettePoints}</span>
@@ -321,7 +292,7 @@ export const RunwayJudgeRevealModal: React.FC<RunwayJudgeRevealModalProps> = ({
               <button
                 type="button"
                 onClick={onSaveLook}
-                className="h-9 px-3 rounded-full bg-white hover:bg-[#FAF3E1] border border-[#1B1815]/25 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-3.5 rounded-full bg-white hover:bg-[#FAF3E1] border border-[#1B1815]/25 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <BookmarkPlus className="w-3.5 h-3.5 text-[#0D2F8A]" />
                 <span>Save Look</span>
@@ -329,7 +300,7 @@ export const RunwayJudgeRevealModal: React.FC<RunwayJudgeRevealModalProps> = ({
               <button
                 type="button"
                 onClick={onShareFit}
-                className="h-9 px-3 rounded-full bg-white hover:bg-[#FAF3E1] border border-[#1B1815]/25 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-3.5 rounded-full bg-white hover:bg-[#FAF3E1] border border-[#1B1815]/25 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5 text-[#0D2F8A]" />
                 <span>Share</span>
@@ -339,7 +310,7 @@ export const RunwayJudgeRevealModal: React.FC<RunwayJudgeRevealModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-4 rounded-full bg-[#34C786] hover:bg-[#23B574] text-[#1B1815] border-2 border-[#1B1815] shadow-[2px_2px_0_#1B1815] font-display font-black text-xs inline-flex items-center gap-1.5 cursor-pointer active:translate-y-0.5"
+              className="min-h-[40px] px-4 rounded-full bg-[#34C786] hover:bg-[#23B574] text-[#1B1815] border-2 border-[#1B1815] shadow-[2px_2px_0_#1B1815] font-display font-black text-xs inline-flex items-center gap-1.5 cursor-pointer active:translate-y-0.5"
             >
               <span>Keep Styling</span>
             </button>

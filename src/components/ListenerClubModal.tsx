@@ -1105,7 +1105,7 @@ export function ListenerClubModal({
           className={
             isProfileDetailActive
               ? 'hidden'
-              : 'rounded-[30px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-hidden animate-fadeIn'
+              : 'rounded-2xl sm:rounded-[28px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-x-clip animate-fadeIn'
           }
         >
           {renderSocialWall
