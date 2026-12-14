@@ -274,10 +274,12 @@ const PAPER_GRAIN_BG =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E\")";
 
 /** Iconic "THE WEARS" toggle emblem from editorial streetwear fit breakdowns */
-const TheWearsToggleMark: React.FC<{ compact?: boolean }> = ({ compact }) => (
+const TheWearsToggleMark: React.FC<{ compact?: boolean; on?: boolean }> = ({ compact, on = true }) => (
   <span
     aria-hidden="true"
-    className={`inline-flex items-center rounded-full bg-[#0E0E0E] border-[1.5px] border-[#0E0E0E] shrink-0 ${
+    className={`inline-flex items-center rounded-full border-[1.5px] border-[#0E0E0E] shrink-0 ${
+      on ? 'justify-end bg-[#0E0E0E]' : 'justify-start bg-[#0E0E0E]/35'
+    } ${
       compact ? 'w-6 h-3.5 p-[2px]' : 'w-8 h-4.5 p-[2px]'
     }`}
   >
@@ -307,6 +309,12 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
   const reducedMotion = useMemo(() => prefersReducedMotion(), []);
   const [isPlaying, setIsPlaying] = useState(!reducedMotion);
   const [manualAngleIdx, setManualAngleIdx] = useState<number | null>(null);
+  // "The Wears" outfit breakdown: a side column on wider screens. On phones it
+  // starts hidden so the catwalk (and the model on it) gets the full width,
+  // and opens over the catwalk when toggled.
+  const [wearsOpen, setWearsOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= 640
+  );
   const [figure, setFigure] = useState(() => {
     const start = sampleWalk(
       reducedMotion ? MARK_REST_MS : 0,
@@ -566,12 +574,18 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <div className="hidden min-[460px]:inline-flex items-center gap-1.5">
-            <span className="font-display font-black text-[12px] sm:text-[15px] uppercase tracking-[-0.02em] text-[#0E0E0E]">
+          <button
+            type="button"
+            onClick={() => setWearsOpen((v) => !v)}
+            aria-pressed={wearsOpen}
+            aria-label={wearsOpen ? 'Hide the outfit breakdown' : 'Show the outfit breakdown'}
+            className={`inline-flex items-center gap-1.5 cursor-pointer ${wearsOpen ? '' : 'opacity-60'}`}
+          >
+            <span className="font-display font-black text-[11px] sm:text-[15px] uppercase tracking-[-0.02em] text-[#0E0E0E]">
               THE WEARS
             </span>
-            <TheWearsToggleMark compact />
-          </div>
+            <TheWearsToggleMark compact on={wearsOpen} />
+          </button>
 
           <div className="inline-flex items-center gap-1">
             <button
@@ -622,9 +636,10 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
         </div>
 
         {/* LEFT EDITORIAL "THE WEARS" FIT BREAKDOWN RAIL */}
+        {wearsOpen && (
         <aside
           aria-label="The Wears runway outfit breakdown"
-          className="w-[146px] min-[400px]:w-[164px] sm:w-[228px] md:w-[268px] lg:w-[292px] shrink-0 border-r-[1.5px] border-[#0E0E0E] bg-[#F5F4F0]/95 flex flex-col min-h-0 z-20"
+          className="max-sm:absolute max-sm:left-0 max-sm:top-9 max-sm:bottom-0 max-sm:z-40 max-sm:shadow-[6px_0_18px_rgba(0,0,0,0.35)] w-[168px] sm:w-[228px] md:w-[268px] lg:w-[292px] shrink-0 border-r-[1.5px] border-[#0E0E0E] bg-[#F5F4F0]/95 flex flex-col min-h-0 z-20"
         >
           {/* Bold Condensed Headline + THE WEARS Toggle Subheader */}
           <div className="px-2 sm:px-3 pt-2 pb-1.5 sm:pt-2.5 sm:pb-2 shrink-0">
@@ -791,6 +806,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
             </div>
           </div>
         </aside>
+        )}
 
         {/* RIGHT COMMANDING FULL-BLEED LIVE PERSPECTIVE RUNWAY CATWALK */}
         <div
