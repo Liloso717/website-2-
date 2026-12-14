@@ -149,10 +149,20 @@ function getBackdropPalette(backdropId: string): BackdropPalette {
 const FLOOR_Y = -0.32;
 const DECK_TOP_Y = -0.11;
 const SNEAKER_CLEARANCE = 0.022;
-const AVATAR_WORLD_H = 2.74;
+const AVATAR_WORLD_H = 2.9;
+
+/**
+ * Height of the avatar plane so the figure inside it is always AVATAR_WORLD_H
+ * tall, whichever base model or outfit is on. The old clamp (2.62 to 3.15)
+ * shrank models whose picture has extra empty space around them, so some
+ * bases (and any look with a tall hat) came out mini.
+ */
+function avatarPlaneHeight(contentHeightRatio: number): number {
+  return AVATAR_WORLD_H / Math.min(1, Math.max(0.35, contentHeightRatio));
+}
 const AVATAR_RELIEF_DEPTH = 0.21;
 const CAMERA_BASE_Y = 1.34;
-const CAMERA_BASE_Z = 7.55;
+const CAMERA_BASE_Z = 7.25;
 const CAMERA_LOOK_Y = 1.24;
 
 // Scratch objects (zero per-frame allocations)
@@ -973,8 +983,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         // Resize avatar mesh aspect to match composited canvas proportions while
         // keeping the opaque figure height consistent and sneakers grounded on deck
         const aspect = rendered.width / Math.max(1, rendered.height);
-        const targetPlaneH = AVATAR_WORLD_H / Math.max(0.72, relief.contentHeightRatio);
-        const clampedPlaneH = Math.min(3.15, Math.max(2.62, targetPlaneH));
+        const clampedPlaneH = avatarPlaneHeight(relief.contentHeightRatio);
         const planeW = clampedPlaneH * aspect;
 
         const frontMesh = avatarMeshRef.current;
@@ -1219,8 +1228,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       const offscreen = avatarOffscreenCanvasRef.current;
       const relief = avatarReliefRef.current;
       const aspect = offscreen.width / Math.max(1, offscreen.height);
-      const targetPlaneH = AVATAR_WORLD_H / Math.max(0.72, relief.contentHeightRatio);
-      const clampedPlaneH = Math.min(3.15, Math.max(2.62, targetPlaneH));
+      const clampedPlaneH = avatarPlaneHeight(relief.contentHeightRatio);
       const planeW = clampedPlaneH * aspect;
       const segX = isMobile ? 36 : 56;
       const segY = isMobile ? 56 : 84;
