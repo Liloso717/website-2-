@@ -32,6 +32,19 @@ import {
   PIECE_MOTION,
   PIECE_MOTION_3D,
 } from '../utils/pieceMotion';
+import {
+  createPendulum,
+  createRigState,
+  fallbackLandmarks,
+  measureLandmarksFromAlpha,
+  nudgeRig,
+  Pendulum,
+  pokeRig,
+  RigLandmarks,
+  stepPendulum,
+  stepRig,
+  warpPoint,
+} from '../utils/liveRig';
 
 export interface ThreeDressUpStageProps {
   equippedItems: EquippedItem[];
@@ -799,6 +812,12 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
   const currentOrbitDegRef = useRef<number>(pedestalDeg);
   const settleEnergyRef = useRef<number>(0);
 
+  // Live model motion (Live2D-style): the avatar mesh breathes, leans and looks
+  // toward the pointer, bounces on tap, and hanging chains swing on springs.
+  const liveRigRef = useRef(createRigState());
+  const pointerMovedAtRef = useRef<number>(-1e9);
+  const pendulumsRef = useRef<Map<string, Pendulum>>(new Map());
+
   // Sync external pedestalDeg step changes smoothly when user is not dragging the podium
   useEffect(() => {
     if (!dragOrbitRef.current?.active) {
@@ -810,6 +829,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
   useEffect(() => {
     if (equipPulse > 0 || posePulse > 0) {
       settleEnergyRef.current = 1.0;
+      nudgeRig(liveRigRef.current);
     }
   }, [equipPulse, posePulse]);
 
@@ -1354,6 +1374,56 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         : null;
     visibilityObserver?.observe(container);
 
+    // Live model motion state for this scene
+    const warpCache: {
+      front: THREE.BufferGeometry | null;
+      back: THREE.BufferGeometry | null;
+      frontRest: Float32Array;
+      backRest: Float32Array;
+      w: number;
+      h: number;
+      aspect: number;
+      lm: RigLandmarks | null;
+      warped: boolean;
+    } = {
+      front: null,
+      back: null,
+      frontRest: new Float32Array(0),
+      backRest: new Float32Array(0),
+      w: 1,
+      h: 1,
+      aspect: 1,
+      lm: null,
+      warped: false,
+    };
+    const warpTmp = { u: 0, v: 0, angle: 0 };
+    const warpMesh = (
+      geo: THREE.BufferGeometry,
+      rest: Float32Array,
+      lm: RigLandmarks
+    ) => {
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      if (!pos || !uv || rest.length !== pos.array.length) return;
+      const arr = pos.array as Float32Array;
+      const st = liveRigRef.current;
+      for (let i = 0; i < pos.count; i++) {
+        const u = uv.getX(i);
+        const v = 1 - uv.getY(i);
+        warpPoint(u, v, lm, st, warpCache.aspect, warpTmp);
+        const i3 = i * 3;
+        arr[i3] = rest[i3] + (warpTmp.u - u) * warpCache.w;
+        arr[i3 + 1] = rest[i3 + 1] - (warpTmp.v - v) * warpCache.h;
+      }
+      pos.needsUpdate = true;
+    };
+    const restoreMesh = (geo: THREE.BufferGeometry | null, rest: Float32Array) => {
+      const pos = geo?.attributes.position;
+      if (!pos || rest.length !== pos.array.length) return;
+      (pos.array as Float32Array).set(rest);
+      pos.needsUpdate = true;
+    };
+
     const renderFrame = () => {
       if (disposed) return;
       if (!stageOnScreen) {
@@ -1540,6 +1610,64 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       avatarRig.position.y = idleBreathY;
       avatarRig.scale.set(1 + settlePop * 0.45, 1 + settlePop, 1);
 
+      // Live model motion: bend the avatar's own mesh (both shells) every frame.
+      const rigFront = avatarMeshRef.current;
+      const rigBack = avatarBackMeshRef.current;
+      const rigGeo = rigFront?.geometry as THREE.PlaneGeometry | undefined;
+      if (rigFront && rigBack && rigGeo && rigFront.visible && rigGeo !== warpCache.front) {
+        // New picture: remember the resting mesh and find the figure's outline
+        const params = rigGeo.parameters;
+        const relief = avatarReliefRef.current;
+        const offscreen = avatarOffscreenCanvasRef.current;
+        warpCache.front = rigGeo;
+        warpCache.back = rigBack.geometry as THREE.BufferGeometry;
+        warpCache.frontRest = new Float32Array(
+          rigGeo.attributes.position.array as ArrayLike<number>
+        );
+        warpCache.backRest = new Float32Array(
+          warpCache.back.attributes.position.array as ArrayLike<number>
+        );
+        warpCache.w = params?.width ?? 1;
+        warpCache.h = params?.height ?? 1;
+        warpCache.aspect = warpCache.w / Math.max(0.01, warpCache.h);
+        warpCache.lm = offscreen
+          ? measureLandmarksFromAlpha(offscreen)
+          : fallbackLandmarks(
+              relief ? 1 - relief.topUv : undefined,
+              relief ? 1 - relief.bottomUv : undefined
+            );
+        warpCache.warped = false;
+      }
+      const rigLm = warpCache.lm;
+      const rigOn =
+        !reduced &&
+        !!rigLm &&
+        rigLm.hasAlpha &&
+        !!warpCache.front &&
+        rigGeo === warpCache.front;
+      const rig = liveRigRef.current;
+      if (rigOn && rigLm && warpCache.front) {
+        const pn = pointerNormRef.current;
+        stepRig(
+          rig,
+          {
+            // The figure fills roughly the middle of the stage
+            x: Math.max(-1, Math.min(1, pn.x * 1.8)),
+            y: Math.max(-1, Math.min(1, (pn.y - 0.25) * 1.5)),
+            active: now - pointerMovedAtRef.current < 1400,
+          },
+          dt
+        );
+        warpMesh(warpCache.front, warpCache.frontRest, rigLm);
+        if (warpCache.back) warpMesh(warpCache.back, warpCache.backRest, rigLm);
+        warpCache.warped = true;
+      } else if (warpCache.warped) {
+        // Reduced motion turned on: put the mesh back at rest
+        restoreMesh(warpCache.front, warpCache.frontRest);
+        restoreMesh(warpCache.back, warpCache.backRest);
+        warpCache.warped = false;
+      }
+
       // Animate real 3D faceted emerald crystal hovering above the avatar's head
       const headTopY = avatarPlaneDimsRef.current.headTopY;
       const bobY = reduced ? 0 : Math.sin(elapsed * 2.15) * 0.048;
@@ -1608,13 +1736,32 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         let posY = anchorY + idleBreathY;
         let posZ = reliefClearance;
 
+        let bodyAngle = 0;
+        let swing = 0;
         if (isWorn) {
           posX = anchorX + sinA * radialDepth;
           posZ = cosA * radialDepth + reliefClearance;
+          if (rigOn && rigLm) {
+            // Ride along with the bending body so pieces stay glued on
+            const u = 0.5 + ((eq.x / 100 - 0.5) * 0.6) / warpCache.aspect;
+            const v = eq.y / 100;
+            warpPoint(u, v, rigLm, rig, warpCache.aspect, warpTmp);
+            posX += (warpTmp.u - u) * warpCache.w;
+            posY -= (warpTmp.v - v) * warpCache.h;
+            bodyAngle = warpTmp.angle;
+            if (PIECE_MOTION[eq.itemId] === 'sway') {
+              let pend = pendulumsRef.current.get(eq.instanceId);
+              if (!pend) {
+                pend = createPendulum();
+                pendulumsRef.current.set(eq.instanceId, pend);
+              }
+              swing = stepPendulum(pend, warpTmp.u * warpCache.aspect, dt, bodyAngle);
+            }
+          }
           entry.pivot.rotation.set(
             0.05,
             orbitRad,
-            -(eq.rotation * Math.PI) / 180
+            -(eq.rotation * Math.PI) / 180 - bodyAngle
           );
         } else {
           posY =
@@ -1667,7 +1814,14 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
               );
             }
           }
+          if (swing !== 0) {
+            // Chains and pendants hang and swing with the body's movement
+            entry.model.rotation.z += -swing * (eq.flipped ? -1 : 1);
+          }
         }
+      }
+      if (pendulumsRef.current.size > itemsRef.current.length + 12) {
+        pendulumsRef.current.clear();
       }
 
       // Smooth pointer camera parallax so the studio feels unmistakably 3D on hover
@@ -1750,6 +1904,23 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     if (rect.width <= 0 || rect.height <= 0) return;
     pointerNormRef.current.x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     pointerNormRef.current.y = (0.5 - (e.clientY - rect.top) / rect.height) * 2;
+    pointerMovedAtRef.current = performance.now();
+  };
+
+  // A tap on the model gives it a springy bounce away from the finger
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = mountRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const y = (0.5 - (e.clientY - rect.top) / rect.height) * 2;
+    pointerNormRef.current.x = x;
+    pointerNormRef.current.y = y;
+    pointerMovedAtRef.current = performance.now();
+    if (Math.abs(x) < 0.45 && y > -0.7 && !reducedMotionRef.current) {
+      pokeRig(liveRigRef.current, x);
+    }
   };
 
   const handlePointerLeave = () => {
@@ -1826,6 +1997,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
   return (
     <div
       onPointerMove={handlePointerMove}
+      onPointerDown={handleStagePointerDown}
       onPointerLeave={handlePointerLeave}
       className={`relative w-full h-full overflow-hidden ${className}`}
     >
