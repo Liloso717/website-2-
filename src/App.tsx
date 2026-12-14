@@ -110,10 +110,8 @@ import {
   getDoc,
   setDoc,
 } from 'firebase/firestore';
-import {
-  SOUNDCLOUD_ALL_109_TRACKS,
-  SoundCloudTrackItem,
-} from './data/soundcloudPlaylist';
+import type { SoundCloudTrackItem } from './data/soundcloudPlaylist';
+import { DEFAULT_FEATURED_TRACK } from './data/featuredTrackStub';
 import { loadFullCatalogTracks } from './data/catalogLoader';
 import { subscribeTalentPortfolioItems } from './services/talent';
 import { subscribeProfileReviews } from './services/profileReviews';
@@ -213,6 +211,7 @@ import {
   getSoundCloudEmbedPlayerUrl,
   ensureSoundCloudWidgetApi,
   getInitialTrackIndexFromUrl,
+  resolveTrackIndexFromParam,
 } from './app/soundcloud';
 import { HeroRunway } from './components/home/HeroRunway';
 import { SiteFooter } from './components/home/SiteFooter';
@@ -626,10 +625,10 @@ export default function App() {
 
     prevSyncedModalRef.current = activeModal;
   }, [activeModal, clubInitialTab]);
-  const [catalogTracks, setCatalogTracks] = useState<SoundCloudTrackItem[]>(
-    SOUNDCLOUD_ALL_109_TRACKS
-  );
-  const catalogTracksRef = useRef<SoundCloudTrackItem[]>(SOUNDCLOUD_ALL_109_TRACKS);
+  const [catalogTracks, setCatalogTracks] = useState<SoundCloudTrackItem[]>([
+    DEFAULT_FEATURED_TRACK,
+  ]);
+  const catalogTracksRef = useRef<SoundCloudTrackItem[]>([DEFAULT_FEATURED_TRACK]);
   const [appleAlbums, setAppleAlbums] = useState<string[]>([]);
   const [catalogLoading, setCatalogLoading] = useState<boolean>(false);
   const catalogLoadedRef = useRef<boolean>(false);
@@ -651,20 +650,6 @@ export default function App() {
         setCatalogLoading(false);
       });
   }, []);
-
-  // Lazy-load full Apple Music catalog on demand (and on desktop idle only; on mobile keep strictly on-demand to save 165KB)
-  useEffect(() => {
-    if (
-      activeModal === 'music' ||
-      activeModal === 'analytics' ||
-      activeModal === 'club' ||
-      activeModal === 'games' ||
-      activeModal === 'profile' ||
-      siteSearchOpen
-    ) {
-      ensureFullCatalogLoaded();
-    }
-  }, [activeModal, siteSearchOpen, ensureFullCatalogLoaded]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -824,6 +809,24 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const isPlayingRef = useRef(false);
 
+  // Lazy-load full music catalog on demand (and on desktop idle only; on mobile keep strictly on-demand to save ~230KB)
+  useEffect(() => {
+    if (
+      activeModal === 'music' ||
+      activeModal === 'analytics' ||
+      activeModal === 'club' ||
+      activeModal === 'games' ||
+      activeModal === 'profile' ||
+      siteSearchOpen ||
+      isPlaying ||
+      ipodExpandSeq > 0 ||
+      ipodBringUpSeq > 0 ||
+      initialTrackState.current.fromShareLink
+    ) {
+      ensureFullCatalogLoaded();
+    }
+  }, [activeModal, siteSearchOpen, isPlaying, ipodExpandSeq, ipodBringUpSeq, ensureFullCatalogLoaded]);
+
   // Load the docked Classic iPod player lazily after the first screen appears (or immediately if opened/playing)
   useEffect(() => {
     if (ipodDeferredReady) return;
@@ -878,9 +881,7 @@ export default function App() {
     percent: number;
   }>({
     currentMs: 0,
-    durationMs: SOUNDCLOUD_ALL_109_TRACKS[initialTrackState.current.index]?.audioPreviewUrl
-      ? 30000
-      : SOUNDCLOUD_ALL_109_TRACKS[initialTrackState.current.index]?.durationMs || 120000,
+    durationMs: DEFAULT_FEATURED_TRACK.durationMs || 120000,
     percent: 0,
   });
   const [playerVolume, setPlayerVolume] = useState<number>(90);
@@ -1270,9 +1271,12 @@ export default function App() {
 
   useEffect(() => {
     if (!needsTalentPortfolioSync) return;
-    const unsubWorks = subscribeTalentPortfolioItems((items) => {
-      setTalentPortfolioItems(items);
-    });
+    const unsubWorks =
+      activeModal === 'talent'
+        ? subscribeTalentPortfolioItems((items) => {
+            setTalentPortfolioItems(items);
+          })
+        : null;
     const unsubReviews = subscribeProfileReviews((items) => {
       setProfileReviews(items);
     });
@@ -1280,11 +1284,11 @@ export default function App() {
       setUgcBookings(items);
     });
     return () => {
-      unsubWorks();
+      unsubWorks?.();
       unsubReviews();
       unsubBookings();
     };
-  }, [needsTalentPortfolioSync]);
+  }, [needsTalentPortfolioSync, activeModal]);
 
   // Load ?top10=<listId> and ?share=<feature> shared deep links on mount
   useEffect(() => {
@@ -1443,7 +1447,7 @@ export default function App() {
       unsubPresence = subscribeActivePresenceRecords((recs) =>
         setActivePresenceRecords(recs)
       );
-    }, isNarrowMobile ? 1400 : 350);
+    }, isNarrowMobile ? 1800 : 850);
 
     return () => {
       window.clearTimeout(attachTimer);
@@ -2522,8 +2526,7 @@ export default function App() {
     };
   }, [isPlaying, unlockListenerTask]);
 
-  const initialTrackObj =
-    SOUNDCLOUD_ALL_109_TRACKS[initialTrackState.current.index] || SOUNDCLOUD_ALL_109_TRACKS[0];
+  const initialTrackObj = DEFAULT_FEATURED_TRACK;
   const [trackInfo, setTrackInfo] = useState<{
     title: string;
     artist: string;
@@ -2631,26 +2634,25 @@ export default function App() {
     return undefined;
   });
 
-  // Pre-warm the SoundCloud Widget API + iframe smoothly on idle or immediately when Music opens,
-  // so clicking Play runs synchronously inside the user's click gesture without autoplay friction.
+  // Warm SoundCloud Widget API + iframe strictly on demand (Music modal, Play, iPod expand, or shared track link)
+  // so initial site load never downloads ~1MB of third-party SoundCloud iframe assets unprompted.
   useEffect(() => {
     if (scIframeSrc) return;
-    const warmSoundCloud = () => {
-      void ensureSoundCloudWidgetApi();
-      const targetTrack =
-        catalogTracksRef.current[currentTrackIndexRef.current] || initialTrackObj;
-      scLoadedTrackUrlRef.current = getSoundCloudTrackApiUrl(targetTrack);
-      setScIframeSrc(getSoundCloudEmbedPlayerUrl(targetTrack, false));
-    };
-
-    if (activeModal === 'music') {
-      warmSoundCloud();
+    if (
+      activeModal !== 'music' &&
+      !isPlaying &&
+      ipodExpandSeq === 0 &&
+      ipodBringUpSeq === 0 &&
+      !initialTrackState.current.fromShareLink
+    ) {
       return;
     }
-
-    const timer = window.setTimeout(warmSoundCloud, 750);
-    return () => window.clearTimeout(timer);
-  }, [scIframeSrc, activeModal, initialTrackObj]);
+    void ensureSoundCloudWidgetApi();
+    const targetTrack =
+      catalogTracksRef.current[currentTrackIndexRef.current] || initialTrackObj;
+    scLoadedTrackUrlRef.current = getSoundCloudTrackApiUrl(targetTrack);
+    setScIframeSrc(getSoundCloudEmbedPlayerUrl(targetTrack, false));
+  }, [scIframeSrc, activeModal, isPlaying, ipodExpandSeq, ipodBringUpSeq, initialTrackObj]);
 
   const getSongShareUrl = useCallback(
     (trackIdx: number = currentTrackIndex) => {
@@ -2702,18 +2704,44 @@ export default function App() {
     [copyToClipboard, currentTrackIndex, getSongShareUrl, getSongSocialShareText, showMusicToast]
   );
 
+  const sharedTrackAppliedRef = useRef<boolean>(false);
   useEffect(() => {
-    if (initialTrackState.current.fromShareLink) {
-      const sharedTrack = SOUNDCLOUD_ALL_109_TRACKS[initialTrackState.current.index];
-      setActiveModal('music');
-      if (sharedTrack) {
-        showMusicToast(
-          `Shared Track #${sharedTrack.index} Loaded`,
-          `${sharedTrack.title} · Tap Play to listen`
-        );
-      }
+    if (
+      !initialTrackState.current.fromShareLink ||
+      sharedTrackAppliedRef.current
+    ) {
+      return;
     }
-  }, [showMusicToast]);
+    setActiveModal('music');
+    if (catalogTracks.length <= 1) return;
+    sharedTrackAppliedRef.current = true;
+    const resolvedIdx = initialTrackState.current.shareParam
+      ? resolveTrackIndexFromParam(catalogTracks, initialTrackState.current.shareParam)
+      : 0;
+    const sharedTrack = catalogTracks[resolvedIdx] || catalogTracks[0];
+    setCurrentTrackIndex(resolvedIdx);
+    currentTrackIndexRef.current = resolvedIdx;
+    if (sharedTrack) {
+      setTrackInfo({
+        title: sharedTrack.title,
+        artist: sharedTrack.artist,
+        artwork: sharedTrack.artwork,
+        permalink: sharedTrack.permalink,
+        durationFormatted: sharedTrack.durationFormatted,
+        genre: sharedTrack.genre,
+        plays: sharedTrack.plays,
+      });
+      setPlaybackProgress({
+        currentMs: 0,
+        durationMs: sharedTrack.audioPreviewUrl ? 30000 : sharedTrack.durationMs || 120000,
+        percent: 0,
+      });
+      showMusicToast(
+        `Shared Track #${sharedTrack.index} Loaded`,
+        `${sharedTrack.title} · Tap Play to listen`
+      );
+    }
+  }, [catalogTracks, showMusicToast]);
 
   const toggleSaveTrack = useCallback(
     (trackId: string, e?: React.MouseEvent) => {
@@ -3467,10 +3495,9 @@ export default function App() {
 
   const heroPrompt = 'Glad you stopped in. check me out just hit me up if you need me anytime ';
 
-  // Lightweight post-load idle prefetch of only the two most frequently opened lightweight modals
-  // so initial load stays ultra-fast and Three.js / heavy modals only load on demand.
+  // Lightweight post-load idle prefetch on desktop only so mobile never burns background bandwidth on boot.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || window.innerWidth < 768) return;
     const navConn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
     if (navConn?.saveData) return;
     const prefetchLightweightModals = () => {
@@ -4184,14 +4211,15 @@ export default function App() {
                   : `${
                       activeModal === 'shop'
                         ? 'max-w-6xl p-2 sm:p-4 rounded-[22px] sm:rounded-[28px] max-h-[97dvh] sm:max-h-[94dvh] [-webkit-overflow-scrolling:touch] touch-pan-y md:overflow-hidden'
+                        : activeModal === 'club'
+                        ? 'max-w-6xl p-2 sm:p-5 rounded-t-[24px] sm:rounded-[28px] max-h-[97dvh] sm:max-h-[94dvh]'
                         : activeModal === 'Lookbook' || activeModal === 'talent'
-                        ? 'max-w-5xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
+                        ? 'max-w-5xl p-3 sm:p-7 rounded-t-[24px] sm:rounded-[28px] max-h-[96dvh] sm:max-h-[92dvh]'
                         : activeModal === 'profile' ||
                           activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'club'
-                        ? 'max-w-4xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
-                        : 'max-w-3xl p-4 sm:p-7 rounded-t-[28px] sm:rounded-[28px] max-h-[95dvh] sm:max-h-[90dvh]'
+                          activeModal === 'rewards'
+                        ? 'max-w-4xl p-3 sm:p-7 rounded-t-[24px] sm:rounded-[28px] max-h-[96dvh] sm:max-h-[92dvh]'
+                        : 'max-w-3xl p-3 sm:p-7 rounded-t-[24px] sm:rounded-[28px] max-h-[96dvh] sm:max-h-[92dvh]'
                     } border-b-0 sm:border-b overflow-y-auto overscroll-y-contain pb-safe`
               } ${
                 activeModal === 'music'
@@ -4254,7 +4282,9 @@ export default function App() {
               className={`sticky ${
                 activeModal === 'shop'
                   ? '-top-2 sm:-top-5 -mx-2 sm:-mx-5 -mt-2 sm:-mt-5 mb-1.5 sm:mb-3 px-3 sm:px-5 py-1.5 sm:py-2'
-                  : '-top-4 sm:-top-7 -mx-4 sm:-mx-7 -mt-4 sm:-mt-7 mb-4 px-3.5 sm:px-5 py-2.5'
+                  : activeModal === 'club'
+                  ? '-top-2 sm:-top-5 -mx-2 sm:-mx-5 -mt-2 sm:-mt-5 mb-2 sm:mb-4 px-3 sm:px-5 py-2'
+                  : '-top-3 sm:-top-7 -mx-3 sm:-mx-7 -mt-3 sm:-mt-7 mb-3.5 sm:mb-4 px-3.5 sm:px-5 py-2.5'
               } z-30 ${
                 activeModal === 'music'
                   ? 'crystal-header-bar'
@@ -4350,8 +4380,8 @@ export default function App() {
                       'User Profile'
                     ) : activeModal === 'talent' ? (
                       <>
-                        Talent Market
-                        <span className="hidden sm:inline"> · Talent &amp; Cities</span>
+                        Talent, Deals &amp; UGC
+                        <span className="hidden sm:inline"> · Marketplace</span>
                       </>
                     ) : activeModal === 'member' ? (
                       memberProfile ? 'Member Vault' : 'Member Sign Up'
@@ -4693,7 +4723,7 @@ export default function App() {
                             leaderboardCount={leaderboardCount}
                             totalSiteVisits={totalSiteVisits}
                             activeHereNow={activeHereNow}
-                            talentMarketSlot={
+                            renderTalentMarket={(dealsBoardSlot) => (
                               <TalentMarketplaceModal
                                 currentProfile={listenerProfile}
                                 profiles={leaderboard}
@@ -4701,12 +4731,13 @@ export default function App() {
                                 profileReviews={profileReviews}
                                 ugcBookings={ugcBookings}
                                 isVipMember={Boolean(memberProfile)}
+                                dealsBoardSlot={dealsBoardSlot}
                                 onBookingCompleted={handleUgcBookingCompleted}
                                 onNavigateModal={openModalView}
                                 onTriggerHaptic={triggerHaptic}
                                 onShowToast={showMusicToast}
                               />
-                            }
+                            )}
                           />
                         )
                       : undefined

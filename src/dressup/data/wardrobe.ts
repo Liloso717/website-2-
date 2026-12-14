@@ -32,7 +32,10 @@ export const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: 'headwear', label: 'Hats' },
   { id: 'shades', label: 'Shades' },
   { id: 'bling', label: 'Bling' },
-  { id: 'fits', label: 'Fits' },
+  { id: 'tops', label: 'Tops' },
+  { id: 'bottoms', label: 'Bottoms' },
+  { id: 'socks', label: 'Socks' },
+  { id: 'shoes', label: 'Shoes' },
   { id: 'props', label: 'Props' },
   { id: 'cars', label: 'Cars' },
   { id: 'stage', label: 'Stage' },
@@ -43,7 +46,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'titan-615-jersey-white',
     name: 'White Titan Up 615 Jersey',
-    category: 'fits',
+    category: 'tops',
     slot: 'shirt',
     merchCategory: 'long-sleeve-shirts',
     availability: 'in_stock',
@@ -58,7 +61,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'biggs-flame-pants-royal',
     name: 'Biggs 717 Flame Pants · Royal',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -73,7 +76,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'biggs-flame-pants-navy',
     name: 'Biggs 717 Flame Pants · Navy',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -88,7 +91,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'biggs-flame-pants-sky',
     name: 'Biggs 717 Flame Pants · Sky Blue',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -105,7 +108,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'titan-615-jersey',
     name: 'Titan Up 615 Jersey',
-    category: 'fits',
+    category: 'tops',
     slot: 'shirt',
     merchCategory: 'long-sleeve-shirts',
     availability: 'in_stock',
@@ -120,7 +123,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'biggs-cream-shorts',
     name: 'Biggs Cream Shorts',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'shorts',
     availability: 'in_stock',
@@ -152,7 +155,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'tiger-615-pants',
     name: 'TSU 615 Tiger Track Pants',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -167,7 +170,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'tiger-615-sneakers',
     name: 'TSU 615 Tiger Sneakers',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     merchCategory: 'shoes',
     availability: 'in_stock',
@@ -184,7 +187,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'grey-zip-sweatshirt',
     name: 'Grey Zip Sweatshirt',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     merchCategory: 'jackets',
     availability: 'in_stock',
@@ -199,7 +202,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'green-plaid-shorts',
     name: 'Plaid Shorts',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'shorts',
     availability: 'in_stock',
@@ -214,7 +217,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'white-af1-sneakers',
     name: 'White Sneakers',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     merchCategory: 'shoes',
     availability: 'in_stock',
@@ -275,7 +278,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'stripe-halfzip',
     name: 'Espresso Stripe Half-Zip',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     price: 480,
     zLayer: 'front',
@@ -288,7 +291,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'plaid-shorts',
     name: 'Timber Plaid Shorts',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     price: 320,
     zLayer: 'front',
@@ -301,7 +304,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'white-hightops',
     name: 'White Strap High-Tops',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     price: 390,
     zLayer: 'front',
@@ -328,7 +331,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'croc-blazer',
     name: 'Espresso Croc Blazer',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     price: 2850,
     zLayer: 'front',
@@ -341,7 +344,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'tan-silk-shirt',
     name: 'Sand Silk Shirt',
-    category: 'fits',
+    category: 'tops',
     slot: 'shirt',
     price: 680,
     zLayer: 'front',
@@ -354,7 +357,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'croc-trousers',
     name: 'Caramel Croc Trousers',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     price: 1650,
     zLayer: 'front',
@@ -367,7 +370,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'croc-loafers',
     name: 'Croc Dress Loafers',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     price: 1120,
     zLayer: 'front',
@@ -447,7 +450,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'stage-performer-vest',
     name: 'Stage Performer Vest',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     merchCategory: 'jackets',
     availability: 'in_stock',
@@ -462,7 +465,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'black-puffer-jacket',
     name: 'Black Puffer Jacket',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     merchCategory: 'jackets',
     availability: 'in_stock',
@@ -477,7 +480,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'nascar-2000-jacket',
     name: '"NASCAR 2000" Jacket',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     merchCategory: 'jackets',
     availability: 'in_stock',
@@ -494,7 +497,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'spiked-leather-pants',
     name: 'Spiked Leather Pants',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -509,7 +512,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'baggy-leather-pants',
     name: 'Baggy Leather Pants',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -524,7 +527,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'relaxed-dark-denim',
     name: 'Relaxed Dark Denim',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -541,7 +544,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'silver-toe-stage-boots',
     name: 'Silver-Toe Stage Boots',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     merchCategory: 'shoes',
     availability: 'in_stock',
@@ -556,7 +559,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'furry-black-boots',
     name: 'Furry Black Boots',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     merchCategory: 'shoes',
     availability: 'in_stock',
@@ -571,7 +574,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'lug-combat-boots',
     name: 'Lug Combat Boots',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     merchCategory: 'shoes',
     availability: 'in_stock',
@@ -635,7 +638,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'chest-shoulder-ink',
     name: 'Chest & Shoulder Ink',
-    category: 'fits',
+    category: 'tops',
     slot: 'tattoo-chest',
     merchCategory: 'tattoos',
     availability: 'in_stock',
@@ -650,7 +653,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'full-sleeve-ink',
     name: 'Full Sleeve Ink',
-    category: 'fits',
+    category: 'tops',
     slot: 'tattoo-sleeve',
     merchCategory: 'tattoos',
     availability: 'in_stock',
@@ -665,7 +668,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'forearm-hand-ink',
     name: 'Forearm & Hand Ink',
-    category: 'fits',
+    category: 'tops',
     slot: 'tattoo-hand',
     merchCategory: 'tattoos',
     availability: 'in_stock',
@@ -729,7 +732,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'white-athletic-socks',
     name: 'White Athletic Socks',
-    category: 'fits',
+    category: 'socks',
     slot: 'socks',
     merchCategory: 'socks',
     availability: 'in_stock',
@@ -758,7 +761,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'designer-logo-socks',
     name: 'Designer Logo Socks',
-    category: 'fits',
+    category: 'socks',
     slot: 'socks',
     merchCategory: 'socks',
     availability: 'in_stock',
@@ -1002,7 +1005,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'fur-stole',
     name: 'Chinchilla Stole',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     price: 3600,
     zLayer: 'front',
@@ -1015,7 +1018,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'studded-belt',
     name: 'Rhinestone Belt',
-    category: 'fits',
+    category: 'bling',
     slot: 'belt',
     price: 890,
     zLayer: 'front',
@@ -1028,7 +1031,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'throwback-patch',
     name: 'Jersey #00 Patch',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     price: 260,
     zLayer: 'front',
@@ -1041,7 +1044,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'monogram-bag',
     name: 'Monogram Bag',
-    category: 'fits',
+    category: 'props',
     slot: 'bag',
     price: 1950,
     zLayer: 'front',
@@ -1054,7 +1057,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'chrome-wings',
     name: 'Chrome Wings',
-    category: 'fits',
+    category: 'props',
     slot: 'wings',
     price: 2800,
     zLayer: 'behind',
@@ -1067,7 +1070,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'vip-sash',
     name: 'Y2K Icon Sash',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     price: 450,
     zLayer: 'front',
@@ -1276,8 +1279,8 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-ribbed-socks',
     name: 'W Club Crew Socks',
-    category: 'fits',
-    slot: 'shoes',
+    category: 'socks',
+    slot: 'socks',
     merchCategory: 'socks',
     availability: 'in_stock',
     price: 28,
@@ -1291,7 +1294,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-modal-briefs',
     name: 'W Club Modal Underwear',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'underwear',
     availability: 'in_stock',
@@ -1306,7 +1309,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-cashmere-scarf',
     name: 'Cashmere Monogram Scarf',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     merchCategory: 'scarves',
     availability: 'pre_order',
@@ -1321,7 +1324,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-heavy-tee',
     name: 'W Club Heavyweight Tee',
-    category: 'fits',
+    category: 'tops',
     slot: 'shirt',
     merchCategory: 'tee-shirts',
     availability: 'in_stock',
@@ -1336,7 +1339,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-long-sleeve',
     name: 'Cultural Imprint Long Sleeve',
-    category: 'fits',
+    category: 'tops',
     slot: 'shirt',
     merchCategory: 'long-sleeve-shirts',
     availability: 'in_stock',
@@ -1351,7 +1354,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-mesh-shorts',
     name: 'Studio Mesh Shorts',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'shorts',
     availability: 'in_stock',
@@ -1366,7 +1369,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-hoop-shoes',
     name: 'W717 Basketball Shoes',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     merchCategory: 'basketball-shoes',
     availability: 'pre_order',
@@ -1381,7 +1384,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'wcb-archive-bomber',
     name: 'Archive Leather Bomber',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     merchCategory: 'jackets',
     availability: 'sold_out',
@@ -1412,7 +1415,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'irl-stone-zip-hoodie',
     name: 'Washed Stone Zip Hoodie',
-    category: 'fits',
+    category: 'tops',
     slot: 'outer',
     merchCategory: 'jackets',
     availability: 'in_stock',
@@ -1427,7 +1430,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'irl-waffle-knit-top',
     name: 'Heather Waffle Knit Crew',
-    category: 'fits',
+    category: 'tops',
     slot: 'shirt',
     merchCategory: 'long-sleeve-shirts',
     availability: 'in_stock',
@@ -1456,7 +1459,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'irl-lightwash-denim',
     name: 'Light-Wash Bootcut Jeans',
-    category: 'fits',
+    category: 'bottoms',
     slot: 'bottoms',
     merchCategory: 'pants',
     availability: 'in_stock',
@@ -1471,7 +1474,7 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
   {
     id: 'irl-suede-boots',
     name: 'Weathered Suede Work Boots',
-    category: 'fits',
+    category: 'shoes',
     slot: 'shoes',
     merchCategory: 'shoes',
     availability: 'in_stock',
@@ -1527,7 +1530,7 @@ WARDROBE_ITEMS.push(
     ([base, stripe, accent]): WardrobeItem => ({
       id: `tiger-jersey-${base}-${stripe}-${accent}`,
       name: `615 Tiger Jersey · ${cap(base)}/${cap(stripe)}/${cap(accent)}`,
-      category: 'fits',
+      category: 'tops',
       slot: 'shirt',
       price: 65,
       zLayer: 'front',
@@ -1545,6 +1548,7 @@ WARDROBE_ITEMS.push(
     })
   )
 );
+
 
 export const SUIT_COLORWAYS: SuitColorway[] = [
   {

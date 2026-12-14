@@ -442,7 +442,7 @@ export function WorldBookingMap({
 
       {/* Filter Tabs + Search Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-1.5">
           {filterTabs.map((tab) => {
             const active = filterMode === tab.id;
             return (
@@ -862,7 +862,7 @@ export function WorldBookingMap({
 
         {/* Sleek Region Quick-Jump Bar tucked cleanly beneath the map */}
         <div className="px-2.5 py-2 bg-[#161512] border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1">
             {REGION_PRESETS.map((preset) => {
               const active = activeRegion === preset.id;
               return (

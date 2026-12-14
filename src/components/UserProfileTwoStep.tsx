@@ -41,7 +41,6 @@ import {
 } from '../utils/coreMetrics';
 import { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
 import { InteractiveProfileCard } from './InteractiveProfileCard';
-import { ProfileTalentPortfolioSection } from './ProfileTalentPortfolioSection';
 import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileProgressPhotoBox } from './ProfileProgressPhotoBox';
 import { CreatorServicesAndSubsSection } from './CreatorServicesAndSubsSection';
@@ -52,7 +51,7 @@ import { setProfileAge } from '../utils/profileAgeStorage';
 import { ToyTone } from './ToyIconPlate';
 
 type ProfileDomain = 'ugc' | 'music';
-type UgcCategoryTab = 'overview' | 'analytics' | 'portfolio' | 'reviews' | 'tracker';
+type UgcCategoryTab = 'overview' | 'analytics' | 'reviews' | 'tracker';
 
 export type ProfileDetailSubSection =
   | 'wrapped'
@@ -202,11 +201,6 @@ export function UserProfileTwoStep({
     onTriggerHaptic(6);
     profileCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-
-  const myWorksCount = useMemo(() => {
-    if (!profile) return 0;
-    return portfolioItems.filter((item) => item.profileId === profile.profileId).length;
-  }, [portfolioItems, profile]);
 
   const myRatingStats = useMemo(() => {
     if (!profile) return { count: 0, average: 0 };
@@ -640,13 +634,12 @@ export function UserProfileTwoStep({
           <div
             role="tablist"
             aria-label="UGC & Collabs sections"
-            className="flex items-center gap-1 p-1.5 rounded-2xl bg-[#EEF3FC] border border-[#DCE8FC] overflow-x-auto no-scrollbar"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1.5 rounded-2xl bg-[#EEF3FC] border border-[#DCE8FC]"
           >
             {(
               [
                 { id: 'overview', label: 'Overview', count: null },
                 { id: 'analytics', label: 'UGC Analytics', count: null },
-                { id: 'portfolio', label: 'Portfolio', count: myWorksCount > 0 ? myWorksCount : null },
                 {
                   id: 'reviews',
                   label: 'Reviews',
@@ -670,7 +663,7 @@ export function UserProfileTwoStep({
                     setActiveUgcTab(tab.id);
                     onTriggerHaptic(4);
                   }}
-                  className={`flex-1 min-h-[38px] px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors tabular-nums ${
+                  className={`min-h-[38px] px-2.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap truncate cursor-pointer transition-colors tabular-nums ${
                     isActive
                       ? 'bg-white text-[#0F172A] shadow-xs'
                       : 'text-slate-600 hover:text-[#0F172A]'
@@ -880,25 +873,9 @@ export function UserProfileTwoStep({
               profileReviews={profileReviews}
               onOpenMarketplace={() => onNavigateModal('talent')}
               onOpenTracker={() => setActiveUgcTab('tracker')}
-              onOpenPortfolio={() => setActiveUgcTab('portfolio')}
+              onOpenPortfolio={scrollToProfileCard}
               onTriggerHaptic={onTriggerHaptic}
             />
-          )}
-
-          {/* UGC SUB-TAB 3: PORTFOLIO — TALENT & WORK PROOF SHOWCASE */}
-          {activeUgcTab === 'portfolio' && (
-            <div>
-              <ProfileTalentPortfolioSection
-                profile={profile}
-                portfolioItems={portfolioItems}
-                onEditTalentProfile={scrollToProfileCard}
-                onOpenMarketplace={() => {
-                  onTriggerHaptic(8);
-                  onNavigateModal('talent');
-                }}
-                onTriggerHaptic={onTriggerHaptic}
-              />
-            </div>
           )}
 
           {/* UGC SUB-TAB 3: REVIEWS — PEER & CLIENT REVIEWS */}

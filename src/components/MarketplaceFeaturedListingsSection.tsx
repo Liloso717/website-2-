@@ -413,12 +413,12 @@ export const MarketplaceFeaturedListingsSection: React.FC<
         </form>
       )}
 
-      {/* Pinned Featured Cards — Compact horizontal swipe rail on mobile, 2-col grid on md+ */}
-      <div className="flex md:grid md:grid-cols-2 gap-2.5 overflow-x-auto md:overflow-visible no-scrollbar snap-x snap-mandatory pb-0.5">
+      {/* Pinned Featured Cards — Clean Responsive Grid (No Horizontal Scroll) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         {listings.slice(0, 4).map((item) => (
           <article
             key={item.id}
-            className="min-w-[260px] max-w-[290px] md:min-w-0 md:max-w-none snap-start shrink-0 rounded-2xl bg-white/[0.07] border border-amber-300/35 p-3 sm:p-3.5 flex flex-col justify-between gap-2"
+            className="rounded-2xl bg-white/[0.07] border border-amber-300/35 p-3 sm:p-3.5 flex flex-col justify-between gap-2"
           >
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">

@@ -40,6 +40,9 @@ export default defineConfig(() => {
       ],
     },
     build: {
+      target: 'es2022',
+      cssMinify: 'lightningcss' as const,
+      modulePreload: { polyfill: false },
       sourcemap: false,
       emptyOutDir: true,
       reportCompressedSize: false,

@@ -884,6 +884,112 @@ export interface UgcBooking {
   completedAt?: string;
 }
 
+export type UgcTransferType = 'pay' | 'request';
+export type UgcTransferStatus = 'pending' | 'completed' | 'declined' | 'cancelled';
+
+export interface UgcTransfer {
+  transferId: string;
+  transferType: UgcTransferType;
+  amountUsd: number;
+  note?: string;
+  fromProfileId: string;
+  fromName: string;
+  fromHandle: string;
+  toProfileId: string;
+  toName: string;
+  toHandle: string;
+  status: UgcTransferStatus;
+  ownerUid: string;
+  createdAt: string;
+  updatedAt: string;
+  settledAt?: string;
+}
+
+export type UgcAdChannel = 'youtube' | 'instagram' | 'tiktok' | 'multi';
+export type UgcAdFormat =
+  | 'midroll_60s'
+  | 'partnership_reel'
+  | 'ugc_3pack'
+  | 'story_sequence';
+export type UgcUsageRights =
+  | 'organic_only'
+  | 'paid_30d'
+  | 'paid_90d'
+  | 'perpetual_whitelisting';
+export type UgcCampaignGoal =
+  | 'conversions'
+  | 'awareness'
+  | 'merch_drop'
+  | 'app_installs';
+export type UgcAdOfferStatus =
+  | 'offer_sent'
+  | 'countered'
+  | 'accepted'
+  | 'draft_submitted'
+  | 'revision_requested'
+  | 'approved_live'
+  | 'paid_out'
+  | 'declined';
+export type UgcPayoutStatus = 'escrow_pending' | 'escrow_funded' | 'auto_released';
+
+export interface UgcAdOffer {
+  offerId: string;
+  brandName: string;
+  brandHandle: string;
+  brandProfileId?: string;
+  creatorProfileId: string;
+  creatorName: string;
+  creatorHandle: string;
+  campaignTitle: string;
+  campaignGoal: UgcCampaignGoal;
+  channel: UgcAdChannel;
+  adFormat: UgcAdFormat;
+  usageRights: UgcUsageRights;
+  briefSummary: string;
+  talkingPoints: string[];
+  checkedTalkingPoints: string[];
+  offerBidUsd: number;
+  counterBidUsd?: number;
+  counterNote?: string;
+  expectedViews: number;
+  impliedCpmUsd: number;
+  platformFeeUsd: number;
+  creatorNetUsd: number;
+  launchDate: string;
+  status: UgcAdOfferStatus;
+  draftUrl?: string;
+  draftNote?: string;
+  revisionNote?: string;
+  livePostUrl?: string;
+  actualViews?: number;
+  attributedConversions?: number;
+  attributedRevenueUsd?: number;
+  payoutStatus: UgcPayoutStatus;
+  ownerUid?: string;
+  createdAt: string;
+  updatedAt: string;
+  paidOutAt?: string;
+}
+
+export interface UgcCreatorRateCard {
+  profileId: string;
+  creatorName: string;
+  creatorHandle: string;
+  primaryChannel: UgcAdChannel;
+  avgViewsPerPost: number;
+  engagementRatePct: number;
+  baseRateUsd: number;
+  targetCpmUsd: number;
+  whitelistingAddOnUsd: number;
+  turnaroundHours: number;
+  categories: string[];
+  verifiedChannelUrl?: string;
+  autoAcceptFloorUsd?: number;
+  openForOffers: boolean;
+  ownerUid?: string;
+  updatedAt: string;
+}
+
 export const MERCH_FILTER_CATEGORIES = [
   'Cologne',
   'Watches',

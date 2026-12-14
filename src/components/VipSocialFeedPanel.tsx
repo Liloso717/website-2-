@@ -27,6 +27,8 @@ import {
   Repeat2,
   Share2,
   Shirt,
+  Star,
+  LayoutGrid,
   UserPlus,
   Users,
   X,
@@ -46,6 +48,11 @@ import { TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import { WhoToFollowList } from './WhoToFollowList';
 import { ProfileQuickFactsCard, loadProfileQuickFacts } from './ProfileQuickFactsCard';
 import { LookbookFigureThumb } from '../dressup/components/LookbookFigureThumb';
+import { ProfileWardrobeGrid, WardrobeTitle, type WardrobeFit } from './ProfileWardrobeGrid';
+import { TopFriendsCards } from './TopFriendsCards';
+import { bestFitReport, rankTopFriends, type FriendFit } from '../utils/topFriends';
+import { loadBestRunwayReportCard } from '../dressup/utils/runwayReportCard';
+import { subscribeSocialLooks, type SocialLookEntry } from '../services/socialLooks';
 import { getItemById } from '../dressup/data/wardrobe';
 import { encodeFitToUrl } from '../dressup/utils/fitShareLink';
 import {
@@ -229,6 +236,7 @@ export interface VipSocialFeedPanelProps {
   onTriggerHaptic: (pattern?: number | number[]) => void;
   onRecordCommunityAction?: (taskId: 'post_chat' | 'leave_note' | 'forum_topic') => Promise<void>;
   talentMarketSlot?: React.ReactNode;
+  renderTalentMarket?: (dealsBoardSlot: React.ReactNode) => React.ReactNode;
   userProfileSlot?: React.ReactNode;
   ownProfileResetKey?: number;
   /** Start a private group chat to negotiate a collab offer. */
@@ -255,6 +263,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   onTriggerHaptic,
   onRecordCommunityAction,
   talentMarketSlot,
+  renderTalentMarket,
   userProfileSlot,
   ownProfileResetKey = 0,
   onStartOfferGroupNegotiation,
@@ -279,6 +288,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     if (ownProfileResetKey > 0) {
       setViewedProfile(null);
       setActivePostId(null);
+      setActiveBrandCollabId(null);
       setProfileSubTab('posts');
     }
   }, [ownProfileResetKey]);
@@ -287,12 +297,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     onTriggerHaptic(6);
     setViewedProfile(null);
     setActivePostId(null);
+    setActiveBrandCollabId(null);
     onChangeMode('profile');
   };
 
   const openInSocialProfile = (target: ListenerProfile) => {
     onTriggerHaptic(5);
     setActivePostId(null);
+    setActiveBrandCollabId(null);
     setViewedProfile(target);
     setProfileSubTab('posts');
     onChangeMode('profile');
@@ -324,6 +336,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
   // Thread / Replies & Menu state
   const [activePostId, setActivePostId] = useState<string | null>(null);
+  const [activeBrandCollabId, setActiveBrandCollabId] = useState<string | null>(null);
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
@@ -333,10 +346,21 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   );
   const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
   const [profileSubTab, setProfileSubTab] = useState<
-    'posts' | 'followers' | 'following' | 'hub'
+    'posts' | 'fits' | 'collabs' | 'tagged' | 'followers' | 'following' | 'hub'
   >('posts');
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [copiedProfileShare, setCopiedProfileShare] = useState(false);
+  // Dress-up looks posted to the WClub looks grid, shown in each profile's Fits tab
+  const [socialLooks, setSocialLooks] = useState<SocialLookEntry[]>([]);
+  const isProfileView = mode === 'profile';
+  useEffect(() => {
+    if (!isProfileView) return;
+    try {
+      return subscribeSocialLooks(setSocialLooks, () => setSocialLooks([]));
+    } catch {
+      return undefined;
+    }
+  }, [isProfileView]);
 
   // Refresh saved Fitcheck outfits whenever composer opens, and consume any fit sent from Dress-Up game
   useEffect(() => {
@@ -780,191 +804,164 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       : '@wclubmember';
 
     const secondaryContext = isGameFit
-      ? `Dress-Up Fit · ${post.fitMeta?.name || 'Fitcheck Look'}`
+      ? `Fit · ${post.fitMeta?.name || 'Fitcheck Fit'}`
       : post.fitMeta?.location
       ? post.fitMeta.location
       : post.trackTag
       ? `♫ ${post.trackTag}`
       : '';
 
+    const showThreadLine = inThreadView ? replies.length > 0 : replies.length > 0;
+    const canQuickFollow = !isSelf && !post.isStarter && Boolean(post.profileId) && !followed;
+
     return (
       <article
         key={post.id}
         data-insight-author={!post.isStarter && post.profileId ? post.profileId : undefined}
         data-insight-post={post.id}
-        className={`${inThreadView ? 'pb-4' : 'py-3.5 perf-feed-card'} bg-white`}
+        className={`px-3.5 sm:px-4 ${
+          inThreadView ? 'pt-3.5 pb-3' : 'py-3.5 hover:bg-neutral-50/70 perf-feed-card'
+        } bg-white transition-colors`}
       >
-        {/* X / Twitter-Style Author Header Row */}
-        <div className="px-4 pb-2 flex items-start justify-between gap-2.5 relative">
-          <button
-            type="button"
-            disabled={!author}
-            onClick={() => author && openInSocialProfile(author)}
-            className="flex items-start gap-3 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer disabled:cursor-default"
-          >
-            {renderAvatar(
-              post.authorName,
-              author,
-              post.noteTone,
-              'w-10 h-10',
-              post.profileId === 'host-mrbiggs717o'
-                ? '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg'
-                : post.profileId === 'host-wclub-street'
-                ? '/assets/aistudio/CaptureOne1272_6faa460f.jpeg'
-                : undefined
-            )}
-            <div className="min-w-0">
-              <div className="flex items-center gap-1 flex-wrap leading-tight">
-                <span className="text-[14.5px] font-extrabold text-[#0F1419] tracking-tight truncate">
-                  {post.authorName}
-                </span>
-                {post.isStarter && (
-                  <BadgeCheck className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
-                )}
-                <span className="text-[12.5px] text-neutral-500 truncate">
-                  {handleDisplay} · {formatShortTime(post.createdAt)}
-                </span>
-              </div>
-              {secondaryContext && (
-                <div className="text-[13px] text-neutral-500 truncate mt-0.5">
-                  {secondaryContext}
-                </div>
-              )}
-            </div>
-          </button>
-
-          <button
-            type="button"
-            aria-label="Post options"
-            onClick={() => {
-              onTriggerHaptic(4);
-              setOpenMenuPostId((curr) => (curr === post.id ? null : post.id));
-            }}
-            className="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-          >
-            <MoreHorizontal className="w-4 h-4" />
-          </button>
-
-          {openMenuPostId === post.id && (
-            <div className="absolute right-4 top-11 z-30 w-44 rounded-2xl bg-white border border-neutral-200 shadow-[0_14px_34px_rgba(0,0,0,0.12)] p-1.5 space-y-0.5 text-xs font-semibold text-neutral-800">
-              {isGameFit && post.fitMeta && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenuPostId(null);
-                    handleTryGameFit(post.fitMeta!);
-                  }}
-                  className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
-                >
-                  <Shirt className="w-3.5 h-3.5" />
-                  <span>Try Fit in Game</span>
-                </button>
-              )}
-              {!isSelf && !post.isStarter && post.profileId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenuPostId(null);
-                    toggleFollow(post.profileId);
-                  }}
-                  className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>{followed ? 'Unfollow' : 'Follow Creator'}</span>
-                </button>
-              )}
+        <div className="flex items-start gap-3">
+          {/* LEFT GUTTER: Avatar + Threads-style Quick Follow Badge + Thread Spine */}
+          <div className="w-10 shrink-0 flex flex-col items-center self-stretch">
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setOpenMenuPostId(null);
-                  handleSharePost(post);
-                }}
-                className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
+                disabled={!author}
+                onClick={() => author && openInSocialProfile(author)}
+                aria-label={author ? `View ${post.authorName} profile` : post.authorName}
+                className="block rounded-full bg-transparent border-0 p-0 cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F1419]"
               >
-                <Share2 className="w-3.5 h-3.5" />
-                <span>Copy Share Link</span>
+                {renderAvatar(
+                  post.authorName,
+                  author,
+                  post.noteTone,
+                  'w-10 h-10',
+                  post.profileId === 'host-mrbiggs717o'
+                    ? '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg'
+                    : post.profileId === 'host-wclub-street'
+                    ? '/assets/aistudio/CaptureOne1272_6faa460f.jpeg'
+                    : undefined
+                )}
               </button>
-            </div>
-          )}
-        </div>
-
-        {/* X / Twitter-Style Tweet Body Text (Always Crisp Above Media or Standalone) */}
-        {post.cleanBody && (
-          <div
-            onClick={() => {
-              if (!inThreadView) {
-                onTriggerHaptic(4);
-                setActivePostId(post.id);
-              }
-            }}
-            className={`px-4 ${
-              isGameFit || hasVideo || hasImage ? 'pb-2.5' : 'pb-1'
-            } ${!inThreadView ? 'cursor-pointer' : ''}`}
-          >
-            <p className="text-[14.5px] sm:text-[15px] text-[#0F1419] leading-[1.45] whitespace-pre-wrap break-words">
-              {renderTweetBody(post.cleanBody)}
-            </p>
-          </div>
-        )}
-
-        {/* Attached Visual Media (Game Fit, Video, or Photo) */}
-        {(isGameFit || hasVideo || hasImage) && (
-          <div className="px-4">
-            {isGameFit && post.fitMeta ? (
-              <div className="relative rounded-[24px] overflow-hidden bg-[#F5F4F0] border border-neutral-200/70">
-                <div
-                  onClick={() => {
-                    if (!inThreadView) {
-                      onTriggerHaptic(4);
-                      setActivePostId(post.id);
-                    }
+              {canQuickFollow && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTriggerHaptic(5);
+                    toggleFollow(post.profileId);
                   }}
-                  className={`h-[310px] sm:h-[350px] w-full flex items-end justify-center pt-5 pb-3 px-4 ${
-                    !inThreadView ? 'cursor-pointer' : ''
-                  }`}
+                  aria-label={`Follow ${post.authorName}`}
+                  title={`Follow ${post.authorName}`}
+                  className="absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-[#0F1419] text-white border-2 border-white flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
                 >
-                  <LookbookFigureThumb
-                    equippedItems={gameEquipped}
-                    colorwayId={post.fitMeta.colorwayId || 'chocolate'}
-                    alt={post.fitMeta.name || 'Dress-Up Game Fit'}
-                    className="h-full"
-                  />
+                  <Plus className="w-2.5 h-2.5 stroke-[3]" />
+                </button>
+              )}
+            </div>
+
+            {showThreadLine && (
+              <span
+                aria-hidden="true"
+                className="w-[2px] flex-1 min-h-[18px] mt-2 rounded-full bg-neutral-200"
+              />
+            )}
+          </div>
+
+          {/* RIGHT CONTENT COLUMN: Author Row -> Body -> Media -> Action Bar */}
+          <div className="flex-1 min-w-0">
+            {/* Single-Line X / Threads Author Header */}
+            <div className="flex items-start justify-between gap-2 relative">
+              <button
+                type="button"
+                disabled={!author}
+                onClick={() => author && openInSocialProfile(author)}
+                className="min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer disabled:cursor-default"
+              >
+                <div className="flex items-center gap-1 flex-wrap leading-tight">
+                  <span className="text-[14.5px] sm:text-[15px] font-bold text-[#0F1419] tracking-tight truncate max-w-[170px] sm:max-w-none hover:underline">
+                    {post.authorName}
+                  </span>
+                  {post.isStarter && (
+                    <BadgeCheck className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+                  )}
+                  <span className="text-[13px] text-neutral-500 truncate">
+                    {handleDisplay}
+                  </span>
+                  <span className="text-[13px] text-neutral-400" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-[13px] text-neutral-500 tabular-nums shrink-0">
+                    {formatShortTime(post.createdAt)}
+                  </span>
                 </div>
-
-                {/* Quiet Editorial Strip at Bottom of Game Fit Card */}
-                <div className="px-4 py-3 bg-white/92 backdrop-blur-md border-t border-neutral-200/70 flex items-center justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-bold text-[#111111] truncate">
-                      {post.fitMeta.name || 'Fitcheck Outfit'}
-                    </div>
-                    <div className="text-[13px] text-neutral-500 truncate">
-                      {gameItemNames.length > 0
-                        ? gameItemNames.join(' · ')
-                        : `${(post.fitMeta.itemIds || []).length} styled pieces`}
-                    </div>
+                {secondaryContext && (
+                  <div className="text-[12px] text-neutral-500 truncate mt-0.5">
+                    {secondaryContext}
                   </div>
+                )}
+              </button>
 
+              <button
+                type="button"
+                aria-label="Post options"
+                onClick={() => {
+                  onTriggerHaptic(4);
+                  setOpenMenuPostId((curr) => (curr === post.id ? null : post.id));
+                }}
+                className="-mt-1 -mr-1.5 w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-400 hover:text-[#0F1419] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+
+              {openMenuPostId === post.id && (
+                <div className="absolute right-0 top-8 z-30 w-44 rounded-2xl bg-white border border-neutral-200 shadow-[0_14px_34px_rgba(0,0,0,0.12)] p-1.5 space-y-0.5 text-xs font-semibold text-neutral-800">
+                  {isGameFit && post.fitMeta && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuPostId(null);
+                        handleTryGameFit(post.fitMeta!);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
+                    >
+                      <Shirt className="w-3.5 h-3.5" />
+                      <span>Try Fit in Studio</span>
+                    </button>
+                  )}
+                  {!isSelf && !post.isStarter && post.profileId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuPostId(null);
+                        toggleFollow(post.profileId);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>{followed ? 'Unfollow' : 'Follow'}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => handleTryGameFit(post.fitMeta!)}
-                    className="min-h-[36px] px-3.5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    onClick={() => {
+                      setOpenMenuPostId(null);
+                      handleSharePost(post);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
                   >
-                    <Shirt className="w-3.5 h-3.5" />
-                    <span>Try Fit</span>
+                    <Share2 className="w-3.5 h-3.5" />
+                    <span>Copy Link</span>
                   </button>
                 </div>
-              </div>
-            ) : hasVideo && post.mediaUrl ? (
-              <SafeVideoPlayer
-                src={post.mediaUrl}
-                poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
-                loop
-                muted
-                preload="none"
-                className="rounded-[24px]"
-                videoClassName="w-full max-h-[380px] aspect-[4/4.2] object-cover block"
-              />
-            ) : hasImage && post.mediaUrl ? (
+              )}
+            </div>
+
+            {/* Thread / Post Body Text */}
+            {post.cleanBody && (
               <div
                 onClick={() => {
                   if (!inThreadView) {
@@ -972,91 +969,181 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     setActivePostId(post.id);
                   }
                 }}
-                className={`rounded-[24px] overflow-hidden bg-neutral-100 border border-neutral-200/60 ${
-                  !inThreadView ? 'cursor-pointer' : ''
+                className={`mt-1 ${!inThreadView ? 'cursor-pointer' : ''}`}
+              >
+                <p className="text-[14.5px] sm:text-[15px] text-[#0F1419] leading-[1.45] whitespace-pre-wrap break-words">
+                  {renderTweetBody(post.cleanBody)}
+                </p>
+              </div>
+            )}
+
+            {/* Attached Visual Media (Fit, Video, or Photo) — Aligned to Content Column */}
+            {(isGameFit || hasVideo || hasImage) && (
+              <div className="mt-2.5">
+                {isGameFit && post.fitMeta ? (
+                  <div className="relative rounded-2xl overflow-hidden bg-[#F5F4F0] border border-neutral-200/80">
+                    <div
+                      onClick={() => {
+                        if (!inThreadView) {
+                          onTriggerHaptic(4);
+                          setActivePostId(post.id);
+                        }
+                      }}
+                      className={`h-[280px] sm:h-[330px] w-full flex items-end justify-center pt-5 pb-3 px-4 ${
+                        !inThreadView ? 'cursor-pointer' : ''
+                      }`}
+                    >
+                      <LookbookFigureThumb
+                        equippedItems={gameEquipped}
+                        colorwayId={post.fitMeta.colorwayId || 'chocolate'}
+                        alt={post.fitMeta.name || 'Fitcheck Fit'}
+                        className="h-full"
+                      />
+                    </div>
+
+                    <div className="px-3.5 py-2.5 bg-white/95 backdrop-blur-md border-t border-neutral-200/70 flex items-center justify-between gap-2.5">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-bold text-[#0F1419] truncate">
+                          {post.fitMeta.name || 'Fitcheck Fit'}
+                        </div>
+                        <div className="text-[12px] text-neutral-500 truncate">
+                          {gameItemNames.length > 0
+                            ? gameItemNames.join(' · ')
+                            : `${(post.fitMeta.itemIds || []).length} styled pieces`}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleTryGameFit(post.fitMeta!)}
+                        className="min-h-[34px] px-3.5 rounded-full bg-[#0F1419] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <Shirt className="w-3.5 h-3.5" />
+                        <span>Try Fit</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : hasVideo && post.mediaUrl ? (
+                  <SafeVideoPlayer
+                    src={post.mediaUrl}
+                    poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+                    loop
+                    muted
+                    preload="none"
+                    className="rounded-2xl border border-neutral-200/70 overflow-hidden"
+                    videoClassName="w-full max-h-[380px] aspect-[4/4.2] object-cover block"
+                  />
+                ) : hasImage && post.mediaUrl ? (
+                  <div
+                    onClick={() => {
+                      if (!inThreadView) {
+                        onTriggerHaptic(4);
+                        setActivePostId(post.id);
+                      }
+                    }}
+                    className={`rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200/80 ${
+                      !inThreadView ? 'cursor-pointer' : ''
+                    }`}
+                  >
+                    <img
+                      src={post.mediaUrl}
+                      alt={`${post.authorName} post media`}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="w-full max-h-[380px] aspect-[4/4.2] object-cover block"
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {safeExternalLink && (
+              <div className="mt-2">
+                <a
+                  href={safeExternalLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284C7] hover:underline break-all"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  <span>{safeExternalLink}</span>
+                </a>
+              </div>
+            )}
+
+            {/* Twitter / Threads Action Row */}
+            <div className="mt-2 -ml-2 flex items-center justify-between max-w-[420px] text-neutral-500">
+              <button
+                type="button"
+                onClick={() => toggleLike(post.id)}
+                aria-label={liked ? 'Unlike post' : 'Like post'}
+                className={`min-h-[36px] px-2 rounded-full inline-flex items-center gap-1.5 text-[12.5px] font-medium tabular-nums cursor-pointer transition-colors active:scale-95 ${
+                  liked
+                    ? 'text-[#FF3040] hover:bg-rose-50'
+                    : 'text-neutral-500 hover:text-[#FF3040] hover:bg-rose-50/70'
                 }`}
               >
-                <img
-                  src={post.mediaUrl}
-                  alt={`${post.authorName} post media`}
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="w-full max-h-[380px] aspect-[4/4.2] object-cover block"
-                />
-              </div>
-            ) : null}
-          </div>
-        )}
+                <Heart className={`w-[17px] h-[17px] ${liked ? 'fill-[#FF3040] text-[#FF3040]' : ''}`} />
+                <span>{likeCount}</span>
+              </button>
 
-        {/* X / Twitter Action Row: 💬 Reply   🔁 Repost   ❤️ Like        ↗ Share */}
-        <div className="px-4 pt-2.5 flex items-center justify-between text-neutral-500">
-          <div className="flex items-center gap-5">
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerHaptic(5);
-                setActivePostId(post.id);
-              }}
-              aria-label="Reply to post"
-              className="min-h-[34px] inline-flex items-center gap-1.5 text-[12.5px] font-semibold tabular-nums text-neutral-500 hover:text-[#0284C7] cursor-pointer transition-colors"
-            >
-              <MessageSquare className="w-[18px] h-[18px]" />
-              <span>{replies.length}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(5);
+                  setActivePostId(post.id);
+                }}
+                aria-label="Reply to thread"
+                className="min-h-[36px] px-2 rounded-full inline-flex items-center gap-1.5 text-[12.5px] font-medium tabular-nums text-neutral-500 hover:text-[#0284C7] hover:bg-sky-50/70 cursor-pointer transition-colors"
+              >
+                <MessageSquare className="w-[17px] h-[17px]" />
+                <span>{replies.length}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => toggleRepost(post.id)}
-              aria-label="Repost"
-              className={`min-h-[34px] inline-flex items-center gap-1.5 text-[12.5px] font-semibold tabular-nums cursor-pointer transition-colors ${
-                reposted ? 'text-emerald-600' : 'text-neutral-500 hover:text-emerald-600'
-              }`}
-            >
-              <Repeat2 className="w-[19px] h-[19px]" />
-              <span>{repostCount}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => toggleRepost(post.id)}
+                aria-label="Repost"
+                className={`min-h-[36px] px-2 rounded-full inline-flex items-center gap-1.5 text-[12.5px] font-medium tabular-nums cursor-pointer transition-colors ${
+                  reposted
+                    ? 'text-emerald-600 hover:bg-emerald-50'
+                    : 'text-neutral-500 hover:text-emerald-600 hover:bg-emerald-50/70'
+                }`}
+              >
+                <Repeat2 className="w-[18px] h-[18px]" />
+                <span>{repostCount}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => toggleLike(post.id)}
-              aria-label={liked ? 'Unlike post' : 'Like post'}
-              className={`min-h-[34px] inline-flex items-center gap-1.5 text-[12.5px] font-semibold tabular-nums cursor-pointer transition-transform active:scale-90 ${
-                liked ? 'text-[#FF3B30]' : 'text-neutral-500 hover:text-[#FF3B30]'
-              }`}
-            >
-              <Heart className={`w-[18px] h-[18px] ${liked ? 'fill-[#FF3B30] text-[#FF3B30]' : ''}`} />
-              <span>{likeCount}</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => handleSharePost(post)}
+                aria-label="Share post"
+                className="min-h-[36px] min-w-[36px] rounded-full inline-flex items-center justify-center text-neutral-500 hover:text-[#0F1419] hover:bg-neutral-100 cursor-pointer transition-colors"
+              >
+                {copiedPostId === post.id ? (
+                  <Check className="w-[17px] h-[17px] text-emerald-600" />
+                ) : (
+                  <Share2 className="w-[17px] h-[17px]" />
+                )}
+              </button>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => handleSharePost(post)}
-            aria-label="Share post"
-            className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center text-neutral-500 hover:text-[#111111] cursor-pointer transition-colors"
-          >
-            {copiedPostId === post.id ? (
-              <Check className="w-[19px] h-[19px] text-emerald-600" />
-            ) : (
-              <Share2 className="w-[19px] h-[19px]" />
+            {/* Threads-Style Inline Reply Prompt */}
+            {!inThreadView && replies.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(4);
+                  setActivePostId(post.id);
+                }}
+                className="mt-1 text-[12.5px] text-neutral-500 hover:text-[#0F1419] cursor-pointer bg-transparent border-0 p-0 tabular-nums transition-colors"
+              >
+                {replies.length} {replies.length === 1 ? 'reply' : 'replies'} · View thread
+              </button>
             )}
-          </button>
-        </div>
-
-        {safeExternalLink && (
-          <div className="px-4 pt-1">
-            <a
-              href={safeExternalLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#111111] underline break-all"
-            >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              <span>{safeExternalLink}</span>
-            </a>
           </div>
-        )}
+        </div>
       </article>
     );
   };
@@ -1140,8 +1227,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 </button>
               </div>
 
-              {/* Horizontal Picker of Live Dress-Up Game Fits */}
-              <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+              {/* Responsive Grid Picker of Live Dress-Up Game Fits */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
                 {gameFits.map((fit) => {
                   const active = selectedGameFit?.id === fit.id;
                   const equipped = buildEquippedItemsForSocialFit(fit.itemIds);
@@ -1154,7 +1241,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         setSelectedGameFitId(fit.id);
                         setCustomGameFitName(fit.name);
                       }}
-                      className={`w-[122px] shrink-0 rounded-2xl overflow-hidden text-left border transition-all cursor-pointer bg-white ${
+                      className={`w-full rounded-2xl overflow-hidden text-left border transition-all cursor-pointer bg-white ${
                         active
                           ? 'border-[#111111] ring-2 ring-[#111111]/15'
                           : 'border-neutral-200 hover:border-neutral-400'
@@ -1332,64 +1419,82 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   };
 
   // =========================================================================
-  // POST DETAIL & COMMENTS VIEW
+  // THREAD DETAIL & REPLIES VIEW (Twitter / Threads Style)
   // =========================================================================
   if (activePost) {
     const replies = repliesByParentId.get(activePost.id) || [];
     return (
-      <div className="bg-white text-[#111111] flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100">
+      <div className="bg-white text-[#0F1419] flex flex-col">
+        <div className="flex items-center justify-between px-3.5 sm:px-4 py-2.5 border-b border-neutral-200/80">
           <button
             type="button"
             onClick={() => {
               onTriggerHaptic(4);
               setActivePostId(null);
             }}
-            className="min-h-[36px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#111111] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+            className="min-h-[40px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#0F1419] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
           </button>
-          <span className="text-xs font-bold text-[#111111]">Comments ({replies.length})</span>
-          <span className="w-12" aria-hidden="true" />
+          <span className="text-sm font-extrabold text-[#0F1419]">
+            Thread{replies.length > 0 ? ` · ${replies.length}` : ''}
+          </span>
+          <span className="w-14" aria-hidden="true" />
         </div>
 
-        <div className="max-h-[54dvh] overflow-y-auto divide-y divide-neutral-100">
+        <div className="max-h-[58dvh] overflow-y-auto divide-y divide-neutral-200/75">
           {renderMinimalPostCard(activePost, true)}
 
-          <div className="p-4 space-y-3">
+          <div className="px-3.5 sm:px-4 py-3">
             {replies.length === 0 ? (
-              <div className="py-5 text-center text-xs text-neutral-400">
-                No comments yet — be the first to rate this fit.
+              <div className="py-6 text-center text-xs text-neutral-500">
+                No replies yet — drop the first reply below.
               </div>
             ) : (
-              <div className="space-y-3.5">
-                {replies.map((rep) => {
+              <div className="space-y-4">
+                {replies.map((rep, idx) => {
                   const repAuthor = profileById.get(rep.profileId);
                   const repLiked = likedIds.includes(rep.id);
+                  const isLast = idx === replies.length - 1;
                   return (
-                    <div key={rep.id} className="flex items-start gap-2.5">
-                      {renderAvatar(rep.authorName, repAuthor, rep.noteTone, 'w-8 h-8')}
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-[#111111]">{rep.authorName}</span>
-                          <span className="text-[13px] text-neutral-400 tabular-nums">
-                            {formatShortTime(rep.createdAt)}
-                          </span>
+                    <div key={rep.id} className="flex items-start gap-3">
+                      <div className="w-9 shrink-0 flex flex-col items-center self-stretch">
+                        {renderAvatar(rep.authorName, repAuthor, rep.noteTone, 'w-9 h-9')}
+                        {!isLast && (
+                          <span
+                            aria-hidden="true"
+                            className="w-[2px] flex-1 min-h-[14px] mt-1.5 rounded-full bg-neutral-200"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 pb-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[13.5px] font-bold text-[#0F1419] truncate">
+                              {rep.authorName}
+                            </span>
+                            <span className="text-xs text-neutral-400 tabular-nums shrink-0">
+                              · {formatShortTime(rep.createdAt)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleLike(rep.id)}
+                            aria-label={repLiked ? 'Unlike reply' : 'Like reply'}
+                            className={`min-w-[32px] min-h-[32px] rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                              repLiked
+                                ? 'text-[#FF3040] hover:bg-rose-50'
+                                : 'text-neutral-400 hover:text-[#FF3040] hover:bg-rose-50/70'
+                            }`}
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${repLiked ? 'fill-[#FF3040]' : ''}`} />
+                          </button>
                         </div>
-                        <p className="text-[13px] text-neutral-800 leading-snug whitespace-pre-wrap break-words">
-                          {rep.cleanBody}
+                        <p className="text-[14px] text-[#0F1419] leading-snug whitespace-pre-wrap break-words mt-0.5">
+                          {renderTweetBody(rep.cleanBody)}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleLike(rep.id)}
-                        className={`p-1.5 cursor-pointer ${
-                          repLiked ? 'text-[#FF3B30]' : 'text-neutral-400 hover:text-[#111111]'
-                        }`}
-                      >
-                        <Heart className={`w-3.5 h-3.5 ${repLiked ? 'fill-[#FF3B30]' : ''}`} />
-                      </button>
                     </div>
                   );
                 })}
@@ -1400,7 +1505,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
         <form
           onSubmit={handleSendReply}
-          className="px-4 py-3 border-t border-neutral-100 bg-white flex items-center gap-2"
+          className="px-3.5 sm:px-4 py-3 border-t border-neutral-200/80 bg-white flex items-center gap-2.5"
         >
           {listenerProfile &&
             renderAvatar(
@@ -1415,22 +1520,26 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             value={replyDraft}
             onChange={(e) => setReplyDraft(e.target.value)}
             disabled={!listenerProfile}
-            placeholder={listenerProfile ? 'Add a comment...' : 'Create profile to comment'}
-            className="flex-1 min-h-[40px] px-3.5 rounded-full bg-[#F5F5F7] text-base sm:text-xs text-[#111111] placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#111111]"
+            placeholder={
+              listenerProfile
+                ? `Reply to ${activePost.authorHandle || activePost.authorName}...`
+                : 'Create profile to reply'
+            }
+            className="flex-1 min-h-[40px] px-3.5 rounded-full bg-[#F5F5F7] text-base sm:text-sm text-[#0F1419] placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#0F1419]"
           />
           {listenerProfile ? (
             <button
               type="submit"
               disabled={sendingReply || !replyDraft.trim()}
-              className="min-h-[38px] px-4 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer disabled:opacity-40"
+              className="min-h-[38px] px-4 rounded-full bg-[#0F1419] hover:bg-black text-white text-xs font-bold cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
-              {sendingReply ? '...' : 'Send'}
+              {sendingReply ? '...' : 'Reply'}
             </button>
           ) : (
             <button
               type="button"
               onClick={openOwnSocialProfile}
-              className="min-h-[38px] px-3.5 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+              className="min-h-[38px] px-4 rounded-full bg-[#0F1419] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
             >
               Sign In
             </button>
@@ -1448,20 +1557,28 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       .filter((p) => p.availableForHire || p.primaryTalent)
       .slice(0, 8);
 
-    const statusBadgeClass = (status: UgcBooking['status']) => {
-      if (status === 'completed') {
-        return 'text-emerald-700';
-      }
-      return 'text-neutral-600';
-    };
+    const dealsBoardNode = (
+      <CollabOffersBoard
+        listenerProfile={listenerProfile}
+        onTriggerHaptic={onTriggerHaptic}
+        onStartGroupNegotiation={onStartOfferGroupNegotiation}
+        onOpenDirectThread={onOpenDirectThread}
+      />
+    );
+
+    const unifiedHubNode = renderTalentMarket
+      ? renderTalentMarket(dealsBoardNode)
+      : talentMarketSlot;
 
     return (
-      <div className="bg-white text-[#111111]">
-        <div className="px-4 py-3.5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="bg-[#F8FAFC] text-[#111111]">
+        <div className="px-4 py-3 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h4 className="text-base font-bold text-[#111111]">Talent &amp; Deals</h4>
-            <p className="text-xs text-neutral-500">
-              Live creator collabs, UGC deals &amp; Talent Marketplace inside WClub Social
+            <h4 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+              Talent, Deals &amp; UGC
+            </h4>
+            <p className="text-xs text-slate-500">
+              UGC Ad Exchange, open collab deals, verified creators &amp; escrow bookings under one hub
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -1489,76 +1606,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           </div>
         </div>
 
-        <div className="p-4 space-y-5 max-h-[64dvh] overflow-y-auto pb-20">
-          {/* Collab Offers board: post offers, track deal status, negotiate 1:1 or in a group */}
-          <CollabOffersBoard
-            listenerProfile={listenerProfile}
-            onTriggerHaptic={onTriggerHaptic}
-            onStartGroupNegotiation={onStartOfferGroupNegotiation}
-            onOpenDirectThread={onOpenDirectThread}
-          />
-
-          {/* Active Deals Summary */}
-          {ugcBookings.length > 0 && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-xs text-neutral-500">
-                <span className="font-bold text-[#111111]">
-                  Latest Deals &amp; Collabs ({ugcBookings.length})
-                </span>
-                <span>Updated live</span>
-              </div>
-
-              <div className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
-                {ugcBookings.slice(0, 10).map((deal) => (
-                  <div
-                    key={deal.bookingId}
-                    className="w-[240px] shrink-0 rounded-[22px] border border-neutral-200/80 bg-[#FAFAFB] p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#111111] truncate">
-                          {deal.campaignTitle || 'Creator Deal'}
-                        </div>
-                        <div className="text-[13px] text-neutral-500 truncate">
-                          {deal.ownerHandle || deal.ownerName} → {deal.creatorHandle || deal.creatorName}
-                        </div>
-                      </div>
-                      <span
-                        className={`text-[12px] font-semibold shrink-0 ${statusBadgeClass(
-                          deal.status
-                        )}`}
-                      >
-                        {deal.status === 'completed' ? 'Done' : 'Live'}
-                      </span>
-                    </div>
-
-                    {deal.deliverables && (
-                      <p className="text-[13px] text-neutral-600 line-clamp-2">{deal.deliverables}</p>
-                    )}
-
-                    <div className="flex items-center justify-between gap-2 pt-1 text-xs tabular-nums">
-                      <span className="font-bold text-[#111111]">
-                        {deal.pricingModel === 'percentage_split'
-                          ? `${deal.splitPercentage}% Rev Split`
-                          : `$${(deal.firmPriceUsd || deal.estimatedValueUsd || 0).toLocaleString()}`}
-                      </span>
-                      <span className="text-[13px] text-neutral-400">
-                        {deal.eventDate || formatShortTime(deal.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Blended Full Talent Marketplace Directly Inside WClub Social */}
-          {talentMarketSlot ? (
-            <div className="rounded-[26px] bg-[#0B0D12] text-white p-3.5 sm:p-4 border border-neutral-200/80 shadow-sm">
-              {talentMarketSlot}
-            </div>
+        <div className="p-3.5 sm:p-5 space-y-5 max-h-[72dvh] overflow-y-auto pb-20">
+          {unifiedHubNode ? (
+            unifiedHubNode
           ) : (
             <>
+              {dealsBoardNode}
               {ugcBookings.length === 0 && (
                 <div className="rounded-[24px] bg-[#F7F7F8] p-5 text-center space-y-2.5">
                   <Briefcase className="w-6 h-6 text-[#111111] mx-auto" />
@@ -1628,7 +1681,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   }
 
   // =========================================================================
-  // WCLUB SOCIAL PROFILE (Clean Header · Following / Followers · Posts · Hub)
+  // WCLUB SOCIAL PROFILE (Instagram-Style Header · Scores · Tagged · Fits)
   // =========================================================================
   if (mode === 'profile' || mode === 'followers' || mode === 'following') {
     const activeProfile = viewedProfile || listenerProfile;
@@ -1638,13 +1691,18 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     const activeProfileSub =
       mode === 'followers' ? 'followers' : mode === 'following' ? 'following' : profileSubTab;
 
-    const activeScore = activeProfile
+    const activeMetrics = activeProfile
       ? computeProfileCoreMetrics({
           profile: activeProfile,
           profileReviews,
           bookings: ugcBookings,
-        }).score
-      : 0;
+        })
+      : null;
+    const activeScore = activeMetrics?.score ?? 0;
+    const activeUgcRating = activeMetrics?.averageRating ?? 0;
+    const activeUgcReviewCount = activeMetrics?.reviewCount ?? 0;
+    const activeUgcDealsCount = activeMetrics?.totalDealsCount ?? 0;
+
     const activeQuickFacts = activeProfile ? loadProfileQuickFacts(activeProfile) : null;
     const activeAge = resolveDisplayAge(activeProfile);
     const activeLocation = activeProfile?.city || activeQuickFacts?.baseCity || '';
@@ -1659,12 +1717,76 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         ? activeProfile.skills.slice(0, 2).join(', ')
         : '');
 
+    const activeHandleNorm = (activeProfile?.handle || '').replace(/^@+/, '').toLowerCase();
+    const activeNameNorm = (activeProfile?.displayName || '').trim().toLowerCase();
+
     const activeProfilePosts = activeProfile
       ? topLevelPosts.filter((p) => {
           if (p.profileId === activeProfile.profileId) return true;
           const pNorm = (p.authorHandle || '').replace(/^@+/, '').toLowerCase();
-          const aNorm = (activeProfile.handle || '').replace(/^@+/, '').toLowerCase();
-          return Boolean(aNorm && pNorm && pNorm === aNorm);
+          return Boolean(activeHandleNorm && pNorm && pNorm === activeHandleNorm);
+        })
+      : [];
+
+    // Brand collabs this profile has completed or is actively working on
+    const profileBrandCollabs = activeProfile
+      ? ugcBookings
+          .filter((b) => {
+            if (b.bookingRole !== 'brand_to_creator' && !b.isVipBrand) return false;
+            const cHandle = (b.creatorHandle || '').replace(/^@+/, '').toLowerCase();
+            const oHandle = (b.ownerHandle || '').replace(/^@+/, '').toLowerCase();
+            const isCreator =
+              b.creatorProfileId === activeProfile.profileId ||
+              Boolean(activeHandleNorm && cHandle && cHandle === activeHandleNorm);
+            const isOwner =
+              b.ownerProfileId === activeProfile.profileId ||
+              Boolean(activeHandleNorm && oHandle && oHandle === activeHandleNorm);
+            return isCreator || isOwner;
+          })
+          .sort((a, b) => {
+            const ta = Date.parse(a.completedAt || a.updatedAt || a.createdAt || '') || 0;
+            const tb = Date.parse(b.completedAt || b.updatedAt || b.createdAt || '') || 0;
+            return tb - ta;
+          })
+      : [];
+
+    // Unified chronological Posts + Brand Collabs feed for the Instagram profile grid
+    const combinedProfileGridItems: Array<
+      | { kind: 'post'; sortTs: number; post: StarterFeedPost }
+      | { kind: 'brand_collab'; sortTs: number; booking: UgcBooking }
+    > = [
+      ...activeProfilePosts.map((post) => ({
+        kind: 'post' as const,
+        sortTs: Date.parse(post.createdAt || '') || 0,
+        post,
+      })),
+      ...profileBrandCollabs.map((booking) => ({
+        kind: 'brand_collab' as const,
+        sortTs: Date.parse(booking.completedAt || booking.updatedAt || booking.createdAt || '') || 0,
+        booking,
+      })),
+    ].sort((a, b) => b.sortTs - a.sortTs);
+
+    // Posts by OTHER creators tagging or mentioning this profile (Instagram Tagged tab)
+    const taggedByCreatorsPosts = activeProfile
+      ? topLevelPosts.filter((p) => {
+          const authorHandleNorm = (p.authorHandle || '').replace(/^@+/, '').toLowerCase();
+          const isAuthoredByProfile =
+            p.profileId === activeProfile.profileId ||
+            Boolean(activeHandleNorm && authorHandleNorm && authorHandleNorm === activeHandleNorm);
+          if (isAuthoredByProfile) return false;
+
+          const haystack = `${p.cleanBody || ''} ${p.note || ''} ${p.trackTag || ''}`.toLowerCase();
+          if (activeHandleNorm) {
+            const escaped = activeHandleNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (new RegExp(`@${escaped}(?![a-z0-9_])`, 'i').test(haystack)) {
+              return true;
+            }
+          }
+          if (activeNameNorm.length >= 3 && haystack.includes(activeNameNorm)) {
+            return true;
+          }
+          return false;
         })
       : [];
 
@@ -1691,23 +1813,456 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
     const isFollowingViewed = activeProfile ? isFollowing(activeProfile.profileId) : false;
 
+    // Top 10 Friends & Fitcheck Report Card score computation
+    const fitsByProfileId = new Map<string, FriendFit[]>();
+    const addFriendFit = (pid: string | undefined, fit: FriendFit) => {
+      if (!pid || !fit.itemIds.length) return;
+      const list = fitsByProfileId.get(pid) ?? [];
+      list.push(fit);
+      fitsByProfileId.set(pid, list);
+    };
+    for (const post of topLevelPosts) {
+      if (post.fitMeta?.kind === 'game') {
+        addFriendFit(post.profileId, {
+          itemIds: post.fitMeta.itemIds || [],
+          colorwayId: post.fitMeta.colorwayId,
+          backdropId: post.fitMeta.backdropId,
+          name: post.fitMeta.name,
+        });
+      }
+    }
+    for (const look of socialLooks) {
+      addFriendFit(look.profileId, {
+        itemIds: look.itemIds,
+        colorwayId: look.colorwayId,
+        backdropId: look.backdropId,
+        name: look.title,
+      });
+    }
+
+    const activeProfileFriendFits: FriendFit[] = activeProfile
+      ? [
+          ...(fitsByProfileId.get(activeProfile.profileId) ?? []),
+          ...(isOwnProfile
+            ? loadLocalDressUpFits().map((f) => ({
+                itemIds: f.itemIds,
+                colorwayId: f.colorwayId,
+                backdropId: f.backdropId,
+                name: f.name,
+              }))
+            : []),
+        ]
+      : [];
+    const computedFitReport = bestFitReport(activeProfileFriendFits);
+    const savedOwnReport = isOwnProfile ? loadBestRunwayReportCard() : null;
+    const activeFitReport =
+      savedOwnReport && savedOwnReport.score >= computedFitReport.score
+        ? { score: savedOwnReport.score, grade: savedOwnReport.grade }
+        : computedFitReport;
+
+    const topFriends = activeProfile
+      ? rankTopFriends({
+          friends: [...activeFollowingList, ...activeFollowerList].filter(
+            (p) => p.profileId !== activeProfile.profileId
+          ),
+          fitsByProfileId,
+          profileReviews,
+          bookings: ugcBookings,
+        })
+      : [];
+
     const formattedHandle = activeProfile?.handle
       ? activeProfile.handle.startsWith('@')
         ? activeProfile.handle
         : `@${activeProfile.handle}`
       : '';
 
-    const switchProfileTab = (tab: 'posts' | 'followers' | 'following' | 'hub') => {
+    const switchProfileTab = (
+      tab: 'posts' | 'fits' | 'collabs' | 'tagged' | 'followers' | 'following' | 'hub'
+    ) => {
       onTriggerHaptic(4);
+      setActiveBrandCollabId(null);
       setProfileSubTab(tab);
       onChangeMode('profile');
     };
 
+    const handleShareProfile = () => {
+      if (!activeProfile) return;
+      onTriggerHaptic(5);
+      try {
+        navigator.clipboard
+          ?.writeText(`${activeProfile.displayName} (${formattedHandle}) on WClub Social`)
+          ?.catch?.(() => {});
+      } catch {
+        // Ignore clipboard errors
+      }
+      setCopiedProfileShare(true);
+      window.setTimeout(() => setCopiedProfileShare(false), 1600);
+    };
+
+    const renderGridTile = (post: StarterFeedPost, showCreatorTag = false) => {
+      const hasVid = isDisplayableVideoSrc(post.mediaUrl);
+      const hasImg = isDisplayableImageSrc(post.mediaUrl);
+      const isGame = post.fitMeta?.kind === 'game';
+      const creatorHandle = post.authorHandle
+        ? post.authorHandle.startsWith('@')
+          ? post.authorHandle
+          : `@${post.authorHandle}`
+        : post.authorName;
+
+      return (
+        <button
+          key={post.id}
+          type="button"
+          onClick={() => setActivePostId(post.id)}
+          className="aspect-[4/5] relative overflow-hidden bg-white text-left cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#111111]"
+        >
+          {isGame && post.fitMeta ? (
+            <div className="w-full h-full flex flex-col">
+              <WardrobeTitle name={post.fitMeta.name || post.authorName || 'Fit'} small />
+              <div className="flex-1 min-h-0 flex items-end justify-center">
+                <LookbookFigureThumb
+                  equippedItems={buildEquippedItemsForSocialFit(post.fitMeta.itemIds || [])}
+                  colorwayId={post.fitMeta.colorwayId || 'chocolate'}
+                  alt={post.fitMeta.name || 'Game Fit'}
+                  className="h-[94%]"
+                />
+              </div>
+            </div>
+          ) : hasVid && post.mediaUrl ? (
+            <div className="w-full h-full bg-black relative">
+              <video
+                src={post.mediaUrl}
+                muted
+                playsInline
+                controls={false}
+                disableRemotePlayback
+                preload="metadata"
+                className="w-full h-full object-cover"
+              />
+              <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center">
+                <Play className="w-3 h-3 fill-white" />
+              </span>
+            </div>
+          ) : hasImg && post.mediaUrl ? (
+            <img
+              src={post.mediaUrl}
+              alt={post.cleanBody}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+            />
+          ) : (
+            <div className="w-full h-full p-2.5 flex flex-col justify-between bg-[#F5F5F7] text-[#111111]">
+              <span className="text-[11px] sm:text-[12px] text-neutral-400">
+                {formatShortTime(post.createdAt)}
+              </span>
+              <p className="text-[12px] sm:text-[13px] font-semibold leading-snug line-clamp-4">
+                {post.cleanBody}
+              </p>
+            </div>
+          )}
+
+          {showCreatorTag && (
+            <span className="absolute bottom-1.5 left-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] sm:text-[11px] font-semibold truncate backdrop-blur-[2px]">
+              {creatorHandle}
+            </span>
+          )}
+        </button>
+      );
+    };
+
+    const getBrandPartnerMeta = (booking: UgcBooking) => {
+      const brandName = booking.ownerName || booking.ownerHandle || 'Brand Partner';
+      const brandHandle = booking.ownerHandle
+        ? booking.ownerHandle.startsWith('@')
+          ? booking.ownerHandle
+          : `@${booking.ownerHandle}`
+        : '';
+      const creatorName = booking.creatorName || activeProfile?.displayName || 'Creator';
+      const creatorHandle = booking.creatorHandle
+        ? booking.creatorHandle.startsWith('@')
+          ? booking.creatorHandle
+          : `@${booking.creatorHandle}`
+        : formattedHandle || creatorName;
+      const isCompleted = booking.status === 'completed';
+      const dateLabel = formatShortTime(booking.completedAt || booking.createdAt || booking.eventDate);
+      return { brandName, brandHandle, creatorName, creatorHandle, isCompleted, dateLabel };
+    };
+
+    const renderBrandCollabGridTile = (booking: UgcBooking) => {
+      const { brandName, isCompleted } = getBrandPartnerMeta(booking);
+      return (
+        <button
+          key={`collab-tile-${booking.bookingId}`}
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(5);
+            setActiveBrandCollabId(booking.bookingId);
+          }}
+          className="aspect-[4/5] relative overflow-hidden bg-gradient-to-br from-[#16171D] via-[#20222C] to-[#0D0E12] text-left text-white cursor-pointer group p-2.5 sm:p-3 flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
+        >
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.12em] text-amber-300/95 truncate">
+              Brand Collab
+            </span>
+            <span className="w-5 h-5 rounded-full bg-white/12 flex items-center justify-center shrink-0">
+              <Briefcase className="w-2.5 h-2.5 text-white" />
+            </span>
+          </div>
+
+          <div className="space-y-1 my-auto">
+            <div className="text-[11px] sm:text-xs font-extrabold text-white/75 truncate">
+              × {brandName}
+            </div>
+            <div className="text-[12.5px] sm:text-[14px] font-black leading-tight line-clamp-3 tracking-tight group-hover:text-amber-200 transition-colors">
+              {booking.campaignTitle}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-white/15 text-[10px] sm:text-[11px]">
+            <span className={isCompleted ? 'text-emerald-300 font-bold' : 'text-sky-300 font-bold'}>
+              {isCompleted ? 'Completed' : 'In Progress'}
+            </span>
+            {booking.eventDate && (
+              <span className="text-white/55 tabular-nums truncate">{booking.eventDate}</span>
+            )}
+          </div>
+        </button>
+      );
+    };
+
+    const renderBrandCollabPostCard = (booking: UgcBooking) => {
+      const { brandName, brandHandle, creatorName, creatorHandle, isCompleted, dateLabel } =
+        getBrandPartnerMeta(booking);
+      const likeKey = `brand_collab_${booking.bookingId}`;
+      const liked = likedIds.includes(likeKey);
+      const baseLikes = (booking.bookingId.charCodeAt(booking.bookingId.length - 1) % 28) + 18;
+      const likeCount = baseLikes + (liked ? 1 : 0);
+      const shareKey = `brand_collab_share_${booking.bookingId}`;
+
+      return (
+        <article
+          key={`collab-post-${booking.bookingId}`}
+          className="bg-white border-b border-neutral-100 pb-4"
+        >
+          {/* Instagram Paid Partnership Header */}
+          <div className="px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="relative flex items-center shrink-0">
+                {renderAvatar(
+                  creatorName,
+                  activeProfile ?? undefined,
+                  activeProfile?.avatarTone || 'navy',
+                  'w-9 h-9 ring-2 ring-white z-10'
+                )}
+                <div
+                  aria-hidden="true"
+                  className="-ml-2.5 w-8 h-8 rounded-full bg-[#111111] text-white border-2 border-white flex items-center justify-center text-[11px] font-black uppercase shadow-xs"
+                >
+                  {brandName.slice(0, 2)}
+                </div>
+              </div>
+
+              <div className="min-w-0 leading-tight">
+                <div className="flex items-center gap-1 flex-wrap">
+                  <span className="text-[13.5px] font-extrabold text-[#111111] truncate">
+                    {creatorHandle}
+                  </span>
+                  <span className="text-[13px] text-neutral-500">and</span>
+                  <span className="text-[13.5px] font-extrabold text-[#111111] truncate">
+                    {brandName}
+                  </span>
+                  <BadgeCheck className="w-3.5 h-3.5 text-[#0095F6] shrink-0" />
+                </div>
+                <div className="text-[12px] text-neutral-500 truncate mt-0.5">
+                  Paid partnership with {brandName} · {dateLabel}
+                </div>
+              </div>
+            </div>
+
+            <span
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                isCompleted
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-sky-50 text-sky-700'
+              }`}
+            >
+              {isCompleted ? 'Completed' : 'In Progress'}
+            </span>
+          </div>
+
+          {/* 4:5 Instagram-Style Brand Campaign Poster */}
+          <div className="px-3.5 sm:px-4">
+            <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden bg-gradient-to-br from-[#14151B] via-[#1E202A] to-[#0B0C10] text-white border border-neutral-200/70 p-5 sm:p-6 flex flex-col justify-between min-h-[280px] sm:min-h-[320px]">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-300/95">
+                <span className="inline-flex items-center gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>Brand Partnership</span>
+                </span>
+                {booking.isVipBrand && (
+                  <span className="text-white/75">VIP Brand</span>
+                )}
+              </div>
+
+              <div className="py-5 space-y-2">
+                <div className="text-xs sm:text-sm font-bold text-white/70">
+                  {brandName} × {creatorName}
+                </div>
+                <h4 className="text-xl sm:text-2xl font-black tracking-tight leading-snug">
+                  {booking.campaignTitle}
+                </h4>
+                {booking.deliverables && (
+                  <p className="text-xs sm:text-[13px] text-white/75 leading-relaxed">
+                    Deliverables: {booking.deliverables}
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-white/80">
+                <span className="font-semibold">
+                  {booking.pricingModel === 'firm'
+                    ? 'Sponsored Brand Deal'
+                    : `${booking.splitPercentage}% Rev-Share Partnership`}
+                </span>
+                {booking.eventDate && (
+                  <span className="tabular-nums text-white/65">{booking.eventDate}</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* IG Post Action Row */}
+          <div className="px-3.5 sm:px-4 pt-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleLike(likeKey)}
+                aria-label={liked ? 'Unlike brand collab' : 'Like brand collab'}
+                className={`min-h-[44px] px-1.5 -ml-1.5 inline-flex items-center gap-1.5 text-[13px] font-semibold tabular-nums cursor-pointer transition-transform active:scale-90 ${
+                  liked ? 'text-[#FF3B30]' : 'text-[#111111] hover:text-[#FF3B30]'
+                }`}
+              >
+                <Heart className={`w-5 h-5 ${liked ? 'fill-[#FF3B30] text-[#FF3B30]' : ''}`} />
+                <span>{likeCount}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(5);
+                  try {
+                    navigator.clipboard
+                      ?.writeText(
+                        `${creatorName} × ${brandName} — ${booking.campaignTitle} on WClub Social`
+                      )
+                      ?.catch?.(() => {});
+                  } catch {
+                    // Ignore clipboard errors
+                  }
+                  setCopiedPostId(shareKey);
+                  window.setTimeout(() => setCopiedPostId(null), 1600);
+                }}
+                aria-label="Share brand collab"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[#111111] hover:text-neutral-600 cursor-pointer"
+              >
+                {copiedPostId === shareKey ? (
+                  <Check className="w-5 h-5 text-emerald-600" />
+                ) : (
+                  <Share2 className="w-5 h-5" />
+                )}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(6);
+                setActiveBrandCollabId(null);
+                onChangeMode('deals');
+              }}
+              className="min-h-[38px] px-3.5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
+            >
+              Book Collab
+            </button>
+          </div>
+
+          {/* IG Post Caption */}
+          <div className="px-3.5 sm:px-4 pt-1 space-y-1">
+            <p className="text-[13.5px] sm:text-[14px] text-[#111111] leading-snug break-words">
+              <span className="font-bold mr-1.5">{creatorHandle}</span>
+              <span>
+                {booking.campaignDetails ||
+                  `Official brand collab with ${brandName} — ${booking.deliverables || booking.campaignTitle}.`}
+              </span>
+            </p>
+            {brandHandle && (
+              <div className="text-[12.5px] font-semibold text-[#00376B]">
+                {brandHandle} · #BrandCollab
+              </div>
+            )}
+          </div>
+        </article>
+      );
+    };
+
+    // Brand Collab Post Detail View (when tapping a Brand Collab tile from the Posts grid)
+    const activeBrandCollab = activeBrandCollabId
+      ? profileBrandCollabs.find((b) => b.bookingId === activeBrandCollabId) || null
+      : null;
+    if (activeBrandCollab) {
+      return (
+        <div className="bg-white text-[#111111]">
+          <div className="sticky top-0 z-10 px-3.5 sm:px-5 py-2.5 border-b border-neutral-100 bg-white/95 backdrop-blur-md flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(4);
+                setActiveBrandCollabId(null);
+              }}
+              className="min-h-[40px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#111111] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Profile</span>
+            </button>
+            <span className="text-xs sm:text-sm font-extrabold text-[#111111]">Brand Collab</span>
+            <span className="w-14" aria-hidden="true" />
+          </div>
+          <div className="pb-16">{renderBrandCollabPostCard(activeBrandCollab)}</div>
+        </div>
+      );
+    }
+
     // First-time user onboarding directly inside WClub Social
     if (isOwnProfile && !activeProfile && userProfileSlot) {
       return (
-        <div className="bg-white text-[#111111] p-4 pb-20">
+        <div className="bg-white text-[#111111] p-4 pb-16">
           {userProfileSlot}
+        </div>
+      );
+    }
+
+    // Dedicated Edit Profile view when user taps "Edit profile"
+    if (activeProfile && isOwnProfile && activeProfileSub === 'hub' && userProfileSlot) {
+      return (
+        <div className="bg-white text-[#111111]">
+          <div className="sticky top-0 z-10 px-3.5 sm:px-5 py-2.5 border-b border-neutral-200 bg-white/95 backdrop-blur-md flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => switchProfileTab('posts')}
+              className="min-h-[40px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#111111] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Profile</span>
+            </button>
+            <span className="text-sm font-extrabold text-[#111111]">Edit profile</span>
+            <button
+              type="button"
+              onClick={() => switchProfileTab('posts')}
+              className="min-h-[40px] px-3 rounded-full text-xs font-bold text-[#0095F6] hover:bg-neutral-100 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Done
+            </button>
+          </div>
+          <div className="p-3 sm:p-5 bg-[#FAFAFA] pb-16">{userProfileSlot}</div>
         </div>
       );
     }
@@ -1716,7 +2271,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       <div className="bg-white text-[#111111]">
         {/* Back bar when viewing another creator's profile */}
         {!isOwnProfile && activeProfile && (
-          <div className="px-4 py-2.5 border-b border-neutral-100 flex items-center justify-between gap-2">
+          <div className="px-3.5 sm:px-5 py-2.5 border-b border-neutral-100 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1724,12 +2279,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 setViewedProfile(null);
                 onChangeMode('feed');
               }}
-              className="min-h-[36px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#111111] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#111111] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Feed</span>
             </button>
-            <span className="text-xs font-semibold text-neutral-500 truncate">
+            <span className="text-xs sm:text-sm font-bold text-[#111111] truncate">
               {formattedHandle || activeProfile.displayName}
             </span>
             {onSelectProfile ? (
@@ -1739,7 +2294,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   onTriggerHaptic(5);
                   onSelectProfile(activeProfile);
                 }}
-                className="text-xs font-semibold text-[#111111] hover:underline bg-transparent border-0 p-0 cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-2 text-xs font-semibold text-[#111111] hover:underline bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0"
               >
                 Full Card
               </button>
@@ -1749,8 +2304,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           </div>
         )}
 
-        {/* Clean, Uncluttered Social Profile Header */}
-        <div className="px-4 pt-4 pb-3.5 border-b border-neutral-100">
+        {/* Instagram-Style Social Profile Header */}
+        <div className="px-3.5 sm:px-6 pt-4 pb-3.5 border-b border-neutral-100">
           {!activeProfile ? (
             <div className="py-6 text-center space-y-3">
               <div className="w-14 h-14 rounded-full bg-neutral-100 mx-auto flex items-center justify-center">
@@ -1765,70 +2320,205 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               <button
                 type="button"
                 onClick={openOwnSocialProfile}
-                className="min-h-[40px] px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
+                className="min-h-[44px] px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 Create Profile
               </button>
             </div>
           ) : (
-            <div>
-              {/* Avatar + Primary Actions Row */}
-              <div className="flex items-center justify-between gap-3">
-                {renderAvatar(
-                  activeProfile.displayName,
-                  activeProfile,
-                  activeProfile.avatarTone,
-                  'w-16 h-16'
-                )}
-
-                {isOwnProfile ? (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        switchProfileTab(activeProfileSub === 'hub' ? 'posts' : 'hub')
-                      }
-                      className={`min-h-[38px] px-4 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                        activeProfileSub === 'hub'
-                          ? 'bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] border border-neutral-200'
-                          : 'bg-[#111111] hover:bg-black text-white'
-                      }`}
-                    >
-                      {activeProfileSub === 'hub' ? 'View Posts' : 'Edit Profile'}
-                    </button>
+            <div className="max-w-2xl mx-auto">
+              {/* Top Row: Avatar Left + Name & Score + Counts Right (Instagram Layout) */}
+              <div className="flex items-center gap-4 sm:gap-7">
+                <div className="relative shrink-0">
+                  <div className="rounded-full p-[3px] bg-[conic-gradient(from_200deg,#F7CB3D,#E8531E,#C13584,#5851DB,#F7CB3D)]">
+                    <div className="rounded-full p-[2px] bg-white">
+                      {renderAvatar(
+                        activeProfile.displayName,
+                        activeProfile,
+                        activeProfile.avatarTone,
+                        'w-[72px] h-[72px] sm:w-[86px] sm:h-[86px]'
+                      )}
+                    </div>
+                  </div>
+                  {isOwnProfile && (
                     <button
                       type="button"
                       onClick={() => {
                         onTriggerHaptic(5);
-                        try {
-                          navigator.clipboard
-                            ?.writeText(
-                              `${activeProfile.displayName} (${formattedHandle}) on WClub Social`
-                            )
-                            ?.catch?.(() => {});
-                        } catch {
-                          // Ignore clipboard errors
-                        }
-                        setCopiedProfileShare(true);
-                        window.setTimeout(() => setCopiedProfileShare(false), 1600);
+                        onChangeMode('feed');
+                        openComposer();
                       }}
-                      className="min-h-[38px] px-3.5 rounded-full bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                      aria-label="Create new post"
+                      className="absolute -bottom-0.5 -right-0.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#111111] hover:bg-black text-white border-2 border-white flex items-center justify-center cursor-pointer shadow-xs"
                     >
-                      {copiedProfileShare ? 'Copied' : 'Share'}
+                      <Plus className="w-3.5 h-3.5 stroke-[2.8]" />
                     </button>
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  {/* Display Name + Verified + Score right beside name */}
+                  <div className="flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <h3 className="text-[15px] sm:text-[17px] font-extrabold text-[#111111] tracking-tight truncate">
+                        {activeProfile.displayName}
+                      </h3>
+                      <BadgeCheck className="w-4 h-4 text-[#0095F6] shrink-0" />
+                    </div>
+                    <span
+                      className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-extrabold text-[#111111] tabular-nums shrink-0"
+                      title="WClub Score"
+                    >
+                      <span className="text-neutral-400 font-semibold">Score</span>
+                      <span>{activeScore}</span>
+                    </span>
                   </div>
+
+                  {/* Posts / Followers / Following Counts */}
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'posts', n: combinedProfileGridItems.length, label: 'posts' },
+                        { id: 'followers', n: activeFollowerList.length, label: 'followers' },
+                        { id: 'following', n: activeFollowingList.length, label: 'following' },
+                      ] as const
+                    ).map(({ id, n, label }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => switchProfileTab(id)}
+                        className="min-h-[42px] flex flex-col items-start justify-center bg-transparent border-0 p-0 cursor-pointer text-left"
+                      >
+                        <span className="text-[15px] sm:text-[17px] font-bold text-[#111111] tabular-nums leading-tight">
+                          {n.toLocaleString()}
+                        </span>
+                        <span className="text-[12px] sm:text-[13px] text-neutral-600 leading-tight truncate max-w-full">
+                          {label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Category, Bio & UGC Rating + Fitcheck Report Card Score */}
+              <div className="mt-3 space-y-1">
+                <div className="text-[13px] text-neutral-500 leading-snug">
+                  {activePrimaryTalent}
+                  {activeLocation ? ` · ${activeLocation}` : ''}
+                </div>
+                <p className="text-[13.5px] sm:text-[14px] text-[#111111] leading-snug whitespace-pre-line break-words">
+                  {activeBio}
+                </p>
+
+                {/* UGC Rating & Fitcheck Report Card Score */}
+                <div className="pt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12.5px] sm:text-[13px] tabular-nums">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#111111]">
+                    <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B] shrink-0" />
+                    <span>
+                      UGC{' '}
+                      {activeUgcRating > 0
+                        ? `${activeUgcRating.toFixed(1)}`
+                        : 'New'}
+                    </span>
+                    {activeUgcReviewCount > 0 ? (
+                      <span className="text-neutral-500 font-normal">
+                        ({activeUgcReviewCount})
+                      </span>
+                    ) : activeUgcDealsCount > 0 ? (
+                      <span className="text-neutral-500 font-normal">
+                        · {activeUgcDealsCount} deal{activeUgcDealsCount === 1 ? '' : 's'}
+                      </span>
+                    ) : null}
+                  </span>
+
+                  <span className="text-neutral-300" aria-hidden="true">
+                    ·
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      activeFitReport.score > 0
+                        ? switchProfileTab('fits')
+                        : onNavigateModal('shop')
+                    }
+                    className="inline-flex items-center gap-1 font-semibold text-[#111111] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    <span>Fitcheck Report Card</span>
+                    <span className="font-extrabold text-[#00376B]">
+                      {activeFitReport.score > 0
+                        ? `${activeFitReport.score}/100${activeFitReport.grade ? ` (${activeFitReport.grade})` : ''}`
+                        : '—'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Instagram-style handle + quick Add chip row */}
+                <div className="pt-1.5 flex flex-wrap items-center gap-1.5">
+                  {formattedHandle && (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-neutral-200 bg-neutral-50 text-[12px] font-semibold text-[#111111]">
+                      {formattedHandle}
+                    </span>
+                  )}
+                  {isOwnProfile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic(5);
+                        onChangeMode('feed');
+                        openComposer();
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-neutral-200 hover:bg-neutral-100 text-[12px] font-semibold text-[#111111] cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Instagram 3-Button Action Row: [Edit profile] [Share profile] [Deals] */}
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-3.5">
+                {isOwnProfile ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => switchProfileTab('hub')}
+                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                    >
+                      Edit profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleShareProfile}
+                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                    >
+                      {copiedProfileShare ? 'Copied' : 'Share profile'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic(6);
+                        onChangeMode('deals');
+                      }}
+                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                    >
+                      Deals
+                    </button>
+                  </>
                 ) : (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <>
                     <button
                       type="button"
                       onClick={() => {
                         onTriggerHaptic(6);
                         toggleFollow(activeProfile.profileId);
                       }}
-                      className={`min-h-[38px] px-4 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                      className={`min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors ${
                         isFollowingViewed
-                          ? 'bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] border border-neutral-200'
-                          : 'bg-[#111111] hover:bg-black text-white'
+                          ? 'bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111]'
+                          : 'bg-[#0095F6] hover:bg-[#1877F2] text-white'
                       }`}
                     >
                       {isFollowingViewed ? 'Following' : 'Follow'}
@@ -1840,132 +2530,135 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         setViewedProfile(null);
                         onChangeMode('deals');
                       }}
-                      className="min-h-[38px] px-3.5 rounded-full bg-neutral-100 hover:bg-neutral-200/80 text-[#111111] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
                     >
                       Collab
                     </button>
-                  </div>
+                    <button
+                      type="button"
+                      onClick={handleShareProfile}
+                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                    >
+                      {copiedProfileShare ? 'Copied' : 'Share profile'}
+                    </button>
+                  </>
                 )}
-              </div>
-
-              {/* Name, Handle & Bio */}
-              <div className="mt-3">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <h3 className="text-lg font-extrabold tracking-tight text-[#111111] truncate">
-                    {activeProfile.displayName}
-                  </h3>
-                  <BadgeCheck className="w-4 h-4 text-[#111111] shrink-0" />
-                </div>
-                {formattedHandle && (
-                  <div className="text-xs font-medium text-neutral-500 mt-0.5 truncate">
-                    {formattedHandle}
-                  </div>
-                )}
-                <p className="text-[13.5px] text-neutral-700 leading-relaxed mt-2">{activeBio}</p>
-
-                {/* Quiet unboxed metadata line */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-2 text-xs text-neutral-500">
-                  <span className="font-medium text-neutral-700">{activePrimaryTalent}</span>
-                  {activeLocation && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{activeLocation}</span>
-                    </>
-                  )}
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">Score {activeScore}</span>
-                </div>
-              </div>
-
-              {/* Prominent Clickable Following & Followers Counts */}
-              <div className="flex items-center gap-5 mt-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => switchProfileTab('following')}
-                  className={`min-h-[36px] inline-flex items-baseline gap-1.5 text-left bg-transparent border-0 p-0 cursor-pointer group ${
-                    activeProfileSub === 'following' ? 'underline underline-offset-4 decoration-2' : ''
-                  }`}
-                >
-                  <span className="text-sm font-extrabold text-[#111111] tabular-nums">
-                    {activeFollowingList.length}
-                  </span>
-                  <span className="text-xs font-medium text-neutral-500 group-hover:text-[#111111] transition-colors">
-                    Following
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => switchProfileTab('followers')}
-                  className={`min-h-[36px] inline-flex items-baseline gap-1.5 text-left bg-transparent border-0 p-0 cursor-pointer group ${
-                    activeProfileSub === 'followers' ? 'underline underline-offset-4 decoration-2' : ''
-                  }`}
-                >
-                  <span className="text-sm font-extrabold text-[#111111] tabular-nums">
-                    {activeFollowerList.length}
-                  </span>
-                  <span className="text-xs font-medium text-neutral-500 group-hover:text-[#111111] transition-colors">
-                    Followers
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => switchProfileTab('posts')}
-                  className={`min-h-[36px] inline-flex items-baseline gap-1.5 text-left bg-transparent border-0 p-0 cursor-pointer group ${
-                    activeProfileSub === 'posts' ? 'underline underline-offset-4 decoration-2' : ''
-                  }`}
-                >
-                  <span className="text-sm font-extrabold text-[#111111] tabular-nums">
-                    {activeProfilePosts.length}
-                  </span>
-                  <span className="text-xs font-medium text-neutral-500 group-hover:text-[#111111] transition-colors">
-                    Posts
-                  </span>
-                </button>
               </div>
             </div>
           )}
         </div>
 
-        {/* Clean 4-Tab Profile Navigation */}
+        {activeProfile && (
+          <TopFriendsCards
+            friends={topFriends}
+            renderAvatar={(p, size) => renderAvatar(p.displayName, p, p.avatarTone, size)}
+            onOpenProfile={(p) => {
+              onTriggerHaptic(5);
+              openInSocialProfile(p);
+            }}
+          />
+        )}
+
+        {/* Instagram 4-Tab Profile Navigation: Posts · Fits · Brand Collabs · Tagged */}
         {Boolean(activeProfile) && (
           <>
-            <div className="grid grid-cols-4 border-b border-neutral-100 bg-white">
-              {(
-                [
-                  { id: 'posts', label: 'Posts' },
-                  { id: 'followers', label: 'Followers' },
-                  { id: 'following', label: 'Following' },
-                  { id: 'hub', label: isOwnProfile ? 'Hub' : 'About' },
-                ] as const
-              ).map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => switchProfileTab(id)}
-                  className={`min-h-[44px] px-1 text-xs font-bold inline-flex items-center justify-center whitespace-nowrap cursor-pointer border-b-2 transition-colors ${
-                    activeProfileSub === id
-                      ? 'border-[#111111] text-[#111111]'
-                      : 'border-transparent text-neutral-400 hover:text-[#111111]'
-                  }`}
+            <div className="grid grid-cols-4 border-t border-neutral-200 bg-white">
+              <button
+                type="button"
+                aria-label="Posts"
+                title="Posts"
+                onClick={() => switchProfileTab('posts')}
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                  activeProfileSub === 'posts'
+                    ? 'border-[#111111] text-[#111111]'
+                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                }`}
+              >
+                <LayoutGrid className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.8} />
+                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                  Posts
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Fits"
+                title="Fits"
+                onClick={() => switchProfileTab('fits')}
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                  activeProfileSub === 'fits'
+                    ? 'border-[#111111] text-[#111111]'
+                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                }`}
+              >
+                <Shirt className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.8} />
+                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                  Fits
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Brand Collabs"
+                title="Brand Collabs"
+                onClick={() => switchProfileTab('collabs')}
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                  activeProfileSub === 'collabs'
+                    ? 'border-[#111111] text-[#111111]'
+                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                }`}
+              >
+                <Briefcase className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.8} />
+                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                  Collabs
+                  {profileBrandCollabs.length > 0 ? ` (${profileBrandCollabs.length})` : ''}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Tagged from other creators"
+                title="Tagged"
+                onClick={() => switchProfileTab('tagged')}
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                  activeProfileSub === 'tagged'
+                    ? 'border-[#111111] text-[#111111]'
+                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                }`}
+              >
+                {/* Instagram-style Tagged person-in-frame icon */}
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-[21px] h-[21px] sm:w-[19px] sm:h-[19px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  {label}
-                </button>
-              ))}
+                  <path d="M9 5.5 12 2.5l3 3h4a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2h4Z" />
+                  <circle cx="12" cy="11.2" r="2.7" />
+                  <path d="M7.5 18.5a4.8 4.8 0 0 1 9 0" />
+                </svg>
+                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                  Tagged
+                  {taggedByCreatorsPosts.length > 0 ? ` (${taggedByCreatorsPosts.length})` : ''}
+                </span>
+              </button>
             </div>
 
             {/* Profile Sub-Tab Content */}
             {activeProfileSub === 'posts' ? (
-              activeProfilePosts.length === 0 ? (
-                <div className="p-8 text-center space-y-2.5 pb-20">
+              combinedProfileGridItems.length === 0 ? (
+                <div className="p-6 sm:p-8 text-center space-y-2.5 pb-16">
                   <Shirt className="w-7 h-7 text-neutral-300 mx-auto" />
                   <div className="text-sm font-bold text-[#111111]">
                     {isOwnProfile ? 'No posts yet' : 'No posts shared yet'}
                   </div>
                   <p className="text-xs text-neutral-500 max-w-xs mx-auto">
                     {isOwnProfile
-                      ? 'Share a Dress-Up fit or IRL photo and it will appear here.'
+                      ? 'Share a Dress-Up fit, IRL photo, or brand collab and it will appear here.'
                       : `${activeProfile?.displayName || 'This creator'} hasn't posted yet.`}
                   </p>
                   {isOwnProfile && (
@@ -1975,74 +2668,141 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         onChangeMode('feed');
                         openComposer();
                       }}
-                      className="min-h-[38px] px-4 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                      className="min-h-[44px] px-5 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer"
                     >
                       Post Now
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-1 p-1.5 bg-white max-h-[48dvh] overflow-y-auto pb-20">
-                  {activeProfilePosts.map((post) => {
-                    const hasVid = isDisplayableVideoSrc(post.mediaUrl);
-                    const hasImg = isDisplayableImageSrc(post.mediaUrl);
-                    const isGame = post.fitMeta?.kind === 'game';
-                    return (
-                      <button
-                        key={post.id}
-                        type="button"
-                        onClick={() => setActivePostId(post.id)}
-                        className="aspect-square relative rounded-xl overflow-hidden bg-[#F5F4F0] text-left cursor-pointer group"
-                      >
-                        {isGame && post.fitMeta ? (
-                          <div className="w-full h-full pt-2 flex items-end justify-center">
-                            <LookbookFigureThumb
-                              equippedItems={buildEquippedItemsForSocialFit(
-                                post.fitMeta.itemIds || []
-                              )}
-                              colorwayId={post.fitMeta.colorwayId || 'chocolate'}
-                              alt={post.fitMeta.name || 'Game Fit'}
-                              className="h-full"
-                            />
-                          </div>
-                        ) : hasVid && post.mediaUrl ? (
-                          <div className="w-full h-full bg-black relative">
-                            <video
-                              src={post.mediaUrl}
-                              muted
-                              playsInline
-                              controls={false}
-                              disableRemotePlayback
-                              preload="metadata"
-                              className="w-full h-full object-cover"
-                            />
-                            <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center">
-                              <Play className="w-3 h-3 fill-white" />
-                            </span>
-                          </div>
-                        ) : hasImg && post.mediaUrl ? (
-                          <img
-                            src={post.mediaUrl}
-                            alt={post.cleanBody}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                          />
-                        ) : (
-                          <div className="w-full h-full p-2.5 flex flex-col justify-between bg-[#F5F5F7] text-[#111111]">
-                            <span className="text-[12px] text-neutral-400">
-                              {formatShortTime(post.createdAt)}
-                            </span>
-                            <p className="text-[13px] font-semibold leading-snug line-clamp-4">
-                              {post.cleanBody}
-                            </p>
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
+                <div className="grid grid-cols-3 gap-[2px] sm:gap-1 bg-neutral-200 sm:bg-neutral-100 pb-16">
+                  {combinedProfileGridItems.map((entry) =>
+                    entry.kind === 'brand_collab'
+                      ? renderBrandCollabGridTile(entry.booking)
+                      : renderGridTile(entry.post, false)
+                  )}
+                </div>
+              )
+            ) : activeProfileSub === 'collabs' ? (
+              profileBrandCollabs.length === 0 ? (
+                <div className="p-8 sm:p-10 text-center space-y-2.5 pb-16">
+                  <div className="w-14 h-14 rounded-full border-2 border-[#111111] mx-auto flex items-center justify-center text-[#111111]">
+                    <Briefcase className="w-6 h-6" />
+                  </div>
+                  <div className="text-base font-extrabold text-[#111111]">
+                    No brand collabs yet
+                  </div>
+                  <p className="text-xs text-neutral-500 max-w-xs mx-auto leading-relaxed">
+                    {isOwnProfile
+                      ? 'Brand partnerships and UGC deals you complete appear here as official collab posts.'
+                      : `${activeProfile?.displayName || 'This creator'} hasn't published a brand collab yet.`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic(6);
+                      onChangeMode('deals');
+                    }}
+                    className="min-h-[44px] px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    {isOwnProfile ? 'Browse Brand Deals' : 'Book a Brand Collab'}
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-neutral-100 pb-16">
+                  {profileBrandCollabs.map((booking) => renderBrandCollabPostCard(booking))}
+                </div>
+              )
+            ) : activeProfileSub === 'fits' ? (
+              <ProfileWardrobeGrid
+                displayName={activeProfile?.displayName || 'WClub'}
+                isOwnProfile={isOwnProfile}
+                fits={(() => {
+                  const out: WardrobeFit[] = [];
+                  const seen = new Set<string>();
+                  const add = (f: WardrobeFit) => {
+                    const key = [...f.itemIds].sort().join(',');
+                    if (!f.itemIds.length || seen.has(key)) return;
+                    seen.add(key);
+                    out.push(f);
+                  };
+                  for (const post of activeProfilePosts) {
+                    if (post.fitMeta?.kind === 'game') {
+                      add({
+                        id: post.id,
+                        name: post.fitMeta.name || 'Fit',
+                        itemIds: post.fitMeta.itemIds || [],
+                        colorwayId: post.fitMeta.colorwayId,
+                      });
+                    }
+                  }
+                  for (const look of socialLooks) {
+                    if (activeProfile && look.profileId === activeProfile.profileId) {
+                      add({
+                        id: look.lookId,
+                        name: look.title,
+                        itemIds: look.itemIds,
+                        colorwayId: look.colorwayId,
+                      });
+                    }
+                  }
+                  if (isOwnProfile) {
+                    for (const fit of loadLocalDressUpFits()) {
+                      add({
+                        id: fit.id,
+                        name: fit.name,
+                        itemIds: fit.itemIds,
+                        colorwayId: fit.colorwayId,
+                      });
+                    }
+                  }
+                  return out;
+                })()}
+                onOpenFit={(fit) =>
+                  handleTryGameFit({
+                    kind: 'game',
+                    name: fit.name,
+                    itemIds: fit.itemIds,
+                    colorwayId: fit.colorwayId,
+                  })
+                }
+                onMakeFit={() => onNavigateModal('shop')}
+              />
+            ) : activeProfileSub === 'tagged' ? (
+              taggedByCreatorsPosts.length === 0 ? (
+                <div className="p-8 sm:p-10 text-center space-y-2.5 pb-16">
+                  <div className="w-14 h-14 rounded-full border-2 border-[#111111] mx-auto flex items-center justify-center text-[#111111]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="w-7 h-7"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M9 5.5 12 2.5l3 3h4a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2h4Z" />
+                      <circle cx="12" cy="11.2" r="2.7" />
+                      <path d="M7.5 18.5a4.8 4.8 0 0 1 9 0" />
+                    </svg>
+                  </div>
+                  <div className="text-base font-extrabold text-[#111111]">
+                    {isOwnProfile ? 'Photos & fits of you' : `Tagged ${activeProfile?.displayName}`}
+                  </div>
+                  <p className="text-xs text-neutral-500 max-w-xs mx-auto leading-relaxed">
+                    {isOwnProfile
+                      ? `When other creators tag ${formattedHandle || 'you'} in a post or fit, it'll appear here.`
+                      : `Posts where other creators tag ${formattedHandle || activeProfile?.displayName} will show up here.`}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-[2px] sm:gap-1 bg-neutral-200 sm:bg-neutral-100 pb-16">
+                  {taggedByCreatorsPosts.map((post) => renderGridTile(post, true))}
                 </div>
               )
             ) : activeProfileSub === 'followers' ? (
-              <div className="bg-white pb-20">
+              <div className="bg-white pb-16">
                 <WhoToFollowList
                   theme="light"
                   profiles={activeFollowerList}
@@ -2064,7 +2824,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               </div>
             ) : activeProfileSub === 'following' ? (
               activeFollowingList.length === 0 ? (
-                <div className="p-8 text-center space-y-2.5 pb-20">
+                <div className="p-8 text-center space-y-2.5 pb-16">
                   <UserPlus className="w-7 h-7 text-neutral-300 mx-auto" />
                   <div className="text-sm font-bold text-[#111111]">Not following anyone yet</div>
                   <p className="text-xs text-neutral-500 max-w-xs mx-auto">
@@ -2073,13 +2833,13 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => switchProfileTab('followers')}
-                    className="min-h-[38px] px-4 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer"
+                    className="min-h-[44px] px-5 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer"
                   >
                     Find People
                   </button>
                 </div>
               ) : (
-                <div className="bg-white pb-20">
+                <div className="bg-white pb-16">
                   <WhoToFollowList
                     theme="light"
                     profiles={activeFollowingList}
@@ -2097,10 +2857,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   />
                 </div>
               )
-            ) : isOwnProfile && userProfileSlot ? (
-              <div className="p-4 bg-[#FAFAFA] pb-20">{userProfileSlot}</div>
             ) : activeProfile ? (
-              <div className="p-4 bg-[#FAFAFA] space-y-4 pb-20">
+              <div className="p-4 bg-[#FAFAFA] space-y-4 pb-16">
                 {(activeAge || activeSecondaryTalent) && (
                   <div className="bg-white rounded-2xl border border-neutral-200/80 p-4 space-y-2 text-xs">
                     {activeAge && (
@@ -2164,45 +2922,111 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   }
 
   // =========================================================================
-  // WCLUB SOCIAL HOME FEED (TWEETS & FOR YOU)
+  // WCLUB SOCIAL HOME FEED (TWITTER / THREADS STREAM)
   // =========================================================================
   return (
-    <div className="bg-white text-[#111111]">
-      {/* SINGLE SIMPLE TYPE + POST TWEET BOX */}
+    <div className="bg-white text-[#0F1419]">
+      {/* THREADS / X INLINE COMPOSER (Avatar Gutter + Clean Textarea + Quick Actions) */}
       <form
         onSubmit={handlePublishQuickTweet}
-        className="px-4 py-3 border-b border-neutral-100 bg-white flex items-center gap-2.5"
+        className="px-3.5 sm:px-4 pt-3.5 pb-3 border-b border-neutral-200/80 bg-white"
       >
-        <input
-          type="text"
-          maxLength={280}
-          value={quickTweetText}
-          onChange={(e) => setQuickTweetText(e.target.value)}
-          placeholder="What's happening?"
-          className="flex-1 min-w-0 h-10 px-4 rounded-full bg-[#F5F6F8] border border-neutral-200/80 text-sm text-[#0F1419] placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-[#0F1419]"
-        />
-        <button
-          type="button"
-          onClick={() => {
-            onTriggerHaptic(6);
-            setShowOfferComposer((v) => !v);
-          }}
-          aria-expanded={showOfferComposer}
-          className={`h-10 px-3.5 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
-            showOfferComposer
-              ? 'bg-amber-50 text-amber-800 border-amber-200'
-              : 'bg-white text-[#0F1419] border-neutral-200 hover:bg-neutral-50'
-          }`}
-        >
-          + Offer
-        </button>
-        <button
-          type="submit"
-          disabled={postingQuickTweet || (Boolean(listenerProfile) && !quickTweetText.trim())}
-          className="h-10 px-5 rounded-full bg-[#0F1419] hover:bg-black disabled:opacity-40 text-white text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-        >
-          {postingQuickTweet ? 'Posting...' : 'Post'}
-        </button>
+        <div className="flex items-start gap-3">
+          <div className="w-10 shrink-0 pt-0.5">
+            {renderAvatar(
+              listenerProfile?.displayName || 'W',
+              listenerProfile ?? undefined,
+              listenerProfile?.avatarTone || 'navy',
+              'w-10 h-10'
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            {listenerProfile && (
+              <div className="text-[13px] font-bold text-[#0F1419] leading-tight mb-0.5 truncate">
+                {listenerProfile.handle || listenerProfile.displayName}
+              </div>
+            )}
+
+            <textarea
+              rows={2}
+              maxLength={280}
+              value={quickTweetText}
+              onChange={(e) => setQuickTweetText(e.target.value)}
+              placeholder="What's new? Start a thread or drop a fit..."
+              className="w-full resize-none bg-transparent border-0 p-0 text-base sm:text-[15px] leading-snug text-[#0F1419] placeholder:text-neutral-400 focus:outline-none"
+            />
+
+            <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1 -ml-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(5);
+                    setComposerTab('irl');
+                    openComposer();
+                  }}
+                  aria-label="Add photo or video"
+                  title="Photo or Video"
+                  className="min-h-[36px] min-w-[36px] px-2 rounded-full text-neutral-500 hover:text-[#0F1419] hover:bg-neutral-100 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <ImagePlus className="w-[18px] h-[18px]" />
+                  <span className="hidden sm:inline">Media</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(5);
+                    setGameFits(loadLocalDressUpFits());
+                    setComposerTab('game');
+                    openComposer();
+                  }}
+                  aria-label="Attach a fit"
+                  title="Attach Fit"
+                  className="min-h-[36px] min-w-[36px] px-2 rounded-full text-neutral-500 hover:text-[#0F1419] hover:bg-neutral-100 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Shirt className="w-[18px] h-[18px]" />
+                  <span className="hidden sm:inline">Fit</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(6);
+                    setShowOfferComposer((v) => !v);
+                  }}
+                  aria-expanded={showOfferComposer}
+                  aria-label="Post a collab offer"
+                  title="Collab Offer"
+                  className={`min-h-[36px] px-2.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                    showOfferComposer
+                      ? 'bg-[#0F1419] text-white'
+                      : 'text-neutral-500 hover:text-[#0F1419] hover:bg-neutral-100'
+                  }`}
+                >
+                  <Briefcase className="w-[16px] h-[16px]" />
+                  <span>Offer</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                {quickTweetText.length > 0 && (
+                  <span className="text-[11px] font-medium text-neutral-400 tabular-nums">
+                    {280 - quickTweetText.length}
+                  </span>
+                )}
+                <button
+                  type="submit"
+                  disabled={postingQuickTweet || (Boolean(listenerProfile) && !quickTweetText.trim())}
+                  className="min-h-[36px] px-4 rounded-full bg-[#0F1419] hover:bg-black disabled:opacity-35 text-white text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  {postingQuickTweet ? 'Posting...' : 'Post'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </form>
 
       {/* Collab offers are posted right here in the feed */}
@@ -2214,19 +3038,19 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         />
       )}
 
-      {/* Inline Slide-Down Fit & Media Composer Sheet (when triggered from Dress-Up or Profile) */}
+      {/* Inline Slide-Down Fit & Media Composer Sheet */}
       {isComposerVisible && <div className="pt-3">{renderFitComposer()}</div>}
 
-      {/* Clean X-Style Live Stream */}
-      <div ref={feedRootRef} className="max-h-[64dvh] overflow-y-auto divide-y divide-neutral-100 pb-10">
+      {/* Clean Twitter / Threads Live Stream */}
+      <div ref={feedRootRef} className="divide-y divide-neutral-200/75 pb-12">
         {feedStreamPosts.length === 0 && latestCollabOffers.length === 0 ? (
           <div className="py-12 px-6 text-center space-y-2">
             <MessageSquare className="w-7 h-7 text-neutral-300 mx-auto" />
-            <div className="text-sm font-bold text-[#111111]">
+            <div className="text-sm font-bold text-[#0F1419]">
               No posts yet
             </div>
             <p className="text-xs text-neutral-500 max-w-xs mx-auto">
-              Type above and hit Post to drop the first update.
+              Start a thread above or attach a fit to drop the first post.
             </p>
           </div>
         ) : (

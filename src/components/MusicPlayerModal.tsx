@@ -580,7 +580,7 @@ export function MusicPlayerModal({
       </div>
 
       {/* 4. SINGLE SIMPLIFIED 4-TAB NAVIGATION */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => {
@@ -749,14 +749,14 @@ export function MusicPlayerModal({
             <span className="text-xs text-slate-500">Tap to play</span>
           </div>
 
-          <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar pb-1.5 -mx-1 px-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {latestTracks.map(({ track, idx }) => {
               const isCurrent = idx === currentTrackIndex;
               return (
                 <div
                   key={`latest-${track.id}`}
                   onClick={() => handlePickTrackAndShowIpod(idx, true)}
-                  className={`crystal-card rounded-[20px] p-2.5 cursor-pointer flex items-center gap-2.5 w-[72vw] max-w-[240px] sm:w-auto sm:max-w-none shrink-0 snap-start transition-transform active:scale-[0.98] ${
+                  className={`crystal-card rounded-[20px] p-2.5 cursor-pointer flex items-center gap-2.5 transition-transform active:scale-[0.98] ${
                     isCurrent ? 'ring-2 ring-[#F14C1A]/65' : ''
                   }`}
                 >

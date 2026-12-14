@@ -305,8 +305,8 @@ export const StudioLightControlsBar: React.FC<StudioLightControlsBarProps> = ({
           </span>
         </div>
 
-        {/* Presets Inline on Desktop, Scrollable on Compact */}
-        <div className="hidden lg:flex items-center gap-1 overflow-x-auto no-scrollbar">
+        {/* Presets Inline on Desktop */}
+        <div className="hidden lg:flex flex-wrap items-center gap-1">
           {STUDIO_LIGHT_PRESETS.map((preset) => {
             const active = lighting.presetId === preset.id;
             return (
@@ -364,7 +364,7 @@ export const StudioLightControlsBar: React.FC<StudioLightControlsBarProps> = ({
       </div>
 
       {/* Presets Row on Compact Viewports */}
-      <div className="flex lg:hidden items-center gap-1 overflow-x-auto no-scrollbar">
+      <div className="flex flex-wrap lg:hidden items-center gap-1">
         {STUDIO_LIGHT_PRESETS.map((preset) => {
           const active = lighting.presetId === preset.id;
           return (
@@ -515,7 +515,7 @@ export const PhotoModeTopBar: React.FC<PhotoModeTopBarProps> = ({
     </div>
 
     {/* Aspect Ratio Switcher */}
-    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 overflow-x-auto no-scrollbar">
+    <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15">
       {(['3:4', '1:1', '9:16', 'free'] as PhotoAspectId[]).map((aspect) => (
         <button
           key={aspect}
@@ -680,7 +680,7 @@ export const PhotoModeStageFrame: React.FC<PhotoModeStageFrameProps> = ({
           </div>
 
           {capturedShots.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-full py-0.5">
               {capturedShots.map((shot, idx) => (
                 <button
                   key={`${shot.slice(-24)}-${idx}`}
@@ -765,7 +765,7 @@ export const PhotoModeBottomDock: React.FC<PhotoModeBottomDockProps> = ({
   >
     {/* Film Color Grades + Camera Zoom/Tilt Sliders */}
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <div className="flex flex-wrap items-center gap-1">
         {PHOTO_GRADE_OPTIONS.map((grade) => {
           const active = settings.grade === grade.id;
           return (

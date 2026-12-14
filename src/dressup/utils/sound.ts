@@ -578,6 +578,51 @@ class SoundEngine {
     gain.connect(ctx.destination);
     noise.start(now);
   }
+
+  /** Punchy judge score paddle flip pop for the Runway Report Card */
+  playJudgeReveal(index = 0) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freqs = [523.25, 659.25, 783.99];
+    const freq = freqs[index % freqs.length];
+    this.scheduleThump(ctx, now, 165, 58, 0.09, 0.045);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now + 0.015);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.12);
+    gain.gain.setValueAtTime(0.085, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + 0.015);
+    osc.stop(now + 0.25);
+  }
+
+  /** Celebratory runway report card grade reveal fanfare */
+  playVictoryFanfare(isHighScore: boolean) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = isHighScore
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.51]
+      : [440.0, 392.0, 349.23];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + idx * (isHighScore ? 0.065 : 0.09);
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(isHighScore ? 0.085 : 0.06, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0008, start + (isHighScore ? 0.45 : 0.26));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + (isHighScore ? 0.48 : 0.28));
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

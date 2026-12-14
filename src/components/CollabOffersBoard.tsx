@@ -158,7 +158,7 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
       )}
 
 
-      <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Filter by deal status">
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by deal status">
         {[{ id: 'all' as const, label: 'All' }, ...COLLAB_OFFER_STATUSES].map((s) => (
           <button
             key={s.id}
@@ -424,78 +424,106 @@ export const CollabDealFeedCard: React.FC<{
   );
   const [savingStatus, setSavingStatus] = useState(false);
   return (
-    <article className="px-4 py-4 bg-white">
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-xs font-semibold text-neutral-500 truncate">
-          {isNew
-            ? `${offer.authorHandle} posted a collab offer`
-            : `${offer.authorHandle}'s collab is now ${statusLabel(offer.status)}`}{' '}
-          · {timeAgo(collabOfferActivityAt(offer))}
-        </span>
-        <span
-          className={`shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full border ${STATUS_STYLE[offer.status]}`}
+    <article className="px-3.5 sm:px-4 py-3.5 bg-white hover:bg-neutral-50/70 transition-colors">
+      <div className="flex items-start gap-3">
+        <div
+          aria-hidden="true"
+          className="w-10 h-10 rounded-full bg-[#0F1419] text-white text-xs font-black uppercase flex items-center justify-center shrink-0"
         >
-          {statusLabel(offer.status)}
-        </span>
-      </div>
-      <h4 className="text-[15px] font-bold text-[#111111] leading-snug">{offer.title}</h4>
-      {(offer.lookingFor || offer.budgetLabel) && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
-          {offer.lookingFor && (
-            <span className="px-2.5 py-1 rounded-full bg-[#F5F5F7] text-neutral-700">
-              Looking for: {offer.lookingFor}
-            </span>
-          )}
-          {offer.budgetLabel && (
-            <span className="px-2.5 py-1 rounded-full bg-[#F5F5F7] font-bold text-[#111111]">
-              {offer.budgetLabel}
-            </span>
-          )}
+          {(offer.authorName || offer.authorHandle || 'W').replace(/^@/, '').slice(0, 2)}
         </div>
-      )}
-      {offer.details && (
-        <p className="mt-1.5 text-sm text-neutral-700 line-clamp-3 whitespace-pre-line break-words">
-          {offer.details}
-        </p>
-      )}
-      {isOwner ? (
-        <div className="mt-2.5">
-          <div className="text-xs font-semibold text-neutral-500 mb-1.5">Update deal status</div>
-          <div className="flex flex-wrap gap-1.5">
-            {COLLAB_OFFER_STATUSES.map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                disabled={savingStatus}
-                aria-pressed={offer.status === st.id}
-                onClick={async () => {
-                  if (offer.status === st.id) return;
-                  setSavingStatus(true);
-                  await updateCollabOfferStatus(offer.offerId, st.id);
-                  setSavingStatus(false);
-                  onTriggerHaptic?.(6);
-                }}
-                className={`min-h-[36px] px-3 rounded-full text-xs font-bold border cursor-pointer disabled:opacity-60 ${
-                  offer.status === st.id ? STATUS_STYLE[st.id] : 'bg-white text-neutral-600 border-neutral-200'
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1 flex-wrap leading-tight">
+            <span className="text-[14.5px] sm:text-[15px] font-bold text-[#0F1419] truncate">
+              {offer.authorName || offer.authorHandle}
+            </span>
+            <span className="text-[13px] text-neutral-500 truncate">{offer.authorHandle}</span>
+            <span className="text-[13px] text-neutral-400" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-[13px] text-neutral-500 tabular-nums shrink-0">
+              {timeAgo(collabOfferActivityAt(offer))}
+            </span>
           </div>
+
+          <div className="text-[12px] text-neutral-500 mt-0.5">
+            {isNew ? 'Collab offer' : `Deal update · ${statusLabel(offer.status)}`}
+            {offer.budgetLabel ? ` · ${offer.budgetLabel}` : ''}
+          </div>
+
+          {/* Quoted-Thread Style Offer Card */}
+          <div className="mt-2 rounded-2xl border border-neutral-200/90 bg-white p-3.5 space-y-1.5">
+            <div className="flex items-start justify-between gap-2">
+              <h4 className="text-[14.5px] font-bold text-[#0F1419] leading-snug">
+                {offer.title}
+              </h4>
+              <span className="text-[11.5px] font-bold text-neutral-600 shrink-0">
+                {statusLabel(offer.status)}
+              </span>
+            </div>
+
+            {(offer.lookingFor || offer.budgetLabel) && (
+              <div className="text-xs text-neutral-500">
+                {offer.lookingFor ? `Looking for ${offer.lookingFor}` : ''}
+                {offer.lookingFor && offer.budgetLabel ? ' · ' : ''}
+                {offer.budgetLabel ? (
+                  <span className="font-bold text-[#0F1419]">{offer.budgetLabel}</span>
+                ) : null}
+              </div>
+            )}
+
+            {offer.details && (
+              <p className="text-[13.5px] text-neutral-700 line-clamp-3 whitespace-pre-line break-words leading-relaxed">
+                {offer.details}
+              </p>
+            )}
+          </div>
+
+          {isOwner ? (
+            <div className="mt-2.5">
+              <div className="text-xs font-semibold text-neutral-500 mb-1.5">Update deal status</div>
+              <div className="flex flex-wrap gap-1.5">
+                {COLLAB_OFFER_STATUSES.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    disabled={savingStatus}
+                    aria-pressed={offer.status === st.id}
+                    onClick={async () => {
+                      if (offer.status === st.id) return;
+                      setSavingStatus(true);
+                      await updateCollabOfferStatus(offer.offerId, st.id);
+                      setSavingStatus(false);
+                      onTriggerHaptic?.(6);
+                    }}
+                    className={`min-h-[34px] px-3 rounded-full text-xs font-bold border cursor-pointer disabled:opacity-60 transition-colors ${
+                      offer.status === st.id
+                        ? 'bg-[#0F1419] text-white border-[#0F1419]'
+                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="mt-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic?.(6);
+                  onOpenDeals();
+                }}
+                className="min-h-[36px] px-4 rounded-full bg-[#0F1419] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
+              >
+                Message or Negotiate
+              </button>
+            </div>
+          )}
         </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            onTriggerHaptic?.(6);
-            onOpenDeals();
-          }}
-          className="mt-2.5 min-h-[38px] px-4 rounded-full bg-[#111111] hover:bg-black text-white text-sm font-bold cursor-pointer"
-        >
-          Message or Negotiate
-        </button>
-      )}
+      </div>
     </article>
   );
 };

@@ -316,7 +316,7 @@ export const EditStylePanel: React.FC<EditStylePanelProps> = ({
                         ( {current ? current.variant?.groupName ?? current.name : row.offLabel} )
                       </span>
                     </div>
-                    <div className="flex gap-2 overflow-x-auto pb-1.5 pr-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="flex flex-wrap gap-2 pb-1">
                       {[null, ...options].map((item) => {
                         const selected = item ? current?.id === item.id : !current;
                         return (

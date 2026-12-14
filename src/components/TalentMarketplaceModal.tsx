@@ -3,26 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
-  Camera,
-  Check,
   CheckCircle2,
   Copy,
+  DollarSign,
   ExternalLink,
-  Film,
-  Globe,
   Link2,
   MapPin,
-  Music,
-  Plus,
   Search,
   Send,
   Share2,
   Star,
-  ThumbsUp,
-  Trash2,
   User,
   X,
 } from 'lucide-react';
@@ -32,21 +25,13 @@ import {
   POPULAR_TALENT_CITIES,
   ProfileReview,
   TALENT_CATEGORIES,
-  TalentMediaType,
   TalentPortfolioItem,
   TalentSocialPlatform,
   UgcBooking,
 } from '../types';
 import {
   buildSocialProfileUrl,
-  compressPortfolioImageToDataUrl,
-  createTalentPortfolioItem,
-  endorseTalentPortfolioItem,
   isSafeHttpUrl,
-  loadEndorsedTalentIds,
-  normalizeTalentCategory,
-  parseSingleSocialInput,
-  saveEndorsedTalentIds,
   submitTalentBookingInquiry,
 } from '../services/talent';
 import { computeProfileRatingStats } from '../services/profileReviews';
@@ -65,6 +50,9 @@ import {
 } from './UgcBookingPlannerSection';
 import { MarketplaceFeaturedListingsSection } from './MarketplaceFeaturedListingsSection';
 import { CollabBundlesSection } from './CollabBundlesSection';
+import { CollabOffersBoard } from './CollabOffersBoard';
+import { UgcAdExchangeWorkspace } from './UgcAdExchangeWorkspace';
+import { UgcCashPayPanel } from './UgcCashPayPanel';
 import { shareFeatureLink } from '../utils/shareFeature';
 import { ToyTone } from './ToyIconPlate';
 
@@ -75,6 +63,7 @@ interface TalentMarketplaceModalProps {
   profileReviews?: ProfileReview[];
   ugcBookings?: UgcBooking[];
   isVipMember?: boolean;
+  dealsBoardSlot?: React.ReactNode;
   onBookingCompleted?: (booking: UgcBooking) => Promise<void> | void;
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
@@ -128,38 +117,20 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
   profileReviews = [],
   ugcBookings = [],
   isVipMember = false,
+  dealsBoardSlot,
   onBookingCompleted,
   onNavigateModal,
   onTriggerHaptic,
   onShowToast,
 }) => {
-  const [viewMode, setViewMode] = useState<'creators' | 'showcase' | 'planner'>('creators');
+  const [viewMode, setViewMode] = useState<'exchange' | 'pay' | 'creators' | 'planner'>('exchange');
+  const [cashRecipientId, setCashRecipientId] = useState<string | null>(null);
   const [bookingTarget, setBookingTarget] = useState<BookingCreatorTarget | null>(null);
   const [bookingPreset, setBookingPreset] = useState<BookingServicePreset | null>(null);
   const [selectedCity, setSelectedCity] = useState<string>('ALL');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [endorsedIds, setEndorsedIds] = useState<string[]>(() => loadEndorsedTalentIds());
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(null);
-
-  // Quick Post Work Proof drawer directly in marketplace
-  const [showPostDrawer, setShowPostDrawer] = useState(false);
-  const [workTitle, setWorkTitle] = useState('');
-  const [workDesc, setWorkDesc] = useState('');
-  const [workCategory, setWorkCategory] = useState<string>(
-    currentProfile?.primaryTalent || ''
-  );
-  const [workCity, setWorkCity] = useState(currentProfile?.city || '');
-  const [workPreviewUrl, setWorkPreviewUrl] = useState('');
-  const [workTagInput, setWorkTagInput] = useState(
-    currentProfile?.socialLinks?.instagram ||
-      currentProfile?.socialLinks?.website ||
-      currentProfile?.socialHandle ||
-      ''
-  );
-  const [postError, setPostError] = useState<string | null>(null);
-  const [posting, setPosting] = useState(false);
-  const workFileRef = useRef<HTMLInputElement | null>(null);
 
   // Direct booking/collab inquiry state inside creator detail lightbox
   const [inquiryOpen, setInquiryOpen] = useState(false);
@@ -353,129 +324,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
     });
   }, [allCreators, selectedCity, selectedCategory, queryLower]);
 
-  const filteredWorks = useMemo(() => {
-    const selectedLower = selectedCategory.toLowerCase();
-    return portfolioItems.filter((w) => {
-      if (selectedCity !== 'ALL' && normalizeCityKey(w.city) !== normalizeCityKey(selectedCity)) {
-        return false;
-      }
-      if (selectedCategory !== 'ALL' && w.talentCategory.toLowerCase() !== selectedLower) {
-        return false;
-      }
-      if (queryLower) {
-        const hay = [
-          w.title,
-          w.description,
-          w.creatorName,
-          w.creatorHandle,
-          w.city,
-          w.talentCategory,
-          w.socialHandle,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(queryLower)) return false;
-      }
-      return true;
-    });
-  }, [portfolioItems, selectedCity, selectedCategory, queryLower]);
-
   const selectedCreator = useMemo(
     () => allCreators.find((c) => c.profileId === selectedCreatorId) || null,
     [allCreators, selectedCreatorId]
   );
-
-  const handleVouch = async (itemId: string) => {
-    if (endorsedIds.includes(itemId)) return;
-    onTriggerHaptic(8);
-    const next = [...endorsedIds, itemId];
-    setEndorsedIds(next);
-    saveEndorsedTalentIds(next);
-    try {
-      await endorseTalentPortfolioItem(itemId);
-      onShowToast?.('Vouch Added', 'Portfolio proof endorsement saved');
-    } catch {
-      // Revert optimistic vouch if blocked
-      const reverted = endorsedIds.filter((id) => id !== itemId);
-      setEndorsedIds(reverted);
-      saveEndorsedTalentIds(reverted);
-    }
-  };
-
-  const handleWorkFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setPostError('Please pick a JPG, PNG, or WebP image.');
-      return;
-    }
-    setPostError(null);
-    try {
-      const dataUrl = await compressPortfolioImageToDataUrl(file);
-      setWorkPreviewUrl(dataUrl);
-      onTriggerHaptic(8);
-    } catch (err) {
-      setPostError(err instanceof Error ? err.message : 'Could not process photo.');
-    }
-  };
-
-  const handleQuickPostWork = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentProfile) {
-      onNavigateModal('profile');
-      return;
-    }
-    if (posting) return;
-    const cleanTitle = workTitle.trim();
-    const cleanDesc = workDesc.trim();
-    const cleanCity = workCity.trim();
-    const cleanTalent = normalizeTalentCategory(workCategory);
-    const parsedTag = parseSingleSocialInput(workTagInput);
-    if (cleanTitle.length < 2 || cleanDesc.length < 2 || !cleanCity || !cleanTalent || !parsedTag.handle) {
-      setPostError('Enter a project title, talent, city, description, and your social or portfolio link.');
-      return;
-    }
-    setPosting(true);
-    setPostError(null);
-    try {
-      const inferredMediaType: TalentMediaType = workPreviewUrl
-        ? 'photo'
-        : parsedTag.platform === 'youtube' || parsedTag.platform === 'tiktok'
-        ? 'video_link'
-        : parsedTag.platform === 'soundcloud'
-        ? 'audio_link'
-        : 'project_link';
-      await createTalentPortfolioItem({
-        profileId: currentProfile.profileId,
-        creatorName: currentProfile.displayName,
-        creatorHandle: currentProfile.handle,
-        avatarTone: currentProfile.avatarTone,
-        avatarDataUrl: currentProfile.avatarDataUrl,
-        city: cleanCity,
-        talentCategory: cleanTalent,
-        title: cleanTitle,
-        description: cleanDesc,
-        mediaType: inferredMediaType,
-        previewImageDataUrl: workPreviewUrl || undefined,
-        proofUrl: parsedTag.proofUrl || undefined,
-        socialPlatform: parsedTag.platform,
-        socialHandle: parsedTag.handle,
-        socialUrl: parsedTag.socialUrl || undefined,
-        availableForHire: true,
-      });
-      setWorkTitle('');
-      setWorkDesc('');
-      setWorkPreviewUrl('');
-      setShowPostDrawer(false);
-      onTriggerHaptic([8, 18, 10]);
-      onShowToast?.('Work Proof Live', `${cleanTitle} is now listed in ${cleanCity}`);
-    } catch {
-      setPostError('Could not publish work proof. Check your link and try again.');
-    } finally {
-      setPosting(false);
-    }
-  };
 
   const handleSendInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -508,18 +360,18 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <h2
-              className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A] leading-tight text-balance"
+              className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A] leading-tight text-balance"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
-              Talent &amp; Portfolio Proof Marketplace
+              Talent, Deals &amp; UGC Marketplace
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-              Discover producers, directors, photographers, stylists, and creatives by city — every listing backed by real work samples and tagged social profiles.
+            <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+              One unified hub for creator UGC ad campaigns, live collab deals, social-verified talent by city, and escrow bookings.
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 tabular-nums">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 tabular-nums">
               <span className="text-[#0F172A] font-bold">{allCreators.length} Creators</span>
               <span aria-hidden="true">·</span>
-              <span>{portfolioItems.length} Proof Works</span>
+              <span>{ugcBookings.length} Bookings</span>
               <span aria-hidden="true">·</span>
               <span>{activeCitiesCount} Active Cities</span>
             </div>
@@ -530,24 +382,24 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               type="button"
               onClick={() => {
                 onTriggerHaptic(8);
-                if (!currentProfile) {
-                  onNavigateModal('profile');
-                } else {
-                  setWorkCity(currentProfile.city || '');
-                  setWorkCategory(currentProfile.primaryTalent || '');
-                  setWorkTagInput(
-                    currentProfile.socialLinks?.instagram ||
-                      currentProfile.socialLinks?.website ||
-                      currentProfile.socialHandle ||
-                      ''
-                  );
-                  setShowPostDrawer((v) => !v);
-                }
+                setViewMode('pay');
               }}
-              className="px-4 py-2.5 min-h-[42px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs transition-colors"
+              className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs transition-colors"
             >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>{currentProfile ? 'Post Work Proof' : 'List Your Talent'}</span>
+              <DollarSign className="w-3.5 h-3.5 stroke-[2.75] shrink-0" />
+              <span>Pay &amp; Request</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(8);
+                onNavigateModal('profile');
+              }}
+              className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs transition-colors"
+            >
+              <User className="w-3.5 h-3.5 shrink-0" />
+              <span>{currentProfile ? 'Edit Talent & Socials' : 'List Your Talent'}</span>
             </button>
 
             <button
@@ -556,282 +408,148 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                 onTriggerHaptic(6);
                 const res = await shareFeatureLink({
                   feature: 'marketplace',
-                  title: 'Thewclubbiggs® Talent & Brand Marketplace',
-                  text: 'Explore Featured Creators & Brands, Book Me Services, Shoutouts & UGC Campaigns on Thewclubbiggs®',
+                  title: 'Thewclubbiggs® Talent, Deals & UGC Marketplace',
+                  text: 'Explore UGC Ad Campaigns, Open Collab Deals, Featured Creators & Book Me Services on Thewclubbiggs®',
                 });
                 if (res.status !== 'failed') {
                   onShowToast?.('Marketplace Link Shared', 'Link copied to clipboard.');
                 }
               }}
-              className="px-3.5 py-2.5 min-h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-3.5 py-2.5 min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <Share2 className="w-3.5 h-3.5 shrink-0" />
               <span>Share</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerHaptic(6);
-                onNavigateModal('profile');
-              }}
-              className="px-3.5 py-2.5 min-h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-            >
-              <User className="w-3.5 h-3.5 shrink-0" />
-              <span>My Profile</span>
-            </button>
           </div>
         </div>
       </div>
 
-      {/* Creators & Brands — Pay-to-Be-Featured Marketplace Showcase */}
-      <MarketplaceFeaturedListingsSection
-        currentProfile={currentProfile}
-        isVipMember={isVipMember}
-        onBookFeatured={(target) => {
-          setBookingPreset(null);
-          setBookingTarget(target);
-        }}
-        onTriggerHaptic={onTriggerHaptic}
-        onShowToast={onShowToast}
-      />
-
-      {/* Collab Bundles (Multi-Creator Packages + Spectating Brand Co-Sponsor Participation) */}
-      <CollabBundlesSection
-        currentProfile={currentProfile}
-        profiles={profiles}
-        isVipMember={isVipMember}
-        onBookBundle={(target, preset) => {
-          setBookingPreset(preset);
-          setBookingTarget(target);
-        }}
-        onTriggerHaptic={onTriggerHaptic}
-        onShowToast={onShowToast}
-      />
-
-      {/* Inline Quick Post Work Proof Drawer */}
-      {showPostDrawer && currentProfile && (
-        <form
-          onSubmit={handleQuickPostWork}
-          className="rounded-[24px] bg-white border border-[#BFD7FC] p-4 sm:p-5 shadow-sm space-y-3.5"
+      {/* Unified Umbrella Navigation: UGC Ad Exchange · Pay & Request · Deals & Bookings · Talent Directory */}
+      <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-4 w-full sm:w-auto gap-1 p-1 rounded-xl bg-slate-200/70">
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(4);
+            setViewMode('exchange');
+          }}
+          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-extrabold cursor-pointer whitespace-nowrap truncate transition-colors ${
+            viewMode === 'exchange'
+              ? 'bg-[#0F172A] text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
         >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-extrabold text-[#0F172A]">
-                Showcase Your Work in the Marketplace
-              </h3>
-              <p className="text-xs text-slate-500">
-                Posting as {currentProfile.displayName} ({currentProfile.handle})
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowPostDrawer(false)}
-              aria-label="Close post drawer"
-              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <span className="sm:hidden">UGC Exchange</span>
+          <span className="hidden sm:inline">UGC Ad Exchange</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(5);
+            setViewMode('pay');
+          }}
+          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-extrabold cursor-pointer whitespace-nowrap truncate inline-flex items-center justify-center gap-1 transition-colors ${
+            viewMode === 'pay'
+              ? 'bg-[#00D632] text-[#052E16] shadow-xs'
+              : 'text-slate-700 hover:text-slate-900'
+          }`}
+        >
+          <DollarSign className="w-3.5 h-3.5 stroke-[2.75] shrink-0" />
+          <span>Pay &amp; Request</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(4);
+            setViewMode('planner');
+          }}
+          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap truncate transition-colors tabular-nums ${
+            viewMode === 'planner'
+              ? 'bg-white text-[#0F172A] shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <span className="sm:hidden">Deals ({ugcBookings.length})</span>
+          <span className="hidden sm:inline">Deals &amp; Bookings ({ugcBookings.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(4);
+            setViewMode('creators');
+          }}
+          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap truncate transition-colors tabular-nums ${
+            viewMode === 'creators'
+              ? 'bg-white text-[#0F172A] shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <span className="sm:hidden">Talent ({filteredCreators.length})</span>
+          <span className="hidden sm:inline">Talent Directory ({filteredCreators.length})</span>
+        </button>
+      </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-[13px] font-bold text-slate-700 mb-1">
-                Project / Work Title *
-              </label>
-              <input
-                required
-                type="text"
-                maxLength={90}
-                value={workTitle}
-                onChange={(e) => setWorkTitle(e.target.value)}
-                placeholder="e.g. Custom 3D Cover Art & Visuals"
-                className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[13px] font-bold text-slate-700 mb-1">
-                Talent *
-              </label>
-              <input
-                required
-                type="text"
-                list="market-talent-datalist"
-                maxLength={50}
-                value={workCategory}
-                onChange={(e) => setWorkCategory(e.target.value)}
-                placeholder="e.g. Producer, Videographer, Stylist"
-                className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
-              />
-              <datalist id="market-talent-datalist">
-                {Array.from(
-                  new Set(
-                    [
-                      currentProfile.primaryTalent,
-                      currentProfile.secondaryTalent,
-                      ...TALENT_CATEGORIES,
-                    ].filter(Boolean) as string[]
-                  )
-                ).map((cat) => (
-                  <option key={cat} value={cat} />
-                ))}
-              </datalist>
-            </div>
-
-            <div>
-              <label className="block text-[13px] font-bold text-slate-700 mb-1">
-                City / Market *
-              </label>
-              <input
-                required
-                type="text"
-                list="market-cities-datalist"
-                maxLength={60}
-                value={workCity}
-                onChange={(e) => setWorkCity(e.target.value)}
-                placeholder="e.g. Nashville, TN"
-                className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
-              />
-              <datalist id="market-cities-datalist">
-                {POPULAR_TALENT_CITIES.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-3">
-              <label className="block text-[13px] font-bold text-slate-700 mb-1">
-                Tag Your Work / Portfolio / Social Media *
-              </label>
-              <input
-                required
-                type="text"
-                maxLength={240}
-                value={workTagInput}
-                onChange={(e) => setWorkTagInput(e.target.value)}
-                placeholder="Type @handle or paste IG, TikTok, YouTube, SoundCloud, or website link"
-                className="w-full h-10 rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white px-3 text-xs font-mono font-medium focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div>
-              <label className="block text-[13px] font-bold text-slate-700 mb-1">
-                Work Details &amp; Credits *
-              </label>
-              <textarea
-                required
-                rows={2}
-                maxLength={400}
-                value={workDesc}
-                onChange={(e) => setWorkDesc(e.target.value)}
-                placeholder="Share your role, gear, collaborators, or turnaround time."
-                className="w-full rounded-xl border border-slate-200 bg-[#F8FAFF] focus:bg-white p-3 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={workFileRef}
-                type="file"
-                accept="image/*"
-                onChange={handleWorkFileSelect}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => workFileRef.current?.click()}
-                className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Camera className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span>{workPreviewUrl ? 'Change Photo' : 'Upload Photo (Optional)'}</span>
-              </button>
-              {workPreviewUrl && (
-                <button
-                  type="button"
-                  onClick={() => setWorkPreviewUrl('')}
-                  className="h-9 px-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Remove</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={posting}
-              className="px-4 py-2 min-h-[40px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>{posting ? 'Publishing...' : 'Publish to Market'}</span>
-            </button>
-          </div>
-          {postError && <p className="text-xs font-semibold text-rose-600">{postError}</p>}
-        </form>
+      {/* VIEW 0: AGENTIO-STYLE UGC CREATOR AD EXCHANGE */}
+      {viewMode === 'exchange' && (
+        <UgcAdExchangeWorkspace
+          currentProfile={currentProfile}
+          profiles={profiles}
+          portfolioItems={portfolioItems}
+          profileReviews={profileReviews}
+          ugcBookings={ugcBookings}
+          isVipMember={isVipMember}
+          onBookingCompleted={onBookingCompleted}
+          onNavigateProfile={() => onNavigateModal('profile')}
+          onTriggerHaptic={onTriggerHaptic}
+          onShowToast={onShowToast}
+        />
       )}
 
-      {/* City Selector Strip */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-slate-700">Browse by City</span>
-          {selectedCity !== 'ALL' && (
-            <button
-              type="button"
-              onClick={() => setSelectedCity('ALL')}
-              className="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer"
-            >
-              Clear city filter
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic(4);
-              setSelectedCity('ALL');
-            }}
-            className={`px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
-              selectedCity === 'ALL'
-                ? 'bg-[#0F172A] text-white'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            All Cities ({allCreators.length})
-          </button>
-          {cityDirectory.map((entry) => {
-            const active = normalizeCityKey(selectedCity) === normalizeCityKey(entry.label);
-            return (
-              <button
-                key={entry.label}
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic(4);
-                  setSelectedCity(entry.label);
-                }}
-                className={`px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors tabular-nums ${
-                  active
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                {entry.label}
-                {entry.count > 0 ? ` (${entry.count})` : ''}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* VIEW: CASH APP-STYLE PAY & REQUEST */}
+      {viewMode === 'pay' && (
+        <UgcCashPayPanel
+          currentProfile={currentProfile}
+          profiles={profiles}
+          initialRecipientProfileId={cashRecipientId}
+          onClearInitialRecipient={() => setCashRecipientId(null)}
+          onNavigateProfile={() => onNavigateModal('profile')}
+          onTriggerHaptic={onTriggerHaptic}
+          onShowToast={onShowToast}
+        />
+      )}
 
-      {/* Filter & Search Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-          <div className="relative flex-1 min-w-[180px] max-w-sm">
+      {/* Creators & Brands — Pay-to-Be-Featured Marketplace Showcase (Talent Directory) */}
+      {viewMode === 'creators' && (
+        <MarketplaceFeaturedListingsSection
+          currentProfile={currentProfile}
+          isVipMember={isVipMember}
+          onBookFeatured={(target) => {
+            setBookingPreset(null);
+            setBookingTarget(target);
+          }}
+          onTriggerHaptic={onTriggerHaptic}
+          onShowToast={onShowToast}
+        />
+      )}
+
+      {/* Collab Bundles (Multi-Creator Packages + Spectating Brand Co-Sponsor Participation) */}
+      {viewMode === 'creators' && (
+        <CollabBundlesSection
+          currentProfile={currentProfile}
+          profiles={profiles}
+          isVipMember={isVipMember}
+          onBookBundle={(target, preset) => {
+            setBookingPreset(preset);
+            setBookingTarget(target);
+          }}
+          onTriggerHaptic={onTriggerHaptic}
+          onShowToast={onShowToast}
+        />
+      )}
+
+      {/* Directory Search & Compact City / Talent Filters (Zero Horizontal Scroll) */}
+      {viewMode === 'creators' && (
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
+          <div className="relative">
             <Search className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
@@ -842,6 +560,24 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               className="w-full h-10 pl-9 pr-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
+
+          <select
+            aria-label="Filter by city"
+            value={selectedCity}
+            onChange={(e) => {
+              onTriggerHaptic(4);
+              setSelectedCity(e.target.value);
+            }}
+            className="h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#2563EB] cursor-pointer"
+          >
+            <option value="ALL">All Cities ({allCreators.length})</option>
+            {cityDirectory.map((entry) => (
+              <option key={entry.label} value={entry.label}>
+                {entry.label}
+                {entry.count > 0 ? ` (${entry.count})` : ''}
+              </option>
+            ))}
+          </select>
 
           <select
             aria-label="Filter by talent"
@@ -857,62 +593,26 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             ))}
           </select>
         </div>
+      )}
 
-        {/* Segmented View Mode */}
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic(4);
-              setViewMode('creators');
-            }}
-            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
-              viewMode === 'creators'
-                ? 'bg-white text-[#0F172A] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Creators ({filteredCreators.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic(4);
-              setViewMode('showcase');
-            }}
-            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
-              viewMode === 'showcase'
-                ? 'bg-white text-[#0F172A] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Work Proof ({filteredWorks.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic(4);
-              setViewMode('planner');
-            }}
-            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition-colors ${
-              viewMode === 'planner'
-                ? 'bg-white text-[#0F172A] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Bookings &amp; Planner ({ugcBookings.length})
-          </button>
-        </div>
-      </div>
-
-      {/* VIEW 3: POST-BOOKING EVENT PLANNER & PROJECT DASHBOARD */}
+      {/* VIEW 3: UNIFIED DEALS BOARD & POST-BOOKING EVENT PLANNER */}
       {viewMode === 'planner' && (
-        <UgcProjectDashboard
-          bookings={ugcBookings}
-          onBookingCompleted={onBookingCompleted}
-          onTriggerHaptic={onTriggerHaptic}
-          onShowToast={onShowToast}
-        />
+        <div className="space-y-5">
+          <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5">
+            {dealsBoardSlot ?? (
+              <CollabOffersBoard
+                listenerProfile={currentProfile}
+                onTriggerHaptic={onTriggerHaptic}
+              />
+            )}
+          </div>
+          <UgcProjectDashboard
+            bookings={ugcBookings}
+            onBookingCompleted={onBookingCompleted}
+            onTriggerHaptic={onTriggerHaptic}
+            onShowToast={onShowToast}
+          />
+        </div>
       )}
 
       {/* VIEW 1: CREATORS BY CITY (3-Column Editorial Profile Directory) */}
@@ -950,10 +650,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                         <h3 className="text-sm font-extrabold text-[#0F172A] truncate">
                           {creator.displayName}
                         </h3>
-                        {creator.works.length > 0 && (
+                        {creator.socialLinks.length > 0 && (
                           <CheckCircle2
                             className="w-3.5 h-3.5 text-[#2563EB] shrink-0"
-                            aria-label="Has portfolio proof"
+                            aria-label="Verified social profiles"
                           />
                         )}
                       </div>
@@ -973,43 +673,6 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                     <p className="text-xs text-slate-700 leading-relaxed line-clamp-2">
                       {creator.talentHeadline}
                     </p>
-                  )}
-
-                  {/* Work Sample Thumbnails Preview */}
-                  {creator.works.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2">
-                      {creator.works.slice(0, 2).map((w) => (
-                        <button
-                          key={w.itemId}
-                          type="button"
-                          onClick={() => {
-                            onTriggerHaptic(6);
-                            setSelectedCreatorId(creator.profileId);
-                            setInquiryOpen(false);
-                            setInqSent(false);
-                          }}
-                          className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 text-left cursor-pointer"
-                        >
-                          {w.previewImageDataUrl ? (
-                            <img
-                              src={w.previewImageDataUrl}
-                              alt={w.title}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            />
-                          ) : (
-                            <div className="w-full h-full p-2.5 flex flex-col justify-between bg-gradient-to-br from-[#F1F5F9] to-[#E2E8F0]">
-                              <span className="text-[12px] font-bold text-[#1D4ED8] truncate">
-                                {w.talentCategory}
-                              </span>
-                              <span className="text-[13px] font-bold text-slate-800 line-clamp-2 leading-tight">
-                                {w.title}
-                              </span>
-                            </div>
-                          )}
-                        </button>
-                      ))}
-                    </div>
                   )}
                 </div>
 
@@ -1118,14 +781,29 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                           )}
                           {ratingStats.count > 0 && <span aria-hidden="true">·</span>}
                           <span>
-                            {creator.works.length > 0
-                              ? `${creator.works.length} ${creator.works.length === 1 ? 'work' : 'works'}`
+                            {creator.socialLinks.length > 0
+                              ? `${creator.socialLinks.length} ${creator.socialLinks.length === 1 ? 'social' : 'socials'}`
                               : 'Talent profile'}
                           </span>
                         </span>
                       );
                     })()}
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {currentProfile?.profileId !== creator.profileId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onTriggerHaptic(6);
+                            setCashRecipientId(creator.profileId);
+                            setViewMode('pay');
+                          }}
+                          aria-label={`Pay or request money from ${creator.displayName}`}
+                          className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-xs font-extrabold cursor-pointer whitespace-nowrap inline-flex items-center gap-0.5 transition-colors"
+                        >
+                          <DollarSign className="w-3.5 h-3.5 stroke-[2.75]" />
+                          <span>Pay</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -1167,10 +845,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             <h3 className="text-base font-extrabold text-[#0F172A]">
               {selectedCity !== 'ALL'
                 ? `No talent listed in ${selectedCity} yet`
-                : 'Be the first creator listed in the Talent Market'}
+                : 'Be the first creator listed in the Talent Directory'}
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-              Add your primary &amp; secondary talent, city, and tagged social media links on your profile — or post your first piece of work proof now.
+              Add your primary &amp; secondary talent, city, and verified social media links on your profile so brands can find and book you.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               {selectedCity !== 'ALL' && (
@@ -1190,162 +868,14 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                 type="button"
                 onClick={() => {
                   onTriggerHaptic(8);
-                  if (currentProfile) {
-                    setShowPostDrawer(true);
-                  } else {
-                    onNavigateModal('profile');
-                  }
+                  onNavigateModal('profile');
                 }}
                 className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Plus className="w-4 h-4" />
-                <span>{currentProfile ? 'Post Work Proof' : 'Create Your Talent Profile'}</span>
+                <User className="w-4 h-4" />
+                <span>{currentProfile ? 'Update Talent & Socials' : 'Create Your Talent Profile'}</span>
               </button>
             </div>
-          </div>
-        )
-      )}
-
-      {/* VIEW 2: WORK PROOF SHOWCASE FEED */}
-      {viewMode === 'showcase' && (
-        filteredWorks.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredWorks.map((work) => {
-              const hasVouched = endorsedIds.includes(work.itemId);
-              const safeProof = isSafeHttpUrl(work.proofUrl) ? work.proofUrl : '';
-              const safeSocial = isSafeHttpUrl(work.socialUrl) ? work.socialUrl : '';
-
-              return (
-                <article
-                  key={work.itemId}
-                  className="rounded-2xl overflow-hidden bg-white border border-slate-200/85 flex flex-col justify-between"
-                >
-                  <div>
-                    {work.previewImageDataUrl ? (
-                      <div className="w-full aspect-[4/3] bg-slate-100 overflow-hidden">
-                        <img
-                          src={work.previewImageDataUrl}
-                          alt={work.title}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-full aspect-[16/9] bg-gradient-to-br from-[#F1F5F9] to-[#E2E8F0] p-4 flex flex-col justify-between">
-                        <div className="flex items-center justify-between text-xs font-bold text-[#1D4ED8]">
-                          <span>{work.talentCategory}</span>
-                          {work.mediaType === 'video_link' ? (
-                            <Film className="w-4 h-4" />
-                          ) : work.mediaType === 'audio_link' ? (
-                            <Music className="w-4 h-4" />
-                          ) : (
-                            <Briefcase className="w-4 h-4" />
-                          )}
-                        </div>
-                        <span className="text-sm font-extrabold text-[#0F172A] line-clamp-2">
-                          {work.title}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="p-4 space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onTriggerHaptic(6);
-                          setSelectedCreatorId(work.profileId);
-                          setInquiryOpen(false);
-                          setInqSent(false);
-                        }}
-                        className="text-left group cursor-pointer"
-                      >
-                        <h3 className="text-sm font-extrabold text-[#0F172A] group-hover:text-[#2563EB] transition-colors leading-snug">
-                          {work.title}
-                        </h3>
-                        <p className="text-xs font-semibold text-slate-500 mt-0.5">
-                          {work.creatorName} · {work.city} · {work.talentCategory}
-                        </p>
-                      </button>
-
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-                        {work.description}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {safeSocial ? (
-                        <a
-                          href={safeSocial}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-mono font-bold text-[#2563EB] hover:underline truncate inline-flex items-center gap-1"
-                        >
-                          <Globe className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">{work.socialHandle}</span>
-                        </a>
-                      ) : (
-                        <span className="font-mono font-semibold text-slate-600 truncate">
-                          {work.socialHandle}
-                        </span>
-                      )}
-
-                      {safeProof && (
-                        <a
-                          href={safeProof}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-bold text-slate-800 hover:text-[#2563EB] inline-flex items-center gap-1 shrink-0"
-                        >
-                          <Link2 className="w-3.5 h-3.5" />
-                          <span>Proof</span>
-                        </a>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={hasVouched}
-                      onClick={() => void handleVouch(work.itemId)}
-                      className={`px-3 py-1.5 min-h-[34px] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer tabular-nums transition-colors ${
-                        hasVouched
-                          ? 'bg-blue-50 text-[#1D4ED8]'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
-                      }`}
-                    >
-                      <ThumbsUp className="w-3.5 h-3.5" />
-                      <span>{hasVouched ? 'Vouched' : 'Vouch'} ({work.endorsements})</span>
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-[24px] bg-white border border-slate-200 p-8 text-center space-y-3">
-            <Briefcase className="w-7 h-7 text-[#2563EB] mx-auto" />
-            <h3 className="text-base font-extrabold text-[#0F172A]">
-              No work proof samples match this filter yet
-            </h3>
-            <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-              Publish a photo, reel, beat, or project link with your tagged social media handle to verify your portfolio.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerHaptic(8);
-                if (currentProfile) {
-                  setShowPostDrawer(true);
-                } else {
-                  onNavigateModal('profile');
-                }
-              }}
-              className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Post Work Proof</span>
-            </button>
           </div>
         )
       )}
@@ -1572,7 +1102,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-extrabold text-[#0F172A]">
-                  Portfolio Proof ({selectedCreator.works.length})
+                  Book or Connect
                 </h4>
                 <div className="flex items-center gap-2">
                   <button
@@ -1666,73 +1196,6 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                     </div>
                   </form>
                 )
-              )}
-
-              {/* Portfolio Works Gallery */}
-              {selectedCreator.works.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {selectedCreator.works.map((w) => {
-                    const hasVouched = endorsedIds.includes(w.itemId);
-                    const safeProof = isSafeHttpUrl(w.proofUrl) ? w.proofUrl : '';
-                    return (
-                      <div
-                        key={w.itemId}
-                        className="rounded-2xl overflow-hidden bg-[#F8FAFF] border border-slate-200/80 flex flex-col justify-between"
-                      >
-                        {w.previewImageDataUrl && (
-                          <div className="w-full aspect-[4/3] bg-slate-100 overflow-hidden">
-                            <img
-                              src={w.previewImageDataUrl}
-                              alt={w.title}
-                              referrerPolicy="no-referrer"
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                        )}
-                        <div className="p-3.5 space-y-2">
-                          <h5 className="text-sm font-extrabold text-[#0F172A] leading-snug">
-                            {w.title}
-                          </h5>
-                          <p className="text-xs text-slate-600 leading-relaxed">{w.description}</p>
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
-                            {safeProof ? (
-                              <a
-                                href={safeProof}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs font-bold text-[#2563EB] hover:underline inline-flex items-center gap-1"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                                <span>Open Proof Link</span>
-                              </a>
-                            ) : (
-                              <span className="text-[13px] font-semibold text-slate-500">
-                                {w.talentCategory}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              disabled={hasVouched}
-                              onClick={() => void handleVouch(w.itemId)}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer tabular-nums ${
-                                hasVouched
-                                  ? 'bg-blue-100 text-[#1D4ED8]'
-                                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              <ThumbsUp className="w-3 h-3" />
-                              <span>{w.endorsements}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500 py-2">
-                  This creator listed their talent and verified socials above. Check their tagged social profiles for recent work.
-                </p>
               )}
             </div>
 

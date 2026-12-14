@@ -30,7 +30,7 @@ import {
 } from '../types';
 import { computeProfileRatingStats } from '../services/profileReviews';
 import { computeProfileCoreMetrics, formatUsd } from '../utils/coreMetrics';
-import { buildSocialLinkRows, isSafeHttpUrl } from '../services/talent';
+import { buildSocialLinkRows } from '../services/talent';
 import { TONE_ACCENT_BARS, TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import {
   BRAND_PROFILE_LABEL,
@@ -64,7 +64,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   loading = false,
   notFoundSlug,
   currentProfile,
-  portfolioItems,
   profileReviews,
   ugcBookings = [],
   isVipMember = false,
@@ -110,11 +109,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
       profileFollowersCount: baseFollowers + (isFollowingTarget && !isOwnCard ? 1 : 0),
     };
   }, [targetProfile, isOwnCard, followedIds.length, isFollowingTarget]);
-
-  const memberWorks = useMemo(() => {
-    if (!targetProfile) return [];
-    return portfolioItems.filter((w) => w.profileId === targetProfile.profileId);
-  }, [portfolioItems, targetProfile]);
 
   const ratingStats = useMemo(() => {
     if (!targetProfile) return { count: 0, average: 0 };
@@ -553,7 +547,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                     b.creatorProfileId === targetProfile.profileId ||
                     b.ownerProfileId === targetProfile.profileId
                 );
-                const latestWork = memberWorks[0];
 
                 return (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -619,15 +612,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                             {relatedBooking.status === 'completed' ? 'Completed' : 'In the Works'}
                           </div>
                         </>
-                      ) : latestWork ? (
-                        <>
-                          <div className="text-xs font-extrabold text-[#0F172A] truncate">
-                            {latestWork.title}
-                          </div>
-                          <div className="text-[12px] font-semibold text-slate-500 truncate">
-                            {latestWork.talentCategory}
-                          </div>
-                        </>
                       ) : (
                         <>
                           <div className="text-xs font-extrabold text-[#0F172A] truncate">
@@ -674,59 +658,26 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                 </div>
               )}
 
-              {/* Verified Portfolio & Social Links */}
+              {/* Verified Social Channels */}
               {socialRows.length > 0 && (
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                  {socialRows.map((entry) => (
-                    <a
-                      key={`${entry.key}-${entry.url}`}
-                      href={entry.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
-                    >
-                      <span>{entry.label}:</span>
-                      <span className="font-mono font-semibold text-slate-700">{entry.handle}</span>
-                      <ExternalLink className="w-3 h-3 opacity-75 shrink-0" />
-                    </a>
-                  ))}
-                </div>
-              )}
-
-              {/* Portfolio Works Preview (if any) */}
-              {memberWorks.length > 0 && (
-                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="pt-3 border-t border-slate-100 space-y-2">
                   <div className="text-xs font-extrabold text-[#0F172A]">
-                    Portfolio Proof ({memberWorks.length})
+                    Verified Socials ({socialRows.length})
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {memberWorks.slice(0, 4).map((w) => {
-                      const safeProof = isSafeHttpUrl(w.proofUrl) ? w.proofUrl : '';
-                      return (
-                        <div
-                          key={w.itemId}
-                          className="rounded-2xl bg-[#F8FAFF] border border-slate-200/80 p-3 space-y-1"
-                        >
-                          <div className="text-xs font-extrabold text-[#0F172A] truncate">
-                            {w.title}
-                          </div>
-                          <p className="text-[13px] text-slate-600 line-clamp-2">
-                            {w.description}
-                          </p>
-                          {safeProof && (
-                            <a
-                              href={safeProof}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[13px] font-bold text-[#2563EB] hover:underline pt-0.5"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              <span>Open Proof</span>
-                            </a>
-                          )}
-                        </div>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    {socialRows.map((entry) => (
+                      <a
+                        key={`${entry.key}-${entry.url}`}
+                        href={entry.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
+                      >
+                        <span>{entry.label}:</span>
+                        <span className="font-mono font-semibold text-slate-700">{entry.handle}</span>
+                        <ExternalLink className="w-3 h-3 opacity-75 shrink-0" />
+                      </a>
+                    ))}
                   </div>
                 </div>
               )}

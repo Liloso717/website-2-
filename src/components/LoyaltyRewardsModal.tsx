@@ -407,7 +407,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
       <div
         role="tablist"
         aria-label="Loyalty Rewards sections"
-        className="flex items-center gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200 overflow-x-auto no-scrollbar"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200"
       >
         {(
           [
@@ -428,7 +428,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
                 setActiveTab(tab.id);
                 onTriggerHaptic(4);
               }}
-              className={`flex-1 min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors tabular-nums ${
+              className={`min-h-[40px] px-2.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap truncate cursor-pointer transition-colors tabular-nums ${
                 isActive
                   ? 'bg-white text-[#0F172A] shadow-xs'
                   : 'text-slate-600 hover:text-[#0F172A]'
@@ -448,7 +448,7 @@ export const LoyaltyRewardsModal: React.FC<LoyaltyRewardsModalProps> = ({
       {/* TAB 1: REWARDS CATALOG */}
       {activeTab === 'rewards' && (
         <div className="space-y-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'all', label: 'All Rewards' },

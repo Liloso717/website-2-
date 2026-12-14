@@ -941,6 +941,104 @@ service cloud.firestore {
              data.splitPercentage == get(/databases/$(database)/documents/listener_profiles/$(data.creatorProfileId)).data.preferredSplitPct;
     }
 
+    // Entity Validation: UgcAdOffer (Agentio-style structured UGC ad exchange offer — zero PII)
+    function isValidUgcAdOffer(data) {
+      return data.keys().hasAll([
+               'offerId', 'brandName', 'brandHandle', 'creatorProfileId',
+               'creatorName', 'creatorHandle', 'campaignTitle', 'campaignGoal',
+               'channel', 'adFormat', 'usageRights', 'briefSummary',
+               'talkingPoints', 'checkedTalkingPoints', 'offerBidUsd',
+               'expectedViews', 'impliedCpmUsd', 'platformFeeUsd', 'creatorNetUsd',
+               'launchDate', 'status', 'payoutStatus', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'offerId', 'brandName', 'brandHandle', 'brandProfileId',
+               'creatorProfileId', 'creatorName', 'creatorHandle', 'campaignTitle',
+               'campaignGoal', 'channel', 'adFormat', 'usageRights', 'briefSummary',
+               'talkingPoints', 'checkedTalkingPoints', 'offerBidUsd',
+               'counterBidUsd', 'counterNote', 'expectedViews', 'impliedCpmUsd',
+               'platformFeeUsd', 'creatorNetUsd', 'launchDate', 'status',
+               'draftUrl', 'draftNote', 'revisionNote', 'livePostUrl',
+               'actualViews', 'attributedConversions', 'attributedRevenueUsd',
+               'payoutStatus', 'ownerUid', 'createdAt', 'updatedAt', 'paidOutAt'
+             ]) &&
+             isValidId(data.offerId) &&
+             data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60 &&
+             data.brandHandle is string && data.brandHandle.size() >= 1 && data.brandHandle.size() <= 32 &&
+             (!('brandProfileId' in data) || isValidId(data.brandProfileId)) &&
+             isValidId(data.creatorProfileId) &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
+             data.creatorHandle is string && data.creatorHandle.size() >= 1 && data.creatorHandle.size() <= 32 &&
+             data.campaignTitle is string && data.campaignTitle.size() >= 2 && data.campaignTitle.size() <= 100 &&
+             data.campaignGoal in ['conversions', 'awareness', 'merch_drop', 'app_installs'] &&
+             data.channel in ['youtube', 'instagram', 'tiktok', 'multi'] &&
+             data.adFormat in ['midroll_60s', 'partnership_reel', 'ugc_3pack', 'story_sequence'] &&
+             data.usageRights in ['organic_only', 'paid_30d', 'paid_90d', 'perpetual_whitelisting'] &&
+             data.briefSummary is string && data.briefSummary.size() >= 2 && data.briefSummary.size() <= 600 &&
+             data.talkingPoints is list && data.talkingPoints.size() <= 6 &&
+             (data.talkingPoints.size() == 0 || (data.talkingPoints[0] is string && data.talkingPoints[0].size() <= 140)) &&
+             data.checkedTalkingPoints is list && data.checkedTalkingPoints.size() <= 6 &&
+             (data.checkedTalkingPoints.size() == 0 || (data.checkedTalkingPoints[0] is string && data.checkedTalkingPoints[0].size() <= 140)) &&
+             data.offerBidUsd is number && data.offerBidUsd >= 25 && data.offerBidUsd <= 10000000 &&
+             (!('counterBidUsd' in data) || (data.counterBidUsd is number && data.counterBidUsd >= 25 && data.counterBidUsd <= 10000000)) &&
+             (!('counterNote' in data) || (data.counterNote is string && data.counterNote.size() <= 300)) &&
+             data.expectedViews is number && data.expectedViews >= 100 && data.expectedViews <= 500000000 &&
+             data.impliedCpmUsd is number && data.impliedCpmUsd >= 0 && data.impliedCpmUsd <= 10000 &&
+             data.platformFeeUsd is number && data.platformFeeUsd >= 0 && data.platformFeeUsd <= 5000000 &&
+             data.creatorNetUsd is number && data.creatorNetUsd >= 0 && data.creatorNetUsd <= 10000000 &&
+             data.launchDate is string && data.launchDate.size() <= 20 &&
+             data.status in [
+               'offer_sent', 'countered', 'accepted', 'draft_submitted',
+               'revision_requested', 'approved_live', 'paid_out', 'declined'
+             ] &&
+             (!('draftUrl' in data) || (data.draftUrl is string && data.draftUrl.size() <= 320)) &&
+             (!('draftNote' in data) || (data.draftNote is string && data.draftNote.size() <= 400)) &&
+             (!('revisionNote' in data) || (data.revisionNote is string && data.revisionNote.size() <= 400)) &&
+             (!('livePostUrl' in data) || (data.livePostUrl is string && data.livePostUrl.size() <= 320)) &&
+             (!('actualViews' in data) || (data.actualViews is number && data.actualViews >= 0 && data.actualViews <= 500000000)) &&
+             (!('attributedConversions' in data) || (data.attributedConversions is number && data.attributedConversions >= 0 && data.attributedConversions <= 50000000)) &&
+             (!('attributedRevenueUsd' in data) || (data.attributedRevenueUsd is number && data.attributedRevenueUsd >= 0 && data.attributedRevenueUsd <= 500000000)) &&
+             data.payoutStatus in ['escrow_pending', 'escrow_funded', 'auto_released'] &&
+             isValidOwnerUid(data) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40 &&
+             (!('paidOutAt' in data) || (data.paidOutAt is string && data.paidOutAt.size() > 0 && data.paidOutAt.size() <= 40));
+    }
+
+    // Entity Validation: UgcCreatorRateCard (Creator verified channel metrics & CPM pricing — zero PII)
+    function isValidUgcCreatorRateCard(data) {
+      return data.keys().hasAll([
+               'profileId', 'creatorName', 'creatorHandle', 'primaryChannel',
+               'avgViewsPerPost', 'engagementRatePct', 'baseRateUsd', 'targetCpmUsd',
+               'whitelistingAddOnUsd', 'turnaroundHours', 'categories',
+               'openForOffers', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'profileId', 'creatorName', 'creatorHandle', 'primaryChannel',
+               'avgViewsPerPost', 'engagementRatePct', 'baseRateUsd', 'targetCpmUsd',
+               'whitelistingAddOnUsd', 'turnaroundHours', 'categories',
+               'verifiedChannelUrl', 'autoAcceptFloorUsd', 'openForOffers',
+               'ownerUid', 'updatedAt'
+             ]) &&
+             isValidId(data.profileId) &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
+             data.creatorHandle is string && data.creatorHandle.size() >= 1 && data.creatorHandle.size() <= 32 &&
+             data.primaryChannel in ['youtube', 'instagram', 'tiktok', 'multi'] &&
+             data.avgViewsPerPost is number && data.avgViewsPerPost >= 500 && data.avgViewsPerPost <= 500000000 &&
+             data.engagementRatePct is number && data.engagementRatePct >= 0 && data.engagementRatePct <= 100 &&
+             data.baseRateUsd is number && data.baseRateUsd >= 25 && data.baseRateUsd <= 5000000 &&
+             data.targetCpmUsd is number && data.targetCpmUsd >= 1 && data.targetCpmUsd <= 5000 &&
+             data.whitelistingAddOnUsd is number && data.whitelistingAddOnUsd >= 0 && data.whitelistingAddOnUsd <= 1000000 &&
+             data.turnaroundHours is number && data.turnaroundHours >= 12 && data.turnaroundHours <= 720 &&
+             data.categories is list && data.categories.size() <= 6 &&
+             (data.categories.size() == 0 || (data.categories[0] is string && data.categories[0].size() <= 40)) &&
+             (!('verifiedChannelUrl' in data) || (data.verifiedChannelUrl is string && data.verifiedChannelUrl.size() <= 320)) &&
+             (!('autoAcceptFloorUsd' in data) || (data.autoAcceptFloorUsd is number && data.autoAcceptFloorUsd >= 0 && data.autoAcceptFloorUsd <= 5000000)) &&
+             data.openForOffers is bool &&
+             isValidOwnerUid(data) &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
     // Entity Validation: Layered Avatar Configuration (10 custom layers — zero PII)
     function isValidAvatarLayers(layers) {
       return layers is map &&
@@ -1755,6 +1853,86 @@ service cloud.firestore {
       allow delete: if isValidId(bookingId) && isAdmin();
     }
 
+    // Agentio-Style UGC Creator Ad Exchange Offers & Brief Pipeline (zero PII)
+    match /ugc_ad_offers/{offerId} {
+      allow read: if true;
+      allow create: if isValidId(offerId) &&
+                    stampsOwnUid() &&
+                    incoming().offerId == offerId &&
+                    incoming().status == 'offer_sent' &&
+                    incoming().payoutStatus in ['escrow_pending', 'escrow_funded'] &&
+                    isValidUgcAdOffer(incoming());
+      allow update: if isValidId(offerId) &&
+                    isValidUgcAdOffer(incoming()) &&
+                    incoming().offerId == existing().offerId &&
+                    incoming().creatorProfileId == existing().creatorProfileId &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (
+                        existing().status != 'paid_out' && (
+                          // Action 1: Creator accepts, counters, or declines a sent/countered offer
+                          (hasAnyAuth() &&
+                           existing().status in ['offer_sent', 'countered'] &&
+                           incoming().status in ['accepted', 'countered', 'declined'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'counterBidUsd', 'counterNote', 'payoutStatus', 'updatedAt'])) ||
+                          // Action 2: Brand accepts counter bid or updates bid terms
+                          (hasAnyAuth() &&
+                           existing().status == 'countered' &&
+                           incoming().status in ['accepted', 'offer_sent', 'declined'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'offerBidUsd', 'impliedCpmUsd', 'platformFeeUsd', 'creatorNetUsd', 'payoutStatus', 'updatedAt'])) ||
+                          // Action 3: Creator submits draft URL + brief talking-point checklist
+                          (hasAnyAuth() &&
+                           existing().status in ['accepted', 'revision_requested'] &&
+                           incoming().status == 'draft_submitted' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'draftUrl', 'draftNote', 'checkedTalkingPoints', 'updatedAt'])) ||
+                          // Action 4: Brand requests revision, approves live, or releases automated payout
+                          (hasAnyAuth() &&
+                           existing().status in ['draft_submitted', 'approved_live'] &&
+                           incoming().status in ['revision_requested', 'approved_live', 'paid_out'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'revisionNote', 'livePostUrl', 'actualViews',
+                             'attributedConversions', 'attributedRevenueUsd',
+                             'payoutStatus', 'paidOutAt', 'updatedAt'
+                           ])) ||
+                          // Action 5: Log live attribution metrics while campaign is live
+                          (hasAnyAuth() &&
+                           existing().status == 'approved_live' &&
+                           incoming().status == 'approved_live' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'livePostUrl', 'actualViews', 'attributedConversions',
+                             'attributedRevenueUsd', 'updatedAt'
+                           ]))
+                        )
+                      )
+                    );
+      allow delete: if isValidId(offerId) && isAdmin();
+    }
+
+    // Creator Verified Channel Metrics & CPM Rate Cards (zero PII)
+    match /ugc_rate_cards/{profileId} {
+      allow read: if true;
+      allow create: if isValidId(profileId) &&
+                    stampsOwnUid() &&
+                    incoming().profileId == profileId &&
+                    isValidUgcCreatorRateCard(incoming());
+      allow update: if isValidId(profileId) &&
+                    isValidUgcCreatorRateCard(incoming()) &&
+                    incoming().profileId == existing().profileId &&
+                    (
+                      isAdmin() ||
+                      (ownsExisting() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'creatorName', 'creatorHandle', 'primaryChannel',
+                         'avgViewsPerPost', 'engagementRatePct', 'baseRateUsd',
+                         'targetCpmUsd', 'whitelistingAddOnUsd', 'turnaroundHours',
+                         'categories', 'verifiedChannelUrl', 'autoAcceptFloorUsd',
+                         'openForOffers', 'updatedAt'
+                       ]))
+                    );
+      allow delete: if isValidId(profileId) && (isAdmin() || ownsExisting());
+    }
+
     // User-Built Layered Fashion Avatars & Live Rankings (Public display, zero PII; signed-in writes only)
     match /fashion_avatars/{avatarId} {
       allow read: if true;
@@ -1963,6 +2141,76 @@ service cloud.firestore {
                        incoming().remixCount == existing().remixCount + 1)
                     );
       allow delete: if isValidId(lookId) && (isAdmin() || (hasAnyAuth() && existing().ownerUid == request.auth.uid));
+    }
+
+    // Entity Validation: UgcTransfer (Peer-to-peer UGC Marketplace Pay & Request — zero PII)
+    function isValidUgcTransfer(data) {
+      return data.keys().hasAll([
+               'transferId', 'transferType', 'amountUsd',
+               'fromProfileId', 'fromName', 'fromHandle',
+               'toProfileId', 'toName', 'toHandle',
+               'status', 'ownerUid', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'transferId', 'transferType', 'amountUsd', 'note',
+               'fromProfileId', 'fromName', 'fromHandle',
+               'toProfileId', 'toName', 'toHandle',
+               'status', 'ownerUid', 'createdAt', 'updatedAt', 'settledAt'
+             ]) &&
+             isValidId(data.transferId) &&
+             data.transferType in ['pay', 'request'] &&
+             data.amountUsd is number && data.amountUsd >= 1 && data.amountUsd <= 50000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 160)) &&
+             isValidId(data.fromProfileId) &&
+             isValidId(data.toProfileId) &&
+             data.fromProfileId != data.toProfileId &&
+             data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 60 &&
+             data.fromHandle is string && data.fromHandle.size() >= 1 && data.fromHandle.size() <= 32 &&
+             data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 60 &&
+             data.toHandle is string && data.toHandle.size() >= 1 && data.toHandle.size() <= 32 &&
+             data.status in ['pending', 'completed', 'declined', 'cancelled'] &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40 &&
+             data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40 &&
+             (!('settledAt' in data) || (data.settledAt is string && data.settledAt.size() <= 40));
+    }
+
+    // UGC Marketplace Cash App-Style Pay & Request Transfers (zero PII, terminal state locked)
+    match /ugc_transfers/{transferId} {
+      allow read: if true;
+      allow create: if hasAnyAuth() &&
+                    isValidId(transferId) &&
+                    stampsOwnUid() &&
+                    incoming().transferId == transferId &&
+                    isValidUgcTransfer(incoming()) &&
+                    (
+                      (incoming().transferType == 'pay' && incoming().status == 'completed') ||
+                      (incoming().transferType == 'request' && incoming().status == 'pending')
+                    );
+      allow update: if hasAnyAuth() &&
+                    isValidId(transferId) &&
+                    isValidUgcTransfer(incoming()) &&
+                    incoming().transferId == existing().transferId &&
+                    incoming().transferType == existing().transferType &&
+                    incoming().amountUsd == existing().amountUsd &&
+                    incoming().fromProfileId == existing().fromProfileId &&
+                    incoming().toProfileId == existing().toProfileId &&
+                    incoming().ownerUid == existing().ownerUid &&
+                    incoming().createdAt == existing().createdAt &&
+                    (
+                      isAdmin() ||
+                      (
+                        existing().status == 'pending' &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'settledAt']) &&
+                        (
+                          // Action 1: Requester cancels their own pending request
+                          (existing().ownerUid == request.auth.uid && incoming().status == 'cancelled') ||
+                          // Action 2: Recipient pays or declines a pending request
+                          (existing().ownerUid != request.auth.uid && incoming().status in ['completed', 'declined'])
+                        )
+                      )
+                    );
+      allow delete: if isValidId(transferId) && isAdmin();
     }
   }
 }

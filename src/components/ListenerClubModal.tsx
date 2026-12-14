@@ -30,6 +30,7 @@ import {
   Music,
 } from 'lucide-react';
 import { SOUNDCLOUD_ALL_109_TRACKS, SoundCloudTrackItem } from '../data/soundcloudPlaylist';
+import { GUESS_SONG_CHALLENGES } from '../data/guessSongChallenges';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -60,7 +61,6 @@ import {
   ACHIEVEMENT_DEFINITIONS,
   CLUB_QUESTS,
   FLASHCARD_ITEMS,
-  GUESS_SONG_CHALLENGES,
   LEVEL_THRESHOLDS,
   LISTENER_TASKS,
   TRIVIA_QUESTIONS,
@@ -1078,7 +1078,7 @@ export function ListenerClubModal({
               <span className="text-xs font-extrabold tracking-tight text-[#433E66] bg-white/60 backdrop-blur-md border border-white/75 px-3 py-1.5 rounded-full">
                 {vipSubView === 'analytics' && 'Artist Music & Site Analytics'}
                 {vipSubView === 'leaderboard' && 'Global Leaderboards'}
-                {vipSubView === 'talent' && 'Talent Market'}
+                {vipSubView === 'talent' && 'Talent, Deals & UGC Marketplace'}
               </span>
             </div>
           )}
@@ -1092,9 +1092,9 @@ export function ListenerClubModal({
         </div>
       )}
 
-      {/* EMBEDDED TALENT MARKET INSIDE THE WCLUB BIGGS VIP */}
+      {/* UNIFIED TALENT, DEALS & UGC MARKETPLACE INSIDE THE WCLUB BIGGS VIP */}
       {isVipClubMode && vipSubView === 'talent' && talentMarketSlot && (
-        <div className="rounded-[28px] bg-[#0B0D12] text-white p-3.5 sm:p-5 border border-white/15 shadow-xl animate-fadeIn">
+        <div className="rounded-[28px] bg-[#F8FAFC] text-[#0F172A] p-3.5 sm:p-5 border border-slate-200 shadow-lg animate-fadeIn">
           {talentMarketSlot}
         </div>
       )}
@@ -1105,7 +1105,7 @@ export function ListenerClubModal({
           className={
             isProfileDetailActive
               ? 'hidden'
-              : 'rounded-[30px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-hidden animate-fadeIn'
+              : 'rounded-2xl sm:rounded-[28px] bg-white border border-slate-200/80 shadow-[0_14px_38px_rgba(15,23,42,0.08)] overflow-x-clip animate-fadeIn'
           }
         >
           {renderSocialWall

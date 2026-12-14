@@ -790,7 +790,7 @@ export function QuickBookingSheet({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {(
                         [
                           { id: 'all' as const, label: `All (${FULL_BOOKING_SERVICES.length})` },
@@ -1031,7 +1031,7 @@ export function QuickBookingSheet({
                         className="text-sm font-semibold text-[#141311] bg-[#F5F4F0] rounded-lg px-2.5 py-1.5 tabular-nums focus:outline-none"
                       />
                     </div>
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {TIME_SLOTS.map((slot) => (
                         <button
                           key={slot.value}

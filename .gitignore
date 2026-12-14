@@ -2,7 +2,16 @@ node_modules/
 build/
 dist/
 coverage/
+.aistudio/
+.vite/
+.cache/
+__pycache__/
+*.pyc
+*.pyo
+*.tsbuildinfo
+server.js
 .DS_Store
 *.log
 .env*
 !.env.example
+

@@ -131,9 +131,10 @@ PAIRS = [
 ]
 
 
-def warp_to_body(rgba):
-    src = np.array([p[0] for p in PAIRS], np.float32)
-    dst = np.array([p[1] for p in PAIRS], np.float32)
+def warp_to_body(rgba, pairs=None):
+    pairs = pairs or PAIRS
+    src = np.array([p[0] for p in pairs], np.float32)
+    dst = np.array([p[1] for p in pairs], np.float32)
     rect = (0, 0, int(src[:, 0].max()) + 2, int(src[:, 1].max()) + 2)
     sub = cv2.Subdiv2D(rect)
     for p in src:

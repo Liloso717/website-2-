@@ -1058,7 +1058,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
               <div
                 role="tablist"
                 aria-label="Lookbook sections"
-                className="flex items-center gap-4 mx-auto overflow-x-auto no-scrollbar"
+                className="flex flex-wrap items-center justify-center gap-4 mx-auto"
               >
                 <button
                   type="button"

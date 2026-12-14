@@ -794,14 +794,14 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip, analyticsSlot }: Art
               aria-label="Artist bio quick links"
               className="chrome-keybed-tray w-full rounded-2xl px-2.5 pt-2.5 pb-3.5"
             >
-              <div className="flex items-center justify-start gap-2 overflow-x-auto no-scrollbar pb-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-wrap items-center gap-2 pb-1">
                 {horizontalNavKeys.map((item) => (
                   <ChromeCandyKey
                     key={item.label}
                     label={item.label}
                     tone={item.tone}
                     compact
-                    className="min-w-[86px] sm:flex-1"
+                    className="w-full md:w-auto md:min-w-[86px] md:flex-1"
                     onClick={item.action}
                   />
                 ))}
@@ -1445,7 +1445,7 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip, analyticsSlot }: Art
             Direct Channels · Chrome Candy Keys
           </div>
           <div className="chrome-keybed-tray rounded-2xl px-2.5 pt-2.5 pb-4">
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1.5">
+            <div className="flex flex-wrap items-center gap-2 pb-1">
               <ChromeCandyKey
                 label="Photos"
                 tone="copper"

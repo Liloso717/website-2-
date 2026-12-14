@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Award, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -128,6 +128,8 @@ interface FitQueueStageProps {
   onLoadPresetToStudio: (preset: PresetLook, openDressUp: boolean) => void;
   onTickSound: () => void;
   isWardrobeOpen: boolean;
+  /** Closes the wardrobe (used by the phone bottom sheet's scrim and handle) */
+  onCloseWardrobe?: () => void;
   resetSignal?: number;
   onSharePiece?: (item: WardrobeItem) => void;
   digitalTwin?: DigitalTwinConfig | null;
@@ -152,6 +154,7 @@ interface FitQueueStageProps {
   onSomeSmoothStageCheckout?: () => void;
   onOpenSocialShare?: () => void;
   onPhotoModeChange?: (active: boolean) => void;
+  onOpenReportCard?: () => void;
 }
 
 function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
@@ -208,6 +211,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onLoadPresetToStudio,
   onTickSound,
   isWardrobeOpen,
+  onCloseWardrobe,
   resetSignal = 0,
   onSharePiece,
   digitalTwin = null,
@@ -232,6 +236,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onSomeSmoothStageCheckout,
   onOpenSocialShare,
   onPhotoModeChange,
+  onOpenReportCard,
 }) => {
   const [queuePos, setQueuePos] = useState(0);
   const [isDraggingLine, setIsDraggingLine] = useState(false);
@@ -1021,7 +1026,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
    * Single clean row that never bunches or wraps over the model.
    */
   const renderStageToolbar = () => (
-    <div className="shrink-0 relative z-20 flex items-center justify-between gap-2 px-0.5 overflow-x-auto no-scrollbar">
+    <div className="shrink-0 relative z-20 flex flex-wrap items-center justify-between gap-2 px-0.5">
       <div className="flex items-center gap-1.5 shrink-0">
         <div
           role="group"
@@ -1566,7 +1571,24 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               <div className="flex-1 min-w-0" />
             )}
 
-            <div className="shrink-0 ml-auto">
+            <div className="shrink-0 ml-auto flex items-center gap-1.5">
+              {!isIrl && onOpenReportCard && (
+                <StudioTooltip
+                  label="Runway Report Card"
+                  hint="Get a 3-judge grade & score breakdown for your current fit"
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    onClick={onOpenReportCard}
+                    className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1B1815] shadow-[1px_2px_0_#1B1815] inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-display font-black tracking-tight cursor-pointer whitespace-nowrap shrink-0 active:translate-y-0.5"
+                  >
+                    <Award className="w-3.5 h-3.5 shrink-0" />
+                    <span>Report Card</span>
+                  </button>
+                </StudioTooltip>
+              )}
+
               {isIrl ? (
                 <StudioTooltip
                   label="Buy IRL Fit (USD)"
@@ -2339,15 +2361,38 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         {/* Docked Side-by-Side Fits & Pieces Sidebar (Always Beside Model for Instant Drag & Drop) */}
         <AnimatePresence initial={false}>
           {isWardrobeOpen && !isPhotoMode && (
+            <>
+            {/* Phones: the wardrobe opens as a full-width bottom sheet over the
+                lower part of the screen instead of a skinny side column, so the
+                model keeps the full width and the buttons get room. */}
+            <motion.div
+              key="wardrobe-scrim"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={onCloseWardrobe}
+              aria-hidden="true"
+              className="sm:hidden fixed inset-0 z-[64] bg-[#1E1B18]/15"
+            />
             <motion.aside
               key="wardrobe-drawer"
-              initial={{ opacity: 0, x: 24 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 40 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              aria-label="Fits and pieces sidebar"
-              className="w-[138px] min-[400px]:w-[154px] sm:w-[218px] md:w-[272px] lg:w-[304px] shrink-0 flex-none min-h-0 h-full flex flex-col"
+              aria-label="Fits and pieces"
+              className="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-[65] max-sm:h-[58dvh] max-sm:rounded-t-[22px] max-sm:bg-[#F3EDE1] max-sm:border-t-2 max-sm:border-[#1E1B18] max-sm:shadow-[0_-8px_24px_rgba(30,27,24,0.25)] max-sm:pt-1 max-sm:px-1 max-sm:pb-[env(safe-area-inset-bottom)] sm:w-[218px] md:w-[272px] lg:w-[304px] shrink-0 flex-none min-h-0 sm:h-full flex flex-col"
             >
+              {onCloseWardrobe && (
+                <button
+                  type="button"
+                  onClick={onCloseWardrobe}
+                  aria-label="Close wardrobe"
+                  className="sm:hidden mx-auto mb-1 h-5 w-16 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="block w-10 h-1.5 rounded-full bg-[#1E1B18]/25" />
+                </button>
+              )}
               <WardrobeTray
                 activeCategory={activeCategory}
                 onSelectCategory={onSelectCategory}
@@ -2384,6 +2429,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 lockerItemIds={lockerItemIds}
               />
             </motion.aside>
+            </>
           )}
         </AnimatePresence>
       </div>

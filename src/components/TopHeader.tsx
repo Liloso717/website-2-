@@ -25,7 +25,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { ModalType } from '../types';
-import { SOUNDCLOUD_ALL_109_TRACKS } from '../data/soundcloudPlaylist';
+import { DEFAULT_SOUNDCLOUD_CATALOG_COUNT } from '../data/featuredTrackStub';
 import { ToyIconPlate, ToyTone } from './ToyIconPlate';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -64,7 +64,7 @@ export const TopHeader = React.memo(function TopHeader({
   onOpenOwnerInbox,
   onTriggerHaptic,
 }: TopHeaderProps) {
-  const totalCatalogCount = totalCatalogTracks || SOUNDCLOUD_ALL_109_TRACKS.length;
+  const totalCatalogCount = totalCatalogTracks || DEFAULT_SOUNDCLOUD_CATALOG_COUNT;
 
   // Close dropdown on Escape key
   useEffect(() => {
@@ -113,7 +113,7 @@ export const TopHeader = React.memo(function TopHeader({
         {
           id: 'club',
           label: 'WClub Social',
-          meta: '3D Looks · Feed · VIP',
+          meta: 'Fits · Feed · VIP',
           plateTone: 'navy',
           Icon: Trophy,
         },

@@ -1102,7 +1102,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
 
-              <div className="flex-1 min-w-0 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar touch-pan-x">
+              <div className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
                 {looks.map((look, idx) => {
                   const isCurrent = idx === activeIndex;
                   return (

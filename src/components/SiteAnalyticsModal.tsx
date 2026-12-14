@@ -868,7 +868,7 @@ export function SiteAnalyticsModal({
         <div
           role="tablist"
           aria-label="Analytics sections"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"
+          className="flex flex-wrap items-center gap-1.5"
         >
           {(
             [
@@ -1094,7 +1094,7 @@ export function SiteAnalyticsModal({
           ==================================================================== */}
       {activeTab === 'charts' && (
         <div className="space-y-3 animate-fadeIn">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'all', label: `All (${allTracks.length})` },
@@ -1176,7 +1176,7 @@ export function SiteAnalyticsModal({
           ==================================================================== */}
       {activeTab === 'international' && (
         <div className="space-y-3.5 animate-fadeIn">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSelectedRegionFilter('All')}

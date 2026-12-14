@@ -78,6 +78,11 @@ import {
   subscribeVirtualWallet,
   VirtualWalletState,
 } from './utils/virtualWallet';
+import {
+  evaluateRunwayReportCard,
+  saveBestRunwayReportCard,
+  RunwayReportCard,
+} from './utils/runwayReportCard';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 const DryCleaningRackStudio = lazyWithRetry(() =>
@@ -105,6 +110,11 @@ const SiteNavTipsModal = lazyWithRetry(() =>
 );
 const CashBrickCursor3D = lazyWithRetry(() =>
   import('./components/CashBrickCursor3D').then((m) => ({ default: m.CashBrickCursor3D }))
+);
+const RunwayJudgeRevealModal = lazyWithRetry(() =>
+  import('./components/RunwayJudgeRevealModal').then((m) => ({
+    default: m.RunwayJudgeRevealModal,
+  }))
 );
 
 interface HistorySnapshot {
@@ -204,7 +214,11 @@ export function DressUpStudio({
       ? initialSharedFit.name || 'Shared Fit Link Loaded'
       : null
   );
-  const [isWardrobeOpen, setIsWardrobeOpen] = useState(true);
+  // Phones start with the wardrobe closed so the model has the whole width;
+  // the Wardrobe button opens it as a bottom sheet.
+  const [isWardrobeOpen, setIsWardrobeOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= 640
+  );
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
   const [avatarModelBaseId, setAvatarModelBaseId] = useState<AvatarModelBaseId>(
@@ -222,7 +236,7 @@ export function DressUpStudio({
   const [activePoseId, setActivePoseId] = useState<ModelPoseId>('default');
   const [resetOutfitSignal, setResetOutfitSignal] = useState(0);
   const [viewMode] = useState<StageViewMode>('spin360');
-  const [activeCategory, setActiveCategory] = useState<CategoryId>('fits');
+  const [activeCategory, setActiveCategory] = useState<CategoryId>('tops');
   const [colorwayId, setColorwayId] = useState<SuitColorwayId>(
     () => initialSharedFit?.colorwayId ?? 'chocolate'
   );
@@ -247,6 +261,7 @@ export function DressUpStudio({
     null
   );
   const [isNavTipsOpen, setIsNavTipsOpen] = useState(false);
+  const [reportCard, setReportCard] = useState<RunwayReportCard | null>(null);
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const [isStagePhotoMode, setIsStagePhotoMode] = useState(false);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
@@ -277,7 +292,8 @@ export function DressUpStudio({
       isPresentOpen ||
       isSaveLookOpen ||
       isSocialShareOpen ||
-      isNavTipsOpen;
+      isNavTipsOpen ||
+      Boolean(reportCard);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -285,6 +301,12 @@ export function DressUpStudio({
           e.preventDefault();
           e.stopPropagation();
           setIsToolsMenuOpen(false);
+          return;
+        }
+        if (reportCard) {
+          e.preventDefault();
+          e.stopPropagation();
+          setReportCard(null);
           return;
         }
         if (isNavTipsOpen) {
@@ -375,6 +397,7 @@ export function DressUpStudio({
     isSaveLookOpen,
     isSocialShareOpen,
     isToolsMenuOpen,
+    reportCard,
   ]);
 
   useEffect(() => {
@@ -1336,10 +1359,27 @@ export function DressUpStudio({
     setIsSocialShareOpen(true);
   }, []);
 
+  const handleOpenReportCard = useCallback(() => {
+    soundEngine.playShutter();
+    haptics.triggerTap();
+    setIsToolsMenuOpen(false);
+    const nextReport = evaluateRunwayReportCard({
+      equippedItems,
+      colorwayId,
+      backdropId,
+      poseId: activePoseId,
+      dripStats,
+      editionTitle,
+    });
+    saveBestRunwayReportCard(nextReport);
+    setReportCard(nextReport);
+  }, [equippedItems, colorwayId, backdropId, activePoseId, dripStats, editionTitle, haptics]);
+
   const hasAnyPortalModalOpen =
     isSaveLookOpen ||
     isSocialShareOpen ||
-    isNavTipsOpen;
+    isNavTipsOpen ||
+    Boolean(reportCard);
   const hasAnySubModalOpen = isPresentOpen || hasAnyPortalModalOpen;
 
   useEffect(() => {
@@ -1358,6 +1398,25 @@ export function DressUpStudio({
       className="dressup-studio-root relative z-[110] text-[#1B1815]"
     >
       <Suspense fallback={null}>
+
+        {reportCard && (
+          <RunwayJudgeRevealModal
+            report={reportCard}
+            onClose={() => {
+              soundEngine.playTick();
+              setReportCard(null);
+            }}
+            onSaveLook={() => {
+              soundEngine.playTick();
+              setReportCard(null);
+              setIsSaveLookOpen(true);
+            }}
+            onShareFit={() => {
+              setReportCard(null);
+              handleOpenSocialShare(null);
+            }}
+          />
+        )}
 
         {isSaveLookOpen && (
           <SaveLookModal
@@ -1461,7 +1520,7 @@ export function DressUpStudio({
           {/* Center Studio Mode Switcher (Unified Landing Page Crayon Tiles across all modes) */}
           <nav
             aria-label="Studio mode"
-            className="flex-1 min-w-0 flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar touch-pan-x py-1 px-0.5"
+            className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-1 px-0.5"
           >
             <StudioTooltip
               label="3D Order Rack"
@@ -1807,6 +1866,7 @@ export function DressUpStudio({
                   }}
                   onTickSound={() => soundEngine.playTick()}
                   isWardrobeOpen={isWardrobeOpen}
+                  onCloseWardrobe={() => setIsWardrobeOpen(false)}
                   resetSignal={resetOutfitSignal}
                   onSharePiece={(item) => handleOpenSocialShare(item)}
                   dripStats={dripStats}
@@ -1830,7 +1890,7 @@ export function DressUpStudio({
                     if (next === 'irl') {
                       setStageFormation('queue');
                       if (activeCategory === 'poses' || activeCategory === 'stage') {
-                        setActiveCategory('fits');
+                        setActiveCategory('tops');
                       }
                     }
                   }}
@@ -1851,6 +1911,7 @@ export function DressUpStudio({
                   onSomeSmoothStageCheckout={() => addSomeSmoothToIrlBag(true)}
                   onOpenSocialShare={() => handleOpenSocialShare(null)}
                   onPhotoModeChange={setIsStagePhotoMode}
+                  onOpenReportCard={handleOpenReportCard}
                 />
               </Suspense>
             </motion.main>

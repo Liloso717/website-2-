@@ -558,9 +558,9 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
           </div>
         </div>
 
-        {/* 3-Section Shopper & Supporter Navigation Rail */}
+        {/* 3-Section Shopper & Supporter Navigation */}
         {!showVault && (
-          <div className="flex items-center gap-1.5 pt-4 pb-5 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5 pt-4 pb-5">
             <button
               type="button"
               onClick={() => {

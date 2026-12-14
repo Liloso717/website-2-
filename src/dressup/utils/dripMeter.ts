@@ -79,7 +79,10 @@ export function getItemDripAura(item: WardrobeItem): ItemDripAura {
       categoryAura = 62;
       auraTag = 'Iced VVS';
       break;
-    case 'fits':
+    case 'tops':
+    case 'bottoms':
+    case 'socks':
+    case 'shoes':
       categoryDrip = 55;
       categoryAura = 50;
       auraTag = 'Runway Tailored';
@@ -203,7 +206,15 @@ export function calculateDripStats(
       blingCount += 1;
     }
     if (meta.category === 'shades') shadesCount += 1;
-    if (meta.category === 'fits' || meta.category === 'headwear') fitCount += 1;
+    if (
+      meta.category === 'tops' ||
+      meta.category === 'bottoms' ||
+      meta.category === 'socks' ||
+      meta.category === 'shoes' ||
+      meta.category === 'headwear'
+    ) {
+      fitCount += 1;
+    }
     if (meta.category === 'props') propCount += 1;
   }
 
@@ -281,8 +292,12 @@ export function calculateDripStats(
       nextHint = 'Add Y2K rimless shades or VVS grillz.';
     } else if (!categories.has('headwear')) {
       nextHint = 'Top off the hero with a fedora, crown, or trucker.';
-    } else if (!categories.has('fits')) {
-      nextHint = 'Layer tailored croc pieces or chrome wings for Fit.';
+    } else if (
+      !categories.has('tops') &&
+      !categories.has('bottoms') &&
+      !categories.has('shoes')
+    ) {
+      nextHint = 'Layer tailored tops, bottoms, or kicks for Fit.';
     } else if (!categories.has('props')) {
       nextHint = 'Drop a cash sack, flip phone, or boombox prop.';
     } else if (backdropId === 'studio') {
