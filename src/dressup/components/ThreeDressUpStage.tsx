@@ -146,10 +146,10 @@ function getBackdropPalette(backdropId: string): BackdropPalette {
   return BACKDROP_PALETTES[backdropId] ?? BACKDROP_PALETTES.studio;
 }
 
-const FLOOR_Y = -0.32;
-const DECK_TOP_Y = -0.11;
-const SNEAKER_CLEARANCE = 0.022;
-const AVATAR_WORLD_H = 2.9;
+const FLOOR_Y = -0.34;
+const DECK_TOP_Y = -0.15;
+const SNEAKER_CLEARANCE = 0.015;
+const AVATAR_WORLD_H = 2.94;
 
 /**
  * Height of the avatar plane so the figure inside it is always AVATAR_WORLD_H
@@ -161,9 +161,9 @@ function avatarPlaneHeight(contentHeightRatio: number): number {
   return AVATAR_WORLD_H / Math.min(1, Math.max(0.35, contentHeightRatio));
 }
 const AVATAR_RELIEF_DEPTH = 0.21;
-const CAMERA_BASE_Y = 1.34;
-const CAMERA_BASE_Z = 7.25;
-const CAMERA_LOOK_Y = 1.24;
+const CAMERA_BASE_Y = 1.5;
+const CAMERA_BASE_Z = 6.28;
+const CAMERA_LOOK_Y = 1.48;
 
 // Scratch objects (zero per-frame allocations)
 const _box = new THREE.Box3();
@@ -401,10 +401,10 @@ function buildTurntablePodium(): {
     roughness: 0.34,
   });
   const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.13, 1.2, 0.11, 64),
+    new THREE.CylinderGeometry(0.94, 1.01, 0.095, 64),
     plinthMat
   );
-  plinth.position.y = FLOOR_Y + 0.055;
+  plinth.position.y = FLOOR_Y + 0.048;
   root.add(plinth);
 
   // Subtle floor ground shadow ring around the outer plinth base
@@ -414,7 +414,7 @@ function buildTurntablePodium(): {
     192
   );
   const plinthShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.35, 3.35),
+    new THREE.PlaneGeometry(2.85, 2.85),
     new THREE.MeshBasicMaterial({
       map: plinthShadowTex,
       transparent: true,
@@ -435,11 +435,11 @@ function buildTurntablePodium(): {
     metalness: 0.15,
   });
   const emeraldRim = new THREE.Mesh(
-    new THREE.TorusGeometry(1.125, 0.016, 14, 80),
+    new THREE.TorusGeometry(0.935, 0.015, 14, 80),
     emeraldRimMat
   );
   emeraldRim.rotation.x = Math.PI / 2;
-  emeraldRim.position.y = FLOOR_Y + 0.112;
+  emeraldRim.position.y = FLOOR_Y + 0.098;
   root.add(emeraldRim);
 
   // Subtle soft jade floor reflection halo around the plinth
@@ -449,7 +449,7 @@ function buildTurntablePodium(): {
     128
   );
   const jadeHalo = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.0, 3.0),
+    new THREE.PlaneGeometry(2.55, 2.55),
     new THREE.MeshBasicMaterial({
       map: jadeHaloTex,
       transparent: true,
@@ -463,7 +463,7 @@ function buildTurntablePodium(): {
   root.add(jadeHalo);
 
   const emeraldRimLight = new THREE.PointLight(0x34d399, 0.55, 3.2);
-  emeraldRimLight.position.set(0, FLOOR_Y + 0.16, 0.9);
+  emeraldRimLight.position.set(0, FLOOR_Y + 0.15, 0.85);
   root.add(emeraldRimLight);
 
   // 3. Rotating Obsidian-Glass Top Deck
@@ -477,10 +477,10 @@ function buildTurntablePodium(): {
     envMapIntensity: 0.34,
   });
   const topDeck = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.03, 1.09, 0.1, 64),
+    new THREE.CylinderGeometry(0.86, 0.92, 0.095, 64),
     obsidianMat
   );
-  topDeck.position.y = DECK_TOP_Y - 0.05;
+  topDeck.position.y = DECK_TOP_Y - 0.048;
   rotor.add(topDeck);
 
   // 4. Brushed-Gold Outer Bevel Collar & Inner Trim Ring
@@ -490,7 +490,7 @@ function buildTurntablePodium(): {
     roughness: 0.24,
   });
   const outerBevel = new THREE.Mesh(
-    new THREE.TorusGeometry(1.035, 0.024, 16, 80),
+    new THREE.TorusGeometry(0.865, 0.022, 16, 80),
     goldMat
   );
   outerBevel.rotation.x = Math.PI / 2;
@@ -498,7 +498,7 @@ function buildTurntablePodium(): {
   rotor.add(outerBevel);
 
   const innerRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.75, 0.768, 72),
+    new THREE.RingGeometry(0.62, 0.638, 72),
     new THREE.MeshStandardMaterial({
       color: 0xe6c786,
       metalness: 0.88,
@@ -512,8 +512,8 @@ function buildTurntablePodium(): {
 
   // 5. Precision Machined Degree Ticks around the top obsidian perimeter
   const tickCount = 48;
-  const tickGeoMajor = new THREE.BoxGeometry(0.015, 0.004, 0.075);
-  const tickGeoMinor = new THREE.BoxGeometry(0.009, 0.003, 0.042);
+  const tickGeoMajor = new THREE.BoxGeometry(0.014, 0.004, 0.068);
+  const tickGeoMinor = new THREE.BoxGeometry(0.008, 0.003, 0.038);
   const tickMat = new THREE.MeshStandardMaterial({
     color: 0xe8c987,
     metalness: 0.92,
@@ -523,7 +523,7 @@ function buildTurntablePodium(): {
   for (let i = 0; i < tickCount; i++) {
     const isMajor = i % 6 === 0;
     const angle = (i / tickCount) * Math.PI * 2;
-    const radius = isMajor ? 0.915 : 0.935;
+    const radius = isMajor ? 0.76 : 0.78;
     const tick = new THREE.Mesh(isMajor ? tickGeoMajor : tickGeoMinor, tickMat);
     tick.position.set(
       Math.sin(angle) * radius,
@@ -537,7 +537,7 @@ function buildTurntablePodium(): {
   // 6. Dynamic Grounded Contact Shadow directly beneath the avatar's sneakers
   const contactTex = createContactShadowTexture();
   const contactShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.22, 0.68),
+    new THREE.PlaneGeometry(1.08, 0.6),
     new THREE.MeshBasicMaterial({
       map: contactTex,
       transparent: true,
@@ -574,7 +574,7 @@ function buildEmeraldCrystal(): {
     opacity: 0.95,
   });
 
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.138, 0), crystalMat);
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.112, 0), crystalMat);
   crystal.scale.set(0.74, 1.44, 0.74);
   group.add(crystal);
 
@@ -583,7 +583,7 @@ function buildEmeraldCrystal(): {
     transparent: true,
     opacity: 0.48,
   });
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), coreMat);
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), coreMat);
   core.scale.set(0.68, 1.28, 0.68);
   group.add(core);
 
@@ -601,7 +601,7 @@ function buildEmeraldCrystal(): {
       opacity: 0.58,
     })
   );
-  haloSprite.scale.set(0.6, 0.76, 1);
+  haloSprite.scale.set(0.48, 0.62, 1);
   group.add(haloSprite);
 
   const light = new THREE.PointLight(0x34d399, 0.65, 2.4);
@@ -745,6 +745,13 @@ function buildBokehMotes(): {
  * - All equipped 3D Blender (pieces.glb) and procedural wardrobe meshes in the same lit scene
  * - Live Key & Rim Three.js studio lights synced to the draggable light orbs
  */
+const DEFAULT_ITEM_3D_ANATOMY = {
+  depthOffset: 0.2,
+  stageScale: 0.92,
+  thumbDistance: 2.5,
+  thumbRotation: [0.16, -0.34, 0] as [number, number, number],
+} as const;
+
 export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
   equippedItems,
   colorwayId,
@@ -798,11 +805,20 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
 
   // Interactive 360° drag-to-orbit + pointer parallax refs
   const pointerNormRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const containerRectRef = useRef<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  }>({ left: 0, top: 0, width: 0, height: 0 });
   const dragOrbitRef = useRef<{
     active: boolean;
     pointerId: number;
     startX: number;
     startDeg: number;
+    lastX: number;
+    lastAt: number;
+    velDegPerMs: number;
     moved: boolean;
   } | null>(null);
   const targetOrbitDegRef = useRef<number>(pedestalDeg);
@@ -1089,8 +1105,8 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       isSoftwareGl
         ? 1
         : isMobile
-        ? Math.min(window.devicePixelRatio || 1, 1.35)
-        : Math.min(window.devicePixelRatio || 1, 2)
+        ? Math.min(window.devicePixelRatio || 1, 1.25)
+        : Math.min(window.devicePixelRatio || 1, 1.5)
     );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1114,7 +1130,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     scene.environment = envTarget.texture;
     pmrem.dispose();
 
-    const camera = new THREE.PerspectiveCamera(30, 0.75, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(33, 0.75, 0.1, 60);
     camera.position.set(0, CAMERA_BASE_Y, CAMERA_BASE_Z);
     camera.lookAt(0, CAMERA_LOOK_Y, 0);
 
@@ -1256,9 +1272,9 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       };
     }
 
-    // 5. Real 3D Faceted Emerald Crystal hovering over the avatar's head
+    // 5. Real 3D Faceted Emerald Crystal hovering cleanly above the avatar's head
     const emerald = buildEmeraldCrystal();
-    emerald.group.position.set(0, 2.86, 0.08);
+    emerald.group.position.set(0, 3.08, 0.08);
     scene.add(emerald.group);
 
     // 6. Unified 3D Wardrobe Items Group (pieces.glb + procedural 3D meshes)
@@ -1273,14 +1289,30 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     const updateSize = () => {
       const w = Math.max(1, container.clientWidth);
       const h = Math.max(1, container.clientHeight);
+      const rect = container.getBoundingClientRect();
+      containerRectRef.current = {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      };
       camera.aspect = w / h;
-      // Gently pull camera back slightly on narrow portrait screens so the full podium fits cleanly
-      const narrowBoost = camera.aspect < 0.72 ? (0.72 - camera.aspect) * 2.2 : 0;
+      // Only pull camera back slightly on very narrow portrait panes so the model stays commanding
+      const narrowBoost = camera.aspect < 0.56 ? (0.56 - camera.aspect) * 1.45 : 0;
       camera.position.z = CAMERA_BASE_Z + narrowBoost;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
     };
     updateSize();
+
+    // Pre-compile WebGL shaders on hardware GPU so the first interactive turntable spin never stutters
+    if (!isSoftwareGl) {
+      try {
+        renderer.compile(scene, camera);
+      } catch {
+        // Ignore compilation pre-warm errors on restricted drivers
+      }
+    }
 
     const ro = new ResizeObserver(updateSize);
     ro.observe(container);
@@ -1337,25 +1369,54 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     let smoothCamX = 0;
     let smoothCamY = CAMERA_BASE_Y;
 
-    // Phones: draw at most ~30 frames a second while someone is touching the
-    // stage, drop to ~15 when it's left alone, and stop drawing while it's
-    // scrolled off screen, so the page stays light and the phone stays cool.
-    const activeFrameMs = isMobile ? 1000 / 30 : 0;
-    const idleFrameMs = isMobile ? 1000 / 15 : 0;
-    const IDLE_AFTER_MS = 4000;
+    // Adaptive frame pacing: full 60fps+ during active turntable orbit/drag/equip,
+    // gentle cruise at ~24fps desktop (18fps mobile) when idle, and complete event-driven
+    // pause (zero background timers) when off-screen or tab-hidden.
+    const idleFrameMs = isMobile ? 1000 / 18 : 1000 / 24;
+    const IDLE_AFTER_MS = 2800;
     let lastInteractAt = performance.now();
+    let lastDrawAt = 0;
+    let stageOnScreen = true;
+    let loopPaused = false;
+
+    let cachedBackdropId = '';
+    let backdropSettled = false;
+    let lastLightingSig = '';
+    const _targetTopColor = new THREE.Color();
+    const _targetMidColor = new THREE.Color();
+    const _targetFloorColor = new THREE.Color();
+    const _targetHorizonColor = new THREE.Color();
+    const _targetMoteColor = new THREE.Color();
+
+    const resumeLoop = () => {
+      if (disposed || !loopPaused || !stageOnScreen || document.hidden) return;
+      loopPaused = false;
+      lastFrameTime = performance.now();
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
     const markInteract = () => {
       lastInteractAt = performance.now();
+      if (loopPaused) resumeLoop();
     };
     container.addEventListener('pointerdown', markInteract, { passive: true });
     container.addEventListener('pointermove', markInteract, { passive: true });
-    let lastDrawAt = 0;
-    let stageOnScreen = true;
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        resumeLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     const visibilityObserver =
       typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver(
             (entries) => {
               stageOnScreen = entries.some((e) => e.isIntersecting);
+              if (stageOnScreen) {
+                resumeLoop();
+              }
             },
             { threshold: 0.05 }
           )
@@ -1364,39 +1425,47 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
 
     const renderFrame = () => {
       if (disposed) return;
-      if (!stageOnScreen) {
-        timerId = window.setTimeout(() => {
-          if (!disposed) rafId = requestAnimationFrame(renderFrame);
-        }, 250);
-        return;
-      }
-      const lastActivity = Math.max(lastInteractAt, lastOutfitChangeRef.current);
-      const minFrameMs =
-        performance.now() - lastActivity > IDLE_AFTER_MS ? idleFrameMs : activeFrameMs;
-      if (minFrameMs > 0) {
-        const t = performance.now();
-        if (t - lastDrawAt < minFrameMs - 2) {
-          rafId = requestAnimationFrame(renderFrame);
-          return;
-        }
-        lastDrawAt = t;
-      }
-      if (document.hidden) {
-        timerId = window.setTimeout(() => {
-          if (!disposed) rafId = requestAnimationFrame(renderFrame);
-        }, 250);
+      if (!stageOnScreen || document.hidden) {
+        loopPaused = true;
         return;
       }
 
       const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameTime) * 0.001));
+      const angleDiff = targetOrbitDegRef.current - currentOrbitDegRef.current;
+      const isActivelyAnimating =
+        Boolean(dragOrbitRef.current?.active) ||
+        Math.abs(angleDiff) > 0.15 ||
+        settleEnergyRef.current > 0.01;
+      const lastActivity = Math.max(lastInteractAt, lastOutfitChangeRef.current);
+      const minFrameMs =
+        isActivelyAnimating || now - lastActivity <= IDLE_AFTER_MS ? 0 : idleFrameMs;
+
+      if (minFrameMs > 0) {
+        if (now - lastDrawAt < minFrameMs - 2) {
+          rafId = requestAnimationFrame(renderFrame);
+          return;
+        }
+        lastDrawAt = now;
+      } else {
+        lastDrawAt = now;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.002, (now - lastFrameTime) * 0.001));
       lastFrameTime = now;
       const elapsed = (now - startTime) * 0.001;
       const reduced = reducedMotionRef.current;
 
-      // Smooth spring-damped continuous 360° turntable angle
-      const angleDiff = targetOrbitDegRef.current - currentOrbitDegRef.current;
-      currentOrbitDegRef.current += angleDiff * Math.min(1, dt * 11.5);
+      // Refresh-rate-independent exponential damping for continuous 360° turntable angle
+      if (Math.abs(angleDiff) <= 0.03) {
+        currentOrbitDegRef.current = targetOrbitDegRef.current;
+      } else {
+        currentOrbitDegRef.current = THREE.MathUtils.damp(
+          currentOrbitDegRef.current,
+          targetOrbitDegRef.current,
+          13.5,
+          dt
+        );
+      }
       const orbitDeg = currentOrbitDegRef.current;
       const orbitRad = (orbitDeg * Math.PI) / 180;
 
@@ -1419,116 +1488,152 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       softboxes.visible = !isCar;
       bokeh.points.visible = !isCar && !reduced;
 
-      const palette = getBackdropPalette(backdropIdRef.current);
-      const lerpFactor = Math.min(1, dt * 6);
-      cycloramaMat.uniforms.uTopColor.value.lerp(
-        _tmpColor.set(palette.topHex),
-        lerpFactor
-      );
-      cycloramaMat.uniforms.uMidColor.value.lerp(
-        _tmpColor.set(palette.midHex),
-        lerpFactor
-      );
-      cycloramaMat.uniforms.uFloorColor.value.lerp(
-        _tmpColor.set(palette.floorHex),
-        lerpFactor
-      );
-      cycloramaMat.uniforms.uHorizonGlow.value.lerp(
-        _tmpColor.set(palette.horizonGlowHex),
-        lerpFactor
-      );
-      cycloramaMat.uniforms.uShowGrid.value = palette.showGrid ? 1.0 : 0.0;
-      cycloramaMat.uniforms.uIsDark.value = palette.isDark ? 1.0 : 0.0;
-      bokeh.material.color.lerp(_tmpColor.set(palette.moteHex), lerpFactor);
+      const curBackdropId = backdropIdRef.current;
+      const palette = getBackdropPalette(curBackdropId);
+      if (curBackdropId !== cachedBackdropId) {
+        cachedBackdropId = curBackdropId;
+        backdropSettled = false;
+        _targetTopColor.set(palette.topHex);
+        _targetMidColor.set(palette.midHex);
+        _targetFloorColor.set(palette.floorHex);
+        _targetHorizonColor.set(palette.horizonGlowHex);
+        _targetMoteColor.set(palette.moteHex);
+        cycloramaMat.uniforms.uShowGrid.value = palette.showGrid ? 1.0 : 0.0;
+        cycloramaMat.uniforms.uIsDark.value = palette.isDark ? 1.0 : 0.0;
+      }
 
-      // Update live 3D Studio Lights (Key & Rim orbs -> Three.js lights + shader uniforms)
+      if (!backdropSettled) {
+        const lerpFactor = 1 - Math.exp(-6.5 * dt);
+        const uTop = cycloramaMat.uniforms.uTopColor.value;
+        const uMid = cycloramaMat.uniforms.uMidColor.value;
+        const uFloor = cycloramaMat.uniforms.uFloorColor.value;
+        const uHorizon = cycloramaMat.uniforms.uHorizonGlow.value;
+        uTop.lerp(_targetTopColor, lerpFactor);
+        uMid.lerp(_targetMidColor, lerpFactor);
+        uFloor.lerp(_targetFloorColor, lerpFactor);
+        uHorizon.lerp(_targetHorizonColor, lerpFactor);
+        bokeh.material.color.lerp(_targetMoteColor, lerpFactor);
+
+        const maxColorErr =
+          Math.abs(uTop.r - _targetTopColor.r) +
+          Math.abs(uTop.g - _targetTopColor.g) +
+          Math.abs(uTop.b - _targetTopColor.b) +
+          Math.abs(uMid.r - _targetMidColor.r) +
+          Math.abs(uFloor.r - _targetFloorColor.r) +
+          Math.abs(uHorizon.r - _targetHorizonColor.r);
+        if (maxColorErr < 0.002) {
+          uTop.copy(_targetTopColor);
+          uMid.copy(_targetMidColor);
+          uFloor.copy(_targetFloorColor);
+          uHorizon.copy(_targetHorizonColor);
+          bokeh.material.color.copy(_targetMoteColor);
+          backdropSettled = true;
+        }
+      }
+
+      // Update live 3D Studio Lights (only parse/upload uniforms when lighting state or backdrop changes)
       const lighting = lightingRef.current;
       const keyNode = lighting.lights[0];
       const rimNode = lighting.lights[1];
       const studioActive = lighting.enabled;
 
-      cycloramaMat.uniforms.uStudioDim.value +=
-        ((studioActive ? 1.0 : 0.0) - cycloramaMat.uniforms.uStudioDim.value) *
-        Math.min(1, dt * 8);
-
-      if (studioActive) {
-        const kx = (keyNode.x / 100 - 0.5) * 6.8;
-        const ky = (0.5 - keyNode.y / 100) * 4.4 + 1.45;
-        const kInt = keyNode.enabled ? keyNode.intensity / 100 : 0;
-
-        const rx = (rimNode.x / 100 - 0.5) * 6.8;
-        const ry = (0.5 - rimNode.y / 100) * 4.4 + 1.45;
-        const rInt = rimNode.enabled ? rimNode.intensity / 100 : 0;
-
-        keyLight.color.set(keyNode.color);
-        keyLight.intensity = 0.35 + kInt * 2.95;
-        keyLight.position.set(kx * 1.45, Math.max(0.4, ky * 1.55), 4.8);
-
-        rimLight.color.set(rimNode.color);
-        rimLight.intensity = 0.15 + rInt * 2.55;
-        rimLight.position.set(rx * 1.5, Math.max(0.3, ry * 1.45), -3.2);
-
-        hemiLight.intensity = 0.42;
-        fillLight.intensity = 0.28;
-
-        cycloramaMat.uniforms.uKeyColor.value.set(keyNode.color);
-        cycloramaMat.uniforms.uKeyPos.value.set(kx, ky);
-        cycloramaMat.uniforms.uKeyStrength.value = kInt;
-
-        cycloramaMat.uniforms.uRimColor.value.set(rimNode.color);
-        cycloramaMat.uniforms.uRimPos.value.set(rx, ry);
-        cycloramaMat.uniforms.uRimStrength.value = rInt;
-
-        // Sync Avatar PBR Relief Shader uniforms directly to the live studio lights
-        const applyAvatarLights = (mat: THREE.ShaderMaterial) => {
-          mat.uniforms.uKeyLightDir.value.set(kx, ky - 1.25, 3.2).normalize();
-          mat.uniforms.uKeyLightColor.value.set(keyNode.color);
-          mat.uniforms.uKeyLightIntensity.value = 0.18 + kInt * 0.85;
-          mat.uniforms.uRimLightDir.value.set(rx, ry - 1.2, -1.5).normalize();
-          mat.uniforms.uRimLightColor.value.set(rimNode.color);
-          mat.uniforms.uRimLightIntensity.value = 0.14 + rInt * 0.92;
-          mat.uniforms.uAmbientColor.value.set(palette.ambientHex);
-          mat.uniforms.uAmbientIntensity.value = 0.42;
-          mat.uniforms.uStudioLightActive.value = 1.0;
-          mat.uniforms.uRimFalloff.value = 2.45;
-        };
-        applyAvatarLights(frontMat);
-        applyAvatarLights(backMat);
-
-        // Shift grounded contact shadow gently opposite the Key Light X position
-        const shadowShiftX = keyNode.enabled ? ((50 - keyNode.x) / 50) * 0.24 : 0;
-        podium.contactShadow.position.x = shadowShiftX;
+      const targetStudioDim = studioActive ? 1.0 : 0.0;
+      if (Math.abs(targetStudioDim - cycloramaMat.uniforms.uStudioDim.value) > 0.001) {
+        cycloramaMat.uniforms.uStudioDim.value = THREE.MathUtils.damp(
+          cycloramaMat.uniforms.uStudioDim.value,
+          targetStudioDim,
+          8.5,
+          dt
+        );
       } else {
-        keyLight.color.set('#FFF6E8');
-        keyLight.intensity = palette.isDark ? 2.15 : 1.85;
-        keyLight.position.set(3.8, 5.2, 6.2);
+        cycloramaMat.uniforms.uStudioDim.value = targetStudioDim;
+      }
 
-        rimLight.color.set(palette.isDark ? '#60A5FA' : '#DCEEFF');
-        rimLight.intensity = palette.isDark ? 1.55 : 1.05;
-        rimLight.position.set(-4.5, 3.2, -3.8);
+      const lightingSig = studioActive
+        ? `1:${palette.ambientHex}:${keyNode.enabled ? 1 : 0}:${keyNode.x}:${keyNode.y}:${keyNode.intensity}:${keyNode.color}:${rimNode.enabled ? 1 : 0}:${rimNode.x}:${rimNode.y}:${rimNode.intensity}:${rimNode.color}`
+        : `0:${palette.isDark ? 1 : 0}:${palette.ambientHex}:${palette.ambientIntensity}`;
 
-        hemiLight.intensity = palette.isDark ? 0.56 : 0.92;
-        fillLight.intensity = palette.isDark ? 0.35 : 0.58;
+      if (lightingSig !== lastLightingSig) {
+        lastLightingSig = lightingSig;
+        if (studioActive) {
+          const kx = (keyNode.x / 100 - 0.5) * 6.8;
+          const ky = (0.5 - keyNode.y / 100) * 4.4 + 1.45;
+          const kInt = keyNode.enabled ? keyNode.intensity / 100 : 0;
 
-        cycloramaMat.uniforms.uKeyStrength.value = 0.0;
-        cycloramaMat.uniforms.uRimStrength.value = 0.0;
+          const rx = (rimNode.x / 100 - 0.5) * 6.8;
+          const ry = (0.5 - rimNode.y / 100) * 4.4 + 1.45;
+          const rInt = rimNode.enabled ? rimNode.intensity / 100 : 0;
 
-        const applyDefaultLights = (mat: THREE.ShaderMaterial) => {
-          mat.uniforms.uKeyLightDir.value.set(0.42, 0.54, 0.73).normalize();
-          mat.uniforms.uKeyLightColor.value.set('#FFF7EA');
-          mat.uniforms.uKeyLightIntensity.value = palette.isDark ? 0.58 : 0.46;
-          mat.uniforms.uRimLightDir.value.set(-0.68, 0.36, -0.35).normalize();
-          mat.uniforms.uRimLightColor.value.set(palette.isDark ? '#7DD3FC' : '#E2F1FF');
-          mat.uniforms.uRimLightIntensity.value = palette.isDark ? 0.48 : 0.28;
-          mat.uniforms.uAmbientColor.value.set(palette.ambientHex);
-          mat.uniforms.uAmbientIntensity.value = palette.ambientIntensity;
-          mat.uniforms.uStudioLightActive.value = 0.0;
-          mat.uniforms.uRimFalloff.value = 3.05;
-        };
-        applyDefaultLights(frontMat);
-        applyDefaultLights(backMat);
+          keyLight.color.set(keyNode.color);
+          keyLight.intensity = 0.35 + kInt * 2.95;
+          keyLight.position.set(kx * 1.45, Math.max(0.4, ky * 1.55), 4.8);
 
-        podium.contactShadow.position.x = 0;
+          rimLight.color.set(rimNode.color);
+          rimLight.intensity = 0.15 + rInt * 2.55;
+          rimLight.position.set(rx * 1.5, Math.max(0.3, ry * 1.45), -3.2);
+
+          hemiLight.intensity = 0.42;
+          fillLight.intensity = 0.28;
+
+          cycloramaMat.uniforms.uKeyColor.value.set(keyNode.color);
+          cycloramaMat.uniforms.uKeyPos.value.set(kx, ky);
+          cycloramaMat.uniforms.uKeyStrength.value = kInt;
+
+          cycloramaMat.uniforms.uRimColor.value.set(rimNode.color);
+          cycloramaMat.uniforms.uRimPos.value.set(rx, ry);
+          cycloramaMat.uniforms.uRimStrength.value = rInt;
+
+          // Sync Avatar PBR Relief Shader uniforms directly to the live studio lights
+          const applyAvatarLights = (mat: THREE.ShaderMaterial) => {
+            mat.uniforms.uKeyLightDir.value.set(kx, ky - 1.25, 3.2).normalize();
+            mat.uniforms.uKeyLightColor.value.set(keyNode.color);
+            mat.uniforms.uKeyLightIntensity.value = 0.18 + kInt * 0.85;
+            mat.uniforms.uRimLightDir.value.set(rx, ry - 1.2, -1.5).normalize();
+            mat.uniforms.uRimLightColor.value.set(rimNode.color);
+            mat.uniforms.uRimLightIntensity.value = 0.14 + rInt * 0.92;
+            mat.uniforms.uAmbientColor.value.set(palette.ambientHex);
+            mat.uniforms.uAmbientIntensity.value = 0.42;
+            mat.uniforms.uStudioLightActive.value = 1.0;
+            mat.uniforms.uRimFalloff.value = 2.45;
+          };
+          applyAvatarLights(frontMat);
+          applyAvatarLights(backMat);
+
+          // Shift grounded contact shadow gently opposite the Key Light X position
+          const shadowShiftX = keyNode.enabled ? ((50 - keyNode.x) / 50) * 0.24 : 0;
+          podium.contactShadow.position.x = shadowShiftX;
+        } else {
+          keyLight.color.set('#FFF6E8');
+          keyLight.intensity = palette.isDark ? 2.15 : 1.85;
+          keyLight.position.set(3.8, 5.2, 6.2);
+
+          rimLight.color.set(palette.isDark ? '#60A5FA' : '#DCEEFF');
+          rimLight.intensity = palette.isDark ? 1.55 : 1.05;
+          rimLight.position.set(-4.5, 3.2, -3.8);
+
+          hemiLight.intensity = palette.isDark ? 0.56 : 0.92;
+          fillLight.intensity = palette.isDark ? 0.35 : 0.58;
+
+          cycloramaMat.uniforms.uKeyStrength.value = 0.0;
+          cycloramaMat.uniforms.uRimStrength.value = 0.0;
+
+          const applyDefaultLights = (mat: THREE.ShaderMaterial) => {
+            mat.uniforms.uKeyLightDir.value.set(0.42, 0.54, 0.73).normalize();
+            mat.uniforms.uKeyLightColor.value.set('#FFF7EA');
+            mat.uniforms.uKeyLightIntensity.value = palette.isDark ? 0.58 : 0.46;
+            mat.uniforms.uRimLightDir.value.set(-0.68, 0.36, -0.35).normalize();
+            mat.uniforms.uRimLightColor.value.set(palette.isDark ? '#7DD3FC' : '#E2F1FF');
+            mat.uniforms.uRimLightIntensity.value = palette.isDark ? 0.48 : 0.28;
+            mat.uniforms.uAmbientColor.value.set(palette.ambientHex);
+            mat.uniforms.uAmbientIntensity.value = palette.ambientIntensity;
+            mat.uniforms.uStudioLightActive.value = 0.0;
+            mat.uniforms.uRimFalloff.value = 3.05;
+          };
+          applyDefaultLights(frontMat);
+          applyDefaultLights(backMat);
+
+          podium.contactShadow.position.x = 0;
+        }
       }
 
       // Spin brushed-gold & obsidian turntable rotor smoothly with continuous orbit
@@ -1548,30 +1653,21 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       avatarRig.position.y = idleBreathY;
       avatarRig.scale.set(1 + settlePop * 0.45, 1 + settlePop, 1);
 
-      // Animate real 3D faceted emerald crystal hovering above the avatar's head
+      // Animate real 3D faceted emerald crystal hovering cleanly above the avatar's head
       const headTopY = avatarPlaneDimsRef.current.headTopY;
-      const bobY = reduced ? 0 : Math.sin(elapsed * 2.15) * 0.048;
-      emerald.group.position.set(0, Math.min(2.96, headTopY + 0.27) + bobY, 0.08);
+      const bobY = reduced ? 0 : Math.sin(elapsed * 2.15) * 0.036;
+      emerald.group.position.set(0, Math.min(3.14, headTopY + 0.27) + bobY, 0.08);
       if (!reduced) {
         emerald.crystal.rotation.y = elapsed * 1.25;
         emerald.core.rotation.y = -elapsed * 0.9;
         emerald.light.intensity = 0.58 + Math.sin(elapsed * 3.1) * 0.14;
       }
 
-      // Drift subtle 3D bokeh depth motes in background space
+      // Drift subtle 3D bokeh depth motes via zero-allocation GPU object transform (no per-frame vertex buffer uploads)
       if (!isCar && !reduced) {
-        const posAttr = bokeh.points.geometry.attributes.position;
-        const base = bokeh.basePositions;
-        for (let i = 0; i < posAttr.count; i++) {
-          const i3 = i * 3;
-          posAttr.setXYZ(
-            i,
-            base[i3] + Math.sin(elapsed * 0.35 + i * 1.1) * 0.16,
-            base[i3 + 1] + Math.cos(elapsed * 0.28 + i * 0.8) * 0.12,
-            base[i3 + 2]
-          );
-        }
-        posAttr.needsUpdate = true;
+        bokeh.points.position.y = Math.sin(elapsed * 0.42) * 0.09;
+        bokeh.points.position.x = Math.cos(elapsed * 0.31) * 0.06;
+        bokeh.points.rotation.y = Math.sin(elapsed * 0.2) * 0.055;
       }
 
       // Position & animate all equipped 3D wardrobe items in the exact same lit scene
@@ -1587,12 +1683,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         const meta = getItemById(eq.itemId);
         if (!meta) continue;
 
-        const anatomy = ITEM_3D_ANATOMY[eq.itemId] ?? {
-          depthOffset: 0.2,
-          stageScale: 0.92,
-          thumbDistance: 2.5,
-          thumbRotation: [0.16, -0.34, 0] as [number, number, number],
-        };
+        const anatomy = ITEM_3D_ANATOMY[eq.itemId] ?? DEFAULT_ITEM_3D_ANATOMY;
 
         const isWorn = meta.slot !== 'free';
         const isHeadwear = meta.category === 'headwear';
@@ -1678,13 +1769,13 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         }
       }
 
-      // Smooth pointer camera parallax so the studio feels unmistakably 3D on hover
+      // Smooth refresh-rate-independent pointer camera parallax
       const parallaxScale = reduced || isMobile ? 0 : 1;
       const targetCamX = pointerNormRef.current.x * 0.24 * parallaxScale;
       const targetCamY =
         CAMERA_BASE_Y + pointerNormRef.current.y * 0.11 * parallaxScale;
-      smoothCamX += (targetCamX - smoothCamX) * Math.min(1, dt * 5.5);
-      smoothCamY += (targetCamY - smoothCamY) * Math.min(1, dt * 5.5);
+      smoothCamX = THREE.MathUtils.damp(smoothCamX, targetCamX, 6.5, dt);
+      smoothCamY = THREE.MathUtils.damp(smoothCamY, targetCamY, 6.5, dt);
       camera.position.x = smoothCamX;
       camera.position.y = smoothCamY;
       camera.lookAt(0, CAMERA_LOOK_Y, 0);
@@ -1698,6 +1789,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     return () => {
       disposed = true;
       visibilityObserver?.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       container.removeEventListener('pointerdown', markInteract);
       container.removeEventListener('pointermove', markInteract);
       sceneDisposedRef.current = true;
@@ -1750,11 +1842,34 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     };
   }, [onWebGLUnavailable, webglCanvasRef]);
 
-  // Pointer parallax tracker on the stage container
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  // Refresh cached stage bounds on pointer enter so pointermove avoids forced layout reads
+  const handlePointerEnter = () => {
     const el = mountRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    containerRectRef.current = {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+
+  // Pointer parallax tracker on the stage container (zero per-move layout reads)
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    let rect = containerRectRef.current;
+    if (rect.width <= 0 || rect.height <= 0) {
+      const el = mountRef.current;
+      if (!el) return;
+      const measured = el.getBoundingClientRect();
+      rect = {
+        left: measured.left,
+        top: measured.top,
+        width: measured.width,
+        height: measured.height,
+      };
+      containerRectRef.current = rect;
+    }
     if (rect.width <= 0 || rect.height <= 0) return;
     pointerNormRef.current.x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     pointerNormRef.current.y = (0.5 - (e.clientY - rect.top) / rect.height) * 2;
@@ -1773,6 +1888,9 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       pointerId: e.pointerId,
       startX: e.clientX,
       startDeg: currentOrbitDegRef.current,
+      lastX: e.clientX,
+      lastAt: performance.now(),
+      velDegPerMs: 0,
       moved: false,
     };
     try {
@@ -1786,6 +1904,13 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     const drag = dragOrbitRef.current;
     if (!drag || !drag.active) return;
     e.stopPropagation();
+    const now = performance.now();
+    const stepDx = e.clientX - drag.lastX;
+    const dtMs = Math.max(8, now - drag.lastAt);
+    drag.lastX = e.clientX;
+    drag.lastAt = now;
+    drag.velDegPerMs = drag.velDegPerMs * 0.55 + ((stepDx * 0.95) / dtMs) * 0.45;
+
     const dx = e.clientX - drag.startX;
     if (Math.abs(dx) > 5) drag.moved = true;
 
@@ -1808,6 +1933,8 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     if (!drag || !drag.active) return;
     e.stopPropagation();
     const wasTap = !drag.moved && Math.abs(e.clientX - drag.startX) < 6;
+    const holdMs = performance.now() - drag.lastAt;
+    const releaseVel = holdMs > 110 ? 0 : drag.velDegPerMs;
     dragOrbitRef.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -1825,14 +1952,24 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       onChangeTurntableStep(nextStep);
       onTickSound?.();
     } else {
-      // Settle smoothly onto the nearest 90° turnaround stop
-      targetOrbitDegRef.current =
-        Math.round(targetOrbitDegRef.current / degPerStep) * degPerStep;
+      // Project gentle turntable momentum before settling smoothly onto the nearest 90° stop
+      const coastDeg = Math.max(-95, Math.min(95, releaseVel * 115));
+      const projectedDeg = targetOrbitDegRef.current + coastDeg;
+      const snappedDeg = Math.round(projectedDeg / degPerStep) * degPerStep;
+      targetOrbitDegRef.current = snappedDeg;
+      const rawStep = Math.round(snappedDeg / degPerStep);
+      const wrappedStep = ((rawStep % len) + len) % len;
+      if (wrappedStep !== turntableStepRef.current) {
+        onResetPose?.();
+        onChangeTurntableStep(wrappedStep);
+        onTickSound?.();
+      }
     }
   };
 
   return (
     <div
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className={`relative w-full h-full overflow-hidden ${className}`}

@@ -5,12 +5,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, FastForward, Plus, ShieldCheck, Users, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { SiteSponsor, SiteSponsorAccent } from '../types';
-import {
-  AD_FREE_PASS_COST_WS,
-  SKIP_SINGLE_AD_COST_WS,
-} from '../dressup/utils/virtualWallet';
 
 export interface SponsorAccentPalette {
   id: SiteSponsorAccent;
@@ -138,12 +134,12 @@ export function SponsorFrameCard({
 
   return (
     <div
-      className="relative w-full rounded-xl backdrop-blur-xl px-2.5 sm:px-3 py-1.5 flex items-center gap-2 sm:gap-2.5 overflow-hidden transition-all duration-300"
+      className="relative w-full rounded-xl md:backdrop-blur-xs px-2.5 sm:px-3 py-1.5 flex items-center gap-2 sm:gap-2.5 overflow-hidden transition-colors duration-200"
       style={{
-        background: `linear-gradient(180deg, rgba(16, 17, 21, 0.84) 0%, rgba(9, 10, 13, 0.9) 100%)`,
+        background: `linear-gradient(180deg, rgba(16, 17, 21, 0.9) 0%, rgba(9, 10, 13, 0.95) 100%)`,
         border: `1px solid ${palette.frameBorder}`,
         boxShadow:
-          '0 10px 26px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+          '0 8px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
       }}
     >
       {/* Subtle directional accent sheen inside the frame */}
@@ -331,11 +327,8 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
   heroScrollOpacity,
   hidden = false,
   totalSiteVisits,
-  availableWs = 0,
   adFreeActive = false,
   adFreeRemainingLabel = '',
-  onSkipSingleAd,
-  onActivateAdFreePass,
   onBookSponsorSlot,
 }: SiteSponsorFrameSlotProps) {
   const activeSponsors = sponsors.filter((s) => s.active !== false);
@@ -365,23 +358,19 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
     SPONSOR_ACCENT_PALETTES[currentSponsor?.accentTone || 'gold'] || SPONSOR_ACCENT_PALETTES.gold;
 
   return (
-    <motion.aside
+    <aside
       data-no-scrub
       aria-label="Official Sponsor Frame"
-      initial={{ opacity: 0, y: -10 }}
-      animate={{
-        opacity: heroScrollOpacity,
-        y: (1 - heroScrollOpacity) * -12,
-      }}
-      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`fixed top-[52px] sm:top-[58px] left-2.5 sm:left-4 lg:left-6 z-20 flex flex-col items-start gap-1 ${
+      className={`fixed top-[52px] sm:top-[58px] left-2.5 sm:left-4 lg:left-6 z-20 flex flex-col items-start gap-1 transition-opacity duration-200 ${
         mobileExpanded
           ? 'w-[min(92vw,340px)] md:w-[264px] lg:w-[292px]'
           : 'w-auto max-w-[146px] md:max-w-none md:w-[264px] lg:w-[292px]'
       }`}
       style={{
+        opacity: heroScrollOpacity,
+        transform: `translate3d(0, ${((1 - heroScrollOpacity) * -12).toFixed(1)}px, 0)`,
         pointerEvents: heroScrollOpacity >= 0.2 ? 'auto' : 'none',
       }}
     >
@@ -389,7 +378,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
       {typeof totalSiteVisits === 'number' && totalSiteVisits > 0 && (
         <div
           aria-label="Total site visits"
-          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F0C0A]/78 backdrop-blur-md border border-white/14 text-[12px] font-mono text-white/85 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]"
+          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F0C0A]/88 border border-white/14 text-[12px] font-mono text-white/85 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]"
         >
           <Users className="w-3 h-3 text-[#F3D98B] shrink-0" strokeWidth={2.2} />
           <span className="font-semibold text-white">
@@ -401,7 +390,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
 
       {/* Ad-Free / Skipped State: Keep hero clean and show a tiny non-intrusive status chip */}
       {adFreeActive ? (
-        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F1B15]/82 backdrop-blur-md border border-emerald-400/35 text-[12px] font-mono text-emerald-200 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
+        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0F1B15]/90 border border-emerald-400/35 text-[12px] font-mono text-emerald-200 tabular-nums shadow-[0_4px_12px_rgba(0,0,0,0.3)]">
           <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
           <span className="font-semibold">Ad-Free</span>
           {adFreeRemainingLabel && (
@@ -489,36 +478,9 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                 />
               </motion.div>
             </AnimatePresence>
-
-            {/* Spend Virtual W's to Skip Ad / Go Ad-Free */}
-            {(onSkipSingleAd || onActivateAdFreePass) && (
-              <div className="flex items-center justify-between gap-1 px-0.5">
-                {onSkipSingleAd && (
-                  <button
-                    type="button"
-                    onClick={() => onSkipSingleAd()}
-                    title={`Spend ${SKIP_SINGLE_AD_COST_WS} W's to skip this ad (Balance: ${availableWs.toLocaleString()} W's)`}
-                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-white/15 text-[11px] font-mono font-semibold text-white/85 hover:text-white inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <FastForward className="w-2.5 h-2.5 text-[#F3D98B]" />
-                    <span>Skip Ad · {SKIP_SINGLE_AD_COST_WS} W&apos;s</span>
-                  </button>
-                )}
-                {onActivateAdFreePass && (
-                  <button
-                    type="button"
-                    onClick={() => onActivateAdFreePass()}
-                    title={`Spend ${AD_FREE_PASS_COST_WS} W's for 24h Ad-Free across the whole site (Balance: ${availableWs.toLocaleString()} W's)`}
-                    className="h-6 px-2 rounded-md bg-[#0F0C0A]/80 hover:bg-[#1E1914] border border-[#F3D98B]/30 text-[11px] font-mono font-semibold text-[#F3D98B] hover:text-[#FFF3C4] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <span>24h Ad-Free · {AD_FREE_PASS_COST_WS} W&apos;s</span>
-                  </button>
-                )}
-              </div>
-            )}
           </div>
         </>
       )}
-    </motion.aside>
+    </aside>
   );
 });

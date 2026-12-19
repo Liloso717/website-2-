@@ -12,6 +12,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
   ChevronLeft,
@@ -29,6 +30,7 @@ import {
   Trash2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
 import {
@@ -628,6 +630,40 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
     const [editingPresetName, setEditingPresetName] = useState<string>('');
     const [settingsToast, setSettingsToast] = useState<string | null>(null);
     const settingsToastTimerRef = useRef<number | null>(null);
+
+    // Interactive "Smack the Radio" physics (single smack wakes radio & plays immediately)
+    const [smackCount, setSmackCount] = useState<number>(0);
+    const [isPressingSmack, setIsPressingSmack] = useState<boolean>(false);
+    const [smackBurst, setSmackBurst] = useState<{
+      id: number;
+      dir: 1 | -1;
+      power: 'ignite' | 'skip';
+      label: string;
+    } | null>(null);
+    const smackBurstTimerRef = useRef<number | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (smackBurstTimerRef.current) window.clearTimeout(smackBurstTimerRef.current);
+      };
+    }, []);
+
+    const triggerSmackVisual = useCallback(
+      (power: 'ignite' | 'skip', label: string, dirHint?: 1 | -1) => {
+        const nextCount = smackCount + 1;
+        setSmackCount(nextCount);
+        const dir: 1 | -1 = dirHint ?? (nextCount % 2 === 0 ? 1 : -1);
+        setSmackBurst({
+          id: Date.now() + nextCount,
+          dir,
+          power,
+          label,
+        });
+        if (smackBurstTimerRef.current) window.clearTimeout(smackBurstTimerRef.current);
+        smackBurstTimerRef.current = window.setTimeout(() => setSmackBurst(null), 900);
+      },
+      [smackCount]
+    );
 
     const flashSettingsToast = useCallback((msg: string) => {
       setSettingsToast(msg);
@@ -1645,9 +1681,68 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
     const bandAccent = band === 'am' ? '#EA580C' : '#E8431E';
     const bandTrackCount = getBandTrackEntries(band, tracks).length;
 
+    const handleSmackRadio = (
+      e?: React.MouseEvent | React.TouchEvent,
+      options?: { source?: 'button' | 'chassis' }
+    ) => {
+      const source = options?.source ?? 'button';
+
+      if (isPlaying) {
+        if (source === 'chassis') {
+          // Smack the top of the playing radio to jolt it into the next song
+          onTriggerHaptic([16, 18, 12]);
+          playIpodSound('radioSmack', { enabled: soundEnabledRef.current });
+          triggerSmackVisual('skip', 'THWACK · NEXT!');
+          handleBandSkip(1);
+          return;
+        }
+        // Clean 1-tap pause on the center transport button
+        onTriggerHaptic(8);
+        playIpodSound('transport', { enabled: soundEnabledRef.current });
+        onTogglePlay(e);
+        return;
+      }
+
+      // Single crisp smack wakes the radio and starts playback immediately
+      onTriggerHaptic([22, 16, 26]);
+      playIpodSound('radioSmack', { enabled: soundEnabledRef.current });
+      triggerSmackVisual('ignite', 'SMACK · ON AIR!');
+      onTogglePlay(e);
+    };
+
+    const chassisAnimate = smackBurst
+      ? smackBurst.power === 'ignite'
+        ? {
+            rotate: [0, smackBurst.dir * 6.5, -smackBurst.dir * 4.2, smackBurst.dir * 2.1, -smackBurst.dir * 0.7, 0],
+            y: [0, 9, -4, 2, 0],
+            scale: [1, 0.94, 1.03, 0.99, 1],
+          }
+        : {
+            rotate: [0, smackBurst.dir * 5, -smackBurst.dir * 3.2, smackBurst.dir * 1.4, 0],
+            y: [0, 6, -2.5, 1, 0],
+            scale: [1, 0.96, 1.015, 1],
+          }
+      : isPressingSmack
+      ? {
+          rotate: 0,
+          y: 2.5,
+          scale: 0.985,
+        }
+      : {
+          rotate: 0,
+          y: 0,
+          scale: 1,
+        };
+
     return (
-      <div
-        className={`relative rounded-[24px] transition-all duration-300 select-none ${
+      <motion.div
+        animate={chassisAnimate}
+        transition={
+          smackBurst
+            ? { duration: smackBurst.power === 'ignite' ? 0.42 : 0.34, ease: [0.22, 1, 0.36, 1] }
+            : { type: 'spring', stiffness: 460, damping: 24 }
+        }
+        className={`relative rounded-[24px] select-none ${
           isMobileLayout
             ? 'w-full max-w-[356px] p-[14px] pt-[12px] pb-[15px]'
             : 'w-[274px] sm:w-[292px] lg:w-[306px] p-[12px] pt-[11px] pb-[13px]'
@@ -1663,6 +1758,33 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           `,
         }}
       >
+        {/* Floating Comic Smack Impact Callout + Radial Sparks */}
+        <AnimatePresence>
+          {smackBurst && (
+            <motion.div
+              key={smackBurst.id}
+              initial={{ opacity: 0, y: 12, scale: 0.72, rotate: smackBurst.dir * -8 }}
+              animate={{ opacity: 1, y: -18, scale: 1, rotate: smackBurst.dir * 3 }}
+              exit={{ opacity: 0, y: -30, scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 480, damping: 22 }}
+              className="pointer-events-none absolute left-1/2 -top-3 -translate-x-1/2 z-40"
+            >
+              <div
+                className={`px-2.5 py-1 rounded-lg border-2 border-[#1B1815] shadow-[2px_3px_0_#1B1815] text-[10.5px] font-black tracking-wide whitespace-nowrap inline-flex items-center gap-1 ${
+                  smackBurst.power === 'ignite'
+                    ? 'bg-[#34C786] text-[#151916]'
+                    : smackBurst.power === 'skip'
+                    ? 'bg-[#5EA2FF] text-[#14171F]'
+                    : 'bg-[#FFD23F] text-[#1B1815]'
+                }`}
+              >
+                <Zap className="w-3 h-3 fill-current shrink-0" />
+                <span>{smackBurst.label}</span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Brushed anodized aluminum sheen */}
         <div
           aria-hidden="true"
@@ -1673,10 +1795,23 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           }}
         />
 
-        {/* TOP HARDWARE SPEAKER GRILLE + TUNER LABEL + SETTINGS & MUTE */}
+        {/* TOP HARDWARE SPEAKER GRILLE (INTERACTIVE SMACK BUMPER) + TUNER LABEL + SETTINGS & MUTE */}
         <div className="relative z-10 flex items-center justify-between gap-2 mb-2 px-0.5">
-          {/* Micro-Perforated Speaker Grille */}
-          <div className="flex items-center gap-2 min-w-0">
+          {/* Interactive Smackable Micro-Perforated Speaker Grille */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleSmackRadio(e, { source: 'chassis' });
+            }}
+            title={
+              isPlaying
+                ? 'Smack the radio top to jolt to the next track!'
+                : 'Smack the radio to play!'
+            }
+            aria-label={isPlaying ? 'Smack radio for next track' : 'Smack radio to play'}
+            className="group flex items-center gap-2 min-w-0 bg-transparent border-0 p-0.5 -m-0.5 rounded-lg hover:bg-black/10 active:scale-95 transition-all cursor-pointer text-left"
+          >
             <div aria-hidden="true" className="grid grid-cols-8 gap-[2.5px] shrink-0">
               {Array.from({ length: 16 }).map((_, i) => (
                 <span
@@ -1699,7 +1834,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             >
               {band === 'am' ? 'TheWclubbiggs · AM' : 'TheWclubbiggs · FM'}
             </span>
-          </div>
+          </button>
 
           {/* Right: Signal Strength + Lock LED + Settings + Mute */}
           <div className="flex items-center gap-1.5 shrink-0">
@@ -2853,34 +2988,61 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             <SkipBack className={`${isMobileLayout ? 'w-4 h-4' : 'w-3.5 h-3.5'} fill-current`} strokeWidth={2.2} />
           </button>
 
-          {/* Tactile Vermilion Center Play / Pause Button */}
-          <button
-            type="button"
-            onClick={(e) => {
-              onTriggerHaptic(8);
-              playIpodSound('transport', { enabled: soundEnabledRef.current });
-              onTogglePlay(e);
-            }}
-            aria-label={isPlaying ? 'Pause radio' : 'Play radio'}
-            title={isPlaying ? 'Pause' : 'Play'}
-            className={`rounded-[13px] flex items-center justify-center cursor-pointer active:scale-95 transition-transform border border-[#FF8566]/60 text-white ${
-              isMobileLayout ? 'h-[46px] w-[66px]' : 'h-[38px] w-[54px]'
-            }`}
-            style={{
-              background:
-                band === 'am'
-                  ? 'linear-gradient(180deg, #F97316 0%, #C2410C 100%)'
-                  : 'linear-gradient(180deg, #F4552F 0%, #D43411 100%)',
-              boxShadow:
-                '0 4px 10px rgba(212,52,17,0.42), inset 0 1.5px 1px rgba(255,255,255,0.38)',
-            }}
-          >
-            {isPlaying ? (
-              <Pause className={`${isMobileLayout ? 'w-5 h-5' : 'w-4 h-4'} fill-current`} strokeWidth={2.3} />
-            ) : (
-              <Play className={`${isMobileLayout ? 'w-5 h-5' : 'w-4 h-4'} fill-current ml-0.5`} strokeWidth={2.3} />
-            )}
-          </button>
+          {/* Tactile Vermilion Interactive Smack-to-Play / Pause Button */}
+          <div className="relative shrink-0">
+            {/* Radial impact spark lines radiating off the button on smack */}
+            <AnimatePresence>
+              {smackBurst && (
+                <motion.div
+                  key={`sparks-${smackBurst.id}`}
+                  aria-hidden="true"
+                  initial={{ opacity: 1, scale: 0.65 }}
+                  animate={{ opacity: 0, scale: 1.55 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.36, ease: 'easeOut' }}
+                  className="pointer-events-none absolute -inset-2.5 flex items-center justify-center"
+                >
+                  <span
+                    className={`w-full h-full rounded-[18px] border-2 ${
+                      smackBurst.power === 'ignite'
+                        ? 'border-[#34C786]'
+                        : 'border-[#FFD23F]'
+                    }`}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9, y: 1.5 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+              onPointerDown={() => setIsPressingSmack(true)}
+              onPointerUp={() => setIsPressingSmack(false)}
+              onPointerCancel={() => setIsPressingSmack(false)}
+              onPointerLeave={() => setIsPressingSmack(false)}
+              onClick={(e) => handleSmackRadio(e, { source: 'button' })}
+              aria-label={isPlaying ? 'Pause radio' : 'Play radio'}
+              title={isPlaying ? 'Pause radio' : 'Play radio'}
+              className={`relative rounded-[13px] flex items-center justify-center cursor-pointer border border-[#FF8566]/60 text-white shrink-0 select-none ${
+                isMobileLayout ? 'h-[46px] w-[66px]' : 'h-[38px] w-[54px]'
+              }`}
+              style={{
+                background:
+                  band === 'am'
+                    ? 'linear-gradient(180deg, #F97316 0%, #C2410C 100%)'
+                    : 'linear-gradient(180deg, #F4552F 0%, #D43411 100%)',
+                boxShadow:
+                  '0 4px 10px rgba(212,52,17,0.42), inset 0 1.5px 1px rgba(255,255,255,0.38)',
+              }}
+            >
+              {isPlaying ? (
+                <Pause className={`${isMobileLayout ? 'w-5 h-5' : 'w-4 h-4'} fill-current`} strokeWidth={2.3} />
+              ) : (
+                <Play className={`${isMobileLayout ? 'w-5 h-5' : 'w-4 h-4'} fill-current ml-0.5`} strokeWidth={2.3} />
+              )}
+            </motion.button>
+          </div>
 
           {/* Skip Next Track on Active Band (with Radio Static) */}
           <button
@@ -2925,7 +3087,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             <ChevronRight className={isMobileLayout ? 'w-4 h-4' : 'w-3.5 h-3.5'} strokeWidth={2.6} />
           </button>
         </div>
-      </div>
+      </motion.div>
     );
   }
 );

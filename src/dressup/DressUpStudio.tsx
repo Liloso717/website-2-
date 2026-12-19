@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   BookmarkPlus,
+  Crown,
   Dices,
   HelpCircle,
   Maximize2,
@@ -80,9 +81,10 @@ import {
 } from './utils/virtualWallet';
 import {
   evaluateRunwayReportCard,
+  evaluateWardrobeGpa,
   saveBestRunwayReportCard,
-  RunwayReportCard,
 } from './utils/runwayReportCard';
+import { recordDailyFitcheckGrade } from './utils/dailyFitcheck';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 const DryCleaningRackStudio = lazyWithRetry(() =>
@@ -108,12 +110,9 @@ const SaveLookModal = lazyWithRetry(() =>
 const SiteNavTipsModal = lazyWithRetry(() =>
   import('./components/SiteNavTipsModal').then((m) => ({ default: m.SiteNavTipsModal }))
 );
-const CashBrickCursor3D = lazyWithRetry(() =>
-  import('./components/CashBrickCursor3D').then((m) => ({ default: m.CashBrickCursor3D }))
-);
-const RunwayJudgeRevealModal = lazyWithRetry(() =>
-  import('./components/RunwayJudgeRevealModal').then((m) => ({
-    default: m.RunwayJudgeRevealModal,
+const PiecePopularityRanking = lazyWithRetry(() =>
+  import('../components/PiecePopularityRanking').then((m) => ({
+    default: m.PiecePopularityRanking,
   }))
 );
 
@@ -200,7 +199,7 @@ export function DressUpStudio({
     },
     [isFullscreen, onFullscreenChange]
   );
-  const [studioMode, setStudioMode] = useState<'rack' | 'queue' | 'lookbook'>(
+  const [studioMode, setStudioMode] = useState<'rack' | 'queue' | 'lookbook' | 'rankings'>(
     () => (initialSharedFit ? 'queue' : initialMode ?? 'queue')
   );
 
@@ -214,11 +213,8 @@ export function DressUpStudio({
       ? initialSharedFit.name || 'Shared Fit Link Loaded'
       : null
   );
-  // Phones start with the wardrobe closed so the model has the whole width;
-  // the Wardrobe button opens it as a bottom sheet.
-  const [isWardrobeOpen, setIsWardrobeOpen] = useState(
-    () => typeof window === 'undefined' || window.innerWidth >= 640
-  );
+  // Keep Fits & Pieces docked in the right section on both mobile and desktop
+  const [isWardrobeOpen, setIsWardrobeOpen] = useState(true);
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
   const [avatarModelBaseId, setAvatarModelBaseId] = useState<AvatarModelBaseId>(
@@ -254,14 +250,15 @@ export function DressUpStudio({
   });
   const [history, setHistory] = useState<HistorySnapshot[]>([]);
   const [muted, setMuted] = useState(false);
-  const [isPresentOpen, setIsPresentOpen] = useState(false);
+  const [isPresentOpen, setIsPresentOpen] = useState(() =>
+    Boolean(initialSharedFit?.autoShop)
+  );
   const [isSaveLookOpen, setIsSaveLookOpen] = useState(false);
   const [isSocialShareOpen, setIsSocialShareOpen] = useState(false);
   const [socialSharePiece, setSocialSharePiece] = useState<WardrobeItem | null>(
     null
   );
   const [isNavTipsOpen, setIsNavTipsOpen] = useState(false);
-  const [reportCard, setReportCard] = useState<RunwayReportCard | null>(null);
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const [isStagePhotoMode, setIsStagePhotoMode] = useState(false);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
@@ -292,8 +289,7 @@ export function DressUpStudio({
       isPresentOpen ||
       isSaveLookOpen ||
       isSocialShareOpen ||
-      isNavTipsOpen ||
-      Boolean(reportCard);
+      isNavTipsOpen;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -301,12 +297,6 @@ export function DressUpStudio({
           e.preventDefault();
           e.stopPropagation();
           setIsToolsMenuOpen(false);
-          return;
-        }
-        if (reportCard) {
-          e.preventDefault();
-          e.stopPropagation();
-          setReportCard(null);
           return;
         }
         if (isNavTipsOpen) {
@@ -386,6 +376,10 @@ export function DressUpStudio({
         e.preventDefault();
         soundEngine.playTick();
         setStudioMode('lookbook');
+      } else if (e.key === '4') {
+        e.preventDefault();
+        soundEngine.playTick();
+        setStudioMode('rankings');
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -397,7 +391,6 @@ export function DressUpStudio({
     isSaveLookOpen,
     isSocialShareOpen,
     isToolsMenuOpen,
-    reportCard,
   ]);
 
   useEffect(() => {
@@ -1359,27 +1352,41 @@ export function DressUpStudio({
     setIsSocialShareOpen(true);
   }, []);
 
-  const handleOpenReportCard = useCallback(() => {
-    soundEngine.playShutter();
-    haptics.triggerTap();
-    setIsToolsMenuOpen(false);
-    const nextReport = evaluateRunwayReportCard({
-      equippedItems,
-      colorwayId,
-      backdropId,
-      poseId: activePoseId,
-      dripStats,
-      editionTitle,
-    });
-    saveBestRunwayReportCard(nextReport);
-    setReportCard(nextReport);
-  }, [equippedItems, colorwayId, backdropId, activePoseId, dripStats, editionTitle, haptics]);
+  const liveFitReport = useMemo(
+    () =>
+      evaluateRunwayReportCard({
+        equippedItems,
+        colorwayId,
+        backdropId,
+        poseId: activePoseId,
+        dripStats,
+        editionTitle,
+      }),
+    [equippedItems, colorwayId, backdropId, activePoseId, dripStats, editionTitle]
+  );
+
+  const wardrobeGpa = useMemo(
+    () =>
+      evaluateWardrobeGpa({
+        savedLooks,
+        lockerItemIds,
+        equippedItemIds: equippedItems.map((eq) => eq.itemId),
+        currentFitReport: liveFitReport,
+      }),
+    [savedLooks, lockerItemIds, equippedItems, liveFitReport]
+  );
+
+  useEffect(() => {
+    if (studioMode === 'rankings') {
+      saveBestRunwayReportCard(liveFitReport);
+      recordDailyFitcheckGrade(liveFitReport);
+    }
+  }, [studioMode, liveFitReport]);
 
   const hasAnyPortalModalOpen =
     isSaveLookOpen ||
     isSocialShareOpen ||
-    isNavTipsOpen ||
-    Boolean(reportCard);
+    isNavTipsOpen;
   const hasAnySubModalOpen = isPresentOpen || hasAnyPortalModalOpen;
 
   useEffect(() => {
@@ -1398,26 +1405,6 @@ export function DressUpStudio({
       className="dressup-studio-root relative z-[110] text-[#1B1815]"
     >
       <Suspense fallback={null}>
-
-        {reportCard && (
-          <RunwayJudgeRevealModal
-            report={reportCard}
-            onClose={() => {
-              soundEngine.playTick();
-              setReportCard(null);
-            }}
-            onSaveLook={() => {
-              soundEngine.playTick();
-              setReportCard(null);
-              setIsSaveLookOpen(true);
-            }}
-            onShareFit={() => {
-              setReportCard(null);
-              handleOpenSocialShare(null);
-            }}
-          />
-        )}
-
         {isSaveLookOpen && (
           <SaveLookModal
             isOpen={isSaveLookOpen}
@@ -1428,6 +1415,14 @@ export function DressUpStudio({
             fitShareUrl={currentFitShareUrl}
             onSaveLook={handleSaveCurrentLook}
             onOpenLookbook={() => setStudioMode('lookbook')}
+            onShopFit={() => {
+              setIsSaveLookOpen(false);
+              handleOpenPresent();
+            }}
+            onShareToSocial={() => {
+              setIsSaveLookOpen(false);
+              handleOpenSocialShare(null);
+            }}
           />
         )}
 
@@ -1452,6 +1447,10 @@ export function DressUpStudio({
             }
             poseId={activePoseId}
             modelBaseId={avatarModelBaseId}
+            onShopFit={() => {
+              setIsSocialShareOpen(false);
+              handleOpenPresent();
+            }}
             onPostToWClubSocial={
               onOpenSocialApp
                 ? () => {
@@ -1467,7 +1466,7 @@ export function DressUpStudio({
           <SiteNavTipsModal
             isOpen={isNavTipsOpen}
             onClose={() => setIsNavTipsOpen(false)}
-            currentMode={studioMode}
+            currentMode={studioMode === 'rankings' ? 'lookbook' : studioMode}
             onNavigateMode={setStudioMode}
             showTipBar={showNavTipBar}
             onToggleTipBar={() => setShowNavTipBar((prev) => !prev)}
@@ -1489,17 +1488,11 @@ export function DressUpStudio({
               ? 'relative w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-hidden'
               : 'relative w-full h-[100dvh] rounded-none border-0 safe-area-pt safe-area-pb overflow-x-hidden overflow-y-auto md:overflow-hidden sims4-scroll'
             : studioMode === 'queue'
-            ? 'relative w-full h-[86dvh] min-h-[580px] max-h-[920px] md:h-[88dvh] md:min-h-[640px] md:max-h-[960px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-hidden'
+            ? 'relative w-full h-[90dvh] min-h-[600px] max-h-[960px] md:h-[90dvh] md:min-h-[660px] md:max-h-[980px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-hidden'
             : 'relative w-full h-auto min-h-[480px] md:h-[86dvh] md:min-h-[620px] md:max-h-[940px] rounded-2xl border-2 border-[#E5C158]/55 shadow-[0_18px_48px_rgba(0,0,0,0.55)] overflow-x-hidden md:overflow-hidden'
         } flex flex-col transition-colors duration-500 topographic-paper-bg text-[#1B1815]`}
       >
-      {/* Root SVG wax-crayon edge filters + Continuous 3D Orbiting $100 Cash Brick Cursor in Desktop Fullscreen */}
       <CrayonSvgDefs />
-      {isFullscreen && !isMobileOrLowMemDevice() && (
-        <Suspense fallback={null}>
-          <CashBrickCursor3D enabled={isFullscreen} />
-        </Suspense>
-      )}
 
       {/* Main Studio Canvas */}
       <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-5 pt-1.5 pb-1.5 sm:pt-2.5 sm:pb-2.5 flex flex-col justify-between gap-1 sm:gap-1.5">
@@ -1594,6 +1587,30 @@ export function DressUpStudio({
                 )}
               </CrayonTileButton>
             </StudioTooltip>
+            <StudioTooltip
+              label="Report Card & Ranked Pieces"
+              hint="View your 3-judge fit report card & vote on the live #1–#3 piece podium"
+              shortcut="4"
+              placement="bottom"
+            >
+              <CrayonTileButton
+                tileColor="yellow"
+                wobbleIndex={0}
+                compact
+                active={studioMode === 'rankings'}
+                onClick={() => {
+                  soundEngine.playTick();
+                  haptics.triggerTap();
+                  saveBestRunwayReportCard(liveFitReport);
+                  recordDailyFitcheckGrade(liveFitReport);
+                  setStudioMode('rankings');
+                }}
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span className="sm:hidden">Report Card</span>
+                <span className="hidden sm:inline">Report Card &amp; Ranked Pieces</span>
+              </CrayonTileButton>
+            </StudioTooltip>
           </nav>
 
           {/* Single Fullscreen Toggle in Top Bar (Tips & Sound live inside Tools menu to keep top bar clean) */}
@@ -1626,7 +1643,7 @@ export function DressUpStudio({
         </header>
 
         {/* Whisper-Quiet Dismissible Contextual Navigation Tip Bar (Hidden in Fit Check so the model commands maximum focus) */}
-        {showNavTipBar && studioMode !== 'queue' && (
+        {showNavTipBar && studioMode !== 'queue' && studioMode !== 'rankings' && (
           <div className="hidden sm:block shrink-0">
             <ContextNavTip
               studioMode={studioMode}
@@ -1648,13 +1665,25 @@ export function DressUpStudio({
 
         {/* Quiet Dismissible Banner when Arriving from a Direct Shareable Fit Link */}
         {sharedFitBanner && studioMode === 'queue' && (
-          <div className="shrink-0 mx-auto inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#E6FFF1] border border-[#07226B]/35 text-xs font-bold text-[#051A52]">
-            <span>Loaded shared fit: {sharedFitBanner} — remix or buy!</span>
+          <div className="shrink-0 mx-auto inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold text-[#1B1815]">
+            <span className="truncate max-w-[220px] sm:max-w-none">
+              Loaded fit: {sharedFitBanner}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSharedFitBanner(null);
+                handleOpenPresent();
+              }}
+              className="px-2 py-0.5 rounded-md bg-[#34C786] hover:bg-[#23B574] text-[#151916] border border-[#1E1B18] text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
+            >
+              Shop Fit
+            </button>
             <button
               type="button"
               onClick={() => setSharedFitBanner(null)}
               aria-label="Dismiss shared fit notice"
-              className="w-5 h-5 rounded-full bg-white/80 hover:bg-white text-[#07226B] flex items-center justify-center cursor-pointer"
+              className="w-5 h-5 rounded-md bg-[#FFFDF7] hover:bg-[#FFD23F] border border-[#1E1B18]/25 text-[#1B1815] flex items-center justify-center cursor-pointer"
             >
               <X className="w-3 h-3" />
             </button>
@@ -1813,6 +1842,45 @@ export function DressUpStudio({
                 />
               </Suspense>
             </motion.main>
+          ) : studioMode === 'rankings' ? (
+            <motion.main
+              key="workspace-rankings"
+              initial={{ opacity: 0, y: 10, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.992 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="flex-1 min-h-0 flex flex-col"
+            >
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
+                    Loading Piece Rankings…
+                  </div>
+                }
+              >
+                <PiecePopularityRanking
+                  variant="studio"
+                  fitReport={liveFitReport}
+                  wardrobeGpa={wardrobeGpa}
+                  onTryPiece={(item) => {
+                    handleEquipItem(item);
+                    setStudioMode('queue');
+                    setStageFormation('queue');
+                    setIsWardrobeOpen(false);
+                  }}
+                  onSaveLook={() => {
+                    soundEngine.playTick();
+                    setIsSaveLookOpen(true);
+                  }}
+                  onShareFit={() => handleOpenSocialShare(null)}
+                  onBackToStudio={() => {
+                    soundEngine.playTick();
+                    setStudioMode('queue');
+                  }}
+                  onTriggerHaptic={() => haptics.triggerTap()}
+                />
+              </Suspense>
+            </motion.main>
           ) : (
             <motion.main
               key="workspace-queue"
@@ -1911,18 +1979,17 @@ export function DressUpStudio({
                   onSomeSmoothStageCheckout={() => addSomeSmoothToIrlBag(true)}
                   onOpenSocialShare={() => handleOpenSocialShare(null)}
                   onPhotoModeChange={setIsStagePhotoMode}
-                  onOpenReportCard={handleOpenReportCard}
                 />
               </Suspense>
             </motion.main>
           )}
         </AnimatePresence>
 
-        {/* Streamlined Non-Scrolling Bottom Bar: Wardrobe | Reset Fit | Tools | Save Fit (Hidden in Photo Mode for 100% Stage Focus) */}
+        {/* Unified Dress-Up Bottom Action Bar: Wardrobe | Reset | Tools | Save | Post Fit | Shop Fit */}
         {studioMode === 'queue' && !isStagePhotoMode && (
           <footer className="relative flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0 min-w-0">
-            {/* Bottom-Left: Single Wardrobe Toggle + Direct Reset Fit Button */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Bottom-Left: Wardrobe Toggle + Direct Reset Fit Button */}
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1937,10 +2004,10 @@ export function DressUpStudio({
                   }
                 }}
                 aria-pressed={stageFormation === 'queue' && isWardrobeOpen}
-                className={`sims4-btn h-8 sm:h-9 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${
+                className={`h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer active:translate-y-[1px] ${
                   stageFormation === 'queue' && isWardrobeOpen
-                    ? 'sims4-active-cyan text-[#0D2F8A]'
-                    : 'text-[#1B1815]'
+                    ? 'bg-[#34C786] text-[#151916]'
+                    : 'bg-[#FFFDF7] hover:bg-[#FAF3E1] text-[#1B1815]'
                 }`}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
@@ -1959,17 +2026,17 @@ export function DressUpStudio({
                     handleResetOutfit();
                   }}
                   disabled={!canResetOutfit}
-                  className="sims4-btn h-8 sm:h-9 px-3 sm:px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-[#FFFDF7] hover:bg-[#FAF3E1] border-2 border-[#1E1B18]/80 shadow-[2px_2px_0_rgba(30,27,24,0.8)] inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer active:translate-y-[1px]"
                   aria-label="Reset fit"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0" />
-                  <span>Reset Fit</span>
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden md:inline">Reset</span>
                 </button>
               </StudioTooltip>
             </div>
 
-            {/* Bottom-Right: Tools Menu + Save Fit */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Bottom-Right: Tools | Save | Post to Social (Blue) | Shop Fit (Yellow) */}
+            <div className="flex items-center gap-1.5 shrink-0">
               <div ref={toolsMenuRef} className="relative shrink-0">
                 <StudioTooltip
                   label="Studio Tools"
@@ -1984,17 +2051,17 @@ export function DressUpStudio({
                       haptics.triggerTap();
                       setIsToolsMenuOpen((prev) => !prev);
                     }}
-                    className={`sims4-btn relative h-8 sm:h-9 w-8 sm:w-auto sm:px-3 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer ${
+                    className={`relative h-8 sm:h-9 w-8 sm:w-auto sm:px-2.5 rounded-lg border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] inline-flex items-center justify-center gap-1.5 text-xs font-extrabold shrink-0 transition-all cursor-pointer active:translate-y-[1px] ${
                       isToolsMenuOpen
-                        ? 'sims4-active-cyan text-[#0D2F8A]'
-                        : 'text-[#1B1815]'
+                        ? 'bg-[#FFD23F] text-[#1B1815]'
+                        : 'bg-[#FFFDF7] hover:bg-[#FAF3E1] text-[#1B1815]'
                     }`}
                     aria-label="Studio tools"
                     aria-expanded={isToolsMenuOpen}
                     aria-haspopup="menu"
                   >
                     <MoreHorizontal className="w-4 h-4 shrink-0" />
-                    <span className="hidden sm:inline">Tools</span>
+                    <span className="hidden lg:inline">Tools</span>
                   </button>
                 </StudioTooltip>
 
@@ -2007,7 +2074,7 @@ export function DressUpStudio({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 6, scale: 0.96 }}
                       transition={{ duration: 0.14 }}
-                      className="absolute right-0 bottom-full mb-2.5 z-[65] w-60 rounded-2xl border-2 border-[#1B1815] bg-[#FAF3E1] text-[#1B1815] shadow-[0_14px_34px_rgba(27,24,21,0.26)] p-2.5 space-y-2"
+                      className="absolute right-0 bottom-full mb-2.5 z-[65] w-60 rounded-2xl border-2 border-[#1B1815] bg-[#FAF3E1] text-[#1B1815] shadow-[4px_6px_0_rgba(30,27,24,0.22)] p-2.5 space-y-2"
                     >
                       {/* Stage View Switcher */}
                       <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#EFE5CB] border border-[#1B1815]/15">
@@ -2021,7 +2088,7 @@ export function DressUpStudio({
                           }}
                           className={`h-8 rounded-lg text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                             stageFormation === 'queue'
-                              ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
+                              ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] shadow-xs'
                               : 'text-[#1B1815]/75 hover:text-[#1B1815]'
                           }`}
                         >
@@ -2039,7 +2106,7 @@ export function DressUpStudio({
                           }}
                           className={`h-8 rounded-lg text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                             stageFormation === 'rollcall'
-                              ? 'bg-[#0D2F8A] text-[#8CF7BE] shadow-xs'
+                              ? 'bg-[#34C786] text-[#151916] border border-[#1E1B18] shadow-xs'
                               : 'text-[#1B1815]/75 hover:text-[#1B1815]'
                           }`}
                         >
@@ -2065,7 +2132,7 @@ export function DressUpStudio({
                           className="w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center justify-between text-xs font-bold transition-colors cursor-pointer"
                         >
                           <span className="inline-flex items-center gap-2">
-                            <RotateCw className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                            <RotateCw className="w-3.5 h-3.5 text-[#1B1815]" />
                             <span>Rotate 360°</span>
                           </span>
                           <span className="text-[12px] font-extrabold text-[#6D5F4D] tabular-nums">
@@ -2081,7 +2148,7 @@ export function DressUpStudio({
                           }}
                           className="w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer"
                         >
-                          <Dices className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                          <Dices className="w-3.5 h-3.5 text-[#1B1815]" />
                           <span>Shuffle Random Fit</span>
                         </button>
 
@@ -2094,8 +2161,8 @@ export function DressUpStudio({
                           }}
                           className="w-full h-9 px-2.5 rounded-xl hover:bg-[#EFE5CB] flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer"
                         >
-                          <Share2 className="w-3.5 h-3.5 text-[#0D2F8A]" />
-                          <span>Export &amp; Share</span>
+                          <Share2 className="w-3.5 h-3.5 text-[#1B1815]" />
+                          <span>Export &amp; Post to Social</span>
                         </button>
                       </div>
 
@@ -2107,7 +2174,7 @@ export function DressUpStudio({
                             handleUndo();
                           }}
                           disabled={history.length === 0}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/20 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] disabled:opacity-35 cursor-pointer"
                         >
                           <Undo2 className="w-3.5 h-3.5" />
                           <span>Undo</span>
@@ -2115,7 +2182,7 @@ export function DressUpStudio({
                         <button
                           type="button"
                           onClick={handleToggleMute}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] cursor-pointer"
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/20 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] cursor-pointer"
                         >
                           {muted ? (
                             <VolumeX className="w-3.5 h-3.5" />
@@ -2132,7 +2199,7 @@ export function DressUpStudio({
                             setIsToolsMenuOpen(false);
                             setIsNavTipsOpen(true);
                           }}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/15 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] cursor-pointer"
+                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/20 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] cursor-pointer"
                         >
                           <HelpCircle className="w-3.5 h-3.5" />
                           <span>Tips</span>
@@ -2156,11 +2223,32 @@ export function DressUpStudio({
                     setIsToolsMenuOpen(false);
                     setIsSaveLookOpen(true);
                   }}
-                  className="sims4-btn flex h-8 sm:h-9 px-3 rounded-full items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap cursor-pointer"
+                  className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-[#FFFDF7] hover:bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] inline-flex items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] whitespace-nowrap cursor-pointer active:translate-y-[1px]"
                   aria-label="Save fit to lookbook"
                 >
-                  <BookmarkPlus className="w-3.5 h-3.5 text-[#0D2F8A] shrink-0" />
-                  <span>Save Fit</span>
+                  <BookmarkPlus className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden md:inline">Save</span>
+                </button>
+              </StudioTooltip>
+
+              <StudioTooltip
+                label="Post Fit to WClub Social"
+                hint="Share this fit to the WClub Social feed or export a card"
+                placement="top"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTick();
+                    haptics.triggerTap();
+                    setIsToolsMenuOpen(false);
+                    handleOpenSocialShare(null);
+                  }}
+                  className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] inline-flex items-center justify-center gap-1.5 text-xs font-extrabold text-[#14171F] whitespace-nowrap cursor-pointer transition-all active:translate-y-[1px]"
+                  aria-label="Post fit to social"
+                >
+                  <Share2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Post Fit</span>
                 </button>
               </StudioTooltip>
             </div>

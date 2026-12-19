@@ -2218,6 +2218,49 @@ const RETAILER_BASE_URLS: Record<string, string> = {
   'Chrono24 Partner': 'https://www.chrono24.com/search/index.htm?query=',
 };
 
+function getDefaultSizesForItem(item: WardrobeItem): string[] {
+  const idLower = item.id.toLowerCase();
+  const nameLower = item.name.toLowerCase();
+  if (item.category === 'tops' || item.slot === 'outer' || item.slot === 'shirt') {
+    return ['S', 'M', 'L', 'XL', '2XL'];
+  }
+  if (item.category === 'bottoms' || item.slot === 'bottoms') {
+    if (
+      item.merchCategory === 'shorts' ||
+      item.merchCategory === 'underwear' ||
+      idLower.includes('short') ||
+      nameLower.includes('short')
+    ) {
+      return ['S', 'M', 'L', 'XL'];
+    }
+    return ['30', '32', '34', '36'];
+  }
+  if (item.category === 'shoes' || item.slot === 'shoes') {
+    return ['8', '9', '10', '11', '12', '13'];
+  }
+  if (item.category === 'socks' || item.slot === 'socks') {
+    return ['M', 'L'];
+  }
+  if (item.slot === 'belt') {
+    return ['30', '32', '34', '36', '38'];
+  }
+  if (item.slot === 'chain') {
+    return ['20"', '22"', '24"'];
+  }
+  if (item.slot === 'ring') {
+    return ['9', '10', '11'];
+  }
+  if (item.slot === 'wrist') {
+    return ['41mm'];
+  }
+  if (item.category === 'headwear' || item.slot === 'hat') {
+    if (nameLower.includes('fitted')) return ['7 1/4', '7 3/8', '7 1/2'];
+    if (nameLower.includes('fedora') || nameLower.includes('bucket')) return ['M', 'L', 'XL'];
+    return ['OS'];
+  }
+  return ['OS'];
+}
+
 export function getItemPartnerListing(
   item: WardrobeItem
 ): PartnerStorefrontListing {
@@ -2233,7 +2276,7 @@ export function getItemPartnerListing(
     custom?.fulfillmentType ??
     (retailer === 'TheWclubbiggs IRL' ? 'phygital-direct' : 'partner-affiliate');
   const stockLabel = custom?.stockLabel ?? 'In Stock · Ships IRL';
-  const sizes = custom?.sizes ?? ['OS'];
+  const sizes = custom?.sizes ?? getDefaultSizesForItem(item);
   const q = encodeURIComponent(custom?.query ?? `${brand} ${item.name}`);
 
   let affiliateUrl = item.affiliateUrl ?? '';

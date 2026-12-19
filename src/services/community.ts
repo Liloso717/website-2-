@@ -21,6 +21,12 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, ensureGuestAuth } from '../firebase';
 import {
+  computeDailyFitcheckStats,
+  loadLocalDailyFitcheckLog,
+  mergeDailyFitcheckLogs,
+  sanitizeDailyFitcheckLog,
+} from '../dressup/utils/dailyFitcheck';
+import {
   AchievementDefinition,
   ActivePresenceRecord,
   AdminBookingRecord,
@@ -833,6 +839,7 @@ export async function fetchListenerProfileById(
       ...data,
       profileId: data.profileId || snap.id,
       dailyActivityMap: sanitizeDailyActivityMap(data.dailyActivityMap),
+      dailyFitcheckLog: sanitizeDailyFitcheckLog(data.dailyFitcheckLog),
     };
   } catch {
     return null;
@@ -865,6 +872,7 @@ export async function fetchListenerProfileByHandle(
         ...data,
         profileId: data.profileId || d.id,
         dailyActivityMap: sanitizeDailyActivityMap(data.dailyActivityMap),
+        dailyFitcheckLog: sanitizeDailyFitcheckLog(data.dailyFitcheckLog),
       };
     }
 
@@ -879,6 +887,7 @@ export async function fetchListenerProfileByHandle(
           ...data,
           profileId: data.profileId || d.id,
           dailyActivityMap: sanitizeDailyActivityMap(data.dailyActivityMap),
+          dailyFitcheckLog: sanitizeDailyFitcheckLog(data.dailyFitcheckLog),
         };
       }
     }
@@ -896,6 +905,11 @@ export async function upsertListenerProfileInFirestore(profile: ListenerProfile)
     loadDailyActivityMap(),
     profile.dailyActivityMap
   );
+  const mergedFitcheckLog = mergeDailyFitcheckLogs(
+    loadLocalDailyFitcheckLog(),
+    profile.dailyFitcheckLog
+  );
+  const fitcheckStats = computeDailyFitcheckStats(mergedFitcheckLog);
   const payload = {
     profileId: profile.profileId.slice(0, 64),
     handle: profile.handle.slice(0, 32),
@@ -949,6 +963,16 @@ export async function upsertListenerProfileInFirestore(profile: ListenerProfile)
     referredBy: (profile.referredBy || '').trim().slice(0, 32),
     referralCount: Math.max(0, Math.min(100000, Math.round(profile.referralCount || 0))),
     profileCouponClaimed: Boolean(profile.profileCouponClaimed),
+    fitcheckGpa:
+      fitcheckStats.totalDays > 0
+        ? fitcheckStats.gpa
+        : typeof profile.fitcheckGpa === 'number' && Number.isFinite(profile.fitcheckGpa)
+        ? Number(Math.max(0, Math.min(4, profile.fitcheckGpa)).toFixed(2))
+        : 0,
+    fitcheckStreak: Math.max(0, Math.min(3650, Math.round(fitcheckStats.streakDays))),
+    fitcheckTotalDays: Math.max(0, Math.min(3650, Math.round(fitcheckStats.totalDays))),
+    fitcheckLastDate: fitcheckStats.lastDate.slice(0, 12),
+    dailyFitcheckLog: mergedFitcheckLog,
     xpScore: Number.isFinite(profile.xpScore) ? Math.max(0, Math.round(profile.xpScore)) : 0,
     createdAt: profile.createdAt.slice(0, 40),
     updatedAt: new Date().toISOString().slice(0, 40),
@@ -1013,6 +1037,14 @@ export function subscribeLeaderboard(
           referredBy: data.referredBy ?? '',
           referralCount: data.referralCount ?? 0,
           profileCouponClaimed: Boolean(data.profileCouponClaimed),
+          fitcheckGpa:
+            typeof data.fitcheckGpa === 'number' && Number.isFinite(data.fitcheckGpa)
+              ? Number(Math.max(0, Math.min(4, data.fitcheckGpa)).toFixed(2))
+              : 0,
+          fitcheckStreak: typeof data.fitcheckStreak === 'number' ? Math.max(0, Math.round(data.fitcheckStreak)) : 0,
+          fitcheckTotalDays: typeof data.fitcheckTotalDays === 'number' ? Math.max(0, Math.round(data.fitcheckTotalDays)) : 0,
+          fitcheckLastDate: typeof data.fitcheckLastDate === 'string' ? data.fitcheckLastDate.slice(0, 12) : '',
+          dailyFitcheckLog: sanitizeDailyFitcheckLog(data.dailyFitcheckLog),
         };
       });
       onData(list);
@@ -1317,6 +1349,10 @@ export async function postWallNote(params: {
   trackTag?: string;
   pinType?: WallPinType;
   mediaUrl?: string;
+  taggedHandles?: string[];
+  authorRole?: 'creator' | 'brand';
+  isBrandedContent?: boolean;
+  brandPartnerName?: string;
 }): Promise<void> {
   const noteId = `note_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const payload: Record<string, unknown> = {
@@ -1332,7 +1368,35 @@ export async function postWallNote(params: {
     payload.trackTag = params.trackTag.trim().slice(0, 120);
   }
   if (params.mediaUrl && params.mediaUrl.trim()) {
-    payload.mediaUrl = params.mediaUrl.trim().slice(0, 300);
+    payload.mediaUrl = params.mediaUrl.trim().slice(0, 350000);
+  }
+  if (Array.isArray(params.taggedHandles) && params.taggedHandles.length > 0) {
+    const cleanTags = Array.from(
+      new Set(
+        params.taggedHandles
+          .map((raw) => {
+            const slug = raw
+              .trim()
+              .replace(/^@+/, '')
+              .replace(/[^a-zA-Z0-9._-]/g, '')
+              .slice(0, 30);
+            return slug ? `@${slug}` : '';
+          })
+          .filter((h) => h.length >= 2 && h.length <= 32)
+      )
+    ).slice(0, 10);
+    if (cleanTags.length > 0) {
+      payload.taggedHandles = cleanTags;
+    }
+  }
+  if (params.authorRole === 'brand' || params.authorRole === 'creator') {
+    payload.authorRole = params.authorRole;
+  }
+  if (typeof params.isBrandedContent === 'boolean') {
+    payload.isBrandedContent = params.isBrandedContent;
+  }
+  if (params.isBrandedContent && params.brandPartnerName && params.brandPartnerName.trim()) {
+    payload.brandPartnerName = params.brandPartnerName.trim().slice(0, 60);
   }
   try {
     await setDoc(doc(db, 'wall_notes', noteId), payload);

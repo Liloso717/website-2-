@@ -52,7 +52,7 @@ const PRESS_PIT_SPOTS: readonly FlashSpot[] = [
   { xPct: 78, yPct: 76, sizePx: 250, warm: true },
 ];
 
-const BULB_POOL_SIZE = 6;
+const BULB_POOL_SIZE = 3;
 
 export const HeroPaparazziOverlay = React.memo(
   forwardRef<HeroPaparazziOverlayHandle, HeroPaparazziOverlayProps>(function HeroPaparazziOverlay(
@@ -60,7 +60,6 @@ export const HeroPaparazziOverlay = React.memo(
     ref
   ) {
     const bulbRefs = useRef<(HTMLDivElement | null)[]>([]);
-    const washRef = useRef<HTMLDivElement | null>(null);
     const poolCursorRef = useRef(0);
     const lastSpotIndexRef = useRef(-1);
     const pendingTimersRef = useRef<number[]>([]);
@@ -133,26 +132,7 @@ export const HeroPaparazziOverlay = React.memo(
           }
         );
       }
-
-      // Full-frame directional flash bounce wash across the hero subject (desktop only — avoids mobile full-viewport video readbacks)
-      const washEl = washRef.current;
-      if (!isMobileGpu && washEl && typeof washEl.animate === 'function') {
-        washEl.style.background = `radial-gradient(85% 75% at ${xPct.toFixed(0)}% ${yPct.toFixed(0)}%, rgba(255,253,246,0.92) 0%, rgba(255,248,234,0.42) 45%, rgba(225,236,255,0.12) 100%)`;
-        washEl.animate(
-          [
-            { opacity: 0 },
-            { opacity: Math.min(0.34, 0.22 * intensity), offset: 0.16 },
-            { opacity: 0.05 * intensity, offset: 0.5 },
-            { opacity: 0 },
-          ],
-          {
-            duration: 165,
-            easing: 'ease-out',
-            fill: 'none',
-          }
-        );
-      }
-    }, [isMobileGpu]);
+    }, []);
 
     const triggerBurst = useCallback(
       (shots = 3) => {
@@ -191,7 +171,7 @@ export const HeroPaparazziOverlay = React.memo(
       let cancelled = false;
       let cycleTimer: number | null = null;
       let lastActivityAt = Date.now();
-      const IDLE_SLEEP_MS = 12000;
+      const IDLE_SLEEP_MS = 7500;
 
       const scheduleNextPaparazziWave = (initialDelayMs?: number) => {
         if (cancelled) return;
@@ -200,8 +180,8 @@ export const HeroPaparazziOverlay = React.memo(
           cycleTimer = null;
         }
         const baseWait = isMobileGpu
-          ? 3800 + Math.floor(Math.random() * 3000)
-          : 2400 + Math.floor(Math.random() * 2600);
+          ? 5200 + Math.floor(Math.random() * 3200)
+          : 4000 + Math.floor(Math.random() * 3200);
         const waitMs = initialDelayMs ?? baseWait;
         cycleTimer = window.setTimeout(() => {
           cycleTimer = null;
@@ -293,21 +273,9 @@ export const HeroPaparazziOverlay = React.memo(
     return (
       <div
         className="fixed inset-0 pointer-events-none overflow-hidden"
-        style={{ zIndex: 2 }}
+        style={{ zIndex: 2, contain: 'strict' }}
         aria-hidden="true"
       >
-        {/* Full-frame directional flash bounce wash (desktop only) */}
-        {!isMobileGpu && (
-          <div
-            ref={washRef}
-            className="absolute inset-0"
-            style={{
-              opacity: 0,
-              mixBlendMode: 'screen',
-            }}
-          />
-        )}
-
         {/* Pre-allocated Press-Pit Speedlight Flash Bulb Pool */}
         {Array.from({ length: BULB_POOL_SIZE }).map((_, idx) => (
           <div
@@ -319,10 +287,9 @@ export const HeroPaparazziOverlay = React.memo(
             style={{
               left: '15%',
               top: '25%',
-              width: '280px',
-              height: '280px',
+              width: '260px',
+              height: '260px',
               opacity: 0,
-              mixBlendMode: isMobileGpu ? 'normal' : 'screen',
               transform: 'translate3d(-50%,-50%,0) scale(0.35)',
             }}
           >

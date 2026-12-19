@@ -1,5 +1,4 @@
 import { useEffect, type RefObject } from 'react';
-import { normalizeHeroAngle } from '../components/HeroTurntableStage';
 import type { ModalType } from '../types';
 import type { HeroStage } from './useHeroStageState';
 
@@ -28,6 +27,7 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
   const {
     angleVelocityRef,
     applyHeroZoom,
+    dragTargetAngleRef,
     focusHeroSpecsZoom,
     heroForegroundRef,
     heroPanRef,
@@ -39,7 +39,6 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
     lastScrollProgressDegRef,
     lastScrollSampleAtRef,
     resetHeroZoom,
-    scrollBaseAngleOffsetRef,
     scrollChaseVelRef,
     scrollCoastOffsetRef,
     scrollMomentumRef,
@@ -51,7 +50,6 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
     activateVideoOnce,
     activeModal,
     activeModalRef,
-    attemptSeek,
     autoSpin360Ref,
     autoSpinResumeAtRef,
     isDraggingHeroRef,
@@ -61,7 +59,6 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
     pendingBookingRef,
     pulseMobileHeroRotation,
     smoothedVelocityRef,
-    syncHeroAngleImmediate,
     touchVelocityRef,
     unlockListenerTask,
     unlockVideoDecoder,
@@ -148,6 +145,7 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
       if (isHorizontalDragging) {
         // Grabbing the turntable with the mouse physically catches/steadies the platter
         isDraggingHeroRef.current = true;
+        dragTargetAngleRef.current = unwrappedHeroAngleRef.current;
         angleVelocityRef.current = 0;
         touchVelocityRef.current = 0;
         smoothedVelocityRef.current = 0;
@@ -167,6 +165,7 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
         pointerId = null;
         isZoomPanning = false;
         isDraggingHeroRef.current = false;
+        dragTargetAngleRef.current = null;
         return;
       }
 
@@ -197,9 +196,11 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
         if (!isHorizontalDragging) {
           pointerId = null;
           isDraggingHeroRef.current = false;
+          dragTargetAngleRef.current = null;
           return;
         }
         isDraggingHeroRef.current = true;
+        dragTargetAngleRef.current = unwrappedHeroAngleRef.current;
         angleVelocityRef.current = 0;
         touchVelocityRef.current = 0;
         smoothedVelocityRef.current = 0;
@@ -229,20 +230,18 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
       scrollMomentumRef.current = 0;
       scrollChaseVelRef.current = 0;
 
-      const nextUnwrapped = unwrappedHeroAngleRef.current + deltaDeg;
-      unwrappedHeroAngleRef.current = nextUnwrapped;
-      scrollCoastOffsetRef.current = nextUnwrapped - lastScrollProgressDegRef.current;
-      scrollBaseAngleOffsetRef.current = normalizeHeroAngle(
-        nextUnwrapped - lastScrollProgressDegRef.current
-      );
+      const baseDragDeg =
+        dragTargetAngleRef.current !== null
+          ? dragTargetAngleRef.current
+          : unwrappedHeroAngleRef.current;
+      dragTargetAngleRef.current = baseDragDeg + deltaDeg;
 
       // Weighted inertial velocity capture for smooth non-linear flywheel coast on release
       const instVel = Math.max(-8.2, Math.min(8.2, (deltaDeg / dt) * 16.67));
       angleVelocityRef.current = angleVelocityRef.current * 0.52 + instVel * 0.48;
       touchVelocityRef.current = angleVelocityRef.current;
 
-      syncHeroAngleImmediate(nextUnwrapped);
-      attemptSeek();
+      // Coalesce visual updates & video seeking into the display-synced rAF turntable loop
       wakeTurntableLoopRef.current();
     };
 
@@ -257,6 +256,7 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
       isHorizontalDragging = false;
       decidedAxis = false;
       isDraggingHeroRef.current = false;
+      dragTargetAngleRef.current = null;
 
       // Double-tap touch gesture to toggle 2.4x 1080p Specs close-up
       if (e.pointerType === 'touch' && totalMove < 10 && !isPinching) {
@@ -390,6 +390,7 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
 
     return () => {
       isDraggingHeroRef.current = false;
+      dragTargetAngleRef.current = null;
       heroEl.removeEventListener('pointerdown', onPointerDown);
       heroEl.removeEventListener('dblclick', onDoubleClick);
       heroEl.removeEventListener('touchstart', onTouchStart);
@@ -404,10 +405,8 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
   }, [
     activateVideoOnce,
     applyHeroZoom,
-    attemptSeek,
     focusHeroSpecsZoom,
     pulseMobileHeroRotation,
-    syncHeroAngleImmediate,
     unlockListenerTask,
     unlockVideoDecoder,
   ]);
@@ -415,8 +414,38 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
   // Priority passive slow 360° scroll-driven hero movement + direct-DOM foreground fade (zero React re-renders during scroll)
   useEffect(() => {
     const container = mainContainerRef.current;
+    const heroEl = heroSectionRef.current;
     const FADE_DISTANCE = 220;
     let rafId: number | null = null;
+    let lastAppliedUiOpacity = '';
+    let lastAppliedPointerEvents = '';
+
+    // Cache scroll runway dimensions via ResizeObserver so scroll rAF never triggers forced layout
+    let cachedViewportH = container ? container.clientHeight : window.innerHeight;
+    let cachedScrollRunway = Math.max(
+      cachedViewportH * 0.45,
+      heroEl ? heroEl.offsetHeight - cachedViewportH : cachedViewportH * 0.8
+    );
+
+    const measureScrollRunway = () => {
+      const vh = container ? container.clientHeight : window.innerHeight;
+      const curHeroEl = heroSectionRef.current;
+      cachedViewportH = Math.max(1, vh);
+      cachedScrollRunway = Math.max(
+        cachedViewportH * 0.45,
+        curHeroEl ? curHeroEl.offsetHeight - cachedViewportH : cachedViewportH * 0.8
+      );
+    };
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(measureScrollRunway)
+        : null;
+    if (resizeObserver) {
+      if (container) resizeObserver.observe(container);
+      if (heroEl) resizeObserver.observe(heroEl);
+    }
+    window.addEventListener('resize', measureScrollRunway, { passive: true });
 
     const syncScrollHero = () => {
       rafId = null;
@@ -425,14 +454,20 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
 
       // Direct GPU opacity update on foreground elements so hero rotation never stalls on React re-renders
       const effectiveUiOpacity = heroZoomRef.current > 1.05 ? 0.04 : nextOpacity;
-      const scrimEl = heroScrimRef.current;
-      const fgEl = heroForegroundRef.current;
-      if (scrimEl) {
-        scrimEl.style.opacity = effectiveUiOpacity.toFixed(3);
-      }
-      if (fgEl) {
-        fgEl.style.opacity = effectiveUiOpacity.toFixed(3);
-        fgEl.style.pointerEvents = effectiveUiOpacity < 0.15 ? 'none' : 'auto';
+      const opacityStr = effectiveUiOpacity.toFixed(3);
+      const pointerEventsStr = effectiveUiOpacity < 0.15 ? 'none' : 'auto';
+      if (opacityStr !== lastAppliedUiOpacity || pointerEventsStr !== lastAppliedPointerEvents) {
+        lastAppliedUiOpacity = opacityStr;
+        lastAppliedPointerEvents = pointerEventsStr;
+        const scrimEl = heroScrimRef.current;
+        const fgEl = heroForegroundRef.current;
+        if (scrimEl) {
+          scrimEl.style.opacity = opacityStr;
+        }
+        if (fgEl) {
+          fgEl.style.opacity = opacityStr;
+          fgEl.style.pointerEvents = pointerEventsStr;
+        }
       }
 
       // Only notify React state when crossing the Top-pill visibility threshold (0.25) or endpoints
@@ -451,13 +486,7 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
 
       if (activeModalRef.current || pendingBookingRef.current) return;
 
-      const heroEl = heroSectionRef.current;
-      const viewportH = container ? container.clientHeight : window.innerHeight;
-      const scrollRunway = Math.max(
-        viewportH * 0.45,
-        heroEl ? heroEl.offsetHeight - viewportH : viewportH * 0.8
-      );
-      const scrollProgress = Math.max(0, Math.min(1, currentScrollY / scrollRunway));
+      const scrollProgress = Math.max(0, Math.min(1, currentScrollY / cachedScrollRunway));
       // Scroll down drives one crisp full loop (Hero Video -> Left -> Right -> Back -> Video); scroll up reverses smoothly
       const progressDeg = scrollProgress * 360;
 
@@ -502,18 +531,22 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
 
         // Track continuous unwrapped target (scroll position + accumulated gentle momentum coast)
         scrollTargetAngleRef.current = progressDeg + scrollCoastOffsetRef.current;
-        attemptSeek();
         wakeTurntableLoopRef.current();
       }
     };
 
     let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
+    let isScrollingAttrSet = false;
     const handleScroll = () => {
-      document.documentElement.setAttribute('data-scrolling', 'true');
+      if (!isScrollingAttrSet) {
+        isScrollingAttrSet = true;
+        document.documentElement.setAttribute('data-scrolling', 'true');
+      }
       if (scrollIdleTimer !== null) {
         clearTimeout(scrollIdleTimer);
       }
       scrollIdleTimer = setTimeout(() => {
+        isScrollingAttrSet = false;
         document.documentElement.removeAttribute('data-scrolling');
         scrollIdleTimer = null;
       }, 200);
@@ -531,11 +564,15 @@ export function useHeroGestures(hero: HeroStage, deps: HeroGesturesDeps) {
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
-      document.documentElement.removeAttribute('data-scrolling');
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', measureScrollRunway);
+      if (isScrollingAttrSet) {
+        document.documentElement.removeAttribute('data-scrolling');
+      }
       if (container) {
         container.removeEventListener('scroll', handleScroll);
       }
       window.removeEventListener('scroll', handleScroll);
     };
-  }, [activateVideoOnce, attemptSeek]);
+  }, [activateVideoOnce]);
 }

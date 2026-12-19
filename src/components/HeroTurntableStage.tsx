@@ -70,9 +70,9 @@ interface HeroTurntableStageProps {
   onVideoPlaying?: () => void;
 }
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
+function smootherstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 interface LayerStyleState {
@@ -81,31 +81,53 @@ interface LayerStyleState {
   translateX: number;
 }
 
-const HIDDEN_LAYER: LayerStyleState = {
-  opacity: 0,
-  zIndex: 1,
-  translateX: 0,
-};
-
-function computeTurntableLayers(
-  rawDeg: number,
-  useVideoScrub: boolean
-): {
+interface TurntableLayers {
   video: LayerStyleState;
   front: LayerStyleState;
   left: LayerStyleState;
   back: LayerStyleState;
   right: LayerStyleState;
-} {
+}
+
+interface CachedLayerDomStyle {
+  visibility: string;
+  opacity: string;
+  zIndex: string;
+  transform: string;
+  willChange: string;
+}
+
+const domStyleCache = new WeakMap<HTMLElement, CachedLayerDomStyle>();
+
+// Pre-allocated scratch layer records to avoid per-frame object allocations during 60-240fps rotation
+const _scratchLayers: TurntableLayers = {
+  video: { opacity: 0, zIndex: 1, translateX: 0 },
+  front: { opacity: 0, zIndex: 1, translateX: 0 },
+  left: { opacity: 0, zIndex: 1, translateX: 0 },
+  back: { opacity: 0, zIndex: 1, translateX: 0 },
+  right: { opacity: 0, zIndex: 1, translateX: 0 },
+};
+
+function resetLayer(layer: LayerStyleState) {
+  layer.opacity = 0;
+  layer.zIndex = 1;
+  layer.translateX = 0;
+}
+
+function computeTurntableLayers(
+  rawDeg: number,
+  useVideoScrub: boolean
+): TurntableLayers {
   const deg = normalizeHeroAngle(rawDeg);
 
-  const video: LayerStyleState = { ...HIDDEN_LAYER };
-  const front: LayerStyleState = { ...HIDDEN_LAYER };
-  const left: LayerStyleState = { ...HIDDEN_LAYER };
-  const back: LayerStyleState = { ...HIDDEN_LAYER };
-  const right: LayerStyleState = { ...HIDDEN_LAYER };
+  const { video, front, left, back, right } = _scratchLayers;
+  resetLayer(video);
+  resetLayer(front);
+  resetLayer(left);
+  resetLayer(back);
+  resetLayer(right);
 
-  // Pure crisp opacity + subtle horizontal glide without fractional scale blur
+  // Pure crisp opacity + subtle horizontal glide with C2-continuous quintic easing
   const MAX_SHIFT_PCT = 2.4;
   const applyQuadrantTurn = (
     from: LayerStyleState,
@@ -113,13 +135,13 @@ function computeTurntableLayers(
     pRaw: number
   ) => {
     const p = Math.max(0, Math.min(1, pRaw));
-    const ease = smoothstep(0, 1, p);
+    const ease = smootherstep(0, 1, p);
 
-    from.opacity = 1 - smoothstep(0.52, 0.98, ease);
+    from.opacity = 1 - smootherstep(0.5, 0.98, ease);
     from.zIndex = 2;
     from.translateX = -ease * MAX_SHIFT_PCT;
 
-    to.opacity = smoothstep(0.04, 0.88, ease);
+    to.opacity = smootherstep(0.03, 0.88, ease);
     to.zIndex = 3;
     to.translateX = (1 - ease) * MAX_SHIFT_PCT;
   };
@@ -131,17 +153,17 @@ function computeTurntableLayers(
       video.zIndex = 2;
       front.opacity = 1;
       front.zIndex = 5;
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 2.2° -> 8.5°: Seamless dissolve from 8K Front Master Plate into live 360° scrub video
     if (deg < 8.5) {
-      const blend = smoothstep(2.2, 8.5, deg);
+      const blend = smootherstep(2.2, 8.5, deg);
       video.opacity = 1;
       video.zIndex = 4;
       front.opacity = 1 - blend;
       front.zIndex = 5;
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 8.5° -> 225°: Full 360° Hero Video scrub arc
@@ -150,52 +172,52 @@ function computeTurntableLayers(
       front.zIndex = 1;
       video.opacity = 1;
       video.zIndex = 4;
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 225° -> 240°: Smooth transition Hero Video end -> 8K Left Profile Plate
     if (deg < 240) {
       applyQuadrantTurn(video, left, (deg - 225) / 15);
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 240° -> 270°: 8K Left Profile Master Plate
     if (deg < 270) {
       left.opacity = 1;
       left.zIndex = 4;
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 270° -> 285°: Smooth transition 8K Left Profile -> 8K Right Profile Plate
     if (deg < 285) {
       applyQuadrantTurn(left, right, (deg - 270) / 15);
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 285° -> 315°: 8K Right Profile Master Plate
     if (deg < 315) {
       right.opacity = 1;
       right.zIndex = 4;
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 315° -> 330°: Smooth transition 8K Right Profile -> 8K Back Plate
     if (deg < 330) {
       applyQuadrantTurn(right, back, (deg - 315) / 15);
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 330° -> 346°: 8K Back Master Plate (Hero Video silently pre-cues to 0.00s underneath)
     if (deg < 346) {
       back.opacity = 1;
       back.zIndex = 4;
-      return { video, front, left, back, right };
+      return _scratchLayers;
     }
 
     // 346° -> 360°: Smooth transition 8K Back Plate -> 8K Front Master Plate to complete the loop
     applyQuadrantTurn(back, front, (deg - 346) / 14);
     front.zIndex = 5;
-    return { video, front, left, back, right };
+    return _scratchLayers;
   }
 
   // Poster-only / reduced-motion mode: Pure 8K studio turnaround (Front -> Left -> Right -> Back -> Front)
@@ -209,7 +231,7 @@ function computeTurntableLayers(
     applyQuadrantTurn(back, front, (deg - 270) / 90);
   }
 
-  return { video, front, left, back, right };
+  return _scratchLayers;
 }
 
 function applyStyleToEl(
@@ -218,25 +240,54 @@ function applyStyleToEl(
   keepDecoded = false
 ) {
   if (!el) return;
+  let cached = domStyleCache.get(el);
+  if (!cached) {
+    cached = {
+      visibility: '',
+      opacity: '',
+      zIndex: '',
+      transform: '',
+      willChange: '',
+    };
+    domStyleCache.set(el, cached);
+  }
+
   const isHidden = state.opacity <= 0.002;
   const nextVisibility = isHidden && !keepDecoded ? 'hidden' : 'visible';
-  if (el.style.visibility !== nextVisibility) {
+  if (cached.visibility !== nextVisibility) {
+    cached.visibility = nextVisibility;
     el.style.visibility = nextVisibility;
   }
+
   const nextOpacity = isHidden ? '0' : state.opacity >= 0.998 ? '1' : state.opacity.toFixed(3);
-  if (el.style.opacity !== nextOpacity) {
+  if (cached.opacity !== nextOpacity) {
+    cached.opacity = nextOpacity;
     el.style.opacity = nextOpacity;
   }
+
   const nextZ = String(state.zIndex);
-  if (el.style.zIndex !== nextZ) {
+  if (cached.zIndex !== nextZ) {
+    cached.zIndex = nextZ;
     el.style.zIndex = nextZ;
   }
-  // Snap resting transforms to 'none' so the browser renders razor-sharp 1:1 native pixel alignment (zero compositing blur)
-  const nextTransform =
-    isHidden || Math.abs(state.translateX) < 0.04
-      ? 'none'
-      : `translate3d(${state.translateX.toFixed(2)}%, 0, 0)`;
-  if (el.style.transform !== nextTransform) {
+
+  const isMoving = !isHidden && Math.abs(state.translateX) >= 0.04;
+  const isTransitioning = !isHidden && (state.opacity < 0.998 || isMoving);
+
+  // Promote GPU layer only during active crossfades/glides; drop to 'auto' + 'none' at rest for 1:1 8K sharpness
+  const nextWillChange = isTransitioning ? 'transform, opacity' : 'auto';
+  if (cached.willChange !== nextWillChange) {
+    cached.willChange = nextWillChange;
+    el.style.willChange = nextWillChange;
+  }
+
+  const nextTransform = isMoving
+    ? `translate3d(${state.translateX.toFixed(3)}%, 0, 0)`
+    : isTransitioning
+      ? 'translate3d(0, 0, 0)'
+      : 'none';
+  if (cached.transform !== nextTransform) {
+    cached.transform = nextTransform;
     el.style.transform = nextTransform;
   }
 }
@@ -268,49 +319,33 @@ export const HeroTurntableStage = React.memo(
     const [secondaryMediaReady, setSecondaryMediaReady] = useState<boolean>(false);
     const [pageAppeared, setPageAppeared] = useState<boolean>(false);
 
-    // Show the lightweight WebP front plate first; on mobile keep secondary angles/video completely unloaded
-    // until user interacts or after a gentle idle delay so initial mobile paint and TTI stay instant.
+    // Keep initial landing instant with ONLY the front WebP plate.
+    // On mobile, load secondary angles/video strictly on user interaction (scroll/drag/spin).
+    // On desktop, wait until user interacts or after a quiet idle window so startup stays lightweight.
     useEffect(() => {
       if (typeof window === 'undefined') return;
-      let idleId: number | null = null;
-      let timerId: number | null = null;
-      const win = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-        cancelIdleCallback?: (id: number) => void;
-      };
+      if (isMobileScreen) return;
       const conn = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } })
         .connection;
-      const isConstrainedMobile =
-        isMobileScreen &&
-        Boolean(conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '3g');
+      if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '3g') {
+        return;
+      }
 
-      // On slow/saveData mobile connections, keep secondary media strictly interaction-driven
-      if (isConstrainedMobile) return;
-
-      const delayMs = isMobileScreen ? 2800 : 650;
-      const idleTimeout = isMobileScreen ? 3600 : 1400;
-
-      const rafId = window.requestAnimationFrame(() => {
-        if (typeof win.requestIdleCallback === 'function') {
-          idleId = win.requestIdleCallback(() => setPageAppeared(true), { timeout: idleTimeout });
-        } else {
-          timerId = window.setTimeout(() => setPageAppeared(true), delayMs);
-        }
-      });
+      const timerId = window.setTimeout(() => {
+        setPageAppeared(true);
+      }, 4200);
       return () => {
-        window.cancelAnimationFrame(rafId);
-        if (idleId !== null) win.cancelIdleCallback?.(idleId);
-        if (timerId !== null) window.clearTimeout(timerId);
+        window.clearTimeout(timerId);
       };
     }, [isMobileScreen]);
 
-    // Unlock secondary angles + streaming hero video ONLY after first screen appears or user scrubs/rotates
+    // Unlock secondary angles + streaming hero video on user scrub/rotate or after desktop quiet idle
     useEffect(() => {
       if (secondaryMediaReady) return;
-      if (videoActive || (!isMobileScreen && pageAppeared) || (isMobileScreen && pageAppeared && mobileVideoReady)) {
+      if (videoActive || (!isMobileScreen && pageAppeared)) {
         setSecondaryMediaReady(true);
       }
-    }, [secondaryMediaReady, videoActive, pageAppeared, isMobileScreen, mobileVideoReady]);
+    }, [secondaryMediaReady, videoActive, pageAppeared, isMobileScreen]);
 
     const applyVisuals = (rawDeg: number, useVideo: boolean) => {
       lastAngleRef.current = rawDeg;
@@ -381,7 +416,7 @@ export const HeroTurntableStage = React.memo(
     );
 
     const showVideoElement =
-      pageAppeared && secondaryMediaReady && allowVideoArc && (!isMobileScreen || mobileVideoReady || videoActive);
+      secondaryMediaReady && allowVideoArc && (videoActive || (!isMobileScreen && pageAppeared) || (isMobileScreen && mobileVideoReady));
     const videoSrc = isMobileScreen
       ? '/assets/aistudio/hero_scrub_mobile.mp4'
       : '/assets/aistudio/hero_scrub.mp4';
@@ -419,11 +454,13 @@ export const HeroTurntableStage = React.memo(
                   width: '100vw',
                   height: '100dvh',
                   paddingTop: '46px',
+                  contain: 'layout style paint',
                 }
               : {
                   width: 'min(100vw, calc((100dvh - 48px) * 1080 / 1608))',
                   height: 'min(calc(100dvh - 48px), calc(100vw * 1608 / 1080))',
                   marginTop: '48px',
+                  contain: 'layout style paint',
                 }
           }
         >
@@ -452,6 +489,7 @@ export const HeroTurntableStage = React.memo(
                 visibility: 'visible',
                 zIndex: 5,
                 transform: 'none',
+                backfaceVisibility: 'hidden',
                 imageRendering: 'auto',
               }}
             />
@@ -483,6 +521,7 @@ export const HeroTurntableStage = React.memo(
                       visibility: 'hidden',
                       zIndex: 1,
                       transform: 'none',
+                      backfaceVisibility: 'hidden',
                       imageRendering: 'auto',
                     }}
                   />
@@ -499,6 +538,7 @@ export const HeroTurntableStage = React.memo(
                 visibility: allowVideoArc ? 'visible' : 'hidden',
                 zIndex: 2,
                 transform: 'none',
+                backfaceVisibility: 'hidden',
               }}
             >
               {showVideoElement && (
@@ -523,7 +563,6 @@ export const HeroTurntableStage = React.memo(
                   style={{
                     objectPosition: isMobileScreen ? '50% 6%' : '50% 10%',
                     backgroundColor: 'transparent',
-                    filter: 'contrast(1.04) saturate(1.03)',
                   }}
                 />
               )}

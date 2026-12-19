@@ -1,8 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Heart } from 'lucide-react';
+import { ArrowBigUp, ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import { WardrobeItem } from '../types/wardrobe';
 import { ItemArtwork } from './ItemArtwork';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
+import type { PieceVoteTotalsMap } from '../../utils/pieceRankings';
 
 interface HangTagRailProps {
   /** Ordered pieces to hang along the looping rail (active look pieces first) */
@@ -12,6 +13,10 @@ interface HangTagRailProps {
   /** Saved favorite item IDs */
   favoriteIds?: string[];
   onToggleFavorite?: (itemId: string) => void;
+  pieceVoteTotals?: PieceVoteTotalsMap;
+  votedPieceIds?: string[];
+  pendingPieceVoteId?: string | null;
+  onTogglePieceVote?: (itemId: string) => void;
   /** Continuous lockstep horizontal pixel offset driven by queue drag/scroll or hero spin */
   lockstepOffsetPx: number;
   /** Optional callback when the user directly drags or wheels the rail to scroll in lockstep */
@@ -37,6 +42,10 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
   equippedIds,
   favoriteIds = [],
   onToggleFavorite,
+  pieceVoteTotals = {},
+  votedPieceIds = [],
+  pendingPieceVoteId = null,
+  onTogglePieceVote,
   lockstepOffsetPx,
   onRailScrollDelta,
   onEquipItem,
@@ -44,6 +53,7 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
   compact = false,
 }) => {
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const votedPieceSet = useMemo(() => new Set(votedPieceIds), [votedPieceIds]);
   const [internalDragOffset, setInternalDragOffset] = useState(0);
 
   const railDragRef = useRef<{
@@ -268,6 +278,40 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
                         : 'border-[#B9AA8F] bg-[#F4EEE0]'
                     }`}
                   />
+
+                  {/* Upvote Toggle on Hang-Tag */}
+                  {onTogglePieceVote && (() => {
+                    const voteCount = pieceVoteTotals[item.id] ?? 0;
+                    const isUpvoted = votedPieceSet.has(item.id);
+                    return (
+                      <button
+                        type="button"
+                        disabled={pendingPieceVoteId === item.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTogglePieceVote(item.id);
+                        }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        aria-label={
+                          isUpvoted
+                            ? `Remove upvote from ${item.name} (${voteCount})`
+                            : `Upvote ${item.name} (${voteCount})`
+                        }
+                        aria-pressed={isUpvoted}
+                        title={isUpvoted ? `Upvoted (${voteCount})` : `Upvote (${voteCount})`}
+                        className={`absolute top-1 left-1 z-10 h-5 px-1 rounded-full inline-flex items-center gap-0.5 text-[9.5px] font-mono-tabular font-black border transition-colors cursor-pointer ${
+                          isUpvoted
+                            ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18]'
+                            : 'bg-white/90 text-[#4B4135] border-[#1E1B18]/15 hover:bg-[#FFD23F]/45 hover:text-[#1B1815]'
+                        }`}
+                      >
+                        <ArrowBigUp
+                          className={`w-2.5 h-2.5 ${isUpvoted ? 'fill-[#1B1815]' : ''}`}
+                        />
+                        {voteCount > 0 && <span>{voteCount}</span>}
+                      </button>
+                    );
+                  })()}
 
                   {/* Favorite Heart Toggle on Hang-Tag */}
                   {onToggleFavorite && (

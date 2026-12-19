@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   Link2,
   Share2,
+  ShoppingBag,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -47,6 +48,7 @@ interface SocialShareModalProps {
   poseId?: ModelPoseId;
   modelBaseId?: AvatarModelBaseId;
   onPostToWClubSocial?: () => void;
+  onShopFit?: () => void;
 }
 
 export const SocialShareModal: React.FC<SocialShareModalProps> = ({
@@ -68,6 +70,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
   poseId = 'default',
   modelBaseId = 'base-1',
   onPostToWClubSocial,
+  onShopFit,
 }) => {
   const [format, setFormat] = useState<SocialAspectFormat>('story');
   const [shareMode, setShareMode] = useState<'outfit' | 'piece'>('outfit');
@@ -288,21 +291,21 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[115] bg-[#0F172A]/45 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[115] bg-[#1B1815]/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="sims4-panel w-full max-w-[820px] max-h-[92dvh] rounded-3xl overflow-hidden flex flex-col shadow-[0_24px_60px_rgba(15,23,42,0.28)]">
+      <div className="w-full max-w-[820px] max-h-[92dvh] rounded-2xl bg-[#FAF3E1] text-[#1B1815] border-2 border-[#1E1B18] shadow-[6px_8px_0_#1E1B18] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200/80 shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-[#FFFDF7] border-b-2 border-[#1E1B18]/15 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-[#07226B] text-[#7CF5B5] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-center justify-center shrink-0">
               <Share2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display font-extrabold text-base sm:text-lg text-[#0F172A] leading-tight truncate">
-                Export to Social
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-[#1B1815] leading-tight truncate">
+                Share &amp; Post Fit
               </h2>
-              <p className="text-[13px] text-slate-600 truncate">
-                Download or share high-res cards for Instagram, TikTok & X
+              <p className="text-[12.5px] text-[#5C5346] truncate">
+                Post right to WClub Social, shop the look, or export cards for IG, TikTok &amp; X
               </p>
             </div>
           </div>
@@ -310,7 +313,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="sims4-btn w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] text-[#1B1815] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             aria-label="Close Export to Social"
           >
             <X className="w-4 h-4" />
@@ -320,18 +323,18 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
         {/* Body: Live Card Preview + Export Controls */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
           {/* Left: Live Rendered Social Card Preview */}
-          <div className="w-full rounded-2xl bg-[#DCE9FA]/75 border border-white p-3.5 flex flex-col items-center justify-center min-h-[280px] sm:min-h-[380px]">
+          <div className="w-full rounded-2xl bg-[#FFFDF7] border-2 border-[#1E1B18]/18 p-3.5 flex flex-col items-center justify-center min-h-[280px] sm:min-h-[380px]">
             {card ? (
               <img
                 src={card.dataUrl}
                 alt="Social share card preview"
-                className={`max-h-[420px] max-w-full rounded-2xl shadow-[0_14px_34px_rgba(7,34,107,0.22)] border border-white/80 object-contain transition-opacity ${
+                className={`max-h-[420px] max-w-full rounded-xl shadow-[0_12px_28px_rgba(30,27,24,0.18)] border-2 border-[#1E1B18]/15 object-contain transition-opacity ${
                   rendering ? 'opacity-65' : 'opacity-100'
                 }`}
               />
             ) : (
-              <div className="flex flex-col items-center gap-2 text-slate-500 text-xs font-semibold">
-                <Sparkles className="w-5 h-5 animate-pulse text-[#0284C7]" />
+              <div className="flex flex-col items-center gap-2 text-[#5C5346] text-xs font-bold">
+                <Sparkles className="w-5 h-5 animate-pulse text-[#1B1815]" />
                 <span>Rendering social card…</span>
               </div>
             )}
@@ -341,7 +344,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
           <div className="flex flex-col gap-3.5 min-w-0">
             {/* Share What: Full Outfit vs Individual Piece */}
             <div>
-              <div className="text-[13px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              <div className="text-[11.5px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1.5">
                 Share Subject
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -351,10 +354,10 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                     soundEngine.playTick();
                     setShareMode('outfit');
                   }}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
                     shareMode === 'outfit'
-                      ? 'sims4-active-cyan text-[#0284C7]'
-                      : 'sims4-btn text-slate-700'
+                      ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                      : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                   }`}
                 >
                   Full Outfit
@@ -369,10 +372,10 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                       setSelectedPiece(shareablePieces[0]);
                     }
                   }}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-40 ${
+                  className={`px-3 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer disabled:opacity-40 ${
                     shareMode === 'piece'
-                      ? 'sims4-active-cyan text-[#0284C7]'
-                      : 'sims4-btn text-slate-700'
+                      ? 'bg-[#34C786] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                      : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                   }`}
                 >
                   Single Piece
@@ -391,10 +394,10 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                           soundEngine.playTick();
                           setSelectedPiece(piece);
                         }}
-                        className={`px-2.5 py-1 rounded-full text-[13px] font-bold transition-all cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg text-[12px] font-extrabold transition-all cursor-pointer ${
                           active
-                            ? 'bg-[#07226B] text-[#7CF5B5]'
-                            : 'bg-white/80 text-slate-700 border border-slate-200 hover:bg-white'
+                            ? 'bg-[#1E1B18] text-[#FFD23F] border border-[#1E1B18]'
+                            : 'bg-[#FFFDF7] text-[#1B1815] border border-[#1E1B18]/20 hover:border-[#1E1B18]'
                         }`}
                       >
                         {piece.name}
@@ -407,7 +410,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
 
             {/* Social Aspect Ratio Format Picker */}
             <div>
-              <div className="text-[13px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              <div className="text-[11.5px] font-extrabold uppercase tracking-wider text-[#5C5346] mb-1.5">
                 Social Format
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -423,14 +426,14 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                       }}
                       className={`px-2 py-2 rounded-xl text-center transition-all cursor-pointer ${
                         active
-                          ? 'sims4-active-cyan text-[#0284C7]'
-                          : 'sims4-btn text-slate-700'
+                          ? 'bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                          : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                       }`}
                     >
                       <div className="text-xs font-extrabold leading-tight">
                         {fmt.ratioLabel}
                       </div>
-                      <div className="text-[12px] font-semibold opacity-80 truncate mt-0.5">
+                      <div className="text-[11.5px] font-semibold opacity-80 truncate mt-0.5">
                         {fmt.label.split(' ')[0]}
                       </div>
                     </button>
@@ -444,18 +447,18 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
               <div className="flex items-center justify-between mb-1">
                 <label
                   htmlFor="social-caption-input"
-                  className="text-[13px] font-bold uppercase tracking-wider text-slate-500"
+                  className="text-[11.5px] font-extrabold uppercase tracking-wider text-[#5C5346]"
                 >
                   Social Caption
                 </label>
                 <button
                   type="button"
                   onClick={handleCopyCaption}
-                  className="inline-flex items-center gap-1 text-[13px] font-bold text-[#0284C7] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[12px] font-extrabold text-[#1B1815] hover:underline cursor-pointer"
                 >
                   {copiedCaption ? (
                     <>
-                      <Check className="w-3 h-3 text-emerald-600" />
+                      <Check className="w-3 h-3 text-emerald-700" />
                       <span>Copied</span>
                     </>
                   ) : (
@@ -471,28 +474,28 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                 rows={3}
                 value={captionText}
                 onChange={(e) => setCaptionText(e.target.value)}
-                className="w-full rounded-xl bg-white/90 border border-slate-200 px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#00C8FF] resize-none"
+                className="w-full rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3 py-2 text-xs text-[#1B1815] focus:outline-none focus:border-[#1E1B18] resize-none"
               />
             </div>
 
             {/* Direct Shareable Remix Fit Link */}
-            <div className="rounded-xl bg-white/85 border border-slate-200 px-2.5 py-2 flex items-center justify-between gap-2">
+            <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/20 px-2.5 py-2 flex items-center justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5346]">
                   Direct Fit Remix Link
                 </div>
-                <div className="text-[13px] font-mono-tabular text-[#07226B] truncate">
+                <div className="text-[12px] font-mono-tabular text-[#1B1815] truncate">
                   {fitShareUrl}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={handleCopyFitLink}
-                className="sims4-btn h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-[13px] font-bold text-[#07226B] shrink-0 cursor-pointer"
+                className="h-8 px-2.5 rounded-lg bg-[#FAF3E1] hover:bg-[#FFD23F] border border-[#1E1B18]/30 hover:border-[#1E1B18] inline-flex items-center gap-1 text-[12px] font-extrabold text-[#1B1815] shrink-0 cursor-pointer transition-colors"
               >
                 {copiedLink ? (
                   <>
-                    <Check className="w-3 h-3 text-emerald-600" />
+                    <Check className="w-3 h-3 text-emerald-700" />
                     <span>Copied</span>
                   </>
                 ) : (
@@ -504,7 +507,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
               </button>
             </div>
 
-            {/* Primary Social Export Actions */}
+            {/* Primary Social & Merch Actions (Yellow / Green / Blue) */}
             <div className="flex flex-col gap-2 pt-0.5">
               {onPostToWClubSocial && (
                 <button
@@ -523,10 +526,24 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                     });
                     onPostToWClubSocial();
                   }}
-                  className="w-full h-11 rounded-full bg-[#111111] hover:bg-black text-white inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-colors shadow-md"
+                  className="w-full h-11 rounded-xl bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold cursor-pointer transition-all active:translate-y-[1px]"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <Sparkles className="w-4 h-4" />
                   <span>Post Fit to WClub Social</span>
+                </button>
+              )}
+
+              {onShopFit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playTick();
+                    onShopFit();
+                  }}
+                  className="w-full h-10 rounded-xl bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] inline-flex items-center justify-center gap-2 text-xs font-extrabold cursor-pointer transition-all active:translate-y-[1px]"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>Shop These Pieces · ${totalPrice.toLocaleString()}</span>
                 </button>
               )}
 
@@ -534,7 +551,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                 type="button"
                 disabled={!card || rendering}
                 onClick={handleNativeShare}
-                className="sims4-btn-confirm w-full h-11 rounded-full inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-display font-extrabold cursor-pointer disabled:opacity-50"
+                className="w-full h-10 rounded-xl bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] inline-flex items-center justify-center gap-2 text-xs font-extrabold cursor-pointer disabled:opacity-50 transition-all active:translate-y-[1px]"
               >
                 <Share2 className="w-4 h-4 stroke-[2.5]" />
                 <span>Share Card Externally</span>
@@ -545,7 +562,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                   type="button"
                   disabled={!card || rendering}
                   onClick={handleDownloadPng}
-                  className="sims4-btn h-10 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
+                  className="h-9 px-3 rounded-xl bg-[#FFFDF7] hover:bg-[#F4E8CC] border-2 border-[#1E1B18]/30 hover:border-[#1E1B18] inline-flex items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Save PNG</span>
@@ -555,11 +572,11 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
                   type="button"
                   disabled={!card || rendering}
                   onClick={handleCopyImage}
-                  className="sims4-btn h-10 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
+                  className="h-9 px-3 rounded-xl bg-[#FFFDF7] hover:bg-[#F4E8CC] border-2 border-[#1E1B18]/30 hover:border-[#1E1B18] inline-flex items-center justify-center gap-1.5 text-xs font-extrabold text-[#1B1815] cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   {copiedImage ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <Check className="w-3.5 h-3.5 text-emerald-700" />
                       <span>Copied PNG</span>
                     </>
                   ) : (
@@ -572,7 +589,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
               </div>
 
               {statusMessage && (
-                <p className="text-center text-[13px] font-bold text-[#07226B]">
+                <p className="text-center text-[12.5px] font-extrabold text-[#1B1815]">
                   {statusMessage}
                 </p>
               )}

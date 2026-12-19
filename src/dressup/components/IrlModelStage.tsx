@@ -14,6 +14,7 @@ import {
 import { IRL_MODEL_LOOKS, IrlModelLook } from '../data/irlModels';
 import { WardrobeItem } from '../types/wardrobe';
 import { ItemArtwork } from './ItemArtwork';
+import { SizeMeasurementsCard } from './SizeMeasurementsCard';
 
 export interface IrlCheckoutSelection {
   look: IrlModelLook;
@@ -338,6 +339,15 @@ export const IrlModelStage: React.FC<IrlModelStageProps> = ({
                         })}
                       </div>
                     )}
+
+                    {/* Auto-Displayed Measurements for Selected Size */}
+                    <SizeMeasurementsCard
+                      item={item}
+                      selectedSize={chosenSize}
+                      theme="editorial"
+                      compact
+                      className="mt-2"
+                    />
 
                     {/* Direct IRL Purchase Controls */}
                     <div

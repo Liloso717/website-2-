@@ -133,20 +133,20 @@ export function TipArtistDialog({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain rounded-[28px] border border-white/15 bg-gradient-to-b from-[#17130F] via-[#120F0C] to-[#0B0907] text-[#FAF7F0] shadow-[0_28px_70px_rgba(0,0,0,0.75)] p-5 sm:p-6 space-y-5"
+        className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain rounded-2xl border-2 border-[#1E1B18] bg-[#FAF3E1] text-[#1B1815] shadow-[6px_6px_0_#1E1B18] p-5 sm:p-6 space-y-5"
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="flex items-start justify-between gap-3 border-b-2 border-[#1E1B18]/15 pb-4">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#F3D98B] via-[#E5A93B] to-[#C84B1C] text-[#14110B] flex items-center justify-center shadow-lg shrink-0">
+            <span className="w-11 h-11 rounded-[12px] bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815] flex items-center justify-center shrink-0">
               <DollarSign className="w-5 h-5" strokeWidth={2.8} />
             </span>
             <div className="min-w-0">
-              <div className="text-[12px] font-mono uppercase tracking-[0.18em] text-[#F3D98B]">
+              <div className="text-[12px] font-mono font-bold uppercase tracking-[0.16em] text-[#5D564E]">
                 Direct Artist Support
               </div>
               <h2
-                className="text-xl sm:text-2xl font-semibold text-white leading-tight"
+                className="text-xl sm:text-2xl font-extrabold text-[#1B1815] leading-tight"
                 style={{ fontFamily: 'var(--font-heading)' }}
               >
                 Tip Mrbiggs717o
@@ -158,7 +158,7 @@ export function TipArtistDialog({
             type="button"
             onClick={onClose}
             aria-label="Close tip dialog"
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+            className="w-9 h-9 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815] flex items-center justify-center cursor-pointer shrink-0 active:translate-y-[1px] transition-all"
           >
             <X className="w-4 h-4" strokeWidth={2.4} />
           </button>
@@ -176,12 +176,18 @@ export function TipArtistDialog({
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Preset Tip Amounts */}
             <div className="space-y-2">
-              <label className="block text-[13px] font-mono uppercase tracking-[0.14em] text-white/70">
+              <label className="block text-[13px] font-mono font-bold uppercase tracking-[0.12em] text-[#5D564E]">
                 Choose Tip Amount (USD)
               </label>
               <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                {PRESET_AMOUNTS.map((amt) => {
+                {PRESET_AMOUNTS.map((amt, idx) => {
                   const isActive = !customAmount.trim() && selectedAmount === amt;
+                  const activeBg =
+                    idx % 3 === 0
+                      ? 'bg-[#FFD23F] text-[#1B1815]'
+                      : idx % 3 === 1
+                      ? 'bg-[#5EA2FF] text-[#14171F]'
+                      : 'bg-[#34C786] text-[#151916]';
                   return (
                     <button
                       key={amt}
@@ -192,10 +198,10 @@ export function TipArtistDialog({
                         setCustomAmount('');
                         setSelectedAmount(amt);
                       }}
-                      className={`h-11 rounded-xl text-sm font-bold tabular-nums cursor-pointer border transition-all ${
+                      className={`h-11 rounded-[10px] text-sm font-extrabold tabular-nums cursor-pointer border-2 border-[#1E1B18] active:translate-y-[1px] transition-all ${
                         isActive
-                          ? 'bg-[#F3D98B] text-[#14110B] border-[#FAF0CA] shadow-[0_6px_18px_rgba(243,217,139,0.35)]'
-                          : 'bg-white/[0.06] text-white border-white/15 hover:bg-white/12'
+                          ? `${activeBg} shadow-[2px_2px_0_#1E1B18]`
+                          : 'bg-[#FFFDF7] text-[#1B1815] hover:bg-[#FFD23F]/40'
                       }`}
                     >
                       ${amt}
@@ -205,7 +211,7 @@ export function TipArtistDialog({
               </div>
 
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[#F3D98B]">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-black text-[#1B1815]">
                   $
                 </span>
                 <input
@@ -217,19 +223,25 @@ export function TipArtistDialog({
                   onChange={(e) => setCustomAmount(e.target.value)}
                   placeholder="Or enter custom amount..."
                   aria-label="Custom tip amount in USD"
-                  className="w-full h-11 pl-8 pr-4 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-sm font-semibold text-white placeholder:text-white/40 focus:outline-none transition-colors tabular-nums"
+                  className="w-full h-11 pl-8 pr-4 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 focus:border-[#1E1B18] text-sm font-bold text-[#1B1815] placeholder:text-[#8E867B] focus:outline-none transition-colors tabular-nums"
                 />
               </div>
             </div>
 
             {/* Payment Method */}
             <div className="space-y-2">
-              <label className="block text-[13px] font-mono uppercase tracking-[0.14em] text-white/70">
+              <label className="block text-[13px] font-mono font-bold uppercase tracking-[0.12em] text-[#5D564E]">
                 Payment Method
               </label>
               <div className="flex flex-wrap gap-1.5">
-                {PAYMENT_METHODS.map((method) => {
+                {PAYMENT_METHODS.map((method, idx) => {
                   const active = paymentMethod === method;
+                  const activeTone =
+                    idx % 3 === 0
+                      ? 'bg-[#5EA2FF] text-[#14171F]'
+                      : idx % 3 === 1
+                      ? 'bg-[#34C786] text-[#151916]'
+                      : 'bg-[#FFD23F] text-[#1B1815]';
                   return (
                     <button
                       key={method}
@@ -238,10 +250,10 @@ export function TipArtistDialog({
                         playIpodSound('click');
                         setPaymentMethod(method);
                       }}
-                      className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer border transition-colors inline-flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 min-h-[34px] rounded-[10px] text-xs font-extrabold cursor-pointer border-2 border-[#1E1B18] active:translate-y-[1px] transition-all inline-flex items-center gap-1.5 ${
                         active
-                          ? 'bg-[#EE6B20] border-[#FF9C59] text-white'
-                          : 'bg-white/[0.05] border-white/15 text-white/80 hover:bg-white/12'
+                          ? `${activeTone} shadow-[2px_2px_0_#1E1B18]`
+                          : 'bg-[#FFFDF7] text-[#1B1815] hover:bg-[#FFD23F]/40'
                       }`}
                     >
                       {active && <Check className="w-3 h-3" strokeWidth={2.8} />}
@@ -255,7 +267,7 @@ export function TipArtistDialog({
             {/* Supporter Details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[13px] font-semibold text-white/75 mb-1">
+                <label className="block text-[13px] font-bold text-[#1B1815] mb-1">
                   Your Name *
                 </label>
                 <input
@@ -265,11 +277,11 @@ export function TipArtistDialog({
                   value={supporterName}
                   onChange={(e) => setSupporterName(e.target.value)}
                   placeholder="Display name"
-                  className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 focus:border-[#1E1B18] text-xs sm:text-sm text-[#1B1815] placeholder:text-[#8E867B] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[13px] font-semibold text-white/75 mb-1">
+                <label className="block text-[13px] font-bold text-[#1B1815] mb-1">
                   @Handle (Optional)
                 </label>
                 <input
@@ -278,13 +290,13 @@ export function TipArtistDialog({
                   value={supporterHandle}
                   onChange={(e) => setSupporterHandle(e.target.value)}
                   placeholder="@yourhandle"
-                  className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 focus:border-[#1E1B18] text-xs sm:text-sm text-[#1B1815] placeholder:text-[#8E867B] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[13px] font-semibold text-white/75 mb-1">
+              <label className="block text-[13px] font-bold text-[#1B1815] mb-1">
                 Shoutout Note (Optional)
               </label>
               <input
@@ -293,12 +305,12 @@ export function TipArtistDialog({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Drop a song request or note for Biggs..."
-                className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 focus:border-[#1E1B18] text-xs sm:text-sm text-[#1B1815] placeholder:text-[#8E867B] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-[13px] font-semibold text-white/75 mb-1">
+              <label className="block text-[13px] font-bold text-[#1B1815] mb-1">
                 Receipt Email (Optional · Kept Private)
               </label>
               <input
@@ -307,14 +319,14 @@ export function TipArtistDialog({
                 value={receiptEmail}
                 onChange={(e) => setReceiptEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full h-10 px-3.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-[#F3D98B] text-xs sm:text-sm text-white placeholder:text-white/35 focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 focus:border-[#1E1B18] text-xs sm:text-sm text-[#1B1815] placeholder:text-[#8E867B] focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting || activeAmount < 1}
-              className="w-full h-12 rounded-xl bg-gradient-to-r from-[#F3D98B] via-[#EE9B2E] to-[#E8531E] hover:brightness-110 text-[#14110B] text-sm font-extrabold tracking-wide cursor-pointer inline-flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 transition-all border-0"
+              className="w-full h-12 rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] text-sm font-extrabold tracking-wide cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 active:translate-y-[1px] transition-all"
             >
               <Send className="w-4 h-4" strokeWidth={2.5} />
               <span className="tabular-nums">
@@ -328,10 +340,10 @@ export function TipArtistDialog({
 
         {/* Recent Supporter Shoutouts */}
         {recentTips.length > 0 && (
-          <div className="pt-3 border-t border-white/10 space-y-2.5">
-            <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-[0.14em] text-[#F3D98B]">
+          <div className="pt-3 border-t-2 border-[#1E1B18]/15 space-y-2.5">
+            <div className="flex items-center justify-between text-[13px] font-mono font-bold uppercase tracking-[0.14em] text-[#5D564E]">
               <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3.5 h-3.5 text-[#1B1815]" />
                 <span>Recent Supporters ({recentTips.length})</span>
               </span>
             </div>
@@ -339,25 +351,25 @@ export function TipArtistDialog({
               {recentTips.slice(0, 6).map((tip) => (
                 <div
                   key={tip.tipId}
-                  className="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2.5"
+                  className="px-3 py-2 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 flex items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0 flex items-center gap-2">
-                    <Heart className="w-3.5 h-3.5 text-[#EE6B20] shrink-0 fill-current" />
+                    <Heart className="w-3.5 h-3.5 text-[#E11D48] shrink-0 fill-current" />
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-white truncate">
+                      <div className="text-xs font-extrabold text-[#1B1815] truncate">
                         {tip.supporterName}
                         {tip.supporterHandle ? (
-                          <span className="text-white/50 font-normal ml-1">
+                          <span className="text-[#5D564E] font-normal ml-1">
                             {tip.supporterHandle}
                           </span>
                         ) : null}
                       </div>
                       {tip.note && (
-                        <div className="text-[13px] text-white/60 truncate">{tip.note}</div>
+                        <div className="text-[13px] text-[#5D564E] truncate">{tip.note}</div>
                       )}
                     </div>
                   </div>
-                  <span className="text-xs font-mono font-bold text-[#F3D98B] tabular-nums shrink-0">
+                  <span className="text-xs font-mono font-black text-[#151916] bg-[#FFD23F] border border-[#1E1B18] rounded-md px-2 py-0.5 tabular-nums shrink-0">
                     ${tip.amountUsd.toFixed(tip.amountUsd % 1 === 0 ? 0 : 2)}
                   </span>
                 </div>

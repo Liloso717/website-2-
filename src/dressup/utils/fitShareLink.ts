@@ -8,6 +8,7 @@ export interface ShareableFitData {
   itemIds: string[];
   modelBaseId?: AvatarModelBaseId;
   name?: string;
+  autoShop?: boolean;
 }
 
 const VALID_COLORWAYS = new Set<string>(SUIT_COLORWAYS.map((c) => c.id));
@@ -42,6 +43,9 @@ export function encodeFitToUrl(data: ShareableFitData): string {
   if (data.name && data.name.trim()) {
     payload.n = data.name.trim().slice(0, 32);
   }
+  if (data.autoShop) {
+    payload.s = '1';
+  }
 
   const encoded = Object.entries(payload)
     .map(([k, v]) => `${k}:${encodeURIComponent(v)}`)
@@ -72,6 +76,7 @@ export function decodeFitFromSearch(search: string): ShareableFitData | null {
     let modelBaseId: AvatarModelBaseId | undefined;
     let itemIds: string[] = [];
     let name: string | undefined;
+    let autoShop = false;
 
     for (const part of raw.split(',')) {
       const sepIdx = part.indexOf(':');
@@ -92,10 +97,12 @@ export function decodeFitFromSearch(search: string): ShareableFitData | null {
           .slice(0, 12);
       } else if (key === 'n' && val.trim()) {
         name = val.trim().slice(0, 32);
+      } else if (key === 's' && val === '1') {
+        autoShop = true;
       }
     }
 
-    return { colorwayId, backdropId, modelBaseId, itemIds, name };
+    return { colorwayId, backdropId, modelBaseId, itemIds, name, autoShop };
   } catch {
     return null;
   }

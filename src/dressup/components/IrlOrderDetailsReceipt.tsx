@@ -17,6 +17,7 @@ import { WardrobeItem } from '../types/wardrobe';
 import { IrlModelLook } from '../data/irlModels';
 import { getItemPartnerListing } from '../data/wardrobe';
 import { ItemArtwork } from './ItemArtwork';
+import { SizeMeasurementsCard } from './SizeMeasurementsCard';
 import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
 import {
@@ -587,6 +588,14 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
                               </select>
                             )}
                           </div>
+
+                          <SizeMeasurementsCard
+                            item={item}
+                            selectedSize={chosenSize}
+                            theme="editorial"
+                            compact
+                            className="mt-2"
+                          />
                         </div>
 
                         {/* Right Column: Orange Sale Price + Strikethrough Retail + Qty */}

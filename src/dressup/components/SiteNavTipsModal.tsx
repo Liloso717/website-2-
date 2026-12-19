@@ -192,19 +192,19 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            className="w-full max-w-[640px] max-h-[90dvh] rounded-3xl bg-white border border-slate-200/90 shadow-[0_24px_64px_rgba(15,23,42,0.28)] overflow-hidden flex flex-col text-[#0F172A]"
+            className="w-full max-w-[640px] max-h-[90dvh] rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[6px_6px_0_#1E1B18] overflow-hidden flex flex-col text-[#1B1815]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200/80 shrink-0">
+            <div className="flex items-center justify-between gap-3 px-5 py-4 bg-[#FAF3E1] border-b-2 border-[#1E1B18]/15 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-2xl bg-[#0F172A] text-white flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-[10px] bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815] flex items-center justify-center shrink-0">
                   <Compass className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="font-display font-extrabold text-base sm:text-lg leading-tight tracking-tight truncate">
+                  <h2 className="font-display font-extrabold text-base sm:text-lg leading-tight tracking-tight truncate text-[#1B1815]">
                     Site Navigation &amp; Tips
                   </h2>
-                  <p className="text-xs text-slate-500 truncate">
+                  <p className="text-xs font-semibold text-[#5D564E] truncate">
                     Quick guide for navigating the 3D Rack, Dress Up Studio &amp; Lookbook
                   </p>
                 </div>
@@ -218,28 +218,29 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                   onClose();
                 }}
                 aria-label="Close navigation guide"
-                className="w-9 h-9 rounded-full border border-slate-200 hover:border-slate-400 hover:bg-slate-50 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-[10px] border-2 border-[#1E1B18] bg-[#FFFDF7] hover:bg-[#FFD23F] shadow-[2px_2px_0_#1E1B18] flex items-center justify-center text-[#1B1815] active:translate-y-[1px] transition-all cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Mode Tab Switcher */}
-            <div className="px-5 pt-3 pb-2 border-b border-slate-100 shrink-0">
+            <div className="px-5 pt-3 pb-2.5 bg-[#FFFDF7] border-b-2 border-[#1E1B18]/15 shrink-0">
               <div
                 role="tablist"
                 aria-label="Navigation tip sections"
-                className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100"
+                className="flex flex-wrap items-center gap-2"
               >
                 {(
                   [
-                    { id: 'rack' as const, label: 'Order Rack', icon: Tag },
-                    { id: 'queue' as const, label: 'Dress Up', icon: Sparkles },
-                    { id: 'lookbook' as const, label: 'Lookbook & Locker', icon: Trophy },
+                    { id: 'rack' as const, label: 'Order Rack', icon: Tag, tone: 'bg-[#FFD23F] text-[#1B1815]' },
+                    { id: 'queue' as const, label: 'Dress Up', icon: Sparkles, tone: 'bg-[#5EA2FF] text-[#14171F]' },
+                    { id: 'lookbook' as const, label: 'Lookbook & Locker', icon: Trophy, tone: 'bg-[#34C786] text-[#151916]' },
                     {
                       id: 'shortcuts' as const,
                       label: 'Shortcuts',
                       icon: Keyboard,
+                      tone: 'bg-[#FFD23F] text-[#1B1815]',
                     },
                   ]
                 ).map((tab) => {
@@ -256,10 +257,10 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                         haptics.triggerTap();
                         setActiveTab(tab.id);
                       }}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border-2 border-[#1E1B18] text-xs font-extrabold whitespace-nowrap active:translate-y-[1px] transition-all cursor-pointer ${
                         active
-                          ? 'bg-white text-[#0F172A] shadow-xs'
-                          : 'text-slate-600 hover:text-[#0F172A]'
+                          ? `${tab.tone} shadow-[2px_2px_0_#1E1B18]`
+                          : 'bg-[#FAF3E1] text-[#1B1815] hover:bg-[#FFD23F]/40'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -271,28 +272,28 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto sims4-scroll px-5 py-4">
+            <div className="flex-1 min-h-0 overflow-y-auto sims4-scroll px-5 py-4 bg-[#FFFDF7]">
               {activeTab === 'shortcuts' ? (
                 <div className="space-y-3">
                   <div>
-                    <h3 className="font-display font-bold text-sm text-[#0F172A]">
+                    <h3 className="font-display font-extrabold text-sm text-[#1B1815]">
                       Keyboard &amp; Touch Gestures
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs font-semibold text-[#5D564E] mt-0.5">
                       Use keyboard shortcuts on desktop or swipe &amp; drag directly on mobile touchscreens.
                     </p>
                   </div>
 
-                  <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden">
+                  <div className="divide-y divide-[#1E1B18]/15 border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] rounded-2xl overflow-hidden">
                     {KEYBOARD_SHORTCUTS.map((row) => (
                       <div
                         key={row.keys}
-                        className="flex items-center justify-between gap-4 px-3.5 py-2.5 bg-white"
+                        className="flex items-center justify-between gap-4 px-3.5 py-2.5 bg-[#FAF3E1]"
                       >
-                        <span className="text-xs text-slate-700 font-medium">
+                        <span className="text-xs text-[#1B1815] font-bold">
                           {row.action}
                         </span>
-                        <kbd className="font-mono-tabular text-[13px] font-bold px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-[#0F172A] shrink-0">
+                        <kbd className="font-mono-tabular text-[12px] font-black px-2 py-0.5 rounded-md bg-[#FFD23F] border border-[#1E1B18] text-[#1B1815] shrink-0">
                           {row.keys}
                         </kbd>
                       </div>
@@ -300,30 +301,30 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                    <div className="rounded-xl bg-[#FAF3E1]/80 border border-[#1E1B18]/15 p-3">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#1B1815]">
-                        <MousePointerClick className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                    <div className="rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] p-3">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815]">
+                        <MousePointerClick className="w-3.5 h-3.5 text-[#1B1815]" />
                         <span>Drag &amp; Drop</span>
                       </div>
-                      <p className="mt-1 text-[13px] leading-relaxed text-[#5E5242]">
+                      <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#5D564E]">
                         Drag pieces from the Wardrobe or bottom Hang-Tag Rail straight onto the model.
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#FAF3E1]/80 border border-[#1E1B18]/15 p-3">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#1B1815]">
-                        <RotateCw className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                    <div className="rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] p-3">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815]">
+                        <RotateCw className="w-3.5 h-3.5 text-[#1B1815]" />
                         <span>360° Pedestal</span>
                       </div>
-                      <p className="mt-1 text-[13px] leading-relaxed text-[#5E5242]">
+                      <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#5D564E]">
                         Drag horizontally across the turntable disc to rotate through all 6 angles.
                       </p>
                     </div>
-                    <div className="rounded-xl bg-[#FAF3E1]/80 border border-[#1E1B18]/15 p-3">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#1B1815]">
-                        <ShoppingBag className="w-3.5 h-3.5 text-[#0D2F8A]" />
+                    <div className="rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] p-3">
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1B1815]">
+                        <ShoppingBag className="w-3.5 h-3.5 text-[#1B1815]" />
                         <span>IRL Checkout</span>
                       </div>
-                      <p className="mt-1 text-[13px] leading-relaxed text-[#5E5242]">
+                      <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#5D564E]">
                         Click Shop Fit to buy partner pieces or print a signed receipt onto the 3D Order Rack.
                       </p>
                     </div>
@@ -333,10 +334,10 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-display font-extrabold text-base text-[#0F172A]">
+                      <h3 className="font-display font-extrabold text-base text-[#1B1815]">
                         {MODE_TIPS[activeTab].title}
                       </h3>
-                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                      <p className="text-xs font-semibold text-[#5D564E] mt-0.5 leading-relaxed">
                         {MODE_TIPS[activeTab].subtitle}
                       </p>
                     </div>
@@ -345,7 +346,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleJump(activeTab)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap active:translate-y-[1px] transition-all cursor-pointer shrink-0"
                       >
                         <span>Go Here</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -353,40 +354,48 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                     )}
                   </div>
 
-                  <ol className="divide-y divide-slate-100 border border-slate-200/80 rounded-2xl overflow-hidden">
-                    {MODE_TIPS[activeTab].tips.map((tip, idx) => (
-                      <li
-                        key={tip.title}
-                        className="px-4 py-3 bg-white flex items-start gap-3"
-                      >
-                        <span className="font-mono-tabular text-[13px] font-bold text-slate-400 pt-0.5 shrink-0">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-xs sm:text-[13px] font-bold text-[#0F172A]">
-                              {tip.title}
-                            </h4>
-                            {tip.badge && (
-                              <kbd className="font-mono-tabular text-[12px] font-bold px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 shrink-0">
-                                {tip.badge}
-                              </kbd>
-                            )}
+                  <ol className="divide-y divide-[#1E1B18]/15 border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] rounded-2xl overflow-hidden">
+                    {MODE_TIPS[activeTab].tips.map((tip, idx) => {
+                      const numTone =
+                        idx % 3 === 0
+                          ? 'bg-[#FFD23F] text-[#1B1815]'
+                          : idx % 3 === 1
+                          ? 'bg-[#5EA2FF] text-[#14171F]'
+                          : 'bg-[#34C786] text-[#151916]';
+                      return (
+                        <li
+                          key={tip.title}
+                          className="px-4 py-3 bg-[#FAF3E1] flex items-start gap-3"
+                        >
+                          <span className={`font-mono-tabular text-[11px] font-black px-1.5 py-0.5 rounded-md border border-[#1E1B18] shrink-0 mt-0.5 ${numTone}`}>
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <h4 className="text-xs sm:text-[13px] font-extrabold text-[#1B1815]">
+                                {tip.title}
+                              </h4>
+                              {tip.badge && (
+                                <kbd className="font-mono-tabular text-[11px] font-black px-1.5 py-0.5 rounded bg-[#FFFDF7] border border-[#1E1B18] text-[#1B1815] shrink-0">
+                                  {tip.badge}
+                                </kbd>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs font-medium text-[#5D564E] leading-relaxed">
+                              {tip.detail}
+                            </p>
                           </div>
-                          <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-                            {tip.detail}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
+                        </li>
+                      );
+                    })}
                   </ol>
                 </div>
               )}
             </div>
 
             {/* Footer: Quick Tip Bar Toggle + Done CTA */}
-            <div className="px-5 py-3 border-t border-slate-200/80 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <div className="px-5 py-3 border-t-2 border-[#1E1B18]/15 bg-[#FAF3E1] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <label className="inline-flex items-center gap-2 text-xs font-extrabold text-[#1B1815] cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={showTipBar}
@@ -395,7 +404,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                     haptics.triggerTap();
                     onToggleTipBar();
                   }}
-                  className="w-4 h-4 accent-[#0F172A] rounded cursor-pointer"
+                  className="w-4 h-4 accent-[#1E1B18] rounded cursor-pointer"
                 />
                 <span>Show quick nav tip bar</span>
               </label>
@@ -407,7 +416,7 @@ export const SiteNavTipsModal: React.FC<SiteNavTipsModalProps> = ({
                   haptics.triggerTap();
                   onClose();
                 }}
-                className="px-4 py-2 rounded-full bg-[#1B1815] hover:bg-[#0D2F8A] text-[#FFFDF7] text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap active:translate-y-[1px] transition-all cursor-pointer"
               >
                 Got It
               </button>

@@ -14,8 +14,10 @@ import {
   LogOut,
   Mic,
   MicOff,
+  Plus,
   Radio,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   CommunityChatMessage,
@@ -72,119 +74,8 @@ function getVoiceAudioContext(): AudioContext | null {
   return sharedVoiceAudioCtx;
 }
 
-function playVoiceUiSound(kind: VoiceUiSound): void {
-  const ctx = getVoiceAudioContext();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-
-  try {
-    if (kind === 'open' || kind === 'close') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      const startFreq = kind === 'open' ? 260 : 540;
-      const endFreq = kind === 'open' ? 580 : 230;
-      osc.frequency.setValueAtTime(startFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.09);
-
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.09, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.12);
-      return;
-    }
-
-    if (kind === 'join' || kind === 'leave') {
-      const notes = kind === 'join' ? [523.25, 783.99] : [783.99, 523.25];
-      notes.forEach((freq, idx) => {
-        const t = now + idx * 0.08;
-        const osc = ctx.createOscillator();
-        const overtone = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const overGain = ctx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, t);
-
-        overtone.type = 'triangle';
-        overtone.frequency.setValueAtTime(freq * 2, t);
-
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(0.085, t + 0.014);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-
-        overGain.gain.setValueAtTime(0.0001, t);
-        overGain.gain.linearRampToValueAtTime(0.02, t + 0.014);
-        overGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
-
-        osc.connect(gain);
-        overtone.connect(overGain);
-        gain.connect(ctx.destination);
-        overGain.connect(ctx.destination);
-
-        osc.start(t);
-        overtone.start(t);
-        osc.stop(t + 0.28);
-        overtone.stop(t + 0.19);
-      });
-      return;
-    }
-
-    if (kind === 'hand') {
-      const notes = [587.33, 880];
-      notes.forEach((freq, idx) => {
-        const t = now + idx * 0.065;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(0.07, t + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.18);
-      });
-      return;
-    }
-
-    if (kind === 'react') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(660, now);
-      osc.frequency.exponentialRampToValueAtTime(880, now + 0.065);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.06, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.09);
-      return;
-    }
-
-    // Subtle mute toggle tick
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(420, now);
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.045);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.055, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.06);
-  } catch {
-    // Audio playback safely ignored if browser policy blocks context
-  }
+function playVoiceUiSound(_kind: VoiceUiSound): void {
+  // UI button press sounds are disabled; real voice audio streams remain unaffected.
 }
 
 const TONE_GRADIENTS: Record<ToyTone, string> = {
@@ -357,6 +248,23 @@ export const VoiceChatMorphCard: React.FC<VoiceChatMorphCardProps> = ({
   const [isHoldTalking, setIsHoldTalking] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [createSpaceOpen, setCreateSpaceOpen] = useState(false);
+  const [spaceTitleDraft, setSpaceTitleDraft] = useState('');
+  const [spaceTopicDraft, setSpaceTopicDraft] = useState('');
+  const [customSpaceTitle, setCustomSpaceTitle] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('wclub_custom_space_title_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [customSpaceTopic, setCustomSpaceTopic] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('wclub_custom_space_topic_v1') || '';
+    } catch {
+      return '';
+    }
+  });
 
   const pillButtonRef = useRef<HTMLButtonElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -862,6 +770,25 @@ export const VoiceChatMorphCard: React.FC<VoiceChatMorphCardProps> = ({
     );
   };
 
+  const handleStartCustomSpace = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedTitle = spaceTitleDraft.trim().slice(0, 64) || 'Live WClub Space';
+    const cleanedTopic = spaceTopicDraft.trim().slice(0, 100);
+    setCustomSpaceTitle(cleanedTitle);
+    setCustomSpaceTopic(cleanedTopic);
+    try {
+      window.localStorage.setItem('wclub_custom_space_title_v1', cleanedTitle);
+      window.localStorage.setItem('wclub_custom_space_topic_v1', cleanedTopic);
+    } catch {
+      // Ignore storage errors
+    }
+    setSpaceTitleDraft('');
+    setSpaceTopicDraft('');
+    setCreateSpaceOpen(false);
+    openCard();
+    handleJoinAs('speaker');
+  };
+
   const handleLeaveRoom = async (closeDialogAfter = true) => {
     if (isLeaving) return;
     // Synchronously halt any RAF/heartbeat writes before deleting active presence records
@@ -1026,113 +953,135 @@ export const VoiceChatMorphCard: React.FC<VoiceChatMorphCardProps> = ({
         </AnimatePresence>
 
         {/* FIXED STAGE: height never shifts surrounding layout */}
-        <div className="relative w-full h-[68px] flex items-center justify-center overflow-visible z-50">
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div className="relative w-full min-h-[68px] flex flex-col items-center justify-center overflow-visible z-50">
+          <div className="w-full flex items-center justify-center pointer-events-none">
             {!isCardSurface ? (
-              /* COLLAPSED SPACES BAR — ONLY REAL IN-ROOM PARTICIPANTS */
-              <motion.button
-                ref={pillButtonRef}
-                type="button"
-                layoutId="voice-chat-surface"
-                onClick={openCard}
-                transition={surfaceSpring}
-                aria-expanded={false}
-                aria-label={
-                  activeParticipants.length > 0
-                    ? `Open TheWclubbiggs Space with ${activeParticipants.length} live`
-                    : 'Open TheWclubbiggs Live Space'
-                }
-                style={{ borderRadius: 9999 }}
-                className={`pointer-events-auto group inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 min-h-[46px] bg-[#12131A] hover:bg-[#191B26] border shadow-[0_10px_28px_rgba(15,18,32,0.28)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 transition-colors ${
-                  hasActiveTalker
-                    ? 'border-emerald-400/45 shadow-[0_10px_30px_rgba(16,185,129,0.22)]'
-                    : 'border-violet-400/25'
-                }`}
-              >
-                {/* Spaces Live Waveform Badge */}
-                <motion.div
-                  layoutId="voice-live-badge"
+              /* COLLAPSED SPACES BAR + CREATE A SPACE BUTTON */
+              <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2">
+                <motion.button
+                  ref={pillButtonRef}
+                  type="button"
+                  layoutId="voice-chat-surface"
+                  onClick={() => {
+                    setCreateSpaceOpen(false);
+                    openCard();
+                  }}
                   transition={surfaceSpring}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${
+                  aria-expanded={false}
+                  aria-label={
+                    activeParticipants.length > 0
+                      ? `Open ${customSpaceTitle || 'TheWclubbiggs Space'} with ${activeParticipants.length} live`
+                      : `Open ${customSpaceTitle || 'TheWclubbiggs Live Space'}`
+                  }
+                  style={{ borderRadius: 9999 }}
+                  className={`group inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 min-h-[46px] bg-[#12131A] hover:bg-[#191B26] border shadow-[0_10px_28px_rgba(15,18,32,0.28)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 transition-colors ${
                     hasActiveTalker
-                      ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
-                      : activeParticipants.length > 0
-                        ? 'bg-violet-500/20 border-violet-400/35 text-violet-200'
-                        : 'bg-white/8 border-white/12 text-slate-300'
+                      ? 'border-emerald-400/45 shadow-[0_10px_30px_rgba(16,185,129,0.22)]'
+                      : 'border-violet-400/25'
                   }`}
                 >
-                  <SpacesWaveform
-                    active={hasActiveTalker}
-                    color={hasActiveTalker ? 'emerald' : 'violet'}
-                  />
-                  <span className="text-[12px] font-extrabold tracking-wide uppercase">
-                    {activeParticipants.length > 0 ? 'Live' : 'Space'}
-                  </span>
-                </motion.div>
+                  {/* Spaces Live Waveform Badge */}
+                  <motion.div
+                    layoutId="voice-live-badge"
+                    transition={surfaceSpring}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${
+                      hasActiveTalker
+                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                        : activeParticipants.length > 0
+                          ? 'bg-violet-500/20 border-violet-400/35 text-violet-200'
+                          : 'bg-white/8 border-white/12 text-slate-300'
+                    }`}
+                  >
+                    <SpacesWaveform
+                      active={hasActiveTalker}
+                      color={hasActiveTalker ? 'emerald' : 'violet'}
+                    />
+                    <span className="text-[12px] font-extrabold tracking-wide uppercase">
+                      {activeParticipants.length > 0 ? 'Live' : 'Space'}
+                    </span>
+                  </motion.div>
 
-                {/* Real participants' own profile pics (active talker gets glowing emerald border) */}
-                {pillParticipants.length > 0 && (
-                  <div className="flex items-center">
-                    <div className="flex items-center -space-x-2">
-                      {pillParticipants.map((p) => (
-                        <motion.div
-                          key={p.participantId}
-                          layoutId={`voice-seat-${p.participantId}`}
-                          transition={surfaceSpring}
-                          className="relative"
-                        >
-                          <ParticipantAvatar
-                            name={p.displayName}
-                            avatarUrl={p.avatarDataUrl}
-                            tone={p.avatarTone || 'navy'}
-                            sizeClass="w-7 h-7"
-                            shapeClass="rounded-full"
-                            talking={isParticipantTalking(p)}
-                            compactGlow
-                          />
-                        </motion.div>
-                      ))}
+                  {/* Real participants' own profile pics (active talker gets glowing emerald border) */}
+                  {pillParticipants.length > 0 && (
+                    <div className="flex items-center">
+                      <div className="flex items-center -space-x-2">
+                        {pillParticipants.map((p) => (
+                          <motion.div
+                            key={p.participantId}
+                            layoutId={`voice-seat-${p.participantId}`}
+                            transition={surfaceSpring}
+                            className="relative"
+                          >
+                            <ParticipantAvatar
+                              name={p.displayName}
+                              avatarUrl={p.avatarDataUrl}
+                              tone={p.avatarTone || 'navy'}
+                              sizeClass="w-7 h-7"
+                              shapeClass="rounded-full"
+                              talking={isParticipantTalking(p)}
+                              compactGlow
+                            />
+                          </motion.div>
+                        ))}
+                      </div>
+
+                      {overflowCount > 0 && (
+                        <span className="ml-1.5 px-1.5 h-6 rounded-full bg-white/10 border border-white/15 text-[12px] font-extrabold text-white/90 flex items-center justify-center tabular-nums">
+                          +{overflowCount}
+                        </span>
+                      )}
                     </div>
+                  )}
 
-                    {overflowCount > 0 && (
-                      <span className="ml-1.5 px-1.5 h-6 rounded-full bg-white/10 border border-white/15 text-[12px] font-extrabold text-white/90 flex items-center justify-center tabular-nums">
-                        +{overflowCount}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-xs font-extrabold text-white whitespace-nowrap truncate max-w-[160px]">
+                      {primaryTalker
+                        ? `${primaryTalker.displayName.split(' ')[0]} talking`
+                        : joined
+                          ? role === 'speaker'
+                            ? muted
+                              ? 'In Space · Muted'
+                              : 'On Stage'
+                            : handRaised
+                              ? 'Hand Raised'
+                              : 'Listening'
+                          : activeParticipants.length > 0
+                            ? `${activeParticipants.length} in Space`
+                            : customSpaceTitle || 'Live Space'}
+                    </span>
+                    {raisedHandsQueue.length > 0 && (
+                      <span
+                        title={`${raisedHandsQueue.length} raised hand${raisedHandsQueue.length === 1 ? '' : 's'}`}
+                        className="text-[13px] font-bold text-amber-300 whitespace-nowrap tabular-nums"
+                      >
+                        ✋ {raisedHandsQueue.length}
+                      </span>
+                    )}
+                    {activeParticipants.length === 0 && (
+                      <span className="text-[13px] font-semibold text-violet-300 whitespace-nowrap">
+                        · Open
                       </span>
                     )}
                   </div>
-                )}
+                </motion.button>
 
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-xs font-extrabold text-white whitespace-nowrap truncate max-w-[140px]">
-                    {primaryTalker
-                      ? `${primaryTalker.displayName.split(' ')[0]} talking`
-                      : joined
-                        ? role === 'speaker'
-                          ? muted
-                            ? 'In Space · Muted'
-                            : 'On Stage'
-                          : handRaised
-                            ? 'Hand Raised'
-                            : 'Listening'
-                        : activeParticipants.length > 0
-                          ? `${activeParticipants.length} in Space`
-                          : 'Live Space'}
-                  </span>
-                  {raisedHandsQueue.length > 0 && (
-                    <span
-                      title={`${raisedHandsQueue.length} raised hand${raisedHandsQueue.length === 1 ? '' : 's'}`}
-                      className="text-[13px] font-bold text-amber-300 whitespace-nowrap tabular-nums"
-                    >
-                      ✋ {raisedHandsQueue.length}
-                    </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic(8);
+                    setCreateSpaceOpen((prev) => !prev);
+                  }}
+                  aria-expanded={createSpaceOpen}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[46px] rounded-full bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] text-xs font-extrabold cursor-pointer whitespace-nowrap active:translate-y-[1px] transition-all"
+                >
+                  {createSpaceOpen ? (
+                    <X className="w-3.5 h-3.5" strokeWidth={2.8} />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" strokeWidth={2.8} />
                   )}
-                  {activeParticipants.length === 0 && (
-                    <span className="text-[13px] font-semibold text-violet-300 whitespace-nowrap">
-                      · Open
-                    </span>
-                  )}
-                </div>
-              </motion.button>
+                  <span>{createSpaceOpen ? 'Close' : 'Create a Space'}</span>
+                </button>
+              </div>
             ) : (
               /* EXPANDED CLUBHOUSE / TWITTER SPACES STAGE */
               <motion.div
@@ -1200,7 +1149,7 @@ export const VoiceChatMorphCard: React.FC<VoiceChatMorphCardProps> = ({
                     </div>
 
                     <h3 className="mt-1.5 text-[15px] font-extrabold tracking-tight text-white leading-snug truncate">
-                      TheWclubbiggs Space
+                      {customSpaceTitle || 'TheWclubbiggs Space'}
                     </h3>
                     {primaryTalker ? (
                       <div className="mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold text-emerald-300 truncate">
@@ -1210,6 +1159,11 @@ export const VoiceChatMorphCard: React.FC<VoiceChatMorphCardProps> = ({
                             ? 'You are talking'
                             : `${primaryTalker.displayName.split(' ')[0]} is talking`}
                         </span>
+                      </div>
+                    ) : customSpaceTopic ? (
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-violet-300/90 truncate">
+                        <Radio className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{customSpaceTopic}</span>
                       </div>
                     ) : currentTrackTitle ? (
                       <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-violet-300/90 truncate">
@@ -1735,6 +1689,53 @@ export const VoiceChatMorphCard: React.FC<VoiceChatMorphCardProps> = ({
               </motion.div>
             )}
           </div>
+
+          {/* Inline Create a Space Composer */}
+          {!isCardSurface && createSpaceOpen && (
+            <form
+              onSubmit={handleStartCustomSpace}
+              className="mt-3 w-full max-w-md rounded-2xl bg-[#FFFDF7] border-2 border-[#1E1B18] shadow-[4px_4px_0_#1E1B18] p-3.5 space-y-2.5 animate-fadeIn"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#1B1815]">
+                  <Radio className="w-4 h-4 text-violet-600" />
+                  <span>Start a Live Space</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCreateSpaceOpen(false)}
+                  aria-label="Close Create a Space form"
+                  className="w-7 h-7 rounded-lg bg-[#FAF3E1] hover:bg-[#FFD23F] border border-[#1E1B18] inline-flex items-center justify-center text-[#1B1815] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <input
+                type="text"
+                maxLength={64}
+                required
+                value={spaceTitleDraft}
+                onChange={(e) => setSpaceTitleDraft(e.target.value)}
+                placeholder="Name your Space (e.g. Late Night Listening Party)"
+                className="w-full h-10 px-3 rounded-xl bg-white border-2 border-[#1E1B18]/20 focus:border-[#1E1B18] text-sm text-[#1B1815] placeholder:text-[#7A7062] focus:outline-none"
+              />
+              <input
+                type="text"
+                maxLength={100}
+                value={spaceTopicDraft}
+                onChange={(e) => setSpaceTopicDraft(e.target.value)}
+                placeholder="Topic or vibe (optional)"
+                className="w-full h-9 px-3 rounded-xl bg-white border-2 border-[#1E1B18]/20 focus:border-[#1E1B18] text-xs text-[#1B1815] placeholder:text-[#7A7062] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="w-full min-h-[40px] rounded-xl bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-[1px] transition-all"
+              >
+                <Mic className="w-3.5 h-3.5" strokeWidth={2.5} />
+                <span>Start Space &amp; Go Live</span>
+              </button>
+            </form>
+          )}
         </div>
       </LayoutGroup>
     </MotionConfig>

@@ -41,6 +41,7 @@ const Stage3DItemsOverlay = lazyWithRetry(() =>
   }))
 );
 import { ModelBaseZoomStage } from './ModelBaseZoomStage';
+import { SizeMeasurementsCard } from './SizeMeasurementsCard';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
 import {
   AvatarModelBaseId,
@@ -59,7 +60,6 @@ import {
   ReceiptPricingSummary,
 } from './OutfitReceiptPrinter';
 import {
-  AD_FREE_PASS_COST_WS,
   formatWs,
   getColorwayWCost,
   getItemWCost,
@@ -140,9 +140,6 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   ownedAvatarItemIds = [],
   onUnlockAvatarItems,
   onClaimBonusWs,
-  adFreeActive = false,
-  adFreeRemainingLabel = '',
-  onActivateAdFreePass,
   embedded = false,
 }) => {
   const haptics = useHaptics();
@@ -1365,76 +1362,84 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                                 )}
                               </div>
                             ) : (
-                              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                                <div
-                                  className="flex flex-wrap items-center gap-1.5"
-                                  role="group"
-                                  aria-label={`Select size for ${item.name}`}
-                                >
-                                  <span className="text-[12px] font-mono uppercase tracking-[0.12em] text-[#666159] mr-1">
-                                    Size
-                                  </span>
-                                  {listing.sizes.map((sz) => (
+                              <div className="space-y-2 pt-1">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <div
+                                    className="flex flex-wrap items-center gap-1.5"
+                                    role="group"
+                                    aria-label={`Select size for ${item.name}`}
+                                  >
+                                    <span className="text-[12px] font-mono uppercase tracking-[0.12em] text-[#666159] mr-1">
+                                      Size
+                                    </span>
+                                    {listing.sizes.map((sz) => (
+                                      <button
+                                        key={sz}
+                                        type="button"
+                                        onClick={() => {
+                                          soundEngine.playTick();
+                                          haptics.triggerTap();
+                                          setSelectedSizes((prev) => ({
+                                            ...prev,
+                                            [item.id]: sz,
+                                          }));
+                                        }}
+                                        className={`min-w-[32px] h-8 px-2 border text-[13px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
+                                          chosenSize === sz
+                                            ? 'bg-[#111111] border-[#111111] text-white'
+                                            : 'bg-white border-[#111111]/20 text-[#2E2B27] hover:border-[#111111]'
+                                        }`}
+                                      >
+                                        {sz}
+                                      </button>
+                                    ))}
+                                  </div>
+
+                                  {isDirectHouse ? (
                                     <button
-                                      key={sz}
                                       type="button"
                                       onClick={() => {
-                                        soundEngine.playTick();
-                                        haptics.triggerTap();
-                                        setSelectedSizes((prev) => ({
-                                          ...prev,
-                                          [item.id]: sz,
-                                        }));
+                                        soundEngine.playBuyClick();
+                                        haptics.triggerBuy();
+                                        setPresentTab('invoice');
                                       }}
-                                      className={`min-w-[32px] h-8 px-2 border text-[13px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
-                                        chosenSize === sz
-                                          ? 'bg-[#111111] border-[#111111] text-white'
-                                          : 'bg-white border-[#111111]/20 text-[#2E2B27] hover:border-[#111111]'
+                                      className="h-9 px-4 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                                    >
+                                      <ShoppingBag className="w-3.5 h-3.5" />
+                                      <span>Order Direct</span>
+                                    </button>
+                                  ) : (
+                                    <a
+                                      href={listing.affiliateUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() => handleAffiliateClickOut(item.id)}
+                                      className={`h-9 px-4 text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
+                                        wasClicked
+                                          ? 'bg-white text-[#111111] border-[#111111]'
+                                          : 'bg-[#111111] hover:bg-[#2A2825] text-white border-[#111111]'
                                       }`}
                                     >
-                                      {sz}
-                                    </button>
-                                  ))}
+                                      {wasClicked ? (
+                                        <>
+                                          <Check className="w-3.5 h-3.5" />
+                                          <span>Opened {listing.retailer}</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <span>Purchase IRL</span>
+                                          <ArrowUpRight className="w-3.5 h-3.5" />
+                                        </>
+                                      )}
+                                    </a>
+                                  )}
                                 </div>
 
-                                {isDirectHouse ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      soundEngine.playBuyClick();
-                                      haptics.triggerBuy();
-                                      setPresentTab('invoice');
-                                    }}
-                                    className="h-9 px-4 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
-                                  >
-                                    <ShoppingBag className="w-3.5 h-3.5" />
-                                    <span>Order Direct</span>
-                                  </button>
-                                ) : (
-                                  <a
-                                    href={listing.affiliateUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={() => handleAffiliateClickOut(item.id)}
-                                    className={`h-9 px-4 text-xs font-semibold tracking-[0.03em] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
-                                      wasClicked
-                                        ? 'bg-white text-[#111111] border-[#111111]'
-                                        : 'bg-[#111111] hover:bg-[#2A2825] text-white border-[#111111]'
-                                    }`}
-                                  >
-                                    {wasClicked ? (
-                                      <>
-                                        <Check className="w-3.5 h-3.5" />
-                                        <span>Opened {listing.retailer}</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <span>Purchase IRL</span>
-                                        <ArrowUpRight className="w-3.5 h-3.5" />
-                                      </>
-                                    )}
-                                  </a>
-                                )}
+                                <SizeMeasurementsCard
+                                  item={item}
+                                  selectedSize={chosenSize}
+                                  theme="editorial"
+                                />
                               </div>
                             )}
                           </div>
@@ -1534,48 +1539,6 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           </button>
                         </div>
                       </div>
-
-                      {onActivateAdFreePass && (
-                        <div className="border border-[#111111]/15 bg-[#F4F1EA] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="text-xs text-[#2F2C28]">
-                            <span className="font-bold text-[#111111]">
-                              Ad-Free Pass (Visual &amp; Audio Ad Breaks)
-                            </span>
-                            <span className="text-[#57524A] ml-1.5">
-                              {adFreeActive
-                                ? `Active${adFreeRemainingLabel ? ` · ${adFreeRemainingLabel}` : ''}`
-                                : 'Skip visual and audio ad breaks across the club for 24 hours.'}
-                            </span>
-                          </div>
-                          {adFreeActive ? (
-                            <span className="h-9 px-3.5 bg-emerald-50 border border-emerald-600/35 text-emerald-800 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Ad-Free Active</span>
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const ok = onActivateAdFreePass();
-                                if (ok) {
-                                  setUnlockNotice(
-                                    `24h Ad-Free Pass activated for ${formatWs(AD_FREE_PASS_COST_WS)}.`
-                                  );
-                                } else {
-                                  setUnlockNotice(
-                                    `Need ${formatWs(
-                                      AD_FREE_PASS_COST_WS - availableWs
-                                    )} more W's for the 24h Ad-Free Pass.`
-                                  );
-                                }
-                              }}
-                              className="h-9 px-4 bg-[#111111] hover:bg-[#2A2825] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                            >
-                              Skip All Ads 24h · {formatWs(AD_FREE_PASS_COST_WS)}
-                            </button>
-                          )}
-                        </div>
-                      )}
                     </div>
                   ) : (
                     <div className="border border-dashed border-[#111111]/40 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

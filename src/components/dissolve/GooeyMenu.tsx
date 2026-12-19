@@ -357,60 +357,62 @@ export const GooeyMenu = React.memo(function GooeyMenu({
         className
       )}
     >
-      {/* Layer 1: Liquid SVG Metaball Gooey Layer (filtered ONLY while open/settling on fine pointers) */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          visibility: gooLayerActive ? 'visible' : 'hidden',
-          filter:
-            !reducedMotion && !isCoarsePointer && gooLayerActive
-              ? `url(#${filterId})`
-              : undefined,
-        }}
-      >
-        {/* Liquid drops pouring out from the trigger along the smooth upward-left arc */}
-        {items.map((item, index) => {
-          const { x, y, slotFromBottom } = dropCoords[index];
-          const delaySec = reducedMotion ? 0 : (open ? slotFromBottom * 0.022 : index * 0.014);
-
-          return (
-            <motion.div
-              key={`goo-${item.label}`}
-              animate={{
-                x: open ? x : 0,
-                y: open ? y : 0,
-                scale: open ? 1 : 0.55,
-              }}
-              transition={{ ...itemSpring, delay: delaySec }}
-              style={{
-                width: effectiveItemSize,
-                height: effectiveItemSize,
-                right: triggerOffset,
-                bottom: triggerOffset,
-                backgroundColor: item.tone
-                  ? TONE_META_HEX[item.tone]
-                  : 'var(--dissolve-goo-fill, #EE6B20)',
-              }}
-              className="absolute rounded-full"
-            />
-          );
-        })}
-
-        {/* Anchor liquid disc behind the floating trigger button */}
-        <motion.div
-          animate={{ scale: open ? 0.94 : 1 }}
-          transition={itemSpring}
+      {/* Layer 1: Liquid SVG Metaball Gooey Layer (mounted strictly while open/settling) */}
+      {(open || gooLayerActive) && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
           style={{
-            width: buttonSize,
-            height: buttonSize,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'var(--dissolve-goo-fill, #EE6B20)',
+            filter:
+              !reducedMotion && !isCoarsePointer && gooLayerActive
+                ? `url(#${filterId})`
+                : undefined,
           }}
-          className="absolute rounded-full"
-        />
-      </div>
+        >
+          {/* Liquid drops pouring out from the trigger along the smooth upward-left arc */}
+          {items.map((item, index) => {
+            const { x, y, slotFromBottom } = dropCoords[index];
+            const delaySec = reducedMotion ? 0 : (open ? slotFromBottom * 0.022 : index * 0.014);
+
+            return (
+              <motion.div
+                key={`goo-${item.label}`}
+                initial={{ x: 0, y: 0, scale: 0.55 }}
+                animate={{
+                  x: open ? x : 0,
+                  y: open ? y : 0,
+                  scale: open ? 1 : 0.55,
+                }}
+                transition={{ ...itemSpring, delay: delaySec }}
+                style={{
+                  width: effectiveItemSize,
+                  height: effectiveItemSize,
+                  right: triggerOffset,
+                  bottom: triggerOffset,
+                  backgroundColor: item.tone
+                    ? TONE_META_HEX[item.tone]
+                    : 'var(--dissolve-goo-fill, #EE6B20)',
+                }}
+                className="absolute rounded-full"
+              />
+            );
+          })}
+
+          {/* Anchor liquid disc behind the floating trigger button */}
+          <motion.div
+            animate={{ scale: open ? 0.94 : 1 }}
+            transition={itemSpring}
+            style={{
+              width: buttonSize,
+              height: buttonSize,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'var(--dissolve-goo-fill, #EE6B20)',
+            }}
+            className="absolute rounded-full"
+          />
+        </div>
+      )}
 
       {/* Layer 2: Slim Gooey Drawdown Items + Petite Spinnable Compass Dial + Trigger */}
       <div className="absolute inset-0 pointer-events-none">
@@ -444,14 +446,15 @@ export const GooeyMenu = React.memo(function GooeyMenu({
           </motion.button>
         )}
 
-        {/* Slim Gooey Drawdown Arc Items (Glossy Multi-Color Pill + Circular Drop) */}
-        {items.map((item, index) => {
+        {/* Slim Gooey Drawdown Arc Items (mounted strictly while open or settling) */}
+        {(open || gooLayerActive) && items.map((item, index) => {
           const { x, y, slotFromBottom } = dropCoords[index];
           const delaySec = reducedMotion ? 0 : (open ? slotFromBottom * 0.022 : index * 0.014);
           const isHovered = hoveredIndex === index;
           const isCompassAimed = compassActiveIndex === index;
 
           const sharedProps = {
+            initial: { x: 0, y: 0, scale: 0.45, opacity: 0 },
             tabIndex: open ? 0 : -1,
             'aria-label': item.label,
             'aria-hidden': !open,

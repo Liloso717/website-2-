@@ -1,13 +1,33 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { Calendar, Ticket } from 'lucide-react';
+import { Calendar, CheckCircle2, DollarSign, Ticket } from 'lucide-react';
 import { BIZ_CONTACT, submitEventTicketBooking } from '../../services/community';
-import { type BookingAvailabilitySlot, buildSafeISODateTime, type PendingBooking } from '../../types';
+import {
+  createUgcTransfer,
+  MAX_TRANSFER_USD,
+  MIN_TRANSFER_USD,
+} from '../../services/ugcTransfers';
+import { type BookingAvailabilitySlot, buildSafeISODateTime, type PendingBooking, type UgcTransfer } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
 import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import type { BookingSubView } from './types';
 import { BOOK_ME_GROUPS, BOOK_ME_PRESETS } from './bookingPresets';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
+
+function parseBudgetNumber(raw: string): number {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const num = Number(cleaned);
+  return Number.isFinite(num) && num >= 1 ? Math.round(num * 100) / 100 : 0;
+}
+
+function makeClientSenderId(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 28);
+  return `booker_${slug || 'client'}_${Date.now().toString(36).slice(-4)}`;
+}
 
 export interface BookMeViewProps {
   availabilityByDate: Record<string, BookingAvailabilitySlot>;
@@ -56,13 +76,84 @@ export function BookMeView({
   submittingCustomShow,
   tourBookingForm,
 }: BookMeViewProps) {
+  const [step2Amount, setStep2Amount] = useState<string>('');
+  const [step2Memo, setStep2Memo] = useState<string>('');
+  const [step2Paying, setStep2Paying] = useState(false);
+  const [step2Error, setStep2Error] = useState<string | null>(null);
+  const [step2Transfer, setStep2Transfer] = useState<UgcTransfer | null>(null);
+
+  const parsedOfferBudget = parseBudgetNumber(customShowBudget);
+  const suggestedDeposit =
+    parsedOfferBudget > 0
+      ? Math.max(MIN_TRANSFER_USD, Math.round(parsedOfferBudget * 0.25 * 100) / 100)
+      : 250;
+  const suggestedFull = parsedOfferBudget > 0 ? parsedOfferBudget : 1000;
+
+  const handlePayArtistBooking = async () => {
+    if (!customShowRef || step2Paying) return;
+    setStep2Error(null);
+    const amount = parseBudgetNumber(step2Amount);
+    if (!amount || amount < MIN_TRANSFER_USD || amount > MAX_TRANSFER_USD) {
+      setStep2Error(
+        `Enter an amount between $${MIN_TRANSFER_USD} and $${MAX_TRANSFER_USD.toLocaleString()}.`
+      );
+      return;
+    }
+    setStep2Paying(true);
+    try {
+      const payerName =
+        customShowName.trim() || currentUser?.displayName || 'Booking Client';
+      const payerHandle = `@${payerName
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 20) || 'client'}`;
+      const tx = await createUgcTransfer({
+        transferType: 'pay',
+        amountUsd: amount,
+        note:
+          step2Memo.trim() ||
+          `Book Me (${tourBookingForm.type}) · Ref ${customShowRef}`,
+        fromProfileId: makeClientSenderId(payerName),
+        fromName: payerName,
+        fromHandle: payerHandle,
+        toProfileId: 'mrbiggs717o_artist',
+        toName: 'Mrbiggs717o',
+        toHandle: '@mrbiggs717o',
+      });
+      playIpodSound('confirm');
+      setStep2Transfer(tx);
+      setBookMeReceipt((prev) =>
+        prev
+          ? {
+              ...prev,
+              statusLabel: `PAID $${tx.amountUsd.toLocaleString()} to @mrbiggs717o · Booking Locked`,
+              items: [
+                ...prev.items,
+                {
+                  label: 'Step 2 Payment Sent',
+                  detail: `To @mrbiggs717o · Ref ${tx.transferId.slice(-6).toUpperCase()}`,
+                  amount: `$${tx.amountUsd.toLocaleString()}`,
+                },
+              ],
+            }
+          : prev
+      );
+    } catch (err) {
+      setStep2Error(
+        err instanceof Error ? err.message : 'Could not send payment right now.'
+      );
+    } finally {
+      setStep2Paying(false);
+    }
+  };
+
   return (
     <WoodWritingDesk>
       {/* Clean Booking Header */}
       <CrinkledNotebookScrap className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#78716C]">
-            Quick Booking Request
+            {customShowRef ? 'Step 2 of 2 · Pay to Lock Booking' : 'Step 1 of 2 · Booking Offer'}
           </div>
           <h3
             className="text-xl sm:text-2xl font-bold text-[#141311] mt-0.5 leading-tight"
@@ -107,13 +198,110 @@ export function BookMeView({
       </CrinkledNotebookScrap>
 
       {customShowRef && bookMeReceipt && (
-        <div className="animate-fadeIn">
+        <div className="animate-fadeIn space-y-4">
+          {/* Step 2: Cash App Style Pay Mrbiggs717o Card */}
+          <div className="rounded-[24px] bg-[#0B1220] text-white border border-white/15 p-5 shadow-[0_14px_34px_rgba(0,0,0,0.35)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#00D632]">
+                  Step 2 · Pay Mrbiggs717o (@mrbiggs717o)
+                </div>
+                <h4 className="text-base font-extrabold text-white mt-0.5">
+                  Lock Your {tourBookingForm.type} Booking
+                </h4>
+              </div>
+              <span className="text-xs font-mono text-white/65">Ref {customShowRef}</span>
+            </div>
+
+            {step2Transfer ? (
+              <div className="rounded-2xl bg-[#062411] border border-[#00D632]/40 p-4 flex items-center gap-3">
+                <CheckCircle2 className="w-7 h-7 text-[#00D632] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-white tabular-nums">
+                    Paid ${step2Transfer.amountUsd.toLocaleString()} to Mrbiggs717o
+                  </div>
+                  <div className="text-xs text-emerald-200 truncate">
+                    {step2Transfer.note || 'Booking payment confirmed'}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-1 border-b border-white/15 pb-1">
+                    <span className="text-2xl font-black text-[#00D632]">$</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={step2Amount}
+                      onChange={(e) => setStep2Amount(e.target.value)}
+                      placeholder={String(suggestedDeposit)}
+                      aria-label="Booking payment amount in USD"
+                      className="w-32 bg-transparent text-3xl font-black text-white tabular-nums focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStep2Amount(String(suggestedDeposit))}
+                      className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer tabular-nums"
+                    >
+                      25% Deposit (${suggestedDeposit.toLocaleString()})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStep2Amount(String(suggestedFull))}
+                      className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer tabular-nums"
+                    >
+                      Full (${suggestedFull.toLocaleString()})
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  maxLength={150}
+                  value={step2Memo}
+                  onChange={(e) => setStep2Memo(e.target.value)}
+                  placeholder={`Book Me: ${tourBookingForm.type} (${tourBookingForm.date})`}
+                  className="w-full h-10 px-3.5 rounded-xl bg-white/10 border border-white/15 text-xs font-medium text-white placeholder:text-white/45 focus:outline-none focus:border-[#00D632]"
+                />
+
+                {step2Error && (
+                  <div className="text-xs font-semibold text-rose-200 bg-rose-950/60 border border-rose-500/40 rounded-xl px-3 py-2">
+                    {step2Error}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={step2Paying}
+                  onClick={() => void handlePayArtistBooking()}
+                  className="w-full min-h-[48px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] disabled:opacity-60 text-[#052E16] text-sm font-black cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <DollarSign className="w-4 h-4 stroke-[2.75]" />
+                  <span>
+                    {step2Paying
+                      ? 'Sending Payment...'
+                      : `Pay Mrbiggs717o${
+                          parseBudgetNumber(step2Amount) > 0
+                            ? ` · $${parseBudgetNumber(step2Amount).toLocaleString()}`
+                            : ''
+                        }`}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+
           <CrumpleReceipt
             receipt={bookMeReceipt}
             actionLabel="New Booking Request"
             onAction={() => {
               setCustomShowRef(null);
               setBookMeReceipt(null);
+              setStep2Transfer(null);
+              setStep2Error(null);
             }}
           />
         </div>
@@ -156,6 +344,15 @@ export function BookMeView({
             });
             playIpodSound('confirm');
             setCustomShowRef(refId);
+            const numericOffer = parseBudgetNumber(customShowBudget);
+            const initDep =
+              numericOffer > 0
+                ? Math.max(MIN_TRANSFER_USD, Math.round(numericOffer * 0.25 * 100) / 100)
+                : 250;
+            setStep2Amount(String(initDep));
+            setStep2Memo(`Book Me: ${tourBookingForm.type} (${tourBookingForm.date})`.slice(0, 150));
+            setStep2Transfer(null);
+            setStep2Error(null);
             setBookMeReceipt({
               receiptNumber: refId,
               title: 'BOOK ME SERVICE INVOICE',
@@ -177,7 +374,7 @@ export function BookMeView({
               ],
               totalLabel: 'INVOICE / BUDGET',
               totalAmount: formattedBudget,
-              statusLabel: 'Book Me Invoice Logged · Management Notified',
+              statusLabel: 'Step 1 Logged · Complete Step 2 Above to Pay Mrbiggs717o',
               notes: tourBookingForm.notes.trim() || undefined,
             });
           } finally {
@@ -413,7 +610,7 @@ export function BookMeView({
             <span>
               {submittingCustomShow
                 ? 'Sending Booking...'
-                : `Send Booking · ${tourBookingForm.type}`}
+                : `Step 1: Send Offer · ${tourBookingForm.type}`}
             </span>
           </button>
 

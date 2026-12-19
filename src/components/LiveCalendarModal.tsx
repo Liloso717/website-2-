@@ -43,6 +43,7 @@ import {
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { CalendarDayStickyPopup } from './CalendarDayStickyPopup';
 import { playIpodSound } from '../utils/ipodSounds';
+import { UPCOMING_TOUR_DATES } from '../data/tourSchedule';
 import type { GlobeScheduledStop } from './WorldBookingMap';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 const WorldBookingMap = lazyWithRetry(() =>
@@ -529,8 +530,32 @@ export function LiveCalendarModal({
   }, []);
 
   const upcomingEvents = useMemo<LiveScheduleEvent[]>(() => {
-    const list: LiveScheduleEvent[] = Object.values(availabilityByDate)
-      .filter((slot) => slot.status === 'booked' && slot.dateKey >= todayKey)
+    const tourStopEvents: LiveScheduleEvent[] = UPCOMING_TOUR_DATES.filter(
+      (stop) => stop.dateKey >= todayKey
+    ).map((stop) => {
+      const startISO = buildLocalIso(stop.dateKey, stop.startTime24);
+      const endISO = buildLocalIso(stop.dateKey, stop.endTime24);
+      return {
+        id: stop.id,
+        dateKey: stop.dateKey,
+        sortTimestamp: Date.parse(startISO) || 0,
+        title: stop.title,
+        category: 'tour',
+        categoryLabel: 'Tour Date',
+        timeLabel: stop.timeLabel,
+        locationLabel: `${stop.venue} · ${stop.city}`,
+        description: stop.description,
+        startISO,
+        endISO,
+        externalUrl: stop.ticketUrl,
+        externalLabel: stop.ticketLabel,
+      };
+    });
+
+    const tourDateKeys = new Set(tourStopEvents.map((evt) => evt.dateKey));
+
+    const bookedEvents: LiveScheduleEvent[] = Object.values(availabilityByDate)
+      .filter((slot) => slot.status === 'booked' && slot.dateKey >= todayKey && !tourDateKeys.has(slot.dateKey))
       .map((slot) => {
         const startISO = buildLocalIso(slot.dateKey, '19:00');
         const endISO = buildLocalIso(slot.dateKey, '22:00');
@@ -551,7 +576,7 @@ export function LiveCalendarModal({
         };
       });
 
-    return list.sort((a, b) => a.sortTimestamp - b.sortTimestamp);
+    return [...tourStopEvents, ...bookedEvents].sort((a, b) => a.sortTimestamp - b.sortTimestamp);
   }, [availabilityByDate, todayKey]);
 
   const allCalendarItems = useMemo<LiveScheduleEvent[]>(() => {
@@ -791,8 +816,28 @@ export function LiveCalendarModal({
   };
 
   const combinedGlobeStops = useMemo<GlobeScheduledStop[]>(() => {
+    const fromOfficialTour: GlobeScheduledStop[] = UPCOMING_TOUR_DATES.filter(
+      (stop) => stop.dateKey >= todayKey
+    ).map((stop) => ({
+      id: stop.id,
+      title: stop.title,
+      locationLabel: `${stop.venue} · ${stop.city}`,
+      cityLabel: stop.city,
+      dateKey: stop.dateKey,
+      timeLabel: stop.timeLabel,
+      status: 'booked',
+      categoryLabel: 'Official Tour Date',
+      description: stop.description,
+      startISO: buildLocalIso(stop.dateKey, stop.startTime24),
+      endISO: buildLocalIso(stop.dateKey, stop.endTime24),
+      externalUrl: stop.ticketUrl,
+      externalLabel: stop.ticketLabel,
+    }));
+
+    const officialKeys = new Set(fromOfficialTour.map((s) => s.dateKey));
+
     const fromBooked: GlobeScheduledStop[] = Object.values(availabilityByDate)
-      .filter((slot) => slot.status === 'booked')
+      .filter((slot) => slot.status === 'booked' && !officialKeys.has(slot.dateKey))
       .map((slot) => ({
         id: `booked-${slot.dateKey}`,
         title: slot.publicNote?.trim() || 'Confirmed Live Booking',
@@ -826,8 +871,8 @@ export function LiveCalendarModal({
         startISO: buildLocalIso(slot.dateKey, '20:00'),
         endISO: buildLocalIso(slot.dateKey, '22:00'),
       }));
-    return [...fromBooked, ...fromPending];
-  }, [availabilityByDate]);
+    return [...fromOfficialTour, ...fromBooked, ...fromPending];
+  }, [availabilityByDate, todayKey]);
 
   const pastLivestreamsForMap = useMemo<GlobeScheduledStop[]>(() => {
     return pastLivestreams.map((evt) => ({
@@ -1322,6 +1367,89 @@ export function LiveCalendarModal({
         </div>
       </section>
 
+      {/* UPCOMING LIVE TOUR SCHEDULE */}
+      {UPCOMING_TOUR_DATES.some((stop) => stop.dateKey >= todayKey) && (
+        <section className="lg-card p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#F7DF94]">
+                <Ticket className="w-3.5 h-3.5" />
+                <span>Live Tour Schedule</span>
+              </div>
+              <h3
+                className="text-lg sm:text-xl font-bold text-white leading-tight mt-0.5"
+                style={{ fontFamily: 'var(--font-heading)' }}
+              >
+                Upcoming Tour Dates
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-300 tabular-nums">
+              {UPCOMING_TOUR_DATES.filter((stop) => stop.dateKey >= todayKey).length} Scheduled
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {UPCOMING_TOUR_DATES.filter((stop) => stop.dateKey >= todayKey).map((stop) => (
+              <div
+                key={stop.id}
+                className="rounded-2xl bg-white/[0.07] border border-white/15 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider">
+                    <span className="text-[#F7DF94] tabular-nums">{stop.dateLabel}</span>
+                    <span className="text-white/35">·</span>
+                    <span className="text-emerald-300 inline-flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      {stop.city}
+                    </span>
+                  </div>
+                  <div className="text-sm sm:text-base font-extrabold text-white leading-snug">
+                    {stop.title}
+                  </div>
+                  <div className="text-xs text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-semibold text-white/90">{stop.venue}</span>
+                    <span className="text-white/35">•</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <Clock className="w-3 h-3 text-slate-400" />
+                      {stop.timeLabel}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playIpodSound('select');
+                      handleJumpToDate(stop.dateKey);
+                      setStickyPopupDateKey(stop.dateKey);
+                      calendarSectionRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      });
+                    }}
+                    className="lg-pill lg-obsidian h-9 px-3.5 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-[#7CC8FF]" />
+                    <span>View Date</span>
+                  </button>
+                  <a
+                    href={stop.ticketUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="lg-pill lg-sunset h-9 px-4 text-xs font-extrabold no-underline inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Ticket className="w-3.5 h-3.5" />
+                    <span>{stop.ticketLabel}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* On-demand Direct Booking Request Form / Receipt (only shown when triggered from a Day Sticky or Tour Map) */}
       {(bookReceipt || (canRequestBookingOnSelected && showBookingForm)) && (
         <section className="lg-card p-4 sm:p-5 space-y-3 animate-fadeIn">
@@ -1542,8 +1670,8 @@ export function LiveCalendarModal({
                 Request Your City, Song &amp; Country
               </h3>
               <p className="text-xs text-slate-300 mt-0.5">
-                No tour dates scheduled right now — drop your city, country, and the song you want
-                to hear live.
+                Want a live show in your city? Drop your city, country, and the song you want to
+                hear live.
               </p>
             </div>
 

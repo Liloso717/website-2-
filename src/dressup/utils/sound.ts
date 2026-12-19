@@ -4,23 +4,11 @@
  */
 
 class SoundEngine {
-  private ctx: AudioContext | null = null;
-  public muted = false;
+  public muted = true;
 
   private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
+    // Button press UI sounds are disabled across the app (radio sounds remain active).
+    return null;
   }
 
   /** Subtle low-end tactile micro-thump that pairs psychoacoustically with a thumb tap */

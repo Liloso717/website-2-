@@ -1051,16 +1051,6 @@ export function ListenerClubModal({
                   >
                     {profile ? 'My Profile' : 'Quick Profile Setup'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onTriggerHaptic(6);
-                      onNavigateModal('music');
-                    }}
-                    className="h-8 px-3 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[13px] font-bold cursor-pointer transition-colors"
-                  >
-                    Stream Music
-                  </button>
                 </div>
               </div>
             )

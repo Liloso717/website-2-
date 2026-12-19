@@ -508,6 +508,34 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
     }
   };
 
+  const [miniRadioSmackJolt, setMiniRadioSmackJolt] = useState(false);
+  const miniRadioJoltTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (miniRadioJoltTimerRef.current) window.clearTimeout(miniRadioJoltTimerRef.current);
+    };
+  }, []);
+
+  const triggerMiniSmackJolt = () => {
+    setMiniRadioSmackJolt(true);
+    if (miniRadioJoltTimerRef.current) window.clearTimeout(miniRadioJoltTimerRef.current);
+    miniRadioJoltTimerRef.current = window.setTimeout(() => setMiniRadioSmackJolt(false), 320);
+  };
+
+  const handleMiniPlayClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (widgetMode === 'radio' && !isPlaying) {
+      triggerMiniSmackJolt();
+      onTriggerHaptic([20, 14, 22]);
+      playSfx('radioSmack');
+      onTogglePlay(e);
+      return;
+    }
+
+    playSfx('transport');
+    onTogglePlay(e);
+  };
+
   const [mainMenuCursor, setMainMenuCursor] = useState<number>(1);
   const [songCursor, setSongCursor] = useState<number>(currentTrackIndex);
   const [colorCursor, setColorCursor] = useState<number>(0);
@@ -3299,14 +3327,12 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
 
               <button
                 type="button"
-                onClick={(e) => {
-                  playSfx('transport');
-                  onTogglePlay(e);
-                }}
+                onClick={handleMiniPlayClick}
                 aria-label={isPlaying ? 'Pause music' : 'Play music'}
-                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
-                  isPlaying ? 'crystal-btn-orange' : 'crystal-btn-blue'
-                }`}
+                title={isPlaying ? 'Pause' : 'Play'}
+                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 ${
+                  miniRadioSmackJolt ? 'scale-90 -rotate-12' : ''
+                } ${isPlaying ? 'crystal-btn-orange' : 'crystal-btn-blue'}`}
               >
                 {isPlaying ? (
                   <Pause className="w-3 h-3 fill-current" strokeWidth={2.5} />
@@ -3476,14 +3502,12 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
 
           <button
             type="button"
-            onClick={(e) => {
-              playSfx('transport');
-              onTogglePlay(e);
-            }}
+            onClick={handleMiniPlayClick}
             aria-label={isPlaying ? 'Pause music' : 'Play music'}
-            className={`w-7 h-7 md:w-6 md:h-6 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
-              isPlaying ? 'crystal-btn-orange' : 'crystal-btn-blue'
-            }`}
+            title={isPlaying ? 'Pause' : 'Play'}
+            className={`w-7 h-7 md:w-6 md:h-6 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-transform duration-150 ${
+              miniRadioSmackJolt ? 'scale-90 -rotate-12' : ''
+            } ${isPlaying ? 'crystal-btn-orange' : 'crystal-btn-blue'}`}
           >
             {isPlaying ? (
               <Pause className="w-3 h-3 md:w-2.5 md:h-2.5 fill-current" strokeWidth={2.5} />

@@ -18,6 +18,7 @@ import {
   MapPin,
   Pencil,
   Send,
+  Ticket,
   Trash2,
   Tv,
   X,
@@ -79,6 +80,17 @@ function getPaperTheme(
       muted: '#35502D',
       label: 'Experience',
       accentPillBg: 'rgba(21, 37, 17, 0.1)',
+    };
+  }
+  if (activeCategory === 'tour') {
+    return {
+      bg: '#F394A7',
+      border: '#C94B67',
+      fold: '#DF748C',
+      ink: '#300E16',
+      muted: '#5D202F',
+      label: 'Tour Date',
+      accentPillBg: 'rgba(48, 14, 22, 0.1)',
     };
   }
   if (activeCategory === 'event') {
@@ -403,18 +415,28 @@ export function CalendarDayStickyPopup({
                     )}
 
                     <div className="pt-1.5 flex flex-wrap items-center gap-1.5">
-                      {activeEvent.externalUrl ? (
+                      {activeEvent.externalUrl && (
                         <a
                           href={activeEvent.externalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141311] text-white text-xs font-extrabold no-underline hover:bg-black transition-colors"
                         >
-                          <Tv className="w-3.5 h-3.5 text-[#DFC4FE]" />
-                          <span>{activeEvent.externalLabel || 'Watch Replay'}</span>
+                          {activeEvent.category === 'livestream' ? (
+                            <Tv className="w-3.5 h-3.5 text-[#DFC4FE]" />
+                          ) : (
+                            <Ticket className="w-3.5 h-3.5 text-[#F3E99A]" />
+                          )}
+                          <span>
+                            {activeEvent.externalLabel ||
+                              (activeEvent.category === 'livestream'
+                                ? 'Watch Replay'
+                                : 'Book Tickets')}
+                          </span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
                         </a>
-                      ) : (
+                      )}
+                      {activeEvent.category !== 'livestream' && (
                         <button
                           type="button"
                           onClick={() => {
@@ -422,9 +444,13 @@ export function CalendarDayStickyPopup({
                             onAddEventToCalendar(activeEvent);
                             onClose();
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141311] text-white text-xs font-extrabold border-0 cursor-pointer hover:bg-black transition-colors"
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-extrabold border-0 cursor-pointer transition-colors ${
+                            activeEvent.externalUrl
+                              ? 'bg-black/12 hover:bg-black/20 text-current'
+                              : 'bg-[#141311] text-white hover:bg-black'
+                          }`}
                         >
-                          <Calendar className="w-3.5 h-3.5 text-[#F3E99A]" />
+                          <Calendar className="w-3.5 h-3.5" />
                           <span>Add to Google Calendar</span>
                         </button>
                       )}

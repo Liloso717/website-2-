@@ -315,25 +315,25 @@ export function SiteSearchModal({
       aria-label="Website Search"
     >
       <div
-        className="w-full max-w-[660px] rounded-[24px] bg-white text-[#111318] border border-black/15 shadow-[0_32px_90px_rgba(0,0,0,0.38)] overflow-hidden flex flex-col max-h-[78vh]"
+        className="w-full max-w-[660px] rounded-2xl bg-[#FAF3E1] text-[#1B1815] border-2 border-[#1E1B18] shadow-[6px_6px_0_#1E1B18] overflow-hidden flex flex-col max-h-[78vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Bar */}
-        <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-black/10">
-          <Search className="w-5 h-5 text-black shrink-0" />
+        <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 bg-[#FAF3E1] border-b-2 border-[#1E1B18]/15">
+          <Search className="w-5 h-5 text-[#1B1815] shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search @handles, songs, Book Me, Live Calendar, Photo & Visuals, Merch..."
-            className="flex-1 bg-transparent text-[15px] font-medium text-black placeholder:text-black/55 focus:outline-none"
+            className="flex-1 bg-transparent text-[15px] font-bold text-[#1B1815] placeholder:text-[#5D564E] focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="text-[13px] font-bold text-black/80 hover:text-black px-2 py-1 rounded-md bg-black/[0.07] cursor-pointer border-0"
+              className="text-[12px] font-extrabold text-[#1B1815] px-2.5 py-1 rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] cursor-pointer active:translate-y-[1px] transition-all"
             >
               Clear
             </button>
@@ -342,7 +342,7 @@ export function SiteSearchModal({
             type="button"
             onClick={onClose}
             aria-label="Close website search"
-            className="h-9 px-3 rounded-full bg-[#111318] hover:bg-black text-white font-extrabold text-xs inline-flex items-center justify-center gap-1 cursor-pointer border-0 shrink-0 active:scale-95 transition-transform"
+            className="h-9 px-3 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all"
           >
             <X className="w-3.5 h-3.5" strokeWidth={3} />
             <span>Close</span>
@@ -350,7 +350,7 @@ export function SiteSearchModal({
         </div>
 
         {/* Quick Filter Chips */}
-        <div className="px-4 sm:px-5 py-2.5 bg-[#F8F9FB] border-b border-black/10 flex flex-wrap items-center gap-1.5">
+        <div className="px-4 sm:px-5 py-2.5 bg-[#FFFDF7] border-b-2 border-[#1E1B18]/15 flex flex-wrap items-center gap-1.5">
           {[
             { label: 'Who to Follow', value: 'Who to Follow' },
             { label: '@handles', value: '@' },
@@ -360,20 +360,37 @@ export function SiteSearchModal({
             { label: 'Book Me', value: 'Book Me' },
             { label: 'Merch', value: 'Merch' },
             { label: 'Member', value: 'Member' },
-          ].map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              onClick={() => setQuery(chip.value)}
-              className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-black/15 hover:border-black/40 text-[13px] font-bold text-black cursor-pointer transition-colors whitespace-nowrap"
-            >
-              {chip.label}
-            </button>
-          ))}
+          ].map((chip, idx) => {
+            const hoverBg =
+              idx % 3 === 0
+                ? 'hover:bg-[#FFD23F]'
+                : idx % 3 === 1
+                ? 'hover:bg-[#5EA2FF]'
+                : 'hover:bg-[#34C786]';
+            const isSelected = query.trim().toLowerCase() === chip.value.toLowerCase();
+            const activeBg =
+              idx % 3 === 0
+                ? 'bg-[#FFD23F] text-[#1B1815]'
+                : idx % 3 === 1
+                ? 'bg-[#5EA2FF] text-[#14171F]'
+                : 'bg-[#34C786] text-[#151916]';
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => setQuery(chip.value)}
+                className={`shrink-0 px-2.5 py-1 rounded-[10px] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12px] font-extrabold cursor-pointer active:translate-y-[1px] transition-all whitespace-nowrap ${
+                  isSelected ? activeBg : `bg-[#FAF3E1] text-[#1B1815] ${hoverBg}`
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Results */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 text-black">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 bg-[#FFFDF7] text-[#1B1815]">
           {/* Matching @Handles & Who to Follow Directory */}
           {matchedProfiles.length > 0 && (
             <WhoToFollowList
@@ -400,32 +417,40 @@ export function SiteSearchModal({
           {/* Pages, Bookings & Features */}
           {matchedStatic.length > 0 && (
             <div>
-              <div className="px-2 pb-1.5 text-[12px] font-extrabold uppercase tracking-[0.14em] text-black/65">
+              <div className="px-2 pb-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-[#5D564E]">
                 {normalizedQuery ? 'Sections & Booking' : 'Quick Jump'}
               </div>
-              <div className="space-y-1">
-                {matchedStatic.map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={entry.action}
-                    className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F1F3F6] transition-colors cursor-pointer border-0 bg-transparent text-black group"
-                  >
-                    <div className="w-9 h-9 rounded-xl bg-[#F2F4F7] group-hover:bg-white border border-black/10 flex items-center justify-center shrink-0">
-                      {entry.icon}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-bold text-black truncate">
-                        {entry.title}
+              <div className="space-y-1.5">
+                {matchedStatic.map((entry, idx) => {
+                  const badgeBg =
+                    idx % 3 === 0
+                      ? 'bg-[#FFD23F] text-[#1B1815]'
+                      : idx % 3 === 1
+                      ? 'bg-[#5EA2FF] text-[#14171F]'
+                      : 'bg-[#34C786] text-[#151916]';
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={entry.action}
+                      className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#FAF3E1] hover:bg-[#FFD23F]/45 border-2 border-[#1E1B18]/20 hover:border-[#1E1B18] transition-all cursor-pointer text-[#1B1815] group"
+                    >
+                      <div className="w-9 h-9 rounded-[10px] bg-[#FFFDF7] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-center justify-center shrink-0">
+                        {entry.icon}
                       </div>
-                      <div className="text-[13px] text-black/75 truncate">{entry.subtitle}</div>
-                    </div>
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-black/60 shrink-0 hidden sm:inline">
-                      {entry.category}
-                    </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-black/55 group-hover:text-black shrink-0" />
-                  </button>
-                ))}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-extrabold text-[#1B1815] truncate">
+                          {entry.title}
+                        </div>
+                        <div className="text-[12px] font-medium text-[#5D564E] truncate">{entry.subtitle}</div>
+                      </div>
+                      <span className={`text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border border-[#1E1B18] shrink-0 hidden sm:inline ${badgeBg}`}>
+                        {entry.category}
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#5D564E] group-hover:text-[#1B1815] shrink-0" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -434,11 +459,11 @@ export function SiteSearchModal({
           {matchedTracks.length > 0 && (
             <div>
               <div className="px-2 pb-1.5 flex items-center justify-between">
-                <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-black/65">
+                <span className="text-[11px] font-black uppercase tracking-[0.14em] text-[#5D564E]">
                   Songs · Play on iPod ({matchedTracks.length})
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {matchedTracks.map(({ track, idx }) => (
                   <button
                     key={track.id}
@@ -447,14 +472,14 @@ export function SiteSearchModal({
                       onClose();
                       onPlayTrackAndOpenIpod(idx);
                     }}
-                    className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#F5F6F8] text-black hover:bg-[#111318] hover:text-white border border-black/10 transition-colors cursor-pointer group"
+                    className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#FAF3E1] text-[#1B1815] hover:bg-[#5EA2FF] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] active:translate-y-[1px] transition-all cursor-pointer group"
                   >
-                    <span className="w-7 h-7 rounded-lg bg-[#0071E3] text-white flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-lg bg-[#34C786] border border-[#1E1B18] text-[#151916] flex items-center justify-center shrink-0">
                       <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[12.5px] font-bold truncate">{track.title}</div>
-                      <div className="text-[12px] text-black/70 group-hover:text-white/75 truncate">
+                      <div className="text-[12.5px] font-extrabold truncate">{track.title}</div>
+                      <div className="text-[12px] font-semibold text-[#5D564E] group-hover:text-[#14171F] truncate">
                         #{idx + 1} · {track.artist || 'Thewclubbiggs'}
                       </div>
                     </div>
@@ -466,10 +491,10 @@ export function SiteSearchModal({
 
           {matchedProfiles.length === 0 && matchedStatic.length === 0 && matchedTracks.length === 0 && (
             <div className="py-12 text-center">
-              <p className="text-[14px] font-bold text-black">
+              <p className="text-[14px] font-extrabold text-[#1B1815]">
                 No results for &ldquo;{query}&rdquo;
               </p>
-              <p className="text-[12px] text-black/70 mt-1">
+              <p className="text-[12px] font-semibold text-[#5D564E] mt-1">
                 Try searching an @handle, song title, &ldquo;Book Me&rdquo;, &ldquo;Photo &amp; Visuals&rdquo;, &ldquo;Events&rdquo;, &ldquo;Member&rdquo;, or &ldquo;Merch&rdquo;.
               </p>
             </div>

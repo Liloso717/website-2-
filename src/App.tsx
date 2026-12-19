@@ -7,12 +7,14 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, Suspense } fr
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Check,
+  Crown,
   X,
   Gamepad2,
   Mail,
   Map as MapIcon,
   Menu,
   Search,
+  Shirt,
   ArrowLeft,
   Link2,
   MessageCircle,
@@ -117,6 +119,13 @@ import { subscribeTalentPortfolioItems } from './services/talent';
 import { subscribeProfileReviews } from './services/profileReviews';
 import { subscribeUgcBookings } from './services/ugcMarketplace';
 import { buildReferralCode } from './utils/coreMetrics';
+import {
+  DAILY_FITCHECK_EVENT,
+  computeDailyFitcheckStats,
+  loadLocalDailyFitcheckLog,
+  mergeDailyFitcheckLogs,
+  saveLocalDailyFitcheckLog,
+} from './dressup/utils/dailyFitcheck';
 import {
   ActivePresenceRecord,
   AdminBookingRecord,
@@ -455,14 +464,9 @@ export default function App() {
   useEffect(() => {
     if (!isTabVisible) return;
     let unsubSponsors: (() => void) | null = null;
-    let unsubRadioAds: (() => void) | null = null;
     const attach = () => {
       unsubSponsors = subscribeSiteSponsors(
         (list) => setSiteSponsors(list),
-        () => {}
-      );
-      unsubRadioAds = subscribeRadioAdSlots(
-        (list) => setRadioAdSlots(list),
         () => {}
       );
     };
@@ -472,20 +476,30 @@ export default function App() {
       cancelIdleCallback?: (id: number) => void;
     };
     if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(attach, { timeout: isNarrowMobile ? 1600 : 600 });
+      const id = w.requestIdleCallback(attach, { timeout: isNarrowMobile ? 2000 : 900 });
       return () => {
         w.cancelIdleCallback?.(id);
         unsubSponsors?.();
-        unsubRadioAds?.();
       };
     }
-    const timer = window.setTimeout(attach, isNarrowMobile ? 1100 : 250);
+    const timer = window.setTimeout(attach, isNarrowMobile ? 1400 : 450);
     return () => {
       window.clearTimeout(timer);
       unsubSponsors?.();
-      unsubRadioAds?.();
     };
   }, [isTabVisible]);
+
+  // Radio ad slots are only shown inside Book Me, Music, or Owner Inbox — never on the landing screen
+  const needsRadioAdSync =
+    activeModal === 'tour' || activeModal === 'inbox' || activeModal === 'music';
+  useEffect(() => {
+    if (!isTabVisible || !needsRadioAdSync) return;
+    const unsubRadioAds = subscribeRadioAdSlots(
+      (list) => setRadioAdSlots(list),
+      () => {}
+    );
+    return () => unsubRadioAds();
+  }, [isTabVisible, needsRadioAdSync]);
 
   useEffect(() => {
     // All Book Me routes (tour, ad-slots, sponsorships, brand collabs) open the one hub
@@ -946,96 +960,107 @@ export default function App() {
       return;
     }
 
-    setOwnerInboxLoading(true);
-    const unsubBookings = subscribeAdminBookings(
-      (list) => {
-        setOwnerBookings(list);
-        setOwnerInboxLoading(false);
-        if (ownerKnownBookingIdsRef.current === null) {
-          ownerKnownBookingIdsRef.current = new Set(list.map((item) => item.id));
-        } else {
-          const newest = list.find((item) => !ownerKnownBookingIdsRef.current?.has(item.id));
-          if (newest) {
-            list.forEach((item) => ownerKnownBookingIdsRef.current?.add(item.id));
-            playIpodSound('confirm');
-            showMusicToast(
-              'New Booking Received!',
-              `${newest.fullName} · ${newest.eventTitle}`
-            );
-          }
-        }
-      },
-      () => {
-        setOwnerInboxLoading(false);
-      }
-    );
+    let unsubBookings: (() => void) | null = null;
+    let unsubInquiries: (() => void) | null = null;
+    let unsubFeedback: (() => void) | null = null;
+    let unsubTourRequests: (() => void) | null = null;
 
-    const unsubInquiries = subscribeAdminInquiries(
-      (list) => {
-        setOwnerInquiries(list);
-        if (ownerKnownInquiryIdsRef.current === null) {
-          ownerKnownInquiryIdsRef.current = new Set(list.map((item) => item.id));
-        } else {
-          const newest = list.find((item) => !ownerKnownInquiryIdsRef.current?.has(item.id));
-          if (newest) {
-            list.forEach((item) => ownerKnownInquiryIdsRef.current?.add(item.id));
-            playIpodSound('confirm');
-            showMusicToast(
-              'New Contact Message!',
-              `${newest.name} · ${newest.projectType || 'Contact'}`
-            );
+    const startOwnerInboxListeners = () => {
+      setOwnerInboxLoading(true);
+      unsubBookings = subscribeAdminBookings(
+        (list) => {
+          setOwnerBookings(list);
+          setOwnerInboxLoading(false);
+          if (ownerKnownBookingIdsRef.current === null) {
+            ownerKnownBookingIdsRef.current = new Set(list.map((item) => item.id));
+          } else {
+            const newest = list.find((item) => !ownerKnownBookingIdsRef.current?.has(item.id));
+            if (newest) {
+              list.forEach((item) => ownerKnownBookingIdsRef.current?.add(item.id));
+              playIpodSound('confirm');
+              showMusicToast(
+                'New Booking Received!',
+                `${newest.fullName} · ${newest.eventTitle}`
+              );
+            }
           }
+        },
+        () => {
+          setOwnerInboxLoading(false);
         }
-      },
-      () => {}
-    );
+      );
 
-    const unsubFeedback = subscribeCommunitySuggestions(
-      (list) => {
-        const sortedByNewest = [...list].sort((a, b) =>
-          (b.createdAt || '').localeCompare(a.createdAt || '')
-        );
-        setOwnerFeedback(sortedByNewest);
-        if (ownerKnownFeedbackIdsRef.current === null) {
-          ownerKnownFeedbackIdsRef.current = new Set(sortedByNewest.map((item) => item.id));
-        } else {
-          const newest = sortedByNewest.find(
-            (item) => !ownerKnownFeedbackIdsRef.current?.has(item.id)
+      unsubInquiries = subscribeAdminInquiries(
+        (list) => {
+          setOwnerInquiries(list);
+          if (ownerKnownInquiryIdsRef.current === null) {
+            ownerKnownInquiryIdsRef.current = new Set(list.map((item) => item.id));
+          } else {
+            const newest = list.find((item) => !ownerKnownInquiryIdsRef.current?.has(item.id));
+            if (newest) {
+              list.forEach((item) => ownerKnownInquiryIdsRef.current?.add(item.id));
+              playIpodSound('confirm');
+              showMusicToast(
+                'New Contact Message!',
+                `${newest.name} · ${newest.projectType || 'Contact'}`
+              );
+            }
+          }
+        },
+        () => {}
+      );
+
+      unsubFeedback = subscribeCommunitySuggestions(
+        (list) => {
+          const sortedByNewest = [...list].sort((a, b) =>
+            (b.createdAt || '').localeCompare(a.createdAt || '')
           );
-          if (newest) {
-            sortedByNewest.forEach((item) => ownerKnownFeedbackIdsRef.current?.add(item.id));
-            playIpodSound('confirm');
-            showMusicToast(
-              'New Feedback Received!',
-              `${newest.authorName} · ${newest.title}`
+          setOwnerFeedback(sortedByNewest);
+          if (ownerKnownFeedbackIdsRef.current === null) {
+            ownerKnownFeedbackIdsRef.current = new Set(sortedByNewest.map((item) => item.id));
+          } else {
+            const newest = sortedByNewest.find(
+              (item) => !ownerKnownFeedbackIdsRef.current?.has(item.id)
             );
+            if (newest) {
+              sortedByNewest.forEach((item) => ownerKnownFeedbackIdsRef.current?.add(item.id));
+              playIpodSound('confirm');
+              showMusicToast(
+                'New Feedback Received!',
+                `${newest.authorName} · ${newest.title}`
+              );
+            }
           }
-        }
-      },
-      () => {}
-    );
+        },
+        () => {}
+      );
 
-    const unsubTourRequests = subscribeTourCityRequests(
-      (list) => {
-        setOwnerTourRequests(list);
-        if (ownerKnownTourIdsRef.current === null) {
-          ownerKnownTourIdsRef.current = new Set(list.map((item) => item.requestId));
-        } else {
-          const newest = list.find((item) => !ownerKnownTourIdsRef.current?.has(item.requestId));
-          if (newest) {
-            list.forEach((item) => ownerKnownTourIdsRef.current?.add(item.requestId));
-            playIpodSound('confirm');
-            showMusicToast(
-              'New Tour Request!',
-              `${newest.city}${newest.stateOrCountry ? `, ${newest.stateOrCountry}` : ''} · ${newest.songTitle}`
-            );
+      unsubTourRequests = subscribeTourCityRequests(
+        (list) => {
+          setOwnerTourRequests(list);
+          if (ownerKnownTourIdsRef.current === null) {
+            ownerKnownTourIdsRef.current = new Set(list.map((item) => item.requestId));
+          } else {
+            const newest = list.find((item) => !ownerKnownTourIdsRef.current?.has(item.requestId));
+            if (newest) {
+              list.forEach((item) => ownerKnownTourIdsRef.current?.add(item.requestId));
+              playIpodSound('confirm');
+              showMusicToast(
+                'New Tour Request!',
+                `${newest.city}${newest.stateOrCountry ? `, ${newest.stateOrCountry}` : ''} · ${newest.songTitle}`
+              );
+            }
           }
-        }
-      },
-      () => {}
-    );
+        },
+        () => {}
+      );
+    };
+
+    const delayMs = activeModalRef.current === 'inbox' ? 0 : 2800;
+    const ownerTimer = window.setTimeout(startOwnerInboxListeners, delayMs);
 
     return () => {
+      window.clearTimeout(ownerTimer);
       unsubBookings?.();
       unsubInquiries?.();
       unsubFeedback?.();
@@ -1431,12 +1456,11 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Lightweight live visitor & total site visits subscriptions for the top-of-page strip
+  // Lightweight total site visits subscription for the top-of-page strip
   useEffect(() => {
     if (!isTabVisible) return;
     const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     let unsubVisits: (() => void) | null = null;
-    let unsubPresence: (() => void) | null = null;
     const attachTimer = window.setTimeout(() => {
       unsubVisits = subscribeSiteVisitStats(
         (total) => {
@@ -1444,17 +1468,22 @@ export default function App() {
         },
         () => {}
       );
-      unsubPresence = subscribeActivePresenceRecords((recs) =>
-        setActivePresenceRecords(recs)
-      );
-    }, isNarrowMobile ? 1800 : 850);
+    }, isNarrowMobile ? 2200 : 1200);
 
     return () => {
       window.clearTimeout(attachTimer);
       unsubVisits?.();
-      unsubPresence?.();
     };
   }, [isTabVisible]);
+
+  // Active presence records are only rendered inside community/bio/profile modals — gate off the hero
+  useEffect(() => {
+    if (!isTabVisible || !needsCommunityLiveSync) return;
+    const unsubPresence = subscribeActivePresenceRecords((recs) =>
+      setActivePresenceRecords(recs)
+    );
+    return () => unsubPresence();
+  }, [isTabVisible, needsCommunityLiveSync]);
 
   // Daily visit history and recent Top 10s subscriptions
   // Only attached when community / analytics / profile / games modals are open.
@@ -1567,6 +1596,13 @@ export default function App() {
           );
           saveDailyActivityMap(mergedActivity);
 
+          const mergedFitcheckLog = mergeDailyFitcheckLogs(
+            mergeDailyFitcheckLogs(loadLocalDailyFitcheckLog(), localProfile.dailyFitcheckLog),
+            remoteProfile?.dailyFitcheckLog
+          );
+          saveLocalDailyFitcheckLog(mergedFitcheckLog);
+          const fitcheckStats = computeDailyFitcheckStats(mergedFitcheckLog);
+
           const hydrated: ListenerProfile = {
             ...localProfile,
             totalListenSeconds: Math.max(
@@ -1576,6 +1612,14 @@ export default function App() {
             tracksPlayed: Math.max(localProfile.tracksPlayed, remoteProfile?.tracksPlayed || 0),
             streakDays: Math.max(localProfile.streakDays || 1, remoteProfile?.streakDays || 1),
             dailyActivityMap: mergedActivity,
+            fitcheckGpa:
+              fitcheckStats.totalDays > 0
+                ? fitcheckStats.gpa
+                : remoteProfile?.fitcheckGpa ?? localProfile.fitcheckGpa ?? 0,
+            fitcheckStreak: fitcheckStats.streakDays,
+            fitcheckTotalDays: fitcheckStats.totalDays,
+            fitcheckLastDate: fitcheckStats.lastDate,
+            dailyFitcheckLog: mergedFitcheckLog,
           };
           listenerProfileRef.current = hydrated;
           setListenerProfile(hydrated);
@@ -1597,6 +1641,31 @@ export default function App() {
       cancelled = true;
       window.clearTimeout(hydrateTimer);
     };
+  }, []);
+
+  // Keep ListenerProfile GPA & Daily Fitcheck log synced whenever a daily fitcheck is kept in Dress-Up
+  useEffect(() => {
+    const handleDailyFitcheckUpdate = () => {
+      const cur = listenerProfileRef.current;
+      if (!cur) return;
+      const mergedLog = mergeDailyFitcheckLogs(loadLocalDailyFitcheckLog(), cur.dailyFitcheckLog);
+      const stats = computeDailyFitcheckStats(mergedLog);
+      const nextProfile: ListenerProfile = {
+        ...cur,
+        fitcheckGpa: stats.totalDays > 0 ? stats.gpa : cur.fitcheckGpa ?? 0,
+        fitcheckStreak: stats.streakDays,
+        fitcheckTotalDays: stats.totalDays,
+        fitcheckLastDate: stats.lastDate,
+        dailyFitcheckLog: mergedLog,
+        updatedAt: new Date().toISOString(),
+      };
+      listenerProfileRef.current = nextProfile;
+      setListenerProfile(nextProfile);
+      saveLocalListenerProfile(nextProfile);
+      upsertListenerProfileInFirestore(nextProfile).catch(() => {});
+    };
+    window.addEventListener(DAILY_FITCHECK_EVENT, handleDailyFitcheckUpdate);
+    return () => window.removeEventListener(DAILY_FITCHECK_EVENT, handleDailyFitcheckUpdate);
   }, []);
 
   const finalizeAndSyncProfile = useCallback(
@@ -3853,6 +3922,93 @@ export default function App() {
     openModalView('media');
   }, [openModalView]);
 
+  // Memoized callbacks & configs for React.memo home-screen shells so scroll/music ticks never cascade re-renders
+  const handleTogglePaparazzi = useCallback(() => {
+    setPaparazziEnabled((prev) => !prev);
+  }, []);
+
+  const handleHeaderNavigate = useCallback(
+    (modal: Exclude<ModalType, null>) => {
+      setOpenBagDrawerOnShop(false);
+      handleNavClick(modal);
+    },
+    [handleNavClick]
+  );
+
+  const handleHeaderOpenBag = useCallback(() => {
+    setOpenBagDrawerOnShop(true);
+    handleNavClick('shop');
+  }, [handleNavClick]);
+
+  const handleHeaderOpenIndex = useCallback(() => {
+    setSiteIndexOpen(true);
+  }, []);
+
+  const handleHeaderOpenOwnerInbox = useCallback(() => {
+    openModalView('inbox');
+  }, [openModalView]);
+
+  const handleSkipSingleSponsorAd = useCallback(
+    () => handleSpendWsSkipAd('single', 'sponsor'),
+    [handleSpendWsSkipAd]
+  );
+
+  const handleActivateSponsorAdFreePass = useCallback(
+    () => handleSpendWsSkipAd('24h', 'sponsor'),
+    [handleSpendWsSkipAd]
+  );
+
+  const handleBookSponsorSlot = useCallback(() => {
+    triggerHaptic(8);
+    playIpodSound('select');
+    openBookMe();
+  }, [triggerHaptic, openBookMe]);
+
+  const gooeyExploreAction = useMemo(
+    () => ({
+      label: 'Explore',
+      activeLabel: 'Close',
+      toggleMenu: true,
+    }),
+    []
+  );
+
+  const gooeyMenuItems = useMemo(
+    () => [
+      {
+        icon: <Search className="w-3.5 h-3.5" strokeWidth={2.3} />,
+        label: 'Search',
+        tone: 'brown' as const,
+        onPress: () => setSiteSearchOpen(true),
+      },
+      {
+        icon: <Gamepad2 className="w-3.5 h-3.5" strokeWidth={2.3} />,
+        label: 'Games & Quests',
+        tone: 'copper' as const,
+        onPress: () => handleNavClick('games'),
+      },
+      {
+        icon: <Mail className="w-3.5 h-3.5" strokeWidth={2.3} />,
+        label: 'Newsletter',
+        tone: 'tan' as const,
+        onPress: () => handleNavClick('newsletter'),
+      },
+      {
+        icon: <MessageCircle className="w-3.5 h-3.5" strokeWidth={2.3} />,
+        label: 'AI Chat',
+        tone: 'teal' as const,
+        onPress: () => setFanChatOpen(true),
+      },
+      {
+        icon: <Menu className="w-3.5 h-3.5" strokeWidth={2.4} />,
+        label: 'Menu',
+        tone: 'orange' as const,
+        onPress: () => setMobileMenuOpen(true),
+      },
+    ],
+    [handleNavClick]
+  );
+
   const handleCollabSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!collabForm.name || !collabForm.email || !collabForm.message || submittingCollab) return;
@@ -3956,7 +4112,7 @@ export default function App() {
       <HeroPaparazziOverlay
         ref={paparazziRef}
         enabled={paparazziEnabled}
-        onToggleEnabled={() => setPaparazziEnabled((prev) => !prev)}
+        onToggleEnabled={handleTogglePaparazzi}
         active={Boolean(
           !activeModal &&
             !pendingBooking &&
@@ -4076,17 +4232,11 @@ export default function App() {
         isOfficialMember={Boolean(memberProfile)}
         isOwnerAdmin={isOwnerAdmin}
         unreadBookingsCount={unreadBookingsCount}
-        onNavigate={(modal) => {
-          setOpenBagDrawerOnShop(false);
-          handleNavClick(modal);
-        }}
-        onOpenBag={() => {
-          setOpenBagDrawerOnShop(true);
-          handleNavClick('shop');
-        }}
-        onOpenIndex={() => setSiteIndexOpen(true)}
+        onNavigate={handleHeaderNavigate}
+        onOpenBag={handleHeaderOpenBag}
+        onOpenIndex={handleHeaderOpenIndex}
         onOpenFeedback={openFeedbackVotesBoard}
-        onOpenOwnerInbox={() => openModalView('inbox')}
+        onOpenOwnerInbox={handleHeaderOpenOwnerInbox}
         onTriggerHaptic={triggerHaptic}
       />
 
@@ -4099,13 +4249,9 @@ export default function App() {
         availableWs={availableWs}
         adFreeActive={adFreeActive || sponsorAdSkippedThisSession}
         adFreeRemainingLabel={adFreeActive ? adFreeRemainingLabel : 'Skipped'}
-        onSkipSingleAd={() => handleSpendWsSkipAd('single', 'sponsor')}
-        onActivateAdFreePass={() => handleSpendWsSkipAd('24h', 'sponsor')}
-        onBookSponsorSlot={() => {
-          triggerHaptic(8);
-          playIpodSound('select');
-          openBookMe();
-        }}
+        onSkipSingleAd={handleSkipSingleSponsorAd}
+        onActivateAdFreePass={handleActivateSponsorAdFreePass}
+        onBookSponsorSlot={handleBookSponsorSlot}
       />
 
       {/* Hero overlay controls (src/hero/HeroOverlayControls.tsx) */}
@@ -4311,21 +4457,9 @@ export default function App() {
                     onClick={handleModalBack}
                     aria-label="Go back"
                     title="Back"
-                    className={
-                      activeModal === 'calendar'
-                        ? 'lg-pill lg-obsidian px-2 sm:pl-2.5 sm:pr-3.5 py-1.5 min-w-[36px] min-h-[36px] sm:min-h-[40px] text-xs font-semibold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0'
-                        : activeModal === 'music' ||
-                          activeModal === 'profile' ||
-                          activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'talent' ||
-                          activeModal === 'club' ||
-                          activeModal === 'Lookbook'
-                        ? 'px-2 sm:pl-2.5 sm:pr-3.5 py-1.5 min-w-[36px] min-h-[36px] sm:min-h-[40px] rounded-full bg-white hover:bg-slate-100 text-[#0F172A] border border-slate-200 shadow-xs text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors'
-                        : 'px-2 sm:pl-2.5 sm:pr-3.5 py-1.5 min-w-[36px] min-h-[36px] sm:min-h-[40px] rounded-full bg-[#FAF7F0] hover:bg-white text-[#111318] border border-[#E5C158]/80 shadow-[0_3px_12px_rgba(0,0,0,0.4)] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-transform'
-                    }
+                    className="px-2.5 sm:px-3 py-1.5 min-w-[36px] min-h-[36px] sm:min-h-[40px] rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
                   >
-                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />
                     <span className="hidden min-[460px]:inline">Back</span>
                   </button>
 
@@ -4338,89 +4472,116 @@ export default function App() {
                       setMobileMenuOpen(true);
                       triggerHaptic(8);
                     }}
-                    className={
-                      activeModal === 'calendar'
-                        ? 'lg-pill lg-cyan px-2 sm:pl-3 sm:pr-3.5 py-1.5 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] text-xs font-semibold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0'
-                        : activeModal === 'music' ||
-                          activeModal === 'profile' ||
-                          activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'talent' ||
-                          activeModal === 'club' ||
-                          activeModal === 'Lookbook'
-                        ? 'px-2 sm:pl-3 sm:pr-3.5 py-1.5 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-full bg-white hover:bg-slate-100 text-[#0F172A] border border-slate-200 shadow-xs text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors'
-                        : 'toy-btn toy-tan px-2 sm:pl-2.5 sm:pr-3.5 py-1.5 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-full text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0'
-                    }
+                    className="px-2.5 sm:px-3 py-1.5 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
                   >
-                    <Menu className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                    <Menu className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
                     <span className="hidden sm:inline">Menu</span>
                   </button>
 
-                  <span
-                    className={`text-[13.5px] sm:text-base font-bold tracking-tight truncate min-w-0 ${
-                      activeModal === 'music' ||
-                      activeModal === 'calendar' ||
-                      activeModal === 'profile' ||
-                      activeModal === 'games' ||
-                      activeModal === 'rewards' ||
-                      activeModal === 'talent' ||
-                      activeModal === 'club' ||
-                      activeModal === 'Lookbook'
-                        ? 'text-[#11151E]'
-                        : 'text-white'
-                    }`}
-                  >
-                    {activeModal === 'music' ? (
-                      'Stream Music'
-                    ) : activeModal === 'games' ? (
-                      'Games & Quests'
-                    ) : activeModal === 'rewards' ? (
-                      'Loyalty Rewards'
-                    ) : activeModal === 'profile' ? (
-                      'User Profile'
-                    ) : activeModal === 'talent' ? (
-                      <>
-                        Talent, Deals &amp; UGC
-                        <span className="hidden sm:inline"> · Marketplace</span>
-                      </>
-                    ) : activeModal === 'member' ? (
-                      memberProfile ? 'Member Vault' : 'Member Sign Up'
-                    ) : activeModal === 'club' ? (
-                      <>
-                        <span className="sm:hidden">WClub VIP</span>
-                        <span className="hidden sm:inline">The WClub Biggs VIP</span>
-                      </>
-                    ) : activeModal === 'calendar' ? (
-                      <>
-                        Live Calendar
-                        <span className="hidden sm:inline"> &amp; World Map</span>
-                      </>
-                    ) : activeModal === 'tour' ||
-                      activeModal === 'ad-slots' ||
-                      activeModal === 'sponsorships' ||
-                      activeModal === 'brand collabs' ? (
-                      <>
-                        Book Me
-                        <span className="hidden sm:inline">
-                          {' '}
-                          · Ads, Sponsors, Partnerships &amp; Collabs
-                        </span>
-                      </>
-                    ) : activeModal === 'Lookbook' ? (
-                      'Photo & Visuals'
-                    ) : activeModal === 'shop' ? (
-                      <>
-                        <span className="sm:hidden">Merch &amp; Fitcheck</span>
-                        <span className="hidden sm:inline">Merch · Dress-Up Studio</span>
-                      </>
-                    ) : activeModal === 'bio' ? (
-                      'Artist Bio'
-                    ) : activeModal === 'inbox' ? (
-                      'Owner Inbox'
-                    ) : (
-                      'Contact & Info'
-                    )}
-                  </span>
+                  {activeModal === 'club' || activeModal === 'shop' ? (
+                    <div
+                      role="tablist"
+                      aria-label="Switch between WClub VIP and Merch & Dress-Up"
+                      className={`inline-flex items-center gap-1 p-0.5 rounded-[11px] border-2 shrink-0 ${
+                        activeModal === 'club'
+                          ? 'bg-[#FFFDF7] border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                          : 'bg-[#211C17] border-[#E5C158]/50 shadow-[2px_2px_0_rgba(0,0,0,0.45)]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeModal === 'club'}
+                        onClick={() => {
+                          if (activeModal === 'club') return;
+                          setShopFullscreen(false);
+                          openModalView('club');
+                        }}
+                        className={`min-h-[32px] sm:min-h-[34px] px-2.5 sm:px-3 rounded-[8px] text-[11.5px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
+                          activeModal === 'club'
+                            ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
+                            : 'border-transparent text-white/80 hover:text-white hover:bg-white/10'
+                        }`}
+                      >
+                        <Crown className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                        <span>WClub VIP</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeModal === 'shop'}
+                        onClick={() => {
+                          if (activeModal === 'shop') return;
+                          openModalView('shop');
+                        }}
+                        className={`min-h-[32px] sm:min-h-[34px] px-2.5 sm:px-3 rounded-[8px] text-[11.5px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
+                          activeModal === 'shop'
+                            ? 'bg-[#34C786] text-[#151916] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
+                            : 'border-transparent text-[#5C5346] hover:text-[#1B1815] hover:bg-[#FAF3E1]'
+                        }`}
+                      >
+                        <Shirt className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                        <span className="sm:hidden">Merch</span>
+                        <span className="hidden sm:inline">Merch &amp; Dress-Up</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <span
+                      className={`text-[13.5px] sm:text-base font-extrabold tracking-tight truncate min-w-0 ${
+                        activeModal === 'music' ||
+                        activeModal === 'calendar' ||
+                        activeModal === 'profile' ||
+                        activeModal === 'games' ||
+                        activeModal === 'rewards' ||
+                        activeModal === 'talent' ||
+                        activeModal === 'Lookbook'
+                          ? 'text-[#1B1815]'
+                          : 'text-white'
+                      }`}
+                    >
+                      {activeModal === 'music' ? (
+                        'Stream Music'
+                      ) : activeModal === 'games' ? (
+                        'Games & Quests'
+                      ) : activeModal === 'rewards' ? (
+                        'Loyalty Rewards'
+                      ) : activeModal === 'profile' ? (
+                        'User Profile'
+                      ) : activeModal === 'talent' ? (
+                        <>
+                          Talent, Deals &amp; UGC
+                          <span className="hidden sm:inline"> · Marketplace</span>
+                        </>
+                      ) : activeModal === 'member' ? (
+                        memberProfile ? 'Member Vault' : 'Member Sign Up'
+                      ) : activeModal === 'calendar' ? (
+                        <>
+                          Live Calendar
+                          <span className="hidden sm:inline"> &amp; World Map</span>
+                        </>
+                      ) : activeModal === 'tour' ||
+                        activeModal === 'ad-slots' ||
+                        activeModal === 'sponsorships' ||
+                        activeModal === 'brand collabs' ? (
+                        <>
+                          Book Me
+                          <span className="hidden sm:inline">
+                            {' '}
+                            · Ads, Sponsors, Partnerships &amp; Collabs
+                          </span>
+                        </>
+                      ) : activeModal === 'Lookbook' ? (
+                        'Photo & Visuals'
+                      ) : activeModal === 'bio' ? (
+                        'Artist Bio'
+                      ) : activeModal === 'inbox' ? (
+                        'Owner Inbox'
+                      ) : (
+                        'Contact & Info'
+                      )}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -4430,23 +4591,11 @@ export default function App() {
                       setSiteIndexOpen(true);
                       triggerHaptic(8);
                     }}
-                    className={
-                      activeModal === 'calendar'
-                        ? 'lg-pill lg-obsidian min-w-[36px] min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0'
-                        : activeModal === 'music' ||
-                          activeModal === 'profile' ||
-                          activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'talent' ||
-                          activeModal === 'club' ||
-                          activeModal === 'Lookbook'
-                        ? 'min-w-[36px] min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-[#11151E] shadow-xs text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors'
-                        : 'min-w-[36px] min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 rounded-full bg-white/14 hover:bg-white/22 border border-white/25 text-[#FAF7F0] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors'
-                    }
+                    className="min-w-[36px] min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all"
                     aria-label="Open Site Map"
                     title="Site Map"
                   >
-                    <MapIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.3} />
+                    <MapIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
                     <span className="hidden min-[520px]:inline">Map</span>
                   </button>
 
@@ -4458,52 +4607,14 @@ export default function App() {
                       triggerHaptic(8);
                       showMusicToast('Direct Link Copied', shareUrl);
                     }}
-                    className={
-                      activeModal === 'calendar'
-                        ? 'lg-pill lg-obsidian hidden min-[400px]:flex w-9 h-9 sm:w-10 sm:h-10 items-center justify-center cursor-pointer'
-                        : activeModal === 'music' ||
-                          activeModal === 'profile' ||
-                          activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'talent' ||
-                          activeModal === 'club' ||
-                          activeModal === 'Lookbook'
-                        ? 'hidden min-[400px]:flex w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-slate-100 border border-slate-200 shadow-xs items-center justify-center cursor-pointer transition-colors'
-                        : 'toy-btn toy-plate toy-navy hidden min-[400px]:flex w-9 h-9 sm:w-10 sm:h-10 items-center justify-center cursor-pointer'
-                    }
+                    className="hidden min-[400px]:flex w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] items-center justify-center cursor-pointer active:translate-y-[1px] transition-all"
                     aria-label="Copy shareable link to this view"
                     title="Copy direct link"
                   >
                     {copiedKey === 'modal-link' ? (
-                      <Check
-                        className={`w-4 h-4 ${
-                          activeModal === 'music' ||
-                          activeModal === 'profile' ||
-                          activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'talent' ||
-                          activeModal === 'club' ||
-                          activeModal === 'Lookbook'
-                            ? 'text-[#10B981]'
-                            : 'text-[#35C8C2]'
-                        }`}
-                        strokeWidth={2.6}
-                      />
+                      <Check className="w-4 h-4 text-[#151916]" strokeWidth={2.8} />
                     ) : (
-                      <Link2
-                        className={`w-4 h-4 ${
-                          activeModal === 'music' ||
-                          activeModal === 'profile' ||
-                          activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'talent' ||
-                          activeModal === 'club' ||
-                          activeModal === 'Lookbook'
-                            ? 'text-[#1B2332]'
-                            : 'text-[#FAF7F0]'
-                        }`}
-                        strokeWidth={2.3}
-                      />
+                      <Link2 className="w-4 h-4 text-[#151916]" strokeWidth={2.5} />
                     )}
                   </button>
 
@@ -4513,35 +4624,11 @@ export default function App() {
                       setActiveModal(null);
                       triggerHaptic(8);
                     }}
-                    className={
-                      activeModal === 'calendar'
-                        ? 'lg-pill lg-sunset min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 font-semibold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0'
-                        : activeModal === 'music' ||
-                          activeModal === 'profile' ||
-                          activeModal === 'games' ||
-                          activeModal === 'rewards' ||
-                          activeModal === 'talent' ||
-                          activeModal === 'club'
-                        ? 'min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-full bg-[#0F172A] hover:bg-slate-800 text-white shadow-sm font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 transition-colors'
-                        : 'min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-full bg-[#FAF7F0] hover:bg-white text-[#111318] border-2 border-[#E5C158] shadow-[0_4px_16px_rgba(0,0,0,0.55)] font-extrabold text-xs tracking-wide inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158]'
-                    }
+                    className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs tracking-wide inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1B18]"
                     aria-label="Close page and go back"
                     title="Close (Esc)"
                   >
-                    <X
-                      className={`w-4 h-4 ${
-                        activeModal === 'calendar' ||
-                        activeModal === 'music' ||
-                        activeModal === 'profile' ||
-                        activeModal === 'games' ||
-                        activeModal === 'rewards' ||
-                        activeModal === 'talent' ||
-                        activeModal === 'club'
-                          ? 'text-white'
-                          : 'text-[#111318]'
-                      }`}
-                      strokeWidth={2.6}
-                    />
+                    <X className="w-4 h-4 text-[#1B1815]" strokeWidth={2.8} />
                     <span className="hidden min-[360px]:inline">Close</span>
                   </button>
                 </div>
@@ -5283,43 +5370,8 @@ export default function App() {
         buttonSize={44}
         itemSize={34}
         onTriggerHaptic={triggerHaptic}
-        exploreAllAction={{
-          label: 'Explore',
-          activeLabel: 'Close',
-          toggleMenu: true,
-        }}
-        items={[
-          {
-            icon: <Search className="w-3.5 h-3.5" strokeWidth={2.3} />,
-            label: 'Search',
-            tone: 'brown',
-            onPress: () => setSiteSearchOpen(true),
-          },
-          {
-            icon: <Gamepad2 className="w-3.5 h-3.5" strokeWidth={2.3} />,
-            label: 'Games & Quests',
-            tone: 'copper',
-            onPress: () => handleNavClick('games'),
-          },
-          {
-            icon: <Mail className="w-3.5 h-3.5" strokeWidth={2.3} />,
-            label: 'Newsletter',
-            tone: 'tan',
-            onPress: () => handleNavClick('newsletter'),
-          },
-          {
-            icon: <MessageCircle className="w-3.5 h-3.5" strokeWidth={2.3} />,
-            label: 'AI Chat',
-            tone: 'teal',
-            onPress: () => setFanChatOpen(true),
-          },
-          {
-            icon: <Menu className="w-3.5 h-3.5" strokeWidth={2.4} />,
-            label: 'Menu',
-            tone: 'orange',
-            onPress: () => setMobileMenuOpen(true),
-          },
-        ]}
+        exploreAllAction={gooeyExploreAction}
+        items={gooeyMenuItems}
       />
       {/* FLOATING CLASSIC IPOD PLAYER PINNED TO BOTTOM OF SCREEN (LAZY-LOADED AFTER FIRST SCREEN) */}
       {ipodDeferredReady && (

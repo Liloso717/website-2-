@@ -9,6 +9,7 @@ import {
   Package,
   Plus,
   Search,
+  Shirt,
   ShoppingBag,
   Sparkles,
   Trash2,
@@ -17,6 +18,7 @@ import {
 import { WARDROBE_ITEMS, getItemPartnerListing } from '../data/wardrobe';
 import type { WardrobeItem } from '../types/wardrobe';
 import { ItemArtwork } from './ItemArtwork';
+import { SizeMeasurementsCard } from './SizeMeasurementsCard';
 import { calculateStreamEquivalents } from './DigitalVinylsStore';
 import { submitArtistTip } from '../../services/community';
 import type { TipPaymentMethod } from '../../types';
@@ -347,7 +349,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
             <button
               type="button"
               onClick={onCloseBagView}
-              className="min-h-[44px] px-6 py-2.5 rounded-full bg-white text-[#111113] text-xs font-bold uppercase tracking-wider cursor-pointer"
+              className="min-h-[44px] px-6 py-2.5 rounded-full bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
             >
               Browse All Merch
             </button>
@@ -513,9 +515,9 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                         soundEngine.playTick();
                         setPaymentMethod(method);
                       }}
-                      className={`min-h-[42px] px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`min-h-[42px] px-3 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                         paymentMethod === method
-                          ? 'bg-white text-[#111113]'
+                          ? 'bg-[#FFD23F] text-[#1B1815] border border-[#FFD23F]'
                           : 'bg-[#111113] text-white/75 hover:text-white border border-white/10'
                       }`}
                     >
@@ -529,7 +531,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
               <button
                 type="submit"
                 disabled={submittingOrder}
-                className="w-full min-h-[50px] rounded-full bg-white hover:bg-white/92 text-[#111113] font-bold text-sm tracking-wide uppercase inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all"
+                className="w-full min-h-[50px] rounded-full bg-[#34C786] hover:bg-[#23B574] text-[#151916] font-extrabold text-sm tracking-wide uppercase inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all"
               >
                 <Package className="w-4 h-4" />
                 <span>
@@ -602,10 +604,10 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                 soundEngine.playTick();
                 setActiveFilter(tab.id);
               }}
-              className={`min-h-[40px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`min-h-[40px] px-3.5 rounded-full text-xs whitespace-nowrap transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-white text-[#111113]'
-                  : 'bg-[#1A1A1F] text-white/70 hover:text-white border border-white/8'
+                  ? 'bg-[#FFD23F] text-[#1B1815] font-extrabold border border-[#FFD23F]'
+                  : 'bg-[#1A1A1F] text-white/75 hover:text-white font-semibold border border-white/10'
               }`}
             >
               {tab.label}
@@ -624,7 +626,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
               setSearchQuery('');
               setActiveFilter('all');
             }}
-            className="min-h-[40px] px-4 rounded-full bg-white text-[#111113] text-xs font-bold cursor-pointer"
+            className="min-h-[40px] px-4 rounded-full bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] text-xs font-extrabold cursor-pointer transition-colors"
           >
             Reset Filters
           </button>
@@ -689,40 +691,56 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                     </p>
                   </button>
 
-                  <div className="pt-2 border-t border-white/8 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-white tabular-nums">
+                  <div className="pt-2 border-t border-white/8 space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="text-sm font-extrabold text-white tabular-nums">
                         {formatUsd(item.price)}
                       </div>
-                      <div className="text-[12px] text-white/45 tabular-nums truncate">
+                      <div className="text-[11.5px] text-white/45 tabular-nums truncate">
                         ≈ {eq.avgPaidStreams.toLocaleString()} streams
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isSoldOut}
-                      onClick={() => handleQuickAdd(item)}
-                      className={`min-h-[38px] px-3 rounded-full text-[13px] font-bold inline-flex items-center gap-1 transition-all shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                        wasJustAdded
-                          ? 'bg-emerald-500 text-[#0B1210]'
-                          : 'bg-white hover:bg-white/90 text-[#111113]'
-                      }`}
-                    >
-                      {wasJustAdded ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Added</span>
-                        </>
-                      ) : isSoldOut ? (
-                        <span>Sold</span>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Bag</span>
-                        </>
+                    <div className={`grid gap-1.5 ${onTryPieceOnModel ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                      {onTryPieceOnModel && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTick();
+                            haptics.triggerTap();
+                            onTryPieceOnModel(item);
+                          }}
+                          className="min-h-[36px] px-2.5 rounded-xl bg-[#5EA2FF]/18 hover:bg-[#5EA2FF] text-[#93C5FD] hover:text-[#14171F] border border-[#5EA2FF]/45 text-[12px] font-extrabold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <Shirt className="w-3.5 h-3.5 shrink-0" />
+                          <span>Try On</span>
+                        </button>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isSoldOut}
+                        onClick={() => handleQuickAdd(item)}
+                        className={`min-h-[36px] px-2.5 rounded-xl text-[12px] font-extrabold inline-flex items-center justify-center gap-1 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                          wasJustAdded
+                            ? 'bg-[#34C786] text-[#151916]'
+                            : 'bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815]'
+                        }`}
+                      >
+                        {wasJustAdded ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 shrink-0" />
+                            <span>Added</span>
+                          </>
+                        ) : isSoldOut ? (
+                          <span>Sold Out</span>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5 shrink-0" />
+                            <span>Bag</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -836,9 +854,9 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                                   soundEngine.playTick();
                                   setSelectedSize(size);
                                 }}
-                                className={`min-w-[44px] min-h-[40px] px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                className={`min-w-[44px] min-h-[40px] px-3 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
                                   selectedSize === size
-                                    ? 'bg-white text-[#111113]'
+                                    ? 'bg-[#FFD23F] text-[#1B1815] border border-[#FFD23F]'
                                     : 'bg-[#111114] text-white/75 hover:text-white border border-white/12'
                                 }`}
                               >
@@ -846,11 +864,17 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                               </button>
                             ))}
                           </div>
+                          <SizeMeasurementsCard
+                            item={selectedPiece}
+                            selectedSize={selectedSize}
+                            theme="dark"
+                            className="mt-2.5"
+                          />
                         </div>
                       </div>
 
                       {/* Primary Shopping Actions */}
-                      <div className="space-y-2 pt-2">
+                      <div className="space-y-2.5 pt-2">
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
@@ -859,7 +883,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                               handleQuickAdd(selectedPiece, selectedSize);
                               setSelectedPiece(null);
                             }}
-                            className="min-h-[46px] px-4 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                            className="min-h-[46px] px-4 rounded-full bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
                           >
                             <ShoppingBag className="w-3.5 h-3.5" />
                             <span>Add to Bag</span>
@@ -872,13 +896,13 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                               setSelectedPiece(null);
                               onOpenBagView();
                             }}
-                            className="min-h-[46px] px-4 rounded-full bg-white hover:bg-white/92 text-[#111113] text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                            className="min-h-[46px] px-4 rounded-full bg-[#34C786] hover:bg-[#23B574] text-[#151916] text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
                           >
                             <span>{isSoldOut ? 'Sold Out' : 'Buy Now'}</span>
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                           {listing.fulfillmentType === 'partner-affiliate' && (
                             <a
                               href={listing.affiliateUrl}
@@ -898,9 +922,9 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                                 setSelectedPiece(null);
                                 onTryPieceOnModel(piece);
                               }}
-                              className="text-[13px] font-semibold text-[#60A5FA] hover:text-white inline-flex items-center gap-1 ml-auto cursor-pointer"
+                              className="min-h-[36px] px-3.5 rounded-full bg-[#FFD23F]/15 hover:bg-[#FFD23F] text-[#FFD23F] hover:text-[#1B1815] border border-[#FFD23F]/45 text-xs font-extrabold inline-flex items-center gap-1.5 ml-auto cursor-pointer transition-colors"
                             >
-                              <Sparkles className="w-3 h-3" />
+                              <Sparkles className="w-3.5 h-3.5" />
                               <span>Try on 3D Model</span>
                             </button>
                           )}

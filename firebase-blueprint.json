@@ -273,6 +273,27 @@
         "profileCouponClaimed": {
           "type": "boolean"
         },
+        "fitcheckGpa": {
+          "type": "number",
+          "description": "Cumulative Fitcheck Report Card GPA on a 0.00 to 4.00 scale"
+        },
+        "fitcheckStreak": {
+          "type": "number",
+          "description": "Consecutive calendar days with a logged daily Fitcheck Report Card grade"
+        },
+        "fitcheckTotalDays": {
+          "type": "number",
+          "description": "Total calendar days with a kept Fitcheck Report Card grade"
+        },
+        "fitcheckLastDate": {
+          "type": "string",
+          "maxLength": 12,
+          "description": "Most recent YYYY-MM-DD calendar date of a logged daily Fitcheck grade"
+        },
+        "dailyFitcheckLog": {
+          "type": "object",
+          "description": "Bounded map (up to 35 days) of YYYY-MM-DD dates to daily Fitcheck Report Card grade entries"
+        },
         "createdAt": {
           "type": "string",
           "maxLength": 40
@@ -392,7 +413,25 @@
         },
         "mediaUrl": {
           "type": "string",
-          "maxLength": 300
+          "maxLength": 350000
+        },
+        "taggedHandles": {
+          "type": "array",
+          "description": "Up to 10 @handles of creators or brands tagged on this photo, video, or fit post"
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["creator", "brand"],
+          "description": "Whether the poster shared this photo/video as a creator or brand"
+        },
+        "isBrandedContent": {
+          "type": "boolean",
+          "description": "Explicit disclosure indicating whether this post is branded/sponsored content"
+        },
+        "brandPartnerName": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional brand partner or sponsor name when isBrandedContent is true"
         },
         "createdAt": {
           "type": "string",
@@ -2019,6 +2058,45 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PieceRanking": {
+      "title": "PieceRanking",
+      "description": "Community popularity ranking tally for an individual wardrobe or merch piece (zero PII)",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "votes": { "type": "number" },
+        "lastVoterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "minLength": 1, "maxLength": 40 }
+      },
+      "required": ["itemId", "votes", "lastVoterUid", "updatedAt"]
+    },
+    "PieceRankingVote": {
+      "title": "PieceRankingVote",
+      "description": "Per-user atomic vote ballot locking one vote per visitor/member per piece",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "minLength": 1, "maxLength": 40 }
+      },
+      "required": ["itemId", "voterUid", "createdAt"]
+    },
+    "TicketSalesCounter": {
+      "title": "TicketSalesCounter",
+      "description": "Public zero-PII live ticket sales and remaining capacity counter per tour date or live show",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 48, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "soldCount": { "type": "number" },
+        "externalSoldCount": { "type": "number" },
+        "capacity": { "type": "number" },
+        "lastOrderQty": { "type": "number" },
+        "lastBookingId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "minLength": 1, "maxLength": 40 }
+      },
+      "required": ["eventId", "eventTitle", "soldCount", "externalSoldCount", "capacity", "lastOrderQty", "updatedAt"]
     }
   },
   "firestore": {
@@ -2181,6 +2259,18 @@
     "/ugc_transfers/{transferId}": {
       "schema": "UgcTransfer",
       "description": "Cash App-style peer-to-peer Pay & Request transfers between creators and brands in the UGC Marketplace (zero PII)"
+    },
+    "/piece_rankings/{itemId}": {
+      "schema": "PieceRanking",
+      "description": "Community popularity vote totals for individual Dress-Up and merch pieces (zero PII)"
+    },
+    "/piece_rankings/{itemId}/votes/{voterUid}": {
+      "schema": "PieceRankingVote",
+      "description": "Atomic one-vote-per-user ballot documents backing piece popularity rankings"
+    },
+    "/ticket_counters/{eventId}": {
+      "schema": "TicketSalesCounter",
+      "description": "Public zero-PII live box-office ticket sales counter and capacity tracker per show"
     }
   }
 }

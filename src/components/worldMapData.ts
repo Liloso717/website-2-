@@ -799,6 +799,11 @@ export function buildStickyNotePins(
         existing.bookings.length > 1
           ? `${existing.bookings.length} Dates Booked`
           : formatBookingDateLong(stop.dateKey);
+      if (!existing.timeLabel && stop.timeLabel) existing.timeLabel = stop.timeLabel;
+      if (!existing.externalUrl && stop.externalUrl) {
+        existing.externalUrl = stop.externalUrl;
+        existing.externalLabel = stop.externalLabel || 'Book Tickets';
+      }
     } else {
       const tone: StickyNoteTone = stop.status === 'booked' ? 'confirmed' : 'pending';
       byCityKey.set(key, {
@@ -814,6 +819,7 @@ export function buildStickyNotePins(
         headline: stop.title,
         serviceTag: stop.categoryLabel || (tone === 'confirmed' ? 'Confirmed Show' : 'Booking Hold'),
         dateLabel: formatBookingDateLong(stop.dateKey),
+        timeLabel: stop.timeLabel,
         budgetOrStatus: stop.timeLabel || (tone === 'confirmed' ? 'Confirmed' : 'Pending Hold'),
         noteDetails:
           stop.description ||
@@ -821,6 +827,8 @@ export function buildStickyNotePins(
         tiltDeg: ((geo.lon * 7) % 6) - 3,
         dateKey: stop.dateKey,
         bookings: [stop],
+        externalUrl: stop.externalUrl,
+        externalLabel: stop.externalLabel,
       });
     }
   });

@@ -222,10 +222,8 @@ export function VipLeaderboardStudio({
       title: 'Score',
       sub: '0–100 Rating',
       stat: hasRanked ? `${categoryLeaders.topScore}/100` : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(139, 92, 246, 0.92) 0%, rgba(109, 40, 217, 0.88) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.68)',
-      iconBg: 'linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)',
+      activeBg: 'bg-[#FFD23F] text-[#1B1815]',
+      iconBg: 'bg-[#FFD23F] text-[#1B1815]',
       Icon: Award,
     },
     {
@@ -233,10 +231,8 @@ export function VipLeaderboardStudio({
       title: 'Points',
       sub: 'Total Pts',
       stat: hasRanked ? `${categoryLeaders.topXp.toLocaleString()} pts` : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(96, 165, 250, 0.90) 0%, rgba(37, 99, 235, 0.84) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.68)',
-      iconBg: 'linear-gradient(135deg, #60A5FA 0%, #2563EB 100%)',
+      activeBg: 'bg-[#5EA2FF] text-[#14171F]',
+      iconBg: 'bg-[#5EA2FF] text-[#14171F]',
       Icon: Coins,
     },
     {
@@ -244,10 +240,8 @@ export function VipLeaderboardStudio({
       title: "W's",
       sub: 'Total Wins',
       stat: hasRanked ? `${categoryLeaders.topWins.toLocaleString()} W` : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(251, 146, 60, 0.90) 0%, rgba(244, 114, 182, 0.84) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.68)',
-      iconBg: 'linear-gradient(135deg, #FB923C 0%, #EC4899 100%)',
+      activeBg: 'bg-[#34C786] text-[#151916]',
+      iconBg: 'bg-[#34C786] text-[#151916]',
       Icon: Trophy,
     },
     {
@@ -255,10 +249,8 @@ export function VipLeaderboardStudio({
       title: 'Listen Time',
       sub: 'Total Streamed',
       stat: hasRanked ? formatListenDuration(categoryLeaders.topTime) : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(45, 212, 191, 0.90) 0%, rgba(13, 148, 136, 0.84) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.68)',
-      iconBg: 'linear-gradient(135deg, #2DD4BF 0%, #0D9488 100%)',
+      activeBg: 'bg-[#FFD23F] text-[#1B1815]',
+      iconBg: 'bg-[#FFD23F] text-[#1B1815]',
       Icon: Clock,
     },
     {
@@ -266,10 +258,8 @@ export function VipLeaderboardStudio({
       title: 'Streak',
       sub: 'Daily Days',
       stat: hasRanked ? `${categoryLeaders.topStreak}d` : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(56, 189, 248, 0.90) 0%, rgba(2, 132, 199, 0.84) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.68)',
-      iconBg: 'linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)',
+      activeBg: 'bg-[#5EA2FF] text-[#14171F]',
+      iconBg: 'bg-[#5EA2FF] text-[#14171F]',
       Icon: Flame,
     },
   ];
@@ -280,10 +270,8 @@ export function VipLeaderboardStudio({
       title: 'Most Volume',
       sub: 'Total Marketplace $',
       stat: hasRanked ? formatUsd(categoryLeaders.topVolume, false) : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(16, 185, 129, 0.92) 0%, rgba(5, 150, 105, 0.88) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.72)',
-      iconBg: 'linear-gradient(135deg, #34D399 0%, #059669 100%)',
+      activeBg: 'bg-[#34C786] text-[#151916]',
+      iconBg: 'bg-[#34C786] text-[#151916]',
       Icon: TrendingUp,
     },
     {
@@ -291,10 +279,8 @@ export function VipLeaderboardStudio({
       title: 'Highest Deal',
       sub: 'Biggest Collab Deal',
       stat: hasRanked ? formatUsd(categoryLeaders.topDeal, false) : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(245, 158, 11, 0.92) 0%, rgba(217, 119, 6, 0.88) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.72)',
-      iconBg: 'linear-gradient(135deg, #FBBF24 0%, #D97706 100%)',
+      activeBg: 'bg-[#FFD23F] text-[#1B1815]',
+      iconBg: 'bg-[#FFD23F] text-[#1B1815]',
       Icon: Gem,
     },
     {
@@ -302,10 +288,8 @@ export function VipLeaderboardStudio({
       title: 'Most Deals',
       sub: 'Total Closed & Live',
       stat: hasRanked ? `${categoryLeaders.topTotalDeals}` : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(244, 63, 94, 0.92) 0%, rgba(225, 29, 72, 0.88) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.72)',
-      iconBg: 'linear-gradient(135deg, #FB7185 0%, #E11D48 100%)',
+      activeBg: 'bg-[#5EA2FF] text-[#14171F]',
+      iconBg: 'bg-[#5EA2FF] text-[#14171F]',
       Icon: Handshake,
     },
     {
@@ -313,10 +297,8 @@ export function VipLeaderboardStudio({
       title: 'Creator Collabs',
       sub: 'Most w/ Creators',
       stat: hasRanked ? `${categoryLeaders.topCreatorCollabs}` : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(59, 130, 246, 0.92) 0%, rgba(29, 78, 216, 0.88) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.72)',
-      iconBg: 'linear-gradient(135deg, #60A5FA 0%, #1D4ED8 100%)',
+      activeBg: 'bg-[#34C786] text-[#151916]',
+      iconBg: 'bg-[#34C786] text-[#151916]',
       Icon: Users,
     },
     {
@@ -324,22 +306,20 @@ export function VipLeaderboardStudio({
       title: 'Brand Collabs',
       sub: 'Most w/ Brands',
       stat: hasRanked ? `${categoryLeaders.topBrandCollabs}` : '—',
-      gradient:
-        'linear-gradient(145deg, rgba(139, 92, 246, 0.92) 0%, rgba(109, 40, 217, 0.88) 100%)',
-      idleBg: 'rgba(255, 255, 255, 0.72)',
-      iconBg: 'linear-gradient(135deg, #A78BFA 0%, #6D28D9 100%)',
+      activeBg: 'bg-[#FFD23F] text-[#1B1815]',
+      iconBg: 'bg-[#FFD23F] text-[#1B1815]',
       Icon: Briefcase,
     },
   ];
 
   return (
-    <div className="space-y-4 text-[#16192C] animate-fadeIn">
+    <div className="space-y-4 text-[#1B1815] animate-fadeIn">
       {/* HEADER BAR + BOARD MODE SWITCHER (CLUB STATS vs TALENT MARKETPLACE) */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="rounded-[20px] bg-[#FAF3E1] border-2 border-[#1E1B18]/25 shadow-[3px_3px_0_rgba(30,27,24,0.12)] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <h2
-              className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#141729]"
+              className="text-xl sm:text-2xl font-black tracking-tight text-[#1B1815]"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
               VIP Leaderboards
@@ -349,24 +329,24 @@ export function VipLeaderboardStudio({
                 type="button"
                 aria-label="How leaderboards work"
                 onClick={() => setShowTip((prev) => !prev)}
-                className={`w-5 h-5 rounded-full inline-flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-6 h-6 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors border-2 ${
                   showTip
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-white/80 hover:bg-white text-slate-500 border border-white/90 shadow-xs'
+                    ? 'bg-[#1E1B18] text-[#FAF3E1] border-[#1E1B18]'
+                    : 'bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-[#1E1B18]/30 hover:border-[#1E1B18]'
                 }`}
               >
                 <HelpCircle className="w-3.5 h-3.5" />
               </button>
               {showTip && (
-                <div className="absolute left-0 top-full mt-2 w-64 rounded-2xl bg-[#141729] text-white p-3 text-[13px] leading-relaxed shadow-xl border border-white/15 z-40">
+                <div className="absolute left-0 top-full mt-2 w-64 rounded-2xl bg-[#1E1B18] text-[#FAF3E1] p-3 text-[13px] leading-relaxed shadow-[4px_4px_0_rgba(30,27,24,0.25)] border-2 border-[#1E1B18] z-40">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-violet-300">Club &amp; Marketplace Boards</span>
+                    <span className="font-black text-[#FFD23F]">Club &amp; Marketplace Boards</span>
                     <button
                       type="button"
                       onClick={() => setShowTip(false)}
-                      className="text-slate-400 hover:text-white cursor-pointer"
+                      className="text-[#FAF3E1]/70 hover:text-[#FAF3E1] cursor-pointer"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   Switch between Club Stats (Score, Points, W&apos;s, Listen Time, Streak) and
@@ -376,7 +356,7 @@ export function VipLeaderboardStudio({
               )}
             </div>
           </div>
-          <p className="text-xs text-slate-500 font-medium tabular-nums">
+          <p className="text-xs text-[#5C5346] font-semibold tabular-nums mt-0.5">
             {isMarketplaceBoard
               ? `Volume · Highest Deal · Most Deals · Creators · Brands · ${sortedLeaderboard.length} ranked`
               : `Score · Points · W's · Listen Time · Streak · ${sortedLeaderboard.length} ranked`}
@@ -387,7 +367,7 @@ export function VipLeaderboardStudio({
         <div
           role="tablist"
           aria-label="Leaderboard mode"
-          className="inline-flex items-center p-1 rounded-2xl bg-white/75 border border-white/90 shadow-xs"
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 shadow-[2px_2px_0_rgba(30,27,24,0.08)]"
         >
           <button
             type="button"
@@ -397,10 +377,10 @@ export function VipLeaderboardStudio({
               onTriggerHaptic(6);
               if (isMarketplaceBoard) onSelectSort('score');
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap border-2 ${
               !isMarketplaceBoard
-                ? 'bg-[#141729] text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#141729]'
+                ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_2px_0_#1E1B18]'
+                : 'border-transparent text-[#5C5346] hover:text-[#1B1815]'
             }`}
           >
             Club Stats
@@ -413,10 +393,10 @@ export function VipLeaderboardStudio({
               onTriggerHaptic(6);
               if (!isMarketplaceBoard) onSelectSort('volume');
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border-2 ${
               isMarketplaceBoard
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#141729]'
+                ? 'bg-[#34C786] text-[#151916] border-[#1E1B18] shadow-[1px_2px_0_#1E1B18]'
+                : 'border-transparent text-[#5C5346] hover:text-[#1B1815]'
             }`}
           >
             <Briefcase className="w-3.5 h-3.5" />
@@ -425,7 +405,7 @@ export function VipLeaderboardStudio({
         </div>
       </div>
 
-      {/* CATEGORY CARDS: 5 CLUB CARDS OR 4 TALENT MARKETPLACE CARDS */}
+      {/* CATEGORY CARDS: 5 CLUB CARDS OR 5 TALENT MARKETPLACE CARDS */}
       {isMarketplaceBoard ? (
         <div className="space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
@@ -439,41 +419,37 @@ export function VipLeaderboardStudio({
                     onSelectSort(card.id);
                     onTriggerHaptic(8);
                   }}
-                  className={`rounded-[18px] p-3 text-left transition-all cursor-pointer border backdrop-blur-md ${
+                  className={`rounded-2xl p-3 text-left transition-all cursor-pointer border-2 ${
                     index === 4 ? 'col-span-2 sm:col-span-1' : ''
                   } ${
                     isActive
-                      ? 'text-white border-white/60 shadow-[0_12px_28px_rgba(16,185,129,0.22)] -translate-y-0.5'
-                      : 'text-[#16192C] border-white/85 hover:bg-white/90 shadow-[0_8px_22px_rgba(30,27,75,0.06)]'
+                      ? `${card.activeBg} border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] -translate-y-0.5`
+                      : 'bg-[#FFFDF7] text-[#1B1815] border-[#1E1B18]/20 hover:border-[#1E1B18] shadow-[2px_2px_0_rgba(30,27,24,0.08)]'
                   }`}
-                  style={{
-                    background: isActive ? card.gradient : card.idleBg,
-                  }}
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <span
-                      className="w-7 h-7 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0"
-                      style={{
-                        background: isActive ? 'rgba(255, 255, 255, 0.24)' : card.iconBg,
-                      }}
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center border border-[#1E1B18] shrink-0 ${
+                        isActive ? 'bg-[#FFFDF7] text-[#1B1815]' : card.iconBg
+                      }`}
                     >
                       <card.Icon className="w-3.5 h-3.5" strokeWidth={2.4} />
                     </span>
                     <span
-                      className={`text-[12px] font-bold tabular-nums truncate ${
-                        isActive ? 'text-white/95' : 'text-slate-500'
+                      className={`text-[12px] font-extrabold tabular-nums truncate ${
+                        isActive ? 'text-[#1B1815]' : 'text-[#5C5346]'
                       }`}
                     >
                       #1 {card.stat}
                     </span>
                   </div>
                   <div className="mt-2">
-                    <div className="text-xs sm:text-sm font-extrabold leading-tight truncate">
+                    <div className="text-xs sm:text-sm font-black leading-tight truncate text-[#1B1815]">
                       {card.title}
                     </div>
                     <div
-                      className={`text-[12px] font-semibold mt-0.5 truncate ${
-                        isActive ? 'text-white/85' : 'text-slate-500'
+                      className={`text-[11px] font-bold mt-0.5 truncate ${
+                        isActive ? 'text-[#1B1815]/80' : 'text-[#5C5346]'
                       }`}
                     >
                       {card.sub}
@@ -485,26 +461,28 @@ export function VipLeaderboardStudio({
           </div>
 
           {/* Live Platform Marketplace Record Bar */}
-          <div className="rounded-[20px] bg-white/80 backdrop-blur-md border border-white/95 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_22px_rgba(30,27,75,0.05)]">
+          <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18]/25 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[2px_3px_0_rgba(30,27,24,0.1)]">
             {marketplacePulse.biggestBooking ? (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0 text-xs">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <Gem className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span className="font-bold text-slate-500">Top Deal:</span>
-                  <span className="font-extrabold text-[#141729] truncate">
+                  <span className="w-5 h-5 rounded-md bg-[#FFD23F] border border-[#1E1B18] flex items-center justify-center shrink-0">
+                    <Gem className="w-3 h-3 text-[#1B1815]" />
+                  </span>
+                  <span className="font-bold text-[#5C5346]">Top Deal:</span>
+                  <span className="font-black text-[#1B1815] truncate">
                     {marketplacePulse.biggestBooking.campaignTitle}
                   </span>
-                  <span className="font-black text-emerald-700 tabular-nums shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#34C786] text-[#151916] border border-[#1E1B18] font-black tabular-nums shrink-0">
                     {formatUsd(marketplacePulse.biggestValue, false)}
                   </span>
                 </div>
-                <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
+                <span className="text-xs font-bold text-[#5C5346] tabular-nums">
                   {formatUsd(marketplacePulse.totalVolume, false)} total ·{' '}
                   {marketplacePulse.creatorDeals} creator · {marketplacePulse.brandDeals} brand
                 </span>
               </div>
             ) : (
-              <div className="text-xs font-semibold text-slate-600">
+              <div className="text-xs font-bold text-[#5C5346]">
                 Book a creator or brand campaign to claim #1 in Marketplace Volume &amp; Highest Deal.
               </div>
             )}
@@ -516,7 +494,7 @@ export function VipLeaderboardStudio({
                   onTriggerHaptic(8);
                   onOpenMarketplace();
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[#141729] hover:bg-slate-800 text-white text-[13px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+                className="px-3 py-1.5 rounded-xl bg-[#5EA2FF] hover:bg-[#4A92F5] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-black inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap transition-transform active:translate-y-0.5"
               >
                 <span>UGC Marketplace</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -536,41 +514,37 @@ export function VipLeaderboardStudio({
                   onSelectSort(card.id);
                   onTriggerHaptic(8);
                 }}
-                className={`rounded-[18px] p-3 text-left transition-all cursor-pointer border backdrop-blur-md ${
+                className={`rounded-2xl p-3 text-left transition-all cursor-pointer border-2 ${
                   index === 4 ? 'col-span-2 sm:col-span-1' : ''
                 } ${
                   isActive
-                    ? 'text-white border-white/60 shadow-[0_12px_28px_rgba(37,99,235,0.24)] -translate-y-0.5'
-                    : 'text-[#16192C] border-white/85 hover:bg-white/90 shadow-[0_8px_22px_rgba(30,27,75,0.06)]'
+                    ? `${card.activeBg} border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] -translate-y-0.5`
+                    : 'bg-[#FFFDF7] text-[#1B1815] border-[#1E1B18]/20 hover:border-[#1E1B18] shadow-[2px_2px_0_rgba(30,27,24,0.08)]'
                 }`}
-                style={{
-                  background: isActive ? card.gradient : card.idleBg,
-                }}
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span
-                    className="w-7 h-7 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0"
-                    style={{
-                      background: isActive ? 'rgba(255, 255, 255, 0.24)' : card.iconBg,
-                    }}
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border border-[#1E1B18] shrink-0 ${
+                      isActive ? 'bg-[#FFFDF7] text-[#1B1815]' : card.iconBg
+                    }`}
                   >
                     <card.Icon className="w-3.5 h-3.5" strokeWidth={2.4} />
                   </span>
                   <span
-                    className={`text-[12px] font-bold tabular-nums truncate ${
-                      isActive ? 'text-white/90' : 'text-slate-400'
+                    className={`text-[12px] font-extrabold tabular-nums truncate ${
+                      isActive ? 'text-[#1B1815]' : 'text-[#5C5346]'
                     }`}
                   >
                     #1 {card.stat}
                   </span>
                 </div>
                 <div className="mt-2">
-                  <div className="text-xs sm:text-sm font-extrabold leading-tight truncate">
+                  <div className="text-xs sm:text-sm font-black leading-tight truncate text-[#1B1815]">
                     {card.title}
                   </div>
                   <div
-                    className={`text-[12px] font-semibold mt-0.5 truncate ${
-                      isActive ? 'text-white/85' : 'text-slate-500'
+                    className={`text-[11px] font-bold mt-0.5 truncate ${
+                      isActive ? 'text-[#1B1815]/80' : 'text-[#5C5346]'
                     }`}
                   >
                     {card.sub}
@@ -584,20 +558,22 @@ export function VipLeaderboardStudio({
 
       {/* BODY: LOADING / EMPTY / PODIUM + CLEAN ROWS */}
       {leaderboardLoading ? (
-        <div className="rounded-[24px] bg-white/70 border border-white/90 p-10 flex items-center justify-center">
+        <div className="rounded-[20px] bg-[#FAF3E1] border-2 border-[#1E1B18]/25 shadow-[3px_3px_0_rgba(30,27,24,0.12)] p-10 flex items-center justify-center">
           <GlassStarLoader size="md" tone="light" label="Loading standings..." />
         </div>
       ) : sortedLeaderboard.length === 0 ? (
-        <div className="rounded-[24px] bg-white/75 border border-white/90 p-8 text-center space-y-2 shadow-sm">
-          <Trophy className="w-7 h-7 text-violet-600 mx-auto" />
-          <div className="text-sm font-extrabold text-slate-900">Be #1 on the Leaderboard</div>
-          <p className="text-xs text-slate-500 max-w-xs mx-auto">
+        <div className="rounded-[20px] bg-[#FAF3E1] border-2 border-[#1E1B18]/25 p-8 text-center space-y-2.5 shadow-[3px_3px_0_rgba(30,27,24,0.12)]">
+          <span className="w-11 h-11 rounded-xl bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] inline-flex items-center justify-center mx-auto">
+            <Trophy className="w-5 h-5 text-[#1B1815]" />
+          </span>
+          <div className="text-sm font-black text-[#1B1815]">Be #1 on the Leaderboard</div>
+          <p className="text-xs font-medium text-[#5C5346] max-w-xs mx-auto">
             Create your User Profile and complete collabs or stream to claim the top spot.
           </p>
         </div>
       ) : (
         <div className="space-y-3.5">
-          {/* TOP 3 FROSTED GLASS PODIUM */}
+          {/* TOP 3 PODIUM */}
           {topThree.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {topThree.map((entry, idx) => {
@@ -605,14 +581,6 @@ export function VipLeaderboardStudio({
                 const primary = getPrimaryDisplay(entry);
                 const mp = getMpStats(entry);
                 const isSelf = profile?.profileId === entry.profileId;
-                const podiumStyle =
-                  rank === 1
-                    ? isMarketplaceBoard
-                      ? 'linear-gradient(145deg, rgba(16, 185, 129, 0.22) 0%, rgba(255, 255, 255, 0.90) 100%)'
-                      : 'linear-gradient(145deg, rgba(167, 139, 250, 0.24) 0%, rgba(255, 255, 255, 0.88) 100%)'
-                    : rank === 2
-                    ? 'linear-gradient(145deg, rgba(96, 165, 250, 0.22) 0%, rgba(255, 255, 255, 0.88) 100%)'
-                    : 'linear-gradient(145deg, rgba(253, 186, 116, 0.24) 0%, rgba(255, 255, 255, 0.88) 100%)';
 
                 return (
                   <button
@@ -622,21 +590,20 @@ export function VipLeaderboardStudio({
                       onInspectProfile(entry.profileId);
                       onTriggerHaptic(6);
                     }}
-                    className={`rounded-[22px] p-3.5 text-left border backdrop-blur-md cursor-pointer transition-all hover:-translate-y-0.5 shadow-[0_10px_26px_rgba(30,27,75,0.06)] ${
-                      isSelf ? 'border-blue-500 ring-2 ring-blue-400/35' : 'border-white/90'
-                    }`}
-                    style={{ background: podiumStyle }}
+                    className={`rounded-[20px] p-3.5 text-left border-2 cursor-pointer transition-all hover:-translate-y-0.5 ${
+                      rank === 1
+                        ? 'bg-[#FFF8DF] border-[#1E1B18] shadow-[3px_3px_0_#1E1B18]'
+                        : 'bg-[#FFFDF7] border-[#1E1B18]/25 hover:border-[#1E1B18] shadow-[3px_3px_0_rgba(30,27,24,0.12)]'
+                    } ${isSelf ? 'ring-2 ring-[#5EA2FF] ring-offset-1 ring-offset-[#FAF3E1]' : ''}`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[12px] font-extrabold inline-flex items-center gap-1 ${
+                        className={`px-2 py-0.5 rounded-lg text-[12px] font-black inline-flex items-center gap-1 border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] ${
                           rank === 1
-                            ? isMarketplaceBoard
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-violet-600 text-white'
+                            ? 'bg-[#FFD23F] text-[#1B1815]'
                             : rank === 2
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-orange-500 text-white'
+                            ? 'bg-[#5EA2FF] text-[#14171F]'
+                            : 'bg-[#34C786] text-[#151916]'
                         }`}
                       >
                         {rank === 1 ? (
@@ -646,9 +613,9 @@ export function VipLeaderboardStudio({
                         )}
                         <span>#{rank}</span>
                       </span>
-                      <span className="text-sm font-extrabold text-[#16192C] tabular-nums">
+                      <span className="text-sm font-black text-[#1B1815] tabular-nums">
                         {primary.value}{' '}
-                        <span className="text-[12px] font-bold text-slate-500">
+                        <span className="text-[12px] font-bold text-[#5C5346]">
                           {primary.label}
                         </span>
                       </span>
@@ -659,18 +626,20 @@ export function VipLeaderboardStudio({
                         <img
                           src={entry.avatarDataUrl}
                           alt={entry.displayName}
-                          className="w-10 h-10 rounded-full object-cover border-2 border-white shadow-sm shrink-0"
+                          loading="lazy"
+                          decoding="async"
+                          className="w-10 h-10 rounded-full object-cover border-2 border-[#1E1B18] shrink-0"
                         />
                       ) : (
-                        <span className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500 to-blue-500 text-white text-xs font-extrabold flex items-center justify-center border-2 border-white shadow-sm shrink-0 uppercase">
+                        <span className="w-10 h-10 rounded-full bg-[#1E1B18] text-[#FAF3E1] text-xs font-black flex items-center justify-center border-2 border-[#1E1B18] shrink-0 uppercase">
                           {entry.displayName.slice(0, 2)}
                         </span>
                       )}
                       <div className="min-w-0">
-                        <div className="text-xs sm:text-[13px] font-extrabold text-[#16192C] truncate">
+                        <div className="text-xs sm:text-[13px] font-black text-[#1B1815] truncate">
                           {entry.displayName}
                         </div>
-                        <div className="text-[12px] text-slate-500 truncate">
+                        <div className="text-[12px] font-semibold text-[#5C5346] truncate">
                           {isMarketplaceBoard
                             ? `${entry.handle}${
                                 mp.highestDealTitle
@@ -689,34 +658,54 @@ export function VipLeaderboardStudio({
             </div>
           )}
 
-          {/* FULL SCANNABLE FROSTED GLASS RANKING LIST */}
-          <div className="rounded-[24px] bg-white/75 backdrop-blur-md border border-white/90 shadow-[0_12px_32px_rgba(30,27,75,0.06)] overflow-hidden">
+          {/* FULL SCANNABLE RANKING LIST */}
+          <div className="rounded-[20px] bg-[#FAF3E1] border-2 border-[#1E1B18]/25 shadow-[3px_3px_0_rgba(30,27,24,0.12)] overflow-hidden">
             {/* Clean Column Header */}
-            <div className="px-4 py-2.5 border-b border-slate-200/60 flex items-center justify-between text-[12px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="px-4 py-2.5 bg-[#F2E6CA]/85 border-b-2 border-[#1E1B18]/15 flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-[#5C5346]">
               <span>{isMarketplaceBoard ? 'Creator / Brand' : 'Member'}</span>
               {isMarketplaceBoard ? (
                 <div className="flex items-center gap-3 sm:gap-4 pr-1">
-                  <span className={sortBy === 'volume' ? 'text-emerald-600' : ''}>Volume</span>
                   <span
-                    className={sortBy === 'highest_deal' ? 'text-amber-600' : 'hidden sm:inline'}
+                    className={
+                      sortBy === 'volume'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : ''
+                    }
+                  >
+                    Volume
+                  </span>
+                  <span
+                    className={
+                      sortBy === 'highest_deal'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : 'hidden sm:inline'
+                    }
                   >
                     Top Deal
                   </span>
                   <span
-                    className={sortBy === 'most_deals' ? 'text-rose-600' : 'hidden sm:inline'}
+                    className={
+                      sortBy === 'most_deals'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : 'hidden sm:inline'
+                    }
                   >
                     Deals
                   </span>
                   <span
                     className={
-                      sortBy === 'creator_collabs' ? 'text-blue-600' : 'hidden md:inline'
+                      sortBy === 'creator_collabs'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : 'hidden md:inline'
                     }
                   >
                     Creators
                   </span>
                   <span
                     className={
-                      sortBy === 'brand_collabs' ? 'text-violet-600' : 'hidden md:inline'
+                      sortBy === 'brand_collabs'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : 'hidden md:inline'
                     }
                   >
                     Brands
@@ -724,24 +713,56 @@ export function VipLeaderboardStudio({
                 </div>
               ) : (
                 <div className="flex items-center gap-3 sm:gap-4 pr-1">
-                  <span className={sortBy === 'score' ? 'text-violet-600' : ''}>Score</span>
-                  <span className={sortBy === 'xp' ? 'text-blue-600' : 'hidden sm:inline'}>
+                  <span
+                    className={
+                      sortBy === 'score'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : ''
+                    }
+                  >
+                    Score
+                  </span>
+                  <span
+                    className={
+                      sortBy === 'xp'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : 'hidden sm:inline'
+                    }
+                  >
                     Points
                   </span>
-                  <span className={`hidden sm:inline ${sortBy === 'wins' ? 'text-orange-600' : ''}`}>
+                  <span
+                    className={`hidden sm:inline ${
+                      sortBy === 'wins'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : ''
+                    }`}
+                  >
                     W&apos;s
                   </span>
-                  <span className={sortBy === 'time' ? 'text-teal-600' : 'hidden md:inline'}>
+                  <span
+                    className={
+                      sortBy === 'time'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : 'hidden md:inline'
+                    }
+                  >
                     Time
                   </span>
-                  <span className={sortBy === 'streak' ? 'text-sky-600' : 'hidden md:inline'}>
+                  <span
+                    className={
+                      sortBy === 'streak'
+                        ? 'text-[#1B1815] underline decoration-2 underline-offset-4'
+                        : 'hidden md:inline'
+                    }
+                  >
                     Streak
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="divide-y divide-slate-200/50">
+            <div className="divide-y divide-[#1E1B18]/12 bg-[#FFFDF7]">
               {sortedLeaderboard.map((entry, idx) => {
                 const rank = idx + 1;
                 const isSelf = profile?.profileId === entry.profileId;
@@ -757,21 +778,21 @@ export function VipLeaderboardStudio({
                       onTriggerHaptic(6);
                     }}
                     className={`w-full px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-colors ${
-                      isSelf ? 'bg-violet-50/90 hover:bg-violet-100/75' : 'hover:bg-white/85'
+                      isSelf
+                        ? 'bg-[#FFD23F]/22 hover:bg-[#FFD23F]/32'
+                        : 'hover:bg-[#FAF3E1]/75'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <span
-                        className={`w-6 text-center text-xs font-extrabold tabular-nums shrink-0 ${
+                        className={`w-6 h-6 rounded-md text-center text-xs font-black tabular-nums shrink-0 inline-flex items-center justify-center ${
                           rank === 1
-                            ? isMarketplaceBoard
-                              ? 'text-emerald-600'
-                              : 'text-violet-600'
+                            ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18]'
                             : rank === 2
-                            ? 'text-blue-600'
+                            ? 'bg-[#5EA2FF] text-[#14171F] border border-[#1E1B18]'
                             : rank === 3
-                            ? 'text-orange-500'
-                            : 'text-slate-400'
+                            ? 'bg-[#34C786] text-[#151916] border border-[#1E1B18]'
+                            : 'text-[#5C5346]'
                         }`}
                       >
                         {rank}
@@ -781,26 +802,26 @@ export function VipLeaderboardStudio({
                         <img
                           src={entry.avatarDataUrl}
                           alt={entry.displayName}
-                          className="w-8 h-8 rounded-full object-cover border border-white shadow-xs shrink-0"
+                          className="w-8 h-8 rounded-full object-cover border-2 border-[#1E1B18]/80 shrink-0"
                         />
                       ) : (
-                        <span className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-white text-[12px] font-extrabold flex items-center justify-center shrink-0 uppercase">
+                        <span className="w-8 h-8 rounded-full bg-[#1E1B18] text-[#FAF3E1] text-[12px] font-black flex items-center justify-center shrink-0 uppercase">
                           {entry.displayName.slice(0, 2)}
                         </span>
                       )}
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs sm:text-[13px] font-bold text-[#16192C] truncate">
+                          <span className="text-xs sm:text-[13px] font-black text-[#1B1815] truncate">
                             {entry.displayName}
                           </span>
                           {isSelf && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-extrabold">
+                            <span className="px-1.5 py-0.5 rounded-md bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] text-[10px] font-black">
                               YOU
                             </span>
                           )}
                         </div>
-                        <div className="text-[12px] text-slate-400 truncate">
+                        <div className="text-[12px] font-medium text-[#5C5346] truncate">
                           {isMarketplaceBoard
                             ? `${entry.handle}${
                                 entry.primaryTalent ? ` · ${entry.primaryTalent}` : ''
@@ -823,46 +844,46 @@ export function VipLeaderboardStudio({
                     {isMarketplaceBoard ? (
                       <div className="flex items-center gap-1.5 sm:gap-2.5 text-xs font-extrabold tabular-nums shrink-0">
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'volume'
-                              ? 'bg-emerald-600 text-white shadow-xs'
-                              : 'text-slate-700'
+                              ? 'bg-[#34C786] text-[#151916] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'text-[#5C5346]'
                           }`}
                         >
                           {formatUsd(mp.marketplaceVolumeUsd, false)}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'highest_deal'
-                              ? 'bg-amber-500 text-white shadow-xs'
-                              : 'hidden sm:inline text-slate-600'
+                              ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden sm:inline text-[#5C5346]'
                           }`}
                         >
                           {formatUsd(mp.highestDealUsd, false)}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'most_deals'
-                              ? 'bg-rose-600 text-white shadow-xs'
-                              : 'hidden sm:inline text-slate-700'
+                              ? 'bg-[#5EA2FF] text-[#14171F] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden sm:inline text-[#5C5346]'
                           }`}
                         >
                           {Math.max(mp.totalCollabsCount, mp.completedCollabsCount)}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'creator_collabs'
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : 'hidden md:inline text-slate-700'
+                              ? 'bg-[#34C786] text-[#151916] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden md:inline text-[#5C5346]'
                           }`}
                         >
                           {mp.creatorCollabsCount}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'brand_collabs'
-                              ? 'bg-violet-600 text-white shadow-xs'
-                              : 'hidden md:inline text-slate-700'
+                              ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden md:inline text-[#5C5346]'
                           }`}
                         >
                           {mp.brandCollabsCount}
@@ -871,46 +892,46 @@ export function VipLeaderboardStudio({
                     ) : (
                       <div className="flex items-center gap-1.5 sm:gap-2.5 text-xs font-extrabold tabular-nums shrink-0">
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'score'
-                              ? 'bg-violet-600 text-white shadow-xs'
-                              : 'text-slate-700'
+                              ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'text-[#5C5346]'
                           }`}
                         >
                           {getProfileScore(entry)}/100
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'xp'
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : 'hidden sm:inline text-slate-700'
+                              ? 'bg-[#5EA2FF] text-[#14171F] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden sm:inline text-[#5C5346]'
                           }`}
                         >
                           {(entry.xpScore || 0).toLocaleString()}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'wins'
-                              ? 'bg-orange-500 text-white shadow-xs'
-                              : 'hidden sm:inline text-slate-700'
+                              ? 'bg-[#34C786] text-[#151916] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden sm:inline text-[#5C5346]'
                           }`}
                         >
                           {(entry.winsCount || 0).toLocaleString()}W
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'time'
-                              ? 'bg-teal-600 text-white shadow-xs'
-                              : 'hidden md:inline text-slate-600'
+                              ? 'bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden md:inline text-[#5C5346]'
                           }`}
                         >
                           {formatListenDuration(entry.totalListenSeconds)}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full ${
+                          className={`px-2 py-0.5 rounded-lg ${
                             sortBy === 'streak'
-                              ? 'bg-sky-600 text-white shadow-xs'
-                              : 'hidden md:inline text-slate-600'
+                              ? 'bg-[#5EA2FF] text-[#14171F] border border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] font-black'
+                              : 'hidden md:inline text-[#5C5346]'
                           }`}
                         >
                           {entry.streakDays || 1}d

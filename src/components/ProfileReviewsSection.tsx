@@ -142,7 +142,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
             className={
               isDark
                 ? 'text-xs font-extrabold uppercase tracking-wider text-white'
-                : 'text-sm font-extrabold text-[#0F172A]'
+                : 'text-sm font-extrabold text-[#1B1815]'
             }
           >
             Profile Reviews ({targetReviews.length})
@@ -152,7 +152,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
               className={
                 isDark
                   ? 'inline-flex items-center gap-1 text-xs font-bold text-[#F59E0B] tabular-nums'
-                  : 'inline-flex items-center gap-1 text-xs font-bold text-amber-600 tabular-nums'
+                  : 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#FFD23F] border border-[#1E1B18] text-xs font-extrabold text-[#1B1815] tabular-nums'
               }
             >
               <Star className="w-3.5 h-3.5 fill-current" />
@@ -163,7 +163,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
         {isSelf && (
           <span
             className={
-              isDark ? 'text-[13px] text-white/55 font-medium' : 'text-[13px] text-slate-500 font-medium'
+              isDark ? 'text-[13px] text-white/55 font-medium' : 'text-[13px] text-[#5D564E] font-semibold'
             }
           >
             Reviews from other members
@@ -179,13 +179,13 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
             className={
               isDark
                 ? 'rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5'
-                : 'rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3.5 space-y-2.5'
+                : 'rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3.5 space-y-2.5'
             }
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={
-                  isDark ? 'text-[13px] font-bold text-white/80' : 'text-xs font-bold text-slate-700'
+                  isDark ? 'text-[13px] font-bold text-white/80' : 'text-xs font-extrabold text-[#1B1815]'
                 }
               >
                 Leave a review for {targetName}
@@ -218,10 +218,12 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                       <Star
                         className={`w-4 h-4 ${
                           filled
-                            ? 'text-amber-400 fill-amber-400'
+                            ? isDark
+                              ? 'text-amber-400 fill-amber-400'
+                              : 'text-[#1E1B18] fill-[#FFD23F]'
                             : isDark
                             ? 'text-white/25'
-                            : 'text-slate-300'
+                            : 'text-[#1E1B18]/25'
                         }`}
                       />
                     </button>
@@ -231,7 +233,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                   className={
                     isDark
                       ? 'ml-1 text-[13px] font-bold text-white/75 tabular-nums'
-                      : 'ml-1 text-[13px] font-bold text-slate-600 tabular-nums'
+                      : 'ml-1 text-[13px] font-extrabold text-[#1B1815] tabular-nums'
                   }
                 >
                   {activeStars}/5
@@ -252,14 +254,14 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
               className={
                 isDark
                   ? 'w-full rounded-xl border border-white/15 bg-black/70 px-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-[#35C8C2] resize-none'
-                  : 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] resize-none'
+                  : 'w-full rounded-xl border-2 border-[#1E1B18]/25 bg-[#FFFDF7] px-3 py-2 text-xs font-medium text-[#1B1815] placeholder:text-[#8E867B] focus:outline-none focus:border-[#1E1B18] resize-none'
               }
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={
-                  isDark ? 'text-[12px] text-white/50' : 'text-[13px] text-slate-500'
+                  isDark ? 'text-[12px] text-white/50' : 'text-[13px] font-semibold text-[#5D564E]'
                 }
               >
                 Posting as {currentProfile.displayName} ({currentProfile.handle})
@@ -267,16 +269,16 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
               <button
                 type="submit"
                 disabled={submitting || comment.trim().length < 2}
-                className="px-3.5 py-2 min-h-[36px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                className="px-3.5 py-2 min-h-[36px] rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5 whitespace-nowrap active:translate-y-[1px] transition-all"
               >
                 <MessageSquarePlus className="w-3.5 h-3.5" />
                 <span>{submitting ? 'Posting...' : 'Post Review'}</span>
               </button>
             </div>
 
-            {errorMsg && <p className="text-xs font-semibold text-rose-500">{errorMsg}</p>}
+            {errorMsg && <p className="text-xs font-bold text-rose-700">{errorMsg}</p>}
             {submittedNotice && (
-              <p className={isDark ? 'text-xs font-semibold text-emerald-400' : 'text-xs font-semibold text-emerald-600'}>
+              <p className={isDark ? 'text-xs font-semibold text-emerald-400' : 'text-xs font-extrabold text-[#151916]'}>
                 Your review is now live on {targetName}&apos;s profile.
               </p>
             )}
@@ -286,10 +288,10 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
             className={
               isDark
                 ? 'rounded-xl bg-white/[0.04] border border-white/10 p-3 flex flex-wrap items-center justify-between gap-2'
-                : 'rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3.5 flex flex-wrap items-center justify-between gap-2'
+                : 'rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3.5 flex flex-wrap items-center justify-between gap-2'
             }
           >
-            <p className={isDark ? 'text-xs text-white/75' : 'text-xs text-slate-600 font-medium'}>
+            <p className={isDark ? 'text-xs text-white/75' : 'text-xs text-[#1B1815] font-bold'}>
               Create your profile to leave a star rating and review for {targetName}.
             </p>
             {onRequestCreateProfile && (
@@ -299,7 +301,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                   onTriggerHaptic(6);
                   onRequestCreateProfile();
                 }}
-                className="px-3 py-1.5 min-h-[34px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[34px] rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer whitespace-nowrap active:translate-y-[1px] transition-all"
               >
                 Create Profile
               </button>
@@ -319,7 +321,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                 className={
                   isDark
                     ? 'rounded-xl bg-white/[0.05] border border-white/10 p-3 space-y-2'
-                    : 'rounded-2xl bg-[#F8FAFF] border border-slate-200/80 p-3.5 space-y-2'
+                    : 'rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18]/25 p-3.5 space-y-2'
                 }
               >
                 <div className="flex items-start justify-between gap-2">
@@ -329,11 +331,11 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                         src={rev.reviewerAvatarDataUrl}
                         alt={rev.reviewerName}
                         referrerPolicy="no-referrer"
-                        className="w-8 h-8 rounded-xl object-cover border border-slate-200/50 shrink-0"
+                        className="w-8 h-8 rounded-xl object-cover border-2 border-[#1E1B18] shrink-0"
                       />
                     ) : (
                       <span
-                        className="w-8 h-8 rounded-xl text-white text-[12px] font-extrabold uppercase flex items-center justify-center shrink-0"
+                        className="w-8 h-8 rounded-xl border-2 border-[#1E1B18] text-white text-[12px] font-extrabold uppercase flex items-center justify-center shrink-0"
                         style={{
                           background: TONE_GRADIENTS[rev.reviewerAvatarTone] || TONE_GRADIENTS.navy,
                         }}
@@ -347,7 +349,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                           className={
                             isDark
                               ? 'text-xs font-bold text-white truncate'
-                              : 'text-xs font-extrabold text-[#0F172A] truncate'
+                              : 'text-xs font-extrabold text-[#1B1815] truncate'
                           }
                         >
                           {rev.reviewerName}
@@ -356,7 +358,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                           className={
                             isDark
                               ? 'text-[12px] font-mono text-white/50 truncate'
-                              : 'text-[12px] font-mono text-slate-500 truncate'
+                              : 'text-[12px] font-mono font-semibold text-[#5D564E] truncate'
                           }
                         >
                           {rev.reviewerHandle}
@@ -369,10 +371,12 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                               key={s}
                               className={`w-3 h-3 ${
                                 s <= rev.rating
-                                  ? 'text-amber-400 fill-amber-400'
+                                  ? isDark
+                                    ? 'text-amber-400 fill-amber-400'
+                                    : 'text-[#1E1B18] fill-[#FFD23F]'
                                   : isDark
                                   ? 'text-white/20'
-                                  : 'text-slate-300'
+                                  : 'text-[#1E1B18]/25'
                               }`}
                             />
                           ))}
@@ -381,7 +385,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                           className={
                             isDark
                               ? 'text-[12px] text-white/45 font-medium'
-                              : 'text-[12px] text-slate-400 font-medium'
+                              : 'text-[12px] text-[#5D564E] font-semibold'
                           }
                         >
                           {formatRelativeTime(rev.createdAt)}
@@ -395,14 +399,14 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                     disabled={markedHelpful}
                     onClick={() => void handleHelpful(rev.reviewId)}
                     aria-label="Mark review helpful"
-                    className={`px-2 py-1 rounded-lg text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer tabular-nums shrink-0 transition-colors ${
+                    className={`px-2.5 py-1 rounded-[10px] text-[12px] font-extrabold inline-flex items-center gap-1 cursor-pointer tabular-nums shrink-0 transition-all ${
                       markedHelpful
                         ? isDark
                           ? 'bg-blue-500/25 text-blue-200'
-                          : 'bg-blue-100 text-[#1D4ED8]'
+                          : 'bg-[#FFD23F] border-2 border-[#1E1B18] text-[#1B1815]'
                         : isDark
                         ? 'bg-white/8 hover:bg-white/14 text-white/75'
-                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                        : 'bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815]'
                     }`}
                   >
                     <ThumbsUp className="w-3 h-3" />
@@ -414,7 +418,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
                   className={
                     isDark
                       ? 'text-xs text-white/85 leading-relaxed'
-                      : 'text-xs text-slate-700 leading-relaxed'
+                      : 'text-xs text-[#1B1815] leading-relaxed'
                   }
                 >
                   {rev.comment}
@@ -428,7 +432,7 @@ export const ProfileReviewsSection: React.FC<ProfileReviewsSectionProps> = ({
           className={
             isDark
               ? 'text-xs text-white/55'
-              : 'text-xs text-slate-500'
+              : 'text-xs font-semibold text-[#5D564E]'
           }
         >
           {isSelf
