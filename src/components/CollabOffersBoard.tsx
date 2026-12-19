@@ -159,26 +159,34 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
 
 
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by deal status">
-        {[{ id: 'all' as const, label: 'All' }, ...COLLAB_OFFER_STATUSES].map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === s.id}
-            onClick={() => setFilter(s.id)}
-            className={`min-h-[36px] px-3.5 rounded-full text-sm font-semibold whitespace-nowrap border cursor-pointer ${
-              filter === s.id
-                ? 'bg-[#111111] text-white border-[#111111]'
-                : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
+        {[{ id: 'all' as const, label: 'All' }, ...COLLAB_OFFER_STATUSES].map((s, idx) => {
+          const activeClass =
+            idx % 3 === 0
+              ? 'bg-[#FFD23F] text-[#1B1815]'
+              : idx % 3 === 1
+              ? 'bg-[#34C786] text-[#151916]'
+              : 'bg-[#5EA2FF] text-[#14171F]';
+          return (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === s.id}
+              onClick={() => setFilter(s.id)}
+              className={`min-h-[36px] px-3.5 rounded-lg text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all ${
+                filter === s.id
+                  ? `${activeClass} border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]`
+                  : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
+              }`}
+            >
+              {s.label}
+            </button>
+          );
+        })}
       </div>
 
       {visibleOffers.length === 0 ? (
-        <p className="rounded-[22px] border border-dashed border-neutral-300 p-5 text-sm text-neutral-500 text-center">
+        <p className="rounded-2xl border-2 border-dashed border-[#1E1B18]/20 bg-[#FAF3E1]/65 p-5 text-sm font-semibold text-[#5C5346] text-center">
           {filter === 'all' ? 'No collab offers yet. Be the first to post one.' : `No ${statusLabel(filter)} offers.`}
         </p>
       ) : (
@@ -191,17 +199,17 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
             return (
               <li
                 key={offer.offerId}
-                className="rounded-[22px] border border-neutral-200/80 bg-white p-4 space-y-2"
+                className="rounded-2xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] shadow-[2px_3px_0_rgba(30,27,24,0.1)] p-4 space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-[15px] font-bold text-[#111111] leading-snug">{offer.title}</div>
-                    <div className="text-xs text-neutral-500 truncate">
+                    <div className="text-[15px] font-extrabold text-[#1B1815] leading-snug">{offer.title}</div>
+                    <div className="text-xs text-[#5C5346] truncate">
                       {offer.authorName} · {offer.authorHandle} · {timeAgo(offer.createdAt)}
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 text-xs font-bold px-2.5 py-1 rounded-full border ${STATUS_STYLE[offer.status]}`}
+                    className={`shrink-0 text-xs font-extrabold px-2.5 py-1 rounded-lg border ${STATUS_STYLE[offer.status]}`}
                   >
                     {statusLabel(offer.status)}
                   </span>
@@ -210,12 +218,12 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
                 {(offer.lookingFor || offer.budgetLabel) && (
                   <div className="flex flex-wrap gap-1.5 text-xs">
                     {offer.lookingFor && (
-                      <span className="px-2.5 py-1 rounded-full bg-[#F5F5F7] text-neutral-700">
+                      <span className="px-2.5 py-1 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/15 text-[#1B1815] font-semibold">
                         Looking for: {offer.lookingFor}
                       </span>
                     )}
                     {offer.budgetLabel && (
-                      <span className="px-2.5 py-1 rounded-full bg-[#F5F5F7] font-bold text-[#111111]">
+                      <span className="px-2.5 py-1 rounded-lg bg-[#FFD23F]/45 border border-[#1E1B18]/25 font-extrabold text-[#1B1815]">
                         {offer.budgetLabel}
                       </span>
                     )}
@@ -223,12 +231,12 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
                 )}
 
                 {offer.details && (
-                  <p className="text-sm text-neutral-700 whitespace-pre-line break-words">{offer.details}</p>
+                  <p className="text-sm text-[#1B1815]/85 whitespace-pre-line break-words">{offer.details}</p>
                 )}
 
                 {isMine ? (
                   <div className="pt-1">
-                    <div className="text-xs font-semibold text-neutral-500 mb-1.5">Deal status</div>
+                    <div className="text-xs font-extrabold text-[#5C5346] mb-1.5">Deal status</div>
                     <div className="flex flex-wrap gap-1.5">
                       {COLLAB_OFFER_STATUSES.map((s) => (
                         <button
@@ -237,8 +245,10 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
                           disabled={busy}
                           onClick={() => handleStatus(offer, s.id)}
                           aria-pressed={offer.status === s.id}
-                          className={`min-h-[36px] px-3 rounded-full text-xs font-bold border cursor-pointer disabled:opacity-60 ${
-                            offer.status === s.id ? STATUS_STYLE[s.id] : 'bg-white text-neutral-600 border-neutral-200'
+                          className={`min-h-[34px] px-3 rounded-lg text-xs font-extrabold cursor-pointer disabled:opacity-60 transition-all ${
+                            offer.status === s.id
+                              ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                              : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18]'
                           }`}
                         >
                           {s.label}
@@ -253,7 +263,7 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => handleMessage(offer)}
-                        className="flex-1 min-h-[42px] rounded-xl bg-[#111111] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                        className="flex-1 min-h-[40px] rounded-xl bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer active:translate-y-[1px] transition-all"
                       >
                         <MessageCircle className="w-4 h-4" />
                         Message
@@ -263,7 +273,7 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleGroup(offer)}
-                          className="flex-1 min-h-[42px] rounded-xl bg-[#F5F5F7] hover:bg-neutral-200 text-[#111111] text-sm font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
+                          className="flex-1 min-h-[40px] rounded-xl bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer active:translate-y-[1px] transition-all"
                         >
                           <Users className="w-4 h-4" />
                           Group Chat
@@ -319,30 +329,30 @@ export const DirectThreadView: React.FC<{
   };
 
   return (
-    <section className="rounded-[22px] border border-neutral-200/80 bg-white overflow-hidden flex flex-col max-h-[70dvh]">
-      <header className="flex items-center gap-2 px-4 py-3 border-b border-neutral-100 shrink-0">
+    <section className="rounded-2xl border-2 border-[#1E1B18] bg-[#FAF3E1] shadow-[4px_4px_0_#1E1B18] overflow-hidden flex flex-col max-h-[70dvh]">
+      <header className="flex items-center gap-2 px-4 py-3 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1] shrink-0">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
             aria-label="Back"
-            className="w-10 h-10 -ml-2 rounded-full hover:bg-neutral-100 flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 -ml-1 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-center justify-center cursor-pointer transition-colors"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4 text-[#1B1815]" />
           </button>
         )}
         <div className="min-w-0">
-          <div className="text-base font-bold truncate">{other.name}</div>
-          <div className="text-xs text-neutral-500 truncate">
+          <div className="text-base font-extrabold text-[#1B1815] truncate">{other.name}</div>
+          <div className="text-xs text-[#5C5346] truncate">
             {other.handle}
             {thread.offerTitle ? ` · Re: ${thread.offerTitle}` : ''} · Private
           </div>
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2 bg-[#FAFAFB] min-h-[220px]">
+      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2 bg-[#FFFDF7] min-h-[220px]">
         {messages.length === 0 && (
-          <p className="text-sm text-neutral-500 text-center py-6">
+          <p className="text-sm text-[#5C5346] text-center py-6">
             Start the negotiation — share your offer, rate or timeline.
           </p>
         )}
@@ -351,12 +361,14 @@ export const DirectThreadView: React.FC<{
           return (
             <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-line break-words ${
-                  mine ? 'bg-[#111111] text-white rounded-br-md' : 'bg-white border border-neutral-200 text-[#111111] rounded-bl-md'
+                className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-line break-words border-2 border-[#1E1B18] ${
+                  mine
+                    ? 'bg-[#5EA2FF] text-[#14171F] font-semibold rounded-br-md shadow-[2px_2px_0_#1E1B18]'
+                    : 'bg-[#FAF3E1] text-[#1B1815] rounded-bl-md'
                 }`}
               >
                 {m.content}
-                <div className={`text-[11px] mt-0.5 ${mine ? 'text-white/60' : 'text-neutral-400'}`}>
+                <div className={`text-[11px] mt-0.5 font-semibold ${mine ? 'text-[#14171F]/70' : 'text-[#5C5346]'}`}>
                   {timeAgo(m.createdAt)}
                 </div>
               </div>
@@ -366,25 +378,25 @@ export const DirectThreadView: React.FC<{
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={send} className="flex items-center gap-2 p-3 border-t border-neutral-100 shrink-0">
+      <form onSubmit={send} className="flex items-center gap-2 p-3 border-t-2 border-[#1E1B18]/15 bg-[#FAF3E1] shrink-0">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={1000}
           placeholder={`Message ${other.handle}`}
           aria-label="Message"
-          className="flex-1 min-h-[44px] px-3.5 rounded-full bg-[#F5F5F7] border border-transparent focus:border-neutral-300 text-base sm:text-sm outline-none"
+          className="flex-1 min-h-[42px] px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 focus:border-[#1E1B18] text-base sm:text-sm text-[#1B1815] outline-none"
         />
         <button
           type="submit"
           disabled={sending || !draft.trim()}
           aria-label="Send"
-          className="w-11 h-11 rounded-full bg-[#111111] text-white flex items-center justify-center disabled:opacity-50 cursor-pointer"
+          className="w-11 h-11 rounded-xl bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-center justify-center disabled:opacity-50 cursor-pointer active:translate-y-[1px] transition-all"
         >
           <Send className="w-4 h-4" />
         </button>
       </form>
-      {error && <p className="px-4 pb-3 text-xs text-red-600">{error}</p>}
+      {error && <p className="px-4 pb-3 text-xs font-bold text-red-700">{error}</p>}
     </section>
   );
 };
@@ -497,10 +509,10 @@ export const CollabDealFeedCard: React.FC<{
                       setSavingStatus(false);
                       onTriggerHaptic?.(6);
                     }}
-                    className={`min-h-[34px] px-3 rounded-full text-xs font-bold border cursor-pointer disabled:opacity-60 transition-colors ${
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-extrabold cursor-pointer disabled:opacity-60 transition-all ${
                       offer.status === st.id
-                        ? 'bg-[#0F1419] text-white border-[#0F1419]'
-                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
+                        ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                        : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18]'
                     }`}
                   >
                     {st.label}
@@ -516,7 +528,7 @@ export const CollabDealFeedCard: React.FC<{
                   onTriggerHaptic?.(6);
                   onOpenDeals();
                 }}
-                className="min-h-[36px] px-4 rounded-full bg-[#0F1419] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
+                className="min-h-[36px] px-4 rounded-lg bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer active:translate-y-[1px] transition-all"
               >
                 Message or Negotiate
               </button>
@@ -587,16 +599,19 @@ export const CollabOfferComposer: React.FC<{
   };
 
   return (
-    <form onSubmit={submit} className="px-4 py-3 border-b border-neutral-100 bg-[#FAFAFB] space-y-2.5">
+    <form
+      onSubmit={submit}
+      className="mx-3.5 my-3 rounded-2xl border-2 border-[#1E1B18] bg-[#FAF3E1] shadow-[4px_4px_0_#1E1B18] p-4 space-y-2.5 animate-fadeIn"
+    >
       <div className="flex items-center justify-between">
-        <span className="text-sm font-bold text-[#111111]">New Collab Offer</span>
+        <span className="text-sm font-extrabold text-[#1B1815]">New Collab Offer</span>
         <button
           type="button"
           onClick={onDone}
           aria-label="Close offer form"
-          className="w-9 h-9 rounded-full hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] flex items-center justify-center cursor-pointer transition-colors"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4 text-[#1B1815]" />
         </button>
       </div>
       <input
@@ -604,7 +619,7 @@ export const CollabOfferComposer: React.FC<{
         onChange={(e) => setTitle(e.target.value)}
         maxLength={80}
         placeholder="Offer title (e.g. Music video cameo)"
-        className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
+        className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 focus:border-[#1E1B18] text-base sm:text-sm text-[#1B1815] focus:outline-none"
       />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <input
@@ -612,14 +627,14 @@ export const CollabOfferComposer: React.FC<{
           onChange={(e) => setLookingFor(e.target.value)}
           maxLength={80}
           placeholder="Looking for (e.g. Videographer)"
-          className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
+          className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 focus:border-[#1E1B18] text-base sm:text-sm text-[#1B1815] focus:outline-none"
         />
         <input
           value={budget}
           onChange={(e) => setBudget(e.target.value)}
           maxLength={40}
           placeholder="Budget (e.g. $300 or 20% split)"
-          className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm"
+          className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 focus:border-[#1E1B18] text-base sm:text-sm text-[#1B1815] focus:outline-none"
         />
       </div>
       <textarea
@@ -628,13 +643,13 @@ export const CollabOfferComposer: React.FC<{
         maxLength={600}
         rows={3}
         placeholder="Details: what, when, deliverables"
-        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-200 text-base sm:text-sm resize-none"
+        className="w-full px-3.5 py-2.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 focus:border-[#1E1B18] text-base sm:text-sm text-[#1B1815] resize-none focus:outline-none"
       />
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs font-bold text-red-700">{error}</p>}
       <button
         type="submit"
         disabled={posting}
-        className="w-full min-h-[44px] rounded-xl bg-[#111111] text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
+        className="w-full min-h-[44px] rounded-xl bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] text-sm font-extrabold disabled:opacity-60 cursor-pointer active:translate-y-[1px] transition-all"
       >
         {posting ? 'Posting…' : 'Post Collab Offer'}
       </button>

@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Award, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -49,6 +49,13 @@ import { StudioTooltip } from './StudioTooltip';
 import { DripStats } from '../utils/dripMeter';
 import type { RunwayQueueLook } from './RunwayLineupStage';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import {
+  loadLocalVotedPieceIds,
+  saveLocalVotedPieceIds,
+  subscribePieceRankings,
+  togglePieceVote,
+  type PieceVoteTotalsMap,
+} from '../../utils/pieceRankings';
 
 const Stage3DItemsOverlay = lazyWithRetry(() =>
   import('./Stage3DItemsOverlay').then((m) => ({
@@ -154,7 +161,6 @@ interface FitQueueStageProps {
   onSomeSmoothStageCheckout?: () => void;
   onOpenSocialShare?: () => void;
   onPhotoModeChange?: (active: boolean) => void;
-  onOpenReportCard?: () => void;
 }
 
 function buildPresetEquipped(itemIds: string[]): EquippedItem[] {
@@ -236,7 +242,6 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onSomeSmoothStageCheckout,
   onOpenSocialShare,
   onPhotoModeChange,
-  onOpenReportCard,
 }) => {
   const [queuePos, setQueuePos] = useState(0);
   const [isDraggingLine, setIsDraggingLine] = useState(false);
@@ -263,6 +268,81 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [showSponsorInfo, setShowSponsorInfo] = useState(false);
   const [threeStageFailed, setThreeStageFailed] = useState<boolean>(() =>
     isMobileOrLowMemDevice()
+  );
+  const [cloudPieceVotes, setCloudPieceVotes] = useState<PieceVoteTotalsMap>({});
+  const [optimisticPieceVoteDeltas, setOptimisticPieceVoteDeltas] =
+    useState<PieceVoteTotalsMap>({});
+  const [votedPieceIds, setVotedPieceIds] = useState<string[]>(() =>
+    loadLocalVotedPieceIds()
+  );
+  const [pendingPieceVoteId, setPendingPieceVoteId] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    const unsubscribe = subscribePieceRankings((totals) => {
+      setCloudPieceVotes(totals);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const effectivePieceVoteTotals = useMemo(() => {
+    const merged: PieceVoteTotalsMap = { ...cloudPieceVotes };
+    for (const [id, delta] of Object.entries(optimisticPieceVoteDeltas)) {
+      const next = Math.max(0, (merged[id] ?? 0) + delta);
+      if (next > 0) merged[id] = next;
+      else delete merged[id];
+    }
+    return merged;
+  }, [cloudPieceVotes, optimisticPieceVoteDeltas]);
+
+  const handleTogglePieceVote = useCallback(
+    async (itemId: string) => {
+      if (pendingPieceVoteId === itemId) return;
+      setPendingPieceVoteId(itemId);
+
+      const wasVoted = votedPieceIds.includes(itemId);
+      const prevVotedIds = votedPieceIds;
+      const nextVotedIds = wasVoted
+        ? prevVotedIds.filter((id) => id !== itemId)
+        : Array.from(new Set([...prevVotedIds, itemId]));
+
+      setVotedPieceIds(nextVotedIds);
+      saveLocalVotedPieceIds(nextVotedIds);
+      setOptimisticPieceVoteDeltas((prev) => ({
+        ...prev,
+        [itemId]: (prev[itemId] ?? 0) + (wasVoted ? -1 : 1),
+      }));
+
+      try {
+        const res = await togglePieceVote(itemId);
+        const syncedVotedIds = res.voted
+          ? Array.from(new Set([...prevVotedIds, itemId]))
+          : prevVotedIds.filter((id) => id !== itemId);
+        setVotedPieceIds(syncedVotedIds);
+        saveLocalVotedPieceIds(syncedVotedIds);
+        setCloudPieceVotes((prev) => ({
+          ...prev,
+          [itemId]: res.votes,
+        }));
+        setOptimisticPieceVoteDeltas((prev) => {
+          const next = { ...prev };
+          delete next[itemId];
+          return next;
+        });
+      } catch {
+        setVotedPieceIds(prevVotedIds);
+        saveLocalVotedPieceIds(prevVotedIds);
+        setOptimisticPieceVoteDeltas((prev) => {
+          const next = { ...prev };
+          delete next[itemId];
+          return next;
+        });
+      } finally {
+        setPendingPieceVoteId((cur) => (cur === itemId ? null : cur));
+      }
+    },
+    [pendingPieceVoteId, votedPieceIds]
   );
 
   const handleThreeStageUnavailable = useCallback(() => {
@@ -1026,7 +1106,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
    * Single clean row that never bunches or wraps over the model.
    */
   const renderStageToolbar = () => (
-    <div className="shrink-0 relative z-20 flex flex-wrap items-center justify-between gap-2 px-0.5">
+    <div className="shrink-0 relative z-20 flex flex-nowrap items-center justify-between gap-1.5 px-0.5 overflow-x-auto no-scrollbar">
       <div className="flex items-center gap-1.5 shrink-0">
         <div
           role="group"
@@ -1535,10 +1615,10 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     const exclusiveSponsor = PRESET_LOOKS.find((p) => p.sponsored);
 
     return (
-      <div className="shrink-0 flex flex-col gap-1.5 min-w-0">
+      <div className="shrink-0 flex flex-col gap-1 min-w-0">
         <div className="flex flex-col xl:flex-row items-stretch gap-1.5 min-w-0">
           {/* Drip · Aura · Shop Fit Dock (Auto-wraps when narrow so Shop Fit NEVER overlaps Aura) */}
-          <div className="flex-1 min-w-0 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
+          <div className="flex-1 min-w-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
             {dripStats ? (
               <div className="flex-1 min-w-[148px] max-w-full">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-tight">
@@ -1572,23 +1652,6 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             )}
 
             <div className="shrink-0 ml-auto flex items-center gap-1.5">
-              {!isIrl && onOpenReportCard && (
-                <StudioTooltip
-                  label="Runway Report Card"
-                  hint="Get a 3-judge grade & score breakdown for your current fit"
-                  placement="top"
-                >
-                  <button
-                    type="button"
-                    onClick={onOpenReportCard}
-                    className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-full bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1B1815] shadow-[1px_2px_0_#1B1815] inline-flex items-center justify-center gap-1 text-[11px] sm:text-xs font-display font-black tracking-tight cursor-pointer whitespace-nowrap shrink-0 active:translate-y-0.5"
-                  >
-                    <Award className="w-3.5 h-3.5 shrink-0" />
-                    <span>Report Card</span>
-                  </button>
-                </StudioTooltip>
-              )}
-
               {isIrl ? (
                 <StudioTooltip
                   label="Buy IRL Fit (USD)"
@@ -1632,9 +1695,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             </div>
           </div>
 
-          {/* Exclusive Single-Brand Sponsored Ad Slot (2-Row Layout so Brand Name is 100% unobstructed by Try Fit) */}
+          {/* Exclusive Single-Brand Sponsored Ad Slot (Hidden on narrow mobile so the hero model gets maximum stage height) */}
           {exclusiveSponsor && (
-            <div className="xl:w-[320px] 2xl:w-[360px] shrink-0 relative overflow-hidden rounded-2xl border border-[#C9A24A] bg-gradient-to-r from-[#2A1F14] via-[#4A3220] to-[#1B140D] shadow-[0_4px_14px_rgba(42,31,20,0.22)] px-2.5 py-1.5 flex flex-col justify-center gap-1 min-w-0">
+            <div className="hidden md:flex xl:w-[320px] 2xl:w-[360px] shrink-0 relative overflow-hidden rounded-2xl border border-[#C9A24A] bg-gradient-to-r from-[#2A1F14] via-[#4A3220] to-[#1B140D] shadow-[0_4px_14px_rgba(42,31,20,0.22)] px-2.5 py-1 flex-col justify-center gap-0.5 min-w-0">
               <div
                 aria-hidden
                 className="pointer-events-none absolute inset-0 opacity-25 bg-[radial-gradient(circle_at_85%_15%,#F3D48A_0%,transparent_55%)]"
@@ -1941,6 +2004,10 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   colorwayId={liveColorwayId}
                   poseId={activePoseId}
                   digitalTwin={digitalTwin}
+                  pieceVoteTotals={effectivePieceVoteTotals}
+                  votedPieceIds={votedPieceIds}
+                  pendingPieceVoteId={pendingPieceVoteId}
+                  onTogglePieceVote={handleTogglePieceVote}
                   onTogglePiece={(item) => {
                     onTickSound();
                     onEquipItemOnLive(item);
@@ -2110,7 +2177,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                       : Math.max(0.18, 0.44 - Math.abs(rel - Math.sign(rel)) * 0.18);
 
                     const zIndex = isServed ? 30 : 12;
-                    const bottomPx = isServed ? 4 : 18;
+                    const bottomPx = isServed ? 2 : 16;
 
                     const lookAngle: ModelAngle = isServed
                       ? activeAngle
@@ -2129,7 +2196,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         style={{
                           left: `${leftPct}%`,
                           bottom: `${bottomPx}px`,
-                          height: isServed ? 'calc(100% - 6px)' : 'calc(75% - 10px)',
+                          height: isServed ? 'calc(100% - 2px)' : 'calc(78% - 8px)',
                           zIndex,
                           opacity,
                           transform: `translateX(-50%) scale(${scale})`,
@@ -2137,7 +2204,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         }}
                         className={`absolute ${
                           isServed
-                            ? 'w-full max-w-[860px]'
+                            ? 'w-full max-w-[920px]'
                             : 'aspect-[3/5]'
                         } flex flex-col items-center justify-end transition-[opacity] duration-200 ${
                           isServed
@@ -2153,10 +2220,10 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                           />
                         )}
 
-                        {/* Dedicated non-overlapping slot directly above the subject's head */}
+                        {/* Compact floating emerald crystal hovering cleanly above the model's head */}
                         {isServed && (
-                          <div className="shrink-0 pt-1 pb-1 sm:pt-1.5 sm:pb-1.5 flex items-center justify-center">
-                            <FloatingJadeEmerald />
+                          <div className="pointer-events-none shrink-0 z-30 pt-0.5 pb-1 flex items-center justify-center">
+                            <FloatingJadeEmerald size="sm" />
                           </div>
                         )}
 
@@ -2358,41 +2425,18 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         )}
         </div>
 
-        {/* Docked Side-by-Side Fits & Pieces Sidebar (Always Beside Model for Instant Drag & Drop) */}
+        {/* Docked Side-by-Side Fits & Pieces Sidebar (Right Section on Mobile & Desktop) */}
         <AnimatePresence initial={false}>
           {isWardrobeOpen && !isPhotoMode && (
-            <>
-            {/* Phones: the wardrobe opens as a full-width bottom sheet over the
-                lower part of the screen instead of a skinny side column, so the
-                model keeps the full width and the buttons get room. */}
-            <motion.div
-              key="wardrobe-scrim"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={onCloseWardrobe}
-              aria-hidden="true"
-              className="sm:hidden fixed inset-0 z-[64] bg-[#1E1B18]/15"
-            />
             <motion.aside
               key="wardrobe-drawer"
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 40 }}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 24 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               aria-label="Fits and pieces"
-              className="max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-[65] max-sm:h-[58dvh] max-sm:rounded-t-[22px] max-sm:bg-[#F3EDE1] max-sm:border-t-2 max-sm:border-[#1E1B18] max-sm:shadow-[0_-8px_24px_rgba(30,27,24,0.25)] max-sm:pt-1 max-sm:px-1 max-sm:pb-[env(safe-area-inset-bottom)] sm:w-[218px] md:w-[272px] lg:w-[304px] shrink-0 flex-none min-h-0 sm:h-full flex flex-col"
+              className="w-[46%] min-w-[152px] max-w-[205px] sm:w-[218px] sm:min-w-0 sm:max-w-none md:w-[272px] lg:w-[304px] shrink-0 flex-none min-h-0 h-full flex flex-col"
             >
-              {onCloseWardrobe && (
-                <button
-                  type="button"
-                  onClick={onCloseWardrobe}
-                  aria-label="Close wardrobe"
-                  className="sm:hidden mx-auto mb-1 h-5 w-16 flex items-center justify-center cursor-pointer"
-                >
-                  <span className="block w-10 h-1.5 rounded-full bg-[#1E1B18]/25" />
-                </button>
-              )}
               <WardrobeTray
                 activeCategory={activeCategory}
                 onSelectCategory={onSelectCategory}
@@ -2427,21 +2471,28 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 pricingMode={modelViewMode === 'irl' ? 'usd' : 'ws'}
                 activeIrlLook={modelViewMode === 'irl' ? activeIrlLook : null}
                 lockerItemIds={lockerItemIds}
+                pieceVoteTotals={effectivePieceVoteTotals}
+                votedPieceIds={votedPieceIds}
+                pendingPieceVoteId={pendingPieceVoteId}
+                onTogglePieceVote={handleTogglePieceVote}
               />
             </motion.aside>
-            </>
           )}
         </AnimatePresence>
       </div>
 
-      {/* Compact Garment Rail Strictly Below the Turntable Hero (Hidden when Wardrobe is Open, Photo Mode, or Live Runway Lineup) */}
+      {/* Compact Garment Rail Strictly Below the Turntable Hero (Hidden on narrow mobile where Wardrobe bottom-sheet opens, or when Wardrobe/Photo/Runway is active) */}
       {!isWardrobeOpen && !isPhotoMode && formation !== 'rollcall' && (
-        <div className="shrink-0">
+        <div className="hidden sm:block shrink-0">
           <HangTagRail
             items={railItems}
             equippedIds={activeEquippedIdSet}
             favoriteIds={favoriteIds}
             onToggleFavorite={onToggleFavorite}
+            pieceVoteTotals={effectivePieceVoteTotals}
+            votedPieceIds={votedPieceIds}
+            pendingPieceVoteId={pendingPieceVoteId}
+            onTogglePieceVote={handleTogglePieceVote}
             lockstepOffsetPx={lockstepRailPx}
             onRailScrollDelta={handleRailScrollDelta}
             onEquipItem={handleRailEquip}

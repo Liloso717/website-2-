@@ -39,6 +39,7 @@ export interface HeroTurntableDeps {
 export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
   const {
     angleVelocityRef,
+    dragTargetAngleRef,
     heroAngleDegRef,
     heroStageRef,
     isHeroInViewport,
@@ -80,16 +81,23 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
     wakeTurntableLoopRef,
   } = deps;
 
-  const attemptSeek = useCallback(() => {
+  const attemptSeek = useCallback((preferFastSeek = false) => {
     if (effectivePosterOnlyRef.current) return;
     const video = videoRef.current;
     if (!video || video.readyState < 1) return;
+
+    // Video layer is hidden behind 8K Left/Right plates from ~242° to 330° — skip decoder seeks completely
+    const deg = heroAngleDegRef.current;
+    if (deg > 242 && deg < 330) return;
 
     const dur =
       Number.isFinite(video.duration) && video.duration > 0.2
         ? video.duration
         : HERO_VIDEO_DURATION;
     const clampedTarget = Math.max(0.01, Math.min(dur - 0.05, targetTimeRef.current));
+
+    // Behind Back plate (>= 330°), only pre-cue silently once back to 0.01s
+    if (deg >= 330 && video.currentTime <= 0.08) return;
 
     if (!video.paused) {
       try {
@@ -110,7 +118,8 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
       return;
     }
 
-    if (Math.abs(video.currentTime - clampedTarget) > 0.012) {
+    const minDelta = preferFastSeek ? 0.036 : 0.014;
+    if (Math.abs(video.currentTime - clampedTarget) > minDelta) {
       isSeekingRef.current = true;
       lastSeekStartedAtRef.current = now;
       if (seekTimeoutRef.current) {
@@ -123,7 +132,14 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
       }, 140);
 
       try {
-        video.currentTime = clampedTarget;
+        if (
+          preferFastSeek &&
+          typeof (video as HTMLVideoElement & { fastSeek?: (time: number) => void }).fastSeek === 'function'
+        ) {
+          (video as HTMLVideoElement & { fastSeek: (time: number) => void }).fastSeek(clampedTarget);
+        } else {
+          video.currentTime = clampedTarget;
+        }
       } catch (_) {
         isSeekingRef.current = false;
       }
@@ -138,9 +154,11 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
       seekTimeoutRef.current = null;
     }
     if (!isHeroInViewportRef.current || effectivePosterOnlyRef.current) return;
+    const deg = heroAngleDegRef.current;
+    if (deg > 242 && deg < 330) return;
     const video = videoRef.current;
-    if (video && Math.abs(video.currentTime - targetTimeRef.current) > 0.018) {
-      attemptSeek();
+    if (video && Math.abs(video.currentTime - targetTimeRef.current) > 0.02) {
+      attemptSeek(false);
     }
   }, [attemptSeek, activateVideoOnce]);
 
@@ -267,6 +285,7 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
   const isDraggingHeroRef = useRef<boolean>(false);
   const autoSpinResumeAtRef = useRef<number>(0);
   const [isRotatingHeroMobile, setIsRotatingHeroMobile] = useState<boolean>(false);
+  const isRotatingHeroMobileRef = useRef<boolean>(false);
   const heroRotateClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [paparazziEnabled, setPaparazziEnabled] = useState<boolean>(true);
   const paparazziEnabledRef = useRef<boolean>(true);
@@ -289,12 +308,16 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
   }, []);
 
   const pulseMobileHeroRotation = useCallback(() => {
-    if (typeof window === 'undefined' || window.innerWidth >= 768) return;
-    setIsRotatingHeroMobile(true);
+    if (!isMobileScreenRef.current) return;
+    if (!isRotatingHeroMobileRef.current) {
+      isRotatingHeroMobileRef.current = true;
+      setIsRotatingHeroMobile(true);
+    }
     if (heroRotateClearTimerRef.current) {
       clearTimeout(heroRotateClearTimerRef.current);
     }
     heroRotateClearTimerRef.current = setTimeout(() => {
+      isRotatingHeroMobileRef.current = false;
       setIsRotatingHeroMobile(false);
       heroRotateClearTimerRef.current = null;
     }, 1800);
@@ -364,6 +387,7 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
       autoSpinResumeAtRef.current = performance.now() + 900;
 
       scrollTargetAngleRef.current = null;
+      dragTargetAngleRef.current = null;
       scrollMomentumRef.current = 0;
       scrollChaseVelRef.current = 0;
       unwrappedHeroAngleRef.current = degrees;
@@ -404,6 +428,7 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
       touchVelocityRef.current = angleVelocityRef.current;
 
       scrollTargetAngleRef.current = null;
+      dragTargetAngleRef.current = null;
       scrollMomentumRef.current = 0;
       scrollChaseVelRef.current = 0;
       const stepped = unwrappedHeroAngleRef.current + deltaDeg * 0.45;
@@ -502,18 +527,41 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
         return;
       }
 
-      const dtScale = lastFrameAt > 0 ? Math.min(2.2, Math.max(0.4, (now - lastFrameAt) / 16.67)) : 1;
+      // True refresh-rate-independent delta (accurate across 60Hz, 120Hz, 144Hz, and 240Hz displays)
+      const dtSec =
+        lastFrameAt > 0
+          ? Math.min(0.05, Math.max(0.002, (now - lastFrameAt) * 0.001))
+          : 1 / 60;
+      const dtScale = dtSec * 60;
       lastFrameAt = now;
 
       let scrollChaseActive = false;
+      let activeAngularSpeed = 0;
       const hasScrollMotion =
         scrollTargetAngleRef.current !== null ||
         Math.abs(scrollMomentumRef.current) > 0.012 ||
         Math.abs(scrollChaseVelRef.current) > 0.012;
 
       if (isDraggingHeroRef.current) {
-        // User is actively holding/dragging the turntable platter — let pointer events drive angle 1:1
+        // Coalesce raw pointermove events into display-synced exponential damping for butter-smooth drag
         smoothedVelocityRef.current = 0;
+        const targetDragDeg = dragTargetAngleRef.current;
+        if (targetDragDeg !== null) {
+          const currentUnwrapped = unwrappedHeroAngleRef.current;
+          const diff = targetDragDeg - currentUnwrapped;
+          if (Math.abs(diff) > 0.01) {
+            const dragAlpha = 1 - Math.exp(-32 * dtSec);
+            const nextUnwrapped =
+              Math.abs(diff) < 0.05 ? targetDragDeg : currentUnwrapped + diff * dragAlpha;
+            activeAngularSpeed = Math.abs((nextUnwrapped - currentUnwrapped) / Math.max(0.1, dtScale));
+            unwrappedHeroAngleRef.current = nextUnwrapped;
+            scrollCoastOffsetRef.current = nextUnwrapped - lastScrollProgressDegRef.current;
+            scrollBaseAngleOffsetRef.current = normalizeHeroAngle(
+              nextUnwrapped - lastScrollProgressDegRef.current
+            );
+            syncHeroAngleImmediate(nextUnwrapped);
+          }
+        }
       } else if (hasScrollMotion) {
         // Velocity-based dampening with non-linear decay: fast scrolls impart weighted coasting
         // momentum that sheds excess speed gracefully and settles smoothly.
@@ -555,17 +603,19 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
         } else {
           // Critically-damped velocity tracking so angular speed ramps up smoothly and
           // tapers asymptotically to zero with zero snap or bounce-back.
-          const positionAlpha = 1 - Math.exp(-0.105 * dtScale);
+          const positionAlpha = 1 - Math.exp(-0.115 * dtScale);
           const desiredStep = diff * positionAlpha;
-          const velBlend = 1 - Math.exp(-0.22 * dtScale);
+          const velBlend = 1 - Math.exp(-0.24 * dtScale);
           scrollChaseVelRef.current += (desiredStep - scrollChaseVelRef.current) * velBlend;
           const nextUnwrapped = currentUnwrapped + scrollChaseVelRef.current;
+          activeAngularSpeed = Math.abs(scrollChaseVelRef.current / Math.max(0.1, dtScale));
           unwrappedHeroAngleRef.current = nextUnwrapped;
           syncHeroAngleImmediate(nextUnwrapped);
           scrollChaseActive = true;
         }
       } else if (Math.abs(angleVelocityRef.current) > 0.014) {
         // Weighted non-linear drag/flick momentum — takes priority over ambient spin
+        activeAngularSpeed = Math.abs(angleVelocityRef.current);
         const nextUnwrapped = unwrappedHeroAngleRef.current + angleVelocityRef.current * dtScale;
         syncHeroAngleImmediate(nextUnwrapped);
         syncManualOffset(nextUnwrapped);
@@ -592,6 +642,7 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
           // Smooth ease-in to continuous slow-motion 360° turntable rotation
           smoothedVelocityRef.current +=
             (SLOW_MOTION_SPIN_VEL - smoothedVelocityRef.current) * (1 - Math.exp(-0.048 * dtScale));
+          activeAngularSpeed = Math.abs(smoothedVelocityRef.current);
           const nextUnwrapped =
             unwrappedHeroAngleRef.current + smoothedVelocityRef.current * dtScale;
           syncHeroAngleImmediate(nextUnwrapped);
@@ -610,11 +661,22 @@ export function useHeroTurntable(hero: HeroStage, deps: HeroTurntableDeps) {
 
       // Match 30fps H.264 stream cadence without per-frame layout reads (zero redundant decoder seeks)
       const video = videoRef.current;
-      const seekIntervalMs = isMobileScreenRef.current ? 42 : 33;
-      if (video && video.readyState >= 1 && now - lastVideoSeekAt >= seekIntervalMs) {
-        if (Math.abs(video.currentTime - targetTimeRef.current) > 0.016) {
+      const deg = heroAngleDegRef.current;
+      const videoVisibleOrPreCue = deg <= 242 || deg >= 330;
+      const preferFastSeek = activeAngularSpeed > 1.8;
+      const seekIntervalMs = isMobileScreenRef.current
+        ? (preferFastSeek ? 50 : 42)
+        : (preferFastSeek ? 40 : 33);
+      const minSeekDelta = preferFastSeek ? 0.036 : 0.016;
+      if (
+        videoVisibleOrPreCue &&
+        video &&
+        video.readyState >= 1 &&
+        now - lastVideoSeekAt >= seekIntervalMs
+      ) {
+        if (Math.abs(video.currentTime - targetTimeRef.current) > minSeekDelta) {
           lastVideoSeekAt = now;
-          attemptSeek();
+          attemptSeek(preferFastSeek);
         }
       }
 

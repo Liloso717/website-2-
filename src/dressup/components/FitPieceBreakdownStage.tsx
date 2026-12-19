@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Check, Layers, Plus, Sparkles } from 'lucide-react';
+import { ArrowBigUp, Check, Layers, Plus, Sparkles } from 'lucide-react';
 import {
   EquippedItem,
   ModelPoseId,
@@ -13,6 +13,7 @@ import { AvatarModelBaseId } from '../utils/modelBaseExtractor';
 import { DigitalTwinConfig } from '../utils/virtualTryOnEngine';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
 import { ItemArtwork } from './ItemArtwork';
+import type { PieceVoteTotalsMap } from '../../utils/pieceRankings';
 
 interface FitPieceBreakdownStageProps {
   modelBaseId: AvatarModelBaseId;
@@ -20,6 +21,10 @@ interface FitPieceBreakdownStageProps {
   colorwayId: SuitColorwayId;
   poseId: ModelPoseId;
   digitalTwin?: DigitalTwinConfig | null;
+  pieceVoteTotals?: PieceVoteTotalsMap;
+  votedPieceIds?: string[];
+  pendingPieceVoteId?: string | null;
+  onTogglePieceVote?: (itemId: string) => void;
   onTogglePiece: (item: WardrobeItem) => void;
   onEquipFullSet?: (preset: PresetLook) => void;
   onExitBreakdown: () => void;
@@ -112,6 +117,10 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
   colorwayId,
   poseId,
   digitalTwin = null,
+  pieceVoteTotals = {},
+  votedPieceIds = [],
+  pendingPieceVoteId = null,
+  onTogglePieceVote,
   onTogglePiece,
   onEquipFullSet,
   onExitBreakdown,
@@ -128,6 +137,7 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
     () => new Set(equippedItems.map((eq) => eq.itemId)),
     [equippedItems]
   );
+  const votedPieceSet = useMemo(() => new Set(votedPieceIds), [votedPieceIds]);
 
   const { leftPieces, rightPieces, breakdownTitle, matchingPreset } = useMemo(() => {
     const toEntry = (id: string): BreakdownSlotEntry | null => {
@@ -272,13 +282,23 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
     side: 'left' | 'right'
   ) => {
     const isLeft = side === 'left';
+    const voteCount = pieceVoteTotals[entry.item.id] ?? 0;
+    const isUpvoted = votedPieceSet.has(entry.item.id);
     return (
-      <button
+      <div
         key={entry.item.id}
-        type="button"
+        role="button"
+        tabIndex={0}
         onClick={(e) => {
           e.stopPropagation();
           onTogglePiece(entry.item);
+        }}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onTogglePiece(entry.item);
+          }
         }}
         title={
           entry.isEquipped
@@ -327,7 +347,7 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
           <span className="w-5 lg:w-7 h-[1.5px] bg-[#111111]/75" />
         </div>
 
-        {/* Editorial uppercase label + price */}
+        {/* Editorial uppercase label + price + upvote */}
         <div
           className={`min-w-0 flex flex-col ${
             isLeft ? 'items-start text-left' : 'items-end text-right'
@@ -336,11 +356,37 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
           <span className="text-[10px] sm:text-[11px] lg:text-xs font-black tracking-[0.04em] leading-tight text-[#111111] uppercase">
             {entry.calloutLabel}
           </span>
-          <span className="text-[10px] font-bold text-[#6B6258] tabular-nums">
-            {formatShortPrice(entry.item.price)}
-          </span>
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span className="text-[10px] font-bold text-[#6B6258] tabular-nums">
+              {formatShortPrice(entry.item.price)}
+            </span>
+            {onTogglePieceVote && (
+              <button
+                type="button"
+                disabled={pendingPieceVoteId === entry.item.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePieceVote(entry.item.id);
+                }}
+                aria-label={
+                  isUpvoted
+                    ? `Remove upvote from ${entry.item.name} (${voteCount})`
+                    : `Upvote ${entry.item.name} (${voteCount})`
+                }
+                aria-pressed={isUpvoted}
+                className={`h-5 px-1.5 rounded-full inline-flex items-center gap-0.5 text-[10px] font-mono-tabular font-black border transition-colors cursor-pointer ${
+                  isUpvoted
+                    ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18]'
+                    : 'bg-white text-[#4B4135] border-[#1E1B18]/20 hover:bg-[#FFD23F]/45 hover:text-[#1B1815]'
+                }`}
+              >
+                <ArrowBigUp className={`w-3 h-3 ${isUpvoted ? 'fill-[#1B1815]' : ''}`} />
+                <span>{voteCount}</span>
+              </button>
+            )}
+          </div>
         </div>
-      </button>
+      </div>
     );
   };
 
@@ -392,41 +438,75 @@ export const FitPieceBreakdownStage: React.FC<FitPieceBreakdownStageProps> = ({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-2 gap-1.5 pb-1">
-          {allPieces.map((entry) => (
-            <button
-              key={entry.item.id}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onTogglePiece(entry.item);
-              }}
-              className={`flex items-center gap-2 p-1.5 rounded-xl border text-left transition-colors cursor-pointer ${
-                entry.isEquipped
-                  ? 'bg-[#111111]/5 border-[#111111]/40'
-                  : 'bg-white border-[#1B1815]/12 hover:border-[#1B1815]/30'
-              }`}
-            >
-              <div className="w-11 h-11 shrink-0 flex items-center justify-center">
-                <ItemArtwork
-                  itemId={entry.item.id}
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[10px] font-black tracking-wide leading-tight text-[#111111] uppercase line-clamp-2">
-                  {entry.calloutLabel}
+          {allPieces.map((entry) => {
+            const voteCount = pieceVoteTotals[entry.item.id] ?? 0;
+            const isUpvoted = votedPieceSet.has(entry.item.id);
+            return (
+              <div
+                key={entry.item.id}
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePiece(entry.item);
+                }}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onTogglePiece(entry.item);
+                  }
+                }}
+                className={`flex items-center gap-2 p-1.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                  entry.isEquipped
+                    ? 'bg-[#111111]/5 border-[#111111]/40'
+                    : 'bg-white border-[#1B1815]/12 hover:border-[#1B1815]/30'
+                }`}
+              >
+                <div className="w-11 h-11 shrink-0 flex items-center justify-center">
+                  <ItemArtwork
+                    itemId={entry.item.id}
+                    className="w-full h-full object-contain"
+                  />
                 </div>
-                <div className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-[#6B6258] tabular-nums">
-                  <span>{formatShortPrice(entry.item.price)}</span>
-                  {entry.isEquipped && (
-                    <span className="inline-flex items-center text-[#111111]">
-                      · On
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-black tracking-wide leading-tight text-[#111111] uppercase line-clamp-2">
+                    {entry.calloutLabel}
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px] font-bold text-[#6B6258] tabular-nums">
+                    <span className="truncate">
+                      {formatShortPrice(entry.item.price)}
+                      {entry.isEquipped ? ' · On' : ''}
                     </span>
-                  )}
+                    {onTogglePieceVote && (
+                      <button
+                        type="button"
+                        disabled={pendingPieceVoteId === entry.item.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTogglePieceVote(entry.item.id);
+                        }}
+                        aria-label={
+                          isUpvoted
+                            ? `Remove upvote from ${entry.item.name} (${voteCount})`
+                            : `Upvote ${entry.item.name} (${voteCount})`
+                        }
+                        aria-pressed={isUpvoted}
+                        className={`h-5 px-1.5 rounded-full inline-flex items-center gap-0.5 text-[10px] font-mono-tabular font-black border shrink-0 transition-colors cursor-pointer ${
+                          isUpvoted
+                            ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18]'
+                            : 'bg-white text-[#4B4135] border-[#1E1B18]/20'
+                        }`}
+                      >
+                        <ArrowBigUp className={`w-2.5 h-2.5 ${isUpvoted ? 'fill-[#1B1815]' : ''}`} />
+                        <span>{voteCount}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 

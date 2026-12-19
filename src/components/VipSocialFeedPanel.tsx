@@ -14,9 +14,13 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Briefcase,
+  Building2,
+  Calendar,
   Camera,
   Check,
+  Crown,
   ExternalLink,
+  EyeOff,
   Film,
   Heart,
   ImagePlus,
@@ -27,8 +31,11 @@ import {
   Repeat2,
   Share2,
   Shirt,
+  ShoppingBag,
   Star,
+  Tag,
   LayoutGrid,
+  UserCheck,
   UserPlus,
   Users,
   X,
@@ -38,9 +45,10 @@ import type {
   ModalType,
   ProfileReview,
   UgcBooking,
+  WallAuthorRole,
   WallNote,
 } from '../types';
-import { postWallNote } from '../services/community';
+import { dispatchMentionNotifications, postWallNote } from '../services/community';
 import { computeProfileCoreMetrics } from '../utils/coreMetrics';
 import { useFollowedProfiles } from '../utils/followStorage';
 import { isSafeHttpUrl } from '../services/talent';
@@ -48,10 +56,19 @@ import { TONE_SWATCH_GRADIENTS } from './profileToneStyles';
 import { WhoToFollowList } from './WhoToFollowList';
 import { ProfileQuickFactsCard, loadProfileQuickFacts } from './ProfileQuickFactsCard';
 import { LookbookFigureThumb } from '../dressup/components/LookbookFigureThumb';
+import { CrayonTileButton } from '../dressup/components/CrayonTileButton';
 import { ProfileWardrobeGrid, WardrobeTitle, type WardrobeFit } from './ProfileWardrobeGrid';
 import { TopFriendsCards } from './TopFriendsCards';
 import { bestFitReport, rankTopFriends, type FriendFit } from '../utils/topFriends';
 import { loadBestRunwayReportCard } from '../dressup/utils/runwayReportCard';
+import {
+  DAILY_FITCHECK_EVENT,
+  computeDailyFitcheckStats,
+  gradeFromFitcheckGpa,
+  loadLocalDailyFitcheckLog,
+  mergeDailyFitcheckLogs,
+  type DailyFitcheckLog,
+} from '../dressup/utils/dailyFitcheck';
 import { subscribeSocialLooks, type SocialLookEntry } from '../services/socialLooks';
 import { getItemById } from '../dressup/data/wardrobe';
 import { encodeFitToUrl } from '../dressup/utils/fitShareLink';
@@ -69,6 +86,7 @@ import { SafeVideoPlayer } from './SafeVideoPlayer';
 
 const LIKES_STORAGE_KEY = 'wcb_vip_feed_likes_v1';
 const REPOSTS_STORAGE_KEY = 'wcb_vip_feed_reposts_v1';
+const HIDDEN_TAGGED_POSTS_KEY = 'wcb_hidden_tagged_posts_v1';
 
 interface StarterFeedPost extends WallNote {
   cleanBody: string;
@@ -82,6 +100,8 @@ const STARTER_FEED_POSTS: StarterFeedPost[] = [
     profileId: 'host-mrbiggs717o',
     authorName: 'mrbiggs717o',
     authorHandle: '@Mrbiggs717o',
+    authorRole: 'creator',
+    isBrandedContent: false,
     note: 'Late night studio fit in Nashville — drop your IRL fit or game fit below.',
     cleanBody: 'Late night studio fit in Nashville — drop your IRL fit or game fit below.',
     trackTag: 'Nashville Studio',
@@ -100,6 +120,10 @@ const STARTER_FEED_POSTS: StarterFeedPost[] = [
     profileId: 'host-wclub-atelier',
     authorName: 'The W Club Atelier',
     authorHandle: '@thewclubbiggs',
+    authorRole: 'brand',
+    isBrandedContent: true,
+    brandPartnerName: 'The W Club Atelier',
+    taggedHandles: ['@Mrbiggs717o'],
     note: 'Croc Atelier Suit styled in Fitcheck — tap Try Fit to remix these pieces.',
     cleanBody: 'Croc Atelier Suit styled in Fitcheck — tap Try Fit to remix these pieces.',
     trackTag: 'Fitcheck Game Fit',
@@ -126,6 +150,8 @@ const STARTER_FEED_POSTS: StarterFeedPost[] = [
     profileId: 'host-mrbiggs717o',
     authorName: 'mrbiggs717o',
     authorHandle: '@Mrbiggs717o',
+    authorRole: 'creator',
+    isBrandedContent: false,
     note: 'Runway motion preview — full reel from the W Club studio drop.',
     cleanBody: 'Runway motion preview — full reel from the W Club studio drop.',
     trackTag: 'Video Drop',
@@ -144,6 +170,10 @@ const STARTER_FEED_POSTS: StarterFeedPost[] = [
     profileId: 'host-wclub-street',
     authorName: 'WClub Streetwear',
     authorHandle: '@wclubfits',
+    authorRole: 'brand',
+    isBrandedContent: true,
+    brandPartnerName: 'WClub Streetwear',
+    taggedHandles: ['@Mrbiggs717o'],
     note: 'Off-duty archive layers before the show. Clean silhouettes only.',
     cleanBody: 'Off-duty archive layers before the show. Clean silhouettes only.',
     mediaUrl: '/assets/aistudio/CaptureOne1272_6faa460f.jpeg',
@@ -157,6 +187,46 @@ const STARTER_FEED_POSTS: StarterFeedPost[] = [
     },
   },
 ];
+
+function normalizeTagHandle(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '')
+    .slice(0, 30);
+  return cleaned ? `@${cleaned}` : '';
+}
+
+function getPostTaggedHandles(post: StarterFeedPost): string[] {
+  const authorNorm = (post.authorHandle || '').replace(/^@+/, '').toLowerCase();
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const push = (raw: string) => {
+    const formatted = normalizeTagHandle(raw);
+    if (!formatted) return;
+    const key = formatted.slice(1).toLowerCase();
+    if (!key || key === authorNorm || seen.has(key)) return;
+    seen.add(key);
+    result.push(formatted);
+  };
+
+  if (Array.isArray(post.taggedHandles)) {
+    for (const h of post.taggedHandles) {
+      push(h);
+      if (result.length >= 10) break;
+    }
+  }
+
+  const matches = (post.cleanBody || '').match(/@[a-zA-Z0-9._-]{1,30}/g);
+  if (matches) {
+    for (const m of matches) {
+      push(m);
+      if (result.length >= 10) break;
+    }
+  }
+
+  return result;
+}
 
 function loadStringSet(key: string): string[] {
   try {
@@ -319,13 +389,20 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     onCloseComposer?.();
   };
 
-  // Composer state (IRL Fit/Video vs Dress-Up Game Fit)
+  // Composer state (IRL Fit/Video vs Dress-Up Game Fit + IG-style People & Brand Tags)
   const [composerTab, setComposerTab] = useState<'irl' | 'game'>('irl');
+  const [draftAuthorRole, setDraftAuthorRole] = useState<WallAuthorRole>('creator');
+  const [draftTaggedHandles, setDraftTaggedHandles] = useState<string[]>([]);
+  const [draftTagInput, setDraftTagInput] = useState('');
   const [draftText, setDraftText] = useState('');
   const [draftLocation, setDraftLocation] = useState('');
   const [draftMediaUrl, setDraftMediaUrl] = useState('');
   const [draftMediaError, setDraftMediaError] = useState<string | null>(null);
   const [draftTrackTag, setDraftTrackTag] = useState('');
+  const [draftIsBrandedContent, setDraftIsBrandedContent] = useState(false);
+  const [draftBrandPartner, setDraftBrandPartner] = useState('');
+  const [quickIsBrandedContent, setQuickIsBrandedContent] = useState(false);
+  const [quickBrandPartner, setQuickBrandPartner] = useState('');
   const [gameFits, setGameFits] = useState<SelectableGameFit[]>(() => loadLocalDressUpFits());
   const [selectedGameFitId, setSelectedGameFitId] = useState<string>(
     () => loadLocalDressUpFits()[0]?.id || ''
@@ -334,10 +411,15 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   const [posting, setPosting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Thread / Replies & Menu state
+  // Thread / Replies, Tag Overlays & Menu state
   const [activePostId, setActivePostId] = useState<string | null>(null);
   const [activeBrandCollabId, setActiveBrandCollabId] = useState<string | null>(null);
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
+  const [revealedTagsPostIds, setRevealedTagsPostIds] = useState<string[]>([]);
+  const [taggedFilter, setTaggedFilter] = useState<'all' | 'photos' | 'videos' | 'brands' | 'creators'>('all');
+  const [hiddenTaggedPostIds, setHiddenTaggedPostIds] = useState<string[]>(() =>
+    loadStringSet(HIDDEN_TAGGED_POSTS_KEY)
+  );
   const [replyDraft, setReplyDraft] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
   const [likedIds, setLikedIds] = useState<string[]>(() => loadStringSet(LIKES_STORAGE_KEY));
@@ -348,6 +430,17 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   const [profileSubTab, setProfileSubTab] = useState<
     'posts' | 'fits' | 'collabs' | 'tagged' | 'followers' | 'following' | 'hub'
   >('posts');
+  const [collabsSectionFilter, setCollabsSectionFilter] = useState<
+    'all' | 'collaborators' | 'brands'
+  >('all');
+  const [localDailyFitcheckLog, setLocalDailyFitcheckLog] = useState<DailyFitcheckLog>(() =>
+    loadLocalDailyFitcheckLog()
+  );
+  useEffect(() => {
+    const syncDaily = () => setLocalDailyFitcheckLog(loadLocalDailyFitcheckLog());
+    window.addEventListener(DAILY_FITCHECK_EVENT, syncDaily);
+    return () => window.removeEventListener(DAILY_FITCHECK_EVENT, syncDaily);
+  }, []);
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [copiedProfileShare, setCopiedProfileShare] = useState(false);
   // Dress-up looks posted to the WClub looks grid, shown in each profile's Fits tab
@@ -408,6 +501,61 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     }
     return map;
   }, [allProfiles, listenerProfile]);
+
+  const profileByHandle = useMemo(() => {
+    const map = new Map<string, ListenerProfile>();
+    for (const p of allProfiles) {
+      const norm = (p.handle || '').replace(/^@+/, '').toLowerCase();
+      if (norm) map.set(norm, p);
+    }
+    if (listenerProfile) {
+      const norm = (listenerProfile.handle || '').replace(/^@+/, '').toLowerCase();
+      if (norm) map.set(norm, listenerProfile);
+    }
+    return map;
+  }, [allProfiles, listenerProfile]);
+
+  const addDraftTagHandle = (raw: string) => {
+    const normalized = normalizeTagHandle(raw);
+    if (!normalized) return;
+    setDraftTaggedHandles((prev) => {
+      if (prev.length >= 10) return prev;
+      const lower = normalized.toLowerCase();
+      if (prev.some((h) => h.toLowerCase() === lower)) return prev;
+      return [...prev, normalized];
+    });
+    setDraftTagInput('');
+  };
+
+  const removeDraftTagHandle = (handle: string) => {
+    const lower = handle.toLowerCase();
+    setDraftTaggedHandles((prev) => prev.filter((h) => h.toLowerCase() !== lower));
+  };
+
+  const toggleRevealPostTags = (postId: string) => {
+    onTriggerHaptic(4);
+    setRevealedTagsPostIds((prev) =>
+      prev.includes(postId) ? prev.filter((id) => id !== postId) : [...prev, postId]
+    );
+  };
+
+  const toggleHideTaggedPost = (postId: string) => {
+    onTriggerHaptic(5);
+    setHiddenTaggedPostIds((prev) => {
+      const next = prev.includes(postId) ? prev.filter((id) => id !== postId) : [...prev, postId];
+      saveStringSet(HIDDEN_TAGGED_POSTS_KEY, next);
+      return next;
+    });
+  };
+
+  const openTagComposerForProfile = (target: ListenerProfile | null) => {
+    onTriggerHaptic(5);
+    setComposerTab('irl');
+    if (target?.handle) {
+      addDraftTagHandle(target.handle);
+    }
+    openComposer();
+  };
 
   const { topLevelPosts, repliesByParentId } = useMemo(() => {
     const posts: StarterFeedPost[] = [];
@@ -539,7 +687,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     });
   };
 
-  const handleTryGameFit = (fit: SocialFitMeta) => {
+  const handleTryGameFit = (fit: SocialFitMeta, autoShop = false) => {
     if (fit.kind !== 'game') return;
     onTriggerHaptic(8);
     try {
@@ -548,6 +696,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         backdropId: fit.backdropId || 'studio',
         itemIds: fit.itemIds || [],
         name: fit.name,
+        autoShop,
       });
       const parsed = new URL(shareUrl, window.location.origin);
       window.history.replaceState({}, '', `${parsed.pathname}${parsed.search}`);
@@ -633,8 +782,29 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     if (composerTab === 'game' && !selectedGameFit) return;
     if (composerTab === 'irl' && !draftText.trim() && !draftMediaUrl.trim()) return;
 
+    // Include any handle still typed into the tag input before submit
+    const pendingTag = normalizeTagHandle(draftTagInput);
+    const finalTaggedHandles = [...draftTaggedHandles];
+    if (
+      pendingTag &&
+      finalTaggedHandles.length < 10 &&
+      !finalTaggedHandles.some((h) => h.toLowerCase() === pendingTag.toLowerCase())
+    ) {
+      finalTaggedHandles.push(pendingTag);
+    }
+
     setPosting(true);
     try {
+      const captionBody = draftText.trim();
+      const mediaKindLabel =
+        composerTab === 'game'
+          ? 'fit'
+          : isDisplayableVideoSrc(draftMediaUrl.trim())
+            ? 'video'
+            : isDisplayableImageSrc(draftMediaUrl.trim())
+              ? 'photo'
+              : 'post';
+
       if (composerTab === 'game' && selectedGameFit) {
         const fitName = customGameFitName.trim() || selectedGameFit.name;
         const encodedNote = encodeSocialFitNote(
@@ -645,7 +815,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             backdropId: selectedGameFit.backdropId,
             itemIds: selectedGameFit.itemIds,
           },
-          draftText.trim() || `Styled "${fitName}" in Fitcheck`
+          captionBody || `Styled "${fitName}" in Fitcheck`
         );
         await postWallNote({
           profile: listenerProfile,
@@ -653,6 +823,10 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           note: encodedNote,
           trackTag: draftTrackTag.trim() || `${selectedGameFit.itemIds.length} Fitcheck pieces`,
           pinType: 'clip',
+          taggedHandles: finalTaggedHandles,
+          authorRole: draftAuthorRole,
+          isBrandedContent: draftIsBrandedContent,
+          brandPartnerName: draftIsBrandedContent ? draftBrandPartner.trim() || undefined : undefined,
         });
       } else {
         const encodedNote = encodeSocialFitNote(
@@ -660,7 +834,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             kind: 'irl',
             location: draftLocation.trim() || listenerProfile.city || 'IRL Fit',
           },
-          draftText.trim() || 'Dropped an IRL fit check'
+          captionBody || 'Dropped an IRL fit check'
         );
         await postWallNote({
           profile: listenerProfile,
@@ -669,7 +843,24 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           trackTag: draftTrackTag.trim() || undefined,
           mediaUrl: draftMediaUrl.trim() || undefined,
           pinType: draftMediaUrl.trim() ? 'clip' : 'note',
+          taggedHandles: finalTaggedHandles,
+          authorRole: draftAuthorRole,
+          isBrandedContent: draftIsBrandedContent,
+          brandPartnerName: draftIsBrandedContent ? draftBrandPartner.trim() || undefined : undefined,
         });
+      }
+
+      if (finalTaggedHandles.length > 0 || captionBody.includes('@')) {
+        const rolePrefix = draftAuthorRole === 'brand' ? 'Brand' : 'Creator';
+        const tagLine =
+          finalTaggedHandles.length > 0
+            ? `${rolePrefix} tagged ${finalTaggedHandles.join(' ')} in a ${mediaKindLabel}${captionBody ? `: ${captionBody}` : ''}`
+            : captionBody;
+        void dispatchMentionNotifications({
+          fromProfile: listenerProfile,
+          sourceType: 'note',
+          text: tagLine,
+        }).catch(() => {});
       }
 
       await onRecordCommunityAction?.('leave_note');
@@ -679,8 +870,16 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       setDraftMediaUrl('');
       setDraftTrackTag('');
       setCustomGameFitName('');
+      setDraftTaggedHandles([]);
+      setDraftTagInput('');
+      setDraftIsBrandedContent(false);
+      setDraftBrandPartner('');
       closeComposer();
-      onChangeMode('feed');
+      if (mode === 'profile') {
+        setProfileSubTab('tagged');
+      } else {
+        onChangeMode('feed');
+      }
     } finally {
       setPosting(false);
     }
@@ -702,10 +901,21 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         noteTone: listenerProfile.avatarTone || 'navy',
         note: cleanText,
         pinType: 'note',
+        isBrandedContent: quickIsBrandedContent,
+        brandPartnerName: quickIsBrandedContent ? quickBrandPartner.trim() || undefined : undefined,
       });
+      if (cleanText.includes('@')) {
+        void dispatchMentionNotifications({
+          fromProfile: listenerProfile,
+          sourceType: 'note',
+          text: cleanText,
+        }).catch(() => {});
+      }
       await onRecordCommunityAction?.('leave_note');
       onTriggerHaptic([6, 12]);
       setQuickTweetText('');
+      setQuickIsBrandedContent(false);
+      setQuickBrandPartner('');
     } finally {
       setPostingQuickTweet(false);
     }
@@ -794,6 +1004,9 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           .filter((n): n is string => Boolean(n))
           .slice(0, 3)
       : [];
+    const gameFitTotalPrice = isGameFit
+      ? (post.fitMeta?.itemIds || []).reduce((sum, id) => sum + (getItemById(id)?.price ?? 0), 0)
+      : 0;
     const safeExternalLink =
       post.mediaUrl && !hasImage && !hasVideo && isSafeHttpUrl(post.mediaUrl) ? post.mediaUrl : '';
 
@@ -811,6 +1024,72 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       ? `♫ ${post.trackTag}`
       : '';
 
+    const postTags = getPostTaggedHandles(post);
+    const isBrandAuthor = post.authorRole === 'brand';
+    const isTagsRevealed = revealedTagsPostIds.includes(post.id);
+    const isCurrentUserTagged = Boolean(
+      myHandleNorm && postTags.some((h) => h.replace(/^@+/, '').toLowerCase() === myHandleNorm)
+    );
+    const isHiddenFromMyTagged = hiddenTaggedPostIds.includes(post.id);
+
+    const openTaggedHandleProfile = (handle: string, e: React.MouseEvent) => {
+      e.stopPropagation();
+      const target = profileByHandle.get(handle.replace(/^@+/, '').toLowerCase());
+      if (target) {
+        openInSocialProfile(target);
+      }
+    };
+
+    const renderMediaTagOverlay = () => {
+      if (postTags.length === 0) return null;
+      return (
+        <>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleRevealPostTags(post.id);
+            }}
+            aria-label={isTagsRevealed ? 'Hide tagged accounts' : 'Show tagged accounts'}
+            aria-pressed={isTagsRevealed}
+            className={`absolute bottom-2.5 left-2.5 z-20 min-h-[28px] px-2.5 rounded-full border text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-all shadow-sm ${
+              isTagsRevealed
+                ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18]'
+                : 'bg-[#1E1B18]/85 hover:bg-[#1E1B18] text-white border-white/25'
+            }`}
+          >
+            <Tag className="w-3 h-3" />
+            <span>{postTags.length}</span>
+          </button>
+
+          {isTagsRevealed && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute inset-x-3 bottom-12 z-20 flex flex-wrap items-center justify-center gap-1.5 pointer-events-auto"
+            >
+              {postTags.map((tagHandle) => {
+                const matchedProfile = profileByHandle.get(
+                  tagHandle.replace(/^@+/, '').toLowerCase()
+                );
+                return (
+                  <button
+                    key={tagHandle}
+                    type="button"
+                    disabled={!matchedProfile}
+                    onClick={(e) => openTaggedHandleProfile(tagHandle, e)}
+                    className="relative px-2.5 py-1 rounded-lg bg-[#1E1B18]/92 hover:bg-[#FFD23F] text-[#FFFDF7] hover:text-[#1B1815] border border-[#FFD23F]/75 text-[11.5px] font-extrabold shadow-md inline-flex items-center gap-1 cursor-pointer disabled:cursor-default transition-colors"
+                  >
+                    <UserCheck className="w-3 h-3 shrink-0" />
+                    <span>{tagHandle}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      );
+    };
+
     const showThreadLine = inThreadView ? replies.length > 0 : replies.length > 0;
     const canQuickFollow = !isSelf && !post.isStarter && Boolean(post.profileId) && !followed;
 
@@ -820,8 +1099,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         data-insight-author={!post.isStarter && post.profileId ? post.profileId : undefined}
         data-insight-post={post.id}
         className={`px-3.5 sm:px-4 ${
-          inThreadView ? 'pt-3.5 pb-3' : 'py-3.5 hover:bg-neutral-50/70 perf-feed-card'
-        } bg-white transition-colors`}
+          inThreadView ? 'pt-3.5 pb-3' : 'py-3.5 hover:bg-[#FAF3E1]/65 perf-feed-card'
+        } bg-[#FFFDF7]/92 transition-colors`}
       >
         <div className="flex items-start gap-3">
           {/* LEFT GUTTER: Avatar + Threads-style Quick Follow Badge + Thread Spine */}
@@ -832,7 +1111,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 disabled={!author}
                 onClick={() => author && openInSocialProfile(author)}
                 aria-label={author ? `View ${post.authorName} profile` : post.authorName}
-                className="block rounded-full bg-transparent border-0 p-0 cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F1419]"
+                className="block rounded-full bg-transparent border-0 p-0 cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1B18]"
               >
                 {renderAvatar(
                   post.authorName,
@@ -856,7 +1135,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   }}
                   aria-label={`Follow ${post.authorName}`}
                   title={`Follow ${post.authorName}`}
-                  className="absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-[#0F1419] text-white border-2 border-white flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
+                  className="absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
                 >
                   <Plus className="w-2.5 h-2.5 stroke-[3]" />
                 </button>
@@ -888,6 +1167,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   {post.isStarter && (
                     <BadgeCheck className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
                   )}
+                  {isBrandAuthor && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+                      <Building2 className="w-2.5 h-2.5" />
+                      <span>Brand</span>
+                    </span>
+                  )}
                   <span className="text-[13px] text-neutral-500 truncate">
                     {handleDisplay}
                   </span>
@@ -898,11 +1183,22 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     {formatShortTime(post.createdAt)}
                   </span>
                 </div>
-                {secondaryContext && (
-                  <div className="text-[12px] text-neutral-500 truncate mt-0.5">
-                    {secondaryContext}
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] mt-0.5">
+                  {post.isBrandedContent ? (
+                    <span className="font-extrabold text-[#9A5B00]">
+                      Branded Content
+                      {post.brandPartnerName ? ` · with ${post.brandPartnerName}` : ''}
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-[#5C5346]">Not branded</span>
+                  )}
+                  {secondaryContext && (
+                    <>
+                      <span aria-hidden="true" className="text-neutral-400">·</span>
+                      <span className="text-neutral-500 truncate">{secondaryContext}</span>
+                    </>
+                  )}
+                </div>
               </button>
 
               <button
@@ -918,18 +1214,50 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               </button>
 
               {openMenuPostId === post.id && (
-                <div className="absolute right-0 top-8 z-30 w-44 rounded-2xl bg-white border border-neutral-200 shadow-[0_14px_34px_rgba(0,0,0,0.12)] p-1.5 space-y-0.5 text-xs font-semibold text-neutral-800">
+                <div className="absolute right-0 top-8 z-30 w-52 rounded-2xl bg-white border border-neutral-200 shadow-[0_14px_34px_rgba(0,0,0,0.12)] p-1.5 space-y-0.5 text-xs font-semibold text-neutral-800">
                   {isGameFit && post.fitMeta && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenuPostId(null);
+                          handleTryGameFit(post.fitMeta!, false);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
+                      >
+                        <Shirt className="w-3.5 h-3.5" />
+                        <span>Try Fit in Studio</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenuPostId(null);
+                          handleTryGameFit(post.fitMeta!, true);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-[#34C786]/15 text-[#14532D] text-left flex items-center gap-2 cursor-pointer"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        <span>
+                          {gameFitTotalPrice > 0
+                            ? `Shop Fit Pieces ($${gameFitTotalPrice.toLocaleString()})`
+                            : 'Shop Fit Pieces'}
+                        </span>
+                      </button>
+                    </>
+                  )}
+                  {isCurrentUserTagged && !isSelf && (
                     <button
                       type="button"
                       onClick={() => {
                         setOpenMenuPostId(null);
-                        handleTryGameFit(post.fitMeta!);
+                        toggleHideTaggedPost(post.id);
                       }}
                       className="w-full px-3 py-2 rounded-xl hover:bg-neutral-100 text-left flex items-center gap-2 cursor-pointer"
                     >
-                      <Shirt className="w-3.5 h-3.5" />
-                      <span>Try Fit in Studio</span>
+                      <EyeOff className="w-3.5 h-3.5" />
+                      <span>
+                        {isHiddenFromMyTagged ? 'Show on my Tagged tab' : 'Hide from my Tagged tab'}
+                      </span>
                     </button>
                   )}
                   {!isSelf && !post.isStarter && post.profileId && (
@@ -981,7 +1309,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             {(isGameFit || hasVideo || hasImage) && (
               <div className="mt-2.5">
                 {isGameFit && post.fitMeta ? (
-                  <div className="relative rounded-2xl overflow-hidden bg-[#F5F4F0] border border-neutral-200/80">
+                  <div className="relative rounded-2xl overflow-hidden bg-[#FAF3E1] border-2 border-[#1E1B18]/20 shadow-[2px_3px_0_rgba(30,27,24,0.12)]">
                     <div
                       onClick={() => {
                         if (!inThreadView) {
@@ -989,7 +1317,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                           setActivePostId(post.id);
                         }
                       }}
-                      className={`h-[280px] sm:h-[330px] w-full flex items-end justify-center pt-5 pb-3 px-4 ${
+                      className={`relative h-[280px] sm:h-[330px] w-full flex items-end justify-center pt-5 pb-3 px-4 ${
                         !inThreadView ? 'cursor-pointer' : ''
                       }`}
                     >
@@ -999,40 +1327,58 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         alt={post.fitMeta.name || 'Fitcheck Fit'}
                         className="h-full"
                       />
+                      {renderMediaTagOverlay()}
                     </div>
 
-                    <div className="px-3.5 py-2.5 bg-white/95 backdrop-blur-md border-t border-neutral-200/70 flex items-center justify-between gap-2.5">
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-bold text-[#0F1419] truncate">
+                    <div className="px-3.5 py-2.5 bg-[#FFFDF7]/95 backdrop-blur-md border-t border-[#1E1B18]/15 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-extrabold text-[#1B1815] truncate">
                           {post.fitMeta.name || 'Fitcheck Fit'}
                         </div>
-                        <div className="text-[12px] text-neutral-500 truncate">
+                        <div className="text-[12px] text-[#5C5346] truncate">
                           {gameItemNames.length > 0
                             ? gameItemNames.join(' · ')
                             : `${(post.fitMeta.itemIds || []).length} styled pieces`}
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleTryGameFit(post.fitMeta!)}
-                        className="min-h-[34px] px-3.5 rounded-full bg-[#0F1419] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                      >
-                        <Shirt className="w-3.5 h-3.5" />
-                        <span>Try Fit</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleTryGameFit(post.fitMeta!, false)}
+                          className="min-h-[34px] px-3 rounded-lg bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all active:translate-y-[1px]"
+                        >
+                          <Shirt className="w-3.5 h-3.5" />
+                          <span>Try Fit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTryGameFit(post.fitMeta!, true)}
+                          className="min-h-[34px] px-3 rounded-lg bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all active:translate-y-[1px]"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          <span>
+                            {gameFitTotalPrice > 0
+                              ? `Shop · $${gameFitTotalPrice.toLocaleString()}`
+                              : 'Shop Fit'}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : hasVideo && post.mediaUrl ? (
-                  <SafeVideoPlayer
-                    src={post.mediaUrl}
-                    poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
-                    loop
-                    muted
-                    preload="none"
-                    className="rounded-2xl border border-neutral-200/70 overflow-hidden"
-                    videoClassName="w-full max-h-[380px] aspect-[4/4.2] object-cover block"
-                  />
+                  <div className="relative rounded-2xl overflow-hidden">
+                    <SafeVideoPlayer
+                      src={post.mediaUrl}
+                      poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+                      loop
+                      muted
+                      preload="none"
+                      className="rounded-2xl border border-neutral-200/70 overflow-hidden"
+                      videoClassName="w-full max-h-[380px] aspect-[4/4.2] object-cover block"
+                    />
+                    {renderMediaTagOverlay()}
+                  </div>
                 ) : hasImage && post.mediaUrl ? (
                   <div
                     onClick={() => {
@@ -1041,7 +1387,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         setActivePostId(post.id);
                       }
                     }}
-                    className={`rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200/80 ${
+                    className={`relative rounded-2xl overflow-hidden bg-neutral-100 border border-neutral-200/80 ${
                       !inThreadView ? 'cursor-pointer' : ''
                     }`}
                   >
@@ -1053,8 +1399,35 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                       referrerPolicy="no-referrer"
                       className="w-full max-h-[380px] aspect-[4/4.2] object-cover block"
                     />
+                    {renderMediaTagOverlay()}
                   </div>
                 ) : null}
+              </div>
+            )}
+
+            {/* Tagged Brands & Creators Strip */}
+            {postTags.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5C5346]">
+                  <Tag className="w-3 h-3" />
+                  <span>Tagged</span>
+                </span>
+                {postTags.map((tagHandle) => {
+                  const matchedProfile = profileByHandle.get(
+                    tagHandle.replace(/^@+/, '').toLowerCase()
+                  );
+                  return (
+                    <button
+                      key={tagHandle}
+                      type="button"
+                      disabled={!matchedProfile}
+                      onClick={(e) => openTaggedHandleProfile(tagHandle, e)}
+                      className="px-2 py-0.5 rounded-md bg-[#FAF3E1] hover:bg-[#FFD23F] border border-[#1E1B18]/25 hover:border-[#1E1B18] text-[11.5px] font-extrabold text-[#1B1815] cursor-pointer disabled:cursor-default transition-colors"
+                    >
+                      {tagHandle}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -1149,42 +1522,60 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   };
 
   // =========================================================================
-  // POST FIT COMPOSER SHEET (Dress-Up Game Fits + IRL Fits)
+  // POST FIT COMPOSER SHEET (Dress-Up Game Fits + IRL Fits + Brand/Creator Tags)
   // =========================================================================
   const renderFitComposer = () => {
     if (!isComposerVisible) return null;
 
+    const tagQueryNorm = draftTagInput.trim().replace(/^@+/, '').toLowerCase();
+    const taggedLowerSet = new Set(draftTaggedHandles.map((h) => h.toLowerCase()));
+    const tagSuggestions = allProfiles
+      .filter((p) => {
+        const formatted = normalizeTagHandle(p.handle || '');
+        if (!formatted) return false;
+        if (taggedLowerSet.has(formatted.toLowerCase())) return false;
+        if (listenerProfile && p.profileId === listenerProfile.profileId) return false;
+        if (!tagQueryNorm) return true;
+        return (
+          formatted.toLowerCase().includes(tagQueryNorm) ||
+          (p.displayName || '').toLowerCase().includes(tagQueryNorm)
+        );
+      })
+      .slice(0, 5);
+
     return (
-      <div className="mx-3.5 mb-3 rounded-[26px] bg-[#F7F7F8] border border-neutral-200/90 p-4 space-y-3.5 animate-fadeIn">
+      <div className="mx-3.5 mb-3 rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18]/25 shadow-[3px_4px_0_rgba(30,27,24,0.14)] p-4 space-y-3.5 animate-fadeIn">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h4 className="text-[15px] font-bold text-[#111111] leading-tight">Post to For You</h4>
-            <p className="text-xs text-neutral-500">
-              Share a Dress-Up fit from Fitcheck or an IRL photo / video
+            <h4 className="text-[15px] font-extrabold text-[#1B1815] leading-tight">
+              Post Photo, Video or Fit
+            </h4>
+            <p className="text-xs text-[#5C5346]">
+              Tag brands &amp; creators — tagged posts appear right on their profile
             </p>
           </div>
           <button
             type="button"
             onClick={closeComposer}
             aria-label="Close fit composer"
-            className="w-8 h-8 rounded-full bg-white border border-neutral-200 text-neutral-600 hover:text-black flex items-center justify-center cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-lg bg-[#FFFDF7] border-2 border-[#1E1B18] text-[#1B1815] hover:bg-[#FFD23F] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* 2-Mode Switcher: IRL Photo/Video | Dress-Up Game Fit */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-neutral-200/75">
+        {/* 2-Mode Switcher: IRL Photo/Video (Blue) | Dress-Up Game Fit (Green) */}
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => {
               onTriggerHaptic(4);
               setComposerTab('irl');
             }}
-            className={`min-h-[38px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+            className={`min-h-[38px] rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
               composerTab === 'irl'
-                ? 'bg-white text-[#111111] shadow-xs'
-                : 'text-neutral-600 hover:text-[#111111]'
+                ? 'bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
             }`}
           >
             <Camera className="w-3.5 h-3.5" />
@@ -1197,15 +1588,101 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               setGameFits(loadLocalDressUpFits());
               setComposerTab('game');
             }}
-            className={`min-h-[38px] rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+            className={`min-h-[38px] rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
               composerTab === 'game'
-                ? 'bg-white text-[#111111] shadow-xs'
-                : 'text-neutral-600 hover:text-[#111111]'
+                ? 'bg-[#34C786] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
             }`}
           >
             <Shirt className="w-3.5 h-3.5" />
             <span>Dress-Up Fit</span>
           </button>
+        </div>
+
+        {/* Posting As: Creator | Brand */}
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/15 px-3 py-2">
+          <span className="text-[11.5px] font-extrabold text-[#5C5346]">Posting as</span>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(4);
+                setDraftAuthorRole('creator');
+              }}
+              className={`min-h-[30px] px-2.5 rounded-lg text-[11.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-all ${
+                draftAuthorRole === 'creator'
+                  ? 'bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18]'
+                  : 'bg-[#FAF3E1] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18]'
+              }`}
+            >
+              <UserCheck className="w-3 h-3" />
+              <span>Creator</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(4);
+                setDraftAuthorRole('brand');
+              }}
+              className={`min-h-[30px] px-2.5 rounded-lg text-[11.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer transition-all ${
+                draftAuthorRole === 'brand'
+                  ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18]'
+                  : 'bg-[#FAF3E1] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18]'
+              }`}
+            >
+              <Building2 className="w-3 h-3" />
+              <span>Brand</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Branded Content Disclosure: No (Organic) | Yes (Branded Content) */}
+        <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/15 px-3 py-2 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11.5px] font-extrabold text-[#5C5346]">
+              Branded content?
+            </span>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(4);
+                  setDraftIsBrandedContent(false);
+                }}
+                className={`min-h-[30px] px-2.5 rounded-lg text-[11.5px] font-extrabold cursor-pointer transition-all ${
+                  !draftIsBrandedContent
+                    ? 'bg-[#34C786] text-[#151916] border-2 border-[#1E1B18]'
+                    : 'bg-[#FAF3E1] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18]'
+                }`}
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic(4);
+                  setDraftIsBrandedContent(true);
+                }}
+                className={`min-h-[30px] px-2.5 rounded-lg text-[11.5px] font-extrabold cursor-pointer transition-all ${
+                  draftIsBrandedContent
+                    ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18]'
+                    : 'bg-[#FAF3E1] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18]'
+                }`}
+              >
+                Yes · Branded
+              </button>
+            </div>
+          </div>
+          {draftIsBrandedContent && (
+            <input
+              type="text"
+              maxLength={60}
+              value={draftBrandPartner}
+              onChange={(e) => setDraftBrandPartner(e.target.value)}
+              placeholder="Brand partner name (optional, e.g. Nike or @brand)"
+              className="w-full min-h-[36px] px-3 rounded-lg bg-[#FAF3E1]/70 border border-[#1E1B18]/25 text-xs font-semibold text-[#1B1815] placeholder:text-[#7A7062] focus:outline-none focus:border-[#1E1B18]"
+            />
+          )}
         </div>
 
         <form onSubmit={handlePublishFitPost} className="space-y-3">
@@ -1296,6 +1773,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     preload="metadata"
                     videoClassName="w-full max-h-52 object-cover block"
                   />
+                  {draftTaggedHandles.length > 0 && (
+                    <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-full bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] text-[11px] font-extrabold inline-flex items-center gap-1">
+                      <Tag className="w-3 h-3" />
+                      <span>{draftTaggedHandles.length} tagged</span>
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => setDraftMediaUrl('')}
@@ -1312,6 +1795,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     alt="IRL fit preview"
                     className="w-full max-h-52 object-cover block"
                   />
+                  {draftTaggedHandles.length > 0 && (
+                    <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-full bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] text-[11px] font-extrabold inline-flex items-center gap-1">
+                      <Tag className="w-3 h-3" />
+                      <span>{draftTaggedHandles.length} tagged</span>
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => setDraftMediaUrl('')}
@@ -1362,6 +1851,91 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             </div>
           )}
 
+          {/* Instagram-Style Tag People & Brands Picker */}
+          <div className="rounded-xl bg-[#FFFDF7] border border-[#1E1B18]/20 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-extrabold text-[#1B1815] inline-flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5" />
+                <span>Tag People &amp; Brands</span>
+              </span>
+              <span className="text-[11px] font-bold text-[#5C5346] tabular-nums">
+                {draftTaggedHandles.length}/10
+              </span>
+            </div>
+
+            {draftTaggedHandles.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {draftTaggedHandles.map((handle) => (
+                  <span
+                    key={handle}
+                    className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-lg bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] text-[11.5px] font-extrabold"
+                  >
+                    <span>{handle}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeDraftTagHandle(handle)}
+                      aria-label={`Remove ${handle} tag`}
+                      className="w-4 h-4 rounded hover:bg-[#1E1B18]/15 inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                maxLength={32}
+                value={draftTagInput}
+                onChange={(e) => setDraftTagInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ',') {
+                    e.preventDefault();
+                    addDraftTagHandle(draftTagInput);
+                  }
+                }}
+                placeholder="Type @handle or search WClub profiles..."
+                className="flex-1 min-h-[36px] px-3 rounded-lg bg-white border border-[#1E1B18]/20 text-xs text-[#1B1815] placeholder:text-[#7A7062] focus:outline-none focus:border-[#1E1B18]"
+              />
+              <button
+                type="button"
+                disabled={!normalizeTagHandle(draftTagInput) || draftTaggedHandles.length >= 10}
+                onClick={() => {
+                  onTriggerHaptic(4);
+                  addDraftTagHandle(draftTagInput);
+                }}
+                className="min-h-[36px] px-3 rounded-lg bg-[#34C786] hover:bg-[#23B574] disabled:opacity-45 text-[#151916] border-2 border-[#1E1B18] text-xs font-extrabold cursor-pointer transition-colors"
+              >
+                + Tag
+              </button>
+            </div>
+
+            {tagSuggestions.length > 0 && draftTaggedHandles.length < 10 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {tagSuggestions.map((profile) => {
+                  const formatted = normalizeTagHandle(profile.handle || '');
+                  if (!formatted) return null;
+                  return (
+                    <button
+                      key={profile.profileId}
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic(4);
+                        addDraftTagHandle(formatted);
+                      }}
+                      className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-[#FAF3E1] hover:bg-[#5EA2FF] border border-[#1E1B18]/20 hover:border-[#1E1B18] text-[11px] font-bold text-[#1B1815] cursor-pointer transition-colors"
+                    >
+                      {renderAvatar(profile.displayName, profile, profile.avatarTone, 'w-4 h-4')}
+                      <span className="truncate max-w-[120px]">{formatted}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <textarea
             rows={2}
             maxLength={240}
@@ -1391,26 +1965,33 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             />
 
             {listenerProfile ? (
-              <button
+              <CrayonTileButton
                 type="submit"
+                tileColor={composerTab === 'game' ? 'mint' : 'cobalt'}
+                compact
                 disabled={
                   posting ||
                   (composerTab === 'game'
                     ? !selectedGameFit
                     : !draftText.trim() && !draftMediaUrl.trim())
                 }
-                className="min-h-[40px] px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer disabled:opacity-40 whitespace-nowrap transition-colors"
               >
-                {posting ? 'Posting...' : composerTab === 'game' ? 'Post Game Fit' : 'Post IRL Fit'}
-              </button>
+                {posting
+                  ? 'Posting...'
+                  : draftTaggedHandles.length > 0
+                    ? `Post & Tag (${draftTaggedHandles.length})`
+                    : composerTab === 'game'
+                      ? 'Post Game Fit'
+                      : 'Post IRL Fit'}
+              </CrayonTileButton>
             ) : (
-              <button
-                type="button"
+              <CrayonTileButton
+                tileColor="yellow"
+                compact
                 onClick={() => onNavigateModal('profile')}
-                className="min-h-[40px] px-4 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 Create Profile
-              </button>
+              </CrayonTileButton>
             )}
           </div>
         </form>
@@ -1424,20 +2005,20 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   if (activePost) {
     const replies = repliesByParentId.get(activePost.id) || [];
     return (
-      <div className="bg-white text-[#0F1419] flex flex-col">
-        <div className="flex items-center justify-between px-3.5 sm:px-4 py-2.5 border-b border-neutral-200/80">
+      <div className="bg-[#FFFDF7]/95 text-[#1B1815] flex flex-col">
+        <div className="flex items-center justify-between px-3.5 sm:px-4 py-2.5 bg-[#FAF3E1]/95 border-b-2 border-[#1E1B18]/15">
           <button
             type="button"
             onClick={() => {
               onTriggerHaptic(4);
               setActivePostId(null);
             }}
-            className="min-h-[40px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#0F1419] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+            className="min-h-[38px] px-3 -ml-1 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border border-[#1E1B18]/25 hover:border-[#1E1B18] text-[#1B1815] inline-flex items-center gap-1.5 text-xs font-extrabold cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
           </button>
-          <span className="text-sm font-extrabold text-[#0F1419]">
+          <span className="text-sm font-extrabold text-[#1B1815]">
             Thread{replies.length > 0 ? ` · ${replies.length}` : ''}
           </span>
           <span className="w-14" aria-hidden="true" />
@@ -1505,7 +2086,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
         <form
           onSubmit={handleSendReply}
-          className="px-3.5 sm:px-4 py-3 border-t border-neutral-200/80 bg-white flex items-center gap-2.5"
+          className="px-3.5 sm:px-4 py-3 border-t-2 border-[#1E1B18]/15 bg-[#FAF3E1]/95 flex items-center gap-2.5"
         >
           {listenerProfile &&
             renderAvatar(
@@ -1525,24 +2106,25 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 ? `Reply to ${activePost.authorHandle || activePost.authorName}...`
                 : 'Create profile to reply'
             }
-            className="flex-1 min-h-[40px] px-3.5 rounded-full bg-[#F5F5F7] text-base sm:text-sm text-[#0F1419] placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:ring-1 focus:ring-[#0F1419]"
+            className="flex-1 min-h-[40px] px-3.5 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 text-base sm:text-sm text-[#1B1815] placeholder:text-[#7A7062] focus:outline-none focus:border-[#1E1B18]"
           />
           {listenerProfile ? (
-            <button
+            <CrayonTileButton
               type="submit"
+              tileColor="cobalt"
+              compact
               disabled={sendingReply || !replyDraft.trim()}
-              className="min-h-[38px] px-4 rounded-full bg-[#0F1419] hover:bg-black text-white text-xs font-bold cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
               {sendingReply ? '...' : 'Reply'}
-            </button>
+            </CrayonTileButton>
           ) : (
-            <button
-              type="button"
+            <CrayonTileButton
+              tileColor="yellow"
+              compact
               onClick={openOwnSocialProfile}
-              className="min-h-[38px] px-4 rounded-full bg-[#0F1419] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
             >
               Sign In
-            </button>
+            </CrayonTileButton>
           )}
         </form>
       </div>
@@ -1571,38 +2153,38 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       : talentMarketSlot;
 
     return (
-      <div className="bg-[#F8FAFC] text-[#111111]">
-        <div className="px-4 py-3 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="bg-transparent text-[#1B1815]">
+        <div className="px-4 py-3 bg-[#FAF3E1]/95 border-b-2 border-[#1E1B18]/15 flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            <h4 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+            <h4 className="text-sm sm:text-base font-extrabold text-[#1B1815]">
               Talent, Deals &amp; UGC
             </h4>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#5C5346]">
               UGC Ad Exchange, open collab deals, verified creators &amp; escrow bookings under one hub
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
+          <div className="flex items-center gap-2">
+            <CrayonTileButton
+              tileColor="yellow"
+              compact
               onClick={() => {
                 onTriggerHaptic(5);
                 onChangeMode('feed');
               }}
-              className="min-h-[36px] px-3.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[#111111] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <span>For You</span>
-            </button>
-            <button
-              type="button"
+            </CrayonTileButton>
+            <CrayonTileButton
+              tileColor="mint"
+              compact
               onClick={() => {
                 onTriggerHaptic(6);
                 onNavigateModal('tour');
               }}
-              className="min-h-[36px] px-3.5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <span>Book Me</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            </CrayonTileButton>
           </div>
         </div>
 
@@ -1663,7 +2245,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => openInSocialProfile(creator)}
-                            className="min-h-[34px] px-3.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[#111111] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            className="min-h-[34px] px-3.5 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-all"
                           >
                             View
                           </button>
@@ -1767,14 +2349,24 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       })),
     ].sort((a, b) => b.sortTs - a.sortTs);
 
-    // Posts by OTHER creators tagging or mentioning this profile (Instagram Tagged tab)
-    const taggedByCreatorsPosts = activeProfile
-      ? topLevelPosts.filter((p) => {
+    // Posts by OTHER brands & creators tagging or mentioning this profile (Instagram Tagged tab)
+    const rawTaggedByCreatorsPosts = activeProfile
+      ? feedStreamPosts.filter((p) => {
           const authorHandleNorm = (p.authorHandle || '').replace(/^@+/, '').toLowerCase();
           const isAuthoredByProfile =
             p.profileId === activeProfile.profileId ||
             Boolean(activeHandleNorm && authorHandleNorm && authorHandleNorm === activeHandleNorm);
           if (isAuthoredByProfile) return false;
+
+          if (activeHandleNorm && Array.isArray(p.taggedHandles)) {
+            if (
+              p.taggedHandles.some(
+                (h) => h.replace(/^@+/, '').toLowerCase() === activeHandleNorm
+              )
+            ) {
+              return true;
+            }
+          }
 
           const haystack = `${p.cleanBody || ''} ${p.note || ''} ${p.trackTag || ''}`.toLowerCase();
           if (activeHandleNorm) {
@@ -1789,6 +2381,22 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
           return false;
         })
       : [];
+
+    const hiddenTaggedCount = isOwnProfile
+      ? rawTaggedByCreatorsPosts.filter((p) => hiddenTaggedPostIds.includes(p.id)).length
+      : 0;
+
+    const taggedByCreatorsPosts = isOwnProfile
+      ? rawTaggedByCreatorsPosts.filter((p) => !hiddenTaggedPostIds.includes(p.id))
+      : rawTaggedByCreatorsPosts;
+
+    const filteredTaggedPosts = taggedByCreatorsPosts.filter((p) => {
+      if (taggedFilter === 'photos') return isDisplayableImageSrc(p.mediaUrl);
+      if (taggedFilter === 'videos') return isDisplayableVideoSrc(p.mediaUrl);
+      if (taggedFilter === 'brands') return p.authorRole === 'brand';
+      if (taggedFilter === 'creators') return p.authorRole !== 'brand';
+      return true;
+    });
 
     const activeFollowerList = activeProfile
       ? allProfiles.filter((p) => p.profileId !== activeProfile.profileId).slice(0, 24)
@@ -1859,6 +2467,187 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       savedOwnReport && savedOwnReport.score >= computedFitReport.score
         ? { score: savedOwnReport.score, grade: savedOwnReport.grade }
         : computedFitReport;
+
+    const activeFitcheckLog = isOwnProfile
+      ? mergeDailyFitcheckLogs(localDailyFitcheckLog, activeProfile?.dailyFitcheckLog)
+      : activeProfile?.dailyFitcheckLog || {};
+    const activeFitcheckStats = computeDailyFitcheckStats(
+      activeFitcheckLog,
+      activeFitReport.score
+    );
+    const activeProfileGpaDisplay =
+      activeFitcheckStats.totalDays > 0
+        ? activeFitcheckStats.gpaFormatted
+        : typeof activeProfile?.fitcheckGpa === 'number' && activeProfile.fitcheckGpa > 0
+        ? activeProfile.fitcheckGpa.toFixed(2)
+        : activeFitcheckStats.gpaFormatted;
+    const activeProfileGradeDisplay =
+      activeFitcheckStats.letterGrade ??
+      (typeof activeProfile?.fitcheckGpa === 'number' && activeProfile.fitcheckGpa > 0
+        ? gradeFromFitcheckGpa(activeProfile.fitcheckGpa)
+        : activeFitReport.grade || null);
+
+    // Unified Collaborators roster derived from real Brand Collabs, tagged posts, and collab reviews
+    type ProfileCollaboratorEntry = {
+      key: string;
+      displayName: string;
+      handle: string;
+      profile: ListenerProfile | null;
+      collabCount: number;
+      contextLabel: string;
+      isBrand: boolean;
+    };
+    const profileCollaborators: ProfileCollaboratorEntry[] = (() => {
+      if (!activeProfile) return [];
+      const byKey = new Map<string, ProfileCollaboratorEntry>();
+      const profileById = new Map(allProfiles.map((p) => [p.profileId, p]));
+      const profileByHandle = new Map(
+        allProfiles
+          .filter((p) => Boolean(p.handle))
+          .map((p) => [p.handle.replace(/^@+/, '').toLowerCase(), p])
+      );
+
+      const upsertCollab = (params: {
+        profileId?: string;
+        handle?: string;
+        displayName?: string;
+        contextLabel: string;
+        isBrand?: boolean;
+      }) => {
+        const cleanHandle = (params.handle || '').trim().replace(/^@+/, '').toLowerCase();
+        if (
+          (params.profileId && params.profileId === activeProfile.profileId) ||
+          (cleanHandle && activeHandleNorm && cleanHandle === activeHandleNorm)
+        ) {
+          return;
+        }
+        const matched =
+          (params.profileId ? profileById.get(params.profileId) : undefined) ||
+          (cleanHandle ? profileByHandle.get(cleanHandle) : undefined) ||
+          null;
+        if (matched && matched.profileId === activeProfile.profileId) return;
+
+        const key = matched
+          ? `id:${matched.profileId}`
+          : cleanHandle
+          ? `h:${cleanHandle}`
+          : `n:${(params.displayName || '').trim().toLowerCase()}`;
+        if (!key || key === 'n:') return;
+
+        const existing = byKey.get(key);
+        if (existing) {
+          existing.collabCount += 1;
+          if (!existing.profile && matched) existing.profile = matched;
+          if (params.isBrand) existing.isBrand = true;
+          return;
+        }
+
+        const resolvedName =
+          matched?.displayName ||
+          (params.displayName || '').trim() ||
+          (cleanHandle ? `@${cleanHandle}` : 'Collaborator');
+        const resolvedHandle = matched?.handle
+          ? matched.handle.startsWith('@')
+            ? matched.handle
+            : `@${matched.handle}`
+          : cleanHandle
+          ? `@${cleanHandle}`
+          : '';
+
+        byKey.set(key, {
+          key,
+          displayName: resolvedName,
+          handle: resolvedHandle,
+          profile: matched,
+          collabCount: 1,
+          contextLabel: params.contextLabel,
+          isBrand: Boolean(params.isBrand),
+        });
+      };
+
+      for (const b of profileBrandCollabs) {
+        const isCreatorSide =
+          b.creatorProfileId === activeProfile.profileId ||
+          Boolean(
+            activeHandleNorm &&
+              b.creatorHandle.replace(/^@+/, '').toLowerCase() === activeHandleNorm
+          );
+        if (isCreatorSide) {
+          upsertCollab({
+            profileId: b.ownerProfileId,
+            handle: b.ownerHandle,
+            displayName: b.ownerName,
+            contextLabel: b.isVipBrand ? 'VIP Brand Partner' : 'Brand Collab',
+            isBrand: true,
+          });
+        } else {
+          upsertCollab({
+            profileId: b.creatorProfileId,
+            handle: b.creatorHandle,
+            displayName: b.creatorName,
+            contextLabel: 'Creator Collab',
+            isBrand: false,
+          });
+        }
+        for (const rawParticipant of b.participants || []) {
+          const h = rawParticipant.trim();
+          if (h.startsWith('@')) {
+            upsertCollab({
+              handle: h,
+              displayName: h,
+              contextLabel: 'Campaign Collaborator',
+              isBrand: false,
+            });
+          }
+        }
+      }
+
+      for (const p of activeProfilePosts) {
+        for (const h of p.taggedHandles || []) {
+          upsertCollab({
+            handle: h,
+            displayName: h,
+            contextLabel: p.isBrandedContent ? 'Branded Partner' : 'Tagged Collaborator',
+            isBrand: Boolean(p.isBrandedContent),
+          });
+        }
+        if (p.isBrandedContent && p.brandPartnerName) {
+          upsertCollab({
+            displayName: p.brandPartnerName,
+            contextLabel: 'Branded Content Partner',
+            isBrand: true,
+          });
+        }
+      }
+
+      for (const p of taggedByCreatorsPosts) {
+        upsertCollab({
+          profileId: p.profileId,
+          handle: p.authorHandle,
+          displayName: p.authorName,
+          contextLabel: p.authorRole === 'brand' ? 'Brand Mention' : 'Tagged Together',
+          isBrand: p.authorRole === 'brand',
+        });
+      }
+
+      for (const r of profileReviews) {
+        if (r.targetProfileId === activeProfile.profileId) {
+          upsertCollab({
+            profileId: r.reviewerProfileId,
+            handle: r.reviewerHandle,
+            displayName: r.reviewerName,
+            contextLabel: 'Verified Collab Review',
+          });
+        } else if (r.reviewerProfileId === activeProfile.profileId) {
+          upsertCollab({
+            profileId: r.targetProfileId,
+            contextLabel: 'Reviewed Collaborator',
+          });
+        }
+      }
+
+      return Array.from(byKey.values()).sort((a, b) => b.collabCount - a.collabCount);
+    })();
 
     const topFriends = activeProfile
       ? rankTopFriends({
@@ -1961,9 +2750,17 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             </div>
           )}
 
+          {(post.isBrandedContent || (showCreatorTag && post.authorRole === 'brand')) && (
+            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18] text-[9.5px] font-extrabold uppercase tracking-wider inline-flex items-center gap-0.5 shadow-xs">
+              <Building2 className="w-2.5 h-2.5" />
+              <span>{post.isBrandedContent ? 'Branded' : 'Brand'}</span>
+            </span>
+          )}
+
           {showCreatorTag && (
-            <span className="absolute bottom-1.5 left-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] sm:text-[11px] font-semibold truncate backdrop-blur-[2px]">
-              {creatorHandle}
+            <span className="absolute bottom-1.5 left-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] sm:text-[11px] font-semibold truncate backdrop-blur-[2px] inline-flex items-center gap-1">
+              <Tag className="w-2.5 h-2.5 shrink-0 text-[#FFD23F]" />
+              <span className="truncate">{creatorHandle}</span>
             </span>
           )}
         </button>
@@ -2172,17 +2969,17 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               </button>
             </div>
 
-            <button
-              type="button"
+            <CrayonTileButton
+              tileColor="mint"
+              compact
               onClick={() => {
                 onTriggerHaptic(6);
                 setActiveBrandCollabId(null);
                 onChangeMode('deals');
               }}
-              className="min-h-[38px] px-3.5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
             >
               Book Collab
-            </button>
+            </CrayonTileButton>
           </div>
 
           {/* IG Post Caption */}
@@ -2268,10 +3065,10 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
     }
 
     return (
-      <div className="bg-white text-[#111111]">
+      <div className="bg-[#FFFDF7]/92 text-[#1B1815]">
         {/* Back bar when viewing another creator's profile */}
         {!isOwnProfile && activeProfile && (
-          <div className="px-3.5 sm:px-5 py-2.5 border-b border-neutral-100 flex items-center justify-between gap-2">
+          <div className="px-3.5 sm:px-5 py-2.5 bg-[#FAF3E1]/95 border-b-2 border-[#1E1B18]/15 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
@@ -2279,12 +3076,12 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 setViewedProfile(null);
                 onChangeMode('feed');
               }}
-              className="min-h-[40px] px-2 -ml-1 rounded-full hover:bg-neutral-100 text-[#111111] inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[38px] px-3 -ml-1 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border border-[#1E1B18]/25 hover:border-[#1E1B18] text-[#1B1815] inline-flex items-center gap-1.5 text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Feed</span>
             </button>
-            <span className="text-xs sm:text-sm font-bold text-[#111111] truncate">
+            <span className="text-xs sm:text-sm font-extrabold text-[#1B1815] truncate">
               {formattedHandle || activeProfile.displayName}
             </span>
             {onSelectProfile ? (
@@ -2294,7 +3091,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   onTriggerHaptic(5);
                   onSelectProfile(activeProfile);
                 }}
-                className="min-h-[40px] px-2 text-xs font-semibold text-[#111111] hover:underline bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[38px] px-2.5 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] border-2 border-[#1E1B18] text-xs font-extrabold text-[#14171F] cursor-pointer whitespace-nowrap shrink-0"
               >
                 Full Card
               </button>
@@ -2305,33 +3102,29 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         )}
 
         {/* Instagram-Style Social Profile Header */}
-        <div className="px-3.5 sm:px-6 pt-4 pb-3.5 border-b border-neutral-100">
+        <div className="px-3.5 sm:px-6 pt-4 pb-3.5 border-b-2 border-[#1E1B18]/15">
           {!activeProfile ? (
             <div className="py-6 text-center space-y-3">
-              <div className="w-14 h-14 rounded-full bg-neutral-100 mx-auto flex items-center justify-center">
-                <Users className="w-6 h-6 text-[#111111]" />
+              <div className="w-14 h-14 rounded-2xl bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] mx-auto flex items-center justify-center">
+                <Users className="w-6 h-6 text-[#1B1815]" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#111111]">Join WClub Social</h3>
-                <p className="text-xs text-neutral-500 max-w-xs mx-auto mt-1">
+                <h3 className="text-base font-extrabold text-[#1B1815]">Join WClub Social</h3>
+                <p className="text-xs text-[#5C5346] max-w-xs mx-auto mt-1">
                   Create your profile to follow creators, post fits, and build your circle.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={openOwnSocialProfile}
-                className="min-h-[44px] px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
-              >
+              <CrayonTileButton tileColor="yellow" onClick={openOwnSocialProfile}>
                 Create Profile
-              </button>
+              </CrayonTileButton>
             </div>
           ) : (
             <div className="max-w-2xl mx-auto">
               {/* Top Row: Avatar Left + Name & Score + Counts Right (Instagram Layout) */}
               <div className="flex items-center gap-4 sm:gap-7">
                 <div className="relative shrink-0">
-                  <div className="rounded-full p-[3px] bg-[conic-gradient(from_200deg,#F7CB3D,#E8531E,#C13584,#5851DB,#F7CB3D)]">
-                    <div className="rounded-full p-[2px] bg-white">
+                  <div className="rounded-full p-[3px] bg-[conic-gradient(from_200deg,#FFD23F,#34C786,#5EA2FF,#FFD23F)]">
+                    <div className="rounded-full p-[2px] bg-[#FFFDF7]">
                       {renderAvatar(
                         activeProfile.displayName,
                         activeProfile,
@@ -2349,7 +3142,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         openComposer();
                       }}
                       aria-label="Create new post"
-                      className="absolute -bottom-0.5 -right-0.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#111111] hover:bg-black text-white border-2 border-white flex items-center justify-center cursor-pointer shadow-xs"
+                      className="absolute -bottom-0.5 -right-0.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] flex items-center justify-center cursor-pointer shadow-[1px_2px_0_#1E1B18]"
                     >
                       <Plus className="w-3.5 h-3.5 stroke-[2.8]" />
                     </button>
@@ -2357,13 +3150,29 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-1.5">
-                  {/* Display Name + Verified + Score right beside name */}
-                  <div className="flex items-center flex-wrap gap-x-2 gap-y-1 min-w-0">
-                    <div className="flex items-center gap-1 min-w-0">
-                      <h3 className="text-[15px] sm:text-[17px] font-extrabold text-[#111111] tracking-tight truncate">
+                  {/* Display Name + Prominent VIP Badge + Verified Status + Score */}
+                  <div className="flex items-center flex-wrap gap-x-2 gap-y-1.5 min-w-0">
+                    <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                      <h3 className="text-[16px] sm:text-[18px] font-extrabold text-[#111111] tracking-tight truncate">
                         {activeProfile.displayName}
                       </h3>
-                      <BadgeCheck className="w-4 h-4 text-[#0095F6] shrink-0" />
+                      <span
+                        title="WClub VIP Member"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[7px] bg-[#FFD23F] text-[#1B1815] border-[1.5px] border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] text-[11px] font-black tracking-wide whitespace-nowrap shrink-0"
+                      >
+                        <Crown className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+                        <span>VIP</span>
+                      </span>
+                      <span
+                        title="Verified Profile"
+                        className="inline-flex items-center gap-1 text-[11.5px] sm:text-xs font-extrabold text-[#0D5BD9] whitespace-nowrap shrink-0"
+                      >
+                        <BadgeCheck
+                          className="w-4 h-4 text-[#FFFDF7] fill-[#1D7AF2] shrink-0"
+                          strokeWidth={2.2}
+                        />
+                        <span>Verified</span>
+                      </span>
                     </div>
                     <span
                       className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-extrabold text-[#111111] tabular-nums shrink-0"
@@ -2371,6 +3180,18 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                     >
                       <span className="text-neutral-400 font-semibold">Score</span>
                       <span>{activeScore}</span>
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-1 text-[12.5px] sm:text-[13px] font-extrabold text-[#111111] tabular-nums shrink-0"
+                      title="Fitcheck Report Card GPA & Grade"
+                    >
+                      <span className="text-neutral-400 font-semibold">GPA</span>
+                      <span>{activeProfileGpaDisplay}</span>
+                      {activeProfileGradeDisplay && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#FFD23F] border border-[#1E1B18] text-[10.5px] font-black leading-none text-[#1B1815]">
+                          {activeProfileGradeDisplay}
+                        </span>
+                      )}
                     </span>
                   </div>
 
@@ -2411,15 +3232,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   {activeBio}
                 </p>
 
-                {/* UGC Rating & Fitcheck Report Card Score */}
+                {/* Ratings */}
                 <div className="pt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12.5px] sm:text-[13px] tabular-nums">
                   <span className="inline-flex items-center gap-1 font-semibold text-[#111111]">
                     <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B] shrink-0" />
                     <span>
-                      UGC{' '}
                       {activeUgcRating > 0
-                        ? `${activeUgcRating.toFixed(1)}`
-                        : 'New'}
+                        ? `${activeUgcReviewCount === 1 ? 'Rating' : 'Ratings'} ${activeUgcRating.toFixed(1)}`
+                        : 'Ratings · New'}
                     </span>
                     {activeUgcReviewCount > 0 ? (
                       <span className="text-neutral-500 font-normal">
@@ -2431,33 +3251,98 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                       </span>
                     ) : null}
                   </span>
+                </div>
 
-                  <span className="text-neutral-300" aria-hidden="true">
-                    ·
-                  </span>
+                {/* Daily Fitcheck Report Card Log (Daily Login Streak + Kept Grades + Profile GPA) */}
+                <div className="mt-2.5 rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18]/20 p-2.5 sm:p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[12px] font-extrabold text-[#1B1815]">
+                        <Calendar className="w-3.5 h-3.5 text-[#1B1815] shrink-0" />
+                        <span>Daily Fitcheck Report Card</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[#5C5346] tabular-nums">
+                        {activeProfileGpaDisplay !== '—' ? (
+                          <>
+                            <span className="font-extrabold text-[#1B1815]">
+                              GPA {activeProfileGpaDisplay}
+                            </span>
+                            {activeProfileGradeDisplay && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-[#FFD23F] border border-[#1E1B18] text-[10px] font-black leading-none text-[#1B1815]">
+                                {activeProfileGradeDisplay}
+                              </span>
+                            )}
+                            <span>
+                              {activeFitcheckStats.totalDays > 0
+                                ? `· ${activeFitcheckStats.honorStanding} · ${activeFitcheckStats.streakDays}d streak · ${activeFitcheckStats.totalDays} day${activeFitcheckStats.totalDays === 1 ? '' : 's'} kept`
+                                : `· ${activeFitcheckStats.honorStanding} · Check in daily to build streak`}
+                            </span>
+                          </>
+                        ) : (
+                          <span>
+                            Log a daily fitcheck in Dress-Up to keep grades &amp; build your GPA
+                          </span>
+                        )}
+                      </div>
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      activeFitReport.score > 0
-                        ? switchProfileTab('fits')
-                        : onNavigateModal('shop')
-                    }
-                    className="inline-flex items-center gap-1 font-semibold text-[#111111] hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                  >
-                    <span>Fitcheck Report Card</span>
-                    <span className="font-extrabold text-[#00376B]">
-                      {activeFitReport.score > 0
-                        ? `${activeFitReport.score}/100${activeFitReport.grade ? ` (${activeFitReport.grade})` : ''}`
-                        : '—'}
-                    </span>
-                  </button>
+                    {isOwnProfile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onTriggerHaptic(6);
+                          onNavigateModal('shop');
+                        }}
+                        className={`min-h-[30px] px-2.5 rounded-lg border-[1.5px] border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] transition-all ${
+                          activeFitcheckStats.checkedInToday
+                            ? 'bg-[#34C786] hover:bg-[#23B574] text-[#151916]'
+                            : 'bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815]'
+                        }`}
+                      >
+                        {activeFitcheckStats.checkedInToday && activeFitcheckStats.todayEntry ? (
+                          <>
+                            <Check className="w-3 h-3 shrink-0" strokeWidth={2.8} />
+                            <span>Today · {activeFitcheckStats.todayEntry.grade}</span>
+                          </>
+                        ) : (
+                          <span>Log Today&apos;s Fit</span>
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1">
+                    {activeFitcheckStats.recentDays.map((slot) => (
+                      <div
+                        key={slot.date}
+                        title={
+                          slot.entry
+                            ? `${slot.date} · Grade ${slot.entry.grade} (${slot.entry.score}/100 · GPA ${slot.entry.gpa.toFixed(2)})`
+                            : `${slot.date} · No daily fitcheck logged`
+                        }
+                        className={`rounded-lg px-1 py-1.5 text-center border transition-colors ${
+                          slot.entry
+                            ? slot.isToday
+                              ? 'bg-[#FFD23F] border-[#1E1B18] text-[#1B1815] shadow-[1px_1.5px_0_#1E1B18]'
+                              : 'bg-[#FFFDF7] border-[#1E1B18]/35 text-[#1B1815]'
+                            : slot.isToday
+                            ? 'bg-[#FFFDF7] border-dashed border-[#1E1B18]/65 text-[#5C5346]'
+                            : 'bg-[#FFFDF7]/50 border-[#1E1B18]/12 text-[#9A8F80]'
+                        }`}
+                      >
+                        <div className="text-[9.5px] font-bold leading-none">{slot.shortDay}</div>
+                        <div className="mt-0.5 text-[12px] font-black leading-none tabular-nums">
+                          {slot.entry ? slot.entry.grade : '—'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Instagram-style handle + quick Add chip row */}
                 <div className="pt-1.5 flex flex-wrap items-center gap-1.5">
                   {formattedHandle && (
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full border border-neutral-200 bg-neutral-50 text-[12px] font-semibold text-[#111111]">
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg border border-[#1E1B18]/20 bg-[#FAF3E1] text-[12px] font-bold text-[#1B1815]">
                       {formattedHandle}
                     </span>
                   )}
@@ -2469,7 +3354,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         onChangeMode('feed');
                         openComposer();
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-neutral-200 hover:bg-neutral-100 text-[12px] font-semibold text-[#111111] cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#1E1B18]/25 bg-[#FFFDF7] hover:bg-[#FFD23F] hover:border-[#1E1B18] text-[12px] font-bold text-[#1B1815] cursor-pointer transition-colors"
                     >
                       <Plus className="w-3 h-3" />
                       <span>Add</span>
@@ -2478,21 +3363,21 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 </div>
               </div>
 
-              {/* Instagram 3-Button Action Row: [Edit profile] [Share profile] [Deals] */}
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-3.5">
+              {/* Dress-Up 3-Button Profile Action Row: Yellow · Blue · Green */}
+              <div className="grid grid-cols-3 gap-2 mt-3.5">
                 {isOwnProfile ? (
                   <>
                     <button
                       type="button"
                       onClick={() => switchProfileTab('hub')}
-                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                      className="min-h-[40px] px-2 sm:px-3 rounded-lg bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12.5px] sm:text-[13px] font-extrabold truncate cursor-pointer transition-all active:translate-y-[1px]"
                     >
                       Edit profile
                     </button>
                     <button
                       type="button"
                       onClick={handleShareProfile}
-                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                      className="min-h-[40px] px-2 sm:px-3 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12.5px] sm:text-[13px] font-extrabold truncate cursor-pointer transition-all active:translate-y-[1px]"
                     >
                       {copiedProfileShare ? 'Copied' : 'Share profile'}
                     </button>
@@ -2502,7 +3387,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         onTriggerHaptic(6);
                         onChangeMode('deals');
                       }}
-                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                      className="min-h-[40px] px-2 sm:px-3 rounded-lg bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12.5px] sm:text-[13px] font-extrabold truncate cursor-pointer transition-all active:translate-y-[1px]"
                     >
                       Deals
                     </button>
@@ -2515,10 +3400,10 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         onTriggerHaptic(6);
                         toggleFollow(activeProfile.profileId);
                       }}
-                      className={`min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors ${
+                      className={`min-h-[40px] px-2 sm:px-3 rounded-lg border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12.5px] sm:text-[13px] font-extrabold truncate cursor-pointer transition-all active:translate-y-[1px] ${
                         isFollowingViewed
-                          ? 'bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111]'
-                          : 'bg-[#0095F6] hover:bg-[#1877F2] text-white'
+                          ? 'bg-[#FAF3E1] hover:bg-[#F4E8CC] text-[#1B1815]'
+                          : 'bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815]'
                       }`}
                     >
                       {isFollowingViewed ? 'Following' : 'Follow'}
@@ -2530,14 +3415,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                         setViewedProfile(null);
                         onChangeMode('deals');
                       }}
-                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                      className="min-h-[40px] px-2 sm:px-3 rounded-lg bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12.5px] sm:text-[13px] font-extrabold truncate cursor-pointer transition-all active:translate-y-[1px]"
                     >
                       Collab
                     </button>
                     <button
                       type="button"
                       onClick={handleShareProfile}
-                      className="min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-lg bg-[#EFEFEF] hover:bg-[#E2E2E2] text-[#111111] text-[12.5px] sm:text-[13px] font-semibold truncate cursor-pointer transition-colors"
+                      className="min-h-[40px] px-2 sm:px-3 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12.5px] sm:text-[13px] font-extrabold truncate cursor-pointer transition-all active:translate-y-[1px]"
                     >
                       {copiedProfileShare ? 'Copied' : 'Share profile'}
                     </button>
@@ -2547,6 +3432,8 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             </div>
           )}
         </div>
+
+        {isComposerVisible && <div className="pt-3">{renderFitComposer()}</div>}
 
         {activeProfile && (
           <TopFriendsCards
@@ -2562,20 +3449,20 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
         {/* Instagram 4-Tab Profile Navigation: Posts · Fits · Brand Collabs · Tagged */}
         {Boolean(activeProfile) && (
           <>
-            <div className="grid grid-cols-4 border-t border-neutral-200 bg-white">
+            <div className="grid grid-cols-4 border-t-2 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1]/90">
               <button
                 type="button"
                 aria-label="Posts"
                 title="Posts"
                 onClick={() => switchProfileTab('posts')}
-                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[3px] transition-colors ${
                   activeProfileSub === 'posts'
-                    ? 'border-[#111111] text-[#111111]'
-                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                    ? 'bg-[#FFD23F] border-[#1E1B18] text-[#1B1815]'
+                    : 'border-transparent text-[#5C5346] hover:bg-[#FFFDF7] hover:text-[#1B1815]'
                 }`}
               >
-                <LayoutGrid className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.8} />
-                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                <LayoutGrid className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={2} />
+                <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider">
                   Posts
                 </span>
               </button>
@@ -2585,33 +3472,35 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 aria-label="Fits"
                 title="Fits"
                 onClick={() => switchProfileTab('fits')}
-                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[3px] transition-colors ${
                   activeProfileSub === 'fits'
-                    ? 'border-[#111111] text-[#111111]'
-                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                    ? 'bg-[#34C786] border-[#1E1B18] text-[#151916]'
+                    : 'border-transparent text-[#5C5346] hover:bg-[#FFFDF7] hover:text-[#1B1815]'
                 }`}
               >
-                <Shirt className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.8} />
-                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                <Shirt className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={2} />
+                <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider">
                   Fits
                 </span>
               </button>
 
               <button
                 type="button"
-                aria-label="Brand Collabs"
-                title="Brand Collabs"
+                aria-label="Collaborators and Brand Collabs"
+                title="Collaborators & Brand Collabs"
                 onClick={() => switchProfileTab('collabs')}
-                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[3px] transition-colors ${
                   activeProfileSub === 'collabs'
-                    ? 'border-[#111111] text-[#111111]'
-                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                    ? 'bg-[#5EA2FF] border-[#1E1B18] text-[#14171F]'
+                    : 'border-transparent text-[#5C5346] hover:bg-[#FFFDF7] hover:text-[#1B1815]'
                 }`}
               >
-                <Briefcase className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={1.8} />
-                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                <Briefcase className="w-[20px] h-[20px] sm:w-[18px] sm:h-[18px]" strokeWidth={2} />
+                <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider">
                   Collabs
-                  {profileBrandCollabs.length > 0 ? ` (${profileBrandCollabs.length})` : ''}
+                  {profileBrandCollabs.length + profileCollaborators.length > 0
+                    ? ` (${profileBrandCollabs.length + profileCollaborators.length})`
+                    : ''}
                 </span>
               </button>
 
@@ -2620,10 +3509,10 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 aria-label="Tagged from other creators"
                 title="Tagged"
                 onClick={() => switchProfileTab('tagged')}
-                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[2px] transition-colors ${
+                className={`min-h-[46px] inline-flex items-center justify-center gap-1.5 cursor-pointer border-b-[3px] transition-colors ${
                   activeProfileSub === 'tagged'
-                    ? 'border-[#111111] text-[#111111]'
-                    : 'border-transparent text-neutral-400 hover:text-[#111111]'
+                    ? 'bg-[#FFD23F] border-[#1E1B18] text-[#1B1815]'
+                    : 'border-transparent text-[#5C5346] hover:bg-[#FFFDF7] hover:text-[#1B1815]'
                 }`}
               >
                 {/* Instagram-style Tagged person-in-frame icon */}
@@ -2632,7 +3521,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   className="w-[21px] h-[21px] sm:w-[19px] sm:h-[19px]"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
@@ -2641,7 +3530,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   <circle cx="12" cy="11.2" r="2.7" />
                   <path d="M7.5 18.5a4.8 4.8 0 0 1 9 0" />
                 </svg>
-                <span className="hidden sm:inline text-xs font-bold uppercase tracking-wider">
+                <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider">
                   Tagged
                   {taggedByCreatorsPosts.length > 0 ? ` (${taggedByCreatorsPosts.length})` : ''}
                 </span>
@@ -2651,27 +3540,29 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
             {/* Profile Sub-Tab Content */}
             {activeProfileSub === 'posts' ? (
               combinedProfileGridItems.length === 0 ? (
-                <div className="p-6 sm:p-8 text-center space-y-2.5 pb-16">
-                  <Shirt className="w-7 h-7 text-neutral-300 mx-auto" />
-                  <div className="text-sm font-bold text-[#111111]">
+                <div className="p-6 sm:p-8 text-center space-y-3 pb-16">
+                  <div className="w-12 h-12 rounded-xl bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] flex items-center justify-center mx-auto">
+                    <Shirt className="w-6 h-6 text-[#1B1815]" />
+                  </div>
+                  <div className="text-sm font-extrabold text-[#1B1815]">
                     {isOwnProfile ? 'No posts yet' : 'No posts shared yet'}
                   </div>
-                  <p className="text-xs text-neutral-500 max-w-xs mx-auto">
+                  <p className="text-xs text-[#5C5346] max-w-xs mx-auto">
                     {isOwnProfile
                       ? 'Share a Dress-Up fit, IRL photo, or brand collab and it will appear here.'
                       : `${activeProfile?.displayName || 'This creator'} hasn't posted yet.`}
                   </p>
                   {isOwnProfile && (
-                    <button
-                      type="button"
+                    <CrayonTileButton
+                      tileColor="yellow"
+                      compact
                       onClick={() => {
                         onChangeMode('feed');
                         openComposer();
                       }}
-                      className="min-h-[44px] px-5 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer"
                     >
                       Post Now
-                    </button>
+                    </CrayonTileButton>
                   )}
                 </div>
               ) : (
@@ -2684,35 +3575,213 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 </div>
               )
             ) : activeProfileSub === 'collabs' ? (
-              profileBrandCollabs.length === 0 ? (
-                <div className="p-8 sm:p-10 text-center space-y-2.5 pb-16">
-                  <div className="w-14 h-14 rounded-full border-2 border-[#111111] mx-auto flex items-center justify-center text-[#111111]">
-                    <Briefcase className="w-6 h-6" />
+              <div className="p-3.5 sm:p-4 space-y-4 pb-16">
+                {/* Combined Collaborators & Brand Collabs Sub-Filter */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    role="tablist"
+                    aria-label="Filter Collabs view"
+                    className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18]/20"
+                  >
+                    {(
+                      [
+                        {
+                          id: 'all' as const,
+                          label: `All (${profileCollaborators.length + profileBrandCollabs.length})`,
+                        },
+                        {
+                          id: 'collaborators' as const,
+                          label: `Collaborators (${profileCollaborators.length})`,
+                        },
+                        {
+                          id: 'brands' as const,
+                          label: `Brand Collabs (${profileBrandCollabs.length})`,
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={collabsSectionFilter === opt.id}
+                        onClick={() => {
+                          onTriggerHaptic(4);
+                          setCollabsSectionFilter(opt.id);
+                        }}
+                        className={`min-h-[32px] px-2.5 rounded-lg text-[11.5px] font-extrabold whitespace-nowrap cursor-pointer transition-all ${
+                          collabsSectionFilter === opt.id
+                            ? 'bg-[#5EA2FF] text-[#14171F] border-[1.5px] border-[#1E1B18] shadow-[1.5px_1.5px_0_#1E1B18]'
+                            : 'text-[#5C5346] hover:text-[#1B1815]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
-                  <div className="text-base font-extrabold text-[#111111]">
-                    No brand collabs yet
-                  </div>
-                  <p className="text-xs text-neutral-500 max-w-xs mx-auto leading-relaxed">
-                    {isOwnProfile
-                      ? 'Brand partnerships and UGC deals you complete appear here as official collab posts.'
-                      : `${activeProfile?.displayName || 'This creator'} hasn't published a brand collab yet.`}
-                  </p>
+
                   <button
                     type="button"
                     onClick={() => {
                       onTriggerHaptic(6);
                       onChangeMode('deals');
                     }}
-                    className="min-h-[44px] px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer transition-colors"
+                    className="min-h-[34px] px-3 rounded-lg bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer active:translate-y-[1px] transition-all"
                   >
-                    {isOwnProfile ? 'Browse Brand Deals' : 'Book a Brand Collab'}
+                    <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isOwnProfile ? 'Browse Deals' : 'Book Collab'}</span>
                   </button>
                 </div>
-              ) : (
-                <div className="divide-y divide-neutral-100 pb-16">
-                  {profileBrandCollabs.map((booking) => renderBrandCollabPostCard(booking))}
-                </div>
-              )
+
+                {/* Section 1: Collaborators */}
+                {(collabsSectionFilter === 'all' || collabsSectionFilter === 'collaborators') && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B1815]">
+                        <Users className="w-3.5 h-3.5 text-[#1B1815] shrink-0" />
+                        <span>Collaborators</span>
+                      </div>
+                      <span className="text-[11px] font-bold text-[#5C5346] tabular-nums">
+                        {profileCollaborators.length}{' '}
+                        {profileCollaborators.length === 1 ? 'partner' : 'partners'}
+                      </span>
+                    </div>
+
+                    {profileCollaborators.length === 0 ? (
+                      <div className="rounded-xl bg-[#FAF3E1]/70 border-2 border-[#1E1B18]/15 p-4 text-center space-y-1.5">
+                        <div className="text-xs font-extrabold text-[#1B1815]">
+                          No collaborators linked yet
+                        </div>
+                        <p className="text-[11.5px] text-[#5C5346] max-w-xs mx-auto">
+                          {isOwnProfile
+                            ? 'Tag creators on posts or complete a brand deal to showcase your collaborators here.'
+                            : `${activeProfile?.displayName || 'This creator'} hasn't linked any collaborators yet.`}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {profileCollaborators.map((collab) => {
+                          const canFollow = Boolean(
+                            collab.profile &&
+                              collab.profile.profileId !== listenerProfile?.profileId
+                          );
+                          const followingCollab = collab.profile
+                            ? isFollowing(collab.profile.profileId)
+                            : false;
+                          return (
+                            <div
+                              key={collab.key}
+                              className="rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3 py-2.5 flex items-center justify-between gap-2.5"
+                            >
+                              <button
+                                type="button"
+                                disabled={!collab.profile}
+                                onClick={() => {
+                                  if (collab.profile) {
+                                    openInSocialProfile(collab.profile);
+                                  }
+                                }}
+                                className={`flex items-center gap-2.5 min-w-0 flex-1 text-left bg-transparent border-0 p-0 ${
+                                  collab.profile ? 'cursor-pointer' : 'cursor-default'
+                                }`}
+                              >
+                                <div
+                                  className="w-10 h-10 rounded-xl overflow-hidden border-[1.5px] border-[#1E1B18] shrink-0 flex items-center justify-center text-white text-xs font-black uppercase"
+                                  style={
+                                    collab.profile?.avatarDataUrl
+                                      ? undefined
+                                      : {
+                                          background: collab.profile
+                                            ? TONE_SWATCH_GRADIENTS[collab.profile.avatarTone] ||
+                                              TONE_SWATCH_GRADIENTS.navy
+                                            : collab.isBrand
+                                            ? 'linear-gradient(135deg, #1E1B18 0%, #4A433B 100%)'
+                                            : TONE_SWATCH_GRADIENTS.teal,
+                                        }
+                                  }
+                                >
+                                  {collab.profile?.avatarDataUrl ? (
+                                    <img
+                                      src={collab.profile.avatarDataUrl}
+                                      alt={collab.displayName}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <span>{collab.displayName.slice(0, 2)}</span>
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-extrabold text-[#1B1815] truncate">
+                                    {collab.displayName}
+                                  </div>
+                                  <div className="text-[11px] font-semibold text-[#5C5346] truncate tabular-nums">
+                                    {collab.handle ? `${collab.handle} · ` : ''}
+                                    {collab.contextLabel}
+                                    {collab.collabCount > 1 ? ` (${collab.collabCount})` : ''}
+                                  </div>
+                                </div>
+                              </button>
+
+                              {canFollow && collab.profile && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onTriggerHaptic(5);
+                                    toggleFollow(collab.profile!.profileId);
+                                  }}
+                                  className={`min-h-[30px] px-2.5 rounded-lg border-[1.5px] border-[#1E1B18] shadow-[1.5px_1.5px_0_#1E1B18] text-[11px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer active:translate-y-[1px] transition-all ${
+                                    followingCollab
+                                      ? 'bg-[#34C786] text-[#151916]'
+                                      : 'bg-[#5EA2FF] text-[#14171F]'
+                                  }`}
+                                >
+                                  {followingCollab ? 'Following' : 'Follow'}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Section 2: Brand Collabs */}
+                {(collabsSectionFilter === 'all' || collabsSectionFilter === 'brands') && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B1815]">
+                        <Briefcase className="w-3.5 h-3.5 text-[#1B1815] shrink-0" />
+                        <span>Brand Collabs</span>
+                      </div>
+                      <span className="text-[11px] font-bold text-[#5C5346] tabular-nums">
+                        {profileBrandCollabs.length}{' '}
+                        {profileBrandCollabs.length === 1 ? 'deal' : 'deals'}
+                      </span>
+                    </div>
+
+                    {profileBrandCollabs.length === 0 ? (
+                      <div className="rounded-xl bg-[#FAF3E1]/70 border-2 border-[#1E1B18]/15 p-6 text-center space-y-2.5">
+                        <div className="w-11 h-11 rounded-xl bg-[#5EA2FF] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] mx-auto flex items-center justify-center text-[#14171F]">
+                          <Briefcase className="w-5 h-5" />
+                        </div>
+                        <div className="text-sm font-extrabold text-[#1B1815]">
+                          No brand collabs yet
+                        </div>
+                        <p className="text-xs text-[#5C5346] max-w-xs mx-auto leading-relaxed">
+                          {isOwnProfile
+                            ? 'Brand partnerships and UGC deals you complete appear here as official collab posts.'
+                            : `${activeProfile?.displayName || 'This creator'} hasn't published a brand collab yet.`}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-neutral-100 rounded-xl border-2 border-[#1E1B18]/15 overflow-hidden bg-white">
+                        {profileBrandCollabs.map((booking) => renderBrandCollabPostCard(booking))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             ) : activeProfileSub === 'fits' ? (
               <ProfileWardrobeGrid
                 displayName={activeProfile?.displayName || 'WClub'}
@@ -2769,38 +3838,136 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                 onMakeFit={() => onNavigateModal('shop')}
               />
             ) : activeProfileSub === 'tagged' ? (
-              taggedByCreatorsPosts.length === 0 ? (
-                <div className="p-8 sm:p-10 text-center space-y-2.5 pb-16">
-                  <div className="w-14 h-14 rounded-full border-2 border-[#111111] mx-auto flex items-center justify-center text-[#111111]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="w-7 h-7"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
+              <div className="pb-16">
+                {/* Instagram-style Tagged Controls: Filter by Photos/Videos/Brands/Creators + Direct Tag CTA */}
+                <div className="px-3.5 sm:px-4 py-3 bg-[#FAF3E1]/90 border-b border-[#1E1B18]/15 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-[13px] font-extrabold text-[#1B1815]">
+                        Tagged Photos, Videos &amp; Fits
+                      </div>
+                      <p className="text-[11.5px] text-[#5C5346]">
+                        {isOwnProfile
+                          ? `When brands & creators tag ${formattedHandle || 'you'}, they appear here automatically.`
+                          : `Photos, videos & fits where brands or creators tagged ${formattedHandle || activeProfile?.displayName}.`}
+                      </p>
+                    </div>
+
+                    <CrayonTileButton
+                      tileColor="mint"
+                      compact
+                      onClick={() => openTagComposerForProfile(activeProfile)}
                     >
-                      <path d="M9 5.5 12 2.5l3 3h4a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2h4Z" />
-                      <circle cx="12" cy="11.2" r="2.7" />
-                      <path d="M7.5 18.5a4.8 4.8 0 0 1 9 0" />
-                    </svg>
+                      <Tag className="w-3.5 h-3.5" />
+                      <span>
+                        {isOwnProfile
+                          ? 'Post & Tag'
+                          : `Tag ${formattedHandle || activeProfile?.displayName || 'Profile'}`}
+                      </span>
+                    </CrayonTileButton>
                   </div>
-                  <div className="text-base font-extrabold text-[#111111]">
-                    {isOwnProfile ? 'Photos & fits of you' : `Tagged ${activeProfile?.displayName}`}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'all', label: `All (${taggedByCreatorsPosts.length})` },
+                          { id: 'photos', label: 'Photos' },
+                          { id: 'videos', label: 'Videos' },
+                          { id: 'brands', label: 'Brands' },
+                          { id: 'creators', label: 'Creators' },
+                        ] as const
+                      ).map((chip) => {
+                        const active = taggedFilter === chip.id;
+                        return (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            onClick={() => {
+                              onTriggerHaptic(4);
+                              setTaggedFilter(chip.id);
+                            }}
+                            className={`min-h-[30px] px-2.5 rounded-lg text-[11.5px] font-extrabold cursor-pointer transition-all ${
+                              active
+                                ? chip.id === 'brands'
+                                  ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18]'
+                                  : chip.id === 'videos' || chip.id === 'photos'
+                                    ? 'bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18]'
+                                    : 'bg-[#34C786] text-[#151916] border-2 border-[#1E1B18]'
+                                : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {isOwnProfile && hiddenTaggedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onTriggerHaptic(5);
+                          setHiddenTaggedPostIds([]);
+                          saveStringSet(HIDDEN_TAGGED_POSTS_KEY, []);
+                        }}
+                        className="text-[11px] font-bold text-[#0284C7] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                      >
+                        Restore {hiddenTaggedCount} hidden
+                      </button>
+                    )}
                   </div>
-                  <p className="text-xs text-neutral-500 max-w-xs mx-auto leading-relaxed">
-                    {isOwnProfile
-                      ? `When other creators tag ${formattedHandle || 'you'} in a post or fit, it'll appear here.`
-                      : `Posts where other creators tag ${formattedHandle || activeProfile?.displayName} will show up here.`}
-                  </p>
                 </div>
-              ) : (
-                <div className="grid grid-cols-3 gap-[2px] sm:gap-1 bg-neutral-200 sm:bg-neutral-100 pb-16">
-                  {taggedByCreatorsPosts.map((post) => renderGridTile(post, true))}
-                </div>
-              )
+
+                {filteredTaggedPosts.length === 0 ? (
+                  <div className="p-8 sm:p-10 text-center space-y-3">
+                    <div className="w-14 h-14 rounded-2xl bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] mx-auto flex items-center justify-center text-[#1B1815]">
+                      <Tag className="w-6 h-6" />
+                    </div>
+                    <div className="text-base font-extrabold text-[#1B1815]">
+                      {taggedFilter === 'all'
+                        ? isOwnProfile
+                          ? 'Photos & videos of you'
+                          : `No tagged media for ${activeProfile?.displayName} yet`
+                        : `No ${taggedFilter} tagged yet`}
+                    </div>
+                    <p className="text-xs text-[#5C5346] max-w-xs mx-auto leading-relaxed">
+                      {taggedFilter !== 'all'
+                        ? 'Try switching back to All or drop a new tagged photo or video right now.'
+                        : isOwnProfile
+                          ? `When brands or creators tag ${formattedHandle || 'you'} in a photo, video, or fit, it appears right here like IG.`
+                          : `Drop a photo or video and tag ${formattedHandle || activeProfile?.displayName} — it will show up right here on their profile.`}
+                    </p>
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      {taggedFilter !== 'all' && (
+                        <CrayonTileButton
+                          tileColor="yellow"
+                          compact
+                          onClick={() => setTaggedFilter('all')}
+                        >
+                          Show All
+                        </CrayonTileButton>
+                      )}
+                      <CrayonTileButton
+                        tileColor="cobalt"
+                        compact
+                        onClick={() => openTagComposerForProfile(activeProfile)}
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>
+                          {isOwnProfile
+                            ? 'Post & Tag Someone'
+                            : `Tag ${formattedHandle || activeProfile?.displayName}`}
+                        </span>
+                      </CrayonTileButton>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-[2px] sm:gap-1 bg-neutral-200 sm:bg-neutral-100">
+                    {filteredTaggedPosts.map((post) => renderGridTile(post, true))}
+                  </div>
+                )}
+              </div>
             ) : activeProfileSub === 'followers' ? (
               <div className="bg-white pb-16">
                 <WhoToFollowList
@@ -2824,19 +3991,21 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               </div>
             ) : activeProfileSub === 'following' ? (
               activeFollowingList.length === 0 ? (
-                <div className="p-8 text-center space-y-2.5 pb-16">
-                  <UserPlus className="w-7 h-7 text-neutral-300 mx-auto" />
-                  <div className="text-sm font-bold text-[#111111]">Not following anyone yet</div>
-                  <p className="text-xs text-neutral-500 max-w-xs mx-auto">
+                <div className="p-8 text-center space-y-3 pb-16">
+                  <div className="w-12 h-12 rounded-xl bg-[#34C786] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] flex items-center justify-center mx-auto">
+                    <UserPlus className="w-6 h-6 text-[#151916]" />
+                  </div>
+                  <div className="text-sm font-extrabold text-[#1B1815]">Not following anyone yet</div>
+                  <p className="text-xs text-[#5C5346] max-w-xs mx-auto">
                     Follow WClub creators to keep their fits and updates in your circle.
                   </p>
-                  <button
-                    type="button"
+                  <CrayonTileButton
+                    tileColor="cobalt"
+                    compact
                     onClick={() => switchProfileTab('followers')}
-                    className="min-h-[44px] px-5 rounded-full bg-[#111111] text-white text-xs font-bold cursor-pointer"
                   >
                     Find People
-                  </button>
+                  </CrayonTileButton>
                 </div>
               ) : (
                 <div className="bg-white pb-16">
@@ -2922,14 +4091,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   }
 
   // =========================================================================
-  // WCLUB SOCIAL HOME FEED (TWITTER / THREADS STREAM)
+  // WCLUB SOCIAL HOME FEED (TWITTER / THREADS STREAM · DRESS-UP PALETTE)
   // =========================================================================
   return (
-    <div className="bg-white text-[#0F1419]">
-      {/* THREADS / X INLINE COMPOSER (Avatar Gutter + Clean Textarea + Quick Actions) */}
+    <div className="bg-transparent text-[#1B1815]">
+      {/* THREADS / X INLINE COMPOSER (Avatar Gutter + Clean Textarea + Yellow/Blue/Green Actions) */}
       <form
         onSubmit={handlePublishQuickTweet}
-        className="px-3.5 sm:px-4 pt-3.5 pb-3 border-b border-neutral-200/80 bg-white"
+        className="px-3.5 sm:px-4 pt-3.5 pb-3 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1]/90"
       >
         <div className="flex items-start gap-3">
           <div className="w-10 shrink-0 pt-0.5">
@@ -2943,7 +4112,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
 
           <div className="flex-1 min-w-0">
             {listenerProfile && (
-              <div className="text-[13px] font-bold text-[#0F1419] leading-tight mb-0.5 truncate">
+              <div className="text-[13px] font-extrabold text-[#1B1815] leading-tight mb-0.5 truncate">
                 {listenerProfile.handle || listenerProfile.displayName}
               </div>
             )}
@@ -2954,11 +4123,25 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
               value={quickTweetText}
               onChange={(e) => setQuickTweetText(e.target.value)}
               placeholder="What's new? Start a thread or drop a fit..."
-              className="w-full resize-none bg-transparent border-0 p-0 text-base sm:text-[15px] leading-snug text-[#0F1419] placeholder:text-neutral-400 focus:outline-none"
+              className="w-full resize-none bg-transparent border-0 p-0 text-base sm:text-[15px] leading-snug text-[#1B1815] placeholder:text-[#7A7062] focus:outline-none"
             />
 
-            <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 -ml-1.5">
+            {quickIsBrandedContent && (
+              <div className="mt-2">
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={quickBrandPartner}
+                  onChange={(e) => setQuickBrandPartner(e.target.value)}
+                  placeholder="Paid partnership with (optional brand name)..."
+                  aria-label="Brand partner name"
+                  className="w-full min-h-[34px] px-3 rounded-lg bg-[#FFFDF7] border border-[#1E1B18]/25 focus:border-[#1E1B18] focus:outline-none text-xs font-semibold text-[#1B1815] placeholder:text-[#7A7062]"
+                />
+              </div>
+            )}
+
+            <div className="mt-2 pt-2 border-t border-[#1E1B18]/12 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 -ml-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -2968,9 +4151,9 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   }}
                   aria-label="Add photo or video"
                   title="Photo or Video"
-                  className="min-h-[36px] min-w-[36px] px-2 rounded-full text-neutral-500 hover:text-[#0F1419] hover:bg-neutral-100 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                  className="min-h-[36px] min-w-[36px] px-2.5 rounded-lg bg-[#5EA2FF]/25 hover:bg-[#5EA2FF] text-[#14171F] border border-[#1E1B18]/25 hover:border-[#1E1B18] inline-flex items-center gap-1.5 text-xs font-extrabold cursor-pointer transition-colors"
                 >
-                  <ImagePlus className="w-[18px] h-[18px]" />
+                  <ImagePlus className="w-[17px] h-[17px]" />
                   <span className="hidden sm:inline">Media</span>
                 </button>
 
@@ -2984,9 +4167,9 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   }}
                   aria-label="Attach a fit"
                   title="Attach Fit"
-                  className="min-h-[36px] min-w-[36px] px-2 rounded-full text-neutral-500 hover:text-[#0F1419] hover:bg-neutral-100 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                  className="min-h-[36px] min-w-[36px] px-2.5 rounded-lg bg-[#34C786]/25 hover:bg-[#34C786] text-[#151916] border border-[#1E1B18]/25 hover:border-[#1E1B18] inline-flex items-center gap-1.5 text-xs font-extrabold cursor-pointer transition-colors"
                 >
-                  <Shirt className="w-[18px] h-[18px]" />
+                  <Shirt className="w-[17px] h-[17px]" />
                   <span className="hidden sm:inline">Fit</span>
                 </button>
 
@@ -2999,30 +4182,50 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   aria-expanded={showOfferComposer}
                   aria-label="Post a collab offer"
                   title="Collab Offer"
-                  className={`min-h-[36px] px-2.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
                     showOfferComposer
-                      ? 'bg-[#0F1419] text-white'
-                      : 'text-neutral-500 hover:text-[#0F1419] hover:bg-neutral-100'
+                      ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                      : 'bg-[#FFD23F]/35 hover:bg-[#FFD23F] text-[#1B1815] border border-[#1E1B18]/25 hover:border-[#1E1B18]'
                   }`}
                 >
                   <Briefcase className="w-[16px] h-[16px]" />
                   <span>Offer</span>
                 </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={quickIsBrandedContent}
+                  onClick={() => {
+                    onTriggerHaptic(5);
+                    setQuickIsBrandedContent((v) => !v);
+                  }}
+                  title="Mark whether this post is branded content"
+                  className={`min-h-[36px] px-2.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                    quickIsBrandedContent
+                      ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                      : 'bg-[#FFFDF7] hover:bg-[#FAF3E1] text-[#5C5346] border border-[#1E1B18]/25 hover:border-[#1E1B18]'
+                  }`}
+                >
+                  <Building2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{quickIsBrandedContent ? 'Branded: Yes' : 'Branded: No'}</span>
+                </button>
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0">
                 {quickTweetText.length > 0 && (
-                  <span className="text-[11px] font-medium text-neutral-400 tabular-nums">
+                  <span className="text-[11px] font-bold text-[#5C5346] tabular-nums">
                     {280 - quickTweetText.length}
                   </span>
                 )}
-                <button
+                <CrayonTileButton
                   type="submit"
+                  tileColor="cobalt"
+                  compact
                   disabled={postingQuickTweet || (Boolean(listenerProfile) && !quickTweetText.trim())}
-                  className="min-h-[36px] px-4 rounded-full bg-[#0F1419] hover:bg-black disabled:opacity-35 text-white text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
                 >
                   {postingQuickTweet ? 'Posting...' : 'Post'}
-                </button>
+                </CrayonTileButton>
               </div>
             </div>
           </div>
@@ -3042,14 +4245,14 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
       {isComposerVisible && <div className="pt-3">{renderFitComposer()}</div>}
 
       {/* Clean Twitter / Threads Live Stream */}
-      <div ref={feedRootRef} className="divide-y divide-neutral-200/75 pb-12">
+      <div ref={feedRootRef} className="divide-y divide-[#1E1B18]/12 pb-12">
         {feedStreamPosts.length === 0 && latestCollabOffers.length === 0 ? (
-          <div className="py-12 px-6 text-center space-y-2">
-            <MessageSquare className="w-7 h-7 text-neutral-300 mx-auto" />
-            <div className="text-sm font-bold text-[#0F1419]">
+          <div className="py-12 px-6 text-center space-y-2 bg-[#FFFDF7]/90">
+            <MessageSquare className="w-7 h-7 text-[#5C5346]/40 mx-auto" />
+            <div className="text-sm font-extrabold text-[#1B1815]">
               No posts yet
             </div>
-            <p className="text-xs text-neutral-500 max-w-xs mx-auto">
+            <p className="text-xs text-[#5C5346] max-w-xs mx-auto">
               Start a thread above or attach a fit to drop the first post.
             </p>
           </div>

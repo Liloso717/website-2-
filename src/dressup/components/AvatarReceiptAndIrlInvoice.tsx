@@ -17,6 +17,7 @@ import { motion } from 'motion/react';
 import { SuitColorway, WardrobeItem } from '../types/wardrobe';
 import { getItemPartnerListing } from '../data/wardrobe';
 import { ItemArtwork } from './ItemArtwork';
+import { SizeMeasurementsCard } from './SizeMeasurementsCard';
 import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
 import {
@@ -1391,6 +1392,16 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
                       </button>
                     ))}
                   </div>
+                )}
+
+                {row.listing.sizes.length > 0 && (
+                  <SizeMeasurementsCard
+                    item={row.item}
+                    selectedSize={row.chosenSize}
+                    theme="editorial"
+                    compact
+                    className="mt-1.5"
+                  />
                 )}
               </div>
             </article>

@@ -6,9 +6,11 @@ import {
   ArrowRight,
   Calendar,
   CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  DollarSign,
   MapPin,
   Palette,
   Search,
@@ -17,7 +19,12 @@ import {
   X,
 } from 'lucide-react';
 import { submitEventTicketBooking } from '../../services/community';
-import type { BookingAvailabilitySlot } from '../../types';
+import {
+  createUgcTransfer,
+  MAX_TRANSFER_USD,
+  MIN_TRANSFER_USD,
+} from '../../services/ugcTransfers';
+import type { BookingAvailabilitySlot, UgcTransfer } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
 import type { CrumpleReceiptData } from '../CrumpleReceipt';
 import { formatShortDateKey, shiftDateKey, toLocalDateKey } from './bookingDates';
@@ -25,7 +32,12 @@ import { BOOK_ME_GROUPS, BOOK_ME_PRESETS } from './bookingPresets';
 import type { BookingSubView, BookMeGroupId } from './types';
 
 export type CardThemeId = 'emerald' | 'cobalt' | 'terracotta' | 'plum' | 'ochre' | 'charcoal';
-type EditorStep = 'overview' | 'service' | 'date' | 'budget' | 'details' | 'style';
+type EditorStep = 'overview' | 'service' | 'date' | 'budget' | 'details' | 'style' | 'pay';
+
+function parseQuickBudgetUsd(raw: string): number {
+  const num = Number(raw.replace(/[^0-9.]/g, ''));
+  return Number.isFinite(num) && num >= 1 ? Math.round(num * 100) / 100 : 0;
+}
 
 export interface CardTheme {
   id: CardThemeId;
@@ -347,6 +359,14 @@ export function QuickBookingSheet({
   const [serviceGroupTab, setServiceGroupTab] = useState<'all' | BookMeGroupId>('all');
   const [serviceSearch, setServiceSearch] = useState('');
 
+  // Step 2: Pay Mrbiggs717o directly after locking booking offer
+  const [lockedBookingCard, setLockedBookingCard] = useState<SavedBookingCard | null>(null);
+  const [payAmountInput, setPayAmountInput] = useState('');
+  const [payMemoInput, setPayMemoInput] = useState('');
+  const [payingArtist, setPayingArtist] = useState(false);
+  const [payArtistError, setPayArtistError] = useState<string | null>(null);
+  const [paidArtistTransfer, setPaidArtistTransfer] = useState<UgcTransfer | null>(null);
+
   useEffect(() => {
     if (currentUser?.displayName && !contactName) {
       setContactName(currentUser.displayName);
@@ -374,6 +394,11 @@ export function QuickBookingSheet({
     setServiceGroupTab(launch.group || 'all');
     setServiceSearch('');
     setHintMessage(null);
+    setLockedBookingCard(null);
+    setPayAmountInput('');
+    setPayMemoInput('');
+    setPayArtistError(null);
+    setPaidArtistTransfer(null);
     const [y, m] = nextDate.split('-').map(Number);
     setCalMonth(new Date(y || new Date().getFullYear(), (m || 1) - 1, 1));
     setStep('overview');
@@ -522,11 +547,60 @@ export function QuickBookingSheet({
       };
 
       onBookingCreated(newCard, receipt);
-      onClose();
+      const numericBudget = parseQuickBudgetUsd(budget);
+      const depositUsd =
+        numericBudget > 0
+          ? Math.max(MIN_TRANSFER_USD, Math.round(numericBudget * 0.25 * 100) / 100)
+          : 250;
+      setLockedBookingCard(newCard);
+      setPayAmountInput(String(depositUsd));
+      setPayMemoInput(`Book Me: ${cleanService} (${date})`.slice(0, 150));
+      setPayArtistError(null);
+      setPaidArtistTransfer(null);
+      setStep('pay');
     } catch {
       setHintMessage('Could not send right now. Please try again.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePayArtistStep2 = async () => {
+    if (!lockedBookingCard || payingArtist) return;
+    setPayArtistError(null);
+    const amountUsd = parseQuickBudgetUsd(payAmountInput);
+    if (!amountUsd || amountUsd < MIN_TRANSFER_USD || amountUsd > MAX_TRANSFER_USD) {
+      setPayArtistError(
+        `Enter an amount between $${MIN_TRANSFER_USD} and $${MAX_TRANSFER_USD.toLocaleString()}.`
+      );
+      return;
+    }
+    setPayingArtist(true);
+    try {
+      const slug = lockedBookingCard.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 26);
+      const tx = await createUgcTransfer({
+        transferType: 'pay',
+        amountUsd,
+        note: payMemoInput.trim() || `Book Me: ${lockedBookingCard.service}`,
+        fromProfileId: `booker_${slug || 'client'}_${Date.now().toString(36).slice(-4)}`,
+        fromName: lockedBookingCard.name,
+        fromHandle: `@${(slug || 'client').slice(0, 20)}`,
+        toProfileId: 'mrbiggs717o_artist',
+        toName: 'Mrbiggs717o',
+        toHandle: '@mrbiggs717o',
+      });
+      playIpodSound('confirm');
+      setPaidArtistTransfer(tx);
+    } catch (err) {
+      setPayArtistError(
+        err instanceof Error ? err.message : 'Payment could not be completed right now.'
+      );
+    } finally {
+      setPayingArtist(false);
     }
   };
 
@@ -560,7 +634,7 @@ export function QuickBookingSheet({
           >
             {/* Grab Handle + Compact Top Row */}
             <div className="pt-3 px-5 pb-2 flex items-center justify-between shrink-0">
-              {step !== 'overview' ? (
+              {step !== 'overview' && step !== 'pay' ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -574,7 +648,7 @@ export function QuickBookingSheet({
                 </button>
               ) : (
                 <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#78716C]">
-                  Quick Booking
+                  {step === 'pay' ? 'Step 2 · Pay Mrbiggs717o' : 'Step 1 · Quick Booking'}
                 </span>
               )}
 
@@ -1289,6 +1363,129 @@ export function QuickBookingSheet({
                   >
                     Done
                   </button>
+                </div>
+              )}
+
+              {/* STEP 6 (STEP 2 OF BOOKING): PAY MRBIGGS717O DIRECTLY */}
+              {step === 'pay' && lockedBookingCard && (
+                <div className="space-y-4">
+                  <div className="rounded-2xl bg-[#F5F4F0] border border-black/8 p-3.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-emerald-700">
+                        Step 1 Saved · Ref {lockedBookingCard.refId}
+                      </div>
+                      <div className="text-sm font-bold text-[#141311] truncate">
+                        {lockedBookingCard.service}
+                      </div>
+                      <div className="text-xs text-[#57534E] truncate">
+                        {formatFriendlyDate(lockedBookingCard.date)} · {lockedBookingCard.budget}
+                      </div>
+                    </div>
+                  </div>
+
+                  {paidArtistTransfer ? (
+                    <div className="rounded-[22px] bg-[#062411] text-white border border-[#00D632]/40 p-6 text-center space-y-3">
+                      <div className="w-12 h-12 rounded-full bg-[#00D632] text-[#052E16] mx-auto flex items-center justify-center">
+                        <CheckCircle2 className="w-7 h-7" />
+                      </div>
+                      <div className="text-3xl font-black tabular-nums">
+                        ${paidArtistTransfer.amountUsd.toLocaleString()}
+                      </div>
+                      <div className="text-sm font-bold text-emerald-200">
+                        Paid Mrbiggs717o (@mrbiggs717o)
+                      </div>
+                      {paidArtistTransfer.note && (
+                        <div className="text-xs text-white/75">{paidArtistTransfer.note}</div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="w-full min-h-[48px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] font-black text-sm cursor-pointer transition-colors"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="rounded-[22px] bg-[#0B1220] text-white p-5 space-y-4">
+                      <div className="text-center space-y-1">
+                        <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#00D632]">
+                          Pay Mrbiggs717o (@mrbiggs717o)
+                        </div>
+                        <div className="inline-flex items-center justify-center gap-1 border-b border-white/15 pb-1">
+                          <span className="text-3xl font-black text-[#00D632]">$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={payAmountInput}
+                            onChange={(e) => setPayAmountInput(e.target.value)}
+                            aria-label="Booking payment amount in USD"
+                            className="w-36 bg-transparent text-center text-4xl font-black text-white tabular-nums focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const fullNum = parseQuickBudgetUsd(budget) || 1000;
+                        const depNum = Math.max(
+                          MIN_TRANSFER_USD,
+                          Math.round(fullNum * 0.25 * 100) / 100
+                        );
+                        return (
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPayAmountInput(String(depNum))}
+                              className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer tabular-nums"
+                            >
+                              25% Deposit (${depNum.toLocaleString()})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPayAmountInput(String(fullNum))}
+                              className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer tabular-nums"
+                            >
+                              Full (${fullNum.toLocaleString()})
+                            </button>
+                          </div>
+                        );
+                      })()}
+
+                      <input
+                        type="text"
+                        maxLength={150}
+                        value={payMemoInput}
+                        onChange={(e) => setPayMemoInput(e.target.value)}
+                        placeholder="For (booking memo)..."
+                        className="w-full h-10 px-3.5 rounded-xl bg-white/10 border border-white/15 text-xs font-medium text-white placeholder:text-white/45 focus:outline-none focus:border-[#00D632]"
+                      />
+
+                      {payArtistError && (
+                        <div className="text-xs font-semibold text-rose-200 bg-rose-950/60 border border-rose-500/40 rounded-xl px-3 py-2">
+                          {payArtistError}
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={payingArtist}
+                        onClick={() => void handlePayArtistStep2()}
+                        className="w-full min-h-[50px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] disabled:opacity-60 text-[#052E16] font-black text-base cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <DollarSign className="w-5 h-5 stroke-[2.75]" />
+                        <span>
+                          {payingArtist ? 'Sending Payment...' : 'Pay Mrbiggs717o'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="w-full py-2 text-xs font-semibold text-white/70 hover:text-white cursor-pointer"
+                      >
+                        Skip for Now · Pay Later
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

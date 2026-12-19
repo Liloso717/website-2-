@@ -3,17 +3,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
 import type { EquippedItem, WardrobeItem } from '../types/wardrobe';
+import { getItemPartnerListing } from '../data/wardrobe';
 import { getVariantSiblings, swatchBackground } from '../utils/variants';
 import { getFitLayerUrl } from '../data/fitLayers';
 import { getProductArtUrl } from '../data/productArt';
 import { prefetchFitLayerUrls } from '../utils/virtualTryOnEngine';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
+import { soundEngine } from '../utils/sound';
 import { ItemArtwork } from './ItemArtwork';
+import { SizeMeasurementsCard } from './SizeMeasurementsCard';
 
 function prefetchVariantAssets(variantId: string): void {
   const urls: string[] = [];
@@ -109,11 +112,31 @@ export const ColorwayPicker: React.FC<{
     return () => window.clearTimeout(timer);
   }, [item]);
 
-  if (typeof document === 'undefined') return null;
+  const [selectedSize, setSelectedSize] = useState<string>('L');
+
   const worn = item
     ? getVariantSiblings(item).find((v) => equippedItems.some((e) => e.itemId === v.id))
     : undefined;
   const shown = worn ?? item;
+  const listing = shown ? getItemPartnerListing(shown) : null;
+
+  useEffect(() => {
+    if (!listing) return;
+    if (!listing.sizes.includes(selectedSize)) {
+      const preferred = listing.sizes.includes('L')
+        ? 'L'
+        : listing.sizes.includes('M')
+        ? 'M'
+        : listing.sizes[0] ?? 'OS';
+      setSelectedSize(preferred);
+    }
+  }, [listing, selectedSize]);
+
+  if (typeof document === 'undefined') return null;
+
+  const activeSize = listing?.sizes.includes(selectedSize)
+    ? selectedSize
+    : listing?.sizes[0] ?? 'OS';
 
   return createPortal(
     <AnimatePresence>
@@ -165,6 +188,43 @@ export const ColorwayPicker: React.FC<{
             <div className="mt-3">
               <ColorSwatchGrid item={item} equippedItems={equippedItems} onPick={onPick} size={44} />
             </div>
+
+            {/* Instant Size Selector + Auto-Displayed Measurements */}
+            {listing && (
+              <div className="mt-3 pt-2.5 border-t border-[#1E1B18]/12 space-y-2">
+                {listing.sizes.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Select size">
+                    <span className="text-[11px] font-mono-tabular font-extrabold uppercase tracking-wider text-[#5E5242] mr-1">
+                      Size
+                    </span>
+                    {listing.sizes.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playTick();
+                          setSelectedSize(sz);
+                        }}
+                        className={`min-w-[34px] h-7 px-2 rounded-lg text-[12px] font-mono-tabular font-extrabold transition-colors cursor-pointer ${
+                          activeSize === sz
+                            ? 'bg-[#1E1B18] text-white'
+                            : 'bg-[#F2E9D8] text-[#1B1815] border border-[#1E1B18]/20 hover:bg-[#E6DAC4]'
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <SizeMeasurementsCard
+                  item={shown}
+                  selectedSize={activeSize}
+                  theme="cream"
+                  compact
+                />
+              </div>
+            )}
+
             {worn && (
               <button
                 type="button"

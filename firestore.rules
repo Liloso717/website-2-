@@ -182,6 +182,7 @@ service cloud.firestore {
                'dailyActivityMap',
                'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'preferredSplitPct', 'socialLinks',
                'completedBookingsCount', 'marketplaceValueGenerated', 'referralCode', 'referredBy', 'referralCount', 'profileCouponClaimed',
+               'fitcheckGpa', 'fitcheckStreak', 'fitcheckTotalDays', 'fitcheckLastDate', 'dailyFitcheckLog',
                'xpScore', 'createdAt', 'updatedAt', 'ownerUid'
              ]) &&
              isValidOwnerUid(data) &&
@@ -247,6 +248,11 @@ service cloud.firestore {
              (!('referredBy' in data) || (data.referredBy is string && data.referredBy.size() <= 32)) &&
              (!('referralCount' in data) || (data.referralCount is number && data.referralCount >= 0 && data.referralCount <= 100000)) &&
              (!('profileCouponClaimed' in data) || data.profileCouponClaimed is bool) &&
+             (!('fitcheckGpa' in data) || (data.fitcheckGpa is number && data.fitcheckGpa >= 0 && data.fitcheckGpa <= 4)) &&
+             (!('fitcheckStreak' in data) || (data.fitcheckStreak is number && data.fitcheckStreak >= 0 && data.fitcheckStreak <= 3650)) &&
+             (!('fitcheckTotalDays' in data) || (data.fitcheckTotalDays is number && data.fitcheckTotalDays >= 0 && data.fitcheckTotalDays <= 3650)) &&
+             (!('fitcheckLastDate' in data) || (data.fitcheckLastDate is string && data.fitcheckLastDate.size() <= 12)) &&
+             (!('dailyFitcheckLog' in data) || (data.dailyFitcheckLog is map && data.dailyFitcheckLog.size() <= 35)) &&
              data.xpScore is number && data.xpScore >= 0 &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
@@ -280,7 +286,8 @@ service cloud.firestore {
              ]) &&
              data.keys().hasOnly([
                'profileId', 'authorName', 'authorHandle', 'noteTone', 'note',
-               'trackTag', 'pinType', 'mediaUrl', 'createdAt'
+               'trackTag', 'pinType', 'mediaUrl', 'taggedHandles', 'authorRole',
+               'isBrandedContent', 'brandPartnerName', 'createdAt'
              ]) &&
              isValidId(data.profileId) &&
              data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 50 &&
@@ -289,7 +296,19 @@ service cloud.firestore {
              data.note is string && data.note.size() > 0 && data.note.size() <= 280 &&
              (!('trackTag' in data) || (data.trackTag is string && data.trackTag.size() <= 120)) &&
              (!('pinType' in data) || (data.pinType in ['note', 'clip', 'battle', 'fan_art'])) &&
-             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 300)) &&
+             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 350000)) &&
+             (!('taggedHandles' in data) || (
+               data.taggedHandles is list &&
+               data.taggedHandles.size() <= 10 &&
+               (data.taggedHandles.size() == 0 || (
+                 data.taggedHandles[0] is string &&
+                 data.taggedHandles[0].size() >= 2 &&
+                 data.taggedHandles[0].size() <= 32
+               ))
+             )) &&
+             (!('authorRole' in data) || (data.authorRole in ['creator', 'brand'])) &&
+             (!('isBrandedContent' in data) || data.isBrandedContent is bool) &&
+             (!('brandPartnerName' in data) || (data.brandPartnerName is string && data.brandPartnerName.size() <= 60)) &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
 
@@ -2211,6 +2230,136 @@ service cloud.firestore {
                       )
                     );
       allow delete: if isValidId(transferId) && isAdmin();
+    }
+
+    // Entity Validation: PieceRanking (Community popularity ranking tally for wardrobe/merch pieces — zero PII)
+    function isValidPieceRanking(data) {
+      return data.keys().hasAll(['itemId', 'votes', 'lastVoterUid', 'updatedAt']) &&
+             data.keys().hasOnly(['itemId', 'votes', 'lastVoterUid', 'updatedAt']) &&
+             isValidId(data.itemId) && data.itemId.size() <= 80 &&
+             data.votes is int && data.votes >= 0 && data.votes <= 10000000 &&
+             data.lastVoterUid is string && data.lastVoterUid.size() >= 1 && data.lastVoterUid.size() <= 128 &&
+             data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40;
+    }
+
+    // Entity Validation: PieceRankingVote (One atomic vote per visitor/member per piece)
+    function isValidPieceRankingVote(data) {
+      return data.keys().hasAll(['itemId', 'voterUid', 'createdAt']) &&
+             data.keys().hasOnly(['itemId', 'voterUid', 'createdAt']) &&
+             isValidId(data.itemId) && data.itemId.size() <= 80 &&
+             data.voterUid is string && data.voterUid.size() >= 1 && data.voterUid.size() <= 128 &&
+             data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 40;
+    }
+
+    // Community Piece Popularity Rankings (#1/#2/#3 Podium & Live Voting — zero PII)
+    match /piece_rankings/{itemId} {
+      allow read: if true;
+      allow create: if hasAnyAuth() &&
+                    isValidId(itemId) &&
+                    isValidPieceRanking(incoming()) &&
+                    incoming().itemId == itemId &&
+                    incoming().votes == 1 &&
+                    incoming().lastVoterUid == request.auth.uid &&
+                    existsAfter(/databases/$(database)/documents/piece_rankings/$(itemId)/votes/$(request.auth.uid));
+      allow update: if hasAnyAuth() &&
+                    isValidId(itemId) &&
+                    isValidPieceRanking(incoming()) &&
+                    incoming().itemId == existing().itemId &&
+                    (
+                      isAdmin() ||
+                      (
+                        incoming().diff(existing()).affectedKeys().hasOnly(['votes', 'lastVoterUid', 'updatedAt']) &&
+                        incoming().lastVoterUid == request.auth.uid &&
+                        (
+                          (incoming().votes == existing().votes + 1 &&
+                           !exists(/databases/$(database)/documents/piece_rankings/$(itemId)/votes/$(request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/piece_rankings/$(itemId)/votes/$(request.auth.uid))) ||
+                          (incoming().votes == existing().votes - 1 &&
+                           exists(/databases/$(database)/documents/piece_rankings/$(itemId)/votes/$(request.auth.uid)) &&
+                           !existsAfter(/databases/$(database)/documents/piece_rankings/$(itemId)/votes/$(request.auth.uid)))
+                        )
+                      )
+                    );
+      allow delete: if isValidId(itemId) && isAdmin();
+
+      // Atomic per-user ballot lock (private to voter, never listable)
+      match /votes/{voterUid} {
+        allow get: if hasAnyAuth() && isValidId(itemId) && isValidId(voterUid) && request.auth.uid == voterUid;
+        allow list: if false;
+        allow create: if hasAnyAuth() &&
+                      isValidId(itemId) &&
+                      isValidId(voterUid) &&
+                      request.auth.uid == voterUid &&
+                      isValidPieceRankingVote(incoming()) &&
+                      incoming().itemId == itemId &&
+                      incoming().voterUid == request.auth.uid &&
+                      existsAfter(/databases/$(database)/documents/piece_rankings/$(itemId));
+        allow update: if false;
+        allow delete: if isValidId(itemId) &&
+                      isValidId(voterUid) &&
+                      (isAdmin() || (hasAnyAuth() && request.auth.uid == voterUid));
+      }
+    }
+
+    // Entity Validation: TicketSalesCounter (Live public box-office sales & capacity counter — zero PII)
+    function isValidTicketSalesCounter(data) {
+      return data.keys().hasAll([
+               'eventId', 'eventTitle', 'soldCount', 'externalSoldCount',
+               'capacity', 'lastOrderQty', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'eventId', 'eventTitle', 'soldCount', 'externalSoldCount',
+               'capacity', 'lastOrderQty', 'lastBookingId', 'updatedAt'
+             ]) &&
+             isValidId(data.eventId) && data.eventId.size() <= 48 &&
+             data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 140 &&
+             data.soldCount is int && data.soldCount >= 0 && data.soldCount <= 1000000 &&
+             data.externalSoldCount is int && data.externalSoldCount >= 0 && data.externalSoldCount <= 1000000 &&
+             data.capacity is int && data.capacity >= 1 && data.capacity <= 1000000 &&
+             data.lastOrderQty is int && data.lastOrderQty >= 0 && data.lastOrderQty <= 20 &&
+             (!('lastBookingId' in data) || (isValidId(data.lastBookingId) && data.lastBookingId.size() <= 64)) &&
+             data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40;
+    }
+
+    // Live Tour & Event Ticket Sales Counters (zero PII; atomic booking proof on fan reserve, full edit for admin)
+    match /ticket_counters/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create: if isValidId(eventId) &&
+                    isValidTicketSalesCounter(incoming()) &&
+                    incoming().eventId == eventId &&
+                    (
+                      isAdmin() ||
+                      (
+                        'lastBookingId' in incoming() &&
+                        incoming().externalSoldCount == 0 &&
+                        incoming().lastOrderQty >= 1 &&
+                        incoming().soldCount == incoming().lastOrderQty &&
+                        incoming().soldCount <= incoming().capacity &&
+                        !exists(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        existsAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        getAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)).data.tourId == eventId &&
+                        getAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)).data.quantity == incoming().lastOrderQty
+                      )
+                    );
+      allow update: if isValidId(eventId) &&
+                    isValidTicketSalesCounter(incoming()) &&
+                    incoming().eventId == existing().eventId &&
+                    (
+                      isAdmin() ||
+                      (
+                        'lastBookingId' in incoming() &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['soldCount', 'lastOrderQty', 'lastBookingId', 'updatedAt']) &&
+                        incoming().lastOrderQty >= 1 &&
+                        incoming().soldCount == existing().soldCount + incoming().lastOrderQty &&
+                        (incoming().soldCount + existing().externalSoldCount) <= existing().capacity &&
+                        !exists(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        existsAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        getAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)).data.tourId == eventId &&
+                        getAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)).data.quantity == incoming().lastOrderQty
+                      )
+                    );
+      allow delete: if isValidId(eventId) && isAdmin();
     }
   }
 }

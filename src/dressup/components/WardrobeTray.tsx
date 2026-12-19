@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowBigUp,
   Check,
   ChevronDown,
   Flame,
@@ -48,11 +49,12 @@ import {
   getItemWTier,
 } from '../utils/virtualWallet';
 import { shareFeatureLink } from '../../utils/shareFeature';
+import type { PieceVoteTotalsMap } from '../../utils/pieceRankings';
 
 type ClothingTypeFilter = MerchFilterCategory;
 
 type PriceRangeFilter = 'all' | 'under-500' | '500-2k' | '2k-10k' | '10k-plus';
-type SortOption = 'featured' | 'drip-desc' | 'aura-desc' | 'price-asc' | 'price-desc';
+type SortOption = 'featured' | 'votes-desc' | 'drip-desc' | 'aura-desc' | 'price-asc' | 'price-desc';
 
 const CLOTHING_TYPE_OPTIONS: { id: ClothingTypeFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -205,6 +207,10 @@ interface WardrobeTrayProps {
   lockerItemIds?: string[];
   /** Opens the Edit Style customizer (rows of options per body slot) */
   onOpenEditStyle?: () => void;
+  pieceVoteTotals?: PieceVoteTotalsMap;
+  votedPieceIds?: string[];
+  pendingPieceVoteId?: string | null;
+  onTogglePieceVote?: (itemId: string) => void;
 }
 
 const CategoryIcon: React.FC<{ id: CategoryId; active?: boolean }> = ({ id, active }) => {
@@ -456,6 +462,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   activeIrlLook = null,
   lockerItemIds = [],
   onOpenEditStyle,
+  pieceVoteTotals = {},
+  votedPieceIds = [],
+  pendingPieceVoteId = null,
+  onTogglePieceVote,
 }) => {
   const isUsdMode = pricingMode === 'usd';
   const priceRangeOptions = isUsdMode ? USD_PRICE_RANGE_OPTIONS : WS_PRICE_RANGE_OPTIONS;
@@ -481,6 +491,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   }, [activeCategory]);
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const votedPieceSet = useMemo(() => new Set(votedPieceIds), [votedPieceIds]);
   const lockerSet = useMemo(() => new Set(lockerItemIds), [lockerItemIds]);
   const ownedSet = useMemo(
     () => new Set(ownedAvatarItemIds),
@@ -579,6 +590,11 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
     if (sortBy !== 'featured') {
       list = [...list].sort((a, b) => {
+        if (sortBy === 'votes-desc') {
+          const diff = (pieceVoteTotals[b.id] ?? 0) - (pieceVoteTotals[a.id] ?? 0);
+          if (diff !== 0) return diff;
+          return getItemDripAura(b).dripScore - getItemDripAura(a).dripScore;
+        }
         if (sortBy === 'price-asc') {
           return isUsdMode
             ? a.price - b.price
@@ -626,6 +642,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
     isUsdMode,
     pricingMode,
     activeIrlLook,
+    pieceVoteTotals,
   ]);
 
   const activeIrlLookItems = useMemo(() => {
@@ -798,8 +815,8 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
           </button>
         )}
 
-        {/* 12 Rounded Category Icon Buttons (balanced 6x2 grid across mobile & desktop) */}
-        <div className="grid grid-cols-6 gap-1">
+        {/* 12 Rounded Category Icon Buttons (4x3 touch-friendly on mobile right panel, 6x2 on sm+) */}
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-1">
           {CATEGORIES.map((cat) => {
             const isActive = !isCatalogFilteredView && cat.id === activeCategory;
             const isFavTab = cat.id === 'favorites';
@@ -1011,6 +1028,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                       className="w-full h-8 px-2 rounded-lg bg-[#FAF3E1] border border-[#1E1B18]/20 text-[13px] font-semibold text-[#1B1815] focus:outline-none focus:ring-2 focus:ring-[#0D2F8A]"
                     >
                       <option value="featured">Featured</option>
+                      <option value="votes-desc">Most Upvoted</option>
                       <option value="drip-desc">Highest Drip Score</option>
                       <option value="aura-desc">Highest Aura</option>
                       <option value="price-asc">Price: Low to High</option>
@@ -1343,16 +1361,20 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         .toLocaleString()}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-1.5">
                     {activeIrlLookItems.map((irlItem) => {
                       const isSomeSmooth = irlItem.id === 'wcb-some-smooth';
                       const isInBag =
                         isSomeSmooth &&
                         (lockerSet.has(irlItem.id) || countEquipped(irlItem.id) > 0);
+                      const irlVotes = pieceVoteTotals[irlItem.id] ?? 0;
+                      const isIrlUpvoted = votedPieceSet.has(irlItem.id);
+                      const isIrlPending = pendingPieceVoteId === irlItem.id;
                       return (
-                        <button
+                        <div
                           key={irlItem.id}
-                          type="button"
+                          role="button"
+                          tabIndex={0}
                           onPointerDown={(e) =>
                             startPieceDrag(e, irlItem.id, {
                               sidebarPull: false,
@@ -1364,13 +1386,48 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                             if (shouldSuppressPieceClick()) return;
                             onEquipItem(irlItem);
                           }}
+                          onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget) return;
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onEquipItem(irlItem);
+                            }
+                          }}
                           style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
-                          className={`w-full p-1.5 rounded-xl border text-left transition-colors cursor-grab active:cursor-grabbing ${
+                          className={`relative w-full p-1.5 rounded-xl border text-left transition-colors cursor-grab active:cursor-grabbing ${
                             isInBag
                               ? 'bg-[#E6FFF1] hover:bg-[#D5FCE6] border-[#0D7A5F]/45'
                               : 'bg-[#FAF3E1]/75 hover:bg-white border-[#1E1B18]/15'
                           }`}
                         >
+                          {onTogglePieceVote && (
+                            <button
+                              type="button"
+                              disabled={isIrlPending}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onTogglePieceVote(irlItem.id);
+                              }}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              aria-label={
+                                isIrlUpvoted
+                                  ? `Remove upvote for ${irlItem.name} (${irlVotes})`
+                                  : `Upvote ${irlItem.name} (${irlVotes})`
+                              }
+                              aria-pressed={isIrlUpvoted}
+                              title={isIrlUpvoted ? 'Upvoted — tap to undo' : 'Upvote piece'}
+                              className={`absolute top-1 right-1 z-10 h-5 px-1 rounded-full inline-flex items-center gap-0.5 text-[10px] font-mono-tabular font-black border transition-all cursor-pointer ${
+                                isIrlUpvoted
+                                  ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
+                                  : 'bg-white/90 text-[#4B4135] border-[#1E1B18]/20 hover:bg-[#FFD23F]/40 hover:text-[#1B1815]'
+                              }`}
+                            >
+                              <ArrowBigUp
+                                className={`w-3 h-3 ${isIrlUpvoted ? 'fill-[#1B1815]' : ''}`}
+                              />
+                              {irlVotes > 0 && <span>{irlVotes}</span>}
+                            </button>
+                          )}
                           <div data-drag-art className="h-11 w-full flex items-center justify-center mb-1">
                             <ItemArtwork
                               itemId={irlItem.id}
@@ -1391,7 +1448,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                                 : `+ Bag · $${irlItem.price}`
                               : `$${irlItem.price.toLocaleString()} IRL`}
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -1556,6 +1613,47 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                           }`}
                         />
                       </button>
+
+                      {/* Community Piece Upvote Button (Synced live with Ranked Pieces) */}
+                      {onTogglePieceVote && (() => {
+                        const voteCount = pieceVoteTotals[item.id] ?? 0;
+                        const isUpvoted = votedPieceSet.has(item.id);
+                        const isVotePending = pendingPieceVoteId === item.id;
+                        return (
+                          <button
+                            type="button"
+                            disabled={isVotePending}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePieceVote(item.id);
+                            }}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            aria-label={
+                              isUpvoted
+                                ? `Remove upvote from ${item.name} (${voteCount} upvotes)`
+                                : `Upvote ${item.name} (${voteCount} upvotes)`
+                            }
+                            aria-pressed={isUpvoted}
+                            title={
+                              isUpvoted
+                                ? `Upvoted (${voteCount}) — tap to remove`
+                                : `Upvote piece (${voteCount})`
+                            }
+                            className={`absolute top-1 left-6 sm:top-1.5 sm:left-8 z-10 h-5 sm:h-6 px-1 sm:px-1.5 rounded-full inline-flex items-center gap-0.5 text-[9.5px] sm:text-[11px] font-mono-tabular font-black border transition-all cursor-pointer active:scale-95 ${
+                              isUpvoted
+                                ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
+                                : 'bg-white/88 text-[#4B4135] border-[#1E1B18]/18 hover:bg-[#FFD23F]/45 hover:text-[#1B1815]'
+                            }`}
+                          >
+                            <ArrowBigUp
+                              className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                                isUpvoted ? 'fill-[#1B1815]' : ''
+                              }`}
+                            />
+                            <span>{voteCount}</span>
+                          </button>
+                        );
+                      })()}
 
                       {/* Quick Export-to-Social Piece Button (shown on sm+ sidebar for clean mobile drag targets) */}
                       {onSharePiece && !isSoldOut && (

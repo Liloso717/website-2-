@@ -6,6 +6,7 @@ import type { TourCityRequest } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
 import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import { EventsProfileTicketsCard } from '../EventsProfileTicketsCard';
+import type { TicketSalesCounterDoc } from '../../utils/ticketSalesCounter';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
 
 export interface TicketsViewProps {
@@ -13,6 +14,8 @@ export interface TicketsViewProps {
   currentUser: FirebaseUser | null;
   hasProfile: boolean;
   isVipMember: boolean;
+  isOwnerAdmin?: boolean;
+  ticketCounters?: Record<string, TicketSalesCounterDoc>;
   onOpenProfile: (() => void) | undefined;
   onOpenVipUpgrade: (() => void) | undefined;
   reqBudget: string;
@@ -40,6 +43,8 @@ export function TicketsView({
   currentUser,
   hasProfile,
   isVipMember,
+  isOwnerAdmin = false,
+  ticketCounters,
   onOpenProfile,
   onOpenVipUpgrade,
   reqBudget,
@@ -101,6 +106,8 @@ export function TicketsView({
         <EventsProfileTicketsCard
           hasProfile={hasProfile}
           isVipMember={isVipMember}
+          isOwnerAdmin={isOwnerAdmin}
+          ticketCounters={ticketCounters}
           defaultName={currentUser?.displayName || ''}
           defaultEmail={currentUser?.email || ''}
           onOpenProfile={onOpenProfile}

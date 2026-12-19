@@ -5,8 +5,13 @@ import {
   SuitColorwayId,
   WardrobeItem,
 } from '../types/wardrobe';
-import { getBackdropById, getColorwayById, getItemById } from '../data/wardrobe';
-import { DripStats } from './dripMeter';
+import {
+  BASE_FIGURE_PRICE,
+  getBackdropById,
+  getColorwayById,
+  getItemById,
+} from '../data/wardrobe';
+import { calculateDripStats, DripStats } from './dripMeter';
 
 export interface StyleSynergy {
   id: string;
@@ -384,4 +389,160 @@ export function saveBestRunwayReportCard(card: RunwayReportCard): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export interface WardrobeGpaLookInput {
+  id: string;
+  name: string;
+  colorwayId: SuitColorwayId;
+  backdropId: BackdropId;
+  itemIds: string[];
+}
+
+export interface WardrobeGpaSummary {
+  gpa: number; // 0.00 .. 4.00
+  gpaFormatted: string;
+  letterGrade: RunwayReportCard['grade'];
+  honorStanding: string;
+  averageScore: number;
+  bestScore: number;
+  bestLookName: string;
+  savedOutfitsCount: number;
+  gradedOutfitsCount: number;
+  uniquePiecesCount: number;
+  isLiveOnly: boolean;
+}
+
+export function scoreToGpa(score: number): number {
+  const clamped = Math.max(0, Math.min(100, score));
+  let raw: number;
+  if (clamped >= 94) {
+    raw = 4.0;
+  } else if (clamped >= 86) {
+    raw = 3.7 + ((clamped - 86) / 8) * 0.29;
+  } else if (clamped >= 74) {
+    raw = 3.2 + ((clamped - 74) / 12) * 0.49;
+  } else if (clamped >= 58) {
+    raw = 2.5 + ((clamped - 58) / 16) * 0.69;
+  } else {
+    raw = 1.4 + (clamped / 58) * 1.09;
+  }
+  return Number(Math.min(4.0, Math.max(0, raw)).toFixed(2));
+}
+
+function gradeFromScore(score: number): RunwayReportCard['grade'] {
+  if (score >= 94) return 'S+';
+  if (score >= 86) return 'S';
+  if (score >= 74) return 'A';
+  if (score >= 58) return 'B';
+  return 'C';
+}
+
+function standingFromGpa(gpa: number): string {
+  if (gpa >= 3.85) return "Dean's List";
+  if (gpa >= 3.5) return 'Honor Roll';
+  if (gpa >= 3.0) return 'Varsity Fit';
+  if (gpa >= 2.4) return 'Rising Closet';
+  return 'Freshman Rack';
+}
+
+/**
+ * Computes the user's Total Wardrobe GPA across all saved outfits (or falls back
+ * to the active fit until their first look is saved) plus unique wardrobe pieces.
+ */
+export function evaluateWardrobeGpa(params: {
+  savedLooks: WardrobeGpaLookInput[];
+  lockerItemIds: string[];
+  equippedItemIds: string[];
+  currentFitReport: RunwayReportCard;
+}): WardrobeGpaSummary {
+  const { savedLooks, lockerItemIds, equippedItemIds, currentFitReport } = params;
+
+  const uniquePieceIds = new Set<string>();
+  for (const id of lockerItemIds) uniquePieceIds.add(id);
+  for (const id of equippedItemIds) uniquePieceIds.add(id);
+  for (const look of savedLooks) {
+    for (const id of look.itemIds) uniquePieceIds.add(id);
+  }
+
+  const gradedCards: Array<{ name: string; score: number; gpa: number }> = [];
+
+  for (const look of savedLooks) {
+    const equipped: EquippedItem[] = look.itemIds
+      .map((itemId, idx) => {
+        const meta = getItemById(itemId);
+        if (!meta) return null;
+        return {
+          instanceId: `${look.id}_${idx}`,
+          itemId,
+          x: meta.heroAnchor.x,
+          y: meta.heroAnchor.y,
+          scale: meta.heroAnchor.scale,
+          rotation: meta.heroAnchor.rotation ?? 0,
+          flipped: false,
+          zIndex: idx + 1,
+        };
+      })
+      .filter((x): x is EquippedItem => x !== null);
+
+    const colorway = getColorwayById(look.colorwayId);
+    const backdrop = getBackdropById(look.backdropId);
+    const itemsPrice = equipped.reduce(
+      (sum, eq) => sum + (getItemById(eq.itemId)?.price ?? 0),
+      0
+    );
+    const lookTotalPrice = BASE_FIGURE_PRICE + colorway.price + backdrop.price + itemsPrice;
+    const lookDrip = calculateDripStats(
+      equipped,
+      look.colorwayId,
+      look.backdropId,
+      lookTotalPrice
+    );
+    const report = evaluateRunwayReportCard({
+      equippedItems: equipped,
+      colorwayId: look.colorwayId,
+      backdropId: look.backdropId,
+      poseId: 'default',
+      dripStats: lookDrip,
+      editionTitle: look.name,
+    });
+    gradedCards.push({
+      name: look.name,
+      score: report.totalScore,
+      gpa: scoreToGpa(report.totalScore),
+    });
+  }
+
+  const isLiveOnly = gradedCards.length === 0;
+  const sourceCards = isLiveOnly
+    ? [
+        {
+          name: currentFitReport.fitTitle,
+          score: currentFitReport.totalScore,
+          gpa: scoreToGpa(currentFitReport.totalScore),
+        },
+      ]
+    : gradedCards;
+
+  const avgGpa = Number(
+    (sourceCards.reduce((sum, c) => sum + c.gpa, 0) / sourceCards.length).toFixed(2)
+  );
+  const averageScore = Math.round(
+    sourceCards.reduce((sum, c) => sum + c.score, 0) / sourceCards.length
+  );
+  const best = sourceCards.reduce((top, cur) => (cur.score > top.score ? cur : top), sourceCards[0]);
+
+  return {
+    gpa: avgGpa,
+    gpaFormatted: avgGpa.toFixed(2),
+    letterGrade: gradeFromScore(averageScore),
+    honorStanding: standingFromGpa(avgGpa),
+    averageScore,
+    bestScore: best.score,
+    bestLookName: best.name,
+    savedOutfitsCount: savedLooks.length,
+    gradedOutfitsCount: sourceCards.length,
+    uniquePiecesCount: uniquePieceIds.size,
+    isLiveOnly,
+  };
 }

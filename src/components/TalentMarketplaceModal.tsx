@@ -8,7 +8,6 @@ import {
   Briefcase,
   CheckCircle2,
   Copy,
-  DollarSign,
   ExternalLink,
   Link2,
   MapPin,
@@ -52,7 +51,6 @@ import { MarketplaceFeaturedListingsSection } from './MarketplaceFeaturedListing
 import { CollabBundlesSection } from './CollabBundlesSection';
 import { CollabOffersBoard } from './CollabOffersBoard';
 import { UgcAdExchangeWorkspace } from './UgcAdExchangeWorkspace';
-import { UgcCashPayPanel } from './UgcCashPayPanel';
 import { shareFeatureLink } from '../utils/shareFeature';
 import { ToyTone } from './ToyIconPlate';
 
@@ -123,8 +121,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
   onTriggerHaptic,
   onShowToast,
 }) => {
-  const [viewMode, setViewMode] = useState<'exchange' | 'pay' | 'creators' | 'planner'>('exchange');
-  const [cashRecipientId, setCashRecipientId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'exchange' | 'creators' | 'planner'>('exchange');
   const [bookingTarget, setBookingTarget] = useState<BookingCreatorTarget | null>(null);
   const [bookingPreset, setBookingPreset] = useState<BookingServicePreset | null>(null);
   const [selectedCity, setSelectedCity] = useState<string>('ALL');
@@ -354,22 +351,22 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
   };
 
   return (
-    <div className="space-y-5 text-[#0F172A]">
-      {/* Editorial Marketplace Header */}
-      <div className="rounded-[26px] bg-white border border-slate-200/85 p-5 sm:p-6 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.08)]">
+    <div className="space-y-4 text-[#1B1815]">
+      {/* Editorial Marketplace Header — Matches WClub Social Warm Paper & Ink */}
+      <div className="rounded-[20px] bg-[#FAF3E1] border-2 border-[#1E1B18]/25 p-4 sm:p-5 shadow-[3px_3px_0_rgba(30,27,24,0.12)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <h2
-              className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A] leading-tight text-balance"
+              className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1B1815] leading-tight text-balance"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
               Talent, Deals &amp; UGC Marketplace
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
-              One unified hub for creator UGC ad campaigns, live collab deals, social-verified talent by city, and escrow bookings.
+            <p className="text-xs sm:text-sm text-[#5C5346] mt-1 leading-relaxed">
+              One unified hub for UGC deals, live collab offers, social-verified talent by city, and bookings.
             </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 tabular-nums">
-              <span className="text-[#0F172A] font-bold">{allCreators.length} Creators</span>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-bold text-[#5C5346] tabular-nums">
+              <span className="text-[#1B1815] font-extrabold">{allCreators.length} Creators</span>
               <span aria-hidden="true">·</span>
               <span>{ugcBookings.length} Bookings</span>
               <span aria-hidden="true">·</span>
@@ -382,21 +379,9 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               type="button"
               onClick={() => {
                 onTriggerHaptic(8);
-                setViewMode('pay');
-              }}
-              className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs transition-colors"
-            >
-              <DollarSign className="w-3.5 h-3.5 stroke-[2.75] shrink-0" />
-              <span>Pay &amp; Request</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerHaptic(8);
                 onNavigateModal('profile');
               }}
-              className="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs transition-colors"
+              className="px-4 py-2 min-h-[40px] rounded-xl bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:translate-y-[1px] transition-all"
             >
               <User className="w-3.5 h-3.5 shrink-0" />
               <span>{currentProfile ? 'Edit Talent & Socials' : 'List Your Talent'}</span>
@@ -409,13 +394,13 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                 const res = await shareFeatureLink({
                   feature: 'marketplace',
                   title: 'Thewclubbiggs® Talent, Deals & UGC Marketplace',
-                  text: 'Explore UGC Ad Campaigns, Open Collab Deals, Featured Creators & Book Me Services on Thewclubbiggs®',
+                  text: 'Explore UGC Deals, Open Collab Offers, Featured Creators & Book Me Services on Thewclubbiggs®',
                 });
                 if (res.status !== 'failed') {
                   onShowToast?.('Marketplace Link Shared', 'Link copied to clipboard.');
                 }
               }}
-              className="px-3.5 py-2.5 min-h-[40px] rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-3.5 py-2 min-h-[40px] rounded-xl bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:translate-y-[1px] transition-all"
             >
               <Share2 className="w-3.5 h-3.5 shrink-0" />
               <span>Share</span>
@@ -424,37 +409,22 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
         </div>
       </div>
 
-      {/* Unified Umbrella Navigation: UGC Ad Exchange · Pay & Request · Deals & Bookings · Talent Directory */}
-      <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-4 w-full sm:w-auto gap-1 p-1 rounded-xl bg-slate-200/70">
+      {/* Unified Navigation: UGC Deals · Deals & Bookings · Talent Directory */}
+      <div className="grid grid-cols-3 sm:inline-grid sm:grid-cols-3 w-full sm:w-auto gap-1.5">
         <button
           type="button"
           onClick={() => {
             onTriggerHaptic(4);
             setViewMode('exchange');
           }}
-          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-extrabold cursor-pointer whitespace-nowrap truncate transition-colors ${
+          className={`px-3 sm:px-4 py-2 min-h-[40px] rounded-xl text-xs font-extrabold cursor-pointer whitespace-nowrap truncate transition-all ${
             viewMode === 'exchange'
-              ? 'bg-[#0F172A] text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+              : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/25 hover:border-[#1E1B18] hover:text-[#1B1815]'
           }`}
         >
-          <span className="sm:hidden">UGC Exchange</span>
-          <span className="hidden sm:inline">UGC Ad Exchange</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            onTriggerHaptic(5);
-            setViewMode('pay');
-          }}
-          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-extrabold cursor-pointer whitespace-nowrap truncate inline-flex items-center justify-center gap-1 transition-colors ${
-            viewMode === 'pay'
-              ? 'bg-[#00D632] text-[#052E16] shadow-xs'
-              : 'text-slate-700 hover:text-slate-900'
-          }`}
-        >
-          <DollarSign className="w-3.5 h-3.5 stroke-[2.75] shrink-0" />
-          <span>Pay &amp; Request</span>
+          <span className="sm:hidden">UGC Deals</span>
+          <span className="hidden sm:inline">UGC Deals</span>
         </button>
         <button
           type="button"
@@ -462,10 +432,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             onTriggerHaptic(4);
             setViewMode('planner');
           }}
-          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap truncate transition-colors tabular-nums ${
+          className={`px-3 sm:px-4 py-2 min-h-[40px] rounded-xl text-xs font-extrabold cursor-pointer whitespace-nowrap truncate transition-all tabular-nums ${
             viewMode === 'planner'
-              ? 'bg-white text-[#0F172A] shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-[#34C786] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+              : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/25 hover:border-[#1E1B18] hover:text-[#1B1815]'
           }`}
         >
           <span className="sm:hidden">Deals ({ugcBookings.length})</span>
@@ -477,10 +447,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             onTriggerHaptic(4);
             setViewMode('creators');
           }}
-          className={`px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap truncate transition-colors tabular-nums ${
+          className={`px-3 sm:px-4 py-2 min-h-[40px] rounded-xl text-xs font-extrabold cursor-pointer whitespace-nowrap truncate transition-all tabular-nums ${
             viewMode === 'creators'
-              ? 'bg-white text-[#0F172A] shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+              : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/25 hover:border-[#1E1B18] hover:text-[#1B1815]'
           }`}
         >
           <span className="sm:hidden">Talent ({filteredCreators.length})</span>
@@ -488,7 +458,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
         </button>
       </div>
 
-      {/* VIEW 0: AGENTIO-STYLE UGC CREATOR AD EXCHANGE */}
+      {/* VIEW 0: UGC DEALS */}
       {viewMode === 'exchange' && (
         <UgcAdExchangeWorkspace
           currentProfile={currentProfile}
@@ -498,19 +468,6 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
           ugcBookings={ugcBookings}
           isVipMember={isVipMember}
           onBookingCompleted={onBookingCompleted}
-          onNavigateProfile={() => onNavigateModal('profile')}
-          onTriggerHaptic={onTriggerHaptic}
-          onShowToast={onShowToast}
-        />
-      )}
-
-      {/* VIEW: CASH APP-STYLE PAY & REQUEST */}
-      {viewMode === 'pay' && (
-        <UgcCashPayPanel
-          currentProfile={currentProfile}
-          profiles={profiles}
-          initialRecipientProfileId={cashRecipientId}
-          onClearInitialRecipient={() => setCashRecipientId(null)}
           onNavigateProfile={() => onNavigateModal('profile')}
           onTriggerHaptic={onTriggerHaptic}
           onShowToast={onShowToast}
@@ -550,14 +507,14 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
       {viewMode === 'creators' && (
         <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#5C5346] pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search @handles, talents, names, cities..."
               aria-label="Search talent marketplace"
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+              className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 text-xs font-medium text-[#1B1815] placeholder:text-[#7A7062] focus:outline-none focus:border-[#1E1B18]"
             />
           </div>
 
@@ -568,7 +525,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
               onTriggerHaptic(4);
               setSelectedCity(e.target.value);
             }}
-            className="h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#2563EB] cursor-pointer"
+            className="h-10 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3 text-xs font-extrabold text-[#1B1815] focus:outline-none focus:border-[#1E1B18] cursor-pointer"
           >
             <option value="ALL">All Cities ({allCreators.length})</option>
             {cityDirectory.map((entry) => (
@@ -583,7 +540,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             aria-label="Filter by talent"
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className="h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#2563EB] cursor-pointer"
+            className="h-10 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3 text-xs font-extrabold text-[#1B1815] focus:outline-none focus:border-[#1E1B18] cursor-pointer"
           >
             <option value="ALL">All Talents</option>
             {talentFilterOptions.map((cat) => (
@@ -597,8 +554,8 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
 
       {/* VIEW 3: UNIFIED DEALS BOARD & POST-BOOKING EVENT PLANNER */}
       {viewMode === 'planner' && (
-        <div className="space-y-5">
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5">
+        <div className="space-y-4">
+          <div className="rounded-[20px] bg-[#FAF3E1] border-2 border-[#1E1B18]/25 shadow-[3px_3px_0_rgba(30,27,24,0.12)] p-4 sm:p-5">
             {dealsBoardSlot ?? (
               <CollabOffersBoard
                 listenerProfile={currentProfile}
@@ -608,6 +565,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
           </div>
           <UgcProjectDashboard
             bookings={ugcBookings}
+            currentProfile={currentProfile}
             onBookingCompleted={onBookingCompleted}
             onTriggerHaptic={onTriggerHaptic}
             onShowToast={onShowToast}
@@ -622,7 +580,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             {filteredCreators.map((creator) => (
               <article
                 key={creator.profileId}
-                className="rounded-2xl bg-white border border-slate-200/85 p-4 flex flex-col justify-between gap-3.5 hover:border-[#93C5FD] transition-colors"
+                className="rounded-2xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 shadow-[2px_3px_0_rgba(30,27,24,0.1)] p-4 flex flex-col justify-between gap-3.5 hover:border-[#1E1B18] transition-colors"
               >
                 <div className="space-y-3">
                   {/* Creator Identity Header */}
@@ -632,11 +590,11 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                         src={creator.avatarDataUrl}
                         alt={creator.displayName}
                         referrerPolicy="no-referrer"
-                        className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
+                        className="w-14 h-14 rounded-2xl object-cover border-2 border-[#1E1B18]/20 shrink-0"
                       />
                     ) : (
                       <span
-                        className="w-14 h-14 rounded-2xl text-white text-sm font-extrabold uppercase flex items-center justify-center shrink-0"
+                        className="w-14 h-14 rounded-2xl text-white text-sm font-extrabold uppercase flex items-center justify-center border-2 border-[#1E1B18]/20 shrink-0"
                         style={{
                           background: TONE_GRADIENTS[creator.avatarTone] || TONE_GRADIENTS.navy,
                         }}
@@ -647,20 +605,20 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <h3 className="text-sm font-extrabold text-[#0F172A] truncate">
+                        <h3 className="text-sm font-extrabold text-[#1B1815] truncate">
                           {creator.displayName}
                         </h3>
                         {creator.socialLinks.length > 0 && (
                           <CheckCircle2
-                            className="w-3.5 h-3.5 text-[#2563EB] shrink-0"
+                            className="w-3.5 h-3.5 text-[#1E1B18] shrink-0"
                             aria-label="Verified social profiles"
                           />
                         )}
                       </div>
-                      <p className="text-xs font-mono text-slate-500 truncate">
+                      <p className="text-xs font-mono text-[#5C5346] truncate">
                         {creator.handle}
                       </p>
-                      <p className="text-xs font-semibold text-slate-600 mt-1 truncate">
+                      <p className="text-xs font-semibold text-[#5C5346] mt-1 truncate">
                         {[creator.city, creator.primaryTalent, creator.secondaryTalent]
                           .filter(Boolean)
                           .join(' · ')}
@@ -789,21 +747,6 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                       );
                     })()}
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {currentProfile?.profileId !== creator.profileId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onTriggerHaptic(6);
-                            setCashRecipientId(creator.profileId);
-                            setViewMode('pay');
-                          }}
-                          aria-label={`Pay or request money from ${creator.displayName}`}
-                          className="px-2.5 py-1.5 min-h-[36px] rounded-xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-xs font-extrabold cursor-pointer whitespace-nowrap inline-flex items-center gap-0.5 transition-colors"
-                        >
-                          <DollarSign className="w-3.5 h-3.5 stroke-[2.75]" />
-                          <span>Pay</span>
-                        </button>
-                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -891,7 +834,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[88dvh] overflow-y-auto rounded-[28px] bg-white text-[#0F172A] border border-slate-200 shadow-2xl p-5 sm:p-6 space-y-5"
+            className="w-full max-w-3xl max-h-[88dvh] overflow-y-auto rounded-2xl bg-[#FAF3E1] text-[#1B1815] border-2 border-[#1E1B18] shadow-[6px_6px_0_#1E1B18] p-5 sm:p-6 space-y-5"
           >
             {/* Top Creator Bar */}
             <div className="flex items-start justify-between gap-3">
@@ -901,11 +844,11 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                     src={selectedCreator.avatarDataUrl}
                     alt={selectedCreator.displayName}
                     referrerPolicy="no-referrer"
-                    className="w-16 h-16 rounded-2xl object-cover border border-slate-200 shrink-0"
+                    className="w-16 h-16 rounded-2xl object-cover border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] shrink-0"
                   />
                 ) : (
                   <span
-                    className="w-16 h-16 rounded-2xl text-white text-base font-extrabold uppercase flex items-center justify-center shrink-0"
+                    className="w-16 h-16 rounded-2xl border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] text-white text-base font-extrabold uppercase flex items-center justify-center shrink-0"
                     style={{
                       background:
                         TONE_GRADIENTS[selectedCreator.avatarTone] || TONE_GRADIENTS.navy,
@@ -916,13 +859,13 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                 )}
                 <div className="min-w-0">
                   <h3
-                    className="text-xl font-extrabold text-[#0F172A] truncate"
+                    className="text-xl font-extrabold text-[#1B1815] truncate"
                     style={{ fontFamily: 'var(--font-heading)' }}
                   >
                     {selectedCreator.displayName}
                   </h3>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs mt-0.5">
-                    <span className="font-mono font-bold text-[#2563EB]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs mt-1">
+                    <span className="font-mono font-extrabold text-[#1B1815] bg-[#FFD23F] border border-[#1E1B18] rounded-md px-1.5 py-0.5">
                       {formatAtHandle(selectedCreator.handle, selectedCreator.displayName)}
                     </span>
                     {[
@@ -931,10 +874,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                       selectedCreator.secondaryTalent,
                     ].filter(Boolean).length > 0 && (
                       <>
-                        <span aria-hidden="true" className="text-slate-300">
+                        <span aria-hidden="true" className="text-[#1E1B18]/35">
                           ·
                         </span>
-                        <span className="font-semibold text-slate-500">
+                        <span className="font-bold text-[#5D564E]">
                           {[
                             selectedCreator.city,
                             selectedCreator.primaryTalent,
@@ -953,10 +896,10 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                     );
                     if (stats.count === 0) return null;
                     return (
-                      <div className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 mt-1 tabular-nums">
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      <div className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1B1815] mt-1 tabular-nums">
+                        <Star className="w-3.5 h-3.5 fill-[#FFD23F] text-[#1E1B18]" />
                         <span>{stats.average.toFixed(1)}</span>
-                        <span className="text-slate-500 font-semibold">
+                        <span className="text-[#5D564E] font-semibold">
                           ({stats.count} {stats.count === 1 ? 'review' : 'reviews'})
                         </span>
                       </div>
@@ -969,17 +912,17 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                 type="button"
                 onClick={() => setSelectedCreatorId(null)}
                 aria-label="Close portfolio modal"
-                className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* TheWclubbiggs Branded Profile Link Strip */}
-            <div className="rounded-2xl bg-[#F4F8FF] border border-[#DCE8FC] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Link2 className="w-4 h-4 text-[#2563EB] shrink-0" />
-                <span className="text-xs font-mono font-bold text-[#0F172A] truncate">
+                <Link2 className="w-4 h-4 text-[#1B1815] shrink-0" />
+                <span className="text-xs font-mono font-bold text-[#1B1815] truncate">
                   {buildBrandedProfileDisplay(
                     selectedCreator.handle,
                     selectedCreator.displayName
@@ -1006,7 +949,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                       onShowToast?.('Profile Link', url);
                     }
                   }}
-                  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-[#DCE8FC] text-[#1D4ED8] text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#FFD23F] hover:bg-[#FFC61A] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer active:translate-y-[1px] transition-all"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>Copy Link</span>
@@ -1044,7 +987,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                       );
                     } catch {}
                   }}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#14171F] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer active:translate-y-[1px] transition-all"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   <span>Share</span>
@@ -1053,55 +996,70 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
             </div>
 
             {selectedCreator.talentHeadline && (
-              <p className="text-sm text-slate-700 leading-relaxed">
+              <div className="rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3.5 py-2.5 text-sm font-medium text-[#1B1815] leading-relaxed">
                 {selectedCreator.talentHeadline}
-              </p>
+              </div>
             )}
 
             {(selectedCreator.primaryTalent || selectedCreator.secondaryTalent) && (
-              <div className="text-xs text-slate-600">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {selectedCreator.primaryTalent && (
-                  <>
-                    <span className="font-bold text-[#0F172A]">Primary Talent: </span>
-                    <span>{selectedCreator.primaryTalent}</span>
-                  </>
-                )}
-                {selectedCreator.primaryTalent && selectedCreator.secondaryTalent && (
-                  <span className="mx-2 text-slate-300">·</span>
+                  <div className="rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3 py-2 text-xs">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#5D564E]">
+                      Primary Talent
+                    </div>
+                    <div className="font-extrabold text-[#1B1815] mt-0.5">
+                      {selectedCreator.primaryTalent}
+                    </div>
+                  </div>
                 )}
                 {selectedCreator.secondaryTalent && (
-                  <>
-                    <span className="font-bold text-[#0F172A]">Secondary Talent: </span>
-                    <span>{selectedCreator.secondaryTalent}</span>
-                  </>
+                  <div className="rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-3 py-2 text-xs">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#5D564E]">
+                      Secondary Talent
+                    </div>
+                    <div className="font-extrabold text-[#1B1815] mt-0.5">
+                      {selectedCreator.secondaryTalent}
+                    </div>
+                  </div>
                 )}
               </div>
             )}
 
             {/* Tagged Social Media Proof Strip */}
             {selectedCreator.socialLinks.length > 0 && (
-              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-slate-500 mr-1">Verified Socials:</span>
-                {selectedCreator.socialLinks.map((s) => (
-                  <a
-                    key={`${s.platform}-${s.url}`}
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-xl bg-[#F4F8FF] hover:bg-[#E8F1FF] border border-[#DCE8FC] text-xs font-bold text-[#1D4ED8] inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <span>{s.label}:</span>
-                    <span className="font-mono font-semibold text-slate-800">{s.handle}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                ))}
+              <div className="pt-3 border-t-2 border-[#1E1B18]/15 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-[#5D564E] mr-1">
+                  Verified Socials:
+                </span>
+                {selectedCreator.socialLinks.map((s, idx) => {
+                  const chipBg =
+                    idx % 3 === 0
+                      ? 'bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815]'
+                      : idx % 3 === 1
+                      ? 'bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F]'
+                      : 'bg-[#34C786] hover:bg-[#23B574] text-[#151916]';
+                  return (
+                    <a
+                      key={`${s.platform}-${s.url}`}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`px-3 py-1.5 rounded-[10px] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center gap-1.5 active:translate-y-[1px] transition-all ${chipBg}`}
+                    >
+                      <span>{s.label}:</span>
+                      <span className="font-mono font-bold">{s.handle}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  );
+                })}
               </div>
             )}
 
             {/* Booking / Collab Request Toggle */}
-            <div className="pt-3 border-t border-slate-100 space-y-3">
+            <div className="pt-3 border-t-2 border-[#1E1B18]/15 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-sm font-extrabold text-[#0F172A]">
+                <h4 className="text-sm font-extrabold text-[#1B1815]">
                   Book or Connect
                 </h4>
                 <div className="flex items-center gap-2">
@@ -1118,7 +1076,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                         preferredSplitPct: selectedCreator.preferredSplitPct,
                       });
                     }}
-                    className="px-3.5 py-2 min-h-[38px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
+                    className="px-3.5 py-2 min-h-[38px] rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 active:translate-y-[1px] transition-all"
                   >
                     <Briefcase className="w-3.5 h-3.5" />
                     <span>Book Creator</span>
@@ -1130,7 +1088,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                       setInquiryOpen((v) => !v);
                       setInqSent(false);
                     }}
-                    className="px-4 py-2 min-h-[38px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5"
+                    className="px-4 py-2 min-h-[38px] rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 active:translate-y-[1px] transition-all"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{inquiryOpen ? 'Close Request Form' : 'Send Inquiry'}</span>
@@ -1140,13 +1098,13 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
 
               {inquiryOpen && (
                 inqSent ? (
-                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-semibold text-emerald-800">
+                  <div className="rounded-xl bg-[#34C786]/20 border-2 border-[#1E1B18] p-4 text-xs font-bold text-[#151916]">
                     Your booking inquiry for {selectedCreator.displayName} has been submitted. You can also connect directly via their tagged socials above.
                   </div>
                 ) : (
                   <form
                     onSubmit={handleSendInquiry}
-                    className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-4 space-y-3"
+                    className="rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 p-4 space-y-3"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <input
@@ -1156,7 +1114,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                         value={inqName}
                         onChange={(e) => setInqName(e.target.value)}
                         placeholder="Your name *"
-                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                        className="h-10 rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] px-3 text-xs font-medium text-[#1B1815] focus:outline-none focus:border-[#1E1B18]"
                       />
                       <input
                         required
@@ -1165,7 +1123,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                         value={inqEmail}
                         onChange={(e) => setInqEmail(e.target.value)}
                         placeholder="Your email *"
-                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                        className="h-10 rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] px-3 text-xs font-medium text-[#1B1815] focus:outline-none focus:border-[#1E1B18]"
                       />
                       <input
                         type="text"
@@ -1173,7 +1131,7 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                         value={inqCityOrBrand}
                         onChange={(e) => setInqCityOrBrand(e.target.value)}
                         placeholder="City or Brand (optional)"
-                        className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium focus:outline-none focus:border-[#2563EB]"
+                        className="h-10 rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] px-3 text-xs font-medium text-[#1B1815] focus:outline-none focus:border-[#1E1B18]"
                       />
                     </div>
                     <textarea
@@ -1183,13 +1141,13 @@ export const TalentMarketplaceModal: React.FC<TalentMarketplaceModalProps> = ({
                       value={inqMessage}
                       onChange={(e) => setInqMessage(e.target.value)}
                       placeholder={`Describe your project, shoot date, budget, or collab idea for ${selectedCreator.displayName}...`}
-                      className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-medium focus:outline-none focus:border-[#2563EB] resize-none"
+                      className="w-full rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] p-3 text-xs font-medium text-[#1B1815] focus:outline-none focus:border-[#1E1B18] resize-none"
                     />
                     <div className="flex justify-end">
                       <button
                         type="submit"
                         disabled={inqSending}
-                        className="px-4 py-2 min-h-[38px] rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2 min-h-[38px] rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold cursor-pointer disabled:opacity-50 active:translate-y-[1px] transition-all"
                       >
                         {inqSending ? 'Sending...' : 'Send Collab Request'}
                       </button>

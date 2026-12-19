@@ -17,6 +17,7 @@ import {
   CalendarDays,
   Check,
   Globe2,
+  Ticket,
 } from 'lucide-react';
 
 import {
@@ -39,6 +40,12 @@ import {
 } from '../types';
 
 import { playIpodSound } from '../utils/ipodSounds';
+import {
+  computeTicketShowStats,
+  subscribeTicketCounters,
+  type TicketSalesCounterDoc,
+  WCLUB_TICKET_EVENTS,
+} from '../utils/ticketSalesCounter';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import {
   type BookingSubView,
@@ -104,6 +111,7 @@ export function TourModal({
   const [availabilityByDate, setAvailabilityByDate] = useState<
     Record<string, BookingAvailabilitySlot>
   >({});
+  const [ticketCounters, setTicketCounters] = useState<Record<string, TicketSalesCounterDoc>>({});
   const [bookMeHubView, setBookMeHubView] = useState<'intro-folder' | 'folder' | 'full-list'>(
     'intro-folder'
   );
@@ -332,6 +340,23 @@ export function TourModal({
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    const unsub = subscribeTicketCounters(
+      (map) => setTicketCounters(map),
+      () => {}
+    );
+    return () => unsub();
+  }, []);
+
+  const totalLiveTicketsSold = useMemo(
+    () =>
+      WCLUB_TICKET_EVENTS.reduce(
+        (sum, evt) => sum + computeTicketShowStats(evt, ticketCounters[evt.id]).totalSold,
+        0
+      ),
+    [ticketCounters]
+  );
+
   const upcomingOpenDates = useMemo(() => {
     const dates: string[] = [];
     const cursor = new Date();
@@ -451,6 +476,31 @@ export function TourModal({
               <span>Live Calendar</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              playIpodSound('select');
+              setTicketSectionTab('events');
+              navigateSubView(subView === 'tickets' ? 'menu' : 'tickets');
+            }}
+            className={`px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg border text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              subView === 'tickets'
+                ? 'bg-white border-white text-[#14110A]'
+                : 'bg-white/10 hover:bg-white/16 border-white/15 text-white/95'
+            }`}
+          >
+            <Ticket className="w-3.5 h-3.5" strokeWidth={2.2} />
+            <span>Tickets</span>
+            <span
+              className={`tabular-nums text-[11px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                subView === 'tickets'
+                  ? 'bg-[#14110A] text-[#F0C24B]'
+                  : 'bg-[#F0C24B]/20 text-[#F0C24B]'
+              }`}
+            >
+              {totalLiveTicketsSold.toLocaleString()} sold
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -634,6 +684,8 @@ export function TourModal({
           currentUser={currentUser}
           hasProfile={hasProfile}
           isVipMember={isVipMember}
+          isOwnerAdmin={isOwnerAdmin}
+          ticketCounters={ticketCounters}
           onOpenProfile={onOpenProfile}
           onOpenVipUpgrade={onOpenVipUpgrade}
           reqBudget={reqBudget}

@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   Check,
+  Crown,
   Heart,
   Link2,
   Plus,
@@ -39,6 +40,7 @@ import type { BackdropId, ModelPoseId, SuitColorwayId } from '../dressup/types/w
 import type { AvatarModelBaseId, ModelAngle } from '../dressup/utils/modelBaseExtractor';
 import { LookbookFigureThumb } from '../dressup/components/LookbookFigureThumb';
 import { VirtualTryOnHeroCanvas } from '../dressup/components/VirtualTryOnHeroCanvas';
+import { CrayonTileButton } from '../dressup/components/CrayonTileButton';
 import {
   buildEquippedItemsForSocialFit,
   consumePendingSocialFit,
@@ -46,15 +48,7 @@ import {
   SocialFitMeta,
 } from '../utils/socialFitBridge';
 import { encodeFitToUrl } from '../dressup/utils/fitShareLink';
-import {
-  buildCartLink,
-  isShoppableLook,
-  loadShopLaterLooks,
-  sendPiecesToCart,
-  SHOP_LATER_UPDATED_EVENT,
-  ShopLaterLook,
-  toggleShopLaterLook,
-} from '../utils/shopLater';
+import { PiecePopularityRanking } from './PiecePopularityRanking';
 
 interface WClubSocialLooksGridProps {
   listenerProfile: ListenerProfile | null;
@@ -63,7 +57,7 @@ interface WClubSocialLooksGridProps {
   onRecordCommunityAction?: (taskId: 'post_chat' | 'leave_note' | 'forum_topic') => Promise<void>;
 }
 
-type TypeFilter = 'all' | 'character_3d' | 'outfit_look' | 'shop_later';
+type TypeFilter = 'all' | 'character_3d' | 'outfit_look' | 'piece_rankings';
 type BaseGroupFilter = 'all' | 'base-1' | 'base-2' | 'base-3' | 'base-4' | 'base-5';
 type SortMode = 'newest' | 'liked';
 
@@ -323,6 +317,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
   }, [liveLooks, optimisticLikes]);
 
   const filteredLooks = useMemo(() => {
+    if (typeFilter === 'piece_rankings') return [];
     const base = combinedLooks.filter((look) => {
       if (typeFilter === 'shop_later') {
         if (!shopLaterIds.has(look.lookId)) return false;
@@ -515,61 +510,58 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
   const currentIsAdmin = isOwnerAdminUser(auth.currentUser);
 
   return (
-    <section aria-label="WClub Social Fits" className="bg-white">
+    <section aria-label="WClub Social Fits" className="bg-transparent">
       {/* EDITORIAL GALLERY HEADER */}
-      <div className="px-4 sm:px-6 pt-5 pb-4 border-b border-neutral-100">
+      <div className="px-4 sm:px-6 pt-5 pb-4 bg-[#FAF3E1]/85 border-b-2 border-[#1E1B18]/15">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <h2
-              className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#111111] leading-tight"
+              className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1B1815] leading-tight"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
               Fits
             </h2>
-            <p className="text-xs sm:text-[13px] text-neutral-500 mt-1 tabular-nums">
+            <p className="text-xs sm:text-[13px] text-[#5C5346] mt-1 tabular-nums">
               {filteredLooks.length} fits · {liveLooks.length} player-submitted · Tap any fit for 360° view
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+            <CrayonTileButton
+              tileColor="yellow"
+              compact
               onClick={() => {
                 onTriggerHaptic(6);
                 onNavigateModal('shop');
               }}
-              className="min-h-[40px] px-3.5 rounded-full border border-neutral-200 hover:border-neutral-400 bg-white text-xs font-bold text-[#111111] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <Shirt className="w-3.5 h-3.5" />
               <span>Dress-Up Studio</span>
-            </button>
-            <button
-              type="button"
+            </CrayonTileButton>
+            <CrayonTileButton
+              tileColor="mint"
+              compact
               onClick={() => {
                 onTriggerHaptic(8);
                 setSubmitError(null);
                 setComposerOpen(true);
               }}
-              className="min-h-[40px] px-4 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Post Fit</span>
-            </button>
+            </CrayonTileButton>
           </div>
         </div>
 
-        {/* FILTER & SORT BAR — CLEAN ARCHITECTURAL CONTROLS */}
+        {/* FILTER & SORT BAR — DRESS-UP YELLOW / BLUE / GREEN CONTROLS */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2">
             {(
               [
-                { id: 'all', label: 'All Fits' },
-                { id: 'character_3d', label: '3D Fits' },
-                { id: 'outfit_look', label: 'Styled Fits' },
-                {
-                  id: 'shop_later',
-                  label: shopLater.length > 0 ? `Shop Later (${shopLater.length})` : 'Shop Later',
-                },
+                { id: 'all', label: 'All Fits', activeBg: 'bg-[#FFD23F] text-[#1B1815]' },
+                { id: 'character_3d', label: '3D Fits', activeBg: 'bg-[#5EA2FF] text-[#14171F]' },
+                { id: 'outfit_look', label: 'Styled Fits', activeBg: 'bg-[#34C786] text-[#151916]' },
+                { id: 'piece_rankings', label: 'Rank Pieces', activeBg: 'bg-[#FFD23F] text-[#1B1815]' },
               ] as const
             ).map((tab) => {
               const active = typeFilter === tab.id;
@@ -582,22 +574,20 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                     setTypeFilter(tab.id);
                   }}
                   aria-pressed={active}
-                  className={`relative pb-2 text-[13px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    active ? 'text-[#111111]' : 'text-neutral-500 hover:text-[#111111]'
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                    active
+                      ? `${tab.activeBg} border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]`
+                      : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                   }`}
                 >
-                  {tab.label}
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-0 inset-x-0 h-[2px] bg-[#111111]"
-                    />
-                  )}
+                  {tab.id === 'piece_rankings' && <Crown className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
+          {typeFilter !== 'piece_rankings' && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
             <div
               role="group"
@@ -624,10 +614,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       setBaseFilter(b.id);
                     }}
                     aria-pressed={active}
-                    className={`min-h-[34px] min-w-[34px] px-2.5 rounded-full font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`min-h-[34px] min-w-[34px] px-2.5 rounded-lg font-extrabold whitespace-nowrap cursor-pointer transition-all ${
                       active
-                        ? 'bg-[#111111] text-white'
-                        : 'text-neutral-600 hover:bg-neutral-100'
+                        ? 'bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                        : 'bg-[#FFFDF7] text-[#5C5346] border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                     }`}
                   >
                     {b.label}
@@ -636,7 +626,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               })}
             </div>
 
-            <span className="hidden sm:inline text-neutral-300" aria-hidden="true">
+            <span className="hidden sm:inline text-[#1E1B18]/25" aria-hidden="true">
               |
             </span>
 
@@ -646,48 +636,68 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                 onTriggerHaptic(4);
                 setSortMode((prev) => (prev === 'newest' ? 'liked' : 'newest'));
               }}
-              className="min-h-[34px] px-2 font-bold text-neutral-600 hover:text-[#111111] whitespace-nowrap cursor-pointer transition-colors"
+              className="min-h-[34px] px-2.5 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border border-[#1E1B18]/25 hover:border-[#1E1B18] font-extrabold text-[#1B1815] whitespace-nowrap cursor-pointer transition-colors"
             >
               {sortMode === 'newest' ? 'Sort: Newest' : 'Sort: Most Liked'}
             </button>
           </div>
+          )}
         </div>
       </div>
 
-      {/* EDITORIAL LOOKS GRID */}
+      {/* COMMUNITY PIECE POPULARITY RANKING PODIUM OR EDITORIAL LOOKS GRID */}
+      {typeFilter === 'piece_rankings' ? (
+        <PiecePopularityRanking
+          variant="social"
+          onTriggerHaptic={(ms) => onTriggerHaptic(ms ?? 6)}
+          onTryPiece={(item) => {
+            onTriggerHaptic(8);
+            const pieceUrl = encodeFitToUrl({
+              colorwayId: 'chocolate',
+              backdropId: 'studio',
+              modelBaseId: 'base-5',
+              itemIds: [item.id],
+              name: item.name,
+            });
+            try {
+              const parsed = new URL(pieceUrl, window.location.origin);
+              window.history.replaceState({}, '', `${parsed.pathname}${parsed.search}`);
+            } catch {
+              // Ignore history errors
+            }
+            onNavigateModal('shop');
+          }}
+        />
+      ) : (
       <div className="px-3 sm:px-6 py-4 sm:py-5 pb-16">
         {loadingLive && combinedLooks.length === 0 ? (
           <div className="grid grid-cols-2 @xl:grid-cols-3 gap-x-3.5 gap-y-6 sm:gap-x-5 sm:gap-y-7">
             {[0, 1, 2, 3, 4, 5].map((n) => (
               <div key={n} className="space-y-2.5 animate-pulse">
-                <div className="aspect-[3/4] rounded-xl bg-neutral-100" />
-                <div className="h-4 w-2/3 rounded bg-neutral-100" />
-                <div className="h-3 w-1/2 rounded bg-neutral-100" />
+                <div className="aspect-[3/4] rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18]/15" />
+                <div className="h-4 w-2/3 rounded bg-[#FAF3E1]" />
+                <div className="h-3 w-1/2 rounded bg-[#FAF3E1]" />
               </div>
             ))}
           </div>
         ) : filteredLooks.length === 0 ? (
           <div className="py-16 text-center space-y-3">
-            <p className="text-sm font-bold text-[#111111]">
-              {typeFilter === 'shop_later'
-                ? 'Nothing saved to Shop Later yet.'
-                : 'No fits match that filter yet.'}
+            <p className="text-sm font-extrabold text-[#1B1815]">
+              No fits match that filter yet.
             </p>
-            <p className="text-xs text-neutral-500 max-w-xs mx-auto">
-              {typeFilter === 'shop_later'
-                ? 'Tap the bookmark on any outfit post to save it. Each saved fit gets a link that drops its pieces straight into your bag.'
-                : 'Be the first player to drop a 3D build or styled fit in this lane.'}
+            <p className="text-xs text-[#5C5346] max-w-xs mx-auto">
+              Be the first player to drop a 3D build or styled fit in this lane.
             </p>
-            <button
-              type="button"
+            <CrayonTileButton
+              tileColor="yellow"
+              compact
               onClick={() => {
                 setTypeFilter('all');
                 setBaseFilter('all');
               }}
-              className="h-9 px-4 rounded-full border border-neutral-300 text-xs font-bold text-[#111111] cursor-pointer"
             >
               Show All Fits
-            </button>
+            </CrayonTileButton>
           </div>
         ) : (
           <div className="grid grid-cols-2 @xl:grid-cols-3 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-8">
@@ -711,7 +721,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       setActiveLook(look);
                     }}
                     aria-label={`Inspect ${look.title} by ${look.authorHandle}`}
-                    className="relative w-full aspect-[3/4] rounded-xl overflow-hidden border border-neutral-200/80 bg-[#F8F8F7] cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111111]"
+                    className="relative w-full aspect-[3/4] rounded-xl overflow-hidden border-2 border-[#1E1B18]/20 hover:border-[#1E1B18] shadow-[2px_3px_0_rgba(30,27,24,0.12)] hover:shadow-[3px_4px_0_#1E1B18] bg-[#FFFDF7] cursor-pointer text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1B18]"
                   >
                     <StageBackdropLayer backdropId={look.backdropId} />
 
@@ -729,10 +739,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   {/* UNBOXED EDITORIAL CAPTION & METADATA */}
                   <div className="pt-2.5 flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0">
-                      <h3 className="text-[13px] sm:text-[14px] font-bold text-[#111111] leading-snug truncate">
+                      <h3 className="text-[13px] sm:text-[14px] font-extrabold text-[#1B1815] leading-snug truncate">
                         {look.title}
                       </h3>
-                      <p className="text-[12px] text-neutral-500 leading-snug truncate mt-0.5 tabular-nums">
+                      <p className="text-[12px] text-[#5C5346] leading-snug truncate mt-0.5 tabular-nums">
                         {look.authorHandle} · {MODEL_BASE_LABELS[look.modelBaseId]} · {pieceSummary} ·{' '}
                         {formatShortTimeAgo(look.createdAt)}
                       </p>
@@ -766,10 +776,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       onClick={(e) => handleToggleLike(look, e)}
                       aria-label={`Like ${look.title}`}
                       aria-pressed={isLiked}
-                      className={`shrink-0 inline-flex items-center gap-1 pt-0.5 text-xs font-bold tabular-nums cursor-pointer transition-colors ${
+                      className={`shrink-0 inline-flex items-center gap-1 pt-0.5 text-xs font-extrabold tabular-nums cursor-pointer transition-colors ${
                         isLiked
                           ? 'text-[#E11D48]'
-                          : 'text-neutral-500 hover:text-[#111111]'
+                          : 'text-[#5C5346] hover:text-[#1B1815]'
                       }`}
                     >
                       <Heart
@@ -797,6 +807,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* LIGHTBOX DETAIL MODAL (360° INTERACTIVE VIEW + REMIX IN STUDIO) */}
       {activeLookResolved && (
@@ -809,10 +820,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl max-h-[92dvh] bg-white rounded-2xl overflow-y-auto md:overflow-hidden shadow-2xl border border-neutral-200 grid grid-cols-1 md:grid-cols-[1.08fr_0.92fr]"
+            className="w-full max-w-4xl max-h-[92dvh] bg-[#FAF3E1] rounded-2xl overflow-y-auto md:overflow-hidden shadow-[6px_6px_0_#1E1B18] border-2 border-[#1E1B18] grid grid-cols-1 md:grid-cols-[1.08fr_0.92fr]"
           >
             {/* LEFT: 360° INTERACTIVE STAGE */}
-            <div className="relative min-h-[250px] sm:min-h-[380px] md:min-h-[540px] flex flex-col overflow-hidden border-b md:border-b-0 md:border-r border-neutral-100">
+            <div className="relative min-h-[250px] sm:min-h-[380px] md:min-h-[540px] flex flex-col overflow-hidden border-b-2 md:border-b-0 md:border-r-2 border-[#1E1B18]/15">
               <StageBackdropLayer backdropId={activeLookResolved.backdropId} />
 
               <div className="relative z-10 flex-1 min-h-0 px-4 pt-5 pb-3 flex items-end justify-center">
@@ -832,9 +843,9 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                 <div
                   role="group"
                   aria-label="Rotate 3D character angle"
-                  className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/92 border border-neutral-200/90 shadow-sm"
+                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#FAF3E1]/95 border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18]"
                 >
-                  <RotateCw className="w-3.5 h-3.5 text-neutral-500 ml-2 mr-1 shrink-0" />
+                  <RotateCw className="w-3.5 h-3.5 text-[#1B1815] ml-1.5 mr-0.5 shrink-0" />
                   {ANGLE_OPTIONS.map((opt) => {
                     const active = lightboxAngle === opt.id;
                     return (
@@ -846,10 +857,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                           setLightboxAngle(opt.id);
                         }}
                         aria-pressed={active}
-                        className={`h-7 px-2.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`h-7 px-2.5 rounded-lg text-xs font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#111111] text-white'
-                            : 'text-neutral-600 hover:text-[#111111]'
+                            ? 'bg-[#5EA2FF] text-[#14171F] border border-[#1E1B18]'
+                            : 'text-[#5C5346] hover:text-[#1B1815] hover:bg-[#FFFDF7]'
                         }`}
                       >
                         {opt.label}
@@ -861,22 +872,22 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
             </div>
 
             {/* RIGHT: EDITORIAL SPECIFICATION SHEET */}
-            <div className="flex flex-col min-h-0 md:max-h-[92dvh]">
-              <div className="px-5 pt-4 pb-3 border-b border-neutral-100 flex items-start justify-between gap-3">
+            <div className="flex flex-col min-h-0 md:max-h-[92dvh] bg-[#FFFDF7]">
+              <div className="px-5 pt-4 pb-3 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1] flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-500">
+                  <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#5C5346]">
                     {activeLookResolved.lookType === 'character_3d'
                       ? '3D Character Look'
                       : 'Outfit Look'}{' '}
                     · {MODEL_BASE_LABELS[activeLookResolved.modelBaseId]}
                   </div>
                   <h3
-                    className="text-lg sm:text-xl font-extrabold text-[#111111] leading-snug mt-0.5"
+                    className="text-lg sm:text-xl font-extrabold text-[#1B1815] leading-snug mt-0.5"
                     style={{ fontFamily: 'var(--font-heading)' }}
                   >
                     {activeLookResolved.title}
                   </h3>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-[#5C5346] mt-0.5">
                     {activeLookResolved.authorName} · {activeLookResolved.authorHandle} ·{' '}
                     {formatShortTimeAgo(activeLookResolved.createdAt)}
                   </p>
@@ -886,7 +897,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   type="button"
                   onClick={() => setActiveLook(null)}
                   aria-label="Close look detail"
-                  className="w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-600 cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] flex items-center justify-center text-[#1B1815] cursor-pointer shrink-0 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -894,49 +905,61 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
 
               <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
                 {activeLookResolved.caption && (
-                  <p className="text-sm text-neutral-700 leading-relaxed">
+                  <p className="text-sm font-medium text-[#1B1815] leading-relaxed">
                     {activeLookResolved.caption}
                   </p>
                 )}
 
-                <div className="grid grid-cols-2 gap-3 pt-1 border-t border-neutral-100 text-xs">
-                  <div>
-                    <div className="text-neutral-400 font-semibold">Model Base</div>
-                    <div className="font-bold text-[#111111] mt-0.5">
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3 py-2">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#5C5346]">
+                      Model Base
+                    </div>
+                    <div className="font-extrabold text-[#1B1815] mt-0.5">
                       {MODEL_BASE_LABELS[activeLookResolved.modelBaseId]}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-neutral-400 font-semibold">Backdrop</div>
-                    <div className="font-bold text-[#111111] mt-0.5">
+                  <div className="rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3 py-2">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#5C5346]">
+                      Backdrop
+                    </div>
+                    <div className="font-extrabold text-[#1B1815] mt-0.5">
                       {getBackdropById(activeLookResolved.backdropId).name}
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-neutral-100">
-                  <div className="text-xs font-bold uppercase tracking-[0.12em] text-neutral-400 mb-2">
+                <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3">
+                  <div className="text-[11px] font-black uppercase tracking-[0.12em] text-[#5C5346] mb-2">
                     Equipped Pieces ({activeLookResolved.itemIds.length})
                   </div>
                   {activeLookResolved.itemIds.length === 0 ? (
-                    <p className="text-xs text-neutral-600">
+                    <p className="text-xs font-semibold text-[#5C5346]">
                       Wearing the built-in {MODEL_BASE_LABELS[activeLookResolved.modelBaseId]}{' '}
                       signature outfit.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-neutral-100">
-                      {activeLookResolved.itemIds.map((id) => {
+                    <ul className="divide-y divide-[#1E1B18]/15">
+                      {activeLookResolved.itemIds.map((id, idx) => {
                         const meta = getItemById(id);
                         if (!meta) return null;
+                        const tagTone =
+                          idx % 3 === 0
+                            ? 'bg-[#FFD23F] text-[#1B1815]'
+                            : idx % 3 === 1
+                            ? 'bg-[#5EA2FF] text-[#14171F]'
+                            : 'bg-[#34C786] text-[#151916]';
                         return (
                           <li
                             key={id}
-                            className="py-2 flex items-center justify-between gap-2 text-xs"
+                            className="py-2 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs"
                           >
-                            <span className="font-semibold text-[#111111] truncate">
+                            <span className="font-extrabold text-[#1B1815] truncate">
                               {meta.name}
                             </span>
-                            <span className="text-neutral-400 capitalize shrink-0">
+                            <span
+                              className={`px-2 py-0.5 rounded-md border border-[#1E1B18] text-[11px] font-black capitalize shrink-0 ${tagTone}`}
+                            >
                               {meta.category}
                             </span>
                           </li>
@@ -947,67 +970,33 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                 </div>
               </div>
 
-              {/* ACTION BAR */}
-              <div className="px-5 py-3.5 border-t border-neutral-100 bg-[#FAFAFA] space-y-2">
-                {isShoppableLook(activeLookResolved) && (
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={buildCartLink(activeLookResolved.itemIds, activeLookResolved.title)}
-                      onClick={(e) => handleShopThisFit(activeLookResolved, e)}
-                      className="flex-1 h-10 rounded-full bg-[#111111] hover:bg-black text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>Shop This Fit</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleShopLater(activeLookResolved)}
-                      aria-pressed={shopLaterIds.has(activeLookResolved.lookId)}
-                      className={`h-10 px-4 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
-                        shopLaterIds.has(activeLookResolved.lookId)
-                          ? 'border-[#111111] bg-[#111111]/5 text-[#111111]'
-                          : 'border-neutral-200 bg-white text-[#111111] hover:border-neutral-400'
-                      }`}
-                    >
-                      <Bookmark
-                        className="w-3.5 h-3.5"
-                        fill={shopLaterIds.has(activeLookResolved.lookId) ? 'currentColor' : 'none'}
-                      />
-                      <span>
-                        {shopLaterIds.has(activeLookResolved.lookId) ? 'Saved' : 'Shop Later'}
-                      </span>
-                    </button>
-                  </div>
-                )}
-                <button
-                  type="button"
+              {/* ACTION BAR — GREEN / YELLOW / BLUE DRESS-UP BUTTONS */}
+              <div className="px-5 py-3.5 border-t-2 border-[#1E1B18]/15 bg-[#FAF3E1] space-y-2.5">
+                <CrayonTileButton
+                  tileColor="mint"
                   onClick={() => handleTryInStudio(activeLookResolved)}
-                  className={`w-full h-10 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
-                    isShoppableLook(activeLookResolved)
-                      ? 'border border-neutral-200 bg-white hover:border-neutral-400 text-[#111111]'
-                      : 'bg-[#111111] hover:bg-black text-white'
-                  }`}
+                  className="w-full"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <Sparkles className="w-4 h-4 text-[#151916]" />
                   <span>Try This Fit in Studio</span>
-                </button>
+                </CrayonTileButton>
 
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleToggleLike(activeLookResolved)}
                     aria-pressed={likedIds.includes(activeLookResolved.lookId)}
-                    className={`flex-1 h-9 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-1.5 tabular-nums cursor-pointer transition-colors ${
+                    className={`flex-1 min-h-[38px] rounded-lg border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 tabular-nums cursor-pointer transition-colors ${
                       likedIds.includes(activeLookResolved.lookId)
-                        ? 'border-[#E11D48]/30 bg-[#FFF1F2] text-[#E11D48]'
-                        : 'border-neutral-200 bg-white text-[#111111] hover:border-neutral-400'
+                        ? 'bg-[#FFD23F] text-[#1B1815]'
+                        : 'bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815]'
                     }`}
                   >
                     <Heart
                       className="w-3.5 h-3.5"
                       fill={
                         likedIds.includes(activeLookResolved.lookId)
-                          ? 'currentColor'
+                          ? '#E11D48'
                           : 'none'
                       }
                     />
@@ -1017,11 +1006,11 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopyShareLink(activeLookResolved)}
-                    className="flex-1 h-9 rounded-full border border-neutral-200 bg-white hover:border-neutral-400 text-xs font-bold text-[#111111] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    className="flex-1 min-h-[38px] rounded-lg border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] bg-[#5EA2FF] hover:bg-[#428FFF] text-xs font-extrabold text-[#14171F] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     {copiedLink ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <Check className="w-3.5 h-3.5" />
                         <span>Copied Link</span>
                       </>
                     ) : (
@@ -1040,7 +1029,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                         onClick={() => handleDeleteLook(activeLookResolved)}
                         aria-label="Delete your submitted look"
                         title="Delete Look"
-                        className="w-9 h-9 rounded-full border border-neutral-200 bg-white hover:border-red-300 hover:text-red-600 text-neutral-500 inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                        className="w-9 h-9 rounded-lg border-2 border-[#1E1B18] bg-[#FFFDF7] hover:bg-[#FFE4E6] hover:text-red-700 text-[#1B1815] inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1063,10 +1052,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-4xl max-h-[92dvh] bg-white rounded-2xl overflow-y-auto md:overflow-hidden shadow-2xl border border-neutral-200 grid grid-cols-1 md:grid-cols-[0.95fr_1.05fr]"
+            className="w-full max-w-4xl max-h-[92dvh] bg-[#FAF3E1] rounded-2xl overflow-y-auto md:overflow-hidden shadow-[6px_6px_0_#1E1B18] border-2 border-[#1E1B18] grid grid-cols-1 md:grid-cols-[0.95fr_1.05fr]"
           >
             {/* LIVE 3D CHARACTER PREVIEW */}
-            <div className="relative min-h-[230px] sm:min-h-[320px] md:min-h-[540px] flex flex-col overflow-hidden border-b md:border-b-0 md:border-r border-neutral-100">
+            <div className="relative min-h-[230px] sm:min-h-[320px] md:min-h-[540px] flex flex-col overflow-hidden border-b-2 md:border-b-0 md:border-r-2 border-[#1E1B18]/15">
               <StageBackdropLayer backdropId={draftBackdrop} />
               <div className="relative z-10 flex-1 min-h-0 px-4 pt-5 pb-4 flex items-end justify-center">
                 <LookbookFigureThumb
@@ -1077,7 +1066,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   alt="Live preview of your submitted look"
                 />
               </div>
-              <div className="relative z-20 px-4 pb-3 text-center text-xs font-semibold text-neutral-600">
+              <div className="relative z-20 px-4 pb-3 text-center text-xs font-bold text-[#1B1815]">
                 {MODEL_BASE_LABELS[draftModelBase]} · {getBackdropById(draftBackdrop).name}
                 {draftItemIds.length > 0 ? ` · ${draftItemIds.length} pieces` : ''}
               </div>
@@ -1086,17 +1075,17 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
             {/* SUBMISSION FORM */}
             <form
               onSubmit={handlePublishLook}
-              className="flex flex-col min-h-0 md:max-h-[92dvh]"
+              className="flex flex-col min-h-0 md:max-h-[92dvh] bg-[#FFFDF7]"
             >
-              <div className="px-5 pt-4 pb-3 border-b border-neutral-100 flex items-center justify-between gap-3">
+              <div className="px-5 pt-4 pb-3 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1] flex items-center justify-between gap-3">
                 <div>
                   <h3
-                    className="text-base sm:text-lg font-extrabold text-[#111111]"
+                    className="text-base sm:text-lg font-extrabold text-[#1B1815]"
                     style={{ fontFamily: 'var(--font-heading)' }}
                   >
                     Post to WClub Fits
                   </h3>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-[#5C5346]">
                     Share a 3D character build or styled outfit fit with everyone.
                   </p>
                 </div>
@@ -1104,7 +1093,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   type="button"
                   onClick={() => setComposerOpen(false)}
                   aria-label="Close composer"
-                  className="w-8 h-8 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-600 cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] flex items-center justify-center text-[#1B1815] cursor-pointer shrink-0 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1113,12 +1102,12 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
                 {/* FIT CATEGORY */}
                 <div>
-                  <div className="text-xs font-bold text-neutral-700 mb-1.5">Fit Type</div>
+                  <div className="text-xs font-extrabold text-[#1B1815] mb-1.5">Fit Type</div>
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        { id: 'character_3d', label: '3D Fit' },
-                        { id: 'outfit_look', label: 'Styled Fit' },
+                        { id: 'character_3d', label: '3D Fit', activeClass: 'bg-[#5EA2FF] text-[#14171F]' },
+                        { id: 'outfit_look', label: 'Styled Fit', activeClass: 'bg-[#34C786] text-[#151916]' },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -1129,10 +1118,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                           setDraftType(opt.id);
                         }}
                         aria-pressed={draftType === opt.id}
-                        className={`h-9 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                        className={`h-9 rounded-lg border-2 text-xs font-extrabold cursor-pointer transition-all ${
                           draftType === opt.id
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                            ? `${opt.activeClass} border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]`
+                            : 'bg-[#FFFDF7] text-[#5C5346] border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                         }`}
                       >
                         {opt.label}
@@ -1143,7 +1132,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
 
                 {/* QUICK LOAD SAVED STUDIO FITS OR PRESETS */}
                 <div>
-                  <div className="text-xs font-bold text-neutral-700 mb-1.5">
+                  <div className="text-xs font-extrabold text-[#1B1815] mb-1.5">
                     Load Saved Studio Fit or Preset
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1154,10 +1143,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                         setDraftItemIds([]);
                         setDraftType('character_3d');
                       }}
-                      className={`h-8 px-3 rounded-full border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      className={`h-8 px-3 rounded-lg border text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                         draftItemIds.length === 0
-                          ? 'bg-[#111111] text-white border-[#111111]'
-                          : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                          ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                          : 'bg-[#FFFDF7] text-[#5C5346] border-[#1E1B18]/20 hover:border-[#1E1B18]'
                       }`}
                     >
                       Base Signature Only
@@ -1167,7 +1156,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                         key={fit.id}
                         type="button"
                         onClick={() => handleApplyPreset(fit)}
-                        className="h-8 px-3 rounded-full border border-neutral-200 hover:border-neutral-400 bg-white text-xs font-bold text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-8 px-3 rounded-lg border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:bg-[#34C786]/25 bg-[#FFFDF7] text-xs font-bold text-[#1B1815] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         {fit.name}
                       </button>
@@ -1184,7 +1173,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                             itemIds: preset.itemIds,
                           })
                         }
-                        className="h-8 px-3 rounded-full border border-neutral-200 hover:border-neutral-400 bg-white text-xs font-bold text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-8 px-3 rounded-lg border border-[#1E1B18]/20 hover:border-[#1E1B18] hover:bg-[#5EA2FF]/25 bg-[#FFFDF7] text-xs font-bold text-[#1B1815] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         {preset.name}
                       </button>
@@ -1194,7 +1183,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
 
                 {/* 3D MODEL BASE PICKER */}
                 <div>
-                  <div className="text-xs font-bold text-neutral-700 mb-1.5">3D Model Base</div>
+                  <div className="text-xs font-extrabold text-[#1B1815] mb-1.5">3D Model Base</div>
                   <div className="flex flex-wrap gap-1.5">
                     {MODEL_BASE_OPTIONS.map((opt) => {
                       const active = draftModelBase === opt.id;
@@ -1207,10 +1196,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                             setDraftModelBase(opt.id);
                           }}
                           aria-pressed={active}
-                          className={`h-8 px-3 rounded-full border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                          className={`h-8 px-3 rounded-lg border text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
                             active
-                              ? 'bg-[#111111] text-white border-[#111111]'
-                              : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                              ? 'bg-[#5EA2FF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                              : 'bg-[#FFFDF7] text-[#5C5346] border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                           }`}
                         >
                           {opt.swatch && (
@@ -1228,7 +1217,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
 
                 {/* BACKDROP / CAR PICKER */}
                 <div>
-                  <div className="text-xs font-bold text-neutral-700 mb-1.5">
+                  <div className="text-xs font-extrabold text-[#1B1815] mb-1.5">
                     Backdrop &amp; Garage Cars
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -1243,10 +1232,10 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                             setDraftBackdrop(bd.id);
                           }}
                           aria-pressed={active}
-                          className={`h-8 px-3 rounded-full border text-xs font-bold cursor-pointer transition-colors ${
+                          className={`h-8 px-3 rounded-lg border text-xs font-extrabold cursor-pointer transition-all ${
                             active
-                              ? 'bg-[#111111] text-white border-[#111111]'
-                              : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                              ? 'bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                              : 'bg-[#FFFDF7] text-[#5C5346] border-[#1E1B18]/20 hover:border-[#1E1B18] hover:text-[#1B1815]'
                           }`}
                         >
                           {bd.name}
@@ -1261,7 +1250,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                   <div>
                     <label
                       htmlFor="social-look-title"
-                      className="block text-xs font-bold text-neutral-700 mb-1"
+                      className="block text-xs font-extrabold text-[#1B1815] mb-1"
                     >
                       Fit Title
                     </label>
@@ -1273,14 +1262,14 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       value={draftTitle}
                       onChange={(e) => setDraftTitle(e.target.value)}
                       placeholder="e.g. Midnight Crimson & Maybach"
-                      className="w-full h-10 rounded-xl border border-neutral-200 px-3 text-sm text-[#111111] focus:outline-none focus:border-[#111111]"
+                      className="w-full h-10 rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] px-3 text-sm text-[#1B1815] focus:outline-none focus:border-[#1E1B18]"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="social-look-caption"
-                      className="block text-xs font-bold text-neutral-700 mb-1"
+                      className="block text-xs font-extrabold text-[#1B1815] mb-1"
                     >
                       Caption (optional)
                     </label>
@@ -1291,7 +1280,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       value={draftCaption}
                       onChange={(e) => setDraftCaption(e.target.value)}
                       placeholder="Notes on the fit, pieces, or car combo..."
-                      className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm text-[#111111] focus:outline-none focus:border-[#111111] resize-none"
+                      className="w-full rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] px-3 py-2 text-sm text-[#1B1815] focus:outline-none focus:border-[#1E1B18] resize-none"
                     />
                   </div>
 
@@ -1300,7 +1289,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       <div>
                         <label
                           htmlFor="social-look-author"
-                          className="block text-xs font-bold text-neutral-700 mb-1"
+                          className="block text-xs font-extrabold text-[#1B1815] mb-1"
                         >
                           Your Name
                         </label>
@@ -1311,13 +1300,13 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                           value={draftAuthorName}
                           onChange={(e) => setDraftAuthorName(e.target.value)}
                           placeholder="Player Name"
-                          className="w-full h-9 rounded-xl border border-neutral-200 px-3 text-xs text-[#111111] focus:outline-none focus:border-[#111111]"
+                          className="w-full h-9 rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] px-3 text-xs text-[#1B1815] focus:outline-none focus:border-[#1E1B18]"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor="social-look-handle"
-                          className="block text-xs font-bold text-neutral-700 mb-1"
+                          className="block text-xs font-extrabold text-[#1B1815] mb-1"
                         >
                           Handle
                         </label>
@@ -1328,7 +1317,7 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                           value={draftAuthorHandle}
                           onChange={(e) => setDraftAuthorHandle(e.target.value)}
                           placeholder="@handle"
-                          className="w-full h-9 rounded-xl border border-neutral-200 px-3 text-xs text-[#111111] focus:outline-none focus:border-[#111111]"
+                          className="w-full h-9 rounded-xl border-2 border-[#1E1B18]/20 bg-[#FFFDF7] px-3 text-xs text-[#1B1815] focus:outline-none focus:border-[#1E1B18]"
                         />
                       </div>
                     </div>
@@ -1340,21 +1329,22 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                 )}
               </div>
 
-              <div className="px-5 py-3.5 border-t border-neutral-100 bg-[#FAFAFA] flex items-center justify-end gap-2">
-                <button
-                  type="button"
+              <div className="px-5 py-3.5 border-t-2 border-[#1E1B18]/15 bg-[#FAF3E1] flex items-center justify-end gap-2">
+                <CrayonTileButton
+                  tileColor="cream"
+                  compact
                   onClick={() => setComposerOpen(false)}
-                  className="h-10 px-4 rounded-full border border-neutral-200 bg-white text-xs font-bold text-neutral-700 cursor-pointer"
                 >
                   Cancel
-                </button>
-                <button
+                </CrayonTileButton>
+                <CrayonTileButton
                   type="submit"
+                  tileColor="mint"
+                  compact
                   disabled={submitting}
-                  className="h-10 px-5 rounded-full bg-[#111111] hover:bg-black text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   {submitting ? 'Publishing...' : 'Publish to Fits'}
-                </button>
+                </CrayonTileButton>
               </div>
             </form>
           </div>

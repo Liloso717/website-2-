@@ -7,10 +7,12 @@ import { recordProfileInsight } from '../services/profileInsights';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  BadgeCheck,
   Briefcase,
+  Calendar,
   Check,
-  CheckCircle2,
   Copy,
+  Crown,
   ExternalLink,
   Link2,
   MapPin,
@@ -42,6 +44,14 @@ import { ProfileReviewsSection } from './ProfileReviewsSection';
 import { ProfileFeedSection } from './ProfileFeedSection';
 import { useFollowedProfiles } from '../utils/followStorage';
 import { resolveDisplayAge } from '../utils/profileAgeStorage';
+import {
+  DAILY_FITCHECK_EVENT,
+  computeDailyFitcheckStats,
+  gradeFromFitcheckGpa,
+  loadLocalDailyFitcheckLog,
+  mergeDailyFitcheckLogs,
+  type DailyFitcheckLog,
+} from '../dressup/utils/dailyFitcheck';
 
 interface PublicProfileCardModalProps {
   targetProfile: ListenerProfile | null;
@@ -90,6 +100,35 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   const isOwnCard = Boolean(
     currentProfile && targetProfile && currentProfile.profileId === targetProfile.profileId
   );
+
+  const [localDailyFitLog, setLocalDailyFitLog] = useState<DailyFitcheckLog>(() =>
+    loadLocalDailyFitcheckLog()
+  );
+  useEffect(() => {
+    const syncDaily = () => setLocalDailyFitLog(loadLocalDailyFitcheckLog());
+    window.addEventListener(DAILY_FITCHECK_EVENT, syncDaily);
+    return () => window.removeEventListener(DAILY_FITCHECK_EVENT, syncDaily);
+  }, []);
+
+  const fitcheckStats = useMemo(() => {
+    if (!targetProfile) return computeDailyFitcheckStats({});
+    const log = isOwnCard
+      ? mergeDailyFitcheckLogs(localDailyFitLog, targetProfile.dailyFitcheckLog)
+      : targetProfile.dailyFitcheckLog || {};
+    return computeDailyFitcheckStats(log);
+  }, [targetProfile, isOwnCard, localDailyFitLog]);
+
+  const displayGpa =
+    fitcheckStats.totalDays > 0
+      ? fitcheckStats.gpaFormatted
+      : typeof targetProfile?.fitcheckGpa === 'number' && targetProfile.fitcheckGpa > 0
+      ? targetProfile.fitcheckGpa.toFixed(2)
+      : '—';
+  const displayGrade =
+    fitcheckStats.letterGrade ??
+    (typeof targetProfile?.fitcheckGpa === 'number' && targetProfile.fitcheckGpa > 0
+      ? gradeFromFitcheckGpa(targetProfile.fitcheckGpa)
+      : null);
 
   const { profileFollowingCount, profileFollowersCount } = useMemo(() => {
     if (!targetProfile) {
@@ -187,7 +226,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl my-auto rounded-[28px] overflow-hidden bg-white text-[#0F172A] border border-[#D8E5FB] shadow-[0_24px_60px_-14px_rgba(15,23,42,0.45)]"
+        className="w-full max-w-2xl my-auto rounded-2xl overflow-hidden bg-[#FAF3E1] text-[#1B1815] border-2 border-[#1E1B18] shadow-[6px_6px_0_#1E1B18]"
       >
         {/* Top Accent Hairline */}
         <div
@@ -201,18 +240,18 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
         />
 
         {/* Branded TheWclubbiggs Top Bar */}
-        <div className="px-5 py-3 bg-[#F8FAFF] border-b border-[#DCE8FC] flex items-center justify-between gap-2">
+        <div className="px-5 py-3 bg-[#FAF3E1] border-b-2 border-[#1E1B18]/15 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className="text-xs font-black tracking-tight text-[#0F172A] shrink-0"
+              className="text-xs font-black tracking-tight text-[#1B1815] shrink-0"
               style={{ fontFamily: 'var(--font-heading)' }}
             >
               {BRAND_PROFILE_LABEL}
             </span>
-            <span aria-hidden="true" className="text-slate-300">
+            <span aria-hidden="true" className="text-[#1E1B18]/30">
               ·
             </span>
-            <span className="text-[13px] font-semibold text-[#2563EB] truncate font-mono">
+            <span className="text-[13px] font-bold text-[#1B1815] truncate font-mono">
               {brandedDisplay || 'Member Profile Card'}
             </span>
           </div>
@@ -230,10 +269,10 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                     nowFollowing ? 'Added to your Following feed' : undefined
                   );
                 }}
-                className={`min-h-[34px] px-3 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                className={`min-h-[34px] px-3 rounded-[10px] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer active:translate-y-[1px] transition-all whitespace-nowrap ${
                   isFollowingTarget
-                    ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
-                    : 'bg-[#0F172A] hover:bg-slate-800 text-white'
+                    ? 'bg-[#34C786] hover:bg-[#23B574] text-[#151916]'
+                    : 'bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F]'
                 }`}
               >
                 {isFollowingTarget ? (
@@ -253,14 +292,14 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close profile card"
-              className="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className="w-9 h-9 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815] flex items-center justify-center cursor-pointer shrink-0 active:translate-y-[1px] transition-all"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="p-5 sm:p-6 max-h-[82dvh] overflow-y-auto space-y-5">
+        <div className="p-5 sm:p-6 max-h-[82dvh] overflow-y-auto space-y-5 bg-[#FFFDF7]">
           {loading ? (
             <div className="py-12 text-center space-y-2">
               <div className="w-8 h-8 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin mx-auto" />
@@ -280,7 +319,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815] text-xs font-extrabold cursor-pointer active:translate-y-[1px] transition-all"
               >
                 Back to {BRAND_PROFILE_LABEL}
               </button>
@@ -291,7 +330,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="flex items-start gap-4 min-w-0 flex-1">
                   <div
-                    className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden border-2 border-white shadow-[0_8px_20px_rgba(37,99,235,0.2)] flex items-center justify-center shrink-0"
+                    className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl overflow-hidden border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] flex items-center justify-center shrink-0"
                     style={
                       targetProfile.avatarDataUrl
                         ? undefined
@@ -317,46 +356,61 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h2
-                        className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0F172A] leading-tight truncate"
+                        className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#1B1815] leading-tight truncate"
                         style={{ fontFamily: 'var(--font-heading)' }}
                       >
                         {targetProfile.displayName}
                       </h2>
-                      <CheckCircle2
-                        className="w-4 h-4 text-[#007AFF] fill-[#DBEAFE] shrink-0"
-                        strokeWidth={2.4}
-                      />
+                      <span
+                        title="WClub VIP Member"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[7px] bg-[#FFD23F] text-[#1B1815] border-[1.5px] border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] text-[11px] font-black tracking-wide whitespace-nowrap shrink-0"
+                      >
+                        <Crown className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+                        <span>VIP</span>
+                      </span>
+                      <span
+                        title="Verified Profile"
+                        className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0D5BD9] whitespace-nowrap shrink-0"
+                      >
+                        <BadgeCheck
+                          className="w-4 h-4 text-[#FFFDF7] fill-[#1D7AF2] shrink-0"
+                          strokeWidth={2.2}
+                        />
+                        <span>Verified</span>
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold">
-                      <span className="font-mono font-bold text-[#2563EB]">{atHandle}</span>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold">
+                      <span className="font-mono font-extrabold text-[#1B1815] bg-[#FFD23F] border border-[#1E1B18] rounded-md px-1.5 py-0.5">
+                        {atHandle}
+                      </span>
                       {resolveDisplayAge(targetProfile) && (
                         <>
-                          <span aria-hidden="true" className="text-slate-300">
+                          <span aria-hidden="true" className="text-[#1E1B18]/35">
                             ·
                           </span>
-                          <span className="text-slate-600 tabular-nums">
+                          <span className="text-[#5D564E] tabular-nums">
                             Age {resolveDisplayAge(targetProfile)}
                           </span>
                         </>
                       )}
                       {targetProfile.city && (
                         <>
-                          <span aria-hidden="true" className="text-slate-300">
+                          <span aria-hidden="true" className="text-[#1E1B18]/35">
                             ·
                           </span>
-                          <span className="inline-flex items-center gap-1 text-slate-600">
-                            <MapPin className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                          <span className="inline-flex items-center gap-1 text-[#5D564E]">
+                            <MapPin className="w-3.5 h-3.5 text-[#1B1815] shrink-0" />
                             <span>{targetProfile.city}</span>
                           </span>
                         </>
                       )}
                     </div>
                     {(targetProfile.primaryTalent || targetProfile.secondaryTalent) && (
-                      <div className="text-xs text-slate-600 pt-0.5">
-                        <span className="font-bold text-[#0F172A]">
+                      <div className="text-xs text-[#5D564E] pt-0.5">
+                        <span className="font-extrabold text-[#1B1815]">
                           {targetProfile.primaryTalent || 'Creator'}
                         </span>
                         {targetProfile.secondaryTalent && (
@@ -365,42 +419,58 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                       </div>
                     )}
                     {targetProfile.tagline && (
-                      <p className="text-xs text-slate-600 leading-relaxed pt-0.5">
+                      <p className="text-xs text-[#5D564E] leading-relaxed pt-0.5">
                         {targetProfile.tagline}
                       </p>
                     )}
                     <div className="pt-1 flex items-center gap-4 text-xs sm:text-[13px] tabular-nums">
                       <span className="inline-flex items-baseline gap-1">
-                        <strong className="font-extrabold text-[#0F172A]">
+                        <strong className="font-extrabold text-[#1B1815]">
                           {profileFollowingCount.toLocaleString()}
                         </strong>
-                        <span className="font-medium text-slate-500">Following</span>
+                        <span className="font-semibold text-[#5D564E]">Following</span>
                       </span>
                       <span className="inline-flex items-baseline gap-1">
-                        <strong className="font-extrabold text-[#0F172A]">
+                        <strong className="font-extrabold text-[#1B1815]">
                           {profileFollowersCount.toLocaleString()}
                         </strong>
-                        <span className="font-medium text-slate-500">Followers</span>
+                        <span className="font-semibold text-[#5D564E]">Followers</span>
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                  <div className="flex items-baseline gap-1 tabular-nums">
-                    <span
-                      className="text-2xl font-black tracking-tight text-[#0F172A] leading-none"
-                      style={{ fontFamily: 'var(--font-heading)' }}
-                    >
-                      {clubScore}
-                    </span>
-                    <span className="text-xs font-bold text-slate-400">/100 Score</span>
+                <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#1E1B18]/15">
+                  <div className="flex items-center gap-1.5">
+                    <div className="px-2.5 py-1 rounded-[10px] bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-center gap-1.5 tabular-nums">
+                      <span
+                        className="text-xl font-black tracking-tight text-[#1B1815] leading-none"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        {displayGpa}
+                      </span>
+                      <span className="text-[11px] font-extrabold text-[#1B1815]/80">GPA</span>
+                      {displayGrade && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#1B1815] text-[#FFD23F] text-[11px] font-black leading-none">
+                          {displayGrade}
+                        </span>
+                      )}
+                    </div>
+                    <div className="px-2.5 py-1 rounded-[10px] bg-[#34C786] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-baseline gap-1 tabular-nums">
+                      <span
+                        className="text-xl font-black tracking-tight text-[#151916] leading-none"
+                        style={{ fontFamily: 'var(--font-heading)' }}
+                      >
+                        {clubScore}
+                      </span>
+                      <span className="text-[11px] font-extrabold text-[#151916]/80">/100 Score</span>
+                    </div>
                   </div>
                   {ratingStats.count > 0 && (
-                    <div className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 tabular-nums">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <div className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1B1815] tabular-nums">
+                      <Star className="w-3.5 h-3.5 fill-[#FFD23F] text-[#1E1B18]" />
                       <span>{ratingStats.average.toFixed(1)}</span>
-                      <span className="text-slate-500 font-semibold">
+                      <span className="text-[#5D564E] font-semibold">
                         ({ratingStats.count} {ratingStats.count === 1 ? 'review' : 'reviews'})
                       </span>
                     </div>
@@ -409,23 +479,23 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
               </div>
 
               {/* Branded TheWclubbiggs Profile Link Strip */}
-              <div className="rounded-2xl bg-[#F4F8FF] border border-[#DCE8FC] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Link2 className="w-4 h-4 text-[#2563EB] shrink-0" />
-                  <span className="text-xs font-mono font-bold text-[#0F172A] truncate">
+                  <Link2 className="w-4 h-4 text-[#1E1B18] shrink-0" />
+                  <span className="text-xs font-mono font-bold text-[#1B1815] truncate">
                     {brandedDisplay}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => void handleCopyBrandedLink()}
-                    className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-[#DCE8FC] text-[#1D4ED8] text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-3 py-1.5 rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#1B1815] text-[13px] font-extrabold inline-flex items-center gap-1 cursor-pointer active:translate-y-[1px] transition-all"
                   >
                     {copiedLink ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span className="text-emerald-700">Copied</span>
+                        <Check className="w-3.5 h-3.5 text-[#151916]" />
+                        <span>Copied</span>
                       </>
                     ) : (
                       <>
@@ -438,7 +508,7 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                     type="button"
                     onClick={() => void handleShareBrandedLink()}
                     aria-label="Share profile link"
-                    className="px-2.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    className="px-3 py-1.5 rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[#14171F] text-[13px] font-extrabold inline-flex items-center gap-1 cursor-pointer active:translate-y-[1px] transition-all"
                   >
                     <Share2 className="w-3.5 h-3.5" />
                     <span>Share</span>
@@ -448,89 +518,148 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
 
               {/* Core Metrics Progress Strip: W's · Points · Score + Milestones */}
               <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                  <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3 space-y-1.5">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-[#5D564E]">
                     W&apos;s
                   </div>
-                  <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
+                  <div className="text-lg font-black text-[#1B1815] tabular-nums leading-none">
                     {coreMetrics.ws}
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-[#FFFDF7] border border-[#1E1B18] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-amber-500"
+                      className="h-full rounded-full bg-[#FFD23F]"
                       style={{ width: `${coreMetrics.wsProgressPercent}%` }}
                     />
                   </div>
-                  <div className="text-[12px] font-semibold text-slate-500 truncate">
+                  <div className="text-[11px] font-bold text-[#5D564E] truncate">
                     {coreMetrics.wsTierLabel}
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                  <div className="text-[12px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3 space-y-1.5">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-[#5D564E]">
                     Points
                   </div>
-                  <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
+                  <div className="text-lg font-black text-[#1B1815] tabular-nums leading-none">
                     {coreMetrics.points.toLocaleString()}
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-[#FFFDF7] border border-[#1E1B18] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#2563EB]"
+                      className="h-full rounded-full bg-[#5EA2FF]"
                       style={{ width: `${coreMetrics.pointsProgressPercent}%` }}
                     />
                   </div>
-                  <div className="text-[12px] font-semibold text-slate-500 truncate">
+                  <div className="text-[11px] font-bold text-[#5D564E] truncate">
                     {coreMetrics.pointsTierLabel}
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1.5">
-                  <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-slate-500">
-                    <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3 space-y-1.5">
+                  <div className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[#5D564E]">
+                    <ShieldCheck className="w-3 h-3 text-[#23B574] shrink-0" />
                     <span>Score</span>
                   </div>
-                  <div className="text-lg font-black text-[#0F172A] tabular-nums leading-none">
+                  <div className="text-lg font-black text-[#1B1815] tabular-nums leading-none">
                     {coreMetrics.score}
-                    <span className="text-[13px] font-bold text-slate-400">/100</span>
+                    <span className="text-[13px] font-bold text-[#5D564E]">/100</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-[#FFFDF7] border border-[#1E1B18] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-emerald-500"
+                      className="h-full rounded-full bg-[#34C786]"
                       style={{ width: `${Math.max(4, coreMetrics.score)}%` }}
                     />
                   </div>
-                  <div className="text-[12px] font-semibold text-slate-500 truncate">
+                  <div className="text-[11px] font-bold text-[#5D564E] truncate">
                     {coreMetrics.scoreTierLabel}
                   </div>
                 </div>
               </div>
 
-              {/* 8-Factor Score Breakdown Grid */}
-              <div className="rounded-2xl bg-[#F4F8FF] border border-[#DCE8FC] p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[12px] font-extrabold uppercase tracking-wider text-[#1D4ED8]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                    <span>Score Evaluation</span>
-                  </span>
-                  <span className="text-[#0F172A] tabular-nums">{coreMetrics.score}/100</span>
+              {/* Daily Fitcheck Report Card GPA & Kept Daily Grades */}
+              <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B1815]">
+                    <Calendar className="w-3.5 h-3.5 text-[#1B1815] shrink-0" />
+                    <span>Daily Fitcheck Report Card</span>
+                  </div>
+                  <div className="inline-flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-[#1B1815] tabular-nums">
+                    <span>GPA {displayGpa}</span>
+                    {displayGrade && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-[#FFD23F] border border-[#1E1B18] text-[10.5px] font-black leading-none text-[#1B1815]">
+                        {displayGrade}
+                      </span>
+                    )}
+                    {fitcheckStats.totalDays > 0 && (
+                      <span>
+                        · {fitcheckStats.streakDays}d streak · {fitcheckStats.totalDays} kept
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {coreMetrics.scoreFactors.map((factor) => (
+                <div className="grid grid-cols-7 gap-1.5">
+                  {fitcheckStats.recentDays.map((slot) => (
                     <div
-                      key={factor.id}
-                      className="rounded-xl bg-white border border-[#DCE8FC] px-2.5 py-1.5"
+                      key={slot.date}
+                      title={
+                        slot.entry
+                          ? `${slot.date} · Grade ${slot.entry.grade} (${slot.entry.score}/100 · GPA ${slot.entry.gpa.toFixed(2)})`
+                          : `${slot.date} · No fitcheck logged`
+                      }
+                      className={`rounded-xl px-1 py-1.5 text-center border ${
+                        slot.entry
+                          ? slot.isToday
+                            ? 'bg-[#FFD23F] border-[#1E1B18] text-[#1B1815] shadow-[1px_2px_0_#1E1B18]'
+                            : 'bg-[#FFFDF7] border-[#1E1B18]/40 text-[#1B1815]'
+                          : slot.isToday
+                          ? 'bg-[#FFFDF7] border-dashed border-[#1E1B18]/65 text-[#5D564E]'
+                          : 'bg-[#FFFDF7]/50 border-[#1E1B18]/12 text-[#8C8173]'
+                      }`}
                     >
-                      <div className="flex items-center justify-between gap-1 text-[12px]">
-                        <span className="font-bold text-slate-600 truncate">{factor.label}</span>
-                        <span className="font-black text-[#1D4ED8] tabular-nums shrink-0">
-                          {factor.earned}/{factor.max}
-                        </span>
-                      </div>
-                      <div className="text-[12px] font-extrabold text-[#0F172A] tabular-nums truncate mt-0.5">
-                        {factor.valueLabel}
+                      <div className="text-[10px] font-bold leading-none">{slot.shortDay}</div>
+                      <div className="mt-1 text-xs font-black leading-none tabular-nums">
+                        {slot.entry ? slot.entry.grade : '—'}
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              {/* 8-Factor Score Breakdown Grid */}
+              <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-[12px] font-black uppercase tracking-wider text-[#1B1815]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#23B574] shrink-0" />
+                    <span>Score Evaluation</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#FFD23F] border border-[#1E1B18] text-[#1B1815] tabular-nums">
+                    {coreMetrics.score}/100
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {coreMetrics.scoreFactors.map((factor, idx) => {
+                    const badgeBg =
+                      idx % 3 === 0
+                        ? 'bg-[#FFD23F] text-[#1B1815]'
+                        : idx % 3 === 1
+                        ? 'bg-[#5EA2FF] text-[#14171F]'
+                        : 'bg-[#34C786] text-[#151916]';
+                    return (
+                      <div
+                        key={factor.id}
+                        className="rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/20 px-2.5 py-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[11px]">
+                          <span className="font-bold text-[#5D564E] truncate">{factor.label}</span>
+                          <span className={`font-black tabular-nums shrink-0 px-1 rounded border border-[#1E1B18] ${badgeBg}`}>
+                            {factor.earned}/{factor.max}
+                          </span>
+                        </div>
+                        <div className="text-[12px] font-extrabold text-[#1B1815] tabular-nums truncate mt-0.5">
+                          {factor.valueLabel}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -549,22 +678,22 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                 );
 
                 return (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
-                      <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-[#2563EB]">
-                        <Award className="w-3.5 h-3.5 shrink-0" />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3 space-y-1">
+                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#5EA2FF] border border-[#1E1B18] text-[11px] font-black uppercase tracking-wider text-[#14171F]">
+                        <Award className="w-3 h-3 shrink-0" />
                         <span>
                           Badges {coreMetrics.unlockedBadgesCount}/{coreMetrics.milestones.length}
                         </span>
                       </div>
-                      <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                      <div className="text-xs font-extrabold text-[#1B1815] truncate pt-0.5">
                         {highestMilestone
                           ? highestMilestone.title
                           : nextMilestone
                           ? `Next: ${nextMilestone.title}`
                           : coreMetrics.wsTierLabel}
                       </div>
-                      <div className="text-[12px] font-semibold text-slate-500 truncate">
+                      <div className="text-[12px] font-semibold text-[#5D564E] truncate">
                         {highestMilestone
                           ? 'Highest milestone unlocked'
                           : nextMilestone
@@ -573,19 +702,19 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
-                      <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-amber-700">
-                        <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                    <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3 space-y-1">
+                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#FFD23F] border border-[#1E1B18] text-[11px] font-black uppercase tracking-wider text-[#1B1815]">
+                        <TrendingUp className="w-3 h-3 shrink-0" />
                         <span>Marketplace</span>
                       </div>
-                      <div className="text-xs font-extrabold text-[#0F172A] tabular-nums truncate">
+                      <div className="text-xs font-extrabold text-[#1B1815] tabular-nums truncate pt-0.5">
                         {formatUsd(coreMetrics.marketplaceVolumeUsd, false)} volume
                       </div>
-                      <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-600 tabular-nums">
+                      <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#5D564E] tabular-nums">
                         {ratingStats.count > 0 ? (
                           <>
-                            <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
-                            <span className="font-bold text-amber-700">
+                            <Star className="w-3 h-3 fill-[#FFD23F] text-[#1E1B18] shrink-0" />
+                            <span className="font-extrabold text-[#1B1815]">
                               {ratingStats.average.toFixed(1)}
                             </span>
                             <span>
@@ -593,31 +722,31 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                             </span>
                           </>
                         ) : (
-                          <span className="text-slate-500">Awaiting 1st review</span>
+                          <span>Awaiting 1st review</span>
                         )}
                       </div>
                     </div>
 
-                    <div className="rounded-2xl bg-[#F8FAFF] border border-[#DCE8FC] p-3 space-y-1">
-                      <div className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-wider text-emerald-700">
-                        <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                    <div className="rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[3px_3px_0_#1E1B18] p-3 space-y-1">
+                      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#34C786] border border-[#1E1B18] text-[11px] font-black uppercase tracking-wider text-[#151916]">
+                        <Briefcase className="w-3 h-3 shrink-0" />
                         <span>Latest Collab</span>
                       </div>
                       {relatedBooking ? (
                         <>
-                          <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                          <div className="text-xs font-extrabold text-[#1B1815] truncate pt-0.5">
                             {relatedBooking.campaignTitle}
                           </div>
-                          <div className="text-[12px] font-semibold text-emerald-700 truncate">
+                          <div className="text-[12px] font-bold text-[#151916] truncate">
                             {relatedBooking.status === 'completed' ? 'Completed' : 'In the Works'}
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="text-xs font-extrabold text-[#0F172A] truncate">
+                          <div className="text-xs font-extrabold text-[#1B1815] truncate pt-0.5">
                             Ready to Collab
                           </div>
-                          <div className="text-[12px] font-medium text-slate-500 truncate">
+                          <div className="text-[12px] font-semibold text-[#5D564E] truncate">
                             {coreMetrics.wsTierLabel}
                           </div>
                         </>
@@ -629,28 +758,30 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
 
               {/* Bio / Talent Headline */}
               {(targetProfile.tagline || targetProfile.talentHeadline) && (
-                <p className="text-sm font-medium text-slate-700 leading-relaxed pt-1">
+                <p className="text-sm font-medium text-[#1B1815] leading-relaxed pt-1">
                   {targetProfile.tagline || targetProfile.talentHeadline}
                 </p>
               )}
 
               {/* Primary & Secondary Talent */}
               {(targetProfile.primaryTalent || targetProfile.secondaryTalent) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 pt-3 border-t border-slate-100">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t-2 border-[#1E1B18]/15">
                   {targetProfile.primaryTalent && (
-                    <div>
-                      <div className="text-[13px] font-semibold text-slate-400">Primary Talent</div>
-                      <div className="text-sm font-bold text-[#0F172A]">
+                    <div className="rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18]/20 px-3 py-2">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-[#5D564E]">
+                        Primary Talent
+                      </div>
+                      <div className="text-sm font-extrabold text-[#1B1815] mt-0.5">
                         {targetProfile.primaryTalent}
                       </div>
                     </div>
                   )}
                   {targetProfile.secondaryTalent && (
-                    <div>
-                      <div className="text-[13px] font-semibold text-slate-400">
+                    <div className="rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18]/20 px-3 py-2">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-[#5D564E]">
                         Secondary Talent
                       </div>
-                      <div className="text-sm font-bold text-[#0F172A]">
+                      <div className="text-sm font-extrabold text-[#1B1815] mt-0.5">
                         {targetProfile.secondaryTalent}
                       </div>
                     </div>
@@ -660,24 +791,32 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
 
               {/* Verified Social Channels */}
               {socialRows.length > 0 && (
-                <div className="pt-3 border-t border-slate-100 space-y-2">
-                  <div className="text-xs font-extrabold text-[#0F172A]">
+                <div className="pt-3 border-t-2 border-[#1E1B18]/15 space-y-2">
+                  <div className="text-xs font-black uppercase tracking-wider text-[#1B1815]">
                     Verified Socials ({socialRows.length})
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                    {socialRows.map((entry) => (
-                      <a
-                        key={`${entry.key}-${entry.url}`}
-                        href={entry.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
-                      >
-                        <span>{entry.label}:</span>
-                        <span className="font-mono font-semibold text-slate-700">{entry.handle}</span>
-                        <ExternalLink className="w-3 h-3 opacity-75 shrink-0" />
-                      </a>
-                    ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {socialRows.map((entry, idx) => {
+                      const chipBg =
+                        idx % 3 === 0
+                          ? 'bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815]'
+                          : idx % 3 === 1
+                          ? 'bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F]'
+                          : 'bg-[#34C786] hover:bg-[#23B574] text-[#151916]';
+                      return (
+                        <a
+                          key={`${entry.key}-${entry.url}`}
+                          href={entry.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`px-2.5 py-1.5 rounded-[10px] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] inline-flex items-center gap-1.5 text-xs font-extrabold active:translate-y-[1px] transition-all ${chipBg}`}
+                        >
+                          <span>{entry.label}:</span>
+                          <span className="font-mono font-bold">{entry.handle}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+                      );
+                    })}
                   </div>
                 </div>
               )}

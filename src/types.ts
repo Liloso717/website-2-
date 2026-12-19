@@ -94,6 +94,22 @@ export interface ListenerProfile {
   referredBy?: string;
   referralCount?: number;
   profileCouponClaimed?: boolean;
+  fitcheckGpa?: number;
+  fitcheckStreak?: number;
+  fitcheckTotalDays?: number;
+  fitcheckLastDate?: string;
+  dailyFitcheckLog?: Record<
+    string,
+    {
+      date: string;
+      grade: 'S+' | 'S' | 'A' | 'B' | 'C';
+      score: number;
+      gpa: number;
+      fitTitle?: string;
+      pieceCount?: number;
+      updatedAt: string;
+    }
+  >;
   xpScore: number;
   createdAt: string;
   updatedAt: string;
@@ -513,6 +529,8 @@ export interface EventTicketRequest {
 
 export type WallPinType = 'note' | 'clip' | 'battle' | 'fan_art';
 
+export type WallAuthorRole = 'creator' | 'brand';
+
 export interface WallNote {
   id: string;
   profileId: string;
@@ -523,6 +541,10 @@ export interface WallNote {
   trackTag?: string;
   pinType?: WallPinType;
   mediaUrl?: string;
+  taggedHandles?: string[];
+  authorRole?: WallAuthorRole;
+  isBrandedContent?: boolean;
+  brandPartnerName?: string;
   createdAt: string;
 }
 

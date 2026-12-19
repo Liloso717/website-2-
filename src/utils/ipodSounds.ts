@@ -21,7 +21,9 @@ export type IpodSoundType =
   | 'wake'
   | 'radioStatic'
   | 'radioTick'
-  | 'radioLock';
+  | 'radioLock'
+  | 'radioSmack'
+  | 'radioPowerUp';
 
 interface IpodSoundOptions {
   dir?: 1 | -1;
@@ -239,7 +241,8 @@ export function stopFmStaticBed(): void {
 }
 
 export function playIpodSound(type: IpodSoundType, options: IpodSoundOptions = {}): void {
-  if (options.enabled === false) return;
+  // Only radio/iPod controls explicitly opt in via { enabled: true }; global UI button press sounds are disabled.
+  if (options.enabled !== true) return;
 
   const nowMs = performance.now();
   // Prevent overlapping click audio bursts during ultra-fast wheel drags
@@ -401,6 +404,88 @@ export function playIpodSound(type: IpodSoundType, options: IpodSoundOptions = {
         osc.start(start);
         osc.stop(start + 0.11);
       });
+      return;
+    }
+
+    if (type === 'radioSmack' || type === 'radioPowerUp') {
+      // Tactile "smack the radio" cabinet thump + palm slap transient + spring-rattle static crackle
+      const isPowerUp = type === 'radioPowerUp';
+
+      // 1. Hollow aluminum/plastic radio body thump
+      const bodyOsc = ctx.createOscillator();
+      bodyOsc.type = 'triangle';
+      bodyOsc.frequency.setValueAtTime(isPowerUp ? 175 : 155, t);
+      bodyOsc.frequency.exponentialRampToValueAtTime(isPowerUp ? 54 : 46, t + 0.085);
+
+      const bodyGain = ctx.createGain();
+      bodyGain.gain.setValueAtTime(0.001, t);
+      bodyGain.gain.linearRampToValueAtTime(isPowerUp ? 0.34 : 0.28, t + 0.005);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.095);
+
+      bodyOsc.connect(bodyGain);
+      bodyGain.connect(ctx.destination);
+      bodyOsc.start(t);
+      bodyOsc.stop(t + 0.11);
+
+      // 2. Crisp palm-slap impact transient
+      const slapNoise = ctx.createBufferSource();
+      slapNoise.buffer = getNoiseBuffer(ctx);
+
+      const slapFilter = ctx.createBiquadFilter();
+      slapFilter.type = 'bandpass';
+      slapFilter.frequency.setValueAtTime(isPowerUp ? 1650 : 1380, t);
+      slapFilter.Q.setValueAtTime(1.4, t);
+
+      const slapGain = ctx.createGain();
+      slapGain.gain.setValueAtTime(isPowerUp ? 0.36 : 0.3, t);
+      slapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
+
+      slapNoise.connect(slapFilter);
+      slapFilter.connect(slapGain);
+      slapGain.connect(ctx.destination);
+      slapNoise.start(t);
+      slapNoise.stop(t + 0.026);
+
+      // 3. Vintage loose-tube static sputter right after the smack
+      const sputterDur = isPowerUp ? 0.14 : 0.22;
+      const sputter = ctx.createBufferSource();
+      sputter.buffer = getStaticNoiseBuffer(ctx);
+      const sputterBp = ctx.createBiquadFilter();
+      sputterBp.type = 'bandpass';
+      sputterBp.frequency.setValueAtTime(2100, t + 0.015);
+      sputterBp.frequency.exponentialRampToValueAtTime(isPowerUp ? 3600 : 1450, t + 0.015 + sputterDur);
+      sputterBp.Q.setValueAtTime(1.15, t + 0.015);
+
+      const sputterGain = ctx.createGain();
+      sputterGain.gain.setValueAtTime(0.0005, t + 0.012);
+      sputterGain.gain.linearRampToValueAtTime(isPowerUp ? 0.15 : 0.18, t + 0.032);
+      sputterGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.015 + sputterDur);
+
+      sputter.connect(sputterBp);
+      sputterBp.connect(sputterGain);
+      sputterGain.connect(ctx.destination);
+      sputter.start(t + 0.012, Math.random() * 1.1, sputterDur + 0.02);
+
+      // 4. On power-up smack: warm stereo lock-in chord kicking the radio ON AIR
+      if (isPowerUp) {
+        const chord = [587.33, 880, 1174.66]; // D5 -> A5 -> D6 stereo kick-in
+        chord.forEach((f, idx) => {
+          const start = t + 0.085 + idx * 0.026;
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, start);
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.0004, start);
+          gain.gain.linearRampToValueAtTime(0.068, start + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0006, start + 0.14);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.16);
+        });
+      }
       return;
     }
 

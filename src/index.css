@@ -1306,70 +1306,82 @@ button, a, [role="button"], input[type="range"] {
   .profile-3d-modal {
     background: radial-gradient(circle at 12% 8%, #ffffff 0%, #f4f7fc 48%, #e9f0fa 100%);
     border-color: rgba(148, 163, 184, 0.35);
+    contain: layout style;
     box-shadow:
-      0 24px 64px rgba(15, 23, 42, 0.28),
+      0 18px 46px rgba(15, 23, 42, 0.24),
       inset 0 1px 0 rgba(255, 255, 255, 0.95);
   }
 
   .profile-3d-header {
-    background: rgba(248, 250, 254, 0.92);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: rgba(248, 250, 254, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-bottom: 1px solid rgba(148, 163, 184, 0.24);
     color: #0f172a;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
   }
 
   .vip-lifeos-modal {
-    background:
-      radial-gradient(circle at 8% 8%, rgba(253, 186, 116, 0.34) 0%, transparent 42%),
-      radial-gradient(circle at 92% 12%, rgba(167, 139, 250, 0.34) 0%, transparent 44%),
-      radial-gradient(circle at 84% 88%, rgba(244, 114, 182, 0.22) 0%, transparent 42%),
-      radial-gradient(circle at 14% 86%, rgba(56, 189, 248, 0.24) 0%, transparent 42%),
-      linear-gradient(155deg, #f9f6ff 0%, #f3f6ff 52%, #fff6f1 100%);
-    border-color: rgba(255, 255, 255, 0.85);
-    box-shadow:
-      0 26px 70px rgba(30, 27, 75, 0.24),
-      inset 0 1px 2px rgba(255, 255, 255, 0.98);
+    background: #faf3e1;
+    border: 2px solid #1e1b18;
+    contain: layout style;
+    box-shadow: 0 22px 54px rgba(27, 24, 21, 0.34), 6px 6px 0 #1e1b18;
   }
 
   .vip-lifeos-header {
-    background: rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.75);
-    color: #111318;
-    box-shadow: 0 4px 18px rgba(79, 70, 229, 0.06);
+    background: rgba(250, 243, 225, 0.96);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 2px solid rgba(30, 27, 24, 0.16);
+    color: #1b1815;
+    box-shadow: 0 4px 12px rgba(27, 24, 21, 0.08);
   }
 
   .visuals-3d-modal {
     background:
       radial-gradient(circle at 50% 24%, rgba(236, 235, 248, 0.85) 0%, transparent 56%),
-      radial-gradient(circle at 14% 82%, rgba(165, 162, 209, 0.55) 0%, transparent 48%),
-      radial-gradient(circle at 88% 76%, rgba(176, 173, 218, 0.55) 0%, transparent 48%),
       linear-gradient(165deg, #cbc9e2 0%, #bebbd8 48%, #b3b0d0 100%);
     border-color: rgba(255, 255, 255, 0.75);
+    contain: layout style;
     box-shadow:
-      0 28px 72px rgba(24, 24, 58, 0.32),
+      0 20px 54px rgba(24, 24, 58, 0.28),
       inset 0 1px 2px rgba(255, 255, 255, 0.88);
   }
 
   .visuals-3d-header {
-    background: rgba(235, 234, 246, 0.78);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    background: rgba(235, 234, 246, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border-bottom: 1px solid rgba(255, 255, 255, 0.7);
     color: #181a2c;
-    box-shadow: 0 4px 18px rgba(45, 42, 92, 0.08);
+    box-shadow: 0 4px 14px rgba(45, 42, 92, 0.08);
   }
+
+/* Cap excessive GPU blur radii site-wide so frosted panels stay silky at 60-120fps */
+.backdrop-blur-2xl {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.backdrop-blur-xl {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
 
 @media (max-width: 767px) {
   input, textarea, select {
     font-size: 16px !important;
   }
-  .backdrop-blur-xs, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-xl, .backdrop-blur-2xl {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  .backdrop-blur-xs,
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl,
+  .profile-3d-header,
+  .vip-lifeos-header,
+  .visuals-3d-header,
+  .glass-star-orb {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
   .crystal-card,
   .crystal-modal-surface {
@@ -1477,8 +1489,8 @@ button, a, [role="button"], input[type="range"] {
 .glass-star-orb {
   position: relative;
   overflow: hidden;
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 
 .glass-star-orb::before {
@@ -2153,17 +2165,7 @@ button, a, [role="button"], input[type="range"] {
   word-wrap: break-word;
 }
 
-@media (max-width: 640px) {
-  /* Prevent oversized decorative blurs from stalling mobile GPU scrolling */
-  .backdrop-blur-2xl {
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-  }
-  .backdrop-blur-xl {
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-  }
-}
+/* Mobile blur stripping is enforced cleanly in the @media (max-width: 767px) block above */
 
 /* Phones and tablets: turn off decorative loops that never stop (button wobbles,
    swaying pieces, floating sparkles). They keep the GPU busy, which drains the

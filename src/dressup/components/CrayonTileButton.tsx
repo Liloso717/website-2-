@@ -1,5 +1,4 @@
 import React from 'react';
-import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 
 export type CrayonTileColor =
   | 'coral'
@@ -66,39 +65,10 @@ const TILE_PALETTE: Record<
 };
 
 /**
- * Mounts once at the app root to supply procedural wax-crayon edge displacement
- * and paper-drag texture filters used by CrayonTileButton.
+ * Lightweight no-op retained for API compatibility; CrayonTileButton now renders
+ * crisp hand-drawn SVG borders without GPU-heavy feTurbulence displacement filters.
  */
-export const CrayonSvgDefs: React.FC = () => {
-  if (isMobileOrLowMemDevice()) return null;
-  return (
-    <svg
-      aria-hidden="true"
-      width="0"
-      height="0"
-      className="pointer-events-none fixed opacity-0"
-    >
-      <defs>
-        <filter id="crayon-edge" x="-8%" y="-12%" width="116%" height="124%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.045 0.085"
-            numOctaves="3"
-            seed="7"
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="2.4"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-      </defs>
-    </svg>
-  );
-};
+export const CrayonSvgDefs: React.FC = () => null;
 
 interface CrayonTileButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'color'> {
@@ -109,13 +79,12 @@ interface CrayonTileButtonProps
 }
 
 /**
- * Tactile hand-drawn wax-crayon textured button sitting on a bold flat color tile
- * that gently wobbles on the topographic paper surface.
+ * Tactile hand-drawn wax-crayon textured button sitting on a bold flat color tile.
  */
 export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
   tileColor,
   active = false,
-  wobbleIndex = 0,
+  wobbleIndex: _wobbleIndex,
   compact = false,
   className = '',
   children,
@@ -123,9 +92,6 @@ export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
   ...rest
 }) => {
   const palette = TILE_PALETTE[tileColor];
-  const isMobile = isMobileOrLowMemDevice();
-  const wobbleClass = isMobile ? '' : `crayon-wobble-${(wobbleIndex % 4) + 1}`;
-  const svgFilterStyle = isMobile ? undefined : { filter: 'url(#crayon-edge)' };
 
   return (
     <button
@@ -135,14 +101,14 @@ export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
         color: palette.text,
         ...style,
       }}
-      className={`crayon-tile ${wobbleClass} relative inline-flex items-center justify-center gap-1 sm:gap-1.5 font-display font-extrabold tracking-tight whitespace-nowrap shrink-0 select-none cursor-pointer transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1815] disabled:opacity-45 disabled:cursor-not-allowed ${
+      className={`crayon-tile relative inline-flex items-center justify-center gap-1 sm:gap-1.5 font-display font-extrabold tracking-tight whitespace-nowrap shrink-0 select-none cursor-pointer transition-transform duration-150 hover:-translate-y-[1px] active:translate-y-[1px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1815] disabled:opacity-45 disabled:cursor-not-allowed ${
         compact
           ? 'min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 sm:py-1.5 text-[13px] sm:text-[13px]'
           : 'min-h-[44px] px-4 py-2 text-xs sm:text-sm'
       } ${active ? 'crayon-tile-active' : ''} ${className}`}
       {...rest}
     >
-      {/* Hand-drawn wax crayon rough outline frame */}
+      {/* Crisp hand-drawn outline frame (no SVG turbulence rasterization) */}
       <svg
         aria-hidden="true"
         preserveAspectRatio="none"
@@ -157,9 +123,8 @@ export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
           rx="6"
           fill="none"
           stroke="#1E1B18"
-          strokeWidth={active ? '3.4' : '2.4'}
+          strokeWidth={active ? '3.2' : '2.3'}
           strokeDasharray={active ? 'none' : '118 2 62 3'}
-          style={svgFilterStyle}
         />
         {active && (
           <rect
@@ -172,7 +137,6 @@ export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
             stroke="#1E1B18"
             strokeWidth="1.2"
             strokeOpacity="0.45"
-            style={svgFilterStyle}
           />
         )}
       </svg>

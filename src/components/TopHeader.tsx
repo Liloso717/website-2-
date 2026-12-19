@@ -175,10 +175,10 @@ export const TopHeader = React.memo(function TopHeader({
   return (
     <>
       <header
-        className="fixed top-0 left-0 right-0 z-30 w-full flex justify-between items-center gap-1.5 sm:gap-3 px-2 sm:px-6 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 sm:py-2 bg-[#0F0C0A]/92 md:bg-[#0F0C0A]/80 md:backdrop-blur-md border-b border-white/10 text-[#FAF7F0] transition-all duration-200"
+        className="fixed top-0 left-0 right-0 z-30 w-full flex justify-between items-center gap-1.5 sm:gap-3 px-2 sm:px-6 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 sm:py-2 bg-[#0F0C0A]/94 md:bg-[#0F0C0A]/86 md:backdrop-blur-xs border-b border-white/10 text-[#FAF7F0] transition-opacity duration-200"
         style={{
           opacity: mobileMenuOpen ? 1 : heroScrollOpacity,
-          transform: `translateY(${mobileMenuOpen ? 0 : (1 - heroScrollOpacity) * -100}%)`,
+          transform: `translate3d(0, ${mobileMenuOpen ? 0 : (1 - heroScrollOpacity) * -100}%, 0)`,
           pointerEvents: !mobileMenuOpen && heroScrollOpacity < 0.15 ? 'none' : 'auto',
         }}
       >
@@ -338,29 +338,23 @@ export const TopHeader = React.memo(function TopHeader({
         </div>
       </header>
 
-      {/* Lightweight Click-Away Scrim for Dropdown */}
-      <div
-        onClick={closeMenu}
-        aria-hidden="true"
-        className={`fixed inset-0 bg-black/35 transition-opacity duration-150 ${
-          mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-        style={{ zIndex: 39 }}
-      />
+      {/* Lightweight Click-Away Scrim & Dropdown — mounted strictly when open to keep landing DOM/GPU clean */}
+      {mobileMenuOpen && (
+        <>
+          <div
+            onClick={closeMenu}
+            aria-hidden="true"
+            className="fixed inset-0 bg-black/35"
+            style={{ zIndex: 39 }}
+          />
 
-      {/* Compact Top-Right Anchored Navigation Dropdown */}
-      <nav
-        id="universal-navigation-drawer"
-        role="menu"
-        aria-hidden={!mobileMenuOpen}
-        aria-label="Site navigation"
-        className={`fixed top-[48px] sm:top-[54px] right-2.5 sm:right-6 w-[min(90vw,288px)] max-h-[min(76dvh,540px)] origin-top-right rounded-2xl border border-white/15 bg-[#15110E]/95 backdrop-blur-2xl text-[#FAF7F0] shadow-[0_20px_50px_rgba(0,0,0,0.68)] flex flex-col overflow-hidden transition-[transform,opacity] duration-150 ease-out ${
-          mobileMenuOpen
-            ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-            : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
-        }`}
-        style={{ zIndex: 40 }}
-      >
+          <nav
+            id="universal-navigation-drawer"
+            role="menu"
+            aria-label="Site navigation"
+            className="fixed top-[48px] sm:top-[54px] right-2.5 sm:right-6 w-[min(90vw,288px)] max-h-[min(76dvh,540px)] origin-top-right rounded-2xl border border-white/15 bg-[#15110E]/96 text-[#FAF7F0] shadow-[0_16px_38px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden"
+            style={{ zIndex: 40 }}
+          >
         {/* Scrollable Dropdown Menu Links */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-2 space-y-2">
           {onOpenIndex && (
@@ -520,6 +514,8 @@ export const TopHeader = React.memo(function TopHeader({
           )}
         </div>
       </nav>
+        </>
+      )}
     </>
   );
 });

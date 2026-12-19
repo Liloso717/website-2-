@@ -34,6 +34,7 @@ export function useHeroStageState() {
   const unwrappedHeroAngleRef = useRef<number>(HERO_START_ANGLE_DEG);
   const lastScrollSampleAtRef = useRef<number>(0);
   const scrollTargetAngleRef = useRef<number | null>(null);
+  const dragTargetAngleRef = useRef<number | null>(null);
   const scrollBaseAngleOffsetRef = useRef<number>(HERO_START_ANGLE_DEG);
   const lastScrollProgressDegRef = useRef<number>(0);
 
@@ -171,6 +172,7 @@ export function useHeroStageState() {
     unwrappedHeroAngleRef,
     lastScrollSampleAtRef,
     scrollTargetAngleRef,
+    dragTargetAngleRef,
     scrollBaseAngleOffsetRef,
     lastScrollProgressDegRef,
     isMobileScreen,
