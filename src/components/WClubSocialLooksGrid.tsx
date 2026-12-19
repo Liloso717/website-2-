@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bookmark,
   Check,
   Crown,
   Heart,
@@ -12,6 +13,7 @@ import {
   Plus,
   RotateCw,
   Shirt,
+  ShoppingBag,
   Sparkles,
   Trash2,
   X,
@@ -206,6 +208,9 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [likedIds, setLikedIds] = useState<string[]>(() => loadLikedLookIds());
   const [optimisticLikes, setOptimisticLikes] = useState<Record<string, number>>({});
+  const [shopLater, setShopLater] = useState<ShopLaterLook[]>(() => loadShopLaterLooks());
+  const shopLaterIds = useMemo(() => new Set(shopLater.map((s) => s.lookId)), [shopLater]);
+  const [shopLaterToast, setShopLaterToast] = useState<string | null>(null);
 
   // Lightbox state
   const [activeLook, setActiveLook] = useState<SocialLookEntry | null>(null);
@@ -245,6 +250,26 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
     );
     return () => unsub();
   }, []);
+
+  // Keep the Shop Later list in sync across tabs and other parts of the app
+  useEffect(() => {
+    const sync = () => setShopLater(loadShopLaterLooks());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === 'wcb_shop_later_looks_v1') sync();
+    };
+    window.addEventListener(SHOP_LATER_UPDATED_EVENT, sync);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(SHOP_LATER_UPDATED_EVENT, sync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!shopLaterToast) return;
+    const t = window.setTimeout(() => setShopLaterToast(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [shopLaterToast]);
 
   // Sync author fields when listenerProfile updates
   useEffect(() => {
@@ -294,15 +319,24 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
   const filteredLooks = useMemo(() => {
     if (typeFilter === 'piece_rankings') return [];
     const base = combinedLooks.filter((look) => {
-      if (typeFilter !== 'all' && look.lookType !== typeFilter) return false;
+      if (typeFilter === 'shop_later') {
+        if (!shopLaterIds.has(look.lookId)) return false;
+      } else if (typeFilter !== 'all' && look.lookType !== typeFilter) {
+        return false;
+      }
       if (baseFilter !== 'all' && getBaseGroup(look.modelBaseId) !== baseFilter) return false;
       return true;
     });
+    if (typeFilter === 'shop_later') {
+      // Most recently saved first
+      const order = new Map<string, number>(shopLater.map((s, i) => [s.lookId, i] as const));
+      return [...base].sort((a, b) => (order.get(a.lookId) ?? 0) - (order.get(b.lookId) ?? 0));
+    }
     if (sortMode === 'liked') {
       return [...base].sort((a, b) => b.likes - a.likes);
     }
     return [...base].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  }, [combinedLooks, typeFilter, baseFilter, sortMode]);
+  }, [combinedLooks, typeFilter, baseFilter, sortMode, shopLaterIds, shopLater]);
 
   const activeLookResolved = useMemo(() => {
     if (!activeLook) return null;
@@ -333,6 +367,25 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
         // Keep optimistic state if network is momentarily unavailable
       }
     }
+  };
+
+  const handleToggleShopLater = (look: SocialLookEntry, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!isShoppableLook(look)) return;
+    const wasSaved = shopLaterIds.has(look.lookId);
+    onTriggerHaptic(wasSaved ? 6 : [8, 30, 8]);
+    setShopLater(toggleShopLaterLook(look));
+    setShopLaterToast(wasSaved ? 'Removed from Shop Later' : 'Saved to Shop Later');
+  };
+
+  const handleShopThisFit = (look: SocialLookEntry, e?: React.MouseEvent) => {
+    // Plain clicks stay in the app; long-press / new-tab still get the real cart link
+    if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) return;
+    e?.preventDefault();
+    e?.stopPropagation();
+    onTriggerHaptic(10);
+    setActiveLook(null);
+    sendPiecesToCart(look.itemIds, look.title);
   };
 
   const handleTryInStudio = (look: SocialLookEntry) => {
@@ -695,6 +748,29 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       </p>
                     </div>
 
+                    <div className="shrink-0 flex items-start gap-2.5">
+                    {isShoppableLook(look) && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleToggleShopLater(look, e)}
+                        aria-label={
+                          shopLaterIds.has(look.lookId)
+                            ? `Remove ${look.title} from Shop Later`
+                            : `Save ${look.title} to shop later`
+                        }
+                        aria-pressed={shopLaterIds.has(look.lookId)}
+                        className={`shrink-0 pt-0.5 cursor-pointer transition-colors ${
+                          shopLaterIds.has(look.lookId)
+                            ? 'text-[#111111]'
+                            : 'text-neutral-500 hover:text-[#111111]'
+                        }`}
+                      >
+                        <Bookmark
+                          className="w-3.5 h-3.5"
+                          fill={shopLaterIds.has(look.lookId) ? 'currentColor' : 'none'}
+                        />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={(e) => handleToggleLike(look, e)}
@@ -712,7 +788,19 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
                       />
                       <span>{look.likes}</span>
                     </button>
+                    </div>
                   </div>
+
+                  {shopLaterIds.has(look.lookId) && isShoppableLook(look) && (
+                    <a
+                      href={buildCartLink(look.itemIds, look.title)}
+                      onClick={(e) => handleShopThisFit(look, e)}
+                      className="mt-2 min-h-[34px] px-3 rounded-full bg-[#111111] hover:bg-black text-white text-[12px] font-bold inline-flex items-center justify-center gap-1.5 self-start cursor-pointer transition-colors"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>Shop this fit</span>
+                    </a>
+                  )}
                 </article>
               );
             })}
@@ -1260,6 +1348,29 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {shopLaterToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[60] px-4 h-10 rounded-full bg-[#111111] text-white text-xs font-bold inline-flex items-center gap-2 shadow-lg animate-fadeIn"
+        >
+          <Bookmark className="w-3.5 h-3.5" fill="currentColor" />
+          <span>{shopLaterToast}</span>
+          {shopLaterToast.startsWith('Saved') && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveLook(null);
+                setTypeFilter('shop_later');
+                setShopLaterToast(null);
+              }}
+              className="ml-1 underline underline-offset-2 cursor-pointer"
+            >
+              View
+            </button>
+          )}
         </div>
       )}
     </section>
