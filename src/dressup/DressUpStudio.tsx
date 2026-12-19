@@ -59,6 +59,7 @@ import { ContextNavTip } from './components/ContextNavTip';
 import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
 import { addWardrobeItemToStorefrontBag } from './utils/storefrontBag';
+import { LOCKER_UPDATED_EVENT, loadLockerItemIds } from '../utils/shopLater';
 import { calculateDripStats } from './utils/dripMeter';
 import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
 import {
@@ -606,6 +607,18 @@ export function DressUpStudio({
       // Ignore storage write errors
     }
   }, [lockerItemIds]);
+
+  // Pieces added from a WClub Social "Shop Later" cart link land here
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const next = loadLockerItemIds();
+      setLockerItemIds((prev) =>
+        prev.length === next.length && prev.every((id, i) => id === next[i]) ? prev : next
+      );
+    };
+    window.addEventListener(LOCKER_UPDATED_EVENT, syncFromStorage);
+    return () => window.removeEventListener(LOCKER_UPDATED_EVENT, syncFromStorage);
+  }, []);
 
   const haptics = useHaptics();
 

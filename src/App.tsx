@@ -183,6 +183,12 @@ import type { ClubSubTab } from './components/ListenerClubModal';
 import type { AnalyticsSubTab } from './components/SiteAnalyticsModal';
 import { MODAL_TO_VIEW_SLUG, parseModalFromUrl } from './app/urlRouting';
 import {
+  addItemsToCart,
+  OPEN_SHOP_BAG_EVENT,
+  readCartLink,
+  stripCartLinkParams,
+} from './utils/shopLater';
+import {
   ClassicIpodPlayer,
   FeedbackFloatingDialog,
   PublicProfileCardModal,
@@ -371,7 +377,16 @@ export default function App() {
   );
   const [ipodBringUpSeq, setIpodBringUpSeq] = useState(0);
   const [ipodExpandSeq, setIpodExpandSeq] = useState(0);
-  const [openBagDrawerOnShop, setOpenBagDrawerOnShop] = useState(false);
+  const [openBagDrawerOnShop, setOpenBagDrawerOnShop] = useState(() => {
+    // ?view=bag and Shop Later cart links (?cart=...) open the shop straight on the bag
+    if (typeof window === 'undefined') return false;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('view') === 'bag' || params.has('cart');
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
@@ -492,6 +507,7 @@ export default function App() {
     setBookingInitialSubView('menu');
     if (activeModal !== 'shop') {
       setShopFullscreen(false);
+      setOpenBagDrawerOnShop(false);
     }
   }, [activeModal]);
   useEffect(() => {
@@ -3833,6 +3849,44 @@ export default function App() {
   );
 
   const handleNavClick = openModalView;
+
+  // WClub Social "Shop Later": saved outfit posts link straight to the cart (Saved Locker bag)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const cartLink = readCartLink(window.location.search);
+    if (cartLink) {
+      const added = addItemsToCart(cartLink.itemIds);
+      stripCartLinkParams();
+      setOpenBagDrawerOnShop(true);
+      setActiveModal('shop');
+      if (cartLink.itemIds.length > 0) {
+        showMusicToast(
+          cartLink.title ? `${cartLink.title} is in your bag` : 'Fit added to your bag',
+          added > 0
+            ? `${added} piece${added === 1 ? '' : 's'} added · ready to check out`
+            : 'Those pieces were already in your bag'
+        );
+      } else {
+        showMusicToast('Your bag', 'That fit link has no shoppable pieces.');
+      }
+    }
+
+    const onOpenBag = (e: Event) => {
+      const detail = (e as CustomEvent<{ title?: string; added?: number; total?: number }>).detail || {};
+      setOpenBagDrawerOnShop(true);
+      openModalView('shop');
+      const added = detail.added ?? 0;
+      showMusicToast(
+        detail.title ? `${detail.title} is in your bag` : 'Fit added to your bag',
+        added > 0
+          ? `${added} piece${added === 1 ? '' : 's'} added · ready to check out`
+          : 'Those pieces were already in your bag'
+      );
+    };
+    window.addEventListener(OPEN_SHOP_BAG_EVENT, onOpenBag);
+    return () => window.removeEventListener(OPEN_SHOP_BAG_EVENT, onOpenBag);
+  }, [openModalView, showMusicToast]);
 
   // Every Book Me button on the site opens the same place: the home-screen Book Me
   // (the big folder hub). Callers can pass details they already know (date, city,
