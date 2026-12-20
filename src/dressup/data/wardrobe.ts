@@ -41,6 +41,10 @@ export const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: 'stage', label: 'Stage' },
 ];
 
+/** Official merch store on Printful (checkout, printing and shipping handled there). */
+export const PRINTFUL_STORE_URL = 'https://thewclubiggs.printful.me';
+const PRINTFUL_UTM = '?utm_source=thewclubbiggs&utm_medium=site&utm_campaign=merch';
+
 export const WARDROBE_ITEMS: WardrobeItem[] = [
   // WHITE TITAN UP 615 JERSEY & BIGGS 717 FLAME SWEATPANTS (BASE #5 COLLECTION)
   {
@@ -1321,6 +1325,79 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     baseWidthPct: 24,
     tagline: 'Brushed espresso cashmere winter scarf with W crest.',
   },
+  // OFFICIAL PRINTFUL STORE — thewclubiggs.printful.me (checkout & fulfillment by Printful)
+  {
+    id: 'wcb-printful-boxer-teal',
+    name: 'W Club Biggs Boxer Briefs · Teal Tiger',
+    category: 'bottoms',
+    slot: 'bottoms',
+    merchCategory: 'underwear',
+    availability: 'in_stock',
+    price: 40.76,
+    zLayer: 'front',
+    heroAnchor: { x: 50, y: 56, scale: 0.9, rotation: 0 },
+    frontAnchor: { x: 50, y: 56, scale: 0.9, rotation: 0 },
+    profileAnchor: { x: 50, y: 56, scale: 0.9, rotation: 0 },
+    baseWidthPct: 20,
+    tagline:
+      'All-over teal tiger-stripe boxer briefs with The W Club waistband script and Biggs crest · smooth stretch, lined front pouch, no back seam · XS–3XL (2XL–3XL cost a little more) · Printed & shipped by Printful.',
+    brand: 'TheWclubbiggs',
+    retailer: 'TheWclubbiggs Printful Store',
+    affiliateUrl: `${PRINTFUL_STORE_URL}/product/boxer-briefs${PRINTFUL_UTM}`,
+    fulfillmentType: 'phygital-direct',
+    variant: {
+      group: 'wcb-printful-boxers',
+      groupName: 'W Club Biggs Boxer Briefs',
+      label: 'Teal Tiger',
+      colors: ['#3FBFBF', '#1F7F86'],
+    },
+  },
+  {
+    id: 'wcb-printful-boxer-orange',
+    name: 'W Club Biggs Boxer Briefs · Orange Tiger',
+    category: 'bottoms',
+    slot: 'bottoms',
+    merchCategory: 'underwear',
+    availability: 'in_stock',
+    price: 45.45,
+    zLayer: 'front',
+    heroAnchor: { x: 50, y: 56, scale: 0.9, rotation: 0 },
+    frontAnchor: { x: 50, y: 56, scale: 0.9, rotation: 0 },
+    profileAnchor: { x: 50, y: 56, scale: 0.9, rotation: 0 },
+    baseWidthPct: 20,
+    tagline:
+      'Orange and teal tiger-stripe boxer briefs with The W Club waistband script and Biggs crest · smooth stretch, lined front pouch, no back seam · XS–3XL (bigger sizes cost a little more) · Printed & shipped by Printful.',
+    brand: 'TheWclubbiggs',
+    retailer: 'TheWclubbiggs Printful Store',
+    affiliateUrl: `${PRINTFUL_STORE_URL}/product/boxer-briefs-copy${PRINTFUL_UTM}`,
+    fulfillmentType: 'phygital-direct',
+    variant: {
+      group: 'wcb-printful-boxers',
+      groupName: 'W Club Biggs Boxer Briefs',
+      label: 'Orange Tiger',
+      colors: ['#D98A4B', '#3FBFBF'],
+    },
+  },
+  {
+    id: 'wcb-printful-bandana',
+    name: 'W Club Biggs Bandana',
+    category: 'headwear',
+    slot: 'hat',
+    merchCategory: 'scarves',
+    availability: 'in_stock',
+    price: 30.35,
+    zLayer: 'front',
+    heroAnchor: { x: 50, y: 9.5, scale: 0.9, rotation: 0 },
+    frontAnchor: { x: 50, y: 9.5, scale: 0.9, rotation: 0 },
+    profileAnchor: { x: 50, y: 9.5, scale: 0.85, rotation: 0 },
+    baseWidthPct: 20,
+    tagline:
+      'All-over teal tiger-stripe bandana tiled with the chrome Biggs crest · wear it as a headband, neck tie or armband · lightweight recycled polyester · S is pet-size, choose M or L for grown-ups · Printed & shipped by Printful.',
+    brand: 'TheWclubbiggs',
+    retailer: 'TheWclubbiggs Printful Store',
+    affiliateUrl: `${PRINTFUL_STORE_URL}/product/all-over-print-bandana${PRINTFUL_UTM}`,
+    fulfillmentType: 'phygital-direct',
+  },
   {
     id: 'wcb-heavy-tee',
     name: 'W Club Heavyweight Tee',
@@ -1989,6 +2066,33 @@ const ITEM_PARTNER_DIRECTORY: Record<
     stockLabel: 'In Stock · Ships IRL',
     sizes: ['S', 'M', 'L', 'XL'],
     query: 'w club underwear',
+  },
+  'wcb-printful-boxer-teal': {
+    brand: 'TheWclubbiggs',
+    retailer: 'TheWclubbiggs Printful Store',
+    commissionPct: 15,
+    fulfillmentType: 'phygital-direct',
+    stockLabel: 'Made to Order · Ships via Printful',
+    sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
+    query: 'w club biggs boxer briefs teal',
+  },
+  'wcb-printful-boxer-orange': {
+    brand: 'TheWclubbiggs',
+    retailer: 'TheWclubbiggs Printful Store',
+    commissionPct: 15,
+    fulfillmentType: 'phygital-direct',
+    stockLabel: 'Made to Order · Ships via Printful',
+    sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'],
+    query: 'w club biggs boxer briefs orange',
+  },
+  'wcb-printful-bandana': {
+    brand: 'TheWclubbiggs',
+    retailer: 'TheWclubbiggs Printful Store',
+    commissionPct: 15,
+    fulfillmentType: 'phygital-direct',
+    stockLabel: 'Made to Order · Ships via Printful',
+    sizes: ['S (pet)', 'M', 'L'],
+    query: 'w club biggs bandana',
   },
   'wcb-cashmere-scarf': {
     brand: 'TheWclubbiggs',

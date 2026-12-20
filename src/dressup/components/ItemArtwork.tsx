@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getProductArtUrl } from '../data/productArt';
+import { getProductPhotoUrl, isWhiteBackgroundArt } from '../data/productArt';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import {
   getCachedFlatLayPiece,
@@ -24,7 +24,7 @@ interface ItemArtworkProps {
  * and real 3D PBR Three.js studio renders for legacy accessories on desktop.
  */
 export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo((props) => {
-  const productArt = getProductArtUrl(props.itemId);
+  const productArt = getProductPhotoUrl(props.itemId);
   if (productArt) {
     return (
       <img
@@ -33,7 +33,11 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo((props) => {
         draggable={false}
         loading="lazy"
         decoding="async"
-        className={`${props.className ?? 'w-full h-full'} object-contain select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]`}
+        className={`${props.className ?? 'w-full h-full'} object-contain select-none ${
+          isWhiteBackgroundArt(props.itemId)
+            ? 'mix-blend-multiply'
+            : 'drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]'
+        }`}
       />
     );
   }
