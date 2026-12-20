@@ -605,6 +605,7 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
               >
                 <ItemArtwork
                   itemId={eq.itemId}
+                  onBody
                   className={`w-full h-auto block ${pieceMotionClass(eq.itemId)}`}
                 />
               </div>

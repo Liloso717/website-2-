@@ -96,6 +96,8 @@ interface PresentModalProps {
   activePoseId?: ModelPoseId;
   onSelectPose?: (poseId: ModelPoseId) => void;
   irlModelLook?: IrlModelLook | null;
+  /** Sizes already picked before opening (e.g. in the IRL model panel) */
+  initialSizes?: Record<string, string>;
   onSelectIrlLook?: (look: IrlModelLook) => void;
   memberDisplayName?: string;
   availableWs?: number;
@@ -134,6 +136,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   activePoseId = 'default',
   onSelectPose,
   irlModelLook = null,
+  initialSizes,
   onSelectIrlLook,
   memberDisplayName,
   availableWs = 0,
@@ -165,7 +168,14 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   });
   const [modalPoseId, setModalPoseId] = useState<ModelPoseId>(activePoseId);
   const [isZoomSpecs, setIsZoomSpecs] = useState(false);
-  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
+  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>(
+    () => initialSizes ?? {}
+  );
+  useEffect(() => {
+    if (isOpen && initialSizes && Object.keys(initialSizes).length > 0) {
+      setSelectedSizes((prev) => ({ ...prev, ...initialSizes }));
+    }
+  }, [isOpen, initialSizes]);
   const [clickedOutIds, setClickedOutIds] = useState<Record<string, boolean>>({});
   const [storefrontSort, setStorefrontSort] = useState<
     'equipped' | 'drip' | 'aura' | 'price-asc' | 'price-desc'

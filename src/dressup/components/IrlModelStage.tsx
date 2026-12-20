@@ -19,6 +19,8 @@ import { SizeMeasurementsCard } from './SizeMeasurementsCard';
 export interface IrlCheckoutSelection {
   look: IrlModelLook;
   itemIds: string[];
+  /** Size picked per item before checkout, carried into the invoice */
+  sizes?: Record<string, string>;
 }
 
 interface IrlModelStageProps {

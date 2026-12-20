@@ -695,6 +695,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                           >
                             <ItemArtwork
                               itemId={eq.itemId}
+                              onBody
                               className="w-full h-auto block"
                             />
                           </div>
@@ -781,6 +782,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                           >
                             <ItemArtwork
                               itemId={eq.itemId}
+                              onBody
                               className="w-full h-auto block"
                             />
                           </div>
