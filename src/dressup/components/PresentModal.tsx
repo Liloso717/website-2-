@@ -1123,7 +1123,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                         </div>
                       ) : (
                         <div className="mt-2.5 text-[13px] text-[#57524A] leading-snug">
-                          {irlModelLook.hotspots.length} physical pieces · Ready to ship IRL
+                          {equippedItems.length} physical {equippedItems.length === 1 ? 'piece' : 'pieces'} · Ready to ship IRL
                         </div>
                       )}
                     </div>

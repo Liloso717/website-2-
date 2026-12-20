@@ -27,15 +27,8 @@ export const IRL_MODEL_LOOKS: IrlModelLook[] = [
     location: 'Lower Broadway · Nashville',
     photoSrc: '/assets/aistudio/Untitled-7_859a93b1.jpeg',
     objectPosition: 'center 24%',
-    caption: 'Real street fit worn on Broadway — tap any piece on the model or list to buy IRL.',
-    hotspots: [
-      { itemId: 'irl-broadway-bandana', xPct: 44, yPct: 31, label: 'Bandana' },
-      { itemId: 'irl-stone-zip-hoodie', xPct: 30, yPct: 46, label: 'Zip Hoodie' },
-      { itemId: 'irl-waffle-knit-top', xPct: 44, yPct: 46, label: 'Waffle Knit' },
-      { itemId: 'irl-leather-belt', xPct: 46, yPct: 58, label: 'Leather Belt' },
-      { itemId: 'irl-lightwash-denim', xPct: 43, yPct: 73, label: 'Bootcut Jeans' },
-      { itemId: 'irl-suede-boots', xPct: 51, yPct: 89, label: 'Suede Boots' },
-    ],
+    caption: 'Real IRL model on Broadway — tap Merch to put official W Club pieces on the model and buy them in your size.',
+    hotspots: [],
   },
   {
     id: 'some-smooth-wellness',

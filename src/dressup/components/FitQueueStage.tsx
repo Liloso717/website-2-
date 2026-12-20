@@ -75,6 +75,7 @@ const RunwayLineupStage = lazyWithRetry(() =>
 import { IRL_MODEL_LOOKS } from '../data/irlModels';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
 import { IrlMerchPanel } from './IrlMerchPanel';
+import { isRealIrlProduct } from '../data/productArt';
 import type { IrlCheckoutSelection } from './IrlModelStage';
 import {
   applyStudioLightPreset,
@@ -509,8 +510,14 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       IRL_MODEL_LOOKS[0],
     [activeIrlLookId]
   );
+  // The IRL model only wears / sells real products (Printful merch + Some Smooth)
+  const irlEquippedItems = useMemo(
+    () => liveEquippedItems.filter((eq) => isRealIrlProduct(eq.itemId)),
+    [liveEquippedItems]
+  );
+
   const irlCheckoutItemIds = useMemo(() => {
-    const equippedMetas = liveEquippedItems
+    const equippedMetas = irlEquippedItems
       .map((eq) => getItemById(eq.itemId))
       .filter((m): m is WardrobeItem => Boolean(m && m.availability !== 'sold_out'));
 
@@ -552,7 +559,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       merged.push(h.itemId);
     }
     return merged;
-  }, [liveEquippedItems, activeIrlLook]);
+  }, [irlEquippedItems, activeIrlLook]);
   const irlCheckoutTotalUsd = useMemo(
     () =>
       irlCheckoutItemIds.reduce((sum, id) => {
@@ -1661,16 +1668,21 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 >
                   <button
                     type="button"
+                    disabled={irlCheckoutItemIds.length === 0}
                     onClick={() =>
                       onBuyIrlItems({
                         look: activeIrlLook,
                         itemIds: irlCheckoutItemIds,
                       })
                     }
-                    className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0"
+                    className="sims4-btn-confirm h-7 sm:h-8 px-2.5 sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-display font-extrabold tracking-tight cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <ShoppingBag className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
-                    <span>Shop · ${irlCheckoutTotalUsd.toLocaleString()}</span>
+                    <span>
+                      {irlCheckoutItemIds.length === 0
+                        ? 'Wear merch to shop'
+                        : `Shop · $${irlCheckoutTotalUsd.toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+                    </span>
                   </button>
                 </StudioTooltip>
               ) : onOpenShopFit ? (
@@ -1970,7 +1982,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             <>
             <IrlModelDressedPhoto
               look={activeIrlLook}
-              equippedItems={liveEquippedItems}
+              equippedItems={irlEquippedItems}
               inBag={
                 lockerItemIds.includes('wcb-some-smooth') ||
                 liveEquippedItems.some((eq) => eq.itemId === 'wcb-some-smooth')
@@ -1989,7 +2001,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             {!isPhotoMode && (
             <IrlMerchPanel
               look={activeIrlLook}
-              wornItemIds={liveEquippedItems.map((eq) => eq.itemId)}
+              wornItemIds={irlEquippedItems.map((eq) => eq.itemId)}
               onBuyIrlItems={onBuyIrlItems}
               onWear={(item) => onEquipItemOnLive(item)}
               onTickSound={onTickSound}
