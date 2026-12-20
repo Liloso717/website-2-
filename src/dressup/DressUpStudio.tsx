@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig, useDragControls } from 'motion/react';
 import {
   BookmarkPlus,
   Crown,
@@ -209,6 +209,38 @@ export function DressUpStudio({
       setStudioMode(initialMode);
     }
   }, [initialMode, initialSharedFit]);
+
+  // Lookbook lives in a drawer inside Dress Up Fit Check (no separate screen).
+  // null = closed; otherwise the tab it opens on.
+  const [lookbookDrawerTab, setLookbookDrawerTab] = useState<'closet' | 'locker' | null>(null);
+  const openLookbookDrawer = useCallback((tab: 'closet' | 'locker' = 'closet') => {
+    setStudioMode('queue');
+    setLookbookDrawerTab(tab);
+  }, []);
+  const closeLookbookDrawer = useCallback(() => setLookbookDrawerTab(null), []);
+  const lookbookDragControls = useDragControls();
+
+  // Old routes into the Lookbook screen (header bag button, cart links, tips map)
+  // land in Fit Check with the drawer open instead.
+  useEffect(() => {
+    if (studioMode === 'lookbook') {
+      openLookbookDrawer(initialLookbookTab === 'locker' ? 'locker' : 'closet');
+    }
+  }, [studioMode, initialLookbookTab, openLookbookDrawer]);
+
+  // Escape closes the drawer first
+  useEffect(() => {
+    if (!lookbookDrawerTab) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[data-dressup-submodal="true"]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLookbookDrawerTab(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [lookbookDrawerTab]);
   const [sharedFitBanner, setSharedFitBanner] = useState<string | null>(() =>
     initialSharedFit
       ? initialSharedFit.name || 'Shared Fit Link Loaded'
@@ -376,7 +408,7 @@ export function DressUpStudio({
       } else if (e.key === '3') {
         e.preventDefault();
         soundEngine.playTick();
-        setStudioMode('lookbook');
+        openLookbookDrawer('closet');
       } else if (e.key === '4') {
         e.preventDefault();
         soundEngine.playTick();
@@ -1427,7 +1459,10 @@ export function DressUpStudio({
             totalPrice={totalPrice}
             fitShareUrl={currentFitShareUrl}
             onSaveLook={handleSaveCurrentLook}
-            onOpenLookbook={() => setStudioMode('lookbook')}
+            onOpenLookbook={() => {
+              setIsSaveLookOpen(false);
+              openLookbookDrawer('closet');
+            }}
             onShopFit={() => {
               setIsSaveLookOpen(false);
               handleOpenPresent();
@@ -1507,6 +1542,166 @@ export function DressUpStudio({
       >
       <CrayonSvgDefs />
 
+      {/* LOOKBOOK DRAWER — slides up over Dress Up Fit Check */}
+      <AnimatePresence>
+        {lookbookDrawerTab && (
+          <>
+            <motion.div
+              key="lookbook-drawer-scrim"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={closeLookbookDrawer}
+              aria-hidden="true"
+              className="absolute inset-0 z-[70] bg-[#1B1815]/35"
+            />
+            <motion.section
+              key="lookbook-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Lookbook and bag"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 36, mass: 0.9 }}
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.4 }}
+              dragListener={false}
+              dragControls={lookbookDragControls}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 120 || info.velocity.y > 600) closeLookbookDrawer();
+              }}
+              className="absolute inset-x-0 bottom-0 z-[71] h-[88%] flex flex-col rounded-t-2xl bg-[#F4EEE0] border-t-2 border-x-2 border-[#E5C158] shadow-[0_-12px_32px_rgba(27,24,21,0.28)] overflow-hidden"
+            >
+              <div
+                onPointerDown={(e) => lookbookDragControls.start(e)}
+                className="shrink-0 touch-none cursor-grab active:cursor-grabbing px-3 sm:px-4 pt-1.5 pb-2 border-b border-[#E5C158]/60"
+              >
+                <div aria-hidden="true" className="mx-auto mb-1.5 h-1.5 w-10 rounded-full bg-[#1B1815]/20" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="font-display font-extrabold text-base sm:text-lg text-[#1B1815] leading-tight truncate">
+                      Lookbook
+                    </h2>
+                    <p className="text-[12px] font-semibold text-[#1B1815]/65 leading-tight truncate">
+                      Saved fits · AW26 looks · your bag
+                      {lockerItemIds.length > 0 ? ` (${lockerItemIds.length})` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTick();
+                      haptics.triggerTap();
+                      closeLookbookDrawer();
+                    }}
+                    aria-label="Close Lookbook and back to Fit Check"
+                    className="shrink-0 inline-flex items-center gap-1 h-10 px-3 rounded-full bg-white border-2 border-[#1B1815] text-[13px] font-extrabold text-[#1B1815] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                    <span>Back to Fit</span>
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain">
+                  <Suspense
+                    fallback={
+                      <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
+                        Loading Lookbook…
+                      </div>
+                    }
+                  >
+                    <LookbookStudio
+                      initialTab={lookbookDrawerTab ?? 'closet'}
+                      savedLooks={savedLooks}
+                      votedIds={votedLookIds}
+                      lockerItemIds={lockerItemIds}
+                      currentColorwayId={colorwayId}
+                      currentBackdropId={backdropId}
+                      currentEquippedItems={equippedItems}
+                      onSaveCurrentLook={handleSaveCurrentLook}
+                      onDeleteSavedLook={handleDeleteSavedLook}
+                      onTogglePublishLook={handleTogglePublishLook}
+                      onToggleVote={handleToggleVote}
+                      onToggleLockerItem={handleToggleLockerItem}
+                      onAddItemsToLocker={handleAddItemsToLocker}
+                      onClearLocker={handleClearLocker}
+                      onTryLockerItem={(item) => {
+                        closeLookbookDrawer();
+                        handleEquipItem(item);
+                        setStudioMode('queue');
+                        setStageFormation('queue');
+                        setIsWardrobeOpen(false);
+                      }}
+                      onEquipLockerBag={() => {
+                        if (lockerItemIds.length === 0) return;
+                        closeLookbookDrawer();
+                        applyLookToStudio({
+                          colorwayId,
+                          backdropId,
+                          itemIds: lockerItemIds,
+                        });
+                      }}
+                      onCheckoutLockerBag={() => {
+                        if (lockerItemIds.length === 0) return;
+                        const preferredLook =
+                          lockerItemIds.length === 1 &&
+                          lockerItemIds[0] === 'wcb-some-smooth'
+                            ? IRL_MODEL_LOOKS.find((l) => l.id === 'some-smooth-wellness') ??
+                              IRL_MODEL_LOOKS[0]
+                            : IRL_MODEL_LOOKS.find((l) => l.id === activeIrlLookId) ??
+                              IRL_MODEL_LOOKS[0];
+                        handleBuyIrlItems({
+                          look: preferredLook,
+                          itemIds: lockerItemIds,
+                        });
+                      }}
+                      onSaveLockerAsOutfit={(name) => {
+                        if (lockerItemIds.length === 0) return;
+                        const created: SavedCustomLook = {
+                          id: `look_${Date.now().toString(36)}`,
+                          name: name.trim() || `Saved Pieces Fit (${lockerItemIds.length})`,
+                          colorwayId,
+                          backdropId,
+                          itemIds: [...lockerItemIds],
+                          createdAt: new Date().toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                          }),
+                          publishedToVoting: true,
+                        };
+                        setSavedLooks((prev) => [created, ...prev]);
+                        soundEngine.playBling();
+                        haptics.triggerEquip();
+                      }}
+                      onOpenFitCheck={() => {
+                        closeLookbookDrawer();
+                        soundEngine.playTick();
+                        haptics.triggerTap();
+                        setStudioMode('queue');
+                        setStageFormation('queue');
+                        setIsWardrobeOpen(true);
+                      }}
+                      onLoadLookToDressUp={(look) => {
+                        closeLookbookDrawer();
+                        applyLookToStudio(look);
+                      }}
+                      onShareLookToSocial={(look) => {
+                        closeLookbookDrawer();
+                        applyLookToStudio(look, { openSocial: true });
+                      }}
+                      onTickSound={() => soundEngine.playTick()}
+                      modelBaseId={avatarModelBaseId}
+                    />
+                  </Suspense>
+              </div>
+            </motion.section>
+          </>
+        )}
+      </AnimatePresence>
+
       {/* Main Studio Canvas */}
       <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-5 pt-1.5 pb-1.5 sm:pt-2.5 sm:pb-2.5 flex flex-col justify-between gap-1 sm:gap-1.5">
         {/* Top Bar: Brand Mascot Logo + Wordmark | Unified Landing Page Crayon Mode Switcher | Tips + Audio */}
@@ -1575,8 +1770,8 @@ export function DressUpStudio({
               </CrayonTileButton>
             </StudioTooltip>
             <StudioTooltip
-              label="Editorial Lookbook & Saved Locker"
-              hint="Browse AW26 spreads, Saved Closet & your Saved Locker bag"
+              label="Lookbook & Bag"
+              hint="Opens over Fit Check: saved fits, AW26 looks & your bag"
               shortcut="3"
               placement="bottom"
             >
@@ -1584,11 +1779,12 @@ export function DressUpStudio({
                 tileColor="cobalt"
                 wobbleIndex={2}
                 compact
-                active={studioMode === 'lookbook'}
+                active={Boolean(lookbookDrawerTab)}
                 onClick={() => {
                   soundEngine.playTick();
                   haptics.triggerTap();
-                  setStudioMode('lookbook');
+                  if (lookbookDrawerTab) closeLookbookDrawer();
+                  else openLookbookDrawer('closet');
                 }}
               >
                 <Trophy className="w-3.5 h-3.5" />
@@ -1759,99 +1955,6 @@ export function DressUpStudio({
                   focusTargetId={rackFocusTargetId}
                   onFocusSettled={() => setRackFocusTargetId(null)}
                   onTickSound={() => soundEngine.playTick()}
-                />
-              </Suspense>
-            </motion.main>
-          ) : studioMode === 'lookbook' ? (
-            <motion.main
-              key="workspace-lookbook"
-              initial={{ opacity: 0, y: 10, scale: 0.99 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.992 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="flex-1 min-h-0 flex flex-col"
-            >
-              <Suspense
-                fallback={
-                  <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
-                    Loading Lookbook…
-                  </div>
-                }
-              >
-                <LookbookStudio
-                  initialTab={initialLookbookTab}
-                  savedLooks={savedLooks}
-                  votedIds={votedLookIds}
-                  lockerItemIds={lockerItemIds}
-                  currentColorwayId={colorwayId}
-                  currentBackdropId={backdropId}
-                  currentEquippedItems={equippedItems}
-                  onSaveCurrentLook={handleSaveCurrentLook}
-                  onDeleteSavedLook={handleDeleteSavedLook}
-                  onTogglePublishLook={handleTogglePublishLook}
-                  onToggleVote={handleToggleVote}
-                  onToggleLockerItem={handleToggleLockerItem}
-                  onAddItemsToLocker={handleAddItemsToLocker}
-                  onClearLocker={handleClearLocker}
-                  onTryLockerItem={(item) => {
-                    handleEquipItem(item);
-                    setStudioMode('queue');
-                    setStageFormation('queue');
-                    setIsWardrobeOpen(false);
-                  }}
-                  onEquipLockerBag={() => {
-                    if (lockerItemIds.length === 0) return;
-                    applyLookToStudio({
-                      colorwayId,
-                      backdropId,
-                      itemIds: lockerItemIds,
-                    });
-                  }}
-                  onCheckoutLockerBag={() => {
-                    if (lockerItemIds.length === 0) return;
-                    const preferredLook =
-                      lockerItemIds.length === 1 &&
-                      lockerItemIds[0] === 'wcb-some-smooth'
-                        ? IRL_MODEL_LOOKS.find((l) => l.id === 'some-smooth-wellness') ??
-                          IRL_MODEL_LOOKS[0]
-                        : IRL_MODEL_LOOKS.find((l) => l.id === activeIrlLookId) ??
-                          IRL_MODEL_LOOKS[0];
-                    handleBuyIrlItems({
-                      look: preferredLook,
-                      itemIds: lockerItemIds,
-                    });
-                  }}
-                  onSaveLockerAsOutfit={(name) => {
-                    if (lockerItemIds.length === 0) return;
-                    const created: SavedCustomLook = {
-                      id: `look_${Date.now().toString(36)}`,
-                      name: name.trim() || `Saved Pieces Fit (${lockerItemIds.length})`,
-                      colorwayId,
-                      backdropId,
-                      itemIds: [...lockerItemIds],
-                      createdAt: new Date().toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                      }),
-                      publishedToVoting: true,
-                    };
-                    setSavedLooks((prev) => [created, ...prev]);
-                    soundEngine.playBling();
-                    haptics.triggerEquip();
-                  }}
-                  onOpenFitCheck={() => {
-                    soundEngine.playTick();
-                    haptics.triggerTap();
-                    setStudioMode('queue');
-                    setStageFormation('queue');
-                    setIsWardrobeOpen(true);
-                  }}
-                  onLoadLookToDressUp={(look) => applyLookToStudio(look)}
-                  onShareLookToSocial={(look) =>
-                    applyLookToStudio(look, { openSocial: true })
-                  }
-                  onTickSound={() => soundEngine.playTick()}
-                  modelBaseId={avatarModelBaseId}
                 />
               </Suspense>
             </motion.main>
