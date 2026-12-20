@@ -61,6 +61,7 @@ import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
 import { addWardrobeItemToStorefrontBag } from './utils/storefrontBag';
 import { LOCKER_UPDATED_EVENT, loadLockerItemIds } from '../utils/shopLater';
+import { isRealIrlProduct } from './data/productArt';
 import { calculateDripStats } from './utils/dripMeter';
 import { decodeFitFromSearch, encodeFitToUrl } from './utils/fitShareLink';
 import {
@@ -1054,6 +1055,7 @@ export function DressUpStudio({
         IRL_MODEL_LOOKS.find((l) => l.id === activeIrlLookId) ??
         IRL_MODEL_LOOKS[0];
       const equippedMetas = equippedItems
+        .filter((eq) => isRealIrlProduct(eq.itemId))
         .map((eq) => getItemById(eq.itemId))
         .filter((m): m is WardrobeItem => Boolean(m && m.availability !== 'sold_out'));
       const seen = new Set<string>();
@@ -1084,9 +1086,11 @@ export function DressUpStudio({
         seen.add(h.itemId);
         merged.push(h.itemId);
       }
+      const irlItemIds = merged.length > 0 ? merged : activeLook.hotspots.map((h) => h.itemId);
+      if (irlItemIds.length === 0) return; // nothing real to buy yet
       handleBuyIrlItems({
         look: activeLook,
-        itemIds: merged.length > 0 ? merged : activeLook.hotspots.map((h) => h.itemId),
+        itemIds: irlItemIds,
       });
       return;
     }

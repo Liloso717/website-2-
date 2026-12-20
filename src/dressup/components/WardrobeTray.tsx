@@ -42,7 +42,7 @@ import {
   startPresetDrag,
 } from '../utils/pieceDrag';
 import { collapseVariants, getVariantSiblings, hasColorOptions, swatchBackground } from '../utils/variants';
-import { isOfficialMerchItem } from '../data/productArt';
+import { isOfficialMerchItem, isRealIrlProduct } from '../data/productArt';
 import { ColorwayPicker } from './ColorwayPicker';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import {
@@ -547,6 +547,11 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
       list = WARDROBE_ITEMS.filter((item) => favoriteSet.has(item.id));
     } else {
       list = WARDROBE_ITEMS.filter((item) => item.category === activeCategory);
+    }
+
+    // IRL model: only real products (official Printful merch + Some Smooth)
+    if (isUsdMode) {
+      list = list.filter((item) => isRealIrlProduct(item.id));
     }
 
     if (isSearching) {
@@ -1519,6 +1524,16 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                     </button>
                   ))}
                 </div>
+              </div>
+            ) : isUsdMode && itemsInCategory.length === 0 ? (
+              <div className="min-h-[140px] flex flex-col items-center justify-center text-center px-4 py-5 rounded-2xl bg-[#FFFDF7] border border-[#1E1B18]/15">
+                <TailorHangerIllustration className="w-16 h-16 text-[#1B1815] mb-1" />
+                <p className="text-xs font-bold text-[#1B1815]">
+                  Nothing to buy IRL in this section
+                </p>
+                <p className="text-[11px] text-[#5E5242] mt-0.5 max-w-[240px]">
+                  The IRL model wears real products only: official W Club merch (Tops &amp; Bottoms) and Some Smooth (Props).
+                </p>
               </div>
             ) : isCatalogFilteredView && itemsInCategory.length === 0 ? (
               <div className="min-h-[140px] flex flex-col items-center justify-center text-center px-4 py-5 rounded-2xl bg-[#FFFDF7] border border-[#1E1B18]/15">

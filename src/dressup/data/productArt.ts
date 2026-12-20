@@ -52,6 +52,14 @@ export function isOfficialMerchItem(itemId: string): boolean {
 }
 
 /**
+ * Real products people can buy IRL: the official Printful merch and the
+ * Some Smooth drink. Everything else in the game is a virtual avatar item.
+ */
+export function isRealIrlProduct(itemId: string): boolean {
+  return isOfficialMerchItem(itemId) || itemId === 'wcb-some-smooth';
+}
+
+/**
  * Same store photo, loaded through our server so the browser can cut out its
  * white background on a canvas. Null when the piece has no store photo.
  */
