@@ -20,6 +20,27 @@ for (const [path, url] of Object.entries(files)) {
   if (m) ART[m[1]] = url;
 }
 
+/**
+ * Product photos hosted by the official Printful store (white-background mockups).
+ * Used until a cut-out file is dropped into src/assets/product-art.
+ */
+const REMOTE_ART: Record<string, string> = {
+  'wcb-printful-boxer-teal': 'https://cdn.printful.me/t/quick-stores/variants/213178886b274464c87f0',
+  'wcb-printful-boxer-orange': 'https://cdn.printful.me/t/quick-stores/variants/213179836b2744e7afe07',
+  'wcb-printful-bandana': 'https://cdn.printful.me/t/quick-stores/variants/213178106b27441634a60',
+};
+
+/** Transparent cut-out only — safe to draw on the try-on canvas. */
 export function getProductArtUrl(itemId: string): string | undefined {
   return ART[itemId];
+}
+
+/** Picture for product cards: the cut-out if there is one, else the store photo. */
+export function getProductPhotoUrl(itemId: string): string | undefined {
+  return ART[itemId] ?? REMOTE_ART[itemId];
+}
+
+/** True when the picture is a white-background mockup rather than a transparent cut-out. */
+export function isWhiteBackgroundArt(itemId: string): boolean {
+  return !ART[itemId] && Boolean(REMOTE_ART[itemId]);
 }
