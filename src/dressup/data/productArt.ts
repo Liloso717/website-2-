@@ -44,3 +44,25 @@ export function getProductPhotoUrl(itemId: string): string | undefined {
 export function isWhiteBackgroundArt(itemId: string): boolean {
   return !ART[itemId] && Boolean(REMOTE_ART[itemId]);
 }
+
+/** Official Printful store pieces (pinned first in the wardrobe, tagged "Official Merch"). */
+export function isOfficialMerchItem(itemId: string): boolean {
+  return itemId.startsWith('wcb-printful-');
+}
+
+/**
+ * Same store photo, loaded through our server so the browser can cut out its
+ * white background on a canvas. Null when the piece has no store photo.
+ */
+export function getMerchProxyPhotoUrl(itemId: string): string | null {
+  const raw = REMOTE_ART[itemId];
+  if (!raw) return null;
+  return `/api/printful-image?url=${encodeURIComponent(raw)}`;
+}
+
+/** How each official merch piece is shaped when worn on the model. */
+export const MERCH_BODY_SHAPES: Record<string, 'waistband' | 'neck-triangle'> = {
+  'wcb-printful-boxer-teal': 'waistband',
+  'wcb-printful-boxer-orange': 'waistband',
+  'wcb-printful-bandana': 'neck-triangle',
+};

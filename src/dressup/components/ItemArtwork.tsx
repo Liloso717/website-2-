@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { getProductPhotoUrl, isWhiteBackgroundArt } from '../data/productArt';
+import {
+  getMerchProxyPhotoUrl,
+  getProductPhotoUrl,
+  isWhiteBackgroundArt,
+  MERCH_BODY_SHAPES,
+} from '../data/productArt';
+import {
+  getCachedMerchBodyArt,
+  getCachedMerchCutout,
+  getMerchBodyArt,
+  getMerchCutout,
+} from '../utils/merchCutouts';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 import {
   getCachedFlatLayPiece,
@@ -16,6 +27,8 @@ const STUDIO_PRODUCT_PHOTOS: Record<string, string> = {
 interface ItemArtworkProps {
   itemId: string;
   className?: string;
+  /** True when drawn on the model (worn), false/omitted on product cards */
+  onBody?: boolean;
 }
 
 /**
@@ -24,6 +37,9 @@ interface ItemArtworkProps {
  * and real 3D PBR Three.js studio renders for legacy accessories on desktop.
  */
 export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo((props) => {
+  if (isWhiteBackgroundArt(props.itemId)) {
+    return <MerchPhotoArtwork {...props} />;
+  }
   const productArt = getProductPhotoUrl(props.itemId);
   if (productArt) {
     return (
@@ -33,16 +49,81 @@ export const ItemArtwork: React.FC<ItemArtworkProps> = React.memo((props) => {
         draggable={false}
         loading="lazy"
         decoding="async"
-        className={`${props.className ?? 'w-full h-full'} object-contain select-none ${
-          isWhiteBackgroundArt(props.itemId)
-            ? 'mix-blend-multiply'
-            : 'drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]'
-        }`}
+        className={`${props.className ?? 'w-full h-full'} object-contain select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]`}
       />
     );
   }
   return <GeneratedItemArtwork {...props} />;
 });
+
+/**
+ * Official Printful merch: white-background store photo → transparent cut-out
+ * (cards) or an on-body shape (waistband strip / neck bandana) when worn.
+ */
+const MerchPhotoArtwork: React.FC<ItemArtworkProps> = ({
+  itemId,
+  className = 'w-full h-full',
+  onBody = false,
+}) => {
+  const shape = onBody ? MERCH_BODY_SHAPES[itemId] : undefined;
+  const [src, setSrc] = useState<string | null>(() =>
+    shape ? getCachedMerchBodyArt(itemId, shape) : getCachedMerchCutout(itemId)
+  );
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const proxied = getMerchProxyPhotoUrl(itemId);
+    const cached = shape ? getCachedMerchBodyArt(itemId, shape) : getCachedMerchCutout(itemId);
+    setSrc(cached);
+    setFailed(false);
+    if (cached || !proxied) return;
+    const job = shape ? getMerchBodyArt(itemId, proxied, shape) : getMerchCutout(itemId, proxied);
+    job
+      .then((url) => {
+        if (cancelled) return;
+        if (url) setSrc(url);
+        else setFailed(true);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [itemId, shape]);
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        decoding="async"
+        className={`${className} object-contain select-none drop-shadow-[0_6px_12px_rgba(15,23,42,0.22)]`}
+      />
+    );
+  }
+
+  // While the cut-out is being made (or if it can't be), cards show the store photo
+  // with its white blended away. On the model, a shaped piece waits instead of
+  // covering the outfit with the whole photo.
+  if (shape) return null;
+  const raw = getProductPhotoUrl(itemId);
+  if (!raw) return null;
+  return (
+    <img
+      src={raw}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className={`${className} object-contain select-none mix-blend-multiply ${
+        failed ? '' : 'opacity-90'
+      }`}
+    />
+  );
+};
 
 const GeneratedItemArtwork: React.FC<ItemArtworkProps> = ({
   itemId,

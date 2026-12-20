@@ -1,3 +1,4 @@
+import { MERCH_BODY_SHAPES } from '../data/productArt';
 import React from 'react';
 import { motion } from 'motion/react';
 import { EquippedItem, SlotKey, WardrobeItem } from '../types/wardrobe';
@@ -26,6 +27,15 @@ function getIrlModelAnchor(
     return { x: 59.5, y: 49.5, widthPct: 11.5, zIndex: 31, rotation: -10 };
   }
   const lower = item.name.toLowerCase();
+
+  // Official Printful merch worn as virtual pieces
+  const merchShape = MERCH_BODY_SHAPES[item.id];
+  if (merchShape === 'waistband') {
+    return { x: 44.5, y: 56.8, widthPct: 19, zIndex: 20 };
+  }
+  if (merchShape === 'neck-triangle') {
+    return { x: 44.5, y: 39.8, widthPct: 15, zIndex: 26 };
+  }
 
   if (item.merchCategory === 'socks' || lower.includes('sock')) {
     return { x: 45, y: 83.5, widthPct: 16, zIndex: 14 };
@@ -202,6 +212,7 @@ export const IrlModelDressedPhoto: React.FC<IrlModelDressedPhotoProps> = ({
             >
               <ItemArtwork
                 itemId={eq.itemId}
+                onBody
                 className="w-full h-auto block drop-shadow-[0_6px_14px_rgba(0,0,0,0.52)]"
               />
             </motion.div>

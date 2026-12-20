@@ -42,6 +42,7 @@ import {
   startPresetDrag,
 } from '../utils/pieceDrag';
 import { collapseVariants, getVariantSiblings, hasColorOptions, swatchBackground } from '../utils/variants';
+import { isOfficialMerchItem } from '../data/productArt';
 import { ColorwayPicker } from './ColorwayPicker';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import {
@@ -623,6 +624,14 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         const bIsIrl = b.id.startsWith('irl-') ? 0 : 1;
         return aIsIrl - bIsIrl;
       });
+    }
+
+    // Official Printful merch first, everything else below (stable order)
+    if (sortBy === 'featured') {
+      list = [
+        ...list.filter((item) => isOfficialMerchItem(item.id)),
+        ...list.filter((item) => !isOfficialMerchItem(item.id)),
+      ];
     }
 
     return collapseVariants(list, equippedItems);
@@ -1690,6 +1699,11 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         {isSoldOut && (
                           <span className="absolute inset-x-1 top-1/2 -translate-y-1/2 py-0.5 rounded bg-red-600 text-white text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow">
                             Sold Out
+                          </span>
+                        )}
+                        {isOfficialMerchItem(item.id) && !isSoldOut && (
+                          <span className="absolute bottom-0 left-1/2 -translate-x-1/2 px-1.5 py-px rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[9px] sm:text-[10px] font-black uppercase tracking-wide whitespace-nowrap shadow-sm">
+                            Official Merch
                           </span>
                         )}
                       </div>

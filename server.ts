@@ -1964,6 +1964,43 @@ async function startServer() {
     }
   });
 
+  // Official Printful store photos, served from our origin so the dress-up game can
+  // cut out their white background on a canvas (virtual merch pieces).
+  app.get('/api/printful-image', async (req, res) => {
+    try {
+      const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+      const parsed = new URL(rawUrl);
+      const allowed =
+        parsed.protocol === 'https:' &&
+        parsed.hostname === 'cdn.printful.me' &&
+        parsed.pathname.startsWith('/t/quick-stores/');
+      if (!allowed) {
+        res.status(400).send('Invalid image host');
+        return;
+      }
+      const upstream = await fetch(parsed.toString(), { signal: AbortSignal.timeout(8000) });
+      if (!upstream.ok) {
+        res.status(upstream.status).send('Upstream error');
+        return;
+      }
+      const contentType = upstream.headers.get('content-type') || '';
+      if (!contentType.toLowerCase().startsWith('image/')) {
+        res.status(415).send('Unsupported upstream media type');
+        return;
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (buf.byteLength > 6 * 1024 * 1024) {
+        res.status(413).send('Image too large');
+        return;
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      res.send(buf);
+    } catch {
+      res.status(502).send('Failed to load image');
+    }
+  });
+
   app.post('/api/fan-chat', async (req, res) => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
 

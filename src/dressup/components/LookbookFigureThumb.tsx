@@ -166,7 +166,7 @@ export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
                 }}
                 className="absolute pointer-events-none"
               >
-                <ItemArtwork itemId={eq.itemId} className="w-full h-auto block" />
+                <ItemArtwork itemId={eq.itemId} onBody className="w-full h-auto block" />
               </div>
             );
           })}

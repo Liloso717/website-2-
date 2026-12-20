@@ -234,6 +234,7 @@ export const ModelBaseZoomStage: React.FC<ModelBaseZoomStageProps> = ({
             >
               <ItemArtwork
                 itemId={eq.itemId}
+                onBody
                 className="w-full h-auto block drop-shadow-[0_8px_14px_rgba(0,0,0,0.28)]"
               />
             </div>

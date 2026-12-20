@@ -74,6 +74,7 @@ const RunwayLineupStage = lazyWithRetry(() =>
 );
 import { IRL_MODEL_LOOKS } from '../data/irlModels';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
+import { IrlMerchPanel } from './IrlMerchPanel';
 import type { IrlCheckoutSelection } from './IrlModelStage';
 import {
   applyStudioLightPreset,
@@ -1966,6 +1967,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           </AnimatePresence>
           {/* RUNWAY CAROUSEL MODE: Full-Priority Center Hero (Virtual Avatar or IRL Model with live dressed clothing) */}
           {formation === 'queue' && modelViewMode === 'irl' && (
+            <>
             <IrlModelDressedPhoto
               look={activeIrlLook}
               equippedItems={liveEquippedItems}
@@ -1984,6 +1986,16 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 }
               }}
             />
+            {!isPhotoMode && (
+            <IrlMerchPanel
+              look={activeIrlLook}
+              wornItemIds={liveEquippedItems.map((eq) => eq.itemId)}
+              onBuyIrlItems={onBuyIrlItems}
+              onWear={(item) => onEquipItemOnLive(item)}
+              onTickSound={onTickSound}
+            />
+            )}
+            </>
           )}
 
           {formation === 'queue' && modelViewMode === 'avatar' && (

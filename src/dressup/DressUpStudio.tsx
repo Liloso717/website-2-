@@ -260,6 +260,7 @@ export function DressUpStudio({
     look: IrlModelLook;
     items: EquippedItem[];
     totalPrice: number;
+    sizes?: Record<string, string>;
   } | null>(null);
   const [turntableStep, setTurntableStep] = useState(0);
   const [activePoseId, setActivePoseId] = useState<ModelPoseId>('default');
@@ -1112,6 +1113,7 @@ export function DressUpStudio({
         look: selection.look,
         items: builtItems,
         totalPrice: sum,
+        sizes: selection.sizes,
       });
       setIsPresentOpen(true);
       haptics.triggerBuy();
@@ -2402,6 +2404,7 @@ export function DressUpStudio({
             onSelectPose={handleSelectPose}
             modelBaseId={avatarModelBaseId}
             irlModelLook={presentIrlContext ? presentIrlContext.look : null}
+            initialSizes={presentIrlContext?.sizes}
             onSelectIrlLook={handleSwitchPresentIrlLook}
             memberDisplayName={memberDisplayName}
             availableWs={availableWs}
