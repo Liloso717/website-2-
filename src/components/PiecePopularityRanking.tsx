@@ -24,6 +24,7 @@ import {
 import { WARDROBE_ITEMS } from '../dressup/data/wardrobe';
 import type { WardrobeItem } from '../dressup/types/wardrobe';
 import { ItemArtwork } from '../dressup/components/ItemArtwork';
+import { TopFitsPodium, type TopFitSelection } from './TopFitsPodium';
 import type {
   RunwayReportCard,
   WardrobeGpaSummary,
@@ -195,6 +196,8 @@ export interface PiecePopularityRankingProps {
   onShareFit?: () => void;
   /** Return to styling in Fit Check stage. */
   onBackToStudio?: () => void;
+  /** Load one of the Top 3 Fits onto the model in Fit Check. */
+  onTryFit?: (fit: TopFitSelection) => void;
 }
 
 const REPORT_GRADE_COLORS: Record<RunwayReportCard['grade'], string> = {
@@ -214,6 +217,7 @@ export const PiecePopularityRanking: React.FC<PiecePopularityRankingProps> = ({
   onSaveLook,
   onShareFit,
   onBackToStudio,
+  onTryFit,
 }) => {
   const [activeView, setActiveView] = useState<'rankings' | 'report'>('rankings');
   const [cloudTotals, setCloudTotals] = useState<PieceVoteTotalsMap>({});
@@ -854,6 +858,9 @@ export const PiecePopularityRanking: React.FC<PiecePopularityRankingProps> = ({
             </div>
           </div>
 
+          {/* Top 3 Fits (most liked on WClub Social, with judge grades) */}
+          <TopFitsPodium onTryFit={onTryFit} onTriggerHaptic={onTriggerHaptic} />
+
           {/* Report Card Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 pb-8">
             <div className="flex flex-wrap items-center gap-2">
@@ -947,6 +954,11 @@ export const PiecePopularityRanking: React.FC<PiecePopularityRankingProps> = ({
               </div>
             </div>
           )}
+
+          {/* Top 3 Fits above the Top 3 Pieces */}
+          <div className="px-3 sm:px-6 pt-4">
+            <TopFitsPodium onTryFit={onTryFit} onTriggerHaptic={onTriggerHaptic} />
+          </div>
 
           {/* HERO #1 / #2 / #3 CROWNED PODIUM STAGE */}
           <div className="px-3 sm:px-6 pt-4 pb-4">

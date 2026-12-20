@@ -1995,6 +1995,18 @@ export function DressUpStudio({
                     soundEngine.playTick();
                     setStudioMode('queue');
                   }}
+                  onTryFit={(fit) => {
+                    setAvatarModelBaseId(fit.modelBaseId);
+                    applyLookToStudio({
+                      colorwayId: fit.colorwayId,
+                      backdropId: fit.backdropId,
+                      itemIds: fit.itemIds,
+                      poseId: fit.poseId,
+                    });
+                    setStudioMode('queue');
+                    setStageFormation('queue');
+                    setIsWardrobeOpen(false);
+                  }}
                   onTriggerHaptic={() => haptics.triggerTap()}
                 />
               </Suspense>
