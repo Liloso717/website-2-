@@ -28,6 +28,7 @@ const REMOTE_ART: Record<string, string> = {
   'wcb-printful-boxer-teal': 'https://cdn.printful.me/t/quick-stores/variants/213178886b274464c87f0',
   'wcb-printful-boxer-orange': 'https://cdn.printful.me/t/quick-stores/variants/213179836b2744e7afe07',
   'wcb-printful-bandana': 'https://cdn.printful.me/t/quick-stores/variants/213178106b27441634a60',
+  'wcb-printful-quarter-zip': 'https://cdn.printful.me/t/quick-stores/variants/213194016b274f765359b',
 };
 
 /** Transparent cut-out only — safe to draw on the try-on canvas. */
