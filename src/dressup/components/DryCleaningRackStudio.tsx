@@ -23,6 +23,7 @@ import { DryCleaningRack3D, RackZoomFocus } from './DryCleaningRack3D';
 import { CrayonTileButton } from './CrayonTileButton';
 import { OrderTrackingDrawer } from './OrderTrackingDrawer';
 import { StudioTooltip } from './StudioTooltip';
+import { PrintfulMerchShelf } from './PrintfulMerchShelf';
 
 interface DryCleaningRackStudioProps {
   orders: RackOrderCard[];
@@ -192,8 +193,11 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
 
   return (
     <div className="relative flex-1 min-h-[520px] w-full flex flex-col overflow-hidden">
+      {/* Official Printful merch shelf, above the rack */}
+      <PrintfulMerchShelf onTickSound={onTickSound} />
+
       {/* Full-Viewport Rotating 3D Site Order Logistics Rack */}
-      <div className="relative flex-1 min-h-[520px] w-full">
+      <div className="relative flex-1 min-h-[400px] w-full">
         <DryCleaningRack3D
           orders={visibleOrders}
           activeOrderId={activeOrder?.id ?? ''}
