@@ -49,6 +49,15 @@ import {
 } from '../utils/socialFitBridge';
 import { encodeFitToUrl } from '../dressup/utils/fitShareLink';
 import { PiecePopularityRanking } from './PiecePopularityRanking';
+import {
+  buildCartLink,
+  isShoppableLook,
+  loadShopLaterLooks,
+  sendPiecesToCart,
+  SHOP_LATER_UPDATED_EVENT,
+  ShopLaterLook,
+  toggleShopLaterLook,
+} from '../utils/shopLater';
 
 interface WClubSocialLooksGridProps {
   listenerProfile: ListenerProfile | null;
@@ -57,7 +66,7 @@ interface WClubSocialLooksGridProps {
   onRecordCommunityAction?: (taskId: 'post_chat' | 'leave_note' | 'forum_topic') => Promise<void>;
 }
 
-type TypeFilter = 'all' | 'character_3d' | 'outfit_look' | 'piece_rankings';
+type TypeFilter = 'all' | 'character_3d' | 'outfit_look' | 'piece_rankings' | 'shop_later';
 type BaseGroupFilter = 'all' | 'base-1' | 'base-2' | 'base-3' | 'base-4' | 'base-5';
 type SortMode = 'newest' | 'liked';
 
