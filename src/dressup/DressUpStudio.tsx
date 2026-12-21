@@ -93,6 +93,7 @@ import {
   ENERGY_REFILL_COST_WS,
   claimQuest,
   doJob,
+  formatFans,
   formatMoney,
   levelFromXp,
   loadCareer,
@@ -107,6 +108,7 @@ import {
 } from './career/careerMode';
 import { CareerHud } from './components/career/CareerHud';
 import { CareerSheet, type CareerTab } from './components/career/CareerSheet';
+import { publishCareerToBoard } from '../services/careerLeaderboard';
 import { isOfficialMerchItem } from './data/productArt';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
@@ -1486,7 +1488,7 @@ export function DressUpStudio({
           ? `You made the ${res.newTier.name}! Level ${level}.`
           : res.leveledUp
           ? `Level up! You're Level ${level}.`
-          : `${job.title}: +${formatMoney(res.payout.pay)}, +${res.payout.xp} XP, +${res.payout.ws} W's`
+          : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} fans, +${res.payout.xp} XP, +${res.payout.ws} W's`
       );
     },
     [careerLive, liveFitReport, wearingOfficialMerch, commitCareer, haptics]
@@ -1516,6 +1518,29 @@ export function DressUpStudio({
     },
     [careerLive, commitCareer, haptics]
   );
+
+  // Put this player's career on the Top 100 (needs a WClub Social profile).
+  // Saves a few seconds after changes and never more often than every 6s,
+  // matching the database rules.
+  const lastBoardSaveRef = useRef(0);
+  const lastBoardKeyRef = useRef('');
+  useEffect(() => {
+    const handle = memberHandle?.trim();
+    if (!handle || career.jobsDone === 0) return;
+    const key = `${handle}|${career.fans}|${career.xp}|${career.money}|${career.jobsDone}`;
+    if (key === lastBoardKeyRef.current) return;
+    const wait = Math.max(3000, 6500 - (Date.now() - lastBoardSaveRef.current));
+    const t = window.setTimeout(() => {
+      lastBoardSaveRef.current = Date.now();
+      void publishCareerToBoard(
+        { handle, displayName: memberDisplayName?.trim() || handle },
+        { fans: career.fans, xp: career.xp, money: career.money, jobsDone: career.jobsDone }
+      ).then((ok) => {
+        if (ok) lastBoardKeyRef.current = key;
+      });
+    }, wait);
+    return () => window.clearTimeout(t);
+  }, [career.fans, career.xp, career.money, career.jobsDone, memberHandle, memberDisplayName]);
 
   const wardrobeGpa = useMemo(
     () =>
@@ -1675,6 +1700,8 @@ export function DressUpStudio({
               setCareerTab(null);
               setIsWardrobeOpen(true);
             }}
+            hasSocialProfile={Boolean(memberHandle?.trim())}
+            onOpenSocialApp={onOpenSocialApp}
           />
         </>
       )}

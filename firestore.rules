@@ -2135,6 +2135,40 @@ service cloud.firestore {
     }
 
     // WClub Social — Player-submitted 3D character looks & outfit looks (Public showcase, zero PII)
+    // Dress-up fame career Top 100 (one entry per account, ranked by fans).
+    // Scores are written by the player's own device, so each save may only
+    // grow by a bounded amount and at most every 5 seconds.
+    function isValidCareerEntry(d) {
+      return d.keys().hasAll(['ownerUid', 'handle', 'displayName', 'fans', 'xp', 'money', 'jobsDone', 'updatedAt']) &&
+             d.keys().hasOnly(['ownerUid', 'handle', 'displayName', 'fans', 'xp', 'money', 'jobsDone', 'updatedAt']) &&
+             d.ownerUid is string && d.ownerUid == request.auth.uid &&
+             d.handle is string && d.handle.size() >= 1 && d.handle.size() <= 32 &&
+             d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+             d.fans is int && d.fans >= 0 && d.fans <= 100000000 &&
+             d.xp is int && d.xp >= 0 && d.xp <= 10000000 &&
+             d.money is int && d.money >= 0 && d.money <= 1000000000 &&
+             d.jobsDone is int && d.jobsDone >= 0 && d.jobsDone <= 1000000 &&
+             d.updatedAt == request.time;
+    }
+
+    match /career_leaderboard/{uid} {
+      allow read: if true;
+      allow create: if hasAnyAuth() && uid == request.auth.uid &&
+                    isValidCareerEntry(incoming()) &&
+                    incoming().fans <= 40000 &&
+                    incoming().xp <= 8000 &&
+                    incoming().jobsDone <= 400;
+      allow update: if hasAnyAuth() && uid == request.auth.uid &&
+                    existing().ownerUid == request.auth.uid &&
+                    isValidCareerEntry(incoming()) &&
+                    request.time > existing().updatedAt + duration.value(5, 's') &&
+                    incoming().fans >= existing().fans && incoming().fans <= existing().fans + 20000 &&
+                    incoming().xp >= existing().xp && incoming().xp <= existing().xp + 3000 &&
+                    incoming().jobsDone >= existing().jobsDone && incoming().jobsDone <= existing().jobsDone + 20 &&
+                    incoming().money <= existing().money + 200000;
+      allow delete: if isAdmin() || (hasAnyAuth() && uid == request.auth.uid);
+    }
+
     match /social_looks/{lookId} {
       allow read: if true;
       allow create: if hasAnyAuth() &&

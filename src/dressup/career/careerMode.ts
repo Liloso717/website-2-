@@ -135,6 +135,8 @@ export interface CareerState {
   /** When `energy` was last brought up to date (epoch ms) */
   energyAt: number;
   jobsDone: number;
+  /** Fans won from jobs (ranks the Top 100) */
+  fans: number;
   /** Most money ever held (for story quests) */
   peakMoney: number;
   /** Local day the daily counters belong to (YYYY-MM-DD) */
@@ -157,6 +159,7 @@ const START_STATE = (): CareerState => ({
   energy: LADDER[0].maxEnergy,
   energyAt: Date.now(),
   jobsDone: 0,
+  fans: 0,
   peakMoney: 500,
   dayKey: localDayKey(),
   dayJobs: 0,
@@ -182,6 +185,7 @@ export function loadCareer(): CareerState {
       energy: Math.max(0, Math.round(num(p.energy, base.energy))),
       energyAt: num(p.energyAt, base.energyAt),
       jobsDone: Math.max(0, Math.round(num(p.jobsDone, 0))),
+      fans: Math.max(0, Math.round(num(p.fans, 0))),
       peakMoney: Math.max(0, Math.round(num(p.peakMoney, num(p.money, base.money)))),
       dayKey: typeof p.dayKey === 'string' ? p.dayKey : base.dayKey,
       dayJobs: Math.max(0, Math.round(num(p.dayJobs, 0))),
@@ -232,6 +236,7 @@ export interface JobPayout {
   pay: number;
   xp: number;
   ws: number;
+  fans: number;
   styleMultiplier: number;
   merchBonus: boolean;
 }
@@ -245,6 +250,8 @@ export function computeJobPayout(job: CareerJob, fitScore: number, wearingOffici
     pay: Math.round(job.pay * styleMultiplier * merch),
     xp: Math.round(job.xp * (0.8 + 0.4 * s)),
     ws: job.ws,
+    // Fans love a great fit: 1× (weak) … 3× (perfect) the job's XP
+    fans: Math.round(job.xp * (1 + 2 * s)),
     styleMultiplier,
     merchBonus: wearingOfficialMerch,
   };
@@ -297,6 +304,7 @@ export function doJob(
     // Start the refill clock when dropping below full
     energyAt: current.energy >= capBefore ? now : current.energyAt,
     jobsDone: current.jobsDone + 1,
+    fans: current.fans + payout.fans,
     peakMoney: Math.max(current.peakMoney, current.money + payout.pay),
     dayJobs: current.dayJobs + 1,
     dayMerchJobs: current.dayMerchJobs + (wearingOfficialMerch ? 1 : 0),
@@ -325,6 +333,14 @@ export function formatMoney(amount: number, compact = false): string {
     return `$${k >= 100 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}K`;
   }
   return `$${n.toLocaleString()}`;
+}
+
+export function formatFans(n: number): string {
+  const v = Math.max(0, Math.round(n));
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (v >= 10_000) return `${Math.round(v / 1000)}K`;
+  if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return v.toLocaleString();
 }
 
 export function formatCountdown(ms: number): string {
