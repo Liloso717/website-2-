@@ -4,9 +4,10 @@
  */
 
 import React from 'react';
-import { Coins, DollarSign, Zap } from 'lucide-react';
+import { Coins, DollarSign, Users, Zap } from 'lucide-react';
 import {
   formatCountdown,
+  formatFans,
   formatMoney,
   levelFromXp,
   tierForLevel,
@@ -17,10 +18,10 @@ interface CareerHudProps {
   career: CareerState;
   availableWs: number;
   msToBolt: number;
-  onOpen: (tab: 'jobs' | 'ladder') => void;
+  onOpen: (tab: 'jobs' | 'ladder' | 'top100') => void;
 }
 
-/** Slim career top bar: Money · W's · Level (+XP bar, ladder rung) · Energy. */
+/** Slim career top bar: Money · W's · Fans · Level (+XP bar, ladder rung) · Energy. */
 export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToBolt, onOpen }) => {
   const { level, intoLevel, needed } = levelFromXp(career.xp);
   const tier = tierForLevel(level);
@@ -28,14 +29,14 @@ export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToB
   const full = career.energy >= tier.maxEnergy;
 
   const pill =
-    'h-9 min-w-0 inline-flex items-center gap-1.5 pl-1 pr-2.5 rounded-full bg-[#061D5C] text-white text-[13px] font-bold tabular-nums cursor-pointer hover:bg-[#0A2770] transition-colors';
-  const icon = 'w-7 h-7 shrink-0 rounded-full flex items-center justify-center';
+    'h-9 min-w-0 inline-flex items-center gap-1 pl-0.5 pr-1.5 sm:pl-1 sm:pr-2.5 rounded-full bg-[#061D5C] text-white text-[12px] sm:text-[13px] font-bold tabular-nums cursor-pointer hover:bg-[#0A2770] transition-colors';
+  const icon = 'w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full flex items-center justify-center';
 
   return (
     <div
       role="group"
       aria-label="Career stats"
-      className="shrink-0 w-full rounded-2xl bg-[#0D2F8A] border-2 border-[#061D5C] px-1.5 py-1.5 grid grid-cols-4 gap-1 sm:gap-1.5"
+      className="shrink-0 w-full rounded-2xl bg-[#0D2F8A] border-2 border-[#061D5C] px-1 py-1 sm:px-1.5 sm:py-1.5 grid grid-cols-5 gap-1 sm:gap-1.5"
     >
       <button type="button" onClick={() => onOpen('jobs')} className={pill} aria-label={`Money ${formatMoney(career.money)}. Open jobs`}>
         <span className={`${icon} bg-[#34C786] text-[#063B24]`}>
@@ -51,6 +52,18 @@ export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToB
         <span className="truncate">
           {availableWs >= 10000 ? `${Math.round(availableWs / 1000)}K` : availableWs.toLocaleString()}
         </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onOpen('top100')}
+        className={pill}
+        aria-label={`${career.fans.toLocaleString()} fans. Open the Top 100`}
+      >
+        <span className={`${icon} bg-[#C9A7F5] text-[#26215C]`}>
+          <Users className="w-4 h-4" />
+        </span>
+        <span className="truncate">{formatFans(career.fans)}</span>
       </button>
 
       <button

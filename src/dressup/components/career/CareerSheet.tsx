@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Check, Coins, Crown, Lock, Sparkles, Star, Trophy, X, Zap } from 'lucide-react';
+import { CareerTop100 } from '../../../components/CareerTop100';
 import {
   CAREER_JOBS,
   CAREER_QUESTS,
@@ -12,6 +13,7 @@ import {
   LADDER,
   computeJobPayout,
   formatCountdown,
+  formatFans,
   formatMoney,
   levelFromXp,
   questStatus,
@@ -22,7 +24,7 @@ import {
   type LadderTierId,
 } from '../../career/careerMode';
 
-export type CareerTab = 'jobs' | 'quests' | 'ladder';
+export type CareerTab = 'jobs' | 'quests' | 'ladder' | 'top100';
 
 interface CareerSheetProps {
   tab: CareerTab;
@@ -40,6 +42,9 @@ interface CareerSheetProps {
   onRefill: () => void;
   onClaimQuest: (questId: string) => void;
   onOpenWardrobe: () => void;
+  /** Has a WClub Social profile (needed to appear on the Top 100) */
+  hasSocialProfile: boolean;
+  onOpenSocialApp?: () => void;
 }
 
 const TIER_COLORS: Record<LadderTierId, string> = {
@@ -76,6 +81,8 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
   onRefill,
   onClaimQuest,
   onOpenWardrobe,
+  hasSocialProfile,
+  onOpenSocialApp,
 }) => {
   const { level, intoLevel, needed } = levelFromXp(career.xp);
   const tier = tierForLevel(level);
@@ -122,7 +129,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
               {tier.name}
             </h2>
             <p className="text-[12px] font-semibold text-[#3B4E86] leading-tight">
-              Lv {level} · {intoLevel}/{needed} XP · {formatMoney(career.money)} · {availableWs.toLocaleString()} W&apos;s
+              Lv {level} · {formatFans(career.fans)} fans · {formatMoney(career.money)} · {availableWs.toLocaleString()} W&apos;s
             </p>
           </div>
           <button
@@ -139,6 +146,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
           {tabBtn('jobs', 'Jobs')}
           {tabBtn('quests', 'Quests', readyQuests)}
           {tabBtn('ladder', 'Ladder')}
+          {tabBtn('top100', 'Top 100')}
         </div>
         <p aria-live="polite" aria-atomic="true" className="min-h-[18px] text-[13px] font-bold text-[#1F7A4D]">
           {notice ?? ''}
@@ -206,6 +214,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                         <span className="px-2 py-0.5 rounded-full bg-[#EAF3DE] text-[#27500A]">+{formatMoney(payout.pay)}</span>
                         <span className="px-2 py-0.5 rounded-full bg-[#FCEBEB] text-[#791F1F]">+{payout.xp} XP</span>
                         <span className="px-2 py-0.5 rounded-full bg-[#FAEEDA] text-[#633806]">+{payout.ws} W&apos;s</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#EEEDFE] text-[#3C3489]">+{formatFans(payout.fans)} fans</span>
                       </div>
                     </div>
                     <span className={`shrink-0 px-2 py-0.5 rounded-full text-[12px] font-black ${TIER_COLORS[job.tier]}`}>
@@ -275,6 +284,14 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
               </div>
             ))}
           </>
+        )}
+
+        {tab === 'top100' && (
+          <CareerTop100
+            hasProfile={hasSocialProfile}
+            onCreateProfile={onOpenSocialApp}
+            compact
+          />
         )}
 
         {tab === 'ladder' && (

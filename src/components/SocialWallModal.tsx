@@ -10,6 +10,7 @@ import {
   type DirectThread,
 } from '../services/collabDeals';
 import { CollabStatusBadge, DirectThreadView, useLatestCollabOffers } from './CollabOffersBoard';
+import { CareerTop100 } from './CareerTop100';
 import { WClubSocialLooksGrid } from './WClubSocialLooksGrid';
 import { CrayonTileButton, type CrayonTileColor } from '../dressup/components/CrayonTileButton';
 import { ensureGuestAuth } from '../firebase';
@@ -477,7 +478,7 @@ export function SocialWallModal({
     return 'chat';
   });
   const [chatSubView, setChatSubView] = useState<
-    'looks' | 'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
+    'looks' | 'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions' | 'top100'
   >(
     initialSectionTab === 'profile'
       ? 'profile'
@@ -1157,7 +1158,7 @@ export function SocialWallModal({
   };
 
   const isSocialFeedMode =
-    (sectionTab === 'chat' && (chatSubView === 'looks' || chatSubView === 'feed' || chatSubView === 'deals')) ||
+    (sectionTab === 'chat' && (chatSubView === 'looks' || chatSubView === 'feed' || chatSubView === 'deals' || chatSubView === 'top100')) ||
     sectionTab === 'notes' ||
     sectionTab === 'forum' ||
     sectionTab === 'suggestions';
@@ -1172,6 +1173,8 @@ export function SocialWallModal({
     sectionTab === 'chat'
       ? chatSubView === 'looks'
         ? 'WClub Social · Fits'
+        : chatSubView === 'top100'
+        ? 'WClub Social · Top 100'
         : chatSubView === 'deals'
         ? 'Talent & Deals'
         : chatSubView === 'feed'
@@ -2170,7 +2173,7 @@ export function SocialWallModal({
       <div
         role="tablist"
         aria-label="WClub Social tabs"
-        className="grid grid-cols-3 gap-2 px-3 sm:px-4 py-2.5 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1]/90"
+        className="grid grid-cols-4 gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1]/90"
       >
         {(
           [
@@ -2195,6 +2198,18 @@ export function SocialWallModal({
                 setSectionTab('chat');
                 setChatSubView('feed');
                 setFeedTab('for-you');
+                setShowAppMenu(false);
+                onTriggerHaptic(5);
+              },
+            },
+            {
+              id: 'top100',
+              label: 'Top 100',
+              tileColor: 'violet' as CrayonTileColor,
+              active: sectionTab === 'chat' && chatSubView === 'top100',
+              onClick: () => {
+                setSectionTab('chat');
+                setChatSubView('top100');
                 setShowAppMenu(false);
                 onTriggerHaptic(5);
               },
@@ -2324,7 +2339,13 @@ export function SocialWallModal({
               : 'p-3.5 sm:p-4 space-y-3.5 pb-20 overflow-visible'
           }
         >
-          {chatSubView === 'looks' ? (
+          {chatSubView === 'top100' ? (
+            <CareerTop100
+              hasProfile={Boolean(listenerProfile?.handle)}
+              onPlay={() => onNavigateModal('shop')}
+              onCreateProfile={openSocialProfileTab}
+            />
+          ) : chatSubView === 'looks' ? (
             <WClubSocialLooksGrid
               listenerProfile={listenerProfile}
               onNavigateModal={onNavigateModal}
