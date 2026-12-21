@@ -78,6 +78,7 @@ import {
   loadVirtualWallet,
   saveVirtualWallet,
   spendWsForAdSkip,
+  addBonusWsToVirtualWallet,
   subscribeVirtualWallet,
   VirtualWalletState,
 } from './utils/virtualWallet';
@@ -87,6 +88,26 @@ import {
   saveBestRunwayReportCard,
 } from './utils/runwayReportCard';
 import { recordDailyFitcheckGrade } from './utils/dailyFitcheck';
+import {
+  CAREER_UPDATED_EVENT,
+  ENERGY_REFILL_COST_WS,
+  claimQuest,
+  doJob,
+  formatMoney,
+  levelFromXp,
+  loadCareer,
+  msToNextBolt,
+  refillEnergy,
+  regenEnergy,
+  rollDay,
+  saveCareer,
+  tierForLevel,
+  type CareerJob,
+  type CareerState,
+} from './career/careerMode';
+import { CareerHud } from './components/career/CareerHud';
+import { CareerSheet, type CareerTab } from './components/career/CareerSheet';
+import { isOfficialMerchItem } from './data/productArt';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 const DryCleaningRackStudio = lazyWithRetry(() =>
@@ -566,6 +587,28 @@ export function DressUpStudio({
   }, [rackOrders]);
 
   // Avatar Mode Virtual W's Wallet (Avatar model shop uses virtual W's balance; IRL Model mode uses real USD)
+  // Fame career mode (jobs, energy, level, ladder, quests)
+  const [career, setCareer] = useState<CareerState>(() => loadCareer());
+  const [careerTab, setCareerTab] = useState<CareerTab | null>(null);
+  const [careerNotice, setCareerNotice] = useState<string | null>(null);
+  const [careerNow, setCareerNow] = useState(() => Date.now());
+  useEffect(() => {
+    const sync = () => setCareer(loadCareer());
+    window.addEventListener(CAREER_UPDATED_EVENT, sync);
+    return () => window.removeEventListener(CAREER_UPDATED_EVENT, sync);
+  }, []);
+  const careerLive = useMemo(
+    () => rollDay(regenEnergy(career, careerNow), careerNow),
+    [career, careerNow]
+  );
+  const careerEnergyCap = tierForLevel(levelFromXp(careerLive.xp).level).maxEnergy;
+  // Tick once a second only while the refill countdown matters
+  useEffect(() => {
+    if (careerLive.energy >= careerEnergyCap && !careerTab) return;
+    const id = window.setInterval(() => setCareerNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [careerLive.energy, careerEnergyCap, careerTab]);
+
   const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() =>
     loadVirtualWallet()
   );
@@ -1416,6 +1459,64 @@ export function DressUpStudio({
     [equippedItems, colorwayId, backdropId, activePoseId, dripStats, editionTitle]
   );
 
+  // ---- Career mode actions ----
+  const wearingOfficialMerch = useMemo(
+    () => equippedItems.some((eq) => isOfficialMerchItem(eq.itemId)),
+    [equippedItems]
+  );
+  const commitCareer = useCallback((next: CareerState) => {
+    setCareer(next);
+    setCareerNow(Date.now());
+    saveCareer(next);
+  }, []);
+  const handleCareerJob = useCallback(
+    (job: CareerJob) => {
+      const topGrade = ['A', 'S', 'S+'].includes(liveFitReport.grade);
+      const res = doJob(careerLive, job, liveFitReport.totalScore, wearingOfficialMerch, topGrade);
+      if (!res) {
+        setCareerNotice('Not enough energy for that job yet.');
+        return;
+      }
+      commitCareer(res.state);
+      if (res.payout.ws > 0) setVirtualWallet(addBonusWsToVirtualWallet(res.payout.ws));
+      haptics.triggerBuy();
+      const level = levelFromXp(res.state.xp).level;
+      setCareerNotice(
+        res.newTier
+          ? `You made the ${res.newTier.name}! Level ${level}.`
+          : res.leveledUp
+          ? `Level up! You're Level ${level}.`
+          : `${job.title}: +${formatMoney(res.payout.pay)}, +${res.payout.xp} XP, +${res.payout.ws} W's`
+      );
+    },
+    [careerLive, liveFitReport, wearingOfficialMerch, commitCareer, haptics]
+  );
+  const handleCareerRefill = useCallback(() => {
+    if (availableWs < ENERGY_REFILL_COST_WS) {
+      setCareerNotice(`You need ${ENERGY_REFILL_COST_WS} W's to refill energy.`);
+      return;
+    }
+    const nextWallet = { ...virtualWallet, spentWs: virtualWallet.spentWs + ENERGY_REFILL_COST_WS };
+    saveVirtualWallet(nextWallet);
+    setVirtualWallet(nextWallet);
+    commitCareer(refillEnergy(careerLive));
+    haptics.triggerTap();
+    setCareerNotice('Energy refilled.');
+  }, [availableWs, virtualWallet, careerLive, commitCareer, haptics]);
+  const handleClaimCareerQuest = useCallback(
+    (questId: string) => {
+      const res = claimQuest(careerLive, questId);
+      if (!res) return;
+      commitCareer(res.state);
+      if (res.ws > 0) setVirtualWallet(addBonusWsToVirtualWallet(res.ws));
+      haptics.triggerBuy();
+      setCareerNotice(
+        res.leveledUp ? `Quest done. Level up! You're Level ${levelFromXp(res.state.xp).level}.` : 'Quest reward claimed.'
+      );
+    },
+    [careerLive, commitCareer, haptics]
+  );
+
   const wardrobeGpa = useMemo(
     () =>
       evaluateWardrobeGpa({
@@ -1547,6 +1648,36 @@ export function DressUpStudio({
         } flex flex-col transition-colors duration-500 topographic-paper-bg text-[#1B1815]`}
       >
       <CrayonSvgDefs />
+
+      {/* CAREER SHEET — jobs, quests and fame ladder */}
+      {careerTab && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setCareerTab(null)}
+            className="absolute inset-0 z-[72] bg-[#1B1815]/35"
+          />
+          <CareerSheet
+            tab={careerTab}
+            onTab={(t) => setCareerTab(t)}
+            onClose={() => setCareerTab(null)}
+            career={careerLive}
+            availableWs={availableWs}
+            msToBolt={msToNextBolt(careerLive, careerNow)}
+            fitScore={liveFitReport.totalScore}
+            fitGrade={liveFitReport.grade}
+            wearingOfficialMerch={wearingOfficialMerch}
+            notice={careerNotice}
+            onDoJob={handleCareerJob}
+            onRefill={handleCareerRefill}
+            onClaimQuest={handleClaimCareerQuest}
+            onOpenWardrobe={() => {
+              setCareerTab(null);
+              setIsWardrobeOpen(true);
+            }}
+          />
+        </>
+      )}
 
       {/* LOOKBOOK DRAWER — slides up over Dress Up Fit Check */}
       <AnimatePresence>
@@ -1856,6 +1987,20 @@ export function DressUpStudio({
             </StudioTooltip>
           </div>
         </header>
+
+        {studioMode === 'queue' && (
+          <CareerHud
+            career={careerLive}
+            availableWs={availableWs}
+            msToBolt={msToNextBolt(careerLive, careerNow)}
+            onOpen={(tab) => {
+              haptics.triggerTap();
+              setLookbookDrawerTab(null);
+              setCareerNotice(null);
+              setCareerTab(tab);
+            }}
+          />
+        )}
 
         {/* Whisper-Quiet Dismissible Contextual Navigation Tip Bar (Hidden in Fit Check so the model commands maximum focus) */}
         {showNavTipBar && studioMode !== 'queue' && studioMode !== 'rankings' && (
@@ -2300,8 +2445,8 @@ export function DressUpStudio({
                         </button>
                       </div>
 
-                      {/* Undo, Audio & Help Row */}
-                      <div className="pt-1.5 border-t border-[#1B1815]/12 grid grid-cols-3 gap-1.5">
+                      {/* Undo & Help Row (dress-up has no sound effects) */}
+                      <div className="pt-1.5 border-t border-[#1B1815]/12 grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -2312,18 +2457,6 @@ export function DressUpStudio({
                         >
                           <Undo2 className="w-3.5 h-3.5" />
                           <span>Undo</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleToggleMute}
-                          className="h-8 rounded-xl bg-white/80 hover:bg-white border border-[#1B1815]/20 inline-flex items-center justify-center gap-1 text-[12px] font-bold text-[#1B1815] cursor-pointer"
-                        >
-                          {muted ? (
-                            <VolumeX className="w-3.5 h-3.5" />
-                          ) : (
-                            <Volume2 className="w-3.5 h-3.5" />
-                          )}
-                          <span>{muted ? 'Muted' : 'SFX'}</span>
                         </button>
                         <button
                           type="button"

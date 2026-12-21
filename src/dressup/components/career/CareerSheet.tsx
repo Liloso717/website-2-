@@ -1,0 +1,331 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React from 'react';
+import { Check, Coins, Crown, Lock, Sparkles, Star, Trophy, X, Zap } from 'lucide-react';
+import {
+  CAREER_JOBS,
+  CAREER_QUESTS,
+  ENERGY_REFILL_COST_WS,
+  LADDER,
+  computeJobPayout,
+  formatCountdown,
+  formatMoney,
+  levelFromXp,
+  questStatus,
+  tierForLevel,
+  tierIndex,
+  type CareerJob,
+  type CareerState,
+  type LadderTierId,
+} from '../../career/careerMode';
+
+export type CareerTab = 'jobs' | 'quests' | 'ladder';
+
+interface CareerSheetProps {
+  tab: CareerTab;
+  onTab: (tab: CareerTab) => void;
+  onClose: () => void;
+  career: CareerState;
+  availableWs: number;
+  msToBolt: number;
+  fitScore: number;
+  fitGrade: string;
+  wearingOfficialMerch: boolean;
+  /** Latest message (job paid, level up, quest claimed…) */
+  notice: string | null;
+  onDoJob: (job: CareerJob) => void;
+  onRefill: () => void;
+  onClaimQuest: (questId: string) => void;
+  onOpenWardrobe: () => void;
+}
+
+const TIER_COLORS: Record<LadderTierId, string> = {
+  E: 'bg-[#EFEFEF] text-[#444444]',
+  D: 'bg-[#E6F1FB] text-[#0C447C]',
+  C: 'bg-[#EEEDFE] text-[#3C3489]',
+  B: 'bg-[#FBEAF0] text-[#72243E]',
+  A: 'bg-[#FAEEDA] text-[#633806]',
+};
+
+function rewardText(r: { money?: number; xp?: number; ws?: number }): string {
+  return [
+    r.money ? `+${formatMoney(r.money)}` : '',
+    r.xp ? `+${r.xp} XP` : '',
+    r.ws ? `+${r.ws} W's` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Career bottom sheet: Jobs, Quests and the E-list → A-list ladder. */
+export const CareerSheet: React.FC<CareerSheetProps> = ({
+  tab,
+  onTab,
+  onClose,
+  career,
+  availableWs,
+  msToBolt,
+  fitScore,
+  fitGrade,
+  wearingOfficialMerch,
+  notice,
+  onDoJob,
+  onRefill,
+  onClaimQuest,
+  onOpenWardrobe,
+}) => {
+  const { level, intoLevel, needed } = levelFromXp(career.xp);
+  const tier = tierForLevel(level);
+  const myTierIdx = tierIndex(tier.id);
+  const nextTier = LADDER[myTierIdx + 1] ?? null;
+  const full = career.energy >= tier.maxEnergy;
+  const readyQuests = CAREER_QUESTS.filter((q) => questStatus(q, career) === 'ready').length;
+
+  // Show jobs up to one rung above you (locked) so there's something to aim for
+  const visibleJobs = CAREER_JOBS.filter((j) => tierIndex(j.tier) <= myTierIdx + 1);
+
+  const tabBtn = (id: CareerTab, label: string, badge?: number) => (
+    <button
+      key={id}
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => onTab(id)}
+      className={`relative flex-1 h-10 rounded-xl text-[13px] font-extrabold cursor-pointer transition-colors ${
+        tab === id ? 'bg-[#0D2F8A] text-[#8CF7BE]' : 'bg-white text-[#0D2F8A] hover:bg-[#EEF3FF]'
+      }`}
+    >
+      {label}
+      {badge ? (
+        <span className="absolute -top-1.5 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#E11D48] text-white text-[11px] font-black flex items-center justify-center">
+          {badge}
+        </span>
+      ) : null}
+    </button>
+  );
+
+  return (
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-label="Career: jobs, quests and fame ladder"
+      className="absolute inset-x-0 bottom-0 z-[73] h-[86%] flex flex-col rounded-t-2xl bg-[#F4EEE0] border-t-2 border-x-2 border-[#0D2F8A] shadow-[0_-12px_32px_rgba(13,47,138,0.28)] overflow-hidden"
+    >
+      {/* Header */}
+      <div className="shrink-0 px-3 pt-2 pb-2.5 border-b border-[#0D2F8A]/15 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-display font-extrabold text-base text-[#061D5C] leading-tight truncate">
+              {tier.name}
+            </h2>
+            <p className="text-[12px] font-semibold text-[#3B4E86] leading-tight">
+              Lv {level} · {intoLevel}/{needed} XP · {formatMoney(career.money)} · {availableWs.toLocaleString()} W&apos;s
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close career"
+            className="shrink-0 inline-flex items-center gap-1 h-10 px-3 rounded-full bg-white border-2 border-[#061D5C] text-[13px] font-extrabold text-[#061D5C] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+            <span>Back to Fit</span>
+          </button>
+        </div>
+        <div role="tablist" aria-label="Career sections" className="flex gap-1.5">
+          {tabBtn('jobs', 'Jobs')}
+          {tabBtn('quests', 'Quests', readyQuests)}
+          {tabBtn('ladder', 'Ladder')}
+        </div>
+        <p aria-live="polite" aria-atomic="true" className="min-h-[18px] text-[13px] font-bold text-[#1F7A4D]">
+          {notice ?? ''}
+        </p>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3 space-y-2.5">
+        {tab === 'jobs' && (
+          <>
+            {/* Energy + current fit */}
+            <div className="rounded-xl bg-white border border-[#0D2F8A]/15 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-[14px] font-extrabold text-[#061D5C]">
+                  <Zap className="w-4 h-4 text-[#185FA5]" />
+                  Energy {career.energy}/{tier.maxEnergy}
+                </div>
+                <span className="text-[12px] font-semibold text-[#3B4E86]">
+                  {full ? 'Full' : `+1 in ${formatCountdown(msToBolt)}`}
+                </span>
+              </div>
+              {!full && (
+                <button
+                  type="button"
+                  onClick={onRefill}
+                  disabled={availableWs < ENERGY_REFILL_COST_WS}
+                  className="w-full h-10 rounded-lg border border-[#0D2F8A]/25 bg-[#F5F7FF] hover:bg-[#EEF3FF] disabled:opacity-50 text-[13px] font-bold text-[#0D2F8A] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Coins className="w-4 h-4" />
+                  Refill energy · {ENERGY_REFILL_COST_WS} W&apos;s
+                </button>
+              )}
+              <div className="pt-2 border-t border-[#0D2F8A]/10 text-[13px] text-[#1B1815] leading-snug">
+                Your fit: <strong>{fitGrade}</strong> · {Math.round(fitScore)}/100 → pay ×
+                {(0.6 + 0.8 * Math.max(0, Math.min(100, fitScore)) / 100).toFixed(2)}
+                {wearingOfficialMerch ? (
+                  <span className="text-[#1F7A4D] font-bold"> · W Club merch +25%</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onOpenWardrobe}
+                    className="block mt-1 text-[12px] font-bold text-[#0D2F8A] underline underline-offset-2 cursor-pointer"
+                  >
+                    Wear official W Club merch for +25% pay
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {visibleJobs.map((job) => {
+              const locked = tierIndex(job.tier) > myTierIdx;
+              const payout = computeJobPayout(job, fitScore, wearingOfficialMerch);
+              const noEnergy = career.energy < job.energy;
+              return (
+                <div
+                  key={job.id}
+                  className={`rounded-xl bg-white border border-[#0D2F8A]/15 p-3 ${locked ? 'opacity-60' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-extrabold text-[#1B1815] leading-snug">
+                        {locked && <Lock className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />}
+                        {job.title}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1 text-[12px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#EAF3DE] text-[#27500A]">+{formatMoney(payout.pay)}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#FCEBEB] text-[#791F1F]">+{payout.xp} XP</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#FAEEDA] text-[#633806]">+{payout.ws} W&apos;s</span>
+                      </div>
+                    </div>
+                    <span className={`shrink-0 px-2 py-0.5 rounded-full text-[12px] font-black ${TIER_COLORS[job.tier]}`}>
+                      {job.tier}-List
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onDoJob(job)}
+                    disabled={locked || noEnergy}
+                    className="mt-2 w-full h-10 rounded-lg bg-[#0D2F8A] hover:bg-[#061D5C] disabled:bg-[#9AA6C8] text-white text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <Zap className="w-4 h-4 text-[#8CF7BE]" />
+                    {locked
+                      ? `Unlocks at ${job.tier}-List`
+                      : noEnergy
+                      ? `Needs ${job.energy} energy`
+                      : `Do job · ${job.energy} energy`}
+                  </button>
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {tab === 'quests' && (
+          <>
+            {(['daily', 'story'] as const).map((kind) => (
+              <div key={kind} className="space-y-2">
+                <h3 className="text-[13px] font-extrabold text-[#061D5C] uppercase tracking-wide">
+                  {kind === 'daily' ? 'Daily quests · reset at midnight' : 'Story quests · with Mrbiggs717o'}
+                </h3>
+                {CAREER_QUESTS.filter((q) => q.kind === kind).map((q) => {
+                  const status = questStatus(q, career);
+                  const prog = Math.min(q.target, q.progress(career));
+                  return (
+                    <div key={q.id} className="rounded-xl bg-white border border-[#0D2F8A]/15 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-extrabold text-[#1B1815]">{q.title}</div>
+                          <div className="text-[12px] text-[#5C5346] leading-snug">{q.detail}</div>
+                          <div className="text-[12px] font-bold text-[#0D2F8A] mt-1">{rewardText(q.reward)}</div>
+                        </div>
+                        {q.target > 1 && status === 'open' && (
+                          <span className="shrink-0 text-[12px] font-bold text-[#3B4E86] tabular-nums">
+                            {prog}/{q.target}
+                          </span>
+                        )}
+                      </div>
+                      {status === 'ready' ? (
+                        <button
+                          type="button"
+                          onClick={() => onClaimQuest(q.id)}
+                          className="mt-2 w-full h-10 rounded-lg bg-[#34C786] hover:bg-[#23B574] text-[#063B24] text-[13px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Trophy className="w-4 h-4" />
+                          Claim reward
+                        </button>
+                      ) : status === 'claimed' ? (
+                        <div className="mt-2 text-[12px] font-bold text-[#1F7A4D] inline-flex items-center gap-1">
+                          <Check className="w-3.5 h-3.5" /> Claimed
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </>
+        )}
+
+        {tab === 'ladder' && (
+          <>
+            <p className="text-[13px] text-[#1B1815] leading-snug">{tier.mentorTip}</p>
+            {[...LADDER].reverse().map((t) => {
+              const idx = tierIndex(t.id);
+              const isYou = t.id === tier.id;
+              const locked = idx > myTierIdx;
+              const jobs = CAREER_JOBS.filter((j) => j.tier === t.id).map((j) => j.title);
+              return (
+                <div key={t.id} className="flex gap-2.5 items-stretch">
+                  <div className={`w-14 shrink-0 rounded-xl flex flex-col items-center justify-center font-black ${TIER_COLORS[t.id]}`}>
+                    <span className="text-xl leading-none">{t.id}</span>
+                    <span className="text-[11px] font-bold mt-0.5">Lv {t.minLevel}+</span>
+                  </div>
+                  <div
+                    className={`flex-1 min-w-0 rounded-xl bg-white p-2.5 ${
+                      isYou ? 'border-2 border-[#0D2F8A]' : 'border border-[#0D2F8A]/15'
+                    } ${locked ? 'opacity-60' : ''}`}
+                  >
+                    <div className="text-[14px] font-extrabold text-[#1B1815] flex items-center gap-1.5 flex-wrap">
+                      {locked ? <Lock className="w-3.5 h-3.5" /> : idx < myTierIdx ? <Check className="w-3.5 h-3.5 text-[#1F7A4D]" /> : <Star className="w-3.5 h-3.5 text-[#E8A317]" />}
+                      {t.name}
+                      {isYou && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[11px] font-black">You · Lv {level}</span>
+                      )}
+                    </div>
+                    <div className="text-[12px] text-[#5C5346] leading-snug mt-0.5">
+                      {t.blurb} · Jobs: {jobs.join(', ')} · Energy bar {t.maxEnergy}
+                    </div>
+                    {isYou && nextTier && (
+                      <div className="mt-1.5 text-[12px] font-bold text-[#0D2F8A]">
+                        {nextTier.minLevel - level} {nextTier.minLevel - level === 1 ? 'level' : 'levels'} to {nextTier.id}-List
+                      </div>
+                    )}
+                    {isYou && !nextTier && (
+                      <div className="mt-1.5 text-[12px] font-bold text-[#633806] inline-flex items-center gap-1">
+                        <Crown className="w-3.5 h-3.5" /> Top of the ladder
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            <p className="text-[12px] text-[#5C5346] inline-flex items-center gap-1">
+              <Sparkles className="w-3.5 h-3.5" /> Better graded fits pay more and level you faster.
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};
