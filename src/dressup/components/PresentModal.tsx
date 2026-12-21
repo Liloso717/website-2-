@@ -67,7 +67,7 @@ import {
 } from '../utils/virtualWallet';
 import { SafeVideoPlayer } from '../../components/SafeVideoPlayer';
 import { IRL_MODEL_LOOKS, IrlModelLook } from '../data/irlModels';
-import { IrlOrderDetailsReceipt } from './IrlOrderDetailsReceipt';
+import { IrlOutfitReceipt } from './IrlOutfitReceipt';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
 import { CarStageBackdrop } from './CarStageBackdrop';
 import { FloatingJadeEmerald } from './FloatingJadeEmerald';
@@ -199,6 +199,10 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   } | null>(null);
 
   const isAvatarVirtualShop = !irlModelLook;
+  // IRL orders have one Outfit Receipt; old links to the IRL invoice land there
+  useEffect(() => {
+    if (!isAvatarVirtualShop && presentTab === 'irl-invoice') setPresentTab('invoice');
+  }, [isAvatarVirtualShop, presentTab]);
   const ownedSet = useMemo(
     () => new Set(ownedAvatarItemIds),
     [ownedAvatarItemIds]
@@ -527,8 +531,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                 ]
               : [
                   { id: 'storefront' as const, icon: Store, shortLabel: 'Shop', fullLabel: 'IRL Shop' },
-                  { id: 'invoice' as const, icon: Receipt, shortLabel: 'Receipt', fullLabel: 'Order Details' },
-                  { id: 'irl-invoice' as const, icon: FileText, shortLabel: 'Invoice', fullLabel: 'IRL Invoice' },
+                  { id: 'invoice' as const, icon: Receipt, shortLabel: 'Receipt', fullLabel: 'Outfit Receipt' },
                   { id: 'turntable' as const, icon: RotateCw, shortLabel: 'Model', fullLabel: 'IRL Model' },
                 ]
             ).map((tab) => {
@@ -976,7 +979,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                     onBackToShop={() => setPresentTab('storefront')}
                   />
                 </div>
-              ) : presentTab === 'irl-invoice' ? (
+              ) : presentTab === 'irl-invoice' && isAvatarVirtualShop ? (
                 <div className="flex flex-col items-center">
                   <AvatarIrlWhereToBuyInvoice
                     key={isAvatarVirtualShop ? 'avatar-invoice' : `irl-invoice-${irlModelLook?.id}`}
@@ -998,19 +1001,17 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                     onBackToShop={() => setPresentTab('storefront')}
                   />
                 </div>
-              ) : presentTab === 'invoice' && irlModelLook ? (
-                <div className="flex flex-col items-center">
-                  <IrlOrderDetailsReceipt
+              ) : (presentTab === 'invoice' || presentTab === 'irl-invoice') && irlModelLook ? (
+                <div className="flex flex-col items-center w-full">
+                  <IrlOutfitReceipt
                     irlModelLook={irlModelLook}
                     catalogLines={rawDisplayedLines}
                     selectedSizes={selectedSizes}
                     onChangeSize={(itemId, sz) =>
                       setSelectedSizes((prev) => ({ ...prev, [itemId]: sz }))
                     }
-                    defaultCustomerName={memberDisplayName}
                     onPricingChange={setLiveReceiptPricing}
-                    onOrderPlaced={onOrderPlaced}
-                    onViewOnRack={onViewOnRack}
+                    onAffiliateClickOut={handleAffiliateClickOut}
                     onBack={() => setPresentTab('storefront')}
                   />
                 </div>
