@@ -263,20 +263,55 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
     [catalogLines, includedIds, quantities]
   );
 
+  // Estimate only: the item prices. Payment, shipping and tax happen on the
+  // store's own checkout (Printful), so this screen never adds its own.
   const pricing = useMemo<ReceiptPricingSummary>(() => {
     const subtotalCents = activeLines.reduce(
       (sum, line) => sum + Math.round(line.item.price * 100) * line.qty,
       0
     );
     const itemCount = activeLines.reduce((sum, line) => sum + line.qty, 0);
-    return computeReceiptPricing({
+    return {
       subtotalCents,
+      discountCents: 0,
+      discountCode: null,
+      shippingCents: 0,
+      feesCents: 0,
+      taxCents: 0,
+      totalChargedCents: subtotalCents,
       itemCount,
-      promoApplied,
-      promoCode: DEFAULT_PROMO_CODE,
-      shippingCarrier,
-    });
-  }, [activeLines, promoApplied, shippingCarrier]);
+      subtotal: subtotalCents / 100,
+      discount: 0,
+      shipping: 0,
+      fees: 0,
+      tax: 0,
+      totalCharged: subtotalCents / 100,
+    };
+  }, [activeLines]);
+
+  // Where each piece is actually bought (one link per store page)
+  const storeLinks = useMemo(() => {
+    const seen = new Map<string, { url: string; retailer: string; names: string[] }>();
+    for (const line of activeLines) {
+      const listing = getItemPartnerListing(line.item);
+      if (!listing.affiliateUrl) continue;
+      const entry = seen.get(listing.affiliateUrl);
+      if (entry) entry.names.push(line.item.name);
+      else
+        seen.set(listing.affiliateUrl, {
+          url: listing.affiliateUrl,
+          retailer: listing.retailer,
+          names: [line.item.name],
+        });
+    }
+    return Array.from(seen.values());
+  }, [activeLines]);
+  const [sentToStore, setSentToStore] = useState(false);
+  // 'Printful' when every piece is from the Printful store, otherwise generic wording
+  const storeName =
+    storeLinks.length > 0 && storeLinks.every((l) => /printful/i.test(l.retailer))
+      ? 'Printful'
+      : null;
 
   useEffect(() => {
     onPricingChange?.(pricing);
@@ -315,33 +350,14 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
     }, 1200);
   };
 
-  const handlePlaceIrlOrder = () => {
-    if (activeLines.length === 0) return;
-    const brandNames = Array.from(
-      new Set(activeLines.map((l) => getItemPartnerListing(l.item).brand))
-    );
-    const payload: CompletedReceiptPayload = {
-      receiptNo: orderCode,
-      customerName: customerName.trim() || 'Alex Sample (Demo)',
-      shippingDestination:
-        shippingAddress.trim() || '717 Demo Ave, Suite 100, Sample City, TN 00000',
-      shippingCarrier,
-      trackingCode,
-      orderDate,
-      purchasedItemIds: activeLines.map((l) => l.item.id),
-      purchasedItemNames: activeLines.map((l) =>
-        l.qty > 1 ? `${l.item.name} ×${l.qty}` : l.item.name
-      ),
-      totalAmount: pricing.totalCharged,
-      signatureDataUrl: '',
-      signatureText: customerName.trim() || 'W Club Member',
-      paymentMethod: 'Apple Pay · Visa 4321',
-      partnerBrandLabel: `TheWclubbiggs IRL × ${brandNames.join(' · ')}`,
-    };
+  const handleBuyOnStore = () => {
+    if (activeLines.length === 0 || storeLinks.length === 0) return;
     soundEngine.playStamp();
     haptics.triggerBuy();
-    const createdId = onOrderPlaced(payload);
-    setPlacedOrderId(createdId);
+    if (storeLinks.length === 1) {
+      window.open(storeLinks[0].url, '_blank', 'noopener,noreferrer');
+    }
+    setSentToStore(true);
   };
 
   return (
@@ -381,12 +397,10 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
       >
         <div className="min-w-0">
           <div className="text-[13.5px] font-bold text-[#111111] leading-snug">
-            {placedOrderId ? 'Shipped' : 'Ready to Ship · IRL Model Fit'}
+            {storeName ? `Ships from ${storeName} after you pay there` : 'Ships from the official store after you pay there'}
           </div>
           <p className="text-[12px] text-[#555555] leading-snug mt-0.5 truncate">
-            {placedOrderId
-              ? 'Documentation is circulating within customs for validation.'
-              : `${irlModelLook.title} · ${shippingCarrier} (${trackingCode})`}
+            You enter your address and pay on the store&apos;s secure checkout
           </p>
         </div>
         <ChevronRight
@@ -396,42 +410,14 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
         />
       </button>
 
-      {/* Expandable Logistics & Carrier Selector */}
+      {/* How buying works */}
       {showShippingDrawer && (
-        <div className="px-4 py-3 bg-[#FAFAFA] border-b border-[#EFEFEF] space-y-2 text-xs">
-          <div className="flex items-center justify-between gap-2 text-[#555555]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#111111]">
-              <Truck className="w-3.5 h-3.5 text-[#1D5CF2]" />
-              <span>IRL Lookbook Fulfillment</span>
-            </span>
-            <span className="font-mono text-[13px]">{trackingCode}</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label className="block">
-              <span className="block text-[12px] font-semibold uppercase tracking-wider text-[#767676] mb-1">
-                Shipping Carrier
-              </span>
-              <select
-                value={shippingCarrier}
-                onChange={(e) => setShippingCarrier(e.target.value)}
-                disabled={Boolean(placedOrderId)}
-                className="w-full h-8 px-2 bg-white border border-[#DDDDDD] rounded text-xs text-[#111111]"
-              >
-                {CARRIER_OPTIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {c} ({formatUsd(CARRIER_SHIPPING_CENTS[c] / 100)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex flex-col justify-end">
-              <div className="text-[13px] text-[#666666] leading-snug">
-                Model Reference: <strong className="text-[#111111]">{irlModelLook.title}</strong>
-                <br />
-                {irlModelLook.location} · {orderDate}
-              </div>
-            </div>
-          </div>
+        <div className="px-4 py-3 bg-[#FAFAFA] border-b border-[#EFEFEF] text-[13px] text-[#555555] leading-snug space-y-1">
+          <p>
+            This page is your order summary. Tap <strong className="text-[#111111]">Buy</strong> to open each
+            piece on its official store page, pick the same size, and pay there.
+          </p>
+          <p>Official W Club merch is printed, packed and shipped by Printful, who email you tracking. Shipping and tax are shown at checkout.</p>
         </div>
       )}
 
@@ -440,7 +426,7 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
         <div className="inline-flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-[#1D5CF2] shrink-0" />
           <span className="text-[16px] font-bold text-[#111111] tracking-[-0.01em]">
-            {placedOrderId ? 'Shipped' : 'Ready to Ship'}
+            {sentToStore ? `Finish paying on ${storeName ?? 'the store page'}` : 'Ready to buy'}
           </span>
         </div>
         <span className="text-[13px] text-[#767676]">
@@ -699,159 +685,73 @@ export const IrlOrderDetailsReceipt: React.FC<IrlOrderDetailsReceiptProps> = ({
           </span>
         </div>
         <div className="flex items-center justify-between text-[#555555]">
-          <button
-            type="button"
-            disabled={Boolean(placedOrderId)}
-            onClick={() => {
-              soundEngine.playTick();
-              setPromoApplied((p) => !p);
-            }}
-            className="text-left hover:underline cursor-pointer disabled:cursor-default"
-          >
-            Club Promo ({DEFAULT_PROMO_CODE}){' '}
-            {!placedOrderId && (
-              <span className="text-[12px] text-[#1D5CF2] ml-1">
-                {promoApplied ? 'Remove' : 'Apply'}
-              </span>
-            )}
-          </button>
-          <span className="tabular-nums font-semibold text-[#1D8A5A]">
-            {pricing.discountCents > 0 ? `-${formatUsd(pricing.discount)}` : '$0.00'}
-          </span>
-        </div>
-        <div className="flex items-center justify-between text-[#555555]">
-          <span>Shipping ({shippingCarrier})</span>
-          <span className="tabular-nums text-[#111111]">
-            {formatUsd(pricing.shipping)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between text-[#555555]">
-          <span>Logistics &amp; TN Tax (9.75%)</span>
-          <span className="tabular-nums text-[#111111]">
-            {formatUsd(pricing.fees + pricing.tax)}
-          </span>
+          <span>Shipping &amp; tax</span>
+          <span className="text-[#111111]">Added at {storeName ?? 'store'} checkout</span>
         </div>
         <div className="pt-2 border-t border-[#E6E6E6] flex items-baseline justify-between">
-          <span className="text-[13.5px] font-bold text-[#111111]">Order Total</span>
+          <span className="text-[13.5px] font-bold text-[#111111]">Estimated total</span>
           <span className="text-[17px] font-extrabold text-[#E85A1B] tabular-nums">
             {formatUsd(pricing.totalCharged)}
           </span>
         </div>
       </div>
 
-      {/* Demo Recipient Shipping Address & Phone */}
-      <div className="px-4 py-3 bg-white border-t border-[#EFEFEF] space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-[0.06em] text-[#555555]">
-            <MapPin className="w-3.5 h-3.5 text-[#111111]" />
-            <span>Recipient Address &amp; Phone</span>
-            <span className="px-1.5 py-[1px] bg-[#F3F4F6] border border-[#E5E7EB] text-[11px] font-mono font-bold text-[#555555]">
-              DEMO
-            </span>
+      {/* Bottom action: buy on the official store (payment happens there) */}
+      <div className="px-4 py-3 bg-[#FAFAFA] border-t border-[#EFEFEF] space-y-2.5">
+        {sentToStore && storeLinks.length > 0 && (
+          <div className="text-[13px] text-[#333333] leading-snug space-y-1.5">
+            <p className="font-semibold text-[#111111]">
+              {storeLinks.length === 1
+                ? `${storeName ?? 'The store page'} opened in a new tab: choose your size there and pay to finish.`
+                : 'Open each piece on its store page, choose your size and pay there:'}
+            </p>
+            <ul className="space-y-1">
+              {storeLinks.map((link) => (
+                <li key={link.url}>
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#1D5CF2] font-semibold hover:underline"
+                  >
+                    <span>{link.names.join(' + ')}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </a>
+                  <span className="text-[#767676]"> · {link.retailer}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          {!placedOrderId && (
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleBuyOnStore}
+            disabled={activeLines.length === 0 || storeLinks.length === 0}
+            className="flex-1 min-w-[200px] h-11 px-5 bg-[#111111] hover:bg-[#2A2825] disabled:opacity-45 text-white text-xs sm:text-[13px] font-bold tracking-[0.02em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>
+              {storeName ? `Buy on ${storeName}` : 'Continue to buy'} · est.{' '}
+              {formatUsd(pricing.totalCharged)}
+            </span>
+          </button>
+          {onBack && (
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playTick();
-                setEditingRecipient((v) => !v);
-              }}
-              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#1D5CF2] hover:underline cursor-pointer"
+              onClick={onBack}
+              className="h-11 px-4 border border-[#111111]/20 hover:border-[#111111] bg-white text-[#111111] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
-              <Pencil className="w-3 h-3" />
-              <span>{editingRecipient ? 'Done' : 'Edit'}</span>
+              Shop More
             </button>
           )}
         </div>
-
-        {editingRecipient && !placedOrderId ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Demo Recipient Name"
-              aria-label="Demo recipient name"
-              className="h-8 px-2.5 bg-[#FAFAFA] border border-[#DDDDDD] rounded text-xs text-[#111111]"
-            />
-            <input
-              type="text"
-              value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="(555) 014-7170"
-              aria-label="Demo recipient phone number"
-              className="h-8 px-2.5 bg-[#FAFAFA] border border-[#DDDDDD] rounded text-xs text-[#111111] font-mono"
-            />
-            <input
-              type="text"
-              value={shippingAddress}
-              onChange={(e) => setShippingAddress(e.target.value)}
-              placeholder="717 Demo Ave, Suite 100, Sample City, TN 00000"
-              aria-label="Demo shipping address"
-              className="sm:col-span-2 h-8 px-2.5 bg-[#FAFAFA] border border-[#DDDDDD] rounded text-xs text-[#111111]"
-            />
-          </div>
-        ) : (
-          <div className="text-[12px] leading-snug space-y-0.5 text-[#333333]">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-              <span className="font-bold text-[#111111]">{customerName}</span>
-              <span className="inline-flex items-center gap-1 font-mono text-[13px] text-[#555555]">
-                <Phone className="w-3 h-3 text-[#767676]" />
-                <span>{customerPhone}</span>
-                <span className="text-[12px] text-[#888888]">(Demo)</span>
-              </span>
-            </div>
-            <div className="text-[13px] text-[#555555]">
-              {shippingAddress}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Sticky Bottom Action Bar: Place IRL Order OR Track on 3D Order Rack */}
-      <div className="px-4 py-3 bg-[#FAFAFA] border-t border-[#EFEFEF] flex flex-wrap items-center gap-2">
-        {!placedOrderId ? (
-          <>
-            <button
-              type="button"
-              onClick={handlePlaceIrlOrder}
-              disabled={activeLines.length === 0}
-              className="flex-1 min-w-[200px] h-11 px-5 bg-[#111111] hover:bg-[#2A2825] disabled:opacity-45 text-white text-xs sm:text-[13px] font-bold tracking-[0.02em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <ShoppingBag className="w-4 h-4" />
-              <span>Place IRL Order · {formatUsd(pricing.totalCharged)}</span>
-            </button>
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="h-11 px-4 border border-[#111111]/20 hover:border-[#111111] bg-white text-[#111111] text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
-                Shop More
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => onViewOnRack(placedOrderId)}
-              className="flex-1 min-w-[200px] h-11 px-5 bg-[#111111] hover:bg-[#2A2825] text-white text-xs sm:text-[13px] font-bold tracking-[0.02em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Tag className="w-4 h-4" />
-              <span>Track on 3D Order Rack</span>
-            </button>
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="h-11 px-4 border border-[#111111]/20 hover:border-[#111111] bg-white text-[#111111] text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
-                Back to Look
-              </button>
-            )}
-          </>
-        )}
+        <p className="text-[12px] text-[#767676] leading-snug">
+          You&apos;re not charged on this site.{' '}
+          {storeName
+            ? `Payment, shipping and order emails come from ${storeName}.`
+            : 'Payment and shipping happen on each piece’s own store page.'}
+        </p>
       </div>
     </div>
   );

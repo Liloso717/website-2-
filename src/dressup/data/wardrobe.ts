@@ -1219,6 +1219,8 @@ export const WARDROBE_ITEMS: WardrobeItem[] = [
     baseWidthPct: 14,
     tagline:
       '16 fl oz (473 mL) health & wellness supplement drink — real fruit, vegetables, electrolytes, low in sugar & high protein · Nourish · Energize · Stay Fresh · Ships IRL.',
+    // No online store yet: orders go through the site's Contact page
+    affiliateUrl: '/?view=contact',
   },
   {
     id: 'wcb-vinyl-lp',

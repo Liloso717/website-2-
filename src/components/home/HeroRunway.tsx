@@ -131,7 +131,7 @@ export function HeroRunway({
             willChange: 'opacity',
           }}
         >
-          {/* Quiet Kicker + Demo / Concept Notice */}
+          {/* Quiet Kicker */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -140,7 +140,7 @@ export function HeroRunway({
           >
             <span>Nashville · Rap &amp; Pop</span>
             <span className="text-white/40">·</span>
-            <span className="text-white/90 font-semibold">Demo / Concept Preview</span>
+            <span className="text-white/90 font-semibold">Official Site</span>
           </motion.div>
 
           {/* Headline */}

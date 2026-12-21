@@ -182,10 +182,10 @@ export const TopHeader = React.memo(function TopHeader({
           pointerEvents: !mobileMenuOpen && heroScrollOpacity < 0.15 ? 'none' : 'auto',
         }}
       >
-        {/* Zone 1: Compact Brand Wordmark + Stacked Demo / Concept Label */}
+        {/* Zone 1: Compact Brand Wordmark + Stacked Tagline */}
         <button
           type="button"
-          title="Thewclubbiggs® — Interactive Demo & Concept Preview"
+          title="Thewclubbiggs® — Official Site"
           className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 flex-1 overflow-hidden bg-transparent border-0 py-0.5 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
           onClick={() => onNavigate('bio')}
         >
@@ -206,7 +206,7 @@ export const TopHeader = React.memo(function TopHeader({
               Thewclubbiggs®
             </span>
             <span className="text-[11px] sm:text-[11px] font-mono uppercase tracking-[0.12em] text-[#F7DF94]/90 leading-none mt-0.5 truncate">
-              Demo · Concept
+              Official Site
             </span>
           </span>
         </button>

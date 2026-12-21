@@ -406,8 +406,12 @@ export const PresentModal: React.FC<PresentModalProps> = ({
   const brandFilteredSubtotal = (displayedLinesCents + addonsCents) / 100;
   const isShowingBrandFilter =
     presentTab === 'storefront' && effectiveStorefrontBrand !== 'all';
+  // Real IRL products are paid on their own store's checkout, so show the item
+  // estimate here rather than a total with this site's own shipping and tax.
   const topHeaderTotal = isShowingBrandFilter
     ? brandFilteredSubtotal
+    : irlModelLook
+    ? activeReceiptPricing.subtotal
     : activeReceiptPricing.totalCharged;
 
   // Virtual W's totals for Avatar Mode shop
@@ -621,6 +625,8 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                       <div className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#666159]">
                         {isShowingBrandFilter
                           ? `${effectiveStorefrontBrand} Subtotal`
+                          : irlModelLook
+                          ? 'Estimated total · shipping & tax at checkout'
                           : presentTab === 'invoice'
                           ? 'Total Charged · Matches Receipt'
                           : 'Exact Issue Total · Incl. TN Tax & Logistics'}

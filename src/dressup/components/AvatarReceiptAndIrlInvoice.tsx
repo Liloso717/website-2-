@@ -1474,7 +1474,8 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
             )}
           </button>
 
-          {!directOrderId ? (
+          {/* Real IRL products are paid & shipped by their store, so no rack order is faked here */}
+          {isIrlModel ? null : !directOrderId ? (
             <button
               type="button"
               onClick={handleLogDirectItemsToRack}
@@ -1507,7 +1508,7 @@ export const AvatarIrlWhereToBuyInvoice: React.FC<
             className="flex-1 h-10 px-4 border border-[#0D2F8A]/30 hover:border-[#0D2F8A] bg-white text-[#0D2F8A] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Receipt className="w-3.5 h-3.5" />
-            <span>{isIrlModel ? 'View Receipt' : "View Virtual W's Receipt"}</span>
+            <span>{isIrlModel ? 'Order summary' : "View Virtual W's Receipt"}</span>
           </button>
           <button
             type="button"
