@@ -81,7 +81,8 @@ interface LiveCalendarModalProps {
 }
 
 const BOOKING_SERVICE_OPTIONS = [
-  'Live Performance / Show',
+  'Concert / Show',
+  'Special Occasion',
   'City Stop for Tour',
   'Meet & Greet',
   'Host IRL Meetup',

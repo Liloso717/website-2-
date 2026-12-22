@@ -10,7 +10,12 @@ import {
   type DirectThread,
 } from '../services/collabDeals';
 import { CollabStatusBadge, DirectThreadView, useLatestCollabOffers } from './CollabOffersBoard';
-import { CareerTop100 } from './CareerTop100';
+import { DressUpActivityFeed } from './DressUpActivityFeed';
+import {
+  countUnreadDressUpActivity,
+  DRESSUP_ACTIVITY_STORAGE_KEY,
+  DRESSUP_ACTIVITY_UPDATED_EVENT,
+} from '../dressup/career/careerNotifications';
 import { WClubSocialLooksGrid } from './WClubSocialLooksGrid';
 import { CrayonTileButton, type CrayonTileColor } from '../dressup/components/CrayonTileButton';
 import { ensureGuestAuth } from '../firebase';
@@ -478,7 +483,7 @@ export function SocialWallModal({
     return 'chat';
   });
   const [chatSubView, setChatSubView] = useState<
-    'looks' | 'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions' | 'top100'
+    'looks' | 'room' | 'feed' | 'deals' | 'following' | 'followers' | 'profile' | 'announcements' | 'mentions'
   >(
     initialSectionTab === 'profile'
       ? 'profile'
@@ -493,6 +498,24 @@ export function SocialWallModal({
   const [forumSubView, setForumSubView] = useState<'discussions' | 'ideas' | 'announcements'>('discussions');
   const [showAppMenu, setShowAppMenu] = useState(false);
   const [fitComposerOpen, setFitComposerOpen] = useState(false);
+  const [unreadDressUpCount, setUnreadDressUpCount] = useState<number>(() =>
+    countUnreadDressUpActivity()
+  );
+
+  useEffect(() => {
+    const syncUnread = () => setUnreadDressUpCount(countUnreadDressUpActivity());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === DRESSUP_ACTIVITY_STORAGE_KEY) syncUnread();
+    };
+    window.addEventListener(DRESSUP_ACTIVITY_UPDATED_EVENT, syncUnread);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(DRESSUP_ACTIVITY_UPDATED_EVENT, syncUnread);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const totalUnreadAlerts = unreadMentionCount + unreadDressUpCount;
 
   const openSocialProfileTab = () => {
     setSectionTab('chat');
@@ -1158,7 +1181,7 @@ export function SocialWallModal({
   };
 
   const isSocialFeedMode =
-    (sectionTab === 'chat' && (chatSubView === 'looks' || chatSubView === 'feed' || chatSubView === 'deals' || chatSubView === 'top100')) ||
+    (sectionTab === 'chat' && (chatSubView === 'looks' || chatSubView === 'feed' || chatSubView === 'deals')) ||
     sectionTab === 'notes' ||
     sectionTab === 'forum' ||
     sectionTab === 'suggestions';
@@ -1173,8 +1196,6 @@ export function SocialWallModal({
     sectionTab === 'chat'
       ? chatSubView === 'looks'
         ? 'WClub Social · Fits'
-        : chatSubView === 'top100'
-        ? 'WClub Social · Top 100'
         : chatSubView === 'deals'
         ? 'Talent & Deals'
         : chatSubView === 'feed'
@@ -1187,7 +1208,7 @@ export function SocialWallModal({
           : 'Private Messages'
         : chatSubView === 'announcements'
         ? 'Updates'
-        : '@Mentions'
+        : 'Activity'
       : sectionTab === 'leaderboard'
       ? 'Leaderboards'
       : sectionTab === 'analytics'
@@ -2152,7 +2173,7 @@ export function SocialWallModal({
             setSectionTab('chat');
             setChatSubView(chatSubView === 'mentions' ? 'announcements' : 'mentions');
           }}
-          aria-label="Notifications and Mentions"
+          aria-label="Activity and Notifications"
           className={`relative w-11 h-11 rounded-[10px] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] flex items-center justify-center cursor-pointer transition-transform active:translate-y-[1px] shrink-0 ${
             sectionTab === 'chat' &&
             (chatSubView === 'mentions' || chatSubView === 'announcements')
@@ -2161,9 +2182,9 @@ export function SocialWallModal({
           }`}
         >
           <Bell className="w-[19px] h-[19px]" fill="currentColor" />
-          {unreadMentionCount > 0 && (
+          {totalUnreadAlerts > 0 && (
             <span className="absolute -top-1 -right-1 min-w-[19px] h-[19px] px-1 rounded-full bg-[#FFD23F] border-[1.5px] border-[#1E1B18] text-[#1B1815] text-[11px] font-extrabold flex items-center justify-center tabular-nums">
-              {unreadMentionCount}
+              {totalUnreadAlerts}
             </span>
           )}
         </button>
@@ -2173,7 +2194,7 @@ export function SocialWallModal({
       <div
         role="tablist"
         aria-label="WClub Social tabs"
-        className="grid grid-cols-4 gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1]/90"
+        className="grid grid-cols-3 gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 border-b-2 border-[#1E1B18]/15 bg-[#FAF3E1]/90"
       >
         {(
           [
@@ -2198,18 +2219,6 @@ export function SocialWallModal({
                 setSectionTab('chat');
                 setChatSubView('feed');
                 setFeedTab('for-you');
-                setShowAppMenu(false);
-                onTriggerHaptic(5);
-              },
-            },
-            {
-              id: 'top100',
-              label: 'Top 100',
-              tileColor: 'violet' as CrayonTileColor,
-              active: sectionTab === 'chat' && chatSubView === 'top100',
-              onClick: () => {
-                setSectionTab('chat');
-                setChatSubView('top100');
                 setShowAppMenu(false);
                 onTriggerHaptic(5);
               },
@@ -2314,12 +2323,14 @@ export function SocialWallModal({
             }}
             className={chatSubView === 'mentions' ? '' : 'opacity-80 hover:opacity-100'}
           >
-            <AtSign className="w-3.5 h-3.5" />
+            <Bell className="w-3.5 h-3.5" />
             <span>
-              @Mentions
-              {unreadMentionCount > 0
-                ? ` (${unreadMentionCount})`
-                : ` (${mentionNotifications.length})`}
+              Activity
+              {totalUnreadAlerts > 0
+                ? ` (${totalUnreadAlerts})`
+                : mentionNotifications.length > 0
+                ? ` (${mentionNotifications.length})`
+                : ''}
             </span>
           </CrayonTileButton>
         </div>
@@ -2339,13 +2350,7 @@ export function SocialWallModal({
               : 'p-3.5 sm:p-4 space-y-3.5 pb-20 overflow-visible'
           }
         >
-          {chatSubView === 'top100' ? (
-            <CareerTop100
-              hasProfile={Boolean(listenerProfile?.handle)}
-              onPlay={() => onNavigateModal('shop')}
-              onCreateProfile={openSocialProfileTab}
-            />
-          ) : chatSubView === 'looks' ? (
+          {chatSubView === 'looks' ? (
             <WClubSocialLooksGrid
               listenerProfile={listenerProfile}
               onNavigateModal={onNavigateModal}
@@ -2453,116 +2458,124 @@ export function SocialWallModal({
               })}
             </div>
           ) : chatSubView === 'mentions' ? (
-            <div className="space-y-3 animate-fadeIn">
-              {unreadMentionCount > 0 && onMarkAllMentionsRead && (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onMarkAllMentionsRead(
-                        mentionNotifications.filter((n) => !n.isRead).map((n) => n.id)
-                      )
-                    }
-                    className="rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3.5 py-2 min-h-[38px] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:translate-y-[1px] transition-all"
-                  >
-                    <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
-                    <span>Mark All Read ({unreadMentionCount})</span>
-                  </button>
-                </div>
-              )}
-
-              {!listenerProfile ? (
-                <div className="p-4 rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18]/20 text-xs text-[#1B1815] flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    Create your User Profile so others can @mention your handle in Group Chat.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={openSocialProfileTab}
-                    className="px-3.5 py-1.5 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] font-extrabold cursor-pointer shrink-0 transition-all"
-                  >
-                    Open User Profile
-                  </button>
-                </div>
-              ) : mentionNotifications.length === 0 ? (
-                <div className="p-8 rounded-2xl bg-[#F5F7FB] text-center space-y-2 text-slate-500">
-                  <Bell className="w-6 h-6 mx-auto text-slate-400" />
-                  <div className="text-sm font-semibold text-slate-900">No @mentions yet</div>
-                  <p className="text-xs max-w-xs mx-auto">
-                    When someone tags {listenerProfile.handle} in Group Chat, Wall Notes, or the
-                    Forum, it lands right here.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-0.5">
-                  {mentionNotifications.map((notif) => (
-                    <div
-                      key={notif.id}
-                      className={`rounded-[20px] border p-3.5 flex items-start justify-between gap-3 ${
-                        notif.isRead
-                          ? 'bg-[#F6F8FC] border-slate-200/80 text-slate-700'
-                          : 'bg-[#EEF6FF] border-[#007AFF]/35 text-slate-900'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <MemberAvatar
-                          name={notif.fromName}
-                          avatarDataUrl={resolveAvatarUrl(undefined, notif.fromHandle)}
-                          tone={notif.fromAvatarTone || 'navy'}
-                          size="sm"
-                        />
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
-                            <strong className="text-slate-900">{notif.fromName}</strong>
-                            <span>{notif.fromHandle}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{notif.sourceType.replace('_', ' ')}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{formatRelativeTime(notif.createdAt)}</span>
-                          </div>
-                          <p className="text-xs mt-1 leading-relaxed text-slate-800">
-                            {notif.snippet}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col items-end gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const h = notif.fromHandle.startsWith('@')
-                              ? notif.fromHandle
-                              : `@${notif.fromHandle}`;
-                            setReplyToAuthor(`${notif.fromName} (${h})`);
-                            setChatDraft((prev) =>
-                              prev.toLowerCase().includes(h.toLowerCase()) ? prev : `${h} ${prev}`
-                            );
-                            setGroupChatMinimizedPersisted(false);
-                            setChatSubView('feed');
-                            if (!notif.isRead && onMarkMentionRead) {
-                              onMarkMentionRead(notif.id);
-                            }
-                            onTriggerHaptic(6);
-                          }}
-                          className="rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3 py-1.5 min-h-[34px] text-xs font-extrabold cursor-pointer whitespace-nowrap active:translate-y-[1px] transition-all"
-                        >
-                          Reply in Chat
-                        </button>
-                        {!notif.isRead && onMarkMentionRead && (
-                          <button
-                            type="button"
-                            onClick={() => onMarkMentionRead(notif.id)}
-                            className="rounded-lg bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3 py-1 min-h-[32px] text-xs font-extrabold cursor-pointer whitespace-nowrap active:translate-y-[1px] transition-all"
-                          >
-                            Mark Read
-                          </button>
-                        )}
-                      </div>
+            <DressUpActivityFeed
+              unreadMentionCount={unreadMentionCount}
+              totalMentionCount={mentionNotifications.length}
+              onOpenDressUp={() => onNavigateModal('shop')}
+              onTriggerHaptic={onTriggerHaptic}
+              mentionsContent={
+                <div className="space-y-3 animate-fadeIn">
+                  {unreadMentionCount > 0 && onMarkAllMentionsRead && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onMarkAllMentionsRead(
+                            mentionNotifications.filter((n) => !n.isRead).map((n) => n.id)
+                          )
+                        }
+                        className="rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3.5 py-2 min-h-[38px] text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap active:translate-y-[1px] transition-all"
+                      >
+                        <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
+                        <span>Mark All Read ({unreadMentionCount})</span>
+                      </button>
                     </div>
-                  ))}
+                  )}
+
+                  {!listenerProfile ? (
+                    <div className="p-4 rounded-2xl bg-[#FAF3E1] border-2 border-[#1E1B18]/20 text-xs text-[#1B1815] flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Create your User Profile so others can @mention your handle in Group Chat.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={openSocialProfileTab}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] font-extrabold cursor-pointer shrink-0 transition-all"
+                      >
+                        Open User Profile
+                      </button>
+                    </div>
+                  ) : mentionNotifications.length === 0 ? (
+                    <div className="p-8 rounded-2xl bg-[#F5F7FB] text-center space-y-2 text-slate-500">
+                      <Bell className="w-6 h-6 mx-auto text-slate-400" />
+                      <div className="text-sm font-semibold text-slate-900">No @mentions yet</div>
+                      <p className="text-xs max-w-xs mx-auto">
+                        When someone tags {listenerProfile.handle} in Group Chat, Wall Notes, or the
+                        Forum, it lands right here.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-0.5">
+                      {mentionNotifications.map((notif) => (
+                        <div
+                          key={notif.id}
+                          className={`rounded-[20px] border p-3.5 flex items-start justify-between gap-3 ${
+                            notif.isRead
+                              ? 'bg-[#F6F8FC] border-slate-200/80 text-slate-700'
+                              : 'bg-[#EEF6FF] border-[#007AFF]/35 text-slate-900'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <MemberAvatar
+                              name={notif.fromName}
+                              avatarDataUrl={resolveAvatarUrl(undefined, notif.fromHandle)}
+                              tone={notif.fromAvatarTone || 'navy'}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
+                                <strong className="text-slate-900">{notif.fromName}</strong>
+                                <span>{notif.fromHandle}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{notif.sourceType.replace('_', ' ')}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{formatRelativeTime(notif.createdAt)}</span>
+                              </div>
+                              <p className="text-xs mt-1 leading-relaxed text-slate-800">
+                                {notif.snippet}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const h = notif.fromHandle.startsWith('@')
+                                  ? notif.fromHandle
+                                  : `@${notif.fromHandle}`;
+                                setReplyToAuthor(`${notif.fromName} (${h})`);
+                                setChatDraft((prev) =>
+                                  prev.toLowerCase().includes(h.toLowerCase()) ? prev : `${h} ${prev}`
+                                );
+                                setGroupChatMinimizedPersisted(false);
+                                setChatSubView('feed');
+                                if (!notif.isRead && onMarkMentionRead) {
+                                  onMarkMentionRead(notif.id);
+                                }
+                                onTriggerHaptic(6);
+                              }}
+                              className="rounded-lg bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3 py-1.5 min-h-[34px] text-xs font-extrabold cursor-pointer whitespace-nowrap active:translate-y-[1px] transition-all"
+                            >
+                              Reply in Chat
+                            </button>
+                            {!notif.isRead && onMarkMentionRead && (
+                              <button
+                                type="button"
+                                onClick={() => onMarkMentionRead(notif.id)}
+                                className="rounded-lg bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] px-3 py-1 min-h-[32px] text-xs font-extrabold cursor-pointer whitespace-nowrap active:translate-y-[1px] transition-all"
+                              >
+                                Mark Read
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              }
+            />
           ) : (
             <div className="space-y-3 animate-fadeIn">
               {/* Private 1:1 Direct Messages Only */}

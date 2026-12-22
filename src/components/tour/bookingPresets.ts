@@ -29,7 +29,7 @@ export const BOOK_ME_GROUPS: { id: BookMeGroupId; label: string; subtitle: strin
   {
     id: 'book-me',
     label: 'Book Me · Appearances & Sessions',
-    subtitle: 'Tour stops, meet & greets, meetups, club walk-throughs, studio sessions, acting & speaking',
+    subtitle: 'Concerts & shows, special occasions, tour stops, meet & greets, club walk-throughs, studio sessions, acting & speaking',
     code: '05',
   },
 ];
@@ -148,7 +148,19 @@ export const BOOK_ME_PRESETS: BookMePresetItem[] = [
     detail: 'IG Reels, TikTok or YouTube Shorts collab',
     group: 'collabs',
   },
-  // 04. BOOK ME — IRL & LIVE APPEARANCES
+  // 05. BOOK ME — IRL & LIVE APPEARANCES
+  {
+    label: 'Concert / Show',
+    value: 'Concert / Show',
+    detail: 'Live concert, festival, club performance, headline set or showcase',
+    group: 'book-me',
+  },
+  {
+    label: 'Special Occasion',
+    value: 'Special Occasion',
+    detail: 'Birthdays, weddings, graduations, anniversaries, private parties & celebrations',
+    group: 'book-me',
+  },
   {
     label: 'City Stop for Tour',
     value: 'City Stop for Tour',

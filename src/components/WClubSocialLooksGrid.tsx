@@ -48,6 +48,14 @@ import {
   SocialFitMeta,
 } from '../utils/socialFitBridge';
 import { encodeFitToUrl } from '../dressup/utils/fitShareLink';
+import {
+  CLOSET_LOOKS_STORAGE_KEY,
+  CLOSET_LOOKS_UPDATED_EVENT,
+  loadSavedClosetLooks,
+  requestOpenClosetDrawer,
+  SavedCustomLook,
+  toggleSocialLookInCloset,
+} from '../dressup/data/lookbook';
 import { PiecePopularityRanking } from './PiecePopularityRanking';
 import {
   buildCartLink,
@@ -220,6 +228,16 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
   const [shopLater, setShopLater] = useState<ShopLaterLook[]>(() => loadShopLaterLooks());
   const shopLaterIds = useMemo(() => new Set(shopLater.map((s) => s.lookId)), [shopLater]);
   const [shopLaterToast, setShopLaterToast] = useState<string | null>(null);
+  const [closetLooks, setClosetLooks] = useState<SavedCustomLook[]>(() => loadSavedClosetLooks());
+  const closetSavedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const look of closetLooks) {
+      if (look.sourceSocialLookId) ids.add(look.sourceSocialLookId);
+      if (look.id.startsWith('social-')) ids.add(look.id.slice('social-'.length));
+    }
+    return ids;
+  }, [closetLooks]);
+  const [closetToast, setClosetToast] = useState<'saved' | 'removed' | null>(null);
 
   // Lightbox state
   const [activeLook, setActiveLook] = useState<SocialLookEntry | null>(null);
@@ -274,11 +292,31 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
     };
   }, []);
 
+  // Keep Saved Closet state in sync across the app and browser tabs
+  useEffect(() => {
+    const syncCloset = () => setClosetLooks(loadSavedClosetLooks());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === CLOSET_LOOKS_STORAGE_KEY) syncCloset();
+    };
+    window.addEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncCloset);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncCloset);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
   useEffect(() => {
     if (!shopLaterToast) return;
     const t = window.setTimeout(() => setShopLaterToast(null), 2200);
     return () => window.clearTimeout(t);
   }, [shopLaterToast]);
+
+  useEffect(() => {
+    if (!closetToast) return;
+    const t = window.setTimeout(() => setClosetToast(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [closetToast]);
 
   // Sync author fields when listenerProfile updates
   useEffect(() => {
@@ -385,6 +423,22 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
     onTriggerHaptic(wasSaved ? 6 : [8, 30, 8]);
     setShopLater(toggleShopLaterLook(look));
     setShopLaterToast(wasSaved ? 'Removed from Shop Later' : 'Saved to Shop Later');
+  };
+
+  const handleToggleSaveToCloset = (look: SocialLookEntry) => {
+    const { saved, looks } = toggleSocialLookInCloset({
+      lookId: look.lookId,
+      title: look.title,
+      authorHandle: look.authorHandle,
+      colorwayId: look.colorwayId,
+      backdropId: look.backdropId,
+      modelBaseId: look.modelBaseId,
+      itemIds: look.itemIds,
+    });
+    onTriggerHaptic(saved ? [8, 30, 8] : 6);
+    setClosetLooks(looks);
+    setShopLaterToast(null);
+    setClosetToast(saved ? 'saved' : 'removed');
   };
 
   const handleShopThisFit = (look: SocialLookEntry, e?: React.MouseEvent) => {
@@ -981,14 +1035,45 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
 
               {/* ACTION BAR — GREEN / YELLOW / BLUE DRESS-UP BUTTONS */}
               <div className="px-5 py-3.5 border-t-2 border-[#1E1B18]/15 bg-[#FAF3E1] space-y-2.5">
-                <CrayonTileButton
-                  tileColor="mint"
-                  onClick={() => handleTryInStudio(activeLookResolved)}
-                  className="w-full"
-                >
-                  <Sparkles className="w-4 h-4 text-[#151916]" />
-                  <span>Try This Fit in Studio</span>
-                </CrayonTileButton>
+                <div className="flex items-stretch gap-2">
+                  <CrayonTileButton
+                    tileColor="mint"
+                    onClick={() => handleTryInStudio(activeLookResolved)}
+                    className="flex-1"
+                  >
+                    <Sparkles className="w-4 h-4 text-[#151916]" />
+                    <span>Try This Fit in Studio</span>
+                  </CrayonTileButton>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleSaveToCloset(activeLookResolved)}
+                    aria-pressed={closetSavedIds.has(activeLookResolved.lookId)}
+                    aria-label={
+                      closetSavedIds.has(activeLookResolved.lookId)
+                        ? `Remove ${activeLookResolved.title} from Closet`
+                        : `Save ${activeLookResolved.title} to Closet`
+                    }
+                    title={
+                      closetSavedIds.has(activeLookResolved.lookId)
+                        ? 'Saved in your Closet (click to remove)'
+                        : 'Save fit to your Closet'
+                    }
+                    className={`shrink-0 min-h-[42px] px-3.5 rounded-xl border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] active:translate-y-[1px] active:shadow-[1px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                      closetSavedIds.has(activeLookResolved.lookId)
+                        ? 'bg-[#FFD23F] text-[#1B1815]'
+                        : 'bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815]'
+                    }`}
+                  >
+                    <Bookmark
+                      className="w-4 h-4 shrink-0"
+                      fill={closetSavedIds.has(activeLookResolved.lookId) ? 'currentColor' : 'none'}
+                    />
+                    <span>
+                      {closetSavedIds.has(activeLookResolved.lookId) ? 'Saved' : 'Save Fit'}
+                    </span>
+                  </button>
+                </div>
 
                 <div className="flex items-center gap-2">
                   <button
@@ -1378,6 +1463,34 @@ export const WClubSocialLooksGrid: React.FC<WClubSocialLooksGridProps> = ({
               className="ml-1 underline underline-offset-2 cursor-pointer"
             >
               View
+            </button>
+          )}
+        </div>
+      )}
+      {closetToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[60] px-4 h-10 rounded-full bg-[#1B1815] border-2 border-[#FFD23F] text-white text-xs font-bold inline-flex items-center gap-2 shadow-lg animate-fadeIn"
+        >
+          <Bookmark
+            className="w-3.5 h-3.5 text-[#FFD23F]"
+            fill={closetToast === 'saved' ? 'currentColor' : 'none'}
+          />
+          <span>{closetToast === 'saved' ? 'Saved to Closet' : 'Removed from Closet'}</span>
+          {closetToast === 'saved' && (
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic(8);
+                setClosetToast(null);
+                setActiveLook(null);
+                requestOpenClosetDrawer();
+                onNavigateModal('shop');
+              }}
+              className="ml-1 text-[#FFD23F] underline underline-offset-2 cursor-pointer"
+            >
+              Open Closet
             </button>
           )}
         </div>

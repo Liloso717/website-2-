@@ -74,6 +74,7 @@ interface LookbookStudioProps {
   onLoadLookToDressUp: (look: {
     colorwayId: SuitColorwayId;
     backdropId: BackdropId;
+    modelBaseId?: AvatarModelBaseId;
     itemIds: string[];
     poseId?: ModelPoseId;
     name?: string;
@@ -97,6 +98,7 @@ interface UnifiedLookbookItem {
   poseId: ModelPoseId;
   colorwayId: SuitColorwayId;
   backdropId: BackdropId;
+  modelBaseId?: AvatarModelBaseId;
   itemIds: string[];
   equippedItems: EquippedItem[];
   totalVotes: number;
@@ -237,14 +239,17 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
     const entries: UnifiedLookbookItem[] = savedLooks.map((look, idx) => ({
       id: look.id,
       name: look.name,
-      creator: 'Fit Check',
+      creator: look.sourceAuthorHandle || 'Fit Check',
       seasonCode: `FIT ${String(idx + 1).padStart(2, '0')}`,
-      editorialNote: `Saved from Fit Check (${look.createdAt}) in ${
-        getColorwayById(look.colorwayId).name
-      } with ${look.itemIds.length} styled pieces.`,
+      editorialNote: look.sourceSocialLookId
+        ? `Saved from WClub Social${look.sourceAuthorHandle ? ` (${look.sourceAuthorHandle})` : ''} on ${look.createdAt} with ${look.itemIds.length} styled piece${look.itemIds.length === 1 ? '' : 's'}.`
+        : `Saved from Fit Check (${look.createdAt}) in ${
+            getColorwayById(look.colorwayId).name
+          } with ${look.itemIds.length} styled pieces.`,
       poseId: 'relaxed-stand' as ModelPoseId,
       colorwayId: look.colorwayId,
       backdropId: look.backdropId,
+      modelBaseId: look.modelBaseId,
       itemIds: look.itemIds,
       equippedItems: buildEquippedList(look.itemIds),
       totalVotes: 1 + (votedSet.has(look.id) ? 1 : 0),
@@ -756,7 +761,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       <VirtualTryOnHeroCanvas
                         equippedItems={selectedLook.equippedItems}
                         colorwayId={selectedLook.colorwayId}
-                        modelBaseId={modelBaseId}
+                        modelBaseId={selectedLook.modelBaseId ?? modelBaseId}
                         angle="front"
                         poseId={selectedLook.poseId}
                         alt={selectedLook.name}
@@ -1444,6 +1449,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                               <LookbookFigureThumb
                                 equippedItems={entry.equippedItems}
                                 colorwayId={entry.colorwayId}
+                                modelBaseId={entry.modelBaseId ?? modelBaseId}
                                 angle="front"
                                 poseId={entry.poseId}
                                 alt={entry.name}

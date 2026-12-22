@@ -129,7 +129,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
               {tier.name}
             </h2>
             <p className="text-[12px] font-semibold text-[#3B4E86] leading-tight">
-              Lv {level} · {formatFans(career.fans)} fans · {formatMoney(career.money)} · {availableWs.toLocaleString()} W&apos;s
+              Lv {level} · {formatFans(career.fans)} followers · {formatMoney(career.money)} · {availableWs.toLocaleString()} W&apos;s
             </p>
           </div>
           <button
@@ -214,7 +214,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                         <span className="px-2 py-0.5 rounded-full bg-[#EAF3DE] text-[#27500A]">+{formatMoney(payout.pay)}</span>
                         <span className="px-2 py-0.5 rounded-full bg-[#FCEBEB] text-[#791F1F]">+{payout.xp} XP</span>
                         <span className="px-2 py-0.5 rounded-full bg-[#FAEEDA] text-[#633806]">+{payout.ws} W&apos;s</span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#EEEDFE] text-[#3C3489]">+{formatFans(payout.fans)} fans</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#EEEDFE] text-[#3C3489]">+{formatFans(payout.fans)} followers</span>
                       </div>
                     </div>
                     <span className={`shrink-0 px-2 py-0.5 rounded-full text-[12px] font-black ${TIER_COLORS[job.tier]}`}>

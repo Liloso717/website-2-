@@ -67,7 +67,7 @@ export const CareerTop100: React.FC<CareerTop100Props> = ({ hasProfile, onPlay, 
           <h3 className="font-display font-extrabold text-[15px] text-[#061D5C] leading-tight inline-flex items-center gap-1.5">
             <Trophy className="w-4 h-4 text-[#E8A317]" /> Top {TOP_N} · Dress-Up Fame
           </h3>
-          <p className="text-[12px] font-semibold text-[#3B4E86]">Ranked by fans · updates live</p>
+          <p className="text-[12px] font-semibold text-[#3B4E86]">Ranked by followers · updates live</p>
         </div>
         {onPlay && (
           <button
@@ -139,7 +139,11 @@ export const CareerTop100: React.FC<CareerTop100Props> = ({ hasProfile, onPlay, 
                   <div className="text-[12px] text-[#5C5346] truncate">@{e.handle.replace(/^@/, '')}</div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="text-[13px] font-extrabold text-[#061D5C] tabular-nums inline-flex items-center gap-1">
+                  <div
+                    className="text-[13px] font-extrabold text-[#061D5C] tabular-nums inline-flex items-center gap-1"
+                    title={`${e.fans.toLocaleString()} followers`}
+                    aria-label={`${formatFans(e.fans)} followers`}
+                  >
                     <Users className="w-3.5 h-3.5" />
                     {formatFans(e.fans)}
                   </div>

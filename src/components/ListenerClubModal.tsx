@@ -1113,6 +1113,8 @@ export function ListenerClubModal({
                     onSelectSort={setSortBy}
                     onInspectProfile={setInspectedProfileId}
                     onOpenMarketplace={() => onNavigateModal('talent')}
+                    onPlayCareer={() => onNavigateModal('shop')}
+                    onCreateProfile={() => onNavigateModal('profile')}
                     onTriggerHaptic={onTriggerHaptic}
                   />
                 ),
@@ -2515,6 +2517,8 @@ export function ListenerClubModal({
           onSelectSort={setSortBy}
           onInspectProfile={setInspectedProfileId}
           onOpenMarketplace={() => onNavigateModal('talent')}
+          onPlayCareer={() => onNavigateModal('shop')}
+          onCreateProfile={() => onNavigateModal('profile')}
           onTriggerHaptic={onTriggerHaptic}
         />
       )}

@@ -29,6 +29,7 @@ import {
   getBookingGrossValueUsd,
 } from '../utils/coreMetrics';
 import { GlassStarLoader } from './GlassStarLoader';
+import { CareerTop100 } from './CareerTop100';
 
 export type VipLeaderboardSort =
   | 'score'
@@ -73,6 +74,8 @@ interface VipLeaderboardStudioProps {
   onSelectSort: (sort: VipLeaderboardSort) => void;
   onInspectProfile: (profileId: string) => void;
   onOpenMarketplace?: () => void;
+  onPlayCareer?: () => void;
+  onCreateProfile?: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
 }
 
@@ -87,11 +90,15 @@ export function VipLeaderboardStudio({
   onSelectSort,
   onInspectProfile,
   onOpenMarketplace,
+  onPlayCareer,
+  onCreateProfile,
   onTriggerHaptic,
 }: VipLeaderboardStudioProps) {
   const [showTip, setShowTip] = useState(false);
+  const [showTop100, setShowTop100] = useState(false);
 
-  const isMarketplaceBoard = MARKETPLACE_SORTS.includes(sortBy);
+  const isMarketplaceBoard = !showTop100 && MARKETPLACE_SORTS.includes(sortBy);
+  const isClubStatsBoard = !showTop100 && !isMarketplaceBoard;
   const topThree = sortedLeaderboard.slice(0, 3);
 
   const getMpStats = (entry: ListenerProfile): MarketplaceProfileStats =>
@@ -357,28 +364,31 @@ export function VipLeaderboardStudio({
             </div>
           </div>
           <p className="text-xs text-[#5C5346] font-semibold tabular-nums mt-0.5">
-            {isMarketplaceBoard
+            {showTop100
+              ? 'Top 100 Dress-Up Fame · Ranked live by career followers'
+              : isMarketplaceBoard
               ? `Volume · Highest Deal · Most Deals · Creators · Brands · ${sortedLeaderboard.length} ranked`
               : `Score · Points · W's · Listen Time · Streak · ${sortedLeaderboard.length} ranked`}
           </p>
         </div>
 
-        {/* Clean 2-Board Switcher */}
+        {/* Clean 3-Board Switcher: Club Stats · Talent Marketplace · Top 100 */}
         <div
           role="tablist"
           aria-label="Leaderboard mode"
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 shadow-[2px_2px_0_rgba(30,27,24,0.08)]"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#FFFDF7] border-2 border-[#1E1B18]/25 shadow-[2px_2px_0_rgba(30,27,24,0.08)]"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={!isMarketplaceBoard}
+            aria-selected={isClubStatsBoard}
             onClick={() => {
               onTriggerHaptic(6);
-              if (isMarketplaceBoard) onSelectSort('score');
+              setShowTop100(false);
+              if (MARKETPLACE_SORTS.includes(sortBy)) onSelectSort('score');
             }}
             className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap border-2 ${
-              !isMarketplaceBoard
+              isClubStatsBoard
                 ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_2px_0_#1E1B18]'
                 : 'border-transparent text-[#5C5346] hover:text-[#1B1815]'
             }`}
@@ -391,7 +401,8 @@ export function VipLeaderboardStudio({
             aria-selected={isMarketplaceBoard}
             onClick={() => {
               onTriggerHaptic(6);
-              if (!isMarketplaceBoard) onSelectSort('volume');
+              setShowTop100(false);
+              if (!MARKETPLACE_SORTS.includes(sortBy)) onSelectSort('volume');
             }}
             className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border-2 ${
               isMarketplaceBoard
@@ -402,9 +413,37 @@ export function VipLeaderboardStudio({
             <Briefcase className="w-3.5 h-3.5" />
             <span>Talent Marketplace</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showTop100}
+            onClick={() => {
+              onTriggerHaptic(6);
+              setShowTop100(true);
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border-2 ${
+              showTop100
+                ? 'bg-[#5EA2FF] text-[#14171F] border-[#1E1B18] shadow-[1px_2px_0_#1E1B18]'
+                : 'border-transparent text-[#5C5346] hover:text-[#1B1815]'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            <span>Top 100</span>
+          </button>
         </div>
       </div>
 
+      {/* DRESS-UP FAME TOP 100 BOARD */}
+      {showTop100 ? (
+        <div className="rounded-[20px] bg-[#FAF3E1] border-2 border-[#1E1B18]/25 shadow-[3px_3px_0_rgba(30,27,24,0.12)] p-3.5 sm:p-4">
+          <CareerTop100
+            hasProfile={Boolean(profile?.handle)}
+            onPlay={onPlayCareer}
+            onCreateProfile={onCreateProfile}
+          />
+        </div>
+      ) : (
+        <>
       {/* CATEGORY CARDS: 5 CLUB CARDS OR 5 TALENT MARKETPLACE CARDS */}
       {isMarketplaceBoard ? (
         <div className="space-y-3">
@@ -944,6 +983,8 @@ export function VipLeaderboardStudio({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

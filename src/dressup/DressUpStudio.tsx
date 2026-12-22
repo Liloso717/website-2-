@@ -49,7 +49,13 @@ import {
   RackOrderCard,
   sortOrdersByLogisticsStage,
 } from './data/rackOrders';
-import { SavedCustomLook } from './data/lookbook';
+import {
+  CLOSET_LOOKS_UPDATED_EVENT,
+  consumeOpenClosetRequest,
+  loadSavedClosetLooks,
+  OPEN_CLOSET_DRAWER_EVENT,
+  SavedCustomLook,
+} from './data/lookbook';
 import type { CompletedReceiptPayload } from './components/OutfitReceiptPrinter';
 import type { ModelViewMode, StageFormation } from './components/FitQueueStage';
 import type { IrlCheckoutSelection } from './components/IrlModelStage';
@@ -89,6 +95,7 @@ import {
 } from './utils/runwayReportCard';
 import { recordDailyFitcheckGrade } from './utils/dailyFitcheck';
 import {
+  CAREER_QUESTS,
   CAREER_UPDATED_EVENT,
   ENERGY_REFILL_COST_WS,
   claimQuest,
@@ -106,6 +113,10 @@ import {
   type CareerJob,
   type CareerState,
 } from './career/careerMode';
+import {
+  recordCareerJobActivity,
+  recordCareerQuestActivity,
+} from './career/careerNotifications';
 import { CareerHud } from './components/career/CareerHud';
 import { CareerSheet, type CareerTab } from './components/career/CareerSheet';
 import { publishCareerToBoard } from '../services/careerLeaderboard';
@@ -251,6 +262,19 @@ export function DressUpStudio({
       openLookbookDrawer(initialLookbookTab === 'locker' ? 'locker' : 'closet');
     }
   }, [studioMode, initialLookbookTab, openLookbookDrawer]);
+
+  // Honor requests from WClub Social ("Open Closet" after bookmarking a fit)
+  useEffect(() => {
+    if (consumeOpenClosetRequest()) {
+      openLookbookDrawer('closet');
+    }
+    const handleOpenCloset = () => {
+      consumeOpenClosetRequest();
+      openLookbookDrawer('closet');
+    };
+    window.addEventListener(OPEN_CLOSET_DRAWER_EVENT, handleOpenCloset);
+    return () => window.removeEventListener(OPEN_CLOSET_DRAWER_EVENT, handleOpenCloset);
+  }, [openLookbookDrawer]);
 
   // Escape closes the drawer first
   useEffect(() => {
@@ -490,6 +514,20 @@ export function DressUpStudio({
       // Ignore storage write errors
     }
   }, [savedLooks]);
+
+  // Keep Closet in sync when fits are bookmarked/removed from WClub Social
+  useEffect(() => {
+    const syncSavedLooks = () => {
+      const next = loadSavedClosetLooks();
+      setSavedLooks((prev) =>
+        prev.length === next.length && prev.every((l, i) => l.id === next[i]?.id)
+          ? prev
+          : next
+      );
+    };
+    window.addEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncSavedLooks);
+    return () => window.removeEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncSavedLooks);
+  }, []);
 
   // Lookbook Community Voting IDs (persisted locally)
   const [votedLookIds, setVotedLookIds] = useState<string[]>(() => {
@@ -1344,6 +1382,7 @@ export function DressUpStudio({
       look: {
         colorwayId: SuitColorwayId;
         backdropId: BackdropId;
+        modelBaseId?: AvatarModelBaseId;
         itemIds: string[];
         poseId?: ModelPoseId;
       },
@@ -1352,6 +1391,9 @@ export function DressUpStudio({
       pushHistory();
       setColorwayId(look.colorwayId);
       setBackdropId(look.backdropId);
+      if (look.modelBaseId) {
+        setAvatarModelBaseId(look.modelBaseId);
+      }
       setActivePoseId(look.poseId ?? 'default');
       const built = look.itemIds
         .map((id, idx) => {
@@ -1483,15 +1525,42 @@ export function DressUpStudio({
       if (res.payout.ws > 0) setVirtualWallet(addBonusWsToVirtualWallet(res.payout.ws));
       haptics.triggerBuy();
       const level = levelFromXp(res.state.xp).level;
+      recordCareerJobActivity({
+        job,
+        followersGained: res.payout.fans,
+        pay: res.payout.pay,
+        xp: res.payout.xp,
+        ws: res.payout.ws,
+        fitGrade: liveFitReport.grade,
+        leveledUp: res.leveledUp,
+        levelAfter: level,
+        newTier: res.newTier,
+        fitSnapshot: {
+          colorwayId,
+          backdropId,
+          modelBaseId: avatarModelBaseId,
+          itemIds: equippedItems.map((eq) => eq.itemId),
+        },
+      });
       setCareerNotice(
         res.newTier
           ? `You made the ${res.newTier.name}! Level ${level}.`
           : res.leveledUp
           ? `Level up! You're Level ${level}.`
-          : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} fans, +${res.payout.xp} XP, +${res.payout.ws} W's`
+          : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} followers, +${res.payout.xp} XP, +${res.payout.ws} W's`
       );
     },
-    [careerLive, liveFitReport, wearingOfficialMerch, commitCareer, haptics]
+    [
+      careerLive,
+      liveFitReport,
+      wearingOfficialMerch,
+      commitCareer,
+      haptics,
+      colorwayId,
+      backdropId,
+      avatarModelBaseId,
+      equippedItems,
+    ]
   );
   const handleCareerRefill = useCallback(() => {
     if (availableWs < ENERGY_REFILL_COST_WS) {
@@ -1507,13 +1576,22 @@ export function DressUpStudio({
   }, [availableWs, virtualWallet, careerLive, commitCareer, haptics]);
   const handleClaimCareerQuest = useCallback(
     (questId: string) => {
+      const quest = CAREER_QUESTS.find((q) => q.id === questId);
       const res = claimQuest(careerLive, questId);
       if (!res) return;
       commitCareer(res.state);
       if (res.ws > 0) setVirtualWallet(addBonusWsToVirtualWallet(res.ws));
       haptics.triggerBuy();
+      const levelAfter = levelFromXp(res.state.xp).level;
+      if (quest) {
+        recordCareerQuestActivity({
+          quest,
+          levelAfter,
+          leveledUp: res.leveledUp,
+        });
+      }
       setCareerNotice(
-        res.leveledUp ? `Quest done. Level up! You're Level ${levelFromXp(res.state.xp).level}.` : 'Quest reward claimed.'
+        res.leveledUp ? `Quest done. Level up! You're Level ${levelAfter}.` : 'Quest reward claimed.'
       );
     },
     [careerLive, commitCareer, haptics]
@@ -2261,7 +2339,9 @@ export function DressUpStudio({
                   onChangeModelViewMode={(next) => {
                     setIsToolsMenuOpen(false);
                     setModelViewMode(next);
-                    if (next === 'irl') {
+                    if (next === 'gnm') {
+                      setStageFormation('queue');
+                    } else if (next === 'irl') {
                       setStageFormation('queue');
                       if (activeCategory === 'poses' || activeCategory === 'stage') {
                         setActiveCategory('tops');

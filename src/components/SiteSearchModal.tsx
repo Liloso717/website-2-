@@ -179,6 +179,8 @@ export function SiteSearchModal({
       },
       // Unified Book Me categories
       ...[
+        'Concert / Show',
+        'Special Occasion',
         'Pop-Up Shops',
         'Meet & Greet',
         'Work Out With Me',

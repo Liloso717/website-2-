@@ -4,7 +4,6 @@
  */
 
 import React from 'react';
-import { Coins, DollarSign, Users, Zap } from 'lucide-react';
 import {
   formatCountdown,
   formatFans,
@@ -21,83 +20,152 @@ interface CareerHudProps {
   onOpen: (tab: 'jobs' | 'ladder' | 'top100') => void;
 }
 
-/** Slim career top bar: Money · W's · Fans · Level (+XP bar, ladder rung) · Energy. */
-export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToBolt, onOpen }) => {
+/**
+ * Dress-Up Studio Career HUD matching the studio's warm-paper & ink crayon UI.
+ * Every stat is written in plain English (Cash, W's, Followers, Energy) with
+ * zero ambiguous icon badges or nested pill clutter.
+ */
+export const CareerHud: React.FC<CareerHudProps> = ({
+  career,
+  availableWs,
+  msToBolt,
+  onOpen,
+}) => {
   const { level, intoLevel, needed } = levelFromXp(career.xp);
   const tier = tierForLevel(level);
   const xpPct = Math.min(100, Math.round((intoLevel / needed) * 100));
-  const full = career.energy >= tier.maxEnergy;
+  const isEnergyFull = career.energy >= tier.maxEnergy;
+  const isEnergyEmpty = career.energy === 0;
 
-  const pill =
-    'h-9 min-w-0 inline-flex items-center gap-1 pl-0.5 pr-1.5 sm:pl-1 sm:pr-2.5 rounded-full bg-[#061D5C] text-white text-[12px] sm:text-[13px] font-bold tabular-nums cursor-pointer hover:bg-[#0A2770] transition-colors';
-  const icon = 'w-6 h-6 sm:w-7 sm:h-7 shrink-0 rounded-full flex items-center justify-center';
+  const formattedWs =
+    availableWs >= 10000
+      ? `${(availableWs / 1000).toFixed(1).replace(/\.0$/, '')}K`
+      : availableWs.toLocaleString();
+
+  const statBtn =
+    'inline-flex items-baseline gap-1 py-1 px-1 -mx-1 rounded-md hover:bg-[#1E1B18]/8 active:bg-[#1E1B18]/12 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#1E1B18]';
 
   return (
     <div
       role="group"
       aria-label="Career stats"
-      className="shrink-0 w-full rounded-2xl bg-[#0D2F8A] border-2 border-[#061D5C] px-1 py-1 sm:px-1.5 sm:py-1.5 grid grid-cols-5 gap-1 sm:gap-1.5"
+      className="shrink-0 w-full rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] px-2.5 sm:px-3.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5"
     >
-      <button type="button" onClick={() => onOpen('jobs')} className={pill} aria-label={`Money ${formatMoney(career.money)}. Open jobs`}>
-        <span className={`${icon} bg-[#34C786] text-[#063B24]`}>
-          <DollarSign className="w-4 h-4" />
-        </span>
-        <span className="truncate">{formatMoney(career.money, true).replace('$', '')}</span>
-      </button>
-
-      <button type="button" onClick={() => onOpen('jobs')} className={pill} aria-label={`${availableWs} W's. Open jobs`}>
-        <span className={`${icon} bg-[#FFD23F] text-[#4A3500]`}>
-          <Coins className="w-4 h-4" />
-        </span>
-        <span className="truncate">
-          {availableWs >= 10000 ? `${Math.round(availableWs / 1000)}K` : availableWs.toLocaleString()}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onOpen('top100')}
-        className={pill}
-        aria-label={`${career.fans.toLocaleString()} fans. Open the Top 100`}
-      >
-        <span className={`${icon} bg-[#C9A7F5] text-[#26215C]`}>
-          <Users className="w-4 h-4" />
-        </span>
-        <span className="truncate">{formatFans(career.fans)}</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => onOpen('ladder')}
-        className={pill}
-        aria-label={`Level ${level}, ${tier.name}. ${intoLevel} of ${needed} XP. Open the fame ladder`}
-      >
-        <span className={`${icon} bg-[#F09595] text-[#501313] font-black text-[12px]`}>{tier.id}</span>
-        <span className="flex-1 min-w-0 flex flex-col gap-0.5 items-start">
-          <span className="leading-none">Lv {level}</span>
-          <span className="w-full h-1.5 rounded-full bg-[#24408F] overflow-hidden" aria-hidden="true">
-            <span className="block h-full bg-[#8CF7BE]" style={{ width: `${xpPct}%` }} />
+      {/* Plain-English stat line (unboxed, scannable, zero mystery icons) */}
+      <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 text-[12px] sm:text-[13px] min-w-0">
+        <button
+          type="button"
+          onClick={() => onOpen('jobs')}
+          title="Open Career Jobs"
+          aria-label={`Cash ${formatMoney(career.money)}. Open jobs`}
+          className={statBtn}
+        >
+          <span className="font-semibold text-[#5C5346]">Cash</span>
+          <span className="font-display font-extrabold text-[#1B1815] tabular-nums">
+            {formatMoney(career.money, true)}
           </span>
-        </span>
-      </button>
+        </button>
 
-      <button
-        type="button"
-        onClick={() => onOpen('jobs')}
-        className={pill}
-        aria-label={`Energy ${career.energy} of ${tier.maxEnergy}${full ? ', full' : `, next bolt in ${formatCountdown(msToBolt)}`}. Open jobs`}
-      >
-        <span className={`${icon} bg-[#85B7EB] text-[#042C53]`}>
-          <Zap className="w-4 h-4" />
+        <span aria-hidden="true" className="text-[#1E1B18]/25 select-none">
+          ·
         </span>
-        <span className="flex flex-col items-start leading-none min-w-0">
-          <span>
+
+        <button
+          type="button"
+          onClick={() => onOpen('jobs')}
+          title="W's balance — open Career Jobs"
+          aria-label={`${availableWs.toLocaleString()} W's. Open jobs`}
+          className={statBtn}
+        >
+          <span className="font-semibold text-[#5C5346]">W&apos;s</span>
+          <span className="font-display font-extrabold text-[#1B1815] tabular-nums">
+            {formattedWs}
+          </span>
+        </button>
+
+        <span aria-hidden="true" className="text-[#1E1B18]/25 select-none">
+          ·
+        </span>
+
+        <button
+          type="button"
+          onClick={() => onOpen('top100')}
+          title="Open Top 100 Followers Leaderboard"
+          aria-label={`${career.fans.toLocaleString()} followers. Open Top 100`}
+          className={statBtn}
+        >
+          <span className="font-semibold text-[#5C5346]">Followers</span>
+          <span className="font-display font-extrabold text-[#1B1815] tabular-nums">
+            {formatFans(career.fans)}
+          </span>
+        </button>
+
+        <span aria-hidden="true" className="text-[#1E1B18]/25 select-none">
+          ·
+        </span>
+
+        <button
+          type="button"
+          onClick={() => onOpen('jobs')}
+          title={
+            isEnergyFull
+              ? 'Energy full — open Career Jobs'
+              : `Next energy in ${formatCountdown(msToBolt)} — open Career Jobs`
+          }
+          aria-label={`Energy ${career.energy} of ${tier.maxEnergy}${
+            isEnergyFull ? ', full' : `, next in ${formatCountdown(msToBolt)}`
+          }. Open jobs`}
+          className={statBtn}
+        >
+          <span className="font-semibold text-[#5C5346]">Energy</span>
+          <span
+            className={`font-display font-extrabold tabular-nums ${
+              isEnergyEmpty ? 'text-[#B45309]' : 'text-[#1B1815]'
+            }`}
+          >
             {career.energy}/{tier.maxEnergy}
           </span>
-          {!full && <span className="text-[11px] font-semibold text-[#B5D4F4] mt-0.5">{formatCountdown(msToBolt)}</span>}
-        </span>
-      </button>
+          {!isEnergyFull && (
+            <span className="text-[11px] font-semibold text-[#5C5346] tabular-nums">
+              ({formatCountdown(msToBolt)})
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Matching Dress-Up Studio Crayon/Ink Actions: Fame Tier + Jobs */}
+      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+        <button
+          type="button"
+          onClick={() => onOpen('ladder')}
+          title={`${tier.name} · ${intoLevel}/${needed} XP — open Fame Ladder`}
+          aria-label={`${tier.id}-List, Level ${level}. ${intoLevel} of ${needed} XP. Open fame ladder`}
+          className="relative overflow-hidden min-h-[34px] px-2.5 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] active:translate-y-[1px] active:shadow-none text-[12px] font-display font-extrabold text-[#1B1815] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all"
+        >
+          <span>{tier.id}-List</span>
+          <span aria-hidden="true" className="text-[#1E1B18]/35">
+            ·
+          </span>
+          <span className="tabular-nums">Lv {level}</span>
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-[3px] bg-[#1E1B18]/12"
+          >
+            <span
+              className="block h-full bg-[#34C786] transition-all duration-200"
+              style={{ width: `${xpPct}%` }}
+            />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpen('jobs')}
+          className="min-h-[34px] px-3 rounded-lg bg-[#34C786] hover:bg-[#23B574] border-2 border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] active:translate-y-[1px] active:shadow-none text-[12px] font-display font-extrabold text-[#151916] inline-flex items-center justify-center whitespace-nowrap cursor-pointer transition-all"
+        >
+          Jobs
+        </button>
+      </div>
     </div>
   );
 };
-

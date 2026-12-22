@@ -1,13 +1,111 @@
 import { BackdropId, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
+import type { AvatarModelBaseId } from '../utils/modelBaseExtractor';
+
+export const CLOSET_LOOKS_STORAGE_KEY = 'webstepper_saved_looks_v1';
+export const CLOSET_LOOKS_UPDATED_EVENT = 'wcb-closet-looks-updated';
+export const OPEN_CLOSET_DRAWER_EVENT = 'wcb-open-closet-drawer';
+const PENDING_OPEN_CLOSET_KEY = 'wcb_pending_open_closet_v1';
+const MAX_SAVED_CLOSET_LOOKS = 48;
 
 export interface SavedCustomLook {
   id: string;
   name: string;
   colorwayId: SuitColorwayId;
   backdropId: BackdropId;
+  modelBaseId?: AvatarModelBaseId;
   itemIds: string[];
   createdAt: string;
   publishedToVoting: boolean;
+  sourceSocialLookId?: string;
+  sourceAuthorHandle?: string;
+}
+
+export function loadSavedClosetLooks(): SavedCustomLook[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(CLOSET_LOOKS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SavedCustomLook[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleSocialLookInCloset(look: {
+  lookId: string;
+  title: string;
+  authorHandle?: string;
+  colorwayId: SuitColorwayId;
+  backdropId: BackdropId;
+  modelBaseId?: AvatarModelBaseId;
+  itemIds: string[];
+}): { saved: boolean; looks: SavedCustomLook[] } {
+  if (typeof window === 'undefined') return { saved: false, looks: [] };
+  const current = loadSavedClosetLooks();
+  const matchId = `social-${look.lookId}`;
+  const exists = current.some(
+    (entry) => entry.sourceSocialLookId === look.lookId || entry.id === matchId
+  );
+
+  let next: SavedCustomLook[];
+  if (exists) {
+    next = current.filter(
+      (entry) => entry.sourceSocialLookId !== look.lookId && entry.id !== matchId
+    );
+  } else {
+    const todayLabel = new Date().toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    });
+    const created: SavedCustomLook = {
+      id: matchId,
+      name: look.title.trim() || 'Saved Social Fit',
+      colorwayId: look.colorwayId,
+      backdropId: look.backdropId,
+      modelBaseId: look.modelBaseId,
+      itemIds: [...look.itemIds],
+      createdAt: todayLabel,
+      publishedToVoting: false,
+      sourceSocialLookId: look.lookId,
+      sourceAuthorHandle: look.authorHandle,
+    };
+    next = [created, ...current].slice(0, MAX_SAVED_CLOSET_LOOKS);
+  }
+
+  try {
+    window.localStorage.setItem(CLOSET_LOOKS_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(CLOSET_LOOKS_UPDATED_EVENT));
+  } catch {
+    // Ignore storage write errors
+  }
+
+  return { saved: !exists, looks: next };
+}
+
+export function requestOpenClosetDrawer(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(PENDING_OPEN_CLOSET_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+  window.dispatchEvent(new CustomEvent(OPEN_CLOSET_DRAWER_EVENT));
+}
+
+export function consumeOpenClosetRequest(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const val = window.sessionStorage.getItem(PENDING_OPEN_CLOSET_KEY);
+    if (val === '1') {
+      window.sessionStorage.removeItem(PENDING_OPEN_CLOSET_KEY);
+      return true;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return false;
 }
 
 export interface LookbookEntry {
