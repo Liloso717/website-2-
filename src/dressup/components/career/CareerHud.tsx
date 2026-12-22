@@ -5,6 +5,7 @@
 
 import React from 'react';
 import {
+  energyCap,
   formatCountdown,
   formatFans,
   formatMoney,
@@ -17,7 +18,7 @@ interface CareerHudProps {
   career: CareerState;
   availableWs: number;
   msToBolt: number;
-  onOpen: (tab: 'jobs' | 'ladder' | 'top100') => void;
+  onOpen: (tab: 'jobs' | 'shop' | 'ladder' | 'top100') => void;
 }
 
 /**
@@ -34,7 +35,8 @@ export const CareerHud: React.FC<CareerHudProps> = ({
   const { level, intoLevel, needed } = levelFromXp(career.xp);
   const tier = tierForLevel(level);
   const xpPct = Math.min(100, Math.round((intoLevel / needed) * 100));
-  const isEnergyFull = career.energy >= tier.maxEnergy;
+  const maxEnergy = energyCap(career);
+  const isEnergyFull = career.energy >= maxEnergy;
   const isEnergyEmpty = career.energy === 0;
 
   const formattedWs =
@@ -55,9 +57,9 @@ export const CareerHud: React.FC<CareerHudProps> = ({
       <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 text-[12px] sm:text-[13px] min-w-0">
         <button
           type="button"
-          onClick={() => onOpen('jobs')}
-          title="Open Career Jobs"
-          aria-label={`Cash ${formatMoney(career.money)}. Open jobs`}
+          onClick={() => onOpen('shop')}
+          title="Spend cash in the Glow Up shop"
+          aria-label={`Cash ${formatMoney(career.money)}. Open Glow Up shop`}
           className={statBtn}
         >
           <span className="font-semibold text-[#5C5346]">Cash</span>
@@ -112,7 +114,7 @@ export const CareerHud: React.FC<CareerHudProps> = ({
               ? 'Energy full — open Career Jobs'
               : `Next energy in ${formatCountdown(msToBolt)} — open Career Jobs`
           }
-          aria-label={`Energy ${career.energy} of ${tier.maxEnergy}${
+          aria-label={`Energy ${career.energy} of ${maxEnergy}${
             isEnergyFull ? ', full' : `, next in ${formatCountdown(msToBolt)}`
           }. Open jobs`}
           className={statBtn}
@@ -123,7 +125,7 @@ export const CareerHud: React.FC<CareerHudProps> = ({
               isEnergyEmpty ? 'text-[#B45309]' : 'text-[#1B1815]'
             }`}
           >
-            {career.energy}/{tier.maxEnergy}
+            {career.energy}/{maxEnergy}
           </span>
           {!isEnergyFull && (
             <span className="text-[11px] font-semibold text-[#5C5346] tabular-nums">

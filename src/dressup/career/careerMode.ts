@@ -12,6 +12,8 @@
  * - Energy refills 1 bolt every 5 minutes up to the tier's cap.
  * - Pay scales with the judges' score of the fit you're wearing, plus a bonus
  *   for wearing official W Club (Printful) merch.
+ * - A fit not worn on the last few jobs earns bonus followers (fresh fit).
+ * - Money buys permanent upgrades in the Glow Up shop (stylist, apartment, car).
  */
 
 export type LadderTierId = 'E' | 'D' | 'C' | 'B' | 'A';
@@ -71,6 +73,10 @@ export const LADDER: LadderTier[] = [
 export const ENERGY_REGEN_MS = 5 * 60 * 1000;
 export const ENERGY_REFILL_COST_WS = 20;
 export const OFFICIAL_MERCH_BONUS = 0.25;
+/** Extra followers for wearing a fit you haven't worn on recent jobs */
+export const FRESH_FIT_FAN_BONUS = 0.2;
+/** How many past job fits count as "recent" */
+export const FRESH_FIT_MEMORY = 3;
 
 export interface CareerJob {
   id: string;
@@ -146,6 +152,113 @@ export interface CareerState {
   dayTopFitJobs: number;
   /** Claimed quest ids (daily ids include the day) */
   claimed: string[];
+  /** Glow Up shop level owned in each line (0 = none) */
+  upgrades: Record<UpgradeId, number>;
+  /** Fits worn on the last few jobs, newest first (see fitKey) */
+  recentFits: string[];
+}
+
+/* ---------------- glow up shop ---------------- */
+
+export type UpgradeId = 'stylist' | 'apartment' | 'car';
+
+export interface UpgradeLevel {
+  name: string;
+  price: number;
+  /** Stylist and car: share added (0.1 = +10%). Apartment: bolts added. */
+  bonus: number;
+}
+
+export interface UpgradeLine {
+  id: UpgradeId;
+  title: string;
+  /** Each level replaces the one before it; bonuses don't stack within a line */
+  levels: UpgradeLevel[];
+  bonusText: (bonus: number) => string;
+}
+
+const pct = (n: number) => `+${Math.round(n * 100)}%`;
+
+export const GLOW_UPS: UpgradeLine[] = [
+  {
+    id: 'stylist',
+    title: 'Stylist',
+    levels: [
+      { name: 'Homie with taste', price: 2500, bonus: 0.1 },
+      { name: 'Celebrity stylist', price: 15000, bonus: 0.25 },
+      { name: 'Full glam team', price: 75000, bonus: 0.5 },
+    ],
+    bonusText: (b) => `${pct(b)} followers per job`,
+  },
+  {
+    id: 'apartment',
+    title: 'Apartment',
+    levels: [
+      { name: 'Downtown studio', price: 4000, bonus: 2 },
+      { name: 'High-rise loft', price: 25000, bonus: 4 },
+      { name: 'Penthouse', price: 120000, bonus: 6 },
+    ],
+    bonusText: (b) => `+${b} max energy`,
+  },
+  {
+    id: 'car',
+    title: 'Car',
+    levels: [
+      { name: 'Clean coupe', price: 6000, bonus: 0.1 },
+      { name: 'Luxury SUV', price: 40000, bonus: 0.2 },
+      { name: 'Exotic sports car', price: 200000, bonus: 0.35 },
+    ],
+    bonusText: (b) => `${pct(b)} cash per job`,
+  },
+];
+
+/** Bonus from the level owned in a line, or 0 when nothing is owned. */
+export function upgradeBonus(state: CareerState, id: UpgradeId): number {
+  const line = GLOW_UPS.find((u) => u.id === id);
+  return line?.levels[state.upgrades[id] - 1]?.bonus ?? 0;
+}
+
+/** The next level for sale in a line, or null when maxed out. */
+export function nextUpgrade(state: CareerState, line: UpgradeLine): UpgradeLevel | null {
+  return line.levels[state.upgrades[line.id]] ?? null;
+}
+
+/** Max energy: the ladder tier's cap plus the apartment bonus. */
+export function energyCap(state: CareerState): number {
+  return tierForLevel(levelFromXp(state.xp).level).maxEnergy + upgradeBonus(state, 'apartment');
+}
+
+/** Buys the next level in a line. Returns null when maxed out or short on cash. */
+export function buyUpgrade(
+  state: CareerState,
+  id: UpgradeId,
+  now = Date.now()
+): { state: CareerState; bought: UpgradeLevel; line: UpgradeLine } | null {
+  const line = GLOW_UPS.find((u) => u.id === id);
+  if (!line) return null;
+  const s = regenEnergy(state, now);
+  const bought = nextUpgrade(s, line);
+  if (!bought || s.money < bought.price) return null;
+  const next: CareerState = {
+    ...s,
+    money: s.money - bought.price,
+    upgrades: { ...s.upgrades, [id]: s.upgrades[id] + 1 },
+  };
+  // A new apartment arrives with its extra bolts already charged
+  next.energy = s.energy + (energyCap(next) - energyCap(s));
+  return { state: next, bought, line };
+}
+
+/* ---------------- fresh fits ---------------- */
+
+/** Identifies a fit by what's worn, whatever order it was put on. Empty when nothing is worn. */
+export function fitKey(itemIds: string[], colorwayId: string): string {
+  if (itemIds.length === 0) return '';
+  return `${colorwayId}|${[...new Set(itemIds)].sort().join(',')}`;
+}
+
+export function isFreshFit(state: CareerState, key: string): boolean {
+  return key !== '' && !state.recentFits.includes(key);
 }
 
 export function localDayKey(now = Date.now()): string {
@@ -166,10 +279,22 @@ const START_STATE = (): CareerState => ({
   dayMerchJobs: 0,
   dayTopFitJobs: 0,
   claimed: [],
+  upgrades: { stylist: 0, apartment: 0, car: 0 },
+  recentFits: [],
 });
 
 function num(v: unknown, fallback: number): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
+/** Reads saved upgrade levels, keeping each within what the shop sells. */
+function readUpgrades(v: unknown): Record<UpgradeId, number> {
+  const raw = (v && typeof v === 'object' ? v : {}) as Partial<Record<UpgradeId, unknown>>;
+  const level = (id: UpgradeId) => {
+    const max = GLOW_UPS.find((u) => u.id === id)?.levels.length ?? 0;
+    return Math.min(max, Math.max(0, Math.floor(num(raw[id], 0))));
+  };
+  return { stylist: level('stylist'), apartment: level('apartment'), car: level('car') };
 }
 
 export function loadCareer(): CareerState {
@@ -194,6 +319,10 @@ export function loadCareer(): CareerState {
       claimed: Array.isArray(p.claimed)
         ? p.claimed.filter((id): id is string => typeof id === 'string').slice(-200)
         : [],
+      upgrades: readUpgrades(p.upgrades),
+      recentFits: Array.isArray(p.recentFits)
+        ? p.recentFits.filter((k): k is string => typeof k === 'string').slice(0, FRESH_FIT_MEMORY)
+        : [],
     };
   } catch {
     return START_STATE();
@@ -212,7 +341,7 @@ export function saveCareer(state: CareerState): void {
 
 /** Brings energy up to date with time passed. Returns a new state (unchanged if nothing to add). */
 export function regenEnergy(state: CareerState, now = Date.now()): CareerState {
-  const cap = tierForLevel(levelFromXp(state.xp).level).maxEnergy;
+  const cap = energyCap(state);
   if (state.energy >= cap) {
     return state.energyAt === now ? state : { ...state, energyAt: now };
   }
@@ -225,7 +354,7 @@ export function regenEnergy(state: CareerState, now = Date.now()): CareerState {
 
 /** Milliseconds until the next bolt, or 0 when full. */
 export function msToNextBolt(state: CareerState, now = Date.now()): number {
-  const cap = tierForLevel(levelFromXp(state.xp).level).maxEnergy;
+  const cap = energyCap(state);
   if (state.energy >= cap) return 0;
   return Math.max(0, ENERGY_REGEN_MS - (now - state.energyAt));
 }
@@ -239,21 +368,32 @@ export interface JobPayout {
   fans: number;
   styleMultiplier: number;
   merchBonus: boolean;
+  freshFit: boolean;
 }
 
-/** Pay for a job given the judges' score (0–100) of the current fit. */
-export function computeJobPayout(job: CareerJob, fitScore: number, wearingOfficialMerch: boolean): JobPayout {
+/** Pay for a job given the judges' score (0–100) of the current fit, plus upgrades owned. */
+export function computeJobPayout(
+  state: CareerState,
+  job: CareerJob,
+  fitScore: number,
+  wearingOfficialMerch: boolean,
+  currentFitKey: string
+): JobPayout {
   const s = Math.max(0, Math.min(100, fitScore)) / 100;
   const styleMultiplier = 0.6 + 0.8 * s; // 0.6× (weak fit) … 1.4× (perfect fit)
   const merch = wearingOfficialMerch ? 1 + OFFICIAL_MERCH_BONUS : 1;
+  const freshFit = isFreshFit(state, currentFitKey);
+  const car = 1 + upgradeBonus(state, 'car');
+  const fanBoost = (1 + upgradeBonus(state, 'stylist')) * (freshFit ? 1 + FRESH_FIT_FAN_BONUS : 1);
   return {
-    pay: Math.round(job.pay * styleMultiplier * merch),
+    pay: Math.round(job.pay * styleMultiplier * merch * car),
     xp: Math.round(job.xp * (0.8 + 0.4 * s)),
     ws: job.ws,
     // Fans love a great fit: 1× (weak) … 3× (perfect) the job's XP
-    fans: Math.round(job.xp * (1 + 2 * s)),
+    fans: Math.round(job.xp * (1 + 2 * s) * fanBoost),
     styleMultiplier,
     merchBonus: wearingOfficialMerch,
+    freshFit,
   };
 }
 
@@ -285,6 +425,7 @@ export function doJob(
   job: CareerJob,
   fitScore: number,
   wearingOfficialMerch: boolean,
+  currentFitKey: string,
   fitIsTopGrade = false,
   now = Date.now()
 ): JobResult | null {
@@ -294,8 +435,8 @@ export function doJob(
   if (tierIndex(job.tier) > tierIndex(tierBefore.id)) return null;
   if (current.energy < job.energy) return null;
 
-  const payout = computeJobPayout(job, fitScore, wearingOfficialMerch);
-  const capBefore = tierBefore.maxEnergy;
+  const payout = computeJobPayout(current, job, fitScore, wearingOfficialMerch, currentFitKey);
+  const capBefore = energyCap(current);
   const next: CareerState = {
     ...current,
     money: current.money + payout.pay,
@@ -309,6 +450,9 @@ export function doJob(
     dayJobs: current.dayJobs + 1,
     dayMerchJobs: current.dayMerchJobs + (wearingOfficialMerch ? 1 : 0),
     dayTopFitJobs: current.dayTopFitJobs + (fitIsTopGrade ? 1 : 0),
+    recentFits: currentFitKey
+      ? [currentFitKey, ...current.recentFits.filter((k) => k !== currentFitKey)].slice(0, FRESH_FIT_MEMORY)
+      : current.recentFits,
   };
   const after = levelFromXp(next.xp);
   const tierAfter = tierForLevel(after.level);
@@ -322,7 +466,7 @@ export function doJob(
 
 /** Fills energy to the current cap. */
 export function refillEnergy(state: CareerState, now = Date.now()): CareerState {
-  const cap = tierForLevel(levelFromXp(state.xp).level).maxEnergy;
+  const cap = energyCap(state);
   return { ...state, energy: cap, energyAt: now };
 }
 

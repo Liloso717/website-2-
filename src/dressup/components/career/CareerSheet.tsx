@@ -10,21 +10,28 @@ import {
   CAREER_JOBS,
   CAREER_QUESTS,
   ENERGY_REFILL_COST_WS,
+  FRESH_FIT_FAN_BONUS,
+  FRESH_FIT_MEMORY,
+  GLOW_UPS,
   LADDER,
   computeJobPayout,
+  energyCap,
   formatCountdown,
   formatFans,
   formatMoney,
+  isFreshFit,
   levelFromXp,
+  nextUpgrade,
   questStatus,
   tierForLevel,
   tierIndex,
   type CareerJob,
   type CareerState,
   type LadderTierId,
+  type UpgradeId,
 } from '../../career/careerMode';
 
-export type CareerTab = 'jobs' | 'quests' | 'ladder' | 'top100';
+export type CareerTab = 'jobs' | 'quests' | 'shop' | 'ladder' | 'top100';
 
 interface CareerSheetProps {
   tab: CareerTab;
@@ -36,11 +43,14 @@ interface CareerSheetProps {
   fitScore: number;
   fitGrade: string;
   wearingOfficialMerch: boolean;
+  /** Identifies the fit being worn, for the fresh fit bonus */
+  currentFitKey: string;
   /** Latest message (job paid, level up, quest claimed…) */
   notice: string | null;
   onDoJob: (job: CareerJob) => void;
   onRefill: () => void;
   onClaimQuest: (questId: string) => void;
+  onBuyUpgrade: (id: UpgradeId) => void;
   onOpenWardrobe: () => void;
   /** Has a WClub Social profile (needed to appear on the Top 100) */
   hasSocialProfile: boolean;
@@ -65,7 +75,7 @@ function rewardText(r: { money?: number; xp?: number; ws?: number }): string {
     .join(' · ');
 }
 
-/** Career bottom sheet: Jobs, Quests and the E-list → A-list ladder. */
+/** Career bottom sheet: Jobs, Quests, the Glow Up shop and the E-list → A-list ladder. */
 export const CareerSheet: React.FC<CareerSheetProps> = ({
   tab,
   onTab,
@@ -76,10 +86,12 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
   fitScore,
   fitGrade,
   wearingOfficialMerch,
+  currentFitKey,
   notice,
   onDoJob,
   onRefill,
   onClaimQuest,
+  onBuyUpgrade,
   onOpenWardrobe,
   hasSocialProfile,
   onOpenSocialApp,
@@ -88,7 +100,9 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
   const tier = tierForLevel(level);
   const myTierIdx = tierIndex(tier.id);
   const nextTier = LADDER[myTierIdx + 1] ?? null;
-  const full = career.energy >= tier.maxEnergy;
+  const maxEnergy = energyCap(career);
+  const full = career.energy >= maxEnergy;
+  const freshFit = isFreshFit(career, currentFitKey);
   const readyQuests = CAREER_QUESTS.filter((q) => questStatus(q, career) === 'ready').length;
 
   // Show jobs up to one rung above you (locked) so there's something to aim for
@@ -101,7 +115,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
       role="tab"
       aria-selected={tab === id}
       onClick={() => onTab(id)}
-      className={`relative flex-1 h-10 rounded-xl text-[13px] font-extrabold cursor-pointer transition-colors ${
+      className={`relative flex-1 h-10 rounded-xl text-[12px] min-[400px]:text-[13px] whitespace-nowrap font-extrabold cursor-pointer transition-colors ${
         tab === id ? 'bg-[#0D2F8A] text-[#8CF7BE]' : 'bg-white text-[#0D2F8A] hover:bg-[#EEF3FF]'
       }`}
     >
@@ -118,7 +132,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
     <section
       role="dialog"
       aria-modal="true"
-      aria-label="Career: jobs, quests and fame ladder"
+      aria-label="Career: jobs, quests, Glow Up shop and fame ladder"
       className="absolute inset-x-0 bottom-0 z-[73] h-[86%] flex flex-col rounded-t-2xl bg-[#F4EEE0] border-t-2 border-x-2 border-[#0D2F8A] shadow-[0_-12px_32px_rgba(13,47,138,0.28)] overflow-hidden"
     >
       {/* Header */}
@@ -145,6 +159,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
         <div role="tablist" aria-label="Career sections" className="flex gap-1.5">
           {tabBtn('jobs', 'Jobs')}
           {tabBtn('quests', 'Quests', readyQuests)}
+          {tabBtn('shop', 'Glow Up')}
           {tabBtn('ladder', 'Ladder')}
           {tabBtn('top100', 'Top 100')}
         </div>
@@ -161,7 +176,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-[14px] font-extrabold text-[#061D5C]">
                   <Zap className="w-4 h-4 text-[#185FA5]" />
-                  Energy {career.energy}/{tier.maxEnergy}
+                  Energy {career.energy}/{maxEnergy}
                 </div>
                 <span className="text-[12px] font-semibold text-[#3B4E86]">
                   {full ? 'Full' : `+1 in ${formatCountdown(msToBolt)}`}
@@ -192,12 +207,19 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                     Wear official W Club merch for +25% pay
                   </button>
                 )}
+                <div className={`mt-1 text-[12px] font-bold ${freshFit ? 'text-[#1F7A4D]' : 'text-[#5C5346]'}`}>
+                  {freshFit
+                    ? `Fresh fit: +${Math.round(FRESH_FIT_FAN_BONUS * 100)}% followers on your next job`
+                    : currentFitKey
+                    ? `Worn in your last ${FRESH_FIT_MEMORY} jobs. Switch it up for +${Math.round(FRESH_FIT_FAN_BONUS * 100)}% followers`
+                    : `Put on a fit for +${Math.round(FRESH_FIT_FAN_BONUS * 100)}% followers`}
+                </div>
               </div>
             </div>
 
             {visibleJobs.map((job) => {
               const locked = tierIndex(job.tier) > myTierIdx;
-              const payout = computeJobPayout(job, fitScore, wearingOfficialMerch);
+              const payout = computeJobPayout(career, job, fitScore, wearingOfficialMerch, currentFitKey);
               const noEnergy = career.energy < job.energy;
               return (
                 <div
@@ -283,6 +305,57 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                 })}
               </div>
             ))}
+          </>
+        )}
+
+        {tab === 'shop' && (
+          <>
+            <p className="text-[13px] text-[#1B1815] leading-snug">
+              Mrbiggs717o: &ldquo;Money sitting still isn&apos;t doing anything. Put it into you.&rdquo;
+            </p>
+            {GLOW_UPS.map((line) => {
+              const owned = career.upgrades[line.id];
+              const current = line.levels[owned - 1];
+              const next = nextUpgrade(career, line);
+              const short = next ? next.price - career.money : 0;
+              return (
+                <div key={line.id} className="rounded-xl bg-white border border-[#0D2F8A]/15 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-[14px] font-extrabold text-[#1B1815]">{line.title}</h3>
+                    <span className="shrink-0 text-[12px] font-bold text-[#3B4E86] tabular-nums">
+                      {owned}/{line.levels.length} owned
+                    </span>
+                  </div>
+                  <p className="text-[12px] font-bold text-[#1F7A4D] leading-snug">
+                    {current ? `You have: ${current.name} · ${line.bonusText(current.bonus)}` : 'Nothing yet'}
+                  </p>
+                  {next ? (
+                    <>
+                      <p className="mt-1 text-[13px] text-[#1B1815] leading-snug">
+                        {current ? 'Upgrade to' : 'Get'} <strong>{next.name}</strong> · {line.bonusText(next.bonus)}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onBuyUpgrade(line.id)}
+                        disabled={short > 0}
+                        className="mt-2 w-full h-10 rounded-lg bg-[#34C786] hover:bg-[#23B574] disabled:bg-[#E4E1D6] disabled:text-[#5C5346] text-[#063B24] text-[13px] font-extrabold inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      >
+                        {short > 0
+                          ? `${formatMoney(next.price)} · need ${formatMoney(short)} more`
+                          : `Buy · ${formatMoney(next.price)}`}
+                      </button>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-[12px] font-bold text-[#633806] inline-flex items-center gap-1">
+                      <Crown className="w-3.5 h-3.5" /> Maxed out
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <p className="text-[12px] text-[#5C5346]">
+              Paid with career cash only. W&apos;s and real money aren&apos;t used here.
+            </p>
           </>
         )}
 

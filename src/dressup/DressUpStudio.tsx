@@ -98,8 +98,11 @@ import {
   CAREER_QUESTS,
   CAREER_UPDATED_EVENT,
   ENERGY_REFILL_COST_WS,
+  buyUpgrade,
   claimQuest,
   doJob,
+  energyCap,
+  fitKey,
   formatFans,
   formatMoney,
   levelFromXp,
@@ -109,9 +112,9 @@ import {
   regenEnergy,
   rollDay,
   saveCareer,
-  tierForLevel,
   type CareerJob,
   type CareerState,
+  type UpgradeId,
 } from './career/careerMode';
 import {
   recordCareerJobActivity,
@@ -641,7 +644,7 @@ export function DressUpStudio({
     () => rollDay(regenEnergy(career, careerNow), careerNow),
     [career, careerNow]
   );
-  const careerEnergyCap = tierForLevel(levelFromXp(careerLive.xp).level).maxEnergy;
+  const careerEnergyCap = energyCap(careerLive);
   // Tick once a second only while the refill countdown matters
   useEffect(() => {
     if (careerLive.energy >= careerEnergyCap && !careerTab) return;
@@ -1508,6 +1511,10 @@ export function DressUpStudio({
     () => equippedItems.some((eq) => isOfficialMerchItem(eq.itemId)),
     [equippedItems]
   );
+  const currentFitKey = useMemo(
+    () => fitKey(equippedItems.map((eq) => eq.itemId), colorwayId),
+    [equippedItems, colorwayId]
+  );
   const commitCareer = useCallback((next: CareerState) => {
     setCareer(next);
     setCareerNow(Date.now());
@@ -1516,7 +1523,7 @@ export function DressUpStudio({
   const handleCareerJob = useCallback(
     (job: CareerJob) => {
       const topGrade = ['A', 'S', 'S+'].includes(liveFitReport.grade);
-      const res = doJob(careerLive, job, liveFitReport.totalScore, wearingOfficialMerch, topGrade);
+      const res = doJob(careerLive, job, liveFitReport.totalScore, wearingOfficialMerch, currentFitKey, topGrade);
       if (!res) {
         setCareerNotice('Not enough energy for that job yet.');
         return;
@@ -1535,6 +1542,7 @@ export function DressUpStudio({
         leveledUp: res.leveledUp,
         levelAfter: level,
         newTier: res.newTier,
+        maxEnergy: energyCap(res.state),
         fitSnapshot: {
           colorwayId,
           backdropId,
@@ -1547,13 +1555,14 @@ export function DressUpStudio({
           ? `You made the ${res.newTier.name}! Level ${level}.`
           : res.leveledUp
           ? `Level up! You're Level ${level}.`
-          : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} followers, +${res.payout.xp} XP, +${res.payout.ws} W's`
+          : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} followers, +${res.payout.xp} XP, +${res.payout.ws} W's${res.payout.freshFit ? ' · Fresh fit!' : ''}`
       );
     },
     [
       careerLive,
       liveFitReport,
       wearingOfficialMerch,
+      currentFitKey,
       commitCareer,
       haptics,
       colorwayId,
@@ -1593,6 +1602,20 @@ export function DressUpStudio({
       setCareerNotice(
         res.leveledUp ? `Quest done. Level up! You're Level ${levelAfter}.` : 'Quest reward claimed.'
       );
+    },
+    [careerLive, commitCareer, haptics]
+  );
+
+  const handleBuyUpgrade = useCallback(
+    (id: UpgradeId) => {
+      const res = buyUpgrade(careerLive, id);
+      if (!res) {
+        setCareerNotice('Not enough cash for that yet.');
+        return;
+      }
+      commitCareer(res.state);
+      haptics.triggerBuy();
+      setCareerNotice(`${res.bought.name} is yours: ${res.line.bonusText(res.bought.bonus)}.`);
     },
     [careerLive, commitCareer, haptics]
   );
@@ -1752,7 +1775,7 @@ export function DressUpStudio({
       >
       <CrayonSvgDefs />
 
-      {/* CAREER SHEET — jobs, quests and fame ladder */}
+      {/* CAREER SHEET — jobs, quests, Glow Up shop and fame ladder */}
       {careerTab && (
         <>
           <div
@@ -1770,10 +1793,12 @@ export function DressUpStudio({
             fitScore={liveFitReport.totalScore}
             fitGrade={liveFitReport.grade}
             wearingOfficialMerch={wearingOfficialMerch}
+            currentFitKey={currentFitKey}
             notice={careerNotice}
             onDoJob={handleCareerJob}
             onRefill={handleCareerRefill}
             onClaimQuest={handleClaimCareerQuest}
+            onBuyUpgrade={handleBuyUpgrade}
             onOpenWardrobe={() => {
               setCareerTab(null);
               setIsWardrobeOpen(true);
