@@ -249,6 +249,8 @@ export function recordCareerJobActivity(params: {
   leveledUp: boolean;
   levelAfter: number;
   newTier: LadderTier | null;
+  /** Energy cap after the job, apartment bonus included */
+  maxEnergy: number;
   fitSnapshot: DressUpActivityFitSnapshot;
 }): void {
   const now = Date.now();
@@ -265,7 +267,7 @@ export function recordCareerJobActivity(params: {
       actorName: MRBIGGS_ACTOR.name,
       avatarBg: MRBIGGS_ACTOR.avatarBg,
       message: `welcomed you to the ${params.newTier.name}.`,
-      meta: `Level ${params.levelAfter} · Energy cap ${params.newTier.maxEnergy}`,
+      meta: `Level ${params.levelAfter} · Energy cap ${params.maxEnergy}`,
       badgeText: `${params.newTier.id}-List`,
       createdAt: new Date(now + 200).toISOString(),
       isRead: false,
