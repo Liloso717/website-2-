@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUp,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -8,6 +9,8 @@ import {
   Play,
   RefreshCw,
   Shirt,
+  ShoppingBag,
+  Tag,
   Truck,
   ZoomIn,
   ZoomOut,
@@ -58,6 +61,56 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
   const [localFocusId, setLocalFocusId] = useState<string | null>(null);
   const [stageFilter, setStageFilter] = useState<StageFilter>('all');
   const [trackingDrawerOpen, setTrackingDrawerOpen] = useState(false);
+  const [shopRailCollapsed, setShopRailCollapsed] = useState(false);
+  const [activeRackSection, setActiveRackSection] = useState<'shop' | 'orders'>('shop');
+
+  const rackScrollRef = useRef<HTMLDivElement | null>(null);
+  const shopSectionRef = useRef<HTMLDivElement | null>(null);
+  const orderSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const jumpToShopRail = useCallback(() => {
+    onTickSound();
+    setShopRailCollapsed(false);
+    setActiveRackSection('shop');
+    window.requestAnimationFrame(() => {
+      if (rackScrollRef.current && rackScrollRef.current.scrollTop > 0) {
+        rackScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      const rootScroller = rackScrollRef.current?.closest('.dressup-studio-root') as HTMLElement | null;
+      if (rootScroller && rootScroller.scrollTop > 0) {
+        rootScroller.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      shopSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [onTickSound]);
+
+  const jumpToOrderRack = useCallback(() => {
+    onTickSound();
+    setActiveRackSection('orders');
+    orderSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [onTickSound]);
+
+  // Track which rack is currently in view so the sticky jump bar reflects scroll position
+  useEffect(() => {
+    const orderEl = orderSectionRef.current;
+    if (!orderEl || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (shopRailCollapsed) {
+          setActiveRackSection('orders');
+        } else if (entry.intersectionRatio >= 0.72) {
+          setActiveRackSection('orders');
+        } else {
+          setActiveRackSection('shop');
+        }
+      },
+      { threshold: [0.35, 0.72] }
+    );
+    observer.observe(orderEl);
+    return () => observer.disconnect();
+  }, [shopRailCollapsed]);
 
   // Always group & sort site orders strictly by the 3 logistics stages (1 -> 2 -> 3)
   const groupedSortedOrders = useMemo(
@@ -192,12 +245,100 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
     : null;
 
   return (
-    <div className="relative flex-1 min-h-[520px] w-full flex flex-col overflow-hidden">
-      {/* Official Printful merch shelf, above the rack */}
-      <PrintfulMerchShelf onTickSound={onTickSound} />
+    <div
+      ref={rackScrollRef}
+      className="relative flex-1 min-h-0 w-full flex flex-col overflow-visible md:overflow-y-auto md:overscroll-y-contain scroll-smooth"
+    >
+      {/* Slim Sticky Rack Navigator: effortless 1-tap jump between Shop Rail & Order Rack */}
+      <div className="sticky top-0 z-30 shrink-0 flex items-center justify-between gap-2 px-3 sm:px-5 py-1.5 bg-white/95 border-b border-[#BFDBFE]">
+        <div
+          role="tablist"
+          aria-label="Rack sections"
+          className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!shopRailCollapsed && activeRackSection === 'shop'}
+            onClick={jumpToShopRail}
+            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors ${
+              !shopRailCollapsed && activeRackSection === 'shop'
+                ? 'bg-[#0D2F8A] text-[#8CF7BE]'
+                : 'text-[#061D5C] hover:bg-[#DBEAFE]'
+            }`}
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>Shop Rail</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={shopRailCollapsed || activeRackSection === 'orders'}
+            onClick={jumpToOrderRack}
+            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors ${
+              shopRailCollapsed || activeRackSection === 'orders'
+                ? 'bg-[#0D2F8A] text-[#8CF7BE]'
+                : 'text-[#061D5C] hover:bg-[#DBEAFE]'
+            }`}
+          >
+            <Tag className="w-3.5 h-3.5" />
+            <span>Order Rack</span>
+            <span className="font-mono-tabular opacity-80">({visibleOrders.length})</span>
+          </button>
+        </div>
 
-      {/* Full-Viewport Rotating 3D Site Order Logistics Rack */}
-      <div className="relative flex-1 min-h-[400px] w-full">
+        <div className="flex items-center gap-1.5">
+          {!shopRailCollapsed && activeRackSection === 'orders' && (
+            <button
+              type="button"
+              onClick={jumpToShopRail}
+              aria-label="Scroll back up to Shop Rail"
+              className="h-7 px-2.5 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#061D5C] inline-flex items-center gap-1 text-[11px] font-extrabold transition-colors"
+            >
+              <ArrowUp className="w-3 h-3" />
+              <span>Top</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              onTickSound();
+              setShopRailCollapsed((prev) => !prev);
+            }}
+            aria-expanded={!shopRailCollapsed}
+            className="h-7 px-2.5 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#061D5C] inline-flex items-center gap-1 text-[11px] font-extrabold transition-colors"
+          >
+            {shopRailCollapsed ? (
+              <>
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Show Shop Rail</span>
+              </>
+            ) : (
+              <>
+                <ChevronUp className="w-3.5 h-3.5" />
+                <span>Hide Shop Rail</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Official Printful merch shop rail, above the 3D order rack */}
+      {!shopRailCollapsed && (
+        <div ref={shopSectionRef} className="scroll-mt-11 shrink-0">
+          <PrintfulMerchShelf onTickSound={onTickSound} />
+        </div>
+      )}
+
+      {/* Rotating 3D Site Order Logistics Rack */}
+      <div
+        ref={orderSectionRef}
+        className={`relative w-full scroll-mt-11 ${
+          shopRailCollapsed
+            ? 'flex-1 min-h-[440px]'
+            : 'shrink-0 h-[clamp(440px,70dvh,640px)]'
+        }`}
+      >
         <DryCleaningRack3D
           orders={visibleOrders}
           activeOrderId={activeOrder?.id ?? ''}

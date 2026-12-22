@@ -146,9 +146,9 @@ function getBackdropPalette(backdropId: string): BackdropPalette {
   return BACKDROP_PALETTES[backdropId] ?? BACKDROP_PALETTES.studio;
 }
 
-const FLOOR_Y = -0.34;
+const FLOOR_Y = -0.22;
 const DECK_TOP_Y = -0.15;
-const SNEAKER_CLEARANCE = 0.015;
+const SNEAKER_CLEARANCE = 0.0;
 const AVATAR_WORLD_H = 2.94;
 
 /**
@@ -278,20 +278,20 @@ const CYCLORAMA_FRAGMENT_SHADER = /* glsl */ `
     vec3 col = mix(uFloorColor, uMidColor, coveMix);
     col = mix(col, uTopColor, wallMix);
 
-    // Subtle soft studio center glow right behind the avatar silhouette
-    float radialBack = length(vec2(vWorldPos.x * 0.24, (vWorldPos.y - 1.35) * 0.32));
-    float centerGlow = exp(-radialBack * radialBack * 1.45);
-    col = mix(col, uHorizonGlow, centerGlow * (uIsDark > 0.5 ? 0.55 : 0.42));
+    // Subtle natural studio cove falloff behind the avatar (no glowing portal aura)
+    float radialBack = length(vec2(vWorldPos.x * 0.22, (vWorldPos.y - 1.45) * 0.26));
+    float centerGlow = exp(-radialBack * radialBack * 1.1);
+    col = mix(col, uHorizonGlow, centerGlow * (uIsDark > 0.5 ? 0.18 : 0.16));
 
-    // Soft radial infinity floor fade toward outer studio edges
+    // Gentle infinity floor lighting gradient
     float floorMask = 1.0 - smoothstep(0.40, 0.58, vUv.y);
     float floorDist = length(vec2(vWorldPos.x * 0.18, (vWorldPos.z + 0.1) * 0.21));
-    float floorPool = exp(-floorDist * floorDist * 1.45);
-    col = mix(col, uHorizonGlow, floorMask * floorPool * (uIsDark > 0.5 ? 0.24 : 0.30));
+    float floorPool = exp(-floorDist * floorDist * 1.15);
+    col = mix(col, uHorizonGlow, floorMask * floorPool * (uIsDark > 0.5 ? 0.10 : 0.12));
 
-    // Subtle edge studio vignette so the center podium & avatar command attention
-    float edgeVig = smoothstep(0.24, 1.22, length(vec2(vWorldPos.x * 0.17, (vWorldPos.y - 1.35) * 0.16)));
-    col *= 1.0 - edgeVig * (uIsDark > 0.5 ? 0.44 : 0.18);
+    // Soft studio edge vignette
+    float edgeVig = smoothstep(0.32, 1.32, length(vec2(vWorldPos.x * 0.16, (vWorldPos.y - 1.35) * 0.15)));
+    col *= 1.0 - edgeVig * (uIsDark > 0.5 ? 0.34 : 0.10);
 
     // Optional Y2K perspective grid on the infinity floor for chrome-grid backdrop
     if (uShowGrid > 0.5 && floorMask > 0.02) {
@@ -387,350 +387,77 @@ function createContactShadowTexture(): THREE.CanvasTexture {
 function buildTurntablePodium(): {
   root: THREE.Group;
   rotor: THREE.Group;
-  emeraldRimLight: THREE.PointLight;
+  deckMat: THREE.MeshStandardMaterial;
+  rimMat: THREE.MeshStandardMaterial;
   contactShadow: THREE.Mesh;
 } {
   const root = new THREE.Group();
   const rotor = new THREE.Group();
   root.add(rotor);
 
-  // 1. Lower dark anodized plinth resting directly on FLOOR_Y
-  const plinthMat = new THREE.MeshStandardMaterial({
-    color: 0x161920,
-    metalness: 0.72,
-    roughness: 0.34,
-  });
-  const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.94, 1.01, 0.095, 64),
-    plinthMat
-  );
-  plinth.position.y = FLOOR_Y + 0.048;
-  root.add(plinth);
-
-  // Subtle floor ground shadow ring around the outer plinth base
+  // Soft grounded floor contact shadow around the low-profile studio turntable base
   const plinthShadowTex = createSoftCircleTexture(
-    'rgba(5, 8, 16, 0.46)',
-    'rgba(5, 8, 16, 0.16)',
+    'rgba(18, 16, 14, 0.34)',
+    'rgba(18, 16, 14, 0.10)',
     192
   );
   const plinthShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.85, 2.85),
+    new THREE.PlaneGeometry(2.55, 2.55),
     new THREE.MeshBasicMaterial({
       map: plinthShadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.85,
+      opacity: 0.72,
     })
   );
   plinthShadow.rotation.x = -Math.PI / 2;
   plinthShadow.position.y = FLOOR_Y + 0.002;
   root.add(plinthShadow);
 
-  // 2. Glowing emerald under-rim nestled cleanly between plinth and deck
-  const emeraldRimMat = new THREE.MeshStandardMaterial({
-    color: 0x10b981,
-    emissive: 0x10b981,
-    emissiveIntensity: 1.9,
-    roughness: 0.18,
-    metalness: 0.15,
-  });
-  const emeraldRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.935, 0.015, 14, 80),
-    emeraldRimMat
-  );
-  emeraldRim.rotation.x = Math.PI / 2;
-  emeraldRim.position.y = FLOOR_Y + 0.098;
-  root.add(emeraldRim);
-
-  // Subtle soft jade floor reflection halo around the plinth
-  const jadeHaloTex = createSoftCircleTexture(
-    'rgba(16, 185, 129, 0.24)',
-    'rgba(16, 185, 129, 0.08)',
-    128
-  );
-  const jadeHalo = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.55, 2.55),
-    new THREE.MeshBasicMaterial({
-      map: jadeHaloTex,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.65,
-    })
-  );
-  jadeHalo.rotation.x = -Math.PI / 2;
-  jadeHalo.position.y = FLOOR_Y + 0.004;
-  root.add(jadeHalo);
-
-  const emeraldRimLight = new THREE.PointLight(0x34d399, 0.55, 3.2);
-  emeraldRimLight.position.set(0, FLOOR_Y + 0.15, 0.85);
-  root.add(emeraldRimLight);
-
-  // 3. Rotating Obsidian-Glass Top Deck
-  const obsidianMat = new THREE.MeshPhysicalMaterial({
-    color: 0x090b10,
-    metalness: 0.14,
-    roughness: 0.16,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.08,
-    reflectivity: 0.72,
-    envMapIntensity: 0.34,
+  // Low-profile architectural matte stone/plaster studio turntable slab
+  const deckHeight = Math.max(0.04, DECK_TOP_Y - FLOOR_Y);
+  const deckMat = new THREE.MeshStandardMaterial({
+    color: 0xe3dcd0,
+    metalness: 0.04,
+    roughness: 0.84,
   });
   const topDeck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.86, 0.92, 0.095, 64),
-    obsidianMat
+    new THREE.CylinderGeometry(0.88, 0.91, deckHeight, 64),
+    deckMat
   );
-  topDeck.position.y = DECK_TOP_Y - 0.048;
+  topDeck.position.y = FLOOR_Y + deckHeight * 0.5;
   rotor.add(topDeck);
 
-  // 4. Brushed-Gold Outer Bevel Collar & Inner Trim Ring
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xd9b36c,
-    metalness: 0.9,
-    roughness: 0.24,
+  // Subtle matte warm-metal hairline trim along the upper bevel (zero glow/emissive)
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: 0xc5baa6,
+    metalness: 0.32,
+    roughness: 0.46,
   });
   const outerBevel = new THREE.Mesh(
-    new THREE.TorusGeometry(0.865, 0.022, 16, 80),
-    goldMat
+    new THREE.TorusGeometry(0.88, 0.01, 12, 72),
+    rimMat
   );
   outerBevel.rotation.x = Math.PI / 2;
-  outerBevel.position.y = DECK_TOP_Y - 0.006;
+  outerBevel.position.y = DECK_TOP_Y - 0.004;
   rotor.add(outerBevel);
 
-  const innerRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.62, 0.638, 72),
-    new THREE.MeshStandardMaterial({
-      color: 0xe6c786,
-      metalness: 0.88,
-      roughness: 0.22,
-      side: THREE.DoubleSide,
-    })
-  );
-  innerRing.rotation.x = -Math.PI / 2;
-  innerRing.position.y = DECK_TOP_Y + 0.002;
-  rotor.add(innerRing);
-
-  // 5. Precision Machined Degree Ticks around the top obsidian perimeter
-  const tickCount = 48;
-  const tickGeoMajor = new THREE.BoxGeometry(0.014, 0.004, 0.068);
-  const tickGeoMinor = new THREE.BoxGeometry(0.008, 0.003, 0.038);
-  const tickMat = new THREE.MeshStandardMaterial({
-    color: 0xe8c987,
-    metalness: 0.92,
-    roughness: 0.2,
-  });
-
-  for (let i = 0; i < tickCount; i++) {
-    const isMajor = i % 6 === 0;
-    const angle = (i / tickCount) * Math.PI * 2;
-    const radius = isMajor ? 0.76 : 0.78;
-    const tick = new THREE.Mesh(isMajor ? tickGeoMajor : tickGeoMinor, tickMat);
-    tick.position.set(
-      Math.sin(angle) * radius,
-      DECK_TOP_Y + 0.0025,
-      Math.cos(angle) * radius
-    );
-    tick.rotation.y = angle;
-    rotor.add(tick);
-  }
-
-  // 6. Dynamic Grounded Contact Shadow directly beneath the avatar's sneakers
+  // Grounded dual-foot contact shadow directly beneath the model's sneakers
   const contactTex = createContactShadowTexture();
   const contactShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.08, 0.6),
+    new THREE.PlaneGeometry(1.06, 0.58),
     new THREE.MeshBasicMaterial({
       map: contactTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.9,
+      opacity: 0.92,
     })
   );
   contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.position.set(0, DECK_TOP_Y + 0.005, 0.04);
+  contactShadow.position.set(0, DECK_TOP_Y + 0.003, 0.04);
   root.add(contactShadow);
 
-  return { root, rotor, emeraldRimLight, contactShadow };
-}
-
-function buildEmeraldCrystal(): {
-  group: THREE.Group;
-  crystal: THREE.Mesh;
-  core: THREE.Mesh;
-  light: THREE.PointLight;
-} {
-  const group = new THREE.Group();
-
-  const crystalMat = new THREE.MeshPhysicalMaterial({
-    color: 0x059669,
-    emissive: 0x047857,
-    emissiveIntensity: 0.34,
-    metalness: 0.08,
-    roughness: 0.06,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    reflectivity: 1.0,
-    flatShading: true,
-    transparent: true,
-    opacity: 0.95,
-  });
-
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.112, 0), crystalMat);
-  crystal.scale.set(0.74, 1.44, 0.74);
-  group.add(crystal);
-
-  const coreMat = new THREE.MeshBasicMaterial({
-    color: 0x6ee7b7,
-    transparent: true,
-    opacity: 0.48,
-  });
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), coreMat);
-  core.scale.set(0.68, 1.28, 0.68);
-  group.add(core);
-
-  const haloTex = createSoftCircleTexture(
-    'rgba(110, 231, 183, 0.42)',
-    'rgba(16, 185, 129, 0.12)',
-    128
-  );
-  const haloSprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: haloTex,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.58,
-    })
-  );
-  haloSprite.scale.set(0.48, 0.62, 1);
-  group.add(haloSprite);
-
-  const light = new THREE.PointLight(0x34d399, 0.65, 2.4);
-  light.position.set(0, -0.05, 0.18);
-  group.add(light);
-
-  return { group, crystal, core, light };
-}
-
-function createSoftboxDiffuserTexture(
-  innerColor: string,
-  midColor: string
-): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 160;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(128, 80, 12, 128, 80, 124);
-    grad.addColorStop(0, innerColor);
-    grad.addColorStop(0.55, midColor);
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 160);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function buildStudioSoftboxes(): THREE.Group {
-  const group = new THREE.Group();
-
-  const makeSoftPanel = (
-    x: number,
-    y: number,
-    z: number,
-    rotY: number,
-    rotX: number,
-    innerColor: string,
-    midColor: string
-  ) => {
-    const tex = createSoftboxDiffuserTexture(innerColor, midColor);
-    const panel = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.1, 1.85),
-      new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        opacity: 0.45,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
-    );
-    panel.position.set(x, y, z);
-    panel.rotation.set(rotX, rotY, 0);
-    return panel;
-  };
-
-  // Subtle feathered overhead-flanking studio diffuser pools (zero dark floating boxes)
-  group.add(
-    makeSoftPanel(
-      -3.3,
-      3.15,
-      -4.6,
-      0.42,
-      0.16,
-      'rgba(255, 249, 238, 0.72)',
-      'rgba(255, 240, 214, 0.24)'
-    )
-  );
-  group.add(
-    makeSoftPanel(
-      3.3,
-      3.05,
-      -4.6,
-      -0.42,
-      0.16,
-      'rgba(232, 246, 255, 0.65)',
-      'rgba(186, 230, 253, 0.20)'
-    )
-  );
-  return group;
-}
-
-function buildBokehMotes(): {
-  points: THREE.Points;
-  material: THREE.PointsMaterial;
-  basePositions: Float32Array;
-} {
-  const count = 34;
-  const positions = new Float32Array(count * 3);
-  const basePositions = new Float32Array(count * 3);
-
-  for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2 + (i % 5) * 0.4;
-    const radius = 1.65 + ((i * 37) % 100) / 100 * 2.8;
-    const x = Math.cos(angle) * radius;
-    const y = 0.05 + ((i * 53) % 100) / 100 * 3.15;
-    const z = -1.25 - ((i * 29) % 100) / 100 * 2.8;
-    positions[i * 3] = x;
-    positions[i * 3 + 1] = y;
-    positions[i * 3 + 2] = z;
-    basePositions[i * 3] = x;
-    basePositions[i * 3 + 1] = y;
-    basePositions[i * 3 + 2] = z;
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-
-  const moteTex = createSoftCircleTexture(
-    'rgba(255, 255, 255, 0.9)',
-    'rgba(255, 255, 255, 0.28)',
-    64
-  );
-
-  const material = new THREE.PointsMaterial({
-    color: 0xffe9b8,
-    size: 0.16,
-    map: moteTex,
-    transparent: true,
-    opacity: 0.34,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-
-  const points = new THREE.Points(geo, material);
-  return { points, material, basePositions };
+  return { root, rotor, deckMat, rimMat, contactShadow };
 }
 
 /**
@@ -1161,14 +888,6 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     cycloramaMesh.visible = !isCarBackdropRef.current;
     scene.add(cycloramaMesh);
 
-    const softboxes = buildStudioSoftboxes();
-    softboxes.visible = !isCarBackdropRef.current;
-    scene.add(softboxes);
-
-    const bokeh = buildBokehMotes();
-    bokeh.points.visible = !isCarBackdropRef.current;
-    scene.add(bokeh.points);
-
     // 2. Real Three.js Studio Lighting Rig (connected live to draggable Key & Rim orbs)
     const hemiLight = new THREE.HemisphereLight(0xfff9f0, 0x94a3b8, 0.88);
     scene.add(hemiLight);
@@ -1272,10 +991,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       };
     }
 
-    // 5. Real 3D Faceted Emerald Crystal hovering cleanly above the avatar's head
-    const emerald = buildEmeraldCrystal();
-    emerald.group.position.set(0, 3.08, 0.08);
-    scene.add(emerald.group);
+    // 5. Clean grounded silhouette — no hovering teleport crystal or beam halo above the head
 
     // 6. Unified 3D Wardrobe Items Group (pieces.glb + procedural 3D meshes)
     const itemsGroup = new THREE.Group();
@@ -1386,7 +1102,6 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     const _targetMidColor = new THREE.Color();
     const _targetFloorColor = new THREE.Color();
     const _targetHorizonColor = new THREE.Color();
-    const _targetMoteColor = new THREE.Color();
 
     const resumeLoop = () => {
       if (disposed || !loopPaused || !stageOnScreen || document.hidden) return;
@@ -1485,8 +1200,6 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       // Update cyclorama backdrop palette & Car backdrop transparency
       const isCar = isCarBackdropRef.current;
       cycloramaMesh.visible = !isCar;
-      softboxes.visible = !isCar;
-      bokeh.points.visible = !isCar && !reduced;
 
       const curBackdropId = backdropIdRef.current;
       const palette = getBackdropPalette(curBackdropId);
@@ -1497,9 +1210,10 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         _targetMidColor.set(palette.midHex);
         _targetFloorColor.set(palette.floorHex);
         _targetHorizonColor.set(palette.horizonGlowHex);
-        _targetMoteColor.set(palette.moteHex);
         cycloramaMat.uniforms.uShowGrid.value = palette.showGrid ? 1.0 : 0.0;
         cycloramaMat.uniforms.uIsDark.value = palette.isDark ? 1.0 : 0.0;
+        podium.deckMat.color.set(palette.isDark ? '#1F2430' : '#E3DCD0');
+        podium.rimMat.color.set(palette.isDark ? '#475569' : '#C5BAA6');
       }
 
       if (!backdropSettled) {
@@ -1512,7 +1226,6 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         uMid.lerp(_targetMidColor, lerpFactor);
         uFloor.lerp(_targetFloorColor, lerpFactor);
         uHorizon.lerp(_targetHorizonColor, lerpFactor);
-        bokeh.material.color.lerp(_targetMoteColor, lerpFactor);
 
         const maxColorErr =
           Math.abs(uTop.r - _targetTopColor.r) +
@@ -1526,7 +1239,6 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
           uMid.copy(_targetMidColor);
           uFloor.copy(_targetFloorColor);
           uHorizon.copy(_targetHorizonColor);
-          bokeh.material.color.copy(_targetMoteColor);
           backdropSettled = true;
         }
       }
@@ -1607,27 +1319,27 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
           keyLight.intensity = palette.isDark ? 2.15 : 1.85;
           keyLight.position.set(3.8, 5.2, 6.2);
 
-          rimLight.color.set(palette.isDark ? '#60A5FA' : '#DCEEFF');
-          rimLight.intensity = palette.isDark ? 1.55 : 1.05;
+          rimLight.color.set(palette.isDark ? '#CBD5E1' : '#F8FAFC');
+          rimLight.intensity = palette.isDark ? 0.9 : 0.55;
           rimLight.position.set(-4.5, 3.2, -3.8);
 
-          hemiLight.intensity = palette.isDark ? 0.56 : 0.92;
-          fillLight.intensity = palette.isDark ? 0.35 : 0.58;
+          hemiLight.intensity = palette.isDark ? 0.62 : 0.96;
+          fillLight.intensity = palette.isDark ? 0.42 : 0.62;
 
           cycloramaMat.uniforms.uKeyStrength.value = 0.0;
           cycloramaMat.uniforms.uRimStrength.value = 0.0;
 
           const applyDefaultLights = (mat: THREE.ShaderMaterial) => {
             mat.uniforms.uKeyLightDir.value.set(0.42, 0.54, 0.73).normalize();
-            mat.uniforms.uKeyLightColor.value.set('#FFF7EA');
-            mat.uniforms.uKeyLightIntensity.value = palette.isDark ? 0.58 : 0.46;
+            mat.uniforms.uKeyLightColor.value.set('#FFF8EE');
+            mat.uniforms.uKeyLightIntensity.value = palette.isDark ? 0.54 : 0.44;
             mat.uniforms.uRimLightDir.value.set(-0.68, 0.36, -0.35).normalize();
-            mat.uniforms.uRimLightColor.value.set(palette.isDark ? '#7DD3FC' : '#E2F1FF');
-            mat.uniforms.uRimLightIntensity.value = palette.isDark ? 0.48 : 0.28;
+            mat.uniforms.uRimLightColor.value.set(palette.isDark ? '#E2E8F0' : '#FFFDF9');
+            mat.uniforms.uRimLightIntensity.value = palette.isDark ? 0.22 : 0.09;
             mat.uniforms.uAmbientColor.value.set(palette.ambientHex);
             mat.uniforms.uAmbientIntensity.value = palette.ambientIntensity;
             mat.uniforms.uStudioLightActive.value = 0.0;
-            mat.uniforms.uRimFalloff.value = 3.05;
+            mat.uniforms.uRimFalloff.value = 3.4;
           };
           applyDefaultLights(frontMat);
           applyDefaultLights(backMat);
@@ -1636,39 +1348,21 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
         }
       }
 
-      // Spin brushed-gold & obsidian turntable rotor smoothly with continuous orbit
+      // Spin architectural turntable rotor smoothly with continuous orbit
       podium.rotor.rotation.y = orbitRad;
 
-      // Subtle 3D sculptural yaw on the avatar rig between turnaround step swaps
-      // plus gentle idle breathing sway
+      // Grounded stance on the studio turntable (no levitating vertical bob)
       const snappedDeg =
         turntableStepRef.current * (360 / MODEL_TURNTABLE_ANGLES.length);
       const localDeltaDeg = ((orbitDeg - snappedDeg + 540) % 360) - 180;
       const clampedAvatarYaw =
         (Math.max(-24, Math.min(24, localDeltaDeg * 0.55)) * Math.PI) / 180;
-      const idleSway = reduced ? 0 : Math.sin(elapsed * 1.45) * 0.022;
-      const idleBreathY = reduced ? 0 : Math.sin(elapsed * 1.9) * 0.008;
+      const idleSway = reduced ? 0 : Math.sin(elapsed * 1.15) * 0.008;
+      const idleBreathY = 0;
 
       avatarRig.rotation.y = clampedAvatarYaw + idleSway;
       avatarRig.position.y = idleBreathY;
-      avatarRig.scale.set(1 + settlePop * 0.45, 1 + settlePop, 1);
-
-      // Animate real 3D faceted emerald crystal hovering cleanly above the avatar's head
-      const headTopY = avatarPlaneDimsRef.current.headTopY;
-      const bobY = reduced ? 0 : Math.sin(elapsed * 2.15) * 0.036;
-      emerald.group.position.set(0, Math.min(3.14, headTopY + 0.27) + bobY, 0.08);
-      if (!reduced) {
-        emerald.crystal.rotation.y = elapsed * 1.25;
-        emerald.core.rotation.y = -elapsed * 0.9;
-        emerald.light.intensity = 0.58 + Math.sin(elapsed * 3.1) * 0.14;
-      }
-
-      // Drift subtle 3D bokeh depth motes via zero-allocation GPU object transform (no per-frame vertex buffer uploads)
-      if (!isCar && !reduced) {
-        bokeh.points.position.y = Math.sin(elapsed * 0.42) * 0.09;
-        bokeh.points.position.x = Math.cos(elapsed * 0.31) * 0.06;
-        bokeh.points.rotation.y = Math.sin(elapsed * 0.2) * 0.055;
-      }
+      avatarRig.scale.set(1 + settlePop * 0.35, 1 + settlePop * 0.6, 1);
 
       // Position & animate all equipped 3D wardrobe items in the exact same lit scene
       const dims = avatarPlaneDimsRef.current;
@@ -1811,14 +1505,9 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       avatarBackMatRef.current = null;
 
       disposeObject3D(podium.root);
-      disposeObject3D(emerald.group);
-      disposeObject3D(softboxes);
       disposeObject3D(avatarRig);
       cycloramaGeo.dispose();
       cycloramaMat.dispose();
-      bokeh.points.geometry.dispose();
-      bokeh.material.map?.dispose?.();
-      bokeh.material.dispose();
       placeholderTex.dispose();
       placeholderNormal.dispose();
       avatarAlbedoTexRef.current?.dispose();

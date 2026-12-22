@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, User, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Camera, ChevronDown, Flame, Glasses, Layers, Lightbulb, RotateCw, ShoppingBag, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BackdropId,
@@ -69,12 +69,6 @@ const ThreeDressUpStage = lazyWithRetry(() =>
   }))
 );
 
-const GnmThreeStage = lazyWithRetry(() =>
-  import('./GnmThreeStage').then((m) => ({
-    default: m.GnmThreeStage,
-  }))
-);
-
 const RunwayLineupStage = lazyWithRetry(() =>
   import('./RunwayLineupStage').then((m) => ({ default: m.RunwayLineupStage }))
 );
@@ -102,7 +96,7 @@ import {
 } from './StudioLightOverlay';
 
 export type StageFormation = 'queue' | 'rollcall';
-export type ModelViewMode = 'avatar' | 'gnm' | 'irl';
+export type ModelViewMode = 'avatar' | 'irl';
 
 interface QueueLook {
   id: string;
@@ -1124,7 +1118,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       <div className="flex items-center gap-1.5 shrink-0">
         <div
           role="group"
-          aria-label="Switch between Avatar, GNM 3D, and IRL Model mode"
+          aria-label="Switch between Avatar mode and IRL Model mode"
           className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
         >
           <button
@@ -1144,25 +1138,6 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>Avatar</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (modelViewMode !== 'gnm') {
-                onTickSound();
-                onChangeModelViewMode('gnm');
-              }
-            }}
-            aria-pressed={modelViewMode === 'gnm'}
-            title="Google GNM 3D parametric body & OpenXR head"
-            className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              modelViewMode === 'gnm'
-                ? 'bg-[#111111] text-white'
-                : 'text-[#3F3A34] hover:text-[#111111]'
-            }`}
-          >
-            <User className="w-3.5 h-3.5 shrink-0" />
-            <span>GNM 3D</span>
           </button>
           <button
             type="button"
@@ -1478,36 +1453,33 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         aria-label="Stage view and studio tools"
         className="shrink-0 flex flex-col items-center justify-center gap-2 sm:gap-2.5 py-1 select-none"
       >
-        {(modelViewMode === 'avatar' || modelViewMode === 'gnm') && (
-          <StudioTooltip
-            label="Rotate Model 90°"
-            hint="Spin turntable to inspect front, side & back"
-            placement="right"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                onTickSound();
-                if (modelViewMode === 'avatar' && activePoseId !== 'default') {
-                  onSelectPose('default');
-                }
-                onChangeTurntableStep(
-                  (turntableStep + 1) % MODEL_TURNTABLE_ANGLES.length
-                );
-              }}
-              aria-label="Rotate model 90 degrees"
-              className={`${btnBase} ${btnIdle}`}
-            >
-              <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
-                Turn
-              </span>
-            </button>
-          </StudioTooltip>
-        )}
-
         {modelViewMode === 'avatar' && (
           <>
+            <StudioTooltip
+              label="Rotate Model 90°"
+              hint="Spin turntable to inspect front, side & back"
+              placement="right"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  onTickSound();
+                  if (activePoseId !== 'default') {
+                    onSelectPose('default');
+                  }
+                  onChangeTurntableStep(
+                    (turntableStep + 1) % MODEL_TURNTABLE_ANGLES.length
+                  );
+                }}
+                aria-label="Rotate model 90 degrees"
+                className={`${btnBase} ${btnIdle}`}
+              >
+                <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
+                  Turn
+                </span>
+              </button>
+            </StudioTooltip>
 
             <StudioTooltip
               label={isBreakdownOpen ? 'Back to 360°' : 'Piece Breakdown'}
@@ -1853,12 +1825,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
 
     try {
       const dataUrl = await captureStudioPhotoDataUrl({
-        modelViewMode: modelViewMode === 'irl' ? 'irl' : 'avatar',
+        modelViewMode,
         avatarCanvas: servedHeroCanvasRef.current,
-        webglStageCanvas:
-          modelViewMode === 'gnm' || useThreeStage
-            ? webglStageCanvasRef.current
-            : null,
+        webglStageCanvas: useThreeStage ? webglStageCanvasRef.current : null,
         irlPhotoSrc: activeIrlLook.photoSrc,
         isIrlProductShowcase: Boolean(activeIrlLook.isProductShowcase),
         backdrop: activeBackdropOption,
@@ -2038,45 +2007,6 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               onTickSound={onTickSound}
             />
             )}
-            </>
-          )}
-
-          {formation === 'queue' && modelViewMode === 'gnm' && (
-            <>
-              <AnimatePresence mode="wait">
-                {isCarBackdrop && activeBackdropOption.imageSrc && (
-                  <motion.div
-                    key={activeBackdropOption.id}
-                    aria-hidden="true"
-                    initial={{ opacity: 0, scale: 1.02 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.99 }}
-                    transition={{ duration: 0.32, ease: 'easeOut' }}
-                    className="pointer-events-none absolute inset-0 z-[4] overflow-hidden"
-                  >
-                    <CarStageBackdrop backdrop={activeBackdropOption} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              <div className="relative z-[15] w-full h-full">
-                <Suspense fallback={null}>
-                  <GnmThreeStage
-                    equippedItems={activeLook.equippedItems}
-                    colorwayId={activeLook.colorwayId}
-                    poseId={activePoseId}
-                    pedestalDeg={pedestalDeg}
-                    backdropId={activeLook.backdropId}
-                    isCarBackdrop={isCarBackdrop}
-                    studioLighting={studioLighting}
-                    equipPulse={equipPulse}
-                    posePulse={posePulse}
-                    isPhotoMode={isPhotoMode}
-                    prefersReducedMotion={prefersReducedMotion}
-                    webglCanvasRef={webglStageCanvasRef}
-                    onTickSound={onTickSound}
-                  />
-                </Suspense>
-              </div>
             </>
           )}
 
@@ -2499,9 +2429,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           <PhotoModeBottomDock
             settings={photoSettings}
             onChangeSettings={setPhotoSettings}
-            canRotateAvatar={
-              modelViewMode === 'avatar' || modelViewMode === 'gnm'
-            }
+            canRotateAvatar={modelViewMode === 'avatar'}
             onRotateAvatar={() => {
               if (activePoseId !== 'default') {
                 onSelectPose('default');

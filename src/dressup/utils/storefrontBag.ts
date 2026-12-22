@@ -15,32 +15,39 @@ export interface PersistedStorefrontBagItem {
   availability: 'in_stock' | 'pre_order' | 'sold_out';
 }
 
+export function readStorefrontBag(): PersistedStorefrontBagItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(STOREFRONT_BAG_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 40) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getStorefrontBagCount(items: PersistedStorefrontBagItem[] = readStorefrontBag()): number {
+  return items.reduce((sum, entry) => sum + Math.max(0, Number(entry.qty) || 0), 0);
+}
+
 export function addWardrobeItemToStorefrontBag(
   item: WardrobeItem,
-  size = 'One Size'
+  size = 'One Size',
+  qty = 1
 ): PersistedStorefrontBagItem[] {
   if (typeof window === 'undefined') return [];
   const listing = getItemPartnerListing(item);
   const key = `${item.id}::${size}`;
+  const safeQty = Math.max(1, Math.min(20, Math.round(qty)));
 
-  let current: PersistedStorefrontBagItem[] = [];
-  try {
-    const raw = window.localStorage.getItem(STOREFRONT_BAG_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        current = parsed.slice(0, 40);
-      }
-    }
-  } catch {
-    current = [];
-  }
+  const current = readStorefrontBag();
 
   const existing = current.find((entry) => entry.key === key);
   const next: PersistedStorefrontBagItem[] = existing
     ? current.map((entry) =>
         entry.key === key
-          ? { ...entry, qty: Math.min(20, entry.qty + 1) }
+          ? { ...entry, qty: Math.min(20, entry.qty + safeQty) }
           : entry
       )
     : [
@@ -51,7 +58,7 @@ export function addWardrobeItemToStorefrontBag(
           brand: listing.brand,
           size,
           price: item.price,
-          qty: 1,
+          qty: safeQty,
           availability: item.availability ?? 'in_stock',
         },
         ...current,
@@ -66,3 +73,16 @@ export function addWardrobeItemToStorefrontBag(
 
   return next;
 }
+
+export function removeStorefrontBagItem(key: string): PersistedStorefrontBagItem[] {
+  if (typeof window === 'undefined') return [];
+  const next = readStorefrontBag().filter((entry) => entry.key !== key);
+  try {
+    window.localStorage.setItem(STOREFRONT_BAG_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(STOREFRONT_BAG_UPDATED_EVENT));
+  } catch {
+    // Ignore storage write errors
+  }
+  return next;
+}
+

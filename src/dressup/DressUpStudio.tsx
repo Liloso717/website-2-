@@ -2339,9 +2339,7 @@ export function DressUpStudio({
                   onChangeModelViewMode={(next) => {
                     setIsToolsMenuOpen(false);
                     setModelViewMode(next);
-                    if (next === 'gnm') {
-                      setStageFormation('queue');
-                    } else if (next === 'irl') {
+                    if (next === 'irl') {
                       setStageFormation('queue');
                       if (activeCategory === 'poses' || activeCategory === 'stage') {
                         setActiveCategory('tops');

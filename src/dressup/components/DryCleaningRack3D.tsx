@@ -618,7 +618,7 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
-    renderer.domElement.style.touchAction = 'none';
+    renderer.domElement.style.touchAction = 'pan-y';
     container.appendChild(renderer.domElement);
 
     const onContextLost = (e: Event) => {
@@ -1292,24 +1292,60 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
     // POINTER DRAG-TO-SPIN + WHEEL + LAYER-1 RAYCAST CLICK TO FOCUS CARD
     // =========================================================================
     let isDragging = false;
+    let dragAxisLocked: 'none' | 'horizontal' | 'vertical' = 'none';
     let dragMoved = false;
+    let startClientX = 0;
+    let startClientY = 0;
     let lastClientX = 0;
     let lastDragTime = 0;
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       isDragging = true;
       dragMoved = false;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
       lastClientX = e.clientX;
       lastDragTime = performance.now();
-      targetPhaseRef.current = null;
-      rackVelRef.current = 0;
-      renderer.domElement.setPointerCapture(e.pointerId);
+      // Mouse locks immediately for snappy desktop spin; touch waits to see if user is scrolling vertically
+      dragAxisLocked = e.pointerType === 'touch' ? 'none' : 'horizontal';
+      if (dragAxisLocked === 'horizontal') {
+        targetPhaseRef.current = null;
+        rackVelRef.current = 0;
+        renderer.domElement.setPointerCapture(e.pointerId);
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging) return;
+      if (!isDragging || dragAxisLocked === 'vertical') return;
+      const totalDx = e.clientX - startClientX;
+      const totalDy = e.clientY - startClientY;
+
+      if (dragAxisLocked === 'none') {
+        // Yield immediately to native vertical page scroll when vertical swipe dominates
+        if (Math.abs(totalDy) > 6 && Math.abs(totalDy) >= Math.abs(totalDx)) {
+          dragAxisLocked = 'vertical';
+          isDragging = false;
+          return;
+        }
+        if (Math.abs(totalDx) > 8 && Math.abs(totalDx) > Math.abs(totalDy) * 1.2) {
+          dragAxisLocked = 'horizontal';
+          targetPhaseRef.current = null;
+          rackVelRef.current = 0;
+          lastClientX = e.clientX;
+          lastDragTime = performance.now();
+          try {
+            renderer.domElement.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore capture errors on touch cancel
+          }
+        } else {
+          return;
+        }
+      }
+
       const dx = e.clientX - lastClientX;
-      if (Math.abs(dx) > 3) dragMoved = true;
+      if (Math.abs(totalDx) > 4) dragMoved = true;
       const now = performance.now();
       const dt = Math.max(0.008, (now - lastDragTime) / 1000);
       const dPhase = dx / 880;
@@ -1320,13 +1356,18 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (!isDragging) return;
+      if (!isDragging) {
+        dragAxisLocked = 'none';
+        return;
+      }
+      const wasVertical = dragAxisLocked === 'vertical';
       isDragging = false;
+      dragAxisLocked = 'none';
       if (renderer.domElement.hasPointerCapture(e.pointerId)) {
         renderer.domElement.releasePointerCapture(e.pointerId);
       }
 
-      if (!dragMoved) {
+      if (!dragMoved && !wasVertical) {
         const rect = renderer.domElement.getBoundingClientRect();
         _pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         _pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1365,8 +1406,12 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
     };
 
     const onWheel = (e: WheelEvent) => {
-      const delta =
-        Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      // Let vertical wheel/trackpad scrolling move the page up & down without fighting the 3D rack.
+      // Only horizontal trackpad swipes (or Shift+wheel) spin the conveyor.
+      const isHorizontalIntent =
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.15 || e.shiftKey;
+      if (!isHorizontalIntent) return;
+      const delta = e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (Math.abs(delta) < 1) return;
       targetPhaseRef.current = null;
       rackVelRef.current = Math.max(
