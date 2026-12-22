@@ -1501,6 +1501,36 @@ function renderLoafersLayer(
   });
 }
 
+/** Extra rows added above the head so a worn hat isn't cut off at the hairline. */
+const headrooms = new WeakMap<HTMLCanvasElement, number>();
+
+/** Pixels of headroom at the top of a rendered avatar (0 when no hat needs it). */
+export function getCanvasHeadroom(canvas: HTMLCanvasElement): number {
+  return headrooms.get(canvas) ?? 0;
+}
+
+type HatPainter = (ctx: CanvasRenderingContext2D) => void;
+
+/** The base picture is trimmed to the hairline; this adds the part of the hat above it. */
+function withHatHeadroom(src: HTMLCanvasElement, painters: HatPainter[]): HTMLCanvasElement {
+  const pad = Math.round(src.height * 0.05);
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height + pad;
+  const ctx = out.getContext('2d');
+  if (!ctx) return src;
+  ctx.drawImage(src, 0, pad);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, out.width, pad);
+  ctx.clip();
+  ctx.translate(0, pad);
+  for (const paint of painters) paint(ctx);
+  ctx.restore();
+  headrooms.set(out, pad);
+  return out;
+}
+
 async function synthesizeDressedTryOnCanvas(
   equippedItems: EquippedItem[],
   colorwayId: SuitColorwayId,
@@ -1508,7 +1538,7 @@ async function synthesizeDressedTryOnCanvas(
   effectiveAngle: ModelAngle,
   useArticulatedTPose: boolean,
   modelBaseId: AvatarModelBaseId = 'base-1'
-): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy } | null> {
+): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy; hatPainters: HatPainter[] } | null> {
   const itemIds = equippedItems.map((e) => e.itemId);
   const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
   const needsCrocSwatches = itemIds.some(
@@ -1590,6 +1620,8 @@ async function synthesizeDressedTryOnCanvas(
   const ctx = out.getContext('2d');
   if (!ctx) return null;
 
+  const hatPainters: HatPainter[] = [];
+
   const drawFitLayersByPhase = (phase: 'under' | 'shirt' | 'over') => {
     if (!frame) return;
     fitLayerItems.forEach((l, i) => {
@@ -1599,7 +1631,10 @@ async function synthesizeDressedTryOnCanvas(
       const isUnder = !isShirt && FIT_LAYER_UNDER_SLOTS.has(l.slot);
       const itemPhase = isShirt ? 'shirt' : isUnder ? 'under' : 'over';
       if (itemPhase !== phase) return;
-      ctx.drawImage(img, -frame.tx, -frame.ty, frame.fullW, frame.fullH);
+      const paint: HatPainter = (c) =>
+        c.drawImage(img, -frame.tx, -frame.ty, frame.fullW, frame.fullH);
+      paint(ctx);
+      if (l.slot === 'hat') hatPainters.push(paint);
     });
   };
 
@@ -1822,15 +1857,19 @@ async function synthesizeDressedTryOnCanvas(
         const fy = a.headTopY + Math.round(drawH * 0.34);
         const flipForSideRight =
           effectiveAngle === 'side-right' || effectiveAngle === 'three-quarter-right';
-        ctx.save();
-        ctx.translate(cx, fy);
-        if (flipForSideRight) ctx.scale(-1, 1);
-        ctx.rotate((-2 * Math.PI) / 180);
-        ctx.shadowColor = 'rgba(15, 23, 42, 0.32)';
-        ctx.shadowBlur = 9;
-        ctx.shadowOffsetY = 4;
-        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
-        ctx.restore();
+        const paint: HatPainter = (c) => {
+          c.save();
+          c.translate(cx, fy);
+          if (flipForSideRight) c.scale(-1, 1);
+          c.rotate((-2 * Math.PI) / 180);
+          c.shadowColor = 'rgba(15, 23, 42, 0.32)';
+          c.shadowBlur = 9;
+          c.shadowOffsetY = 4;
+          c.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+          c.restore();
+        };
+        paint(ctx);
+        hatPainters.push(paint);
         return;
       }
 
@@ -2418,7 +2457,7 @@ async function synthesizeDressedTryOnCanvas(
   drawFitLayersByPhase('over');
   drawFallbackProductArtByPhase('over', isSideProfile);
 
-  return { canvas: out, anatomy: a };
+  return { canvas: out, anatomy: a, hatPainters };
 }
 
 function buildTryOnCacheKey(
@@ -2507,12 +2546,17 @@ export async function renderVirtualTryOnCanvas(
     );
     if (!synthesized) return null;
 
-    const { canvas: out, anatomy: a } = synthesized;
+    const { canvas: dressed, anatomy: a, hatPainters } = synthesized;
+    // Rigged poses redraw the body limb by limb from fixed anatomy, so they keep the plain canvas
+    const out =
+      hatPainters.length > 0 && !a.isTPose ? withHatHeadroom(dressed, hatPainters) : dressed;
+    if (out !== dressed) releaseCanvas(dressed);
     const finalCanvas =
       pose.id !== 'default' || (!digitalTwin && a.isTPose)
         ? composePosedTryOnCanvas(out, a, pose)
         : out;
     if (finalCanvas !== out) {
+      if (finalCanvas.height === out.height) headrooms.set(finalCanvas, getCanvasHeadroom(out));
       releaseCanvas(out);
     }
 

@@ -3,6 +3,7 @@ import { EquippedItem, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
 import {
   DigitalTwinConfig,
   getCachedVirtualTryOnCanvas,
+  getCanvasHeadroom,
   renderVirtualTryOnCanvas,
 } from '../utils/virtualTryOnEngine';
 import { AvatarModelBaseId, ModelAngle } from '../utils/modelBaseExtractor';
@@ -54,7 +55,7 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
   twinRef.current = digitalTwin;
 
   const [ready, setReady] = useState(false);
-  const [canvasDims, setCanvasDims] = useState<{ w: number; h: number } | null>(
+  const [canvasDims, setCanvasDims] = useState<{ w: number; h: number; top: number } | null>(
     null
   );
   const [containerDims, setContainerDims] = useState<{ w: number; h: number } | null>(
@@ -110,10 +111,13 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
       if (!ctx) return;
       ctx.clearRect(0, 0, target.width, target.height);
       ctx.drawImage(rendered, 0, 0);
+      // Size the figure without the hat headroom, so putting on a hat never shrinks it
+      const top = getCanvasHeadroom(rendered);
+      const h = rendered.height - top;
       setCanvasDims((prev) =>
-        prev && prev.w === rendered.width && prev.h === rendered.height
+        prev && prev.w === rendered.width && prev.h === h && prev.top === top
           ? prev
-          : { w: rendered.width, h: rendered.height }
+          : { w: rendered.width, h, top }
       );
       setReady(true);
     };
@@ -194,7 +198,12 @@ export const VirtualTryOnHeroCanvas: React.FC<VirtualTryOnHeroCanvasProps> = ({
           ref={setCanvasNode}
           role="img"
           aria-label={alt}
-          style={{ opacity: ready ? 1 : 0 }}
+          style={{
+            opacity: ready ? 1 : 0,
+            ...(fittedStyle && canvasDims?.top
+              ? { height: `${((canvasDims.h + canvasDims.top) / canvasDims.h) * 100}%` }
+              : null),
+          }}
           className={`relative z-10 ${
             fittedStyle
               ? 'w-full h-full'
