@@ -197,6 +197,28 @@ const SPARKLE_POINTS: { x: number; y: number; delay: number; size: number }[] = 
   { x: 72, y: 80, delay: 240, size: 11 },
 ];
 
+/** Floats "+6 drip" over the meter when a piece raises the score. */
+const DripGain: React.FC<{ score: number }> = ({ score }) => {
+  const prev = useRef(score);
+  const [gain, setGain] = useState<{ amount: number; id: number } | null>(null);
+  useEffect(() => {
+    const amount = Math.round(score - prev.current);
+    prev.current = score;
+    if (amount > 0) setGain((g) => ({ amount, id: (g?.id ?? 0) + 1 }));
+  }, [score]);
+  if (!gain) return null;
+  return (
+    <span
+      key={gain.id}
+      aria-hidden="true"
+      onAnimationEnd={() => setGain(null)}
+      className="career-float pointer-events-none absolute -top-7 left-0 z-10 px-2 py-0.5 rounded-full bg-[#FFD23F] border-2 border-[#1E1B18] text-[13px] font-extrabold text-[#1B1815] whitespace-nowrap"
+    >
+      +{gain.amount} drip
+    </span>
+  );
+};
+
 export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   stageRef,
   mediaRef,
@@ -1623,21 +1645,22 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     const exclusiveSponsor = PRESET_LOOKS.find((p) => p.sponsored);
 
     return (
-      <div className="shrink-0 flex flex-col gap-1 min-w-0">
+      <div className="relative z-[30] shrink-0 flex flex-col gap-1 min-w-0">
         <div className="flex flex-col xl:flex-row items-stretch gap-1.5 min-w-0">
           {/* Drip · Aura · Shop Fit Dock (Auto-wraps when narrow so Shop Fit NEVER overlaps Aura) */}
           <div className="flex-1 min-w-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl bg-[#FFFDF7]/95 border border-[#1B1815]/15 shadow-[0_4px_14px_rgba(27,24,21,0.08)] flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
             {dripStats ? (
-              <div className="flex-1 min-w-[148px] max-w-full">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-tight">
+              <div className="relative flex-1 min-w-0 basis-[118px] max-w-full">
+                <DripGain score={dripStats.score} />
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-mono-tabular font-extrabold leading-tight">
                   <span className="inline-flex items-center gap-1 text-[#1B1815] whitespace-nowrap shrink-0">
-                    <Flame className="w-3.5 h-3.5 text-[#FF6B57] shrink-0" />
+                    <Flame className="hidden sm:block w-3.5 h-3.5 text-[#FF6B57] shrink-0" />
                     <span>
                       DRIP {dripStats.score >= 95 ? 'MAX' : dripStats.score}
                     </span>
                   </span>
                   <span className="inline-flex items-center gap-1 text-[#0D2F8A] whitespace-nowrap shrink-0">
-                    <Sparkles className="w-3.5 h-3.5 text-[#34C786] shrink-0" />
+                    <Sparkles className="hidden sm:block w-3.5 h-3.5 text-[#34C786] shrink-0" />
                     <span>
                       AURA {dripStats.aura >= 95 ? 'MAX' : dripStats.aura}
                     </span>

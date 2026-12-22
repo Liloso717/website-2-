@@ -50,6 +50,8 @@ interface CareerSheetProps {
   wearingOfficialMerch: boolean;
   /** Identifies the fit being worn, for the fresh fit bonus */
   currentFitKey: string;
+  /** Starts dragging the sheet (pull down to close) */
+  onDragHandle: (e: React.PointerEvent) => void;
   /** Latest message (job paid, level up, quest claimed…) */
   notice: string | null;
   onDoJob: (job: CareerJob) => void;
@@ -94,6 +96,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
   fitGrade,
   wearingOfficialMerch,
   currentFitKey,
+  onDragHandle,
   notice,
   onDoJob,
   onRefill,
@@ -142,10 +145,17 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Career: jobs, quests, Glow Up shop and fame ladder"
-      className="absolute inset-x-0 bottom-0 z-[73] h-[86%] flex flex-col rounded-t-2xl bg-[#F4EEE0] border-t-2 border-x-2 border-[#0D2F8A] shadow-[0_-12px_32px_rgba(13,47,138,0.28)] overflow-hidden"
+      className="h-full flex flex-col rounded-t-2xl bg-[#F4EEE0] border-t-2 border-x-2 border-[#0D2F8A] shadow-[0_-12px_32px_rgba(13,47,138,0.28)] overflow-hidden"
     >
       {/* Header */}
       <div className="shrink-0 px-3 pt-2 pb-2.5 border-b border-[#0D2F8A]/15 space-y-2">
+        <div
+          aria-hidden="true"
+          onPointerDown={onDragHandle}
+          className="touch-none cursor-grab active:cursor-grabbing -mt-2 -mb-2 py-2"
+        >
+          <div className="mx-auto h-1.5 w-10 rounded-full bg-[#0D2F8A]/25" />
+        </div>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-display font-extrabold text-base text-[#061D5C] leading-tight truncate">
@@ -263,7 +273,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                       ? `Unlocks at ${job.tier}-List`
                       : noEnergy
                       ? `Needs ${job.energy} energy`
-                      : `Do job · ${job.energy} energy`}
+                      : `Play job · ${job.energy} energy`}
                   </button>
                 </div>
               );
@@ -419,7 +429,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                     )}
                     <div className="mt-2 pt-2 border-t border-[#0D2F8A]/10">
                       <div className="text-[12px] font-extrabold text-[#1B1815]">Free drop: {drop.name}</div>
-                      <ul className="mt-1.5 grid grid-cols-3 gap-1.5">
+                      <ul className={`mt-1.5 grid gap-1.5 ${drop.itemIds.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
                         {drop.itemIds.map((itemId) => (
                           <li key={itemId} className="min-w-0 rounded-lg bg-[#F5F7FF] p-1.5 text-center">
                             <div className="h-12 flex items-center justify-center">

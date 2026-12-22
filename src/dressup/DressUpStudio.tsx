@@ -117,6 +117,7 @@ import {
   saveCareer,
   type CareerJob,
   type CareerState,
+  type JobResult,
   type LadderTierId,
   type UpgradeId,
 } from './career/careerMode';
@@ -124,6 +125,8 @@ import {
   recordCareerJobActivity,
   recordCareerQuestActivity,
 } from './career/careerNotifications';
+import { CareerShowtime } from './components/career/CareerShowtime';
+import { LookbookFigureThumb } from './components/LookbookFigureThumb';
 import { CareerHud } from './components/career/CareerHud';
 import { CareerSheet, type CareerTab } from './components/career/CareerSheet';
 import { publishCareerToBoard } from '../services/careerLeaderboard';
@@ -261,6 +264,7 @@ export function DressUpStudio({
   }, []);
   const closeLookbookDrawer = useCallback(() => setLookbookDrawerTab(null), []);
   const lookbookDragControls = useDragControls();
+  const careerDragControls = useDragControls();
 
   // Old routes into the Lookbook screen (header bag button, cart links, tips map)
   // land in Fit Check with the drawer open instead.
@@ -306,7 +310,7 @@ export function DressUpStudio({
   const [stageFormation, setStageFormation] = useState<StageFormation>('queue');
   const [modelViewMode, setModelViewMode] = useState<ModelViewMode>('avatar');
   const [avatarModelBaseId, setAvatarModelBaseId] = useState<AvatarModelBaseId>(
-    () => initialSharedFit?.modelBaseId ?? 'base-5'
+    () => initialSharedFit?.modelBaseId ?? 'base-1'
   );
   const [activeIrlLookId, setActiveIrlLookId] = useState<string>(
     () => IRL_MODEL_LOOKS[0].id
@@ -637,6 +641,8 @@ export function DressUpStudio({
   // Fame career mode (jobs, energy, level, ladder, quests)
   const [career, setCareer] = useState<CareerState>(() => loadCareer());
   const [careerTab, setCareerTab] = useState<CareerTab | null>(null);
+  /** The job being played; `run` changes on "Again" to restart the mini-game */
+  const [showtime, setShowtime] = useState<{ job: CareerJob; run: number } | null>(null);
   const [careerNotice, setCareerNotice] = useState<string | null>(null);
   const [careerNow, setCareerNow] = useState(() => Date.now());
   useEffect(() => {
@@ -1525,12 +1531,12 @@ export function DressUpStudio({
     saveCareer(next);
   }, []);
   const handleCareerJob = useCallback(
-    (job: CareerJob) => {
+    (job: CareerJob, poseHits: number): JobResult | null => {
       const topGrade = ['A', 'S', 'S+'].includes(liveFitReport.grade);
-      const res = doJob(careerLive, job, liveFitReport.totalScore, wearingOfficialMerch, currentFitKey, topGrade);
+      const res = doJob(careerLive, job, liveFitReport.totalScore, wearingOfficialMerch, currentFitKey, topGrade, Date.now(), poseHits);
       if (!res) {
         setCareerNotice('Not enough energy for that job yet.');
-        return;
+        return null;
       }
       commitCareer(res.state);
       if (res.payout.ws > 0) setVirtualWallet(addBonusWsToVirtualWallet(res.payout.ws));
@@ -1561,6 +1567,7 @@ export function DressUpStudio({
           ? `Level up! You're Level ${level}.`
           : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} followers, +${res.payout.xp} XP, +${res.payout.ws} W's${res.payout.freshFit ? ' · Fresh fit!' : ''}`
       );
+      return res;
     },
     [
       careerLive,
@@ -1575,6 +1582,7 @@ export function DressUpStudio({
       equippedItems,
     ]
   );
+  const closeShowtime = useCallback(() => setShowtime(null), []);
   const handleCareerRefill = useCallback(() => {
     if (availableWs < ENERGY_REFILL_COST_WS) {
       setCareerNotice(`You need ${ENERGY_REFILL_COST_WS} W's to refill energy.`);
@@ -1639,20 +1647,13 @@ export function DressUpStudio({
     },
     [careerLive, commitCareer, haptics]
   );
-  /** Puts a claimed drop on the avatar, swapping out whatever is in the same slots. */
+  /** Dresses the avatar in a claimed drop, on the plain body so nothing shows underneath. Undo restores. */
   const handleWearFameDrop = (id: LadderTierId) => {
     const items = FAME_DROPS[id].itemIds.map(getItemById).filter((x): x is WardrobeItem => Boolean(x));
-    const slots = new Set(items.map((item) => item.slot));
     pushHistory();
     setModelViewMode('avatar');
-    setEquippedItems((prev) => {
-      const kept = prev.filter((eq) => {
-        const slot = getItemById(eq.itemId)?.slot;
-        return !slot || !slots.has(slot);
-      });
-      const maxZ = kept.reduce((m, eq) => Math.max(m, eq.zIndex), 0);
-      return [...kept, ...items.map((item, i) => buildEquippedItem(item, viewMode, maxZ + 1 + i))];
-    });
+    setAvatarModelBaseId('base-1');
+    setEquippedItems(items.map((item, i) => buildEquippedItem(item, viewMode, i + 1)));
     haptics.triggerEquip();
     setCareerTab(null);
   };
@@ -1813,14 +1814,38 @@ export function DressUpStudio({
       <CrayonSvgDefs />
 
       {/* CAREER SHEET — jobs, quests, Glow Up shop and fame ladder */}
+      <AnimatePresence>
       {careerTab && (
-        <>
-          <div
-            aria-hidden="true"
-            onClick={() => setCareerTab(null)}
-            className="absolute inset-0 z-[72] bg-[#1B1815]/35"
-          />
+        <motion.div
+          key="career-scrim"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          aria-hidden="true"
+          onClick={() => setCareerTab(null)}
+          className="absolute inset-0 z-[72] bg-[#1B1815]/35"
+        />
+      )}
+      {careerTab && (
+        <motion.div
+          key="career-sheet"
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={{ type: 'spring', stiffness: 360, damping: 36, mass: 0.9 }}
+          drag="y"
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0, bottom: 0.4 }}
+          dragListener={false}
+          dragControls={careerDragControls}
+          onDragEnd={(_, info) => {
+            if (info.offset.y > 120 || info.velocity.y > 600) setCareerTab(null);
+          }}
+          className="absolute inset-x-0 bottom-0 z-[73] h-[88%]"
+        >
           <CareerSheet
+            onDragHandle={(e) => careerDragControls.start(e)}
             tab={careerTab}
             onTab={(t) => setCareerTab(t)}
             onClose={() => setCareerTab(null)}
@@ -1832,7 +1857,10 @@ export function DressUpStudio({
             wearingOfficialMerch={wearingOfficialMerch}
             currentFitKey={currentFitKey}
             notice={careerNotice}
-            onDoJob={handleCareerJob}
+            onDoJob={(job) => {
+              haptics.triggerTap();
+              setShowtime({ job, run: 0 });
+            }}
             onRefill={handleCareerRefill}
             onClaimQuest={handleClaimCareerQuest}
             onBuyUpgrade={handleBuyUpgrade}
@@ -1845,7 +1873,27 @@ export function DressUpStudio({
             hasSocialProfile={Boolean(memberHandle?.trim())}
             onOpenSocialApp={onOpenSocialApp}
           />
-        </>
+        </motion.div>
+      )}
+      </AnimatePresence>
+      {showtime && (
+        <CareerShowtime
+          key={`${showtime.job.id}-${showtime.run}`}
+          job={showtime.job}
+          figure={
+            <LookbookFigureThumb
+              equippedItems={equippedItems}
+              colorwayId={colorwayId}
+              modelBaseId={avatarModelBaseId}
+              renderHeight={900}
+              alt="Your avatar on stage"
+            />
+          }
+          onFinish={(poseHits) => handleCareerJob(showtime.job, poseHits)}
+          onTapFeedback={(hit) => (hit ? haptics.triggerPose() : haptics.triggerRemove())}
+          onAgain={() => setShowtime((prev) => prev && { ...prev, run: prev.run + 1 })}
+          onClose={closeShowtime}
+        />
       )}
 
       {/* LOOKBOOK DRAWER — slides up over Dress Up Fit Check */}
@@ -2012,7 +2060,7 @@ export function DressUpStudio({
       <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-5 pt-1.5 pb-1.5 sm:pt-2.5 sm:pb-2.5 flex flex-col justify-between gap-1 sm:gap-1.5">
         {/* Top Bar: Brand Mascot Logo + Wordmark | Unified Landing Page Crayon Mode Switcher | Tips + Audio */}
         <header className="flex items-center justify-between gap-1.5 sm:gap-3 shrink-0 z-30 min-w-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+          <div className="hidden sm:flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
             <img
               src="/assets/aistudio/thewclubbiggs_logo.webp"
               alt="TheWclubbiggs mascot logo"
@@ -2027,7 +2075,7 @@ export function DressUpStudio({
           {/* Center Studio Mode Switcher (Unified Landing Page Crayon Tiles across all modes) */}
           <nav
             aria-label="Studio mode"
-            className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-1 sm:gap-2 py-1 px-0.5"
+            className="flex-1 min-w-0 flex items-center justify-between sm:justify-center gap-1 sm:gap-2 py-1 px-0.5"
           >
             <StudioTooltip
               label="3D Order Rack"
@@ -2046,7 +2094,7 @@ export function DressUpStudio({
                   setStudioMode('rack');
                 }}
               >
-                <Tag className="w-3.5 h-3.5" />
+                <Tag className="hidden sm:block w-3.5 h-3.5" />
                 <span className="sm:hidden">Rack</span>
                 <span className="hidden sm:inline">Order Rack</span>
               </CrayonTileButton>
@@ -2070,7 +2118,7 @@ export function DressUpStudio({
                   setIsWardrobeOpen(true);
                 }}
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="hidden sm:block w-3.5 h-3.5" />
                 <span className="sm:hidden">Fit Check</span>
                 <span className="hidden sm:inline">Dress Up Fit Check</span>
               </CrayonTileButton>
@@ -2093,7 +2141,7 @@ export function DressUpStudio({
                   else openLookbookDrawer('closet');
                 }}
               >
-                <Trophy className="w-3.5 h-3.5" />
+                <Trophy className="hidden sm:block w-3.5 h-3.5" />
                 <span>Lookbook</span>
                 {lockerItemIds.length > 0 && (
                   <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/25 text-[12px] font-mono-tabular font-bold">
@@ -2121,8 +2169,8 @@ export function DressUpStudio({
                   setStudioMode('rankings');
                 }}
               >
-                <Crown className="w-3.5 h-3.5" />
-                <span className="sm:hidden">Report Card</span>
+                <Crown className="hidden sm:block w-3.5 h-3.5" />
+                <span className="sm:hidden">Report</span>
                 <span className="hidden sm:inline">Report Card &amp; Ranked Pieces</span>
               </CrayonTileButton>
             </StudioTooltip>

@@ -21,7 +21,8 @@ async function renderCachedThumbDataUrl(
   digitalTwin: DigitalTwinConfig | null,
   angle: ModelAngle,
   poseId: ModelPoseId,
-  modelBaseId: AvatarModelBaseId
+  modelBaseId: AvatarModelBaseId,
+  renderHeight?: number
 ): Promise<string | null> {
   const existing = thumbDataUrlCache.get(cacheKey);
   if (existing) return existing;
@@ -41,7 +42,7 @@ async function renderCachedThumbDataUrl(
     if (!rendered || !rendered.width || !rendered.height) return null;
 
     // Downscale cleanly to crisp editorial thumbnail dimensions for instant grid rendering
-    const maxH = isMobileOrLowMemDevice() ? 280 : 440;
+    const maxH = renderHeight ?? (isMobileOrLowMemDevice() ? 280 : 440);
     const scale = Math.min(1, maxH / rendered.height);
     const outW = Math.max(2, Math.round(rendered.width * scale));
     const outH = Math.max(2, Math.round(rendered.height * scale));
@@ -82,6 +83,8 @@ interface LookbookFigureThumbProps {
   modelBaseId?: AvatarModelBaseId;
   alt: string;
   className?: string;
+  /** Pixel height to render at, for showing the figure larger than a thumbnail */
+  renderHeight?: number;
 }
 
 /**
@@ -97,11 +100,12 @@ export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
   modelBaseId = 'base-1',
   alt,
   className = '',
+  renderHeight,
 }) => {
   const twinKey = digitalTwin
     ? `${digitalTwin.id}:${digitalTwin.removeBg ? 'cut' : 'full'}:${digitalTwin.fitProfile}`
     : `mrbiggs:${modelBaseId}`;
-  const cacheKey = `${twinKey}:${angle}:${poseId}:${colorwayId}:${equippedItems
+  const cacheKey = `${renderHeight ? `h${renderHeight}:` : ''}${twinKey}:${angle}:${poseId}:${colorwayId}:${equippedItems
     .map((e) => e.itemId)
     .sort()
     .join(',')}`;
@@ -124,14 +128,15 @@ export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
       digitalTwin,
       angle,
       poseId,
-      modelBaseId
+      modelBaseId,
+      renderHeight
     ).then((url) => {
       if (active && url) setSrc(url);
     });
     return () => {
       active = false;
     };
-  }, [cacheKey, equippedItems, colorwayId, digitalTwin, angle, poseId, modelBaseId]);
+  }, [cacheKey, equippedItems, colorwayId, digitalTwin, angle, poseId, modelBaseId, renderHeight]);
 
   const extraAccessories = equippedItems.filter(
     (eq) => !isFlatLayPiece(eq.itemId)

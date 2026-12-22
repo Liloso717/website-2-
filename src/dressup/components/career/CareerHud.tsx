@@ -5,6 +5,7 @@
 
 import React from 'react';
 import {
+  countReadyDrops,
   energyCap,
   formatCountdown,
   formatFans,
@@ -22,150 +23,113 @@ interface CareerHudProps {
 }
 
 /**
- * Dress-Up Studio Career HUD matching the studio's warm-paper & ink crayon UI.
- * Every stat is written in plain English (Cash, W's, Followers, Energy) with
- * zero ambiguous icon badges or nested pill clutter.
+ * Career bar: four plain-English stats in fixed columns, then the fame ladder
+ * and the way into a job. Each number pops when it changes.
  */
-export const CareerHud: React.FC<CareerHudProps> = ({
-  career,
-  availableWs,
-  msToBolt,
-  onOpen,
-}) => {
+export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToBolt, onOpen }) => {
   const { level, intoLevel, needed } = levelFromXp(career.xp);
   const tier = tierForLevel(level);
   const xpPct = Math.min(100, Math.round((intoLevel / needed) * 100));
   const maxEnergy = energyCap(career);
   const isEnergyFull = career.energy >= maxEnergy;
-  const isEnergyEmpty = career.energy === 0;
+  const readyDrops = countReadyDrops(career);
 
   const formattedWs =
     availableWs >= 10000
       ? `${(availableWs / 1000).toFixed(1).replace(/\.0$/, '')}K`
       : availableWs.toLocaleString();
 
-  const statBtn =
-    'inline-flex items-baseline gap-1 py-1 px-1 -mx-1 rounded-md hover:bg-[#1E1B18]/8 active:bg-[#1E1B18]/12 transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#1E1B18]';
+  const stats = [
+    {
+      label: 'Cash',
+      value: formatMoney(career.money, true),
+      tab: 'shop' as const,
+      aria: `Cash ${formatMoney(career.money)}. Open Glow Up shop`,
+    },
+    {
+      label: "W's",
+      value: formattedWs,
+      tab: 'jobs' as const,
+      aria: `${availableWs.toLocaleString()} W's. Open jobs`,
+    },
+    {
+      label: 'Followers',
+      value: formatFans(career.fans),
+      tab: 'top100' as const,
+      aria: `${career.fans.toLocaleString()} followers. Open Top 100`,
+    },
+    {
+      label: isEnergyFull ? 'Energy' : `+1 in ${formatCountdown(msToBolt)}`,
+      value: `${career.energy}/${maxEnergy}`,
+      tab: 'jobs' as const,
+      aria: `Energy ${career.energy} of ${maxEnergy}${
+        isEnergyFull ? ', full' : `, next in ${formatCountdown(msToBolt)}`
+      }. Open jobs`,
+    },
+  ];
 
   return (
     <div
       role="group"
       aria-label="Career stats"
-      className="shrink-0 w-full rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] px-2.5 sm:px-3.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5"
+      className="shrink-0 w-full rounded-xl bg-[#FAF3E1] border-2 border-[#1E1B18] shadow-[2px_3px_0_#1E1B18] p-1.5 sm:px-3 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4"
     >
-      {/* Plain-English stat line (unboxed, scannable, zero mystery icons) */}
-      <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-0.5 text-[12px] sm:text-[13px] min-w-0">
-        <button
-          type="button"
-          onClick={() => onOpen('shop')}
-          title="Spend cash in the Glow Up shop"
-          aria-label={`Cash ${formatMoney(career.money)}. Open Glow Up shop`}
-          className={statBtn}
-        >
-          <span className="font-semibold text-[#5C5346]">Cash</span>
-          <span className="font-display font-extrabold text-[#1B1815] tabular-nums">
-            {formatMoney(career.money, true)}
-          </span>
-        </button>
-
-        <span aria-hidden="true" className="text-[#1E1B18]/25 select-none">
-          ·
-        </span>
-
-        <button
-          type="button"
-          onClick={() => onOpen('jobs')}
-          title="W's balance — open Career Jobs"
-          aria-label={`${availableWs.toLocaleString()} W's. Open jobs`}
-          className={statBtn}
-        >
-          <span className="font-semibold text-[#5C5346]">W&apos;s</span>
-          <span className="font-display font-extrabold text-[#1B1815] tabular-nums">
-            {formattedWs}
-          </span>
-        </button>
-
-        <span aria-hidden="true" className="text-[#1E1B18]/25 select-none">
-          ·
-        </span>
-
-        <button
-          type="button"
-          onClick={() => onOpen('top100')}
-          title="Open Top 100 Followers Leaderboard"
-          aria-label={`${career.fans.toLocaleString()} followers. Open Top 100`}
-          className={statBtn}
-        >
-          <span className="font-semibold text-[#5C5346]">Followers</span>
-          <span className="font-display font-extrabold text-[#1B1815] tabular-nums">
-            {formatFans(career.fans)}
-          </span>
-        </button>
-
-        <span aria-hidden="true" className="text-[#1E1B18]/25 select-none">
-          ·
-        </span>
-
-        <button
-          type="button"
-          onClick={() => onOpen('jobs')}
-          title={
-            isEnergyFull
-              ? 'Energy full — open Career Jobs'
-              : `Next energy in ${formatCountdown(msToBolt)} — open Career Jobs`
-          }
-          aria-label={`Energy ${career.energy} of ${maxEnergy}${
-            isEnergyFull ? ', full' : `, next in ${formatCountdown(msToBolt)}`
-          }. Open jobs`}
-          className={statBtn}
-        >
-          <span className="font-semibold text-[#5C5346]">Energy</span>
-          <span
-            className={`font-display font-extrabold tabular-nums ${
-              isEnergyEmpty ? 'text-[#B45309]' : 'text-[#1B1815]'
-            }`}
+      <div className="grid grid-cols-4 sm:flex-1 min-w-0">
+        {stats.map((s, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onOpen(s.tab)}
+            aria-label={s.aria}
+            className="min-w-0 px-0.5 py-0.5 rounded-lg text-center hover:bg-[#1E1B18]/8 active:bg-[#1E1B18]/12 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E1B18]"
           >
-            {career.energy}/{maxEnergy}
-          </span>
-          {!isEnergyFull && (
-            <span className="text-[11px] font-semibold text-[#5C5346] tabular-nums">
-              ({formatCountdown(msToBolt)})
+            <span className="block text-[11px] font-semibold text-[#5C5346] leading-tight whitespace-nowrap tabular-nums">
+              {s.label}
             </span>
-          )}
-        </button>
+            <span
+              key={s.value}
+              className={`career-pop block font-display font-extrabold text-[15px] leading-tight tabular-nums ${
+                s.tab === 'jobs' && career.energy === 0 && i === 3 ? 'text-[#B45309]' : 'text-[#1B1815]'
+              }`}
+            >
+              {s.value}
+            </span>
+          </button>
+        ))}
       </div>
 
-      {/* Matching Dress-Up Studio Crayon/Ink Actions: Fame Tier + Jobs */}
-      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => onOpen('ladder')}
-          title={`${tier.name} · ${intoLevel}/${needed} XP — open Fame Ladder`}
-          aria-label={`${tier.id}-List, Level ${level}. ${intoLevel} of ${needed} XP. Open fame ladder`}
-          className="relative overflow-hidden min-h-[34px] px-2.5 rounded-lg bg-[#FFFDF7] hover:bg-[#FFD23F] border-2 border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] active:translate-y-[1px] active:shadow-none text-[12px] font-display font-extrabold text-[#1B1815] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all"
+          aria-label={`${tier.id}-List, Level ${level}. ${intoLevel} of ${needed} XP.${
+            readyDrops > 0 ? ' Free outfit ready to claim.' : ''
+          } Open fame ladder`}
+          className="relative flex-1 sm:w-44 min-w-0 h-10 px-2.5 rounded-lg bg-[#FFFDF7] hover:bg-[#FFF3C4] border-2 border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] active:translate-y-[1px] active:shadow-none cursor-pointer transition-transform"
         >
-          <span>{tier.id}-List</span>
-          <span aria-hidden="true" className="text-[#1E1B18]/35">
-            ·
+          <span className="flex items-center justify-between gap-2 text-[13px] font-display font-extrabold text-[#1B1815] leading-tight">
+            <span className="whitespace-nowrap">{tier.id}-List{readyDrops > 0 ? ` · ${level}` : ''}</span>
+            {readyDrops > 0 ? (
+              <span className="px-1.5 rounded-full bg-[#E11D48] text-white text-[12px]">Free fit!</span>
+            ) : (
+              <span className="tabular-nums">Level {level}</span>
+            )}
           </span>
-          <span className="tabular-nums">Lv {level}</span>
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-[3px] bg-[#1E1B18]/12"
-          >
+          <span aria-hidden="true" className="mt-1 block h-1.5 rounded-full bg-[#1E1B18]/12 overflow-hidden">
             <span
-              className="block h-full bg-[#34C786] transition-all duration-200"
+              className="block h-full rounded-full bg-[#34C786] transition-[width] duration-700 ease-out"
               style={{ width: `${xpPct}%` }}
             />
           </span>
         </button>
-
         <button
           type="button"
           onClick={() => onOpen('jobs')}
-          className="min-h-[34px] px-3 rounded-lg bg-[#34C786] hover:bg-[#23B574] border-2 border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] active:translate-y-[1px] active:shadow-none text-[12px] font-display font-extrabold text-[#151916] inline-flex items-center justify-center whitespace-nowrap cursor-pointer transition-all"
+          className={`h-10 px-5 rounded-lg bg-[#34C786] hover:bg-[#23B574] border-2 border-[#1E1B18] shadow-[1.5px_2px_0_#1E1B18] active:translate-y-[1px] active:shadow-none text-[15px] font-display font-extrabold text-[#151916] whitespace-nowrap cursor-pointer transition-transform ${
+            career.jobsDone === 0 ? 'career-nudge' : ''
+          }`}
         >
-          Jobs
+          {career.jobsDone === 0 ? 'First job' : 'Jobs'}
         </button>
       </div>
     </div>
