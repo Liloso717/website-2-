@@ -703,7 +703,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
         <div className="flex items-center justify-between gap-1 mb-1.5">
           <div className="flex items-baseline gap-1.5 min-w-0">
             <h2 className="font-display text-[13px] sm:text-base md:text-lg tracking-tight text-[#1B1815] truncate">
-              <span className="sm:hidden font-extrabold">Fits &amp; Pieces</span>
+              <span className="sm:hidden font-extrabold">Closet</span>
               <span className="hidden sm:inline">
                 <span className="font-extrabold">Fits &amp; Pieces</span>
               </span>
@@ -1478,7 +1478,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                   </span>
                 </span>
                 <span className="text-[10.5px] sm:text-[12px] font-semibold text-[#6D5F4D] whitespace-nowrap shrink-0">
-                  {isUsdMode ? 'Drag or tap' : 'Drag to model'}
+                  {isUsdMode ? 'Drag or tap' : 'Tap to wear'}
                 </span>
               </div>
             )}
@@ -1718,7 +1718,8 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
                         )}
                         {isOfficialMerchItem(item.id) && !isSoldOut && (
                           <span className="absolute bottom-0 left-1/2 -translate-x-1/2 px-1.5 py-px rounded-full bg-[#0D2F8A] text-[#8CF7BE] text-[9px] sm:text-[10px] font-black uppercase tracking-wide whitespace-nowrap shadow-sm">
-                            Official Merch
+                            <span className="sm:hidden">Merch</span>
+                            <span className="hidden sm:inline">Official Merch</span>
                           </span>
                         )}
                       </div>

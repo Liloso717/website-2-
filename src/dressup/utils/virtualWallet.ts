@@ -219,3 +219,22 @@ export function grantAdFreePassHours(hours: number): VirtualWalletState {
   return nextWallet;
 }
 
+/** Gives items for free. Anything the player already bought is refunded in W's instead. */
+export function grantItemsToVirtualWallet(items: WardrobeItem[]): {
+  wallet: VirtualWalletState;
+  refundedWs: number;
+} {
+  const current = loadVirtualWallet();
+  const owned = new Set(current.ownedItemIds);
+  const refundedWs = items
+    .filter((item) => owned.has(item.id))
+    .reduce((sum, item) => sum + getItemWCost(item), 0);
+  for (const item of items) owned.add(item.id);
+  const wallet: VirtualWalletState = {
+    ...current,
+    bonusWs: current.bonusWs + refundedWs,
+    ownedItemIds: Array.from(owned),
+  };
+  saveVirtualWallet(wallet);
+  return { wallet, refundedWs };
+}

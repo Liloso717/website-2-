@@ -13,6 +13,7 @@
  * - Pay scales with the judges' score of the fit you're wearing, plus a bonus
  *   for wearing official W Club (Printful) merch.
  * - A fit not worn on the last few jobs earns bonus followers (fresh fit).
+ * - Every ladder rung comes with a free outfit drop, claimed once.
  * - Money buys permanent upgrades in the Glow Up shop (stylist, apartment, car).
  */
 
@@ -75,6 +76,9 @@ export const ENERGY_REFILL_COST_WS = 20;
 export const OFFICIAL_MERCH_BONUS = 0.25;
 /** Extra followers for wearing a fit you haven't worn on recent jobs */
 export const FRESH_FIT_FAN_BONUS = 0.2;
+/** Poses in the job mini-game, and the extra cash and followers for each one hit */
+export const POSE_ROUNDS = 3;
+export const POSE_HIT_BONUS = 0.05;
 /** How many past job fits count as "recent" */
 export const FRESH_FIT_MEMORY = 3;
 
@@ -377,20 +381,22 @@ export function computeJobPayout(
   job: CareerJob,
   fitScore: number,
   wearingOfficialMerch: boolean,
-  currentFitKey: string
+  currentFitKey: string,
+  poseHits = 0
 ): JobPayout {
   const s = Math.max(0, Math.min(100, fitScore)) / 100;
   const styleMultiplier = 0.6 + 0.8 * s; // 0.6× (weak fit) … 1.4× (perfect fit)
   const merch = wearingOfficialMerch ? 1 + OFFICIAL_MERCH_BONUS : 1;
   const freshFit = isFreshFit(state, currentFitKey);
   const car = 1 + upgradeBonus(state, 'car');
+  const pose = 1 + POSE_HIT_BONUS * Math.max(0, Math.min(POSE_ROUNDS, poseHits));
   const fanBoost = (1 + upgradeBonus(state, 'stylist')) * (freshFit ? 1 + FRESH_FIT_FAN_BONUS : 1);
   return {
-    pay: Math.round(job.pay * styleMultiplier * merch * car),
+    pay: Math.round(job.pay * styleMultiplier * merch * car * pose),
     xp: Math.round(job.xp * (0.8 + 0.4 * s)),
     ws: job.ws,
     // Fans love a great fit: 1× (weak) … 3× (perfect) the job's XP
-    fans: Math.round(job.xp * (1 + 2 * s) * fanBoost),
+    fans: Math.round(job.xp * (1 + 2 * s) * fanBoost * pose),
     styleMultiplier,
     merchBonus: wearingOfficialMerch,
     freshFit,
@@ -427,7 +433,8 @@ export function doJob(
   wearingOfficialMerch: boolean,
   currentFitKey: string,
   fitIsTopGrade = false,
-  now = Date.now()
+  now = Date.now(),
+  poseHits = 0
 ): JobResult | null {
   const current = rollDay(regenEnergy(state, now), now);
   const before = levelFromXp(current.xp);
@@ -435,7 +442,7 @@ export function doJob(
   if (tierIndex(job.tier) > tierIndex(tierBefore.id)) return null;
   if (current.energy < job.energy) return null;
 
-  const payout = computeJobPayout(current, job, fitScore, wearingOfficialMerch, currentFitKey);
+  const payout = computeJobPayout(current, job, fitScore, wearingOfficialMerch, currentFitKey, poseHits);
   const capBefore = energyCap(current);
   const next: CareerState = {
     ...current,
@@ -627,4 +634,41 @@ export function claimQuest(
     claimed: [...s.claimed, questClaimId(q, s)],
   };
   return { state: next, ws: q.reward.ws ?? 0, leveledUp: levelFromXp(next.xp).level > before };
+}
+
+/* ---------------- fame drops ---------------- */
+
+/**
+ * A free outfit for reaching each rung. Virtual game items only, never real merch.
+ * Every piece here has art that fits the plain Base #1 body, which "Wear it" uses.
+ */
+export const FAME_DROPS: Record<LadderTierId, { name: string; itemIds: string[] }> = {
+  E: { name: 'Starter fit', itemIds: ['grey-zip-sweatshirt', 'green-plaid-shorts', 'white-af1-sneakers'] },
+  D: { name: 'Local buzz fit', itemIds: ['stripe-halfzip', 'plaid-shorts', 'white-hightops'] },
+  C: { name: 'Rising star fit', itemIds: ['tiger-615-cap', 'tiger-jersey-white-blue-red', 'tiger-615-pants'] },
+  B: { name: 'Headliner fit', itemIds: ['wayfarer-shades', 'titan-615-jersey', 'biggs-flame-pants-navy'] },
+  A: {
+    name: 'Icon fit',
+    itemIds: ['titan-615-jersey-white', 'biggs-flame-pants-sky', 'iced-gold-pendant', 'gold-diamond-watch'],
+  },
+};
+
+const dropClaimId = (id: LadderTierId) => `drop:${id}`;
+
+export function dropStatus(id: LadderTierId, s: CareerState): 'claimed' | 'ready' | 'locked' {
+  if (s.claimed.includes(dropClaimId(id))) return 'claimed';
+  return tierReached(id)(s) ? 'ready' : 'locked';
+}
+
+export function countReadyDrops(s: CareerState): number {
+  return LADDER.filter((t) => dropStatus(t.id, s) === 'ready').length;
+}
+
+/** Claims a rung's drop. Returns null when it's locked or already claimed. */
+export function claimFameDrop(
+  state: CareerState,
+  id: LadderTierId
+): { state: CareerState; name: string; itemIds: string[] } | null {
+  if (dropStatus(id, state) !== 'ready') return null;
+  return { state: { ...state, claimed: [...state.claimed, dropClaimId(id)] }, ...FAME_DROPS[id] };
 }
