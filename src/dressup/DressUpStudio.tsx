@@ -85,6 +85,7 @@ import {
   saveVirtualWallet,
   spendWsForAdSkip,
   addBonusWsToVirtualWallet,
+  grantItemsToVirtualWallet,
   subscribeVirtualWallet,
   VirtualWalletState,
 } from './utils/virtualWallet';
@@ -97,8 +98,10 @@ import { recordDailyFitcheckGrade } from './utils/dailyFitcheck';
 import {
   CAREER_QUESTS,
   CAREER_UPDATED_EVENT,
+  FAME_DROPS,
   ENERGY_REFILL_COST_WS,
   buyUpgrade,
+  claimFameDrop,
   claimQuest,
   doJob,
   energyCap,
@@ -114,6 +117,7 @@ import {
   saveCareer,
   type CareerJob,
   type CareerState,
+  type LadderTierId,
   type UpgradeId,
 } from './career/careerMode';
 import {
@@ -1552,7 +1556,7 @@ export function DressUpStudio({
       });
       setCareerNotice(
         res.newTier
-          ? `You made the ${res.newTier.name}! Level ${level}.`
+          ? `You made the ${res.newTier.name}! Level ${level}. Free outfit waiting in Ladder.`
           : res.leveledUp
           ? `Level up! You're Level ${level}.`
           : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} followers, +${res.payout.xp} XP, +${res.payout.ws} W's${res.payout.freshFit ? ' · Fresh fit!' : ''}`
@@ -1619,6 +1623,39 @@ export function DressUpStudio({
     },
     [careerLive, commitCareer, haptics]
   );
+
+  const handleClaimFameDrop = useCallback(
+    (id: LadderTierId) => {
+      const res = claimFameDrop(careerLive, id);
+      if (!res) return;
+      const items = res.itemIds.map(getItemById).filter((x): x is WardrobeItem => Boolean(x));
+      const { wallet, refundedWs } = grantItemsToVirtualWallet(items);
+      setVirtualWallet(wallet);
+      commitCareer(res.state);
+      haptics.triggerBuy();
+      setCareerNotice(
+        `${res.name} is yours.${refundedWs > 0 ? ` +${refundedWs} W's back for pieces you already owned.` : ''}`
+      );
+    },
+    [careerLive, commitCareer, haptics]
+  );
+  /** Puts a claimed drop on the avatar, swapping out whatever is in the same slots. */
+  const handleWearFameDrop = (id: LadderTierId) => {
+    const items = FAME_DROPS[id].itemIds.map(getItemById).filter((x): x is WardrobeItem => Boolean(x));
+    const slots = new Set(items.map((item) => item.slot));
+    pushHistory();
+    setModelViewMode('avatar');
+    setEquippedItems((prev) => {
+      const kept = prev.filter((eq) => {
+        const slot = getItemById(eq.itemId)?.slot;
+        return !slot || !slots.has(slot);
+      });
+      const maxZ = kept.reduce((m, eq) => Math.max(m, eq.zIndex), 0);
+      return [...kept, ...items.map((item, i) => buildEquippedItem(item, viewMode, maxZ + 1 + i))];
+    });
+    haptics.triggerEquip();
+    setCareerTab(null);
+  };
 
   // Put this player's career on the Top 100 (needs a WClub Social profile).
   // Saves a few seconds after changes and never more often than every 6s,
@@ -1799,6 +1836,8 @@ export function DressUpStudio({
             onRefill={handleCareerRefill}
             onClaimQuest={handleClaimCareerQuest}
             onBuyUpgrade={handleBuyUpgrade}
+            onClaimDrop={handleClaimFameDrop}
+            onWearDrop={handleWearFameDrop}
             onOpenWardrobe={() => {
               setCareerTab(null);
               setIsWardrobeOpen(true);

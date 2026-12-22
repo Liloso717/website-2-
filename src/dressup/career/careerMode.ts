@@ -13,6 +13,7 @@
  * - Pay scales with the judges' score of the fit you're wearing, plus a bonus
  *   for wearing official W Club (Printful) merch.
  * - A fit not worn on the last few jobs earns bonus followers (fresh fit).
+ * - Every ladder rung comes with a free outfit drop, claimed once.
  * - Money buys permanent upgrades in the Glow Up shop (stylist, apartment, car).
  */
 
@@ -627,4 +628,35 @@ export function claimQuest(
     claimed: [...s.claimed, questClaimId(q, s)],
   };
   return { state: next, ws: q.reward.ws ?? 0, leveledUp: levelFromXp(next.xp).level > before };
+}
+
+/* ---------------- fame drops ---------------- */
+
+/** Free wardrobe pieces for reaching each rung. Virtual game items only, never real merch. */
+export const FAME_DROPS: Record<LadderTierId, { name: string; itemIds: string[] }> = {
+  E: { name: 'Starter fit', itemIds: ['black-trucker-cap', 'relaxed-dark-denim'] },
+  D: { name: 'Local buzz fit', itemIds: ['two-tone-trucker', 'black-puffer-jacket', 'lug-combat-boots'] },
+  C: { name: 'Rising star fit', itemIds: ['luxury-tinted-aviators', 'nascar-2000-jacket', 'baggy-leather-pants'] },
+  B: { name: 'Headliner fit', itemIds: ['tan-silk-shirt', 'croc-trousers', 'croc-loafers'] },
+  A: { name: 'Icon fit', itemIds: ['iced-crown', 'croc-blazer', 'signet-ring'] },
+};
+
+const dropClaimId = (id: LadderTierId) => `drop:${id}`;
+
+export function dropStatus(id: LadderTierId, s: CareerState): 'claimed' | 'ready' | 'locked' {
+  if (s.claimed.includes(dropClaimId(id))) return 'claimed';
+  return tierReached(id)(s) ? 'ready' : 'locked';
+}
+
+export function countReadyDrops(s: CareerState): number {
+  return LADDER.filter((t) => dropStatus(t.id, s) === 'ready').length;
+}
+
+/** Claims a rung's drop. Returns null when it's locked or already claimed. */
+export function claimFameDrop(
+  state: CareerState,
+  id: LadderTierId
+): { state: CareerState; name: string; itemIds: string[] } | null {
+  if (dropStatus(id, state) !== 'ready') return null;
+  return { state: { ...state, claimed: [...state.claimed, dropClaimId(id)] }, ...FAME_DROPS[id] };
 }

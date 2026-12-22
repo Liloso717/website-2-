@@ -6,15 +6,20 @@
 import React from 'react';
 import { Check, Coins, Crown, Lock, Sparkles, Star, Trophy, X, Zap } from 'lucide-react';
 import { CareerTop100 } from '../../../components/CareerTop100';
+import { getItemById } from '../../data/wardrobe';
+import { ItemArtwork } from '../ItemArtwork';
 import {
   CAREER_JOBS,
   CAREER_QUESTS,
   ENERGY_REFILL_COST_WS,
+  FAME_DROPS,
   FRESH_FIT_FAN_BONUS,
   FRESH_FIT_MEMORY,
   GLOW_UPS,
   LADDER,
   computeJobPayout,
+  countReadyDrops,
+  dropStatus,
   energyCap,
   formatCountdown,
   formatFans,
@@ -51,6 +56,8 @@ interface CareerSheetProps {
   onRefill: () => void;
   onClaimQuest: (questId: string) => void;
   onBuyUpgrade: (id: UpgradeId) => void;
+  onClaimDrop: (id: LadderTierId) => void;
+  onWearDrop: (id: LadderTierId) => void;
   onOpenWardrobe: () => void;
   /** Has a WClub Social profile (needed to appear on the Top 100) */
   hasSocialProfile: boolean;
@@ -92,6 +99,8 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
   onRefill,
   onClaimQuest,
   onBuyUpgrade,
+  onClaimDrop,
+  onWearDrop,
   onOpenWardrobe,
   hasSocialProfile,
   onOpenSocialApp,
@@ -160,7 +169,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
           {tabBtn('jobs', 'Jobs')}
           {tabBtn('quests', 'Quests', readyQuests)}
           {tabBtn('shop', 'Glow Up')}
-          {tabBtn('ladder', 'Ladder')}
+          {tabBtn('ladder', 'Ladder', countReadyDrops(career))}
           {tabBtn('top100', 'Top 100')}
         </div>
         <p aria-live="polite" aria-atomic="true" className="min-h-[18px] text-[13px] font-bold text-[#1F7A4D]">
@@ -375,6 +384,8 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
               const isYou = t.id === tier.id;
               const locked = idx > myTierIdx;
               const jobs = CAREER_JOBS.filter((j) => j.tier === t.id).map((j) => j.title);
+              const drop = FAME_DROPS[t.id];
+              const dropState = dropStatus(t.id, career);
               return (
                 <div key={t.id} className="flex gap-2.5 items-stretch">
                   <div className={`w-14 shrink-0 rounded-xl flex flex-col items-center justify-center font-black ${TIER_COLORS[t.id]}`}>
@@ -406,12 +417,44 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                         <Crown className="w-3.5 h-3.5" /> Top of the ladder
                       </div>
                     )}
+                    <div className="mt-2 pt-2 border-t border-[#0D2F8A]/10">
+                      <div className="text-[12px] font-extrabold text-[#1B1815]">Free drop: {drop.name}</div>
+                      <ul className="mt-1.5 grid grid-cols-3 gap-1.5">
+                        {drop.itemIds.map((itemId) => (
+                          <li key={itemId} className="min-w-0 rounded-lg bg-[#F5F7FF] p-1.5 text-center">
+                            <div className="h-12 flex items-center justify-center">
+                              <ItemArtwork itemId={itemId} className="max-w-full max-h-full object-contain" />
+                            </div>
+                            <div className="mt-1 text-[11px] font-bold text-[#1B1815] leading-tight">
+                              {getItemById(itemId)?.name}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      {dropState === 'locked' ? (
+                        <div className="mt-1.5 text-[12px] font-bold text-[#5C5346]">
+                          Unlocks at Level {t.minLevel}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => (dropState === 'ready' ? onClaimDrop(t.id) : onWearDrop(t.id))}
+                          className={`mt-2 w-full h-10 rounded-lg text-[13px] font-extrabold cursor-pointer transition-colors ${
+                            dropState === 'ready'
+                              ? 'bg-[#34C786] hover:bg-[#23B574] text-[#063B24]'
+                              : 'bg-white border border-[#0D2F8A]/25 hover:bg-[#EEF3FF] text-[#0D2F8A]'
+                          }`}
+                        >
+                          {dropState === 'ready' ? 'Claim free drop' : 'Wear it'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
             })}
             <p className="text-[12px] text-[#5C5346] inline-flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> Better graded fits pay more and level you faster.
+              <Sparkles className="w-3.5 h-3.5" /> Better-graded fits pay more and level you faster.
             </p>
           </>
         )}
