@@ -12,6 +12,8 @@ import type { EquippedItem } from '../types/wardrobe';
 import type { ReceiptCatalogLineInput, ReceiptPricingSummary } from './OutfitReceiptPrinter';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
 import { ItemArtwork } from './ItemArtwork';
+import { findShopVariant, useShopProducts } from '../../services/shopifyShop';
+import { ShopCheckoutButton } from './ShopCheckoutButton';
 import { useHaptics } from '../hooks/useHaptics';
 
 interface IrlOutfitReceiptProps {
@@ -53,7 +55,7 @@ function receiptCode(seed: string): { digits: string; bars: number[] } {
  * The one IRL receipt: an "Outfit Receipt" printed from a slot, with the IRL
  * model wearing the pieces on the left, each piece stacked on the right, the
  * priced list and a barcode. Below it: sizes and Buy on the official store.
- * Payment happens on the store (Printful), never on this site.
+ * Payment happens on the store (Shopify or Printful), never on this site.
  */
 export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
   irlModelLook,
@@ -80,7 +82,16 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
   );
   const activeLines = useMemo(() => lines.filter((l) => !excluded[l.item.id]), [lines, excluded]);
 
-  const subtotalCents = activeLines.reduce((s, l) => s + Math.round(l.item.price * 100) * l.qty, 0);
+  const shopProducts = useShopProducts();
+  const shopLines = activeLines.map((l) => ({ itemId: l.item.id, size: l.size, qty: l.qty }));
+  // Check out on Shopify only when the whole receipt is sold there
+  const shopReady =
+    shopLines.length > 0 && shopLines.every((l) => findShopVariant(shopProducts, l.itemId, l.size));
+
+  /** Shopify's price once the piece is sold there, so the receipt matches checkout */
+  const unitPrice = (l: { item: { id: string; price: number }; size: string }) =>
+    findShopVariant(shopProducts, l.item.id, l.size)?.price ?? l.item.price;
+  const subtotalCents = activeLines.reduce((s, l) => s + Math.round(unitPrice(l) * 100) * l.qty, 0);
   const itemCount = activeLines.reduce((s, l) => s + l.qty, 0);
 
   useEffect(() => {
@@ -154,7 +165,7 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
 
   const handleCopy = async () => {
     const text = activeLines
-      .map((l) => `${l.item.name} · size ${l.size} · ${formatUsd(l.item.price * l.qty)}${l.listing.affiliateUrl ? ` · ${new URL(l.listing.affiliateUrl, window.location.origin).toString()}` : ''}`)
+      .map((l) => `${l.item.name} · size ${l.size} · ${formatUsd(unitPrice(l) * l.qty)}${l.listing.affiliateUrl ? ` · ${new URL(l.listing.affiliateUrl, window.location.origin).toString()}` : ''}`)
       .join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -218,7 +229,7 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
                 {l.qty > 1 ? ` ×${l.qty}` : ''}
               </span>
               <span className="flex-1 min-w-[16px] border-b border-dotted border-[#1B1815]/45 mb-[3px]" aria-hidden="true" />
-              <span className="shrink-0 tabular-nums">{formatUsd(l.item.price * l.qty)}</span>
+              <span className="shrink-0 tabular-nums">{formatUsd(unitPrice(l) * l.qty)}</span>
             </li>
           ))}
           <li className="flex items-end gap-1.5 pt-2 font-bold">
@@ -228,7 +239,7 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
           </li>
         </ul>
         <p className="mt-1.5 font-mono text-[11px] text-[#6B6459] normal-case">
-          Shipping &amp; tax added at {storeName ?? 'store'} checkout
+          Shipping &amp; tax added at {shopReady ? '' : `${storeName ?? 'store'} `}checkout
         </p>
 
         <div className={`${dashed} mt-5`} />
@@ -316,25 +327,36 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={handleBuy}
-          disabled={storeLinks.length === 0}
-          className="w-full h-12 rounded-xl bg-[#111111] hover:bg-[#2A2825] disabled:opacity-45 text-white text-[14px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors"
-        >
-          <ShoppingBag className="w-4 h-4" />
-          {storeName ? `Buy on ${storeName}` : 'Continue to buy'} · est. {formatUsd(subtotalCents / 100)}
-        </button>
-        <div className="flex gap-2">
+        {shopReady ? (
+          <ShopCheckoutButton
+            products={shopProducts}
+            lines={shopLines}
+            onStart={() => haptics.triggerBuy()}
+            className="bg-[#111111] hover:bg-[#2A2825] text-white"
+          />
+        ) : (
           <button
             type="button"
-            onClick={handleCopy}
-            disabled={activeLines.length === 0}
-            className="flex-1 h-10 rounded-xl border border-[#111111]/20 hover:border-[#111111] bg-white text-[13px] font-semibold text-[#111111] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+            onClick={handleBuy}
+            disabled={storeLinks.length === 0}
+            className="w-full h-12 rounded-xl bg-[#111111] hover:bg-[#2A2825] disabled:opacity-45 text-white text-[14px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed transition-colors"
           >
-            {copied ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
-            {copied ? 'Copied' : 'Copy store links'}
+            <ShoppingBag className="w-4 h-4" />
+            {storeName ? `Buy on ${storeName}` : 'Continue to buy'} · est. {formatUsd(subtotalCents / 100)}
           </button>
+        )}
+        <div className="flex gap-2">
+          {!shopReady && (
+            <button
+              type="button"
+              onClick={handleCopy}
+              disabled={activeLines.length === 0}
+              className="flex-1 h-10 rounded-xl border border-[#111111]/20 hover:border-[#111111] bg-white text-[13px] font-semibold text-[#111111] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+            >
+              {copied ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
+              {copied ? 'Copied' : 'Copy store links'}
+            </button>
+          )}
           {onBack && (
             <button
               type="button"
@@ -347,7 +369,9 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
         </div>
         <p className="text-[12px] text-[#767676] leading-snug">
           You&apos;re not charged on this site.{' '}
-          {storeName
+          {shopReady
+            ? 'Payment, shipping and order emails are handled by our Shopify checkout.'
+            : storeName
             ? `Payment, shipping and order emails come from ${storeName}.`
             : 'Payment and shipping happen on each piece’s own store page.'}
         </p>

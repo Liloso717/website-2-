@@ -1560,6 +1560,203 @@ function getServerGenAI(): GoogleGenAI | null {
   return cachedGenAIClient;
 }
 
+// ---------- Shopify shop: products, prices and checkout ----------
+// Reads the store's public Storefront API, so no secret key is needed. Until
+// SHOPIFY_STORE_DOMAIN is set, the site keeps linking to the Printful store.
+
+/** Site merch, matched to Shopify by product handle (the end of the product's web address). */
+const SHOP_ITEM_IDS = [
+  'wcb-printful-boxer-teal',
+  'wcb-printful-boxer-orange',
+  'wcb-printful-bandana',
+  'wcb-printful-quarter-zip',
+];
+const SHOP_API_VERSION = '2026-10';
+const SHOP_CACHE_MS = 60 * 1000;
+const SHOP_MAX_LINES = 20;
+const SHOP_MAX_QTY = 10;
+
+interface ShopVariant {
+  id: string;
+  size: string;
+  price: number;
+  currency: string;
+  available: boolean;
+}
+interface ShopProduct {
+  itemId: string;
+  title: string;
+  variants: ShopVariant[];
+}
+
+let shopCache: { domain: string; products: ShopProduct[]; at: number } | null = null;
+
+function getShopDomain(): string | null {
+  const raw = (process.env.SHOPIFY_STORE_DOMAIN || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '');
+  return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(raw) ? raw : null;
+}
+
+/** "S (pet)", "xxl" and "2XL" style size names compared on equal terms. */
+function normalizeShopSize(raw: string): string {
+  const s = raw.replace(/\(.*?\)/g, '').replace(/\s+/g, '').toUpperCase();
+  const x = /^(X{2,})(S|L)$/.exec(s);
+  return x ? `${x[1].length}X${x[2]}` : s;
+}
+
+async function shopifyRequest<T>(
+  domain: string,
+  query: string,
+  variables: Record<string, unknown>,
+  buyerIp?: string
+): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (buyerIp) headers['Shopify-Storefront-Buyer-IP'] = buyerIp;
+  const res = await fetch(`https://${domain}/api/${SHOP_API_VERSION}/graphql.json`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Shopify answered ${res.status}`);
+  const body = (await res.json()) as { data?: T; errors?: { message?: string }[] };
+  if (!body.data || body.errors?.length) {
+    throw new Error(body.errors?.[0]?.message || 'Shopify sent no data');
+  }
+  return body.data;
+}
+
+interface ShopProductNode {
+  title: string;
+  variants: {
+    nodes: {
+      id: string;
+      title: string;
+      availableForSale: boolean;
+      price: { amount: string; currencyCode: string };
+      selectedOptions: { name: string; value: string }[];
+    }[];
+  };
+}
+
+async function loadShopProducts(domain: string, maxAgeMs: number, buyerIp?: string): Promise<ShopProduct[]> {
+  if (shopCache && shopCache.domain === domain && Date.now() - shopCache.at < maxAgeMs) {
+    return shopCache.products;
+  }
+  const fields = SHOP_ITEM_IDS.map((id, i) => `p${i}: product(handle: "${id}") { ...P }`).join('\n');
+  const data = await shopifyRequest<Record<string, ShopProductNode | null>>(
+    domain,
+    `query SiteMerch {\n${fields}\n}
+    fragment P on Product {
+      title
+      variants(first: 50) {
+        nodes { id title availableForSale price { amount currencyCode } selectedOptions { name value } }
+      }
+    }`,
+    {},
+    buyerIp
+  );
+  const products = SHOP_ITEM_IDS.flatMap((itemId, i): ShopProduct[] => {
+    const node = data[`p${i}`];
+    if (!node) return [];
+    return [
+      {
+        itemId,
+        title: node.title,
+        variants: node.variants.nodes.map((v) => ({
+          id: v.id,
+          size: normalizeShopSize(
+            v.selectedOptions.find((o) => /size/i.test(o.name))?.value ?? v.title
+          ),
+          price: Number(v.price.amount),
+          currency: v.price.currencyCode,
+          available: v.availableForSale,
+        })),
+      },
+    ];
+  });
+  shopCache = { domain, products, at: Date.now() };
+  return products;
+}
+
+type ShopCheckoutResult =
+  | { ok: true; checkoutUrl: string }
+  | { ok: false; status: number; error: string };
+
+/** Turns the visitor's bag into a Shopify cart. Prices always come from Shopify, never from the visitor. */
+async function createShopCheckout(
+  domain: string,
+  rawLines: unknown,
+  buyerIp?: string
+): Promise<ShopCheckoutResult> {
+  if (!Array.isArray(rawLines) || rawLines.length === 0 || rawLines.length > SHOP_MAX_LINES) {
+    return { ok: false, status: 400, error: 'Your bag is empty.' };
+  }
+  const products = await loadShopProducts(domain, 0, buyerIp);
+  const quantities = new Map<string, number>();
+  for (const raw of rawLines) {
+    const line = (raw ?? {}) as { itemId?: unknown; size?: unknown; qty?: unknown };
+    const product = products.find((p) => p.itemId === line.itemId);
+    if (!product) {
+      return { ok: false, status: 409, error: "One of these pieces isn't in the shop right now." };
+    }
+    const size = normalizeShopSize(String(line.size ?? ''));
+    const variant =
+      product.variants.find((v) => v.size === size) ??
+      (product.variants.length === 1 ? product.variants[0] : undefined);
+    if (!variant || !variant.available) {
+      return { ok: false, status: 409, error: `${product.title} is sold out in ${String(line.size ?? 'that size').slice(0, 20)}.` };
+    }
+    const qty = Math.min(SHOP_MAX_QTY, Math.max(1, Math.round(Number(line.qty)) || 1));
+    quantities.set(variant.id, Math.min(SHOP_MAX_QTY, (quantities.get(variant.id) ?? 0) + qty));
+  }
+
+  const data = await shopifyRequest<{
+    cartCreate: { cart: { checkoutUrl: string } | null; userErrors: { message: string }[] } | null;
+  }>(
+    domain,
+    `mutation SiteCheckout($lines: [CartLineInput!]!) {
+      cartCreate(input: { lines: $lines }) {
+        cart { checkoutUrl }
+        userErrors { message }
+      }
+    }`,
+    { lines: [...quantities].map(([merchandiseId, quantity]) => ({ merchandiseId, quantity })) },
+    buyerIp
+  );
+  const url = data.cartCreate?.cart?.checkoutUrl;
+  if (!url || !url.startsWith('https://')) {
+    return {
+      ok: false,
+      status: 409,
+      error: data.cartCreate?.userErrors[0]?.message || "Checkout couldn't start. Please try again.",
+    };
+  }
+  return { ok: true, checkoutUrl: url };
+}
+
+const SHOP_RATE_WINDOW_MS = 5 * 60 * 1000;
+const SHOP_RATE_MAX = 20;
+const shopRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkShopRateLimit(ipKey: string): boolean {
+  const now = Date.now();
+  if (shopRateBuckets.size > 500) {
+    for (const [key, bucket] of shopRateBuckets) if (bucket.resetAt <= now) shopRateBuckets.delete(key);
+  }
+  const bucket = shopRateBuckets.get(ipKey);
+  if (!bucket || bucket.resetAt <= now) {
+    shopRateBuckets.set(ipKey, { count: 1, resetAt: now + SHOP_RATE_WINDOW_MS });
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= SHOP_RATE_MAX;
+}
+// ---------- end Shopify shop ----------
+
 const CHAT_RATE_WINDOW_MS = 5 * 60 * 1000;
 const CHAT_RATE_MAX_REQUESTS = 25;
 const chatRateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -1998,6 +2195,48 @@ async function startServer() {
       res.send(buf);
     } catch {
       res.status(502).send('Failed to load image');
+    }
+  });
+
+  app.get('/api/shop/products', async (req, res) => {
+    const domain = getShopDomain();
+    if (!domain) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ products: [] });
+      return;
+    }
+    try {
+      const products = await loadShopProducts(domain, SHOP_CACHE_MS, req.ip);
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      res.json({ products });
+    } catch (error) {
+      console.warn('[shop] products:', error instanceof Error ? error.message : error);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(502).json({ products: [] });
+    }
+  });
+
+  app.post('/api/shop/checkout', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const domain = getShopDomain();
+    if (!domain) {
+      res.status(503).json({ error: "Checkout isn't open yet." });
+      return;
+    }
+    if (!checkShopRateLimit(req.ip || 'unknown')) {
+      res.status(429).json({ error: 'Too many tries. Please wait a few minutes.' });
+      return;
+    }
+    try {
+      const result = await createShopCheckout(domain, req.body?.lines, req.ip);
+      if (result.ok === false) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.json({ checkoutUrl: result.checkoutUrl });
+    } catch (error) {
+      console.warn('[shop] checkout:', error instanceof Error ? error.message : error);
+      res.status(502).json({ error: "Checkout couldn't start. Please try again." });
     }
   });
 
