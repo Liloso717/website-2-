@@ -25,6 +25,8 @@ import {
   removeStorefrontBagItem,
   STOREFRONT_BAG_UPDATED_EVENT,
 } from '../utils/storefrontBag';
+import { findShopVariant, formatShopPrice, useShopProducts } from '../../services/shopifyShop';
+import { ShopCheckoutButton } from './ShopCheckoutButton';
 import { PrintfulGarmentViewer3D } from './PrintfulGarmentViewer3D';
 
 interface PrintfulProductViewModalProps {
@@ -109,11 +111,19 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [onClose]);
 
+  const shopProducts = useShopProducts();
+  const inShop = shopProducts.some((p) => p.itemId === activeItem.id);
+  const shopVariant = findShopVariant(shopProducts, activeItem.id, selectedSize);
+  const soldOut = inShop && !shopVariant?.available;
+  const unitPrice = shopVariant?.price ?? activeItem.price;
+  const priceText = (n: number) => formatShopPrice(n, shopVariant?.currency ?? 'USD');
+  const entryPrice = (entry: PersistedStorefrontBagItem) =>
+    findShopVariant(shopProducts, entry.itemId, entry.size)?.price ?? entry.price;
+  // The bag can also hold pieces that aren't sold in the shop; those stay behind
+  const checkoutLines = bagItems.filter((e) => findShopVariant(shopProducts, e.itemId, e.size)?.available);
+
   const bagCount = useMemo(() => getStorefrontBagCount(bagItems), [bagItems]);
-  const bagSubtotal = useMemo(
-    () => bagItems.reduce((sum, entry) => sum + entry.price * entry.qty, 0),
-    [bagItems]
-  );
+  const bagSubtotal = bagItems.reduce((sum, entry) => sum + entryPrice(entry) * entry.qty, 0);
   const sizingHint = getSizingHint(activeItem);
   const displayTitle = activeItem.variant ? activeItem.variant.groupName : activeItem.name;
 
@@ -158,14 +168,14 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
           <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 border-b border-[#DBEAFE]">
             <div className="min-w-0">
               <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#1D4ED8]">
-                Official Printful Merch · Made to Order
+                Official W Club Merch · Made to Order
               </p>
               <h2 className="mt-1 font-display font-extrabold text-xl sm:text-2xl text-[#061D5C] leading-tight">
                 {displayTitle}
               </h2>
               <div className="mt-1.5 flex items-baseline gap-2.5">
                 <span className="font-mono-tabular text-xl font-extrabold text-[#061D5C]">
-                  ${activeItem.price.toFixed(2)}
+                  {priceText(unitPrice)}
                 </span>
                 <span className="text-[12px] font-semibold text-[#133EA8]">
                   {listing.stockLabel}
@@ -245,6 +255,7 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
               <div className="grid grid-cols-4 gap-1.5">
                 {sizes.map((size) => {
                   const selected = size === selectedSize;
+                  const gone = inShop && !findShopVariant(shopProducts, activeItem.id, size)?.available;
                   return (
                     <button
                       key={size}
@@ -254,11 +265,12 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
                         setSelectedSize(size);
                       }}
                       aria-pressed={selected}
+                      aria-label={gone ? `${size}, sold out` : size}
                       className={`h-10 rounded-lg border font-mono-tabular text-[13px] font-extrabold transition-colors ${
                         selected
                           ? 'bg-[#0D2F8A] text-[#8CF7BE] border-[#0D2F8A]'
                           : 'bg-white text-[#061D5C] border-[#BFDBFE] hover:border-[#0D2F8A] hover:bg-[#EFF6FF]'
-                      }`}
+                      } ${gone ? 'line-through opacity-55' : ''}`}
                     >
                       {size}
                     </button>
@@ -311,13 +323,16 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
               <button
                 type="button"
                 onClick={handleAddToBag}
-                className={`flex-1 h-12 px-4 rounded-xl inline-flex items-center justify-center gap-2 text-[14px] font-extrabold transition-colors ${
+                disabled={soldOut}
+                className={`disabled:opacity-60 disabled:cursor-not-allowed flex-1 h-12 px-4 rounded-xl inline-flex items-center justify-center gap-2 text-[14px] font-extrabold transition-colors ${
                   justAdded
                     ? 'bg-[#10B981] text-white'
                     : 'bg-[#0D2F8A] hover:bg-[#061D5C] text-[#8CF7BE]'
                 }`}
               >
-                {justAdded ? (
+                {soldOut ? (
+                  <span>Sold out in {selectedSize}</span>
+                ) : justAdded ? (
                   <>
                     <Check className="w-4.5 h-4.5" />
                     <span>Added to Bag ({selectedSize})</span>
@@ -328,7 +343,7 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
                     <span>
                       Add to Bag ·{' '}
                       <span className="font-mono-tabular">
-                        ${(activeItem.price * qty).toFixed(2)}
+                        {priceText(unitPrice * qty)}
                       </span>
                     </span>
                   </>
@@ -336,8 +351,8 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
               </button>
             </div>
 
-            {/* Secondary Printful Store link */}
-            {activeItem.affiliateUrl && (
+            {/* Printful store link, until this piece is on sale in the Shopify shop */}
+            {!inShop && activeItem.affiliateUrl && (
               <a
                 href={activeItem.affiliateUrl}
                 target="_blank"
@@ -405,7 +420,7 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
                       </div>
                       <div className="font-mono-tabular text-[#133EA8]">
                         Size {entry.size} · Qty {entry.qty} · $
-                        {(entry.price * entry.qty).toFixed(2)}
+                        {(entryPrice(entry) * entry.qty).toFixed(2)}
                       </div>
                     </div>
                     <button
@@ -419,6 +434,21 @@ export const PrintfulProductViewModal: React.FC<PrintfulProductViewModalProps> =
                   </li>
                 ))}
               </ul>
+            )}
+            {checkoutLines.length > 0 && (
+              <div className="mt-2.5">
+                <ShopCheckoutButton
+                  products={shopProducts}
+                  lines={checkoutLines}
+                  onStart={onTickSound}
+                  className="bg-[#34C786] hover:bg-[#23B574] text-[#063B24]"
+                />
+                {checkoutLines.length < bagItems.length && (
+                  <p className="mt-1 text-[12px] font-semibold text-[#133EA8]">
+                    Some pieces in your bag aren&apos;t in the shop right now, so they won&apos;t be in this order.
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>
