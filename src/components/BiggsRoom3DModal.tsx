@@ -369,7 +369,7 @@ export function BiggsRoom3DModal({
     controllerRef.current = ctrl;
 
     // Immediately populate the 3D Glass Jewelry-Case Lockers (Biggs stays free-roaming until user taps a piece)
-    if (shopProductsRef.current.length > 0) {
+    if (shopProductsRef.current.length > 0 && typeof ctrl.setShowroomCatalog === 'function') {
       ctrl.setShowroomCatalog(shopProductsRef.current.map(toShowroomMerchSpec));
     }
 
@@ -385,7 +385,7 @@ export function BiggsRoom3DModal({
   // Populate 3D Glass Jewelry-Case Locker bays whenever live Shopify catalog arrives
   useEffect(() => {
     if (shopProducts.length === 0) return;
-    controllerRef.current?.setShowroomCatalog(shopProducts.map(toShowroomMerchSpec));
+    controllerRef.current?.setShowroomCatalog?.(shopProducts.map(toShowroomMerchSpec));
   }, [shopProducts]);
 
   // Sync live site runtime status into the 3D scene
