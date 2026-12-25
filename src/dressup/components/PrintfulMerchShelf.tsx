@@ -15,6 +15,7 @@ import type { WardrobeItem } from '../types/wardrobe';
 import {
   getMerchProxyPhotoUrl,
   getProductPhotoUrl,
+  isOfficialMerchItem,
 } from '../data/productArt';
 import { getCachedMerchCutout, getMerchCutout } from '../utils/merchCutouts';
 import { swatchBackground } from '../utils/variants';
@@ -22,12 +23,18 @@ import {
   getStorefrontBagCount,
   STOREFRONT_BAG_UPDATED_EVENT,
 } from '../utils/storefrontBag';
+import {
+  formatShopPrice,
+  shopProductToWardrobeItem,
+  useShopCatalog,
+} from '../../services/shopifyShop';
 import { PrintfulProductViewModal } from './PrintfulProductViewModal';
 
-const STORE_LINK = `${PRINTFUL_STORE_URL}/?utm_source=thewclubbiggs&utm_medium=site&utm_campaign=rack_shelf`;
+const FALLBACK_STORE_LINK = `${PRINTFUL_STORE_URL}/?utm_source=thewclubbiggs&utm_medium=site&utm_campaign=rack_shelf`;
 
 interface PrintfulMerchShelfProps {
   onTickSound?: () => void;
+  onOpenBag?: () => void;
 }
 
 interface GarmentPhysicsState {
@@ -47,11 +54,11 @@ function getPhysicsTuning(item: WardrobeItem): Pick<GarmentPhysicsState, 'k' | '
     // Heavy knit sweater: deeper, slower swing
     return { k: 22, c: 2.75, kHem: 36, cHem: 4.4 };
   }
-  if (item.merchCategory === 'scarves') {
-    // Lightweight bandana: breezy, lively fabric flutter
-    return { k: 42, c: 3.4, kHem: 52, cHem: 4.8 };
+  if (item.merchCategory === 'scarves' || item.category === 'headwear') {
+    // Lightweight bandana & knit beanie: breezy, lively fabric flutter
+    return { k: 40, c: 3.4, kHem: 50, cHem: 4.8 };
   }
-  // Boxer briefs: crisp medium swing
+  // Shorts, jerseys & boxer briefs: crisp medium swing
   return { k: 31, c: 3.15, kHem: 44, cHem: 4.5 };
 }
 
@@ -59,7 +66,11 @@ function getPhysicsTuning(item: WardrobeItem): Pick<GarmentPhysicsState, 'k' | '
  * Brushed-chrome boutique hanger SVG mounted cleanly onto the horizontal rail.
  */
 const RailHangerHardware: React.FC<{ item: WardrobeItem }> = ({ item }) => {
-  const isClip = item.merchCategory === 'underwear' || item.merchCategory === 'scarves';
+  const isClip =
+    item.merchCategory === 'underwear' ||
+    item.merchCategory === 'scarves' ||
+    item.category === 'bottoms' ||
+    item.category === 'headwear';
   if (isClip) {
     return (
       <svg
@@ -101,9 +112,9 @@ const RailHangerHardware: React.FC<{ item: WardrobeItem }> = ({ item }) => {
           strokeWidth="1.1"
           strokeLinecap="round"
         />
-        {/* Royal-blue pinch clips */}
-        <rect x="28" y="19" width="9" height="12" rx="2" fill="#0D2F8A" stroke="#061D5C" strokeWidth="1" />
-        <rect x="83" y="19" width="9" height="12" rx="2" fill="#0D2F8A" stroke="#061D5C" strokeWidth="1" />
+        {/* Matte-ink pinch clips */}
+        <rect x="28" y="19" width="9" height="12" rx="2" fill="#1B1815" stroke="#0A0A0A" strokeWidth="1" />
+        <rect x="83" y="19" width="9" height="12" rx="2" fill="#1B1815" stroke="#0A0A0A" strokeWidth="1" />
       </svg>
     );
   }
@@ -154,11 +165,36 @@ const RailHangerHardware: React.FC<{ item: WardrobeItem }> = ({ item }) => {
  * real fabric as you scroll, drag, step, or brush across them. Tapping any
  * piece opens the 360° turnable Product View with sizing & Add to Bag.
  */
-export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSound }) => {
-  const products = useMemo(
-    () => WARDROBE_ITEMS.filter((item) => item.id.startsWith('wcb-printful-') && item.affiliateUrl),
-    []
-  );
+export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({
+  onTickSound,
+  onOpenBag,
+}) => {
+  const { storeUrl, products: shopProducts } = useShopCatalog();
+  const activeStoreHref = storeUrl ?? FALLBACK_STORE_LINK;
+
+  const products = useMemo(() => {
+    const byId = new Map<string, WardrobeItem>();
+    for (const item of WARDROBE_ITEMS) {
+      if (isOfficialMerchItem(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+    if (shopProducts.length === 0) {
+      return [...byId.values()];
+    }
+    // Follow live Shopify store order (newest drops first), auto-including any newly published products
+    const ordered: WardrobeItem[] = [];
+    const seen = new Set<string>();
+    for (const sp of shopProducts) {
+      const existing = byId.get(sp.itemId);
+      ordered.push(existing ?? shopProductToWardrobeItem(sp));
+      seen.add(sp.itemId);
+    }
+    for (const [id, item] of byId.entries()) {
+      if (!seen.has(id)) ordered.push(item);
+    }
+    return ordered;
+  }, [shopProducts]);
 
   const [cutouts, setCutouts] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -431,17 +467,17 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
   return (
     <>
       <section
-        aria-label="Official Printful Merch Shop Rail"
-        className="shrink-0 w-full bg-gradient-to-b from-[#F4F8FF] via-white to-[#EFF6FF] border-b-2 border-[#0D2F8A] select-none"
+        aria-label="Official W Club Merch Shop Rail"
+        className="shrink-0 w-full bg-gradient-to-b from-[#FAF7F0] via-white to-[#F7F3EA] border-b border-[#1B1815]/15 select-none"
       >
         {/* Compact Header Strip */}
-        <div className="flex items-center justify-between gap-2 px-3 sm:px-5 pt-2 pb-1.5">
+        <div className="flex items-center justify-between gap-2 px-3 sm:px-5 pt-2.5 pb-2">
           <div className="min-w-0">
-            <h3 className="font-display font-extrabold text-sm sm:text-[15px] text-[#061D5C] leading-tight truncate">
-              Printful Shop Rail
+            <h3 className="font-display font-extrabold text-sm sm:text-[15px] text-[#1B1815] leading-tight truncate">
+              Official Merch Shop Rail
             </h3>
-            <p className="text-[11px] sm:text-[12px] font-semibold text-[#1D4ED8] leading-tight truncate">
-              Glide along the rail · tap any piece to turn, size &amp; bag
+            <p className="text-[11px] sm:text-[12px] font-medium text-[#1B1815]/60 leading-tight truncate mt-0.5">
+              {products.length} live pieces · tap any garment to inspect, size &amp; bag
             </p>
           </div>
 
@@ -452,7 +488,7 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
                 type="button"
                 onClick={() => stepRail(-1)}
                 aria-label="Glide rail left"
-                className="w-8 h-8 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#061D5C] inline-flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-lg bg-white hover:bg-[#F4EEE0] border border-[#1B1815]/15 text-[#1B1815] inline-flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -460,7 +496,7 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
                 type="button"
                 onClick={() => stepRail(1)}
                 aria-label="Glide rail right"
-                className="w-8 h-8 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#061D5C] inline-flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-lg bg-white hover:bg-[#F4EEE0] border border-[#1B1815]/15 text-[#1B1815] inline-flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -472,26 +508,33 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
                 type="button"
                 onClick={() => {
                   onTickSound?.();
-                  setOpenWithBag(true);
-                  setSelectedItem(products[0]);
+                  if (onOpenBag) {
+                    onOpenBag();
+                  } else {
+                    setOpenWithBag(true);
+                    setSelectedItem(products[0]);
+                  }
                 }}
                 aria-label={`View bag with ${bagCount} items`}
-                className="h-9 px-3 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#0D2F8A]/30 text-[#061D5C] inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors"
+                className="h-9 px-3 rounded-lg bg-white hover:bg-[#F4EEE0] border border-[#1B1815]/20 text-[#1B1815] inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
               >
-                <ShoppingBag className="w-3.5 h-3.5 text-[#0D2F8A]" />
-                <span className="font-mono-tabular">Bag ({bagCount})</span>
+                <ShoppingBag className="w-3.5 h-3.5 text-[#1B1815]" />
+                <span>Bag</span>
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#34C786] text-[#063B24] text-[11px] font-mono-tabular font-extrabold inline-flex items-center justify-center leading-none">
+                  {bagCount}
+                </span>
               </button>
             )}
 
             <a
-              href={STORE_LINK}
+              href={activeStoreHref}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => onTickSound?.()}
-              className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#0D2F8A] hover:bg-[#061D5C] text-[#8CF7BE] text-[12px] font-extrabold whitespace-nowrap transition-colors"
+              className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#1B1815] hover:bg-[#2C2722] text-[#FAF7F0] text-[12px] font-extrabold whitespace-nowrap transition-colors"
             >
               <span>Shop Store</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 text-[#F7DF94]" />
             </a>
           </div>
         </div>
@@ -511,7 +554,7 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
           {/* Continuous Brushed-Steel Horizontal Shop Rail Bar */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-[16px] left-2 sm:left-4 right-2 sm:right-4 z-10 h-[8px] rounded-full bg-gradient-to-b from-[#F8FAFC] via-[#94A3B8] to-[#334155] shadow-[0_4px_10px_rgba(6,29,92,0.22)]"
+            className="pointer-events-none absolute top-[16px] left-2 sm:left-4 right-2 sm:right-4 z-10 h-[8px] rounded-full bg-gradient-to-b from-[#F8FAFC] via-[#94A3B8] to-[#334155] shadow-[0_4px_10px_rgba(27,24,21,0.18)]"
           >
             <div className="w-full h-[2px] mt-[1px] rounded-full bg-white/80" />
           </div>
@@ -529,11 +572,18 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
           >
             <ul className="flex items-start justify-start sm:justify-around gap-3 sm:gap-5 min-w-max px-6 pt-[14px] pb-2">
               {products.map((item, idx) => {
+                const liveProduct = shopProducts.find((p) => p.itemId === item.id);
                 const cutout = cutouts[item.id];
-                const fallbackPhoto = getProductPhotoUrl(item.id);
+                const fallbackPhoto = liveProduct?.imageUrl ?? getProductPhotoUrl(item.id);
                 const imgSrc = cutout ?? fallbackPhoto;
-                const displayTitle = item.variant ? item.variant.groupName : item.name;
+                const displayTitle = item.variant
+                  ? item.variant.groupName
+                  : liveProduct?.title || item.name;
                 const variantLabel = item.variant?.label;
+                const liveVariant = liveProduct?.variants.find((v) => v.available) ?? liveProduct?.variants[0];
+                const displayPrice = liveVariant
+                  ? formatShopPrice(liveVariant.price, liveVariant.currency)
+                  : `$${item.price.toFixed(2)}`;
 
                 return (
                   <li
@@ -555,8 +605,8 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
                     <button
                       type="button"
                       onClick={() => handleOpenProduct(item)}
-                      aria-label={`Inspect ${item.name} in 3D, $${item.price.toFixed(2)}`}
-                      className="group w-full flex flex-col items-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D2F8A] rounded-xl pb-1"
+                      aria-label={`Inspect ${item.name} in 3D, ${displayPrice}`}
+                      className="group w-full flex flex-col items-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1B1815] rounded-xl pb-1 cursor-pointer"
                     >
                       {/* Hanging Pivot Assembly (swings around top rail hook) */}
                       <div
@@ -586,13 +636,13 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
                               draggable={false}
                               className={`max-w-full max-h-full object-contain select-none transition-transform duration-200 group-hover:scale-[1.04] ${
                                 cutout
-                                  ? 'drop-shadow-[0_10px_10px_rgba(6,29,92,0.18)]'
+                                  ? 'drop-shadow-[0_10px_10px_rgba(27,24,21,0.16)]'
                                   : 'mix-blend-multiply'
                               }`}
                             />
                           ) : (
-                            <div className="w-16 h-16 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center justify-center">
-                              <ShoppingBag className="w-6 h-6 text-[#0D2F8A]/50" />
+                            <div className="w-16 h-16 rounded-lg bg-[#FAF7F0] border border-[#1B1815]/15 flex items-center justify-center">
+                              <ShoppingBag className="w-6 h-6 text-[#1B1815]/40" />
                             </div>
                           )}
                         </div>
@@ -604,30 +654,30 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
                           shadowRefs.current[idx] = el;
                         }}
                         aria-hidden="true"
-                        className="w-16 h-1.5 rounded-full bg-[#061D5C]/12 blur-[2px] mt-0.5 mb-1.5 will-change-transform"
+                        className="w-16 h-1.5 rounded-full bg-[#1B1815]/12 blur-[2px] mt-0.5 mb-1.5 will-change-transform"
                       />
 
                       {/* Clean Hang-Tag Metadata */}
                       <div className="w-full px-1">
-                        <div className="text-[12px] font-extrabold text-[#061D5C] group-hover:text-[#1D4ED8] leading-tight truncate transition-colors">
+                        <div className="text-[12px] font-bold text-[#1B1815] group-hover:underline underline-offset-2 leading-tight truncate transition-colors">
                           {displayTitle}
                         </div>
                         <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[11px]">
                           {item.variant && (
                             <span
                               aria-hidden="true"
-                              className="w-2.5 h-2.5 rounded-full border border-[#0D2F8A]/35 shrink-0"
+                              className="w-2.5 h-2.5 rounded-full border border-[#1B1815]/30 shrink-0"
                               style={{ background: swatchBackground(item.variant.colors) }}
                             />
                           )}
                           {variantLabel && (
-                            <span className="font-semibold text-[#133EA8] truncate max-w-[68px]">
+                            <span className="font-medium text-[#1B1815]/65 truncate max-w-[68px]">
                               {variantLabel}
                             </span>
                           )}
-                          {variantLabel && <span className="text-[#94A3B8]">·</span>}
-                          <span className="font-mono-tabular font-extrabold text-[#061D5C]">
-                            ${item.price.toFixed(2)}
+                          {variantLabel && <span className="text-[#1B1815]/35">·</span>}
+                          <span className="font-mono-tabular font-extrabold text-[#1B1815]">
+                            {displayPrice}
                           </span>
                         </div>
                       </div>
@@ -645,6 +695,15 @@ export const PrintfulMerchShelf: React.FC<PrintfulMerchShelfProps> = ({ onTickSo
         <PrintfulProductViewModal
           initialItem={selectedItem}
           initialShowBag={openWithBag}
+          onOpenBag={
+            onOpenBag
+              ? () => {
+                  setSelectedItem(null);
+                  setOpenWithBag(false);
+                  onOpenBag();
+                }
+              : undefined
+          }
           onClose={() => {
             setSelectedItem(null);
             setOpenWithBag(false);

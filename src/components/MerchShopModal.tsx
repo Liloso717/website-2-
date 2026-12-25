@@ -22,6 +22,7 @@ interface MerchShopModalProps {
   onTriggerHaptic: () => void;
   onQuickDropSignup?: (email: string) => Promise<void>;
   initialBagOpen?: boolean;
+  bagOpenSeq?: number;
   isStudioFullscreen?: boolean;
   onToggleStudioFullscreen?: (fullscreen: boolean) => void;
   onAdvertiseBrand?: () => void;
@@ -38,6 +39,7 @@ interface MerchShopModalProps {
 export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
   onNavigateModal,
   initialBagOpen = false,
+  bagOpenSeq = 0,
   isStudioFullscreen = false,
   onToggleStudioFullscreen,
   onAdvertiseBrand,
@@ -61,6 +63,7 @@ export const MerchShopModal: React.FC<MerchShopModalProps> = React.memo(({
           <DressUpStudio
             initialMode={initialBagOpen ? 'lookbook' : undefined}
             initialLookbookTab={initialBagOpen ? 'locker' : undefined}
+            bagOpenSeq={bagOpenSeq}
             isFullscreen={isStudioFullscreen}
             onFullscreenChange={onToggleStudioFullscreen}
             onAdvertiseBrand={onAdvertiseBrand}

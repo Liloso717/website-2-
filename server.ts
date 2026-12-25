@@ -1564,18 +1564,40 @@ function getServerGenAI(): GoogleGenAI | null {
 // Reads the store's public Storefront API, so no secret key is needed. Until
 // SHOPIFY_STORE_DOMAIN is set, the site keeps linking to the Printful store.
 
-/** Site merch, matched to Shopify by product handle (the end of the product's web address). */
-const SHOP_ITEM_IDS = [
-  'wcb-printful-boxer-teal',
-  'wcb-printful-boxer-orange',
-  'wcb-printful-bandana',
-  'wcb-printful-quarter-zip',
-];
+/**
+ * Known merch IDs that also have static fallback artwork if Shopify is temporarily unreachable.
+ * Any additional products published in the Shopify store sync automatically via products(first: 50).
+ */
+const SHOP_HANDLE_RE = /^[a-z0-9][a-z0-9-]{0,120}$/;
 const SHOP_API_VERSION = '2026-10';
 const SHOP_CACHE_MS = 60 * 1000;
+const SHOP_REFRESH_COOLDOWN_MS = 15 * 1000;
 const SHOP_MAX_LINES = 20;
 const SHOP_MAX_QTY = 10;
 
+const SHOP_FALLBACK_IMAGES: Record<string, string> = {
+  'all-over-print-unisex-wide-leg-pants':
+    'https://cdn.shopify.com/s/files/1/0809/3142/2430/files/all-over-print-unisex-wide-leg-pants-white-front-6b2c5e411b9bf.jpg?v=1798069859',
+  'all-over-print-unisex-athletic-long-shorts-4':
+    'https://cdn.shopify.com/s/files/1/0809/3142/2430/files/all-over-print-unisex-athletic-long-shorts-white-front-6b2c4ce29d52c.jpg?v=1798065389',
+  'all-over-print-beanie':
+    'https://cdn.shopify.com/s/files/1/0809/3142/2430/files/all-over-print-beanie-white-front-6b2c3a0a58735.jpg?v=1798060589',
+  'boxy-football-jersey':
+    'https://cdn.shopify.com/s/files/1/0809/3142/2430/files/all-over-print-boxy-football-jersey-white-front-6b2c259919943.jpg?v=1798055377',
+  'long-sleeve-fitted-crew':
+    'https://cdn.shopify.com/s/files/1/0809/3142/2430/files/mens-fitted-long-sleeve-shirt-white-front-6b2c0e3f6a709.jpg?v=1798049367',
+  'wcb-printful-boxer-teal': 'https://cdn.printful.me/t/quick-stores/variants/213178886b274464c87f0',
+  'wcb-printful-boxer-orange': 'https://cdn.printful.me/t/quick-stores/variants/213179836b2744e7afe07',
+  'wcb-printful-bandana': 'https://cdn.printful.me/t/quick-stores/variants/213178106b27441634a60',
+  'wcb-printful-quarter-zip': 'https://cdn.printful.me/t/quick-stores/variants/213194016b274f765359b',
+};
+
+interface ShopProductImage {
+  index: number;
+  label: string;
+  url: string;
+  proxyUrl: string;
+}
 interface ShopVariant {
   id: string;
   size: string;
@@ -1586,10 +1608,20 @@ interface ShopVariant {
 interface ShopProduct {
   itemId: string;
   title: string;
+  description?: string;
+  productType?: string;
+  imageUrl?: string;
+  backImageUrl?: string;
+  images: ShopProductImage[];
+  productUrl?: string;
   variants: ShopVariant[];
 }
+interface ShopCatalog {
+  storeUrl: string;
+  products: ShopProduct[];
+}
 
-let shopCache: { domain: string; products: ShopProduct[]; at: number } | null = null;
+let shopCache: { domain: string; catalog: ShopCatalog; at: number } | null = null;
 
 function getShopDomain(): string | null {
   const raw = (process.env.SHOPIFY_STORE_DOMAIN || '')
@@ -1598,6 +1630,79 @@ function getShopDomain(): string | null {
     .replace(/^https?:\/\//, '')
     .replace(/\/.*$/, '');
   return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(raw) ? raw : null;
+}
+
+function isSafeHttpsUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string' || !raw.trim()) return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedShopImageUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string' || !raw.trim()) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.hostname === 'cdn.shopify.com') return true;
+    if (parsed.hostname === 'cdn.printful.me' && parsed.pathname.startsWith('/t/quick-stores/')) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Derives a human-readable angle label and optional dedupe key from a Shopify product mockup URL.
+ * Per-size duplicate images (e.g. quarter-zip 2XS..3XL front/back) collapse to one Front & Back,
+ * while genuinely distinct non-sized front/back shots (e.g. flat + lifestyle) are both preserved.
+ */
+function classifyShopImage(
+  url: string,
+  altText?: string | null
+): { label: string; dedupeKey: string | null; isBack: boolean } {
+  const filename = url.split('?')[0].split('/').pop()?.toLowerCase() || '';
+  if (filename.includes('-right-back-')) return { label: 'Right Back', dedupeKey: 'right-back', isBack: false };
+  if (filename.includes('-left-back-')) return { label: 'Left Back', dedupeKey: 'left-back', isBack: false };
+  if (filename.includes('-left-front-')) return { label: 'Left 3/4', dedupeKey: 'left-front', isBack: false };
+  if (filename.includes('-right-front-')) return { label: 'Right 3/4', dedupeKey: 'right-front', isBack: false };
+
+  // Bandana size-specific views (S / M / L)
+  const bandanaSize = filename.match(/bandana-[^-]+-(s|m|l)-front-/);
+  if (bandanaSize) {
+    const sz = bandanaSize[1].toUpperCase();
+    return { label: `Front · ${sz}`, dedupeKey: `front-${sz}`, isBack: false };
+  }
+
+  // Per-size duplicated garment mockups (e.g. sweater-custom-2xs-front-, -xs-back-, etc.)
+  const sizedAngle = filename.match(/-(2xs|xs|s|m|l|xl|2xl|3xl|4xl)-(front|back)-/);
+  if (sizedAngle) {
+    const side = sizedAngle[2];
+    return side === 'back'
+      ? { label: 'Back', dedupeKey: 'sized-back', isBack: true }
+      : { label: 'Front', dedupeKey: 'sized-front', isBack: false };
+  }
+
+  if (filename.includes('-back-')) return { label: 'Back', dedupeKey: null, isBack: true };
+  if (filename.includes('-top-')) return { label: 'Top', dedupeKey: 'top', isBack: false };
+  if (filename.includes('-right-')) return { label: 'Right Side', dedupeKey: 'right', isBack: false };
+  if (filename.includes('-left-')) return { label: 'Left Side', dedupeKey: 'left', isBack: false };
+  if (filename.includes('-front-')) return { label: 'Front', dedupeKey: null, isBack: false };
+
+  const cleanAlt = (altText || '').trim();
+  if (cleanAlt) {
+    return {
+      label: cleanAlt.slice(0, 28),
+      dedupeKey: null,
+      isBack: /\bback\b/i.test(cleanAlt),
+    };
+  }
+  return { label: 'View', dedupeKey: null, isBack: false };
 }
 
 /** "S (pet)", "xxl" and "2XL" style size names compared on equal terms. */
@@ -1630,7 +1735,15 @@ async function shopifyRequest<T>(
 }
 
 interface ShopProductNode {
+  handle: string;
   title: string;
+  description?: string | null;
+  productType?: string | null;
+  onlineStoreUrl?: string | null;
+  featuredImage?: { url?: string | null; altText?: string | null } | null;
+  images?: {
+    nodes: { url?: string | null; altText?: string | null }[];
+  } | null;
   variants: {
     nodes: {
       id: string;
@@ -1642,30 +1755,103 @@ interface ShopProductNode {
   };
 }
 
-async function loadShopProducts(domain: string, maxAgeMs: number, buyerIp?: string): Promise<ShopProduct[]> {
+interface SiteMerchQueryData {
+  shop?: { primaryDomain?: { url?: string | null } | null } | null;
+  products?: { nodes?: (ShopProductNode | null)[] } | null;
+}
+
+async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: string): Promise<ShopCatalog> {
   if (shopCache && shopCache.domain === domain && Date.now() - shopCache.at < maxAgeMs) {
-    return shopCache.products;
+    return shopCache.catalog;
   }
-  const fields = SHOP_ITEM_IDS.map((id, i) => `p${i}: product(handle: "${id}") { ...P }`).join('\n');
-  const data = await shopifyRequest<Record<string, ShopProductNode | null>>(
+  const data = await shopifyRequest<SiteMerchQueryData>(
     domain,
-    `query SiteMerch {\n${fields}\n}
-    fragment P on Product {
-      title
-      variants(first: 50) {
-        nodes { id title availableForSale price { amount currencyCode } selectedOptions { name value } }
+    `query SiteMerch {
+      shop { primaryDomain { url } }
+      products(first: 50, sortKey: CREATED_AT, reverse: true) {
+        nodes {
+          handle
+          title
+          description
+          productType
+          onlineStoreUrl
+          featuredImage { url altText }
+          images(first: 20) {
+            nodes { url altText }
+          }
+          variants(first: 50) {
+            nodes { id title availableForSale price { amount currencyCode } selectedOptions { name value } }
+          }
+        }
       }
     }`,
     {},
     buyerIp
   );
-  const products = SHOP_ITEM_IDS.flatMap((itemId, i): ShopProduct[] => {
-    const node = data[`p${i}`];
-    if (!node) return [];
+  const rawPrimaryUrl = data.shop?.primaryDomain?.url;
+  const storeUrl = isSafeHttpsUrl(rawPrimaryUrl) ? rawPrimaryUrl.replace(/\/+$/, '') : `https://${domain}`;
+  const productNodes = data.products?.nodes ?? [];
+
+  const products = productNodes.flatMap((node): ShopProduct[] => {
+    if (!node || !node.handle || !SHOP_HANDLE_RE.test(node.handle) || !node.variants?.nodes) {
+      return [];
+    }
+    const itemId = node.handle;
+    const onlineUrl = node.onlineStoreUrl;
+
+    // Collect & curate all unique angle mockups from Shopify's product gallery
+    const rawImages: { url: string; altText?: string | null }[] = [];
+    if (isAllowedShopImageUrl(node.featuredImage?.url)) {
+      rawImages.push({ url: node.featuredImage.url, altText: node.featuredImage.altText });
+    }
+    for (const imgNode of node.images?.nodes ?? []) {
+      if (isAllowedShopImageUrl(imgNode?.url)) {
+        rawImages.push({ url: imgNode.url, altText: imgNode.altText });
+      }
+    }
+
+    const seenKeys = new Set<string>();
+    const seenUrls = new Set<string>();
+    const labelCounts = new Map<string, number>();
+    const curatedImages: ShopProductImage[] = [];
+    let backImageUrl: string | undefined;
+
+    for (const entry of rawImages) {
+      if (seenUrls.has(entry.url)) continue;
+      seenUrls.add(entry.url);
+      const { label: baseLabel, dedupeKey, isBack } = classifyShopImage(entry.url, entry.altText);
+      if (dedupeKey && seenKeys.has(dedupeKey)) continue;
+      if (dedupeKey) seenKeys.add(dedupeKey);
+
+      const seenCount = (labelCounts.get(baseLabel) ?? 0) + 1;
+      labelCounts.set(baseLabel, seenCount);
+      const label = seenCount > 1 ? `${baseLabel} · ${seenCount}` : baseLabel;
+
+      const index = curatedImages.length;
+      curatedImages.push({
+        index,
+        label,
+        url: entry.url,
+        proxyUrl: `/api/shop/image/${encodeURIComponent(itemId)}?index=${index}`,
+      });
+      if (isBack && !backImageUrl) {
+        backImageUrl = entry.url;
+      }
+    }
+
+    const cleanDescription = (node.description || '').replace(/\s+/g, ' ').trim();
+    const cleanProductType = (node.productType || '').trim();
+
     return [
       {
         itemId,
         title: node.title,
+        ...(cleanDescription ? { description: cleanDescription.slice(0, 600) } : {}),
+        ...(cleanProductType ? { productType: cleanProductType.slice(0, 60) } : {}),
+        imageUrl: curatedImages[0]?.url,
+        backImageUrl,
+        images: curatedImages,
+        productUrl: isSafeHttpsUrl(onlineUrl) ? onlineUrl : `${storeUrl}/products/${encodeURIComponent(itemId)}`,
         variants: node.variants.nodes.map((v) => ({
           id: v.id,
           size: normalizeShopSize(
@@ -1678,8 +1864,14 @@ async function loadShopProducts(domain: string, maxAgeMs: number, buyerIp?: stri
       },
     ];
   });
-  shopCache = { domain, products, at: Date.now() };
-  return products;
+  const catalog: ShopCatalog = { storeUrl, products };
+  shopCache = { domain, catalog, at: Date.now() };
+  return catalog;
+}
+
+async function loadShopProducts(domain: string, maxAgeMs: number, buyerIp?: string): Promise<ShopProduct[]> {
+  const catalog = await loadShopCatalog(domain, maxAgeMs, buyerIp);
+  return catalog.products;
 }
 
 type ShopCheckoutResult =
@@ -2198,21 +2390,100 @@ async function startServer() {
     }
   });
 
+  // Same-origin product image proxy keyed strictly by validated live Shopify handles:
+  // serves the product's live Shopify CDN mockup photos (?index=N or ?side=back)
+  // when Shopify is connected, falling back to the backup mockup URL for index 0.
+  app.get('/api/shop/image/:itemId', async (req, res) => {
+    try {
+      const itemId = typeof req.params.itemId === 'string' ? req.params.itemId.trim().toLowerCase() : '';
+      if (!SHOP_HANDLE_RE.test(itemId)) {
+        res.status(404).send('Unknown product');
+        return;
+      }
+
+      const rawSide = typeof req.query.side === 'string' ? req.query.side.trim().toLowerCase() : '';
+      const rawIndex = typeof req.query.index === 'string' ? req.query.index.trim() : '';
+      let requestedIndex = 0;
+      if (rawIndex !== '') {
+        if (!/^\d+$/.test(rawIndex)) {
+          res.status(400).send('Invalid image index');
+          return;
+        }
+        requestedIndex = Number.parseInt(rawIndex, 10);
+      }
+
+      let targetUrl: string | undefined;
+      let knownProduct = Object.prototype.hasOwnProperty.call(SHOP_FALLBACK_IMAGES, itemId);
+      const domain = getShopDomain();
+      if (domain) {
+        try {
+          const catalog = await loadShopCatalog(domain, SHOP_CACHE_MS, req.ip);
+          const product = catalog.products.find((p) => p.itemId === itemId);
+          if (product) {
+            knownProduct = true;
+            if (rawSide === 'back') {
+              targetUrl = product.backImageUrl;
+            } else if (rawIndex !== '') {
+              targetUrl = product.images[requestedIndex]?.url;
+            } else {
+              targetUrl = product.imageUrl ?? product.images[0]?.url;
+            }
+          }
+        } catch {
+          // Fall back cleanly if Shopify image lookup fails transiently
+        }
+      }
+      if (!knownProduct) {
+        res.status(404).send('Unknown product');
+        return;
+      }
+      if (!targetUrl && rawSide !== 'back' && requestedIndex === 0) {
+        targetUrl = SHOP_FALLBACK_IMAGES[itemId];
+      }
+      if (!isAllowedShopImageUrl(targetUrl)) {
+        res.status(404).send('Image unavailable');
+        return;
+      }
+      const upstream = await fetch(targetUrl, { signal: AbortSignal.timeout(8000) });
+      if (!upstream.ok) {
+        res.status(upstream.status).send('Upstream error');
+        return;
+      }
+      const contentType = upstream.headers.get('content-type') || '';
+      if (!contentType.toLowerCase().startsWith('image/')) {
+        res.status(415).send('Unsupported upstream media type');
+        return;
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (buf.byteLength > 6 * 1024 * 1024) {
+        res.status(413).send('Image too large');
+        return;
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      res.send(buf);
+    } catch {
+      res.status(502).send('Failed to load image');
+    }
+  });
+
   app.get('/api/shop/products', async (req, res) => {
     const domain = getShopDomain();
     if (!domain) {
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ products: [] });
+      res.json({ storeUrl: null, products: [] });
       return;
     }
     try {
-      const products = await loadShopProducts(domain, SHOP_CACHE_MS, req.ip);
-      res.setHeader('Cache-Control', 'public, max-age=60');
-      res.json({ products });
+      const wantsRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+      const maxAgeMs = wantsRefresh ? SHOP_REFRESH_COOLDOWN_MS : SHOP_CACHE_MS;
+      const catalog = await loadShopCatalog(domain, maxAgeMs, req.ip);
+      res.setHeader('Cache-Control', wantsRefresh ? 'no-store' : 'public, max-age=60');
+      res.json({ storeUrl: catalog.storeUrl, products: catalog.products });
     } catch (error) {
       console.warn('[shop] products:', error instanceof Error ? error.message : error);
       res.setHeader('Cache-Control', 'no-store');
-      res.status(502).json({ products: [] });
+      res.status(502).json({ storeUrl: null, products: [] });
     }
   });
 
@@ -2380,61 +2651,20 @@ async function startServer() {
     }
   });
 
+  app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ ok: true });
+  });
+
   app.use('/api', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.status(404).json({ error: 'API endpoint not found' });
   });
 
   const server = http.createServer(app);
+  const isDevMode = process.env.NODE_ENV !== 'production';
 
-  let mountedViteDev = false;
-  if (process.env.NODE_ENV !== 'production') {
-    app.use(
-      '/assets/aistudio',
-      express.static(path.resolve(__dirname, 'public', 'assets', 'aistudio'), {
-        etag: true,
-        lastModified: true,
-        maxAge: '1d',
-        setHeaders(res) {
-          res.setHeader(
-            'Cache-Control',
-            'public, max-age=86400, stale-while-revalidate=604800'
-          );
-        },
-      })
-    );
-    app.use(
-      '/assets/dressup-3d',
-      express.static(path.resolve(__dirname, 'public', 'assets', 'dressup-3d'), {
-        etag: true,
-        lastModified: true,
-        maxAge: '1d',
-        setHeaders(res) {
-          res.setHeader(
-            'Cache-Control',
-            'public, max-age=86400, stale-while-revalidate=604800'
-          );
-        },
-      })
-    );
-    try {
-      const { createServer: createViteServer } = await import('vite');
-      const vite = await createViteServer({
-        server: {
-          middlewareMode: true,
-          hmr: process.env.DISABLE_HMR === 'true' ? false : true,
-          ws: { server },
-        },
-        appType: 'spa',
-      });
-      app.use(vite.middlewares);
-      mountedViteDev = true;
-    } catch {
-      mountedViteDev = false;
-    }
-  }
-
-  if (!mountedViteDev) {
+  const mountProductionStatic = (router: express.Router) => {
     const distDir = path.resolve(__dirname, 'dist');
     const MIME_TYPES: Record<string, string> = {
       '.js': 'application/javascript; charset=utf-8',
@@ -2450,7 +2680,7 @@ async function startServer() {
     const MAX_COMPRESSED_CACHE_ENTRIES = 96;
 
     // Fast Brotli/Gzip middleware for production text/JS/CSS/HTML payloads (cuts mobile transfer by ~75%)
-    app.use((req, res, next) => {
+    router.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         next();
         return;
@@ -2544,7 +2774,7 @@ async function startServer() {
       });
     });
 
-    app.use(
+    router.use(
       express.static(distDir, {
         index: 'index.html',
         etag: true,
@@ -2562,7 +2792,7 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (req, res) => {
+    router.get('*', (req, res) => {
       if (
         req.path.startsWith('/assets/') ||
         /\.(?:js|mjs|css|map|wasm|png|jpe?g|webp|svg|ico|woff2?)$/i.test(req.path)
@@ -2573,16 +2803,122 @@ async function startServer() {
       res.setHeader('Cache-Control', 'no-cache');
       res.status(200).sendFile(path.join(distDir, 'index.html'));
     });
+  };
+
+  if (isDevMode) {
+    app.use(
+      '/assets/aistudio',
+      express.static(path.resolve(__dirname, 'public', 'assets', 'aistudio'), {
+        etag: true,
+        lastModified: true,
+        maxAge: '1d',
+        setHeaders(res) {
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=86400, stale-while-revalidate=604800'
+          );
+        },
+      })
+    );
+    app.use(
+      '/assets/dressup-3d',
+      express.static(path.resolve(__dirname, 'public', 'assets', 'dressup-3d'), {
+        etag: true,
+        lastModified: true,
+        maxAge: '1d',
+        setHeaders(res) {
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=86400, stale-while-revalidate=604800'
+          );
+        },
+      })
+    );
+
+    // Initialize Vite dev middleware asynchronously so port 3000 binds immediately without cold-start timeouts
+    const frontendHandlerPromise: Promise<express.RequestHandler> = (async () => {
+      try {
+        const { createServer: createViteServer } = await import('vite');
+        const hmrDisabled = process.env.DISABLE_HMR === 'true';
+        const vite = await createViteServer({
+          server: {
+            middlewareMode: true,
+            ws: hmrDisabled ? false : undefined,
+            hmr: hmrDisabled ? false : { server },
+          },
+          appType: 'spa',
+        });
+        return vite.middlewares as unknown as express.RequestHandler;
+      } catch (err) {
+        console.error('Vite dev middleware failed to initialize, falling back to dist:', err);
+        const fallbackRouter = express.Router();
+        mountProductionStatic(fallbackRouter);
+        return fallbackRouter;
+      }
+    })();
+
+    let resolvedFrontendHandler: express.RequestHandler | null = null;
+    void frontendHandlerPromise.then((handler) => {
+      resolvedFrontendHandler = handler;
+    });
+
+    app.use((req, res, next) => {
+      if (resolvedFrontendHandler) {
+        resolvedFrontendHandler(req, res, next);
+        return;
+      }
+      // Respond immediately to readiness probes while Vite finishes cold-start pre-bundling
+      if (req.method === 'HEAD' && (req.path === '/' || req.path === '/index.html')) {
+        res.status(200).end();
+        return;
+      }
+      if (req.method === 'GET' && (req.path === '/' || req.path === '/index.html')) {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled || res.headersSent) return;
+          settled = true;
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          res.status(200).send(
+            '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="1"><title>Loading…</title></head><body style="background:#0F0C0A;color:#FAF7F0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0"><p style="font-size:14px;opacity:.75">Starting studio…</p></body></html>'
+          );
+        }, 1500);
+        frontendHandlerPromise
+          .then((handler) => {
+            clearTimeout(timer);
+            if (settled || res.headersSent) return;
+            settled = true;
+            handler(req, res, next);
+          })
+          .catch((err) => {
+            clearTimeout(timer);
+            if (settled || res.headersSent) return;
+            settled = true;
+            next(err);
+          });
+        return;
+      }
+      frontendHandlerPromise
+        .then((handler) => handler(req, res, next))
+        .catch(next);
+    });
+  } else {
+    const prodRouter = express.Router();
+    mountProductionStatic(prodRouter);
+    app.use(prodRouter);
   }
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
-    // Silently pre-warm social & media feeds right after startup so Live Calendar & Visuals respond in < 5ms
+    // Silently pre-warm social & media feeds after startup so Live Calendar & Visuals respond quickly
     setTimeout(() => {
       refreshSocialStatsInBackground().catch(() => {});
       refreshMediaFeedInBackground().catch(() => {});
-    }, 1200);
+    }, 12000);
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

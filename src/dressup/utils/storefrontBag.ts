@@ -74,6 +74,29 @@ export function addWardrobeItemToStorefrontBag(
   return next;
 }
 
+export function updateStorefrontBagItemQty(key: string, delta: number): PersistedStorefrontBagItem[] {
+  if (typeof window === 'undefined') return [];
+  const current = readStorefrontBag();
+  const next: PersistedStorefrontBagItem[] = [];
+  for (const entry of current) {
+    if (entry.key !== key) {
+      next.push(entry);
+      continue;
+    }
+    const updatedQty = Math.min(20, Math.round(entry.qty + delta));
+    if (updatedQty > 0) {
+      next.push({ ...entry, qty: updatedQty });
+    }
+  }
+  try {
+    window.localStorage.setItem(STOREFRONT_BAG_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(STOREFRONT_BAG_UPDATED_EVENT));
+  } catch {
+    // Ignore storage write errors
+  }
+  return next;
+}
+
 export function removeStorefrontBagItem(key: string): PersistedStorefrontBagItem[] {
   if (typeof window === 'undefined') return [];
   const next = readStorefrontBag().filter((entry) => entry.key !== key);
@@ -84,5 +107,34 @@ export function removeStorefrontBagItem(key: string): PersistedStorefrontBagItem
     // Ignore storage write errors
   }
   return next;
+}
+
+/**
+ * Total items across the real Rack/Merch Storefront Bag plus any distinct Saved Locker pieces.
+ */
+export function getUnifiedBagCount(): number {
+  if (typeof window === 'undefined') return 0;
+  const merchItems = readStorefrontBag();
+  const merchQty = getStorefrontBagCount(merchItems);
+  const merchIds = new Set(merchItems.map((entry) => entry.itemId));
+  let lockerExtras = 0;
+  try {
+    const raw = window.localStorage.getItem('webstepper_saved_locker_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const seen = new Set<string>();
+        for (const id of parsed) {
+          if (typeof id === 'string' && !merchIds.has(id) && !seen.has(id)) {
+            seen.add(id);
+            lockerExtras += 1;
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return merchQty + lockerExtras;
 }
 

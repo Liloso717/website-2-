@@ -21,15 +21,35 @@ for (const [path, url] of Object.entries(files)) {
 }
 
 /**
- * Product photos hosted by the official Printful store (white-background mockups).
- * Used until a cut-out file is dropped into src/assets/product-art.
+ * Official merch IDs whose product photos are served same-origin from
+ * /api/shop/image/:itemId (live Shopify CDN image with automatic fallback).
  */
-const REMOTE_ART: Record<string, string> = {
-  'wcb-printful-boxer-teal': 'https://cdn.printful.me/t/quick-stores/variants/213178886b274464c87f0',
-  'wcb-printful-boxer-orange': 'https://cdn.printful.me/t/quick-stores/variants/213179836b2744e7afe07',
-  'wcb-printful-bandana': 'https://cdn.printful.me/t/quick-stores/variants/213178106b27441634a60',
-  'wcb-printful-quarter-zip': 'https://cdn.printful.me/t/quick-stores/variants/213194016b274f765359b',
-};
+const OFFICIAL_MERCH_IDS = new Set([
+  'premium-basketball-jersey',
+  'recycled-hockey-fan-jersey',
+  'unisex-mesh-shorts',
+  'unisex-classic-tee',
+  'boxer-briefs-1',
+  'all-over-print-unisex-wide-leg-pants-3',
+  'all-over-print-unisex-wide-leg-pants',
+  'all-over-print-unisex-athletic-long-shorts-4',
+  'all-over-print-beanie',
+  'boxy-football-jersey',
+  'long-sleeve-fitted-crew',
+  'wcb-printful-boxer-teal',
+  'wcb-printful-boxer-orange',
+  'wcb-printful-bandana',
+  'wcb-printful-quarter-zip',
+]);
+
+/** Registers any additional handles published live in the connected Shopify store. */
+export function registerLiveShopItemIds(ids: string[]): void {
+  for (const id of ids) {
+    if (typeof id === 'string' && id.trim()) {
+      OFFICIAL_MERCH_IDS.add(id.trim());
+    }
+  }
+}
 
 /** Transparent cut-out only — safe to draw on the try-on canvas. */
 export function getProductArtUrl(itemId: string): string | undefined {
@@ -38,21 +58,25 @@ export function getProductArtUrl(itemId: string): string | undefined {
 
 /** Picture for product cards: the cut-out if there is one, else the store photo. */
 export function getProductPhotoUrl(itemId: string): string | undefined {
-  return ART[itemId] ?? REMOTE_ART[itemId];
+  if (ART[itemId]) return ART[itemId];
+  if (OFFICIAL_MERCH_IDS.has(itemId)) {
+    return `/api/shop/image/${encodeURIComponent(itemId)}`;
+  }
+  return undefined;
 }
 
 /** True when the picture is a white-background mockup rather than a transparent cut-out. */
 export function isWhiteBackgroundArt(itemId: string): boolean {
-  return !ART[itemId] && Boolean(REMOTE_ART[itemId]);
+  return !ART[itemId] && OFFICIAL_MERCH_IDS.has(itemId);
 }
 
-/** Official Printful store pieces (pinned first in the wardrobe, tagged "Official Merch"). */
+/** Official store merch pieces (pinned first in the wardrobe, tagged "Official Merch"). */
 export function isOfficialMerchItem(itemId: string): boolean {
-  return itemId.startsWith('wcb-printful-');
+  return OFFICIAL_MERCH_IDS.has(itemId) || itemId.startsWith('wcb-printful-');
 }
 
 /**
- * Real products people can buy IRL: the official Printful merch and the
+ * Real products people can buy IRL: the official merch and the
  * Some Smooth drink. Everything else in the game is a virtual avatar item.
  */
 export function isRealIrlProduct(itemId: string): boolean {
@@ -60,17 +84,17 @@ export function isRealIrlProduct(itemId: string): boolean {
 }
 
 /**
- * Same store photo, loaded through our server so the browser can cut out its
- * white background on a canvas. Null when the piece has no store photo.
+ * Same-origin store photo URL so the browser can cut out its white background
+ * on a canvas without CORS issues. Null when the piece has no store photo.
  */
 export function getMerchProxyPhotoUrl(itemId: string): string | null {
-  const raw = REMOTE_ART[itemId];
-  if (!raw) return null;
-  return `/api/printful-image?url=${encodeURIComponent(raw)}`;
+  if (!OFFICIAL_MERCH_IDS.has(itemId)) return null;
+  return `/api/shop/image/${encodeURIComponent(itemId)}`;
 }
 
 /** How each official merch piece is shaped when worn on the model. */
 export const MERCH_BODY_SHAPES: Record<string, 'waistband' | 'neck-triangle'> = {
+  'boxer-briefs-1': 'waistband',
   'wcb-printful-boxer-teal': 'waistband',
   'wcb-printful-boxer-orange': 'waistband',
   'wcb-printful-bandana': 'neck-triangle',

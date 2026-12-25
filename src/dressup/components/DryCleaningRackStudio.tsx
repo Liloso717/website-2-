@@ -37,6 +37,7 @@ interface DryCleaningRackStudioProps {
   roarSignal: number;
   focusTargetId: string | null;
   onFocusSettled: () => void;
+  onOpenBag?: () => void;
   onTickSound: () => void;
 }
 
@@ -51,6 +52,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
   roarSignal,
   focusTargetId,
   onFocusSettled,
+  onOpenBag,
   onTickSound,
 }) => {
   const [isSpinning, setIsSpinning] = useState(true);
@@ -250,21 +252,21 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
       className="relative flex-1 min-h-0 w-full flex flex-col overflow-visible md:overflow-y-auto md:overscroll-y-contain scroll-smooth"
     >
       {/* Slim Sticky Rack Navigator: effortless 1-tap jump between Shop Rail & Order Rack */}
-      <div className="sticky top-0 z-30 shrink-0 flex items-center justify-between gap-2 px-3 sm:px-5 py-1.5 bg-white/95 border-b border-[#BFDBFE]">
+      <div className="sticky top-0 z-30 shrink-0 flex items-center justify-between gap-2 px-3 sm:px-5 py-1.5 bg-[#FAF7F0]/95 border-b border-[#1B1815]/12">
         <div
           role="tablist"
           aria-label="Rack sections"
-          className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE]"
+          className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#EFE9DA] border border-[#1B1815]/12"
         >
           <button
             type="button"
             role="tab"
             aria-selected={!shopRailCollapsed && activeRackSection === 'shop'}
             onClick={jumpToShopRail}
-            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors ${
+            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
               !shopRailCollapsed && activeRackSection === 'shop'
-                ? 'bg-[#0D2F8A] text-[#8CF7BE]'
-                : 'text-[#061D5C] hover:bg-[#DBEAFE]'
+                ? 'bg-[#1B1815] text-white shadow-xs'
+                : 'text-[#1B1815]/75 hover:text-[#1B1815] hover:bg-white/70'
             }`}
           >
             <ShoppingBag className="w-3.5 h-3.5" />
@@ -275,10 +277,10 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
             role="tab"
             aria-selected={shopRailCollapsed || activeRackSection === 'orders'}
             onClick={jumpToOrderRack}
-            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors ${
+            className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
               shopRailCollapsed || activeRackSection === 'orders'
-                ? 'bg-[#0D2F8A] text-[#8CF7BE]'
-                : 'text-[#061D5C] hover:bg-[#DBEAFE]'
+                ? 'bg-[#1B1815] text-white shadow-xs'
+                : 'text-[#1B1815]/75 hover:text-[#1B1815] hover:bg-white/70'
             }`}
           >
             <Tag className="w-3.5 h-3.5" />
@@ -293,7 +295,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
               type="button"
               onClick={jumpToShopRail}
               aria-label="Scroll back up to Shop Rail"
-              className="h-7 px-2.5 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#061D5C] inline-flex items-center gap-1 text-[11px] font-extrabold transition-colors"
+              className="h-7 px-2.5 rounded-md bg-white hover:bg-[#F4EEE0] border border-[#1B1815]/15 text-[#1B1815] inline-flex items-center gap-1 text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowUp className="w-3 h-3" />
               <span>Top</span>
@@ -306,7 +308,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
               setShopRailCollapsed((prev) => !prev);
             }}
             aria-expanded={!shopRailCollapsed}
-            className="h-7 px-2.5 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#061D5C] inline-flex items-center gap-1 text-[11px] font-extrabold transition-colors"
+            className="h-7 px-2.5 rounded-md bg-white hover:bg-[#F4EEE0] border border-[#1B1815]/15 text-[#1B1815] inline-flex items-center gap-1 text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
           >
             {shopRailCollapsed ? (
               <>
@@ -326,7 +328,7 @@ export const DryCleaningRackStudio: React.FC<DryCleaningRackStudioProps> = ({
       {/* Official Printful merch shop rail, above the 3D order rack */}
       {!shopRailCollapsed && (
         <div ref={shopSectionRef} className="scroll-mt-11 shrink-0">
-          <PrintfulMerchShelf onTickSound={onTickSound} />
+          <PrintfulMerchShelf onTickSound={onTickSound} onOpenBag={onOpenBag} />
         </div>
       )}
 

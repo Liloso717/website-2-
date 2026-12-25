@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Flame,
   Link2,
+  Minus,
   Plus,
   Search,
   Share2,
@@ -49,6 +50,21 @@ import {
 } from './AtelierIllustrations';
 import { StudioTooltip } from './StudioTooltip';
 import { useHaptics } from '../hooks/useHaptics';
+import {
+  getStorefrontBagCount,
+  PersistedStorefrontBagItem,
+  readStorefrontBag,
+  removeStorefrontBagItem,
+  STOREFRONT_BAG_UPDATED_EVENT,
+  updateStorefrontBagItemQty,
+} from '../utils/storefrontBag';
+import { getProductPhotoUrl, registerLiveShopItemIds } from '../data/productArt';
+import {
+  findShopVariant,
+  shopProductToWardrobeItem,
+  useShopProducts,
+} from '../../services/shopifyShop';
+import { ShopCheckoutButton } from './ShopCheckoutButton';
 
 interface LookbookStudioProps {
   initialTab?: 'voting' | 'closet' | 'locker';
@@ -107,10 +123,29 @@ interface UnifiedLookbookItem {
   isUserSubmitted?: boolean;
 }
 
-function buildEquippedList(itemIds: string[]): EquippedItem[] {
+function buildFallbackBagWardrobeItem(entry: PersistedStorefrontBagItem): WardrobeItem {
+  return shopProductToWardrobeItem({
+    itemId: entry.itemId,
+    title: entry.name,
+    variants: [
+      {
+        id: entry.key,
+        size: entry.size || 'One Size',
+        price: entry.price,
+        currency: 'USD',
+        available: entry.availability !== 'sold_out',
+      },
+    ],
+  });
+}
+
+function buildEquippedList(
+  itemIds: string[],
+  resolveMeta: (id: string) => WardrobeItem | undefined = getItemById
+): EquippedItem[] {
   return itemIds
     .map((id, idx) => {
-      const meta = getItemById(id);
+      const meta = resolveMeta(id);
       if (!meta) return null;
       return {
         instanceId: `lb_${id}_${idx}`,
@@ -184,6 +219,60 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   const [lockerSearch, setLockerSearch] = useState('');
   const [showLockerPicker, setShowLockerPicker] = useState(false);
   const [lockerSavedToast, setLockerSavedToast] = useState(false);
+  const [storefrontBagItems, setStorefrontBagItems] = useState<PersistedStorefrontBagItem[]>(() =>
+    readStorefrontBag()
+  );
+  const shopProducts = useShopProducts();
+
+  useEffect(() => {
+    const syncStorefrontBag = () => setStorefrontBagItems(readStorefrontBag());
+    syncStorefrontBag();
+    window.addEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncStorefrontBag);
+    window.addEventListener('storage', syncStorefrontBag);
+    return () => {
+      window.removeEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncStorefrontBag);
+      window.removeEventListener('storage', syncStorefrontBag);
+    };
+  }, []);
+
+  const storefrontBagCount = useMemo(
+    () => getStorefrontBagCount(storefrontBagItems),
+    [storefrontBagItems]
+  );
+
+  const storefrontBagItemIdSet = useMemo(
+    () => new Set(storefrontBagItems.map((entry) => entry.itemId)),
+    [storefrontBagItems]
+  );
+
+  const getStorefrontEntryUnitPrice = useCallback(
+    (entry: PersistedStorefrontBagItem) => {
+      const liveVariant = findShopVariant(shopProducts, entry.itemId, entry.size);
+      return liveVariant ? liveVariant.price : entry.price;
+    },
+    [shopProducts]
+  );
+
+  const storefrontBagSubtotal = useMemo(
+    () =>
+      storefrontBagItems.reduce(
+        (sum, entry) => sum + getStorefrontEntryUnitPrice(entry) * entry.qty,
+        0
+      ),
+    [storefrontBagItems, getStorefrontEntryUnitPrice]
+  );
+
+  const storefrontCheckoutLines = useMemo(
+    () =>
+      storefrontBagItems
+        .filter((entry) => Boolean(findShopVariant(shopProducts, entry.itemId, entry.size)))
+        .map((entry) => ({
+          itemId: entry.itemId,
+          size: entry.size,
+          qty: entry.qty,
+        })),
+    [storefrontBagItems, shopProducts]
+  );
 
   useEffect(() => {
     setPreviewBackdropOverride(null);
@@ -197,6 +286,9 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
     }
   }, [initialTab]);
 
+  const [bagHiddenItemIds, setBagHiddenItemIds] = useState<string[]>([]);
+  const [bagPreferredSlotItem, setBagPreferredSlotItem] = useState<Record<string, string>>({});
+
   const votedSet = useMemo(() => new Set(votedIds), [votedIds]);
   const lockerSet = useMemo(() => new Set(lockerItemIds), [lockerItemIds]);
 
@@ -208,20 +300,191 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
     [lockerItemIds]
   );
 
-  const lockerEquippedItems = useMemo(
-    () => buildEquippedList(lockerItemIds),
-    [lockerItemIds]
+  // Ensure any dynamic Shopify product IDs already in the bag are registered for cutouts/photos
+  useEffect(() => {
+    const dynamicIds = storefrontBagItems
+      .map((entry) => entry.itemId)
+      .filter((id) => !getItemById(id));
+    if (dynamicIds.length > 0) {
+      registerLiveShopItemIds(dynamicIds);
+    }
+  }, [storefrontBagItems]);
+
+  // Unified wearable resolver: checks static WARDROBE_ITEMS, live Shopify catalog, and bag-item fallback
+  // so 100% of items in the Bag always have a working Try On button and render on the model.
+  const dynamicWardrobeById = useMemo(() => {
+    const map = new Map<string, WardrobeItem>();
+    for (const sp of shopProducts) {
+      if (!getItemById(sp.itemId)) {
+        map.set(sp.itemId, shopProductToWardrobeItem(sp));
+      }
+    }
+    for (const entry of storefrontBagItems) {
+      if (!getItemById(entry.itemId) && !map.has(entry.itemId)) {
+        map.set(entry.itemId, buildFallbackBagWardrobeItem(entry));
+      }
+    }
+    return map;
+  }, [shopProducts, storefrontBagItems]);
+
+  const resolveWardrobeMeta = useCallback(
+    (itemId: string): WardrobeItem | undefined =>
+      getItemById(itemId) ?? dynamicWardrobeById.get(itemId),
+    [dynamicWardrobeById]
   );
 
-  const lockerExtraAccessories = useMemo(
-    () => lockerEquippedItems.filter((eq) => !isFlatLayPiece(eq.itemId)),
-    [lockerEquippedItems]
+  // Combine all wearable items from Official Merch Bag + Saved Locker (deduplicated)
+  const allBagWearableIds = useMemo(() => {
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const entry of storefrontBagItems) {
+      if (!seen.has(entry.itemId) && resolveWardrobeMeta(entry.itemId)) {
+        seen.add(entry.itemId);
+        ids.push(entry.itemId);
+      }
+    }
+    for (const id of lockerItemIds) {
+      if (!seen.has(id) && resolveWardrobeMeta(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+    return ids;
+  }, [storefrontBagItems, lockerItemIds, resolveWardrobeMeta]);
+
+  const bagHiddenSet = useMemo(() => new Set(bagHiddenItemIds), [bagHiddenItemIds]);
+
+  // Resolve active items worn on the Bag model: show everything in the bag by default,
+  // picking the preferred (or newest) item when multiple bag items share the same body slot/variant group.
+  const activeBagModelItemIds = useMemo(() => {
+    const visibleIds = allBagWearableIds.filter((id) => !bagHiddenSet.has(id));
+    const slotWinner = new Map<string, string>();
+
+    for (const id of visibleIds) {
+      const meta = resolveWardrobeMeta(id);
+      if (!meta) continue;
+      const conflictKey =
+        meta.slot && meta.slot !== 'free'
+          ? `slot:${meta.slot}`
+          : meta.variant?.group
+            ? `group:${meta.variant.group}`
+            : null;
+      if (!conflictKey) continue;
+      const preferred = bagPreferredSlotItem[conflictKey];
+      if (preferred && visibleIds.includes(preferred)) {
+        slotWinner.set(conflictKey, preferred);
+      } else if (!slotWinner.has(conflictKey)) {
+        slotWinner.set(conflictKey, id);
+      }
+    }
+
+    return visibleIds.filter((id) => {
+      const meta = resolveWardrobeMeta(id);
+      if (!meta) return false;
+      const conflictKey =
+        meta.slot && meta.slot !== 'free'
+          ? `slot:${meta.slot}`
+          : meta.variant?.group
+            ? `group:${meta.variant.group}`
+            : null;
+      if (!conflictKey) return true;
+      return slotWinner.get(conflictKey) === id;
+    });
+  }, [allBagWearableIds, bagHiddenSet, bagPreferredSlotItem, resolveWardrobeMeta]);
+
+  const activeBagModelSet = useMemo(
+    () => new Set(activeBagModelItemIds),
+    [activeBagModelItemIds]
   );
+
+  const bagModelEquippedItems = useMemo(
+    () => buildEquippedList(activeBagModelItemIds, resolveWardrobeMeta),
+    [activeBagModelItemIds, resolveWardrobeMeta]
+  );
+
+  const bagModelBehindAccessories = useMemo(
+    () =>
+      bagModelEquippedItems.filter((eq) => {
+        if (isFlatLayPiece(eq.itemId)) return false;
+        const meta = resolveWardrobeMeta(eq.itemId);
+        return meta?.zLayer === 'behind';
+      }),
+    [bagModelEquippedItems, resolveWardrobeMeta]
+  );
+
+  const bagModelFrontAccessories = useMemo(
+    () =>
+      bagModelEquippedItems.filter((eq) => {
+        if (isFlatLayPiece(eq.itemId)) return false;
+        const meta = resolveWardrobeMeta(eq.itemId);
+        return meta?.zLayer !== 'behind';
+      }),
+    [bagModelEquippedItems, resolveWardrobeMeta]
+  );
+
+  const handleToggleBagItemOnModel = useCallback(
+    (item: WardrobeItem) => {
+      onTickSound();
+      haptics.triggerEquip();
+      const conflictKey =
+        item.slot && item.slot !== 'free'
+          ? `slot:${item.slot}`
+          : item.variant?.group
+            ? `group:${item.variant.group}`
+            : null;
+
+      if (activeBagModelSet.has(item.id)) {
+        // Toggle off preview so user can inspect model without this piece
+        setBagHiddenItemIds((prev) =>
+          prev.includes(item.id) ? prev : [...prev, item.id]
+        );
+      } else {
+        // Put directly on the model right here (no page navigation)
+        setBagHiddenItemIds((prev) => prev.filter((id) => id !== item.id));
+        if (conflictKey) {
+          setBagPreferredSlotItem((prev) => ({ ...prev, [conflictKey]: item.id }));
+        }
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          heroSectionRef.current?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+          });
+        }
+      }
+    },
+    [activeBagModelSet, haptics, onTickSound]
+  );
+
+  const handleShowAllBagOnModel = useCallback(() => {
+    onTickSound();
+    haptics.triggerEquip();
+    setBagHiddenItemIds([]);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      heroSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }
+  }, [haptics, onTickSound]);
 
   const lockerTotalValue = useMemo(
     () => lockerItems.reduce((sum, item) => sum + (item.price ?? 0), 0),
     [lockerItems]
   );
+
+  const combinedBagTotalValue = useMemo(() => {
+    const extraLockerValue = lockerItems
+      .filter((item) => !storefrontBagItemIdSet.has(item.id))
+      .reduce((sum, item) => sum + (item.price ?? 0), 0);
+    return storefrontBagSubtotal + extraLockerValue;
+  }, [lockerItems, storefrontBagItemIdSet, storefrontBagSubtotal]);
+
+  const unifiedBagCount = useMemo(() => {
+    const extraLockerCount = lockerItems.filter(
+      (item) => !storefrontBagItemIdSet.has(item.id)
+    ).length;
+    return storefrontBagCount + extraLockerCount;
+  }, [storefrontBagCount, lockerItems, storefrontBagItemIdSet]);
 
   const filteredCatalogForLocker = useMemo(() => {
     const q = lockerSearch.trim().toLowerCase();
@@ -666,46 +929,79 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
               </>
             )}
 
-            {/* Giant Unobstructed Editorial Hero Figure (Or Saved Locker Bag Model Preview) */}
+            {/* Giant Unobstructed Editorial Hero Figure (Or Live Bag Fit Preview on Model) */}
             <div className="relative flex-1 min-h-0 flex items-end justify-center px-2 pt-1 pb-20 sm:pb-24">
               {activeTab === 'locker' ? (
-                lockerItems.length > 0 ? (
+                allBagWearableIds.length > 0 || storefrontBagItems.length > 0 ? (
                   <div className="relative h-full w-full flex items-end justify-center">
                     <div className="relative h-[96%] aspect-[3/5] max-w-full flex items-end justify-center">
                       <VirtualTryOnHeroCanvas
-                        equippedItems={lockerEquippedItems}
+                        equippedItems={bagModelEquippedItems}
                         colorwayId={currentColorwayId}
                         modelBaseId={modelBaseId}
                         angle="front"
                         poseId="relaxed-stand"
-                        alt="Saved Locker Bag Preview"
+                        alt="Live Bag Fit Preview on Model"
                         className="h-full w-full"
+                        overlayBehind={
+                          <>
+                            {bagModelBehindAccessories.map((eq) => {
+                              const meta = resolveWardrobeMeta(eq.itemId);
+                              if (!meta) return null;
+                              return (
+                                <div
+                                  key={eq.instanceId}
+                                  style={{
+                                    left: `${eq.x}%`,
+                                    top: `${eq.y}%`,
+                                    width: `${meta.baseWidthPct}%`,
+                                    zIndex: 4,
+                                    transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
+                                      eq.rotation
+                                    }deg) scaleX(${eq.flipped ? -1 : 1})`,
+                                  }}
+                                  className="absolute pointer-events-none"
+                                >
+                                  <ItemArtwork
+                                    itemId={eq.itemId}
+                                    onBody
+                                    className="w-full h-auto block"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </>
+                        }
+                        overlayFront={
+                          <>
+                            {bagModelFrontAccessories.map((eq) => {
+                              const meta = resolveWardrobeMeta(eq.itemId);
+                              if (!meta) return null;
+                              return (
+                                <div
+                                  key={eq.instanceId}
+                                  style={{
+                                    left: `${eq.x}%`,
+                                    top: `${eq.y}%`,
+                                    width: `${meta.baseWidthPct}%`,
+                                    zIndex: 18 + eq.zIndex,
+                                    transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
+                                      eq.rotation
+                                    }deg) scaleX(${eq.flipped ? -1 : 1})`,
+                                  }}
+                                  className="absolute pointer-events-none"
+                                >
+                                  <ItemArtwork
+                                    itemId={eq.itemId}
+                                    onBody
+                                    className="w-full h-auto block"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </>
+                        }
                       />
-                      {lockerExtraAccessories.map((eq) => {
-                        const meta = getItemById(eq.itemId);
-                        if (!meta) return null;
-                        return (
-                          <div
-                            key={eq.instanceId}
-                            style={{
-                              left: `${eq.x}%`,
-                              top: `${eq.y}%`,
-                              width: `${meta.baseWidthPct}%`,
-                              zIndex: meta.zLayer === 'behind' ? 4 : 18 + eq.zIndex,
-                              transform: `translate(-50%, -50%) scale(${eq.scale}) rotate(${
-                                eq.rotation
-                              }deg) scaleX(${eq.flipped ? -1 : 1})`,
-                            }}
-                            className="absolute pointer-events-none"
-                          >
-                            <ItemArtwork
-                              itemId={eq.itemId}
-                              onBody
-                              className="w-full h-auto block"
-                            />
-                          </div>
-                        );
-                      })}
                     </div>
                   </div>
                 ) : (
@@ -714,10 +1010,10 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       <ShoppingBag className="w-7 h-7 text-neutral-800" strokeWidth={1.7} />
                     </div>
                     <p className="font-display font-bold text-sm text-neutral-900">
-                      Your Saved Locker bag is empty
+                      Your bag is empty
                     </p>
                     <p className="text-[13px] text-neutral-500 mt-1 leading-relaxed">
-                      Pack individual pieces from any Lookbook outfit or pick items on the right to build your personal Saved Locker bag.
+                      Add merch from the Rack or pick pieces on the right to preview them live on the model right here.
                     </p>
                     {currentEquippedItems.length > 0 && (
                       <button
@@ -838,21 +1134,43 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                 <div className="flex flex-wrap items-end justify-between gap-2.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-[12px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-500">
-                      <span>SAVED LOCKER BAG</span>
+                      <span>IN YOUR BAG</span>
                       <span>·</span>
                       <span>
-                        {lockerItems.length} {lockerItems.length === 1 ? 'ITEM' : 'ITEMS'}
+                        {unifiedBagCount} {unifiedBagCount === 1 ? 'ITEM' : 'ITEMS'}
                       </span>
+                      {activeBagModelItemIds.length > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="text-emerald-700">
+                            ON MODEL ({activeBagModelItemIds.length})
+                          </span>
+                        </>
+                      )}
                     </div>
                     <h2 className="font-display font-extrabold text-base sm:text-lg text-[#0A0A0A] leading-tight truncate mt-0.5">
-                      Saved Pieces{' '}
+                      Bag Fit Preview{' '}
                       <span className="font-mono-tabular text-xs sm:text-sm font-bold text-neutral-600 ml-1">
-                        ${lockerTotalValue.toLocaleString()}
+                        $
+                        {combinedBagTotalValue.toLocaleString(undefined, {
+                          minimumFractionDigits: combinedBagTotalValue % 1 !== 0 ? 2 : 0,
+                          maximumFractionDigits: 2,
+                        })}
                       </span>
                     </h2>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {bagHiddenItemIds.length > 0 && allBagWearableIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleShowAllBagOnModel}
+                        className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Wear All</span>
+                      </button>
+                    )}
                     {lockerItems.length > 0 && (
                       <>
                         {onSaveLockerAsOutfit && (
@@ -868,17 +1186,6 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                             <span>Save Outfit</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            haptics.triggerEquip();
-                            onEquipLockerBag();
-                          }}
-                          className="h-8 px-3 bg-black hover:bg-neutral-800 text-white text-[13px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Try Bag On</span>
-                        </button>
                         <button
                           type="button"
                           onClick={onClearLocker}
@@ -1114,7 +1421,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                   }`}
                 >
                   <ShoppingBag className="w-3 h-3" />
-                  <span>Locker ({lockerItems.length})</span>
+                  <span>Bag ({unifiedBagCount})</span>
                 </button>
               </div>
 
@@ -1195,14 +1502,136 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
               />
             ) : activeTab === 'locker' ? (
               /* ============================================================= */
-              /* SAVED LOCKER BAG — INDIVIDUAL SAVED ITEMS + QUICK PICKER      */
+              /* UNIFIED BAG — OFFICIAL MERCH BAG + SAVED LOCKER PIECES        */
               /* ============================================================= */
               <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto editorial-scroll pr-0.5">
-                {/* Saved Bag Items List */}
+                {/* Official Merch Bag (items added from 3D Rack / Merch Store) */}
+                {storefrontBagItems.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[12px] font-mono-tabular uppercase tracking-[0.14em] text-[#1B1815]">
+                      <span className="font-bold">Official Merch Bag ({storefrontBagCount})</span>
+                      <span className="font-extrabold">${storefrontBagSubtotal.toFixed(2)}</span>
+                    </div>
+
+                    <div className="divide-y divide-neutral-200/80 border border-neutral-200 rounded-xl overflow-hidden bg-white">
+                      {storefrontBagItems.map((entry) => {
+                        const unitPrice = getStorefrontEntryUnitPrice(entry);
+                        const liveProduct = shopProducts.find((p) => p.itemId === entry.itemId);
+                        const photoUrl = liveProduct?.imageUrl ?? getProductPhotoUrl(entry.itemId);
+                        const wardrobeItem =
+                          resolveWardrobeMeta(entry.itemId) ?? buildFallbackBagWardrobeItem(entry);
+                        const isOnModel = activeBagModelSet.has(wardrobeItem.id);
+                        return (
+                          <div
+                            key={entry.key}
+                            className={`p-2.5 flex items-center gap-3 transition-colors ${
+                              isOnModel ? 'bg-[#FAF7F0]/90' : 'hover:bg-neutral-50/80'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBagItemOnModel(wardrobeItem)}
+                              title={
+                                isOnModel
+                                  ? 'Wearing on model — tap to hide'
+                                  : 'Tap to preview on model'
+                              }
+                              className="w-12 h-12 rounded-lg bg-[#FAF7F0] border border-neutral-200/80 flex items-center justify-center p-1 shrink-0 overflow-hidden cursor-pointer"
+                            >
+                              {photoUrl ? (
+                                <img
+                                  src={photoUrl}
+                                  alt={entry.name}
+                                  className="max-w-full max-h-full object-contain"
+                                />
+                              ) : (
+                                <ItemArtwork
+                                  itemId={entry.itemId}
+                                  className="max-w-full max-h-full object-contain"
+                                />
+                              )}
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold text-[#0A0A0A] truncate">
+                                {entry.name}
+                              </div>
+                              <div className="text-[12px] font-mono-tabular text-neutral-600 mt-0.5">
+                                Size {entry.size} · ${(unitPrice * entry.qty).toFixed(2)}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                aria-pressed={isOnModel}
+                                onClick={() => handleToggleBagItemOnModel(wardrobeItem)}
+                                className={`inline-flex items-center gap-1 h-7 px-2 border text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap ${
+                                  isOnModel
+                                    ? 'border-[#1B1815] bg-[#1B1815] text-white hover:bg-neutral-800'
+                                    : 'border-[#1B1815] bg-white hover:bg-[#1B1815] hover:text-white text-[#1B1815]'
+                                }`}
+                              >
+                                {isOnModel && <Check className="w-3 h-3 text-emerald-400" />}
+                                <span>{isOnModel ? 'On Model' : 'Try On'}</span>
+                              </button>
+                              <div className="inline-flex items-center border border-neutral-200 rounded-md overflow-hidden bg-white">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onTickSound();
+                                    setStorefrontBagItems(updateStorefrontBagItemQty(entry.key, -1));
+                                  }}
+                                  aria-label={`Decrease quantity for ${entry.name}`}
+                                  className="w-6 h-7 flex items-center justify-center text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                                >
+                                  <Minus className="w-3 h-3" />
+                                </button>
+                                <span className="min-w-[20px] text-center text-[11px] font-mono-tabular font-bold text-[#0A0A0A]">
+                                  {entry.qty}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onTickSound();
+                                    setStorefrontBagItems(updateStorefrontBagItemQty(entry.key, 1));
+                                  }}
+                                  aria-label={`Increase quantity for ${entry.name}`}
+                                  className="w-6 h-7 flex items-center justify-center text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onTickSound();
+                                  setStorefrontBagItems(removeStorefrontBagItem(entry.key));
+                                }}
+                                aria-label={`Remove ${entry.name} size ${entry.size} from bag`}
+                                className="w-7 h-7 border border-neutral-200 hover:border-rose-500 hover:text-rose-600 text-neutral-500 flex items-center justify-center rounded-md cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {storefrontCheckoutLines.length > 0 && (
+                      <ShopCheckoutButton
+                        products={shopProducts}
+                        lines={storefrontCheckoutLines}
+                        onStart={onTickSound}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {/* Saved Locker Bag Items List */}
                 {lockerItems.length > 0 && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 text-[12px] font-mono-tabular uppercase tracking-[0.14em] text-neutral-500">
-                      <span>Items In Your Bag ({lockerItems.length})</span>
+                      <span>Saved Locker ({lockerItems.length})</span>
                       <span>Total ${lockerTotalValue.toLocaleString()}</span>
                     </div>
 
@@ -1218,66 +1647,79 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
                       >
                         <span className="inline-flex items-center gap-2">
                           <ShoppingBag className="w-3.5 h-3.5 text-[#8CF7BE]" />
-                          <span>Checkout Bag ({lockerItems.length})</span>
+                          <span>Checkout Saved Locker ({lockerItems.length})</span>
                         </span>
                         <span>${lockerTotalValue.toLocaleString()}</span>
                       </button>
                     )}
 
                     <div className="divide-y divide-neutral-200/80 border border-neutral-200 rounded-xl overflow-hidden bg-white">
-                      {lockerItems.map((item) => (
-                        <div
-                          key={item.id}
-                          className="p-2.5 flex items-center gap-3 hover:bg-neutral-50/70 transition-colors"
-                        >
-                          <div className="w-12 h-12 rounded-lg bg-neutral-100 border border-neutral-200/70 flex items-center justify-center p-1.5 shrink-0">
-                            <ItemArtwork
-                              itemId={item.id}
-                              className="max-w-full max-h-full object-contain"
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-[#0A0A0A] truncate">
-                              {item.name}
-                            </div>
-                            <div className="text-[12px] font-mono-tabular text-neutral-500 uppercase tracking-wider mt-0.5">
-                              {item.category} · ${item.price.toLocaleString()}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                      {lockerItems.map((item) => {
+                        const isOnModel = activeBagModelSet.has(item.id);
+                        return (
+                          <div
+                            key={item.id}
+                            className={`p-2.5 flex items-center gap-3 transition-colors ${
+                              isOnModel ? 'bg-neutral-50/90' : 'hover:bg-neutral-50/70'
+                            }`}
+                          >
                             <button
                               type="button"
-                              onClick={() => {
-                                haptics.triggerEquip();
-                                onTryLockerItem(item);
-                              }}
-                              className="h-8 px-2.5 border border-black bg-white hover:bg-black hover:text-white text-[12px] font-bold uppercase tracking-wider text-black cursor-pointer transition-colors"
+                              onClick={() => handleToggleBagItemOnModel(item)}
+                              title={isOnModel ? 'Wearing on model — tap to hide' : 'Tap to preview on model'}
+                              className="w-12 h-12 rounded-lg bg-neutral-100 border border-neutral-200/70 flex items-center justify-center p-1.5 shrink-0 cursor-pointer"
                             >
-                              Try On
+                              <ItemArtwork
+                                itemId={item.id}
+                                className="max-w-full max-h-full object-contain"
+                              />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => onToggleLockerItem(item.id)}
-                              aria-label={`Remove ${item.name} from Saved Locker`}
-                              className="w-8 h-8 border border-neutral-200 hover:border-rose-500 hover:text-rose-600 text-neutral-500 flex items-center justify-center cursor-pointer transition-colors"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold text-[#0A0A0A] truncate">
+                                {item.name}
+                              </div>
+                              <div className="text-[12px] font-mono-tabular text-neutral-500 uppercase tracking-wider mt-0.5">
+                                {item.category} · ${item.price.toLocaleString()}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                aria-pressed={isOnModel}
+                                onClick={() => handleToggleBagItemOnModel(item)}
+                                className={`h-8 px-2.5 border text-[12px] font-bold uppercase tracking-wider inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                                  isOnModel
+                                    ? 'border-black bg-black text-white hover:bg-neutral-800'
+                                    : 'border-black bg-white hover:bg-black hover:text-white text-black'
+                                }`}
+                              >
+                                {isOnModel && <Check className="w-3 h-3 text-emerald-400" />}
+                                <span>{isOnModel ? 'On Model' : 'Try On'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onToggleLockerItem(item.id)}
+                                aria-label={`Remove ${item.name} from Saved Locker`}
+                                className="w-8 h-8 border border-neutral-200 hover:border-rose-500 hover:text-rose-600 text-neutral-500 flex items-center justify-center cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
 
                 {/* Browse & Pack Individual Pieces Into Saved Locker */}
-                {(showLockerPicker || lockerItems.length === 0) && (
+                {(showLockerPicker || (lockerItems.length === 0 && storefrontBagItems.length === 0)) && (
                   <div className="space-y-2.5 pt-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[12px] font-mono-tabular font-bold uppercase tracking-[0.14em] text-neutral-600">
                         Add Pieces To Saved Locker ({WARDROBE_ITEMS.length})
                       </span>
-                      {lockerItems.length > 0 && (
+                      {(lockerItems.length > 0 || storefrontBagItems.length > 0) && (
                         <button
                           type="button"
                           onClick={() => setShowLockerPicker(false)}

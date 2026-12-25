@@ -65,7 +65,11 @@ import { StudioTooltip, dismissAllStudioTooltips } from './components/StudioTool
 import { ContextNavTip } from './components/ContextNavTip';
 import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
-import { addWardrobeItemToStorefrontBag } from './utils/storefrontBag';
+import {
+  addWardrobeItemToStorefrontBag,
+  getUnifiedBagCount,
+  STOREFRONT_BAG_UPDATED_EVENT,
+} from './utils/storefrontBag';
 import { LOCKER_UPDATED_EVENT, loadLockerItemIds } from '../utils/shopLater';
 import { isRealIrlProduct } from './data/productArt';
 import { calculateDripStats } from './utils/dripMeter';
@@ -200,6 +204,7 @@ function buildEquippedItem(
 export interface DressUpStudioProps {
   initialMode?: 'rack' | 'queue' | 'lookbook';
   initialLookbookTab?: 'voting' | 'closet' | 'locker';
+  bagOpenSeq?: number;
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
   onAdvertiseBrand?: () => void;
@@ -215,6 +220,7 @@ export interface DressUpStudioProps {
 export function DressUpStudio({
   initialMode,
   initialLookbookTab,
+  bagOpenSeq = 0,
   isFullscreen: controlledFullscreen,
   onFullscreenChange,
   onAdvertiseBrand,
@@ -273,6 +279,12 @@ export function DressUpStudio({
       openLookbookDrawer(initialLookbookTab === 'locker' ? 'locker' : 'closet');
     }
   }, [studioMode, initialLookbookTab, openLookbookDrawer]);
+
+  useEffect(() => {
+    if (bagOpenSeq > 0) {
+      openLookbookDrawer('locker');
+    }
+  }, [bagOpenSeq, openLookbookDrawer]);
 
   // Honor requests from WClub Social ("Open Closet" after bookmarking a fit)
   useEffect(() => {
@@ -725,7 +737,11 @@ export function DressUpStudio({
 
   useEffect(() => {
     try {
-      window.localStorage.setItem('webstepper_saved_locker_v1', JSON.stringify(lockerItemIds));
+      const nextSerialized = JSON.stringify(lockerItemIds);
+      if (window.localStorage.getItem('webstepper_saved_locker_v1') !== nextSerialized) {
+        window.localStorage.setItem('webstepper_saved_locker_v1', nextSerialized);
+        window.dispatchEvent(new CustomEvent(LOCKER_UPDATED_EVENT));
+      }
     } catch {
       // Ignore storage write errors
     }
@@ -742,6 +758,20 @@ export function DressUpStudio({
     window.addEventListener(LOCKER_UPDATED_EVENT, syncFromStorage);
     return () => window.removeEventListener(LOCKER_UPDATED_EVENT, syncFromStorage);
   }, []);
+
+  const [unifiedBagCount, setUnifiedBagCount] = useState<number>(() => getUnifiedBagCount());
+  useEffect(() => {
+    const syncUnified = () => setUnifiedBagCount(getUnifiedBagCount());
+    syncUnified();
+    window.addEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncUnified);
+    window.addEventListener(LOCKER_UPDATED_EVENT, syncUnified);
+    window.addEventListener('storage', syncUnified);
+    return () => {
+      window.removeEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncUnified);
+      window.removeEventListener(LOCKER_UPDATED_EVENT, syncUnified);
+      window.removeEventListener('storage', syncUnified);
+    };
+  }, [lockerItemIds]);
 
   const haptics = useHaptics();
 
@@ -1941,7 +1971,7 @@ export function DressUpStudio({
                     </h2>
                     <p className="text-[12px] font-semibold text-[#1B1815]/65 leading-tight truncate">
                       Saved fits · AW26 looks · your bag
-                      {lockerItemIds.length > 0 ? ` (${lockerItemIds.length})` : ''}
+                      {unifiedBagCount > 0 ? ` (${unifiedBagCount})` : ''}
                     </p>
                   </div>
                   <button
@@ -2143,9 +2173,9 @@ export function DressUpStudio({
               >
                 <Trophy className="hidden sm:block w-3.5 h-3.5" />
                 <span>Lookbook</span>
-                {lockerItemIds.length > 0 && (
+                {unifiedBagCount > 0 && (
                   <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/25 text-[12px] font-mono-tabular font-bold">
-                    {lockerItemIds.length}
+                    {unifiedBagCount}
                   </span>
                 )}
               </CrayonTileButton>
@@ -2322,6 +2352,7 @@ export function DressUpStudio({
                   roarSignal={rackRoarSignal}
                   focusTargetId={rackFocusTargetId}
                   onFocusSettled={() => setRackFocusTargetId(null)}
+                  onOpenBag={() => openLookbookDrawer('locker')}
                   onTickSound={() => soundEngine.playTick()}
                 />
               </Suspense>

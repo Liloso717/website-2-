@@ -21,7 +21,8 @@ export default defineConfig(() => {
       },
     },
     optimizeDeps: {
-      entries: ['index.html', 'src/**/*.{ts,tsx}'],
+      entries: 'index.html',
+      noDiscovery: true,
       include: [
         'react',
         'react-dom',
@@ -30,6 +31,9 @@ export default defineConfig(() => {
         'react/jsx-dev-runtime',
         'motion/react',
         'tailwind-merge',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
         '@firebase/app',
         '@firebase/auth',
         '@firebase/firestore',

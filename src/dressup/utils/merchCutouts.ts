@@ -36,16 +36,33 @@ export function getCachedMerchCutout(itemId: string): string | null {
   return bodyArtCache.get(`${itemId}::cutout`) ?? null;
 }
 
+export function getCachedMerchBackCutout(itemId: string): string | null {
+  return bodyArtCache.get(`${itemId}::back-cutout`) ?? null;
+}
+
 export function getCachedMerchBodyArt(itemId: string, shape: MerchBodyShape): string | null {
   return bodyArtCache.get(`${itemId}::${shape}`) ?? null;
 }
 
-/** Transparent cut-out of the whole product photo. */
+/** Transparent cut-out of the whole product front photo. */
 export async function getMerchCutout(itemId: string, proxiedSrc: string): Promise<string | null> {
   const key = `${itemId}::cutout`;
   const cached = bodyArtCache.get(key);
   if (cached) return cached;
   const url = await getStandaloneCutoutDataUrl(`merch:${itemId}`, proxiedSrc, 720);
+  if (url) bodyArtCache.set(key, url);
+  return url;
+}
+
+/** Transparent cut-out of the real Shopify product back photo (when available). */
+export async function getMerchBackCutout(
+  itemId: string,
+  proxiedBackSrc: string
+): Promise<string | null> {
+  const key = `${itemId}::back-cutout`;
+  const cached = bodyArtCache.get(key);
+  if (cached) return cached;
+  const url = await getStandaloneCutoutDataUrl(`merch-back:${itemId}`, proxiedBackSrc, 720);
   if (url) bodyArtCache.set(key, url);
   return url;
 }

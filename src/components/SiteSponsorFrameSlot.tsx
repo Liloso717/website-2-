@@ -186,7 +186,11 @@ export function SponsorFrameCard({
               <img
                 src={sponsor.logoDataUrl}
                 alt={sponsor.brandName}
-                className="w-full h-full object-cover"
+                className={
+                  sponsor.logoDataUrl.startsWith('/assets/')
+                    ? 'w-full h-full object-contain p-0.5'
+                    : 'w-full h-full object-cover'
+                }
               />
             ) : (
               <span className="text-[12px] sm:text-[13px] font-black tracking-tight">
@@ -366,7 +370,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
       className={`fixed top-[52px] sm:top-[58px] left-2.5 sm:left-4 lg:left-6 z-20 flex flex-col items-start gap-1 transition-opacity duration-200 ${
         mobileExpanded
           ? 'w-[min(92vw,340px)] md:w-[264px] lg:w-[292px]'
-          : 'w-auto max-w-[146px] md:max-w-none md:w-[264px] lg:w-[292px]'
+          : 'w-auto max-w-[188px] md:max-w-none md:w-[264px] lg:w-[292px]'
       }`}
       style={{
         opacity: heroScrollOpacity,
@@ -422,13 +426,21 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
               >
                 <span
                   className="w-4 h-4 rounded-[5px] shrink-0 flex items-center justify-center text-[9px] font-black overflow-hidden"
-                  style={{ background: palette.logoBg, color: palette.logoText }}
+                  style={
+                    currentSponsor?.logoDataUrl?.startsWith('/assets/')
+                      ? { background: '#0B0C0F' }
+                      : { background: palette.logoBg, color: palette.logoText }
+                  }
                 >
                   {currentSponsor?.logoDataUrl ? (
                     <img
                       src={currentSponsor.logoDataUrl}
                       alt={currentSponsor.brandName}
-                      className="w-full h-full object-cover"
+                      className={
+                        currentSponsor.logoDataUrl.startsWith('/assets/')
+                          ? 'w-full h-full object-contain p-[1px]'
+                          : 'w-full h-full object-cover'
+                      }
                     />
                   ) : currentSponsor ? (
                     getBrandInitials(currentSponsor.brandName)
@@ -436,7 +448,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                     <Plus className="w-2.5 h-2.5" strokeWidth={2.6} />
                   )}
                 </span>
-                <span className="truncate max-w-[82px]">
+                <span className="truncate max-w-[126px]">
                   {currentSponsor ? currentSponsor.brandName : 'Sponsor Slot'}
                 </span>
                 <ChevronDown className="w-3 h-3 text-white/65 shrink-0" strokeWidth={2.4} />

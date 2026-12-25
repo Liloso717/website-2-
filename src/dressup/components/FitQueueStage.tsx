@@ -1132,12 +1132,12 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   }, [posePulse, prefersReducedMotion]);
 
   /**
-   * Top Horizontal Axis: Strictly Model Identity controls (Avatar/IRL + Base #1/#2/#3 + active variant).
-   * Single clean row that never bunches or wraps over the model.
+   * Top Horizontal Axis: Strictly Model Identity controls (Avatar/IRL + Base #1-#5 + active variant).
+   * Fits cleanly with zero horizontal scrolling on mobile and desktop.
    */
   const renderStageToolbar = () => (
-    <div className="shrink-0 relative z-20 flex flex-nowrap items-center justify-between gap-1.5 px-0.5 overflow-x-auto no-scrollbar">
-      <div className="flex items-center gap-1.5 shrink-0">
+    <div className="shrink-0 relative z-20 w-full max-w-full flex flex-wrap items-center justify-between gap-1 sm:gap-1.5 px-0.5 overflow-x-hidden">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0 max-w-full">
         <div
           role="group"
           aria-label="Switch between Avatar mode and IRL Model mode"
@@ -1152,13 +1152,13 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               }
             }}
             aria-pressed={modelViewMode === 'avatar'}
-            className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`h-7 sm:h-8 px-2 sm:px-3 rounded-full inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               modelViewMode === 'avatar'
                 ? 'bg-[#111111] text-white'
                 : 'text-[#3F3A34] hover:text-[#111111]'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>Avatar</span>
           </button>
           <button
@@ -1170,13 +1170,13 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               }
             }}
             aria-pressed={modelViewMode === 'irl'}
-            className={`h-7 sm:h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            className={`h-7 sm:h-8 px-2 sm:px-3 rounded-full inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               modelViewMode === 'irl'
                 ? 'bg-[#111111] text-white'
                 : 'text-[#3F3A34] hover:text-[#111111]'
             }`}
           >
-            <Camera className="w-3.5 h-3.5 shrink-0" />
+            <Camera className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             <span>IRL</span>
           </button>
         </div>
@@ -1185,7 +1185,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           <div
             role="group"
             aria-label="Select dress-up avatar model base"
-            className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex items-center gap-0.5 shrink-0"
+            className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex flex-wrap items-center gap-0.5 max-w-full"
           >
             {(
               [
@@ -1246,7 +1246,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 }}
                 aria-pressed={opt.active}
                 aria-label={opt.full}
-                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`h-7 sm:h-8 px-1.5 sm:px-2.5 rounded-full inline-flex items-center text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   opt.active
                     ? 'bg-[#111111] text-white'
                     : 'text-[#3F3A34] hover:text-[#111111]'
@@ -1261,7 +1261,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       </div>
 
       {/* Right Side of Horizontal Top Strip: Active Model Variant or IRL Look Switcher */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0 max-w-full">
         {modelViewMode === 'avatar' &&
           onChangeAvatarModelBaseId &&
           (avatarModelBaseId === 'base-1' ||
@@ -1287,7 +1287,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   ? 'With Glasses · Tap to remove'
                   : 'Without Glasses · Tap to add'
               }
-              className={`h-7 sm:h-8 px-2.5 rounded-full border inline-flex items-center justify-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full border inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 avatarModelBaseId === 'base-1-shades'
                   ? 'bg-[#111111] text-white border-[#111111]'
                   : 'bg-white/95 text-[#111111] border-[#1B1815]/15 hover:bg-white'
@@ -1339,7 +1339,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                     aria-pressed={active}
                     aria-label={`Switch Base #2 outfit color to ${colorOpt.label}`}
                     title={`${colorOpt.label} colorway`}
-                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#3F3A34] hover:text-[#111111]'
@@ -1351,7 +1351,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         active ? 'ring-white/80' : 'ring-black/20'
                       } ${colorOpt.swatch}`}
                     />
-                    <span className="hidden min-[380px]:inline">
+                    <span className="hidden sm:inline">
                       {colorOpt.label}
                     </span>
                   </button>
@@ -1397,7 +1397,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                     aria-pressed={active}
                     aria-label={`Switch Base #5 flame pants color to ${colorOpt.label}`}
                     title={`${colorOpt.label} colorway`}
-                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#3F3A34] hover:text-[#111111]'
@@ -1409,7 +1409,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         active ? 'ring-white/80' : 'ring-black/20'
                       } ${colorOpt.swatch}`}
                     />
-                    <span className="hidden min-[380px]:inline">
+                    <span className="hidden sm:inline">
                       {colorOpt.label}
                     </span>
                   </button>
@@ -1424,7 +1424,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             <div
               role="tablist"
               aria-label="Select IRL model photo"
-              className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 shrink-0"
+              className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-2xl sm:rounded-full bg-white/95 border border-[#1B1815]/15 max-w-full"
             >
               {IRL_MODEL_LOOKS.map((look) => {
                 const active = look.id === activeIrlLook.id;
@@ -1441,7 +1441,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                         onAddSomeSmoothToBag?.();
                       }
                     }}
-                    className={`h-7 sm:h-8 px-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#4F4840] hover:text-[#111111]'

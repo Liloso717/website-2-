@@ -2112,8 +2112,16 @@ export function SocialWallModal({
       {/* WIDE: left sidebar with every Social section */}
       <aside className="hidden @3xl:block w-52 @5xl:w-60 shrink-0 self-stretch border-r-2 border-[#1E1B18]/15 bg-[#FAF3E1]/85 p-2.5 @5xl:p-3">
         <div className="sticky top-3 space-y-3">
-          <div className="px-3 pt-1 text-lg font-extrabold text-[#1B1815] tracking-tight" style={{ fontFamily: 'var(--font-heading)' }}>
-            WClub Social
+          <div className="px-2.5 pt-1 flex items-center gap-2">
+            <img
+              src="/assets/aistudio/thewclubbiggs_logo.webp"
+              alt="WClub Social"
+              draggable={false}
+              className="w-8 h-8 object-contain shrink-0 select-none drop-shadow-[0_1px_1px_rgba(27,24,21,0.2)]"
+            />
+            <span className="text-lg font-extrabold text-[#1B1815] tracking-tight" style={{ fontFamily: 'var(--font-heading)' }}>
+              WClub Social
+            </span>
           </div>
           {renderSocialNav()}
         </div>
@@ -2148,18 +2156,16 @@ export function SocialWallModal({
             setChatSubView('feed');
           }}
           aria-label="WClub Social Home"
-          className="flex flex-col items-center justify-center bg-transparent border-0 p-1 cursor-pointer group"
+          className="flex flex-col items-center justify-center bg-transparent border-0 p-0.5 cursor-pointer group"
         >
-          <svg
-            viewBox="0 0 32 32"
-            className="w-7 h-7 text-[#1B1815] transition-transform duration-200 group-hover:scale-105"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M16 1.5l3.2 7.4 7.7-2.4-2.4 7.7 7.4 3.2-7.4 3.2 2.4 7.7-7.7-2.4L16 30.5l-3.2-7.4-7.7 2.4 2.4-7.7-7.4-3.2 7.4-3.2-2.4-7.7 7.7 2.4L16 1.5z" />
-          </svg>
+          <img
+            src="/assets/aistudio/thewclubbiggs_logo.webp"
+            alt="WClub Social"
+            draggable={false}
+            className="w-10 h-10 object-contain select-none transition-transform duration-200 group-hover:scale-105 drop-shadow-[0_1px_1px_rgba(27,24,21,0.22)]"
+          />
           {!isHomeFeedActive && (
-            <span className="text-[12px] font-extrabold text-[#5C5346] leading-none mt-1">
+            <span className="text-[12px] font-extrabold text-[#5C5346] leading-none mt-0.5">
               {sectionTitle.replace('Social Feed · ', '')}
             </span>
           )}
@@ -2260,7 +2266,15 @@ export function SocialWallModal({
         >
           <div className="w-[86%] max-w-[340px] h-full topographic-paper-bg border-r-2 border-[#1E1B18] shadow-2xl overflow-y-auto p-3.5 pb-10 space-y-4">
             <div className="flex items-center justify-between px-1 pt-1">
-              <span className="text-base font-extrabold text-[#1B1815]">WClub Social</span>
+              <div className="flex items-center gap-2">
+                <img
+                  src="/assets/aistudio/thewclubbiggs_logo.webp"
+                  alt="WClub Social"
+                  draggable={false}
+                  className="w-8 h-8 object-contain shrink-0 select-none drop-shadow-[0_1px_1px_rgba(27,24,21,0.2)]"
+                />
+                <span className="text-base font-extrabold text-[#1B1815]">WClub Social</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowAppMenu(false)}

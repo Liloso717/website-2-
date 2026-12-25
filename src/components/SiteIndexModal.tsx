@@ -294,12 +294,23 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
                   }}
                   className="w-full px-3 py-3.5 hover:bg-[#F7F7F8] rounded-2xl text-left flex items-start gap-3.5 cursor-pointer transition-colors group"
                 >
-                  <span
-                    className="w-10 h-10 rounded-2xl text-white flex items-center justify-center shrink-0 mt-0.5"
-                    style={{ backgroundColor: item.accent }}
-                  >
-                    <Icon className="w-4 h-4" strokeWidth={2.2} />
-                  </span>
+                  {item.id === 'wclub-social' ? (
+                    <span className="w-10 h-10 rounded-2xl bg-[#FAF3E1] border border-[#1E1B18]/20 flex items-center justify-center shrink-0 mt-0.5 p-1">
+                      <img
+                        src="/assets/aistudio/thewclubbiggs_logo.webp"
+                        alt="WClub Social"
+                        draggable={false}
+                        className="w-full h-full object-contain select-none"
+                      />
+                    </span>
+                  ) : (
+                    <span
+                      className="w-10 h-10 rounded-2xl text-white flex items-center justify-center shrink-0 mt-0.5"
+                      style={{ backgroundColor: item.accent }}
+                    >
+                      <Icon className="w-4 h-4" strokeWidth={2.2} />
+                    </span>
+                  )}
 
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">

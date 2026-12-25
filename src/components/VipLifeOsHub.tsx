@@ -96,10 +96,15 @@ export function VipLifeOsHub({
             onTriggerHaptic(8);
             onOpenVipSubView('social');
           }}
-          className="px-4 py-2 min-h-[38px] rounded-full text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer transition-all shrink-0 shadow-[0_8px_20px_rgba(59,130,246,0.28)] hover:brightness-105"
+          className="px-3.5 py-2 min-h-[38px] rounded-full text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer transition-all shrink-0 shadow-[0_8px_20px_rgba(59,130,246,0.28)] hover:brightness-105"
           style={{ background: 'linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%)' }}
         >
-          <Camera className="w-3.5 h-3.5" strokeWidth={2.4} />
+          <img
+            src="/assets/aistudio/thewclubbiggs_logo.webp"
+            alt=""
+            draggable={false}
+            className="w-5 h-5 object-contain select-none shrink-0"
+          />
           <span>{unreadMentionCount > 0 ? `WClub Social (${unreadMentionCount})` : 'Open WClub Social'}</span>
         </button>
       </div>
@@ -111,8 +116,9 @@ export function VipLifeOsHub({
             title: 'WClub Social · Talent & Deals',
             desc: 'For You pics, videos, Dress-Up fits, Talent Market, collabs & chat',
             sub: unreadMentionCount > 0 ? `${unreadMentionCount} new · Blended Social & Market` : 'Mini Social App + Talent Market',
-            iconBg: 'linear-gradient(135deg, #18181B 0%, #3F3F46 100%)',
+            iconBg: 'linear-gradient(135deg, #FAF3E1 0%, #F3E4CD 100%)',
             Icon: Camera,
+            logoSrc: '/assets/aistudio/thewclubbiggs_logo.webp',
             featured: true,
             onClick: () => onOpenVipSubView('social'),
           },
@@ -122,6 +128,7 @@ export function VipLifeOsHub({
             sub: `${leaderboardCount} ranked`,
             iconBg: 'linear-gradient(135deg, #A78BFA 0%, #7C3AED 100%)',
             Icon: Trophy,
+            logoSrc: undefined,
             featured: false,
             onClick: () => openLeaderboard('score'),
           },
@@ -131,6 +138,7 @@ export function VipLifeOsHub({
             sub: `${totalSiteVisits.toLocaleString()} visits`,
             iconBg: 'linear-gradient(135deg, #FDBA74 0%, #F97316 100%)',
             Icon: BarChart3,
+            logoSrc: undefined,
             featured: false,
             onClick: () => onOpenVipSubView('analytics'),
           },
@@ -148,10 +156,21 @@ export function VipLifeOsHub({
           >
             <div className="flex items-center gap-3.5 min-w-0">
               <span
-                className="w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md shrink-0"
+                className={`w-11 h-11 rounded-2xl text-white flex items-center justify-center shadow-md shrink-0 ${
+                  tile.logoSrc ? 'p-1 border border-[#1E1B18]/15' : ''
+                }`}
                 style={{ background: tile.iconBg }}
               >
-                <tile.Icon className="w-5 h-5" strokeWidth={2.3} />
+                {tile.logoSrc ? (
+                  <img
+                    src={tile.logoSrc}
+                    alt="WClub Social"
+                    draggable={false}
+                    className="w-full h-full object-contain select-none"
+                  />
+                ) : (
+                  <tile.Icon className="w-5 h-5" strokeWidth={2.3} />
+                )}
               </span>
               <div className="min-w-0">
                 <div className="text-sm sm:text-[15px] font-extrabold text-[#16192C] leading-tight truncate">

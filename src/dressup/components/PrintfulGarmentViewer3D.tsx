@@ -9,11 +9,17 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import type { WardrobeItem } from '../types/wardrobe';
 import { getMerchProxyPhotoUrl, getProductPhotoUrl } from '../data/productArt';
-import { getCachedMerchCutout, getMerchCutout } from '../utils/merchCutouts';
+import {
+  getCachedMerchBackCutout,
+  getCachedMerchCutout,
+  getMerchBackCutout,
+  getMerchCutout,
+} from '../utils/merchCutouts';
 import { createAfterDraw } from '../../utils/glFrameSync';
 
 interface PrintfulGarmentViewer3DProps {
   item: WardrobeItem;
+  backPhotoUrl?: string;
   onTickSound?: () => void;
 }
 
@@ -59,7 +65,8 @@ function isSoftwareWebGL(gl: WebGLRenderingContext | WebGL2RenderingContext): bo
  */
 function buildGarmentTextures(
   img: HTMLImageElement,
-  item: WardrobeItem
+  item: WardrobeItem,
+  backImg?: HTMLImageElement | null
 ): {
   frontTexture: THREE.CanvasTexture;
   backTexture: THREE.CanvasTexture;
@@ -82,107 +89,71 @@ function buildGarmentTextures(
     fCtx.drawImage(img, 0, 0, w, h);
   }
 
-  // Sample average fabric color from opaque garment pixels for woven reverse side
-  let avgR = 46;
-  let avgG = 148;
-  let avgB = 152;
-  if (fCtx) {
-    try {
-      const sample = fCtx.getImageData(0, 0, w, h).data;
-      let rSum = 0;
-      let gSum = 0;
-      let bSum = 0;
-      let count = 0;
-      const step = Math.max(4, Math.floor((w * h) / 4000)) * 4;
-      for (let i = 0; i < sample.length; i += step) {
-        if (sample[i + 3] > 210) {
-          rSum += sample[i];
-          gSum += sample[i + 1];
-          bSum += sample[i + 2];
-          count++;
-        }
-      }
-      if (count > 20) {
-        avgR = Math.round(rSum / count);
-        avgG = Math.round(gSum / count);
-        avgB = Math.round(bSum / count);
-      }
-    } catch {
-      // Fallback to default teal knit tint if canvas is tainted
-    }
-  }
-
-  // Back canvas: mirrored silhouette with subtle fabric weave, tonal print echo,
-  // soft shading, and crisp W Club inner label/seam detail.
+  // Back canvas: use the real Shopify back mockup photo when available!
   const backCanvas = document.createElement('canvas');
   backCanvas.width = w;
   backCanvas.height = h;
   const bCtx = backCanvas.getContext('2d');
   if (bCtx) {
     bCtx.clearRect(0, 0, w, h);
+    if (backImg && backImg.naturalWidth > 0 && backImg.naturalHeight > 0) {
+      // Fit real Shopify back photo centered cleanly onto the matching plane dimensions
+      const bScale = Math.min(w / backImg.naturalWidth, h / backImg.naturalHeight);
+      const dw = backImg.naturalWidth * bScale;
+      const dh = backImg.naturalHeight * bScale;
+      bCtx.drawImage(backImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    } else {
+      // Fallback when product only has a front view (e.g. bandana): soft woven reverse echo
+      let avgR = 46;
+      let avgG = 148;
+      let avgB = 152;
+      if (fCtx) {
+        try {
+          const sample = fCtx.getImageData(0, 0, w, h).data;
+          let rSum = 0;
+          let gSum = 0;
+          let bSum = 0;
+          let count = 0;
+          const step = Math.max(4, Math.floor((w * h) / 4000)) * 4;
+          for (let i = 0; i < sample.length; i += step) {
+            if (sample[i + 3] > 210) {
+              rSum += sample[i];
+              gSum += sample[i + 1];
+              bSum += sample[i + 2];
+              count++;
+            }
+          }
+          if (count > 20) {
+            avgR = Math.round(rSum / count);
+            avgG = Math.round(gSum / count);
+            avgB = Math.round(bSum / count);
+          }
+        } catch {
+          // Fallback to default tint if canvas is tainted
+        }
+      }
 
-    // Draw mirrored garment silhouette first to preserve exact alpha outline
-    bCtx.save();
-    bCtx.translate(w, 0);
-    bCtx.scale(-1, 1);
-    bCtx.drawImage(img, 0, 0, w, h);
-    bCtx.restore();
+      bCtx.save();
+      bCtx.translate(w, 0);
+      bCtx.scale(-1, 1);
+      bCtx.drawImage(img, 0, 0, w, h);
+      bCtx.restore();
 
-    // Blend a slightly muted fabric backing over the silhouette (keeping alpha)
-    bCtx.save();
-    bCtx.globalCompositeOperation = 'source-atop';
+      bCtx.save();
+      bCtx.globalCompositeOperation = 'source-atop';
+      bCtx.fillStyle = `rgba(${Math.max(14, avgR - 14)}, ${Math.max(14, avgG - 14)}, ${Math.max(14, avgB - 14)}, 0.42)`;
+      bCtx.fillRect(0, 0, w, h);
 
-    const baseFill = `rgba(${Math.max(14, avgR - 14)}, ${Math.max(14, avgG - 14)}, ${Math.max(14, avgB - 14)}, 0.42)`;
-    bCtx.fillStyle = baseFill;
-    bCtx.fillRect(0, 0, w, h);
-
-    // Fine woven fabric ribbing lines
-    bCtx.strokeStyle = 'rgba(255,255,255,0.06)';
-    bCtx.lineWidth = 1;
-    const ribStep = Math.max(4, Math.round(w / 110));
-    for (let x = 0; x < w; x += ribStep) {
-      bCtx.beginPath();
-      bCtx.moveTo(x, 0);
-      bCtx.lineTo(x, h);
-      bCtx.stroke();
+      const drapeGrad = bCtx.createLinearGradient(0, 0, w, 0);
+      drapeGrad.addColorStop(0, 'rgba(6, 20, 60, 0.20)');
+      drapeGrad.addColorStop(0.24, 'rgba(255, 255, 255, 0.06)');
+      drapeGrad.addColorStop(0.5, 'rgba(6, 20, 60, 0.08)');
+      drapeGrad.addColorStop(0.76, 'rgba(255, 255, 255, 0.05)');
+      drapeGrad.addColorStop(1, 'rgba(6, 20, 60, 0.22)');
+      bCtx.fillStyle = drapeGrad;
+      bCtx.fillRect(0, 0, w, h);
+      bCtx.restore();
     }
-    bCtx.strokeStyle = 'rgba(6, 29, 92, 0.08)';
-    for (let y = 0; y < h; y += ribStep * 2) {
-      bCtx.beginPath();
-      bCtx.moveTo(0, y);
-      bCtx.lineTo(w, y);
-      bCtx.stroke();
-    }
-
-    // Subtle vertical studio center fold shading for 3D depth on the back
-    const drapeGrad = bCtx.createLinearGradient(0, 0, w, 0);
-    drapeGrad.addColorStop(0, 'rgba(6, 20, 60, 0.20)');
-    drapeGrad.addColorStop(0.24, 'rgba(255, 255, 255, 0.06)');
-    drapeGrad.addColorStop(0.5, 'rgba(6, 20, 60, 0.08)');
-    drapeGrad.addColorStop(0.76, 'rgba(255, 255, 255, 0.05)');
-    drapeGrad.addColorStop(1, 'rgba(6, 20, 60, 0.22)');
-    bCtx.fillStyle = drapeGrad;
-    bCtx.fillRect(0, 0, w, h);
-
-    // Woven W Club back-yoke tag near upper center
-    const tagW = Math.round(w * 0.24);
-    const tagH = Math.round(h * 0.065);
-    const tagX = Math.round((w - tagW) / 2);
-    const tagY = Math.round(h * (item.merchCategory === 'underwear' ? 0.14 : 0.16));
-    if (tagW >= 54 && tagH >= 20) {
-      bCtx.fillStyle = 'rgba(6, 29, 92, 0.86)';
-      bCtx.fillRect(tagX, tagY, tagW, tagH);
-      bCtx.strokeStyle = 'rgba(140, 247, 190, 0.65)';
-      bCtx.lineWidth = Math.max(1.5, w * 0.003);
-      bCtx.strokeRect(tagX + 2, tagY + 2, tagW - 4, tagH - 4);
-      bCtx.fillStyle = '#8CF7BE';
-      bCtx.font = `800 ${Math.max(10, Math.round(tagH * 0.42))}px system-ui, -apple-system, sans-serif`;
-      bCtx.textAlign = 'center';
-      bCtx.textBaseline = 'middle';
-      bCtx.fillText('THE W CLUB', tagX + tagW / 2, tagY + tagH * 0.52);
-    }
-
-    bCtx.restore();
   }
 
   const frontTexture = new THREE.CanvasTexture(frontCanvas);
@@ -207,18 +178,22 @@ function createSculptedClothGeometry(
   depthSign: number,
   zOffset: number
 ): { geometry: THREE.PlaneGeometry; basePositions: Float32Array } {
+  const safeW = Number.isFinite(width) && width > 0.01 ? width : 1.5;
+  const safeH = Number.isFinite(height) && height > 0.01 ? height : 1.8;
   const segX = 24;
   const segY = 28;
-  const geom = new THREE.PlaneGeometry(width, height, segX, segY);
+  const geom = new THREE.PlaneGeometry(safeW, safeH, segX, segY);
   const pos = geom.attributes.position;
   const base = new Float32Array(pos.array.length);
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
-    const nx = x / (width * 0.5); // -1..1
-    const ny = (y + height * 0.5) / height; // 0 (bottom) .. 1 (top)
-    const fromTop = 1 - ny; // 0 at hanger .. 1 at bottom hem
+    // Clamp normalized coords because Float32 vertex positions can slightly exceed ±half-extent
+    // (otherwise fromTop becomes tiny negative and Math.pow(fromTop, 1.35) yields NaN).
+    const nx = Math.max(-1, Math.min(1, x / (safeW * 0.5))); // -1..1
+    const ny = Math.max(0, Math.min(1, (y + safeH * 0.5) / safeH)); // 0 (bottom) .. 1 (top)
+    const fromTop = Math.max(0, Math.min(1, 1 - ny)); // 0 at hanger .. 1 at bottom hem
 
     // Gentle body volume arch (puffier near center/chest, tapering cleanly at edges)
     const arch = Math.cos(nx * Math.PI * 0.48) * 0.14 * depthSign;
@@ -228,7 +203,8 @@ function createSculptedClothGeometry(
       Math.sin(nx * Math.PI * 2.2) * 0.022 * Math.pow(fromTop, 1.35) * depthSign +
       Math.cos(nx * Math.PI * 3.4) * 0.01 * Math.pow(fromTop, 1.5);
 
-    const z = zOffset + arch + verticalSwell + pleat;
+    const rawZ = zOffset + arch + verticalSwell + pleat;
+    const z = Number.isFinite(rawZ) ? rawZ : zOffset;
     pos.setZ(i, z);
     base[i * 3] = x;
     base[i * 3 + 1] = y;
@@ -237,6 +213,8 @@ function createSculptedClothGeometry(
 
   pos.needsUpdate = true;
   geom.computeVertexNormals();
+  geom.computeBoundingBox();
+  geom.computeBoundingSphere();
   return { geometry: geom, basePositions: base };
 }
 
@@ -309,11 +287,15 @@ function buildStudioHanger(item: WardrobeItem): THREE.Group {
 
 export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = ({
   item,
+  backPhotoUrl,
   onTickSound,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [cutoutUrl, setCutoutUrl] = useState<string | null>(
     () => getCachedMerchCutout(item.id) ?? getProductPhotoUrl(item.id) ?? null
+  );
+  const [backCutoutUrl, setBackCutoutUrl] = useState<string | null>(
+    () => getCachedMerchBackCutout(item.id) ?? null
   );
   const [isLoadingTexture, setIsLoadingTexture] = useState<boolean>(
     () => !getCachedMerchCutout(item.id)
@@ -342,40 +324,54 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
     orbitRef.current.autoSpin = autoSpin;
   }, [autoSpin]);
 
-  // Resolve transparent cutout for the active item
+  // Resolve transparent cutouts for front & real Shopify back photo
   useEffect(() => {
     let cancelled = false;
     const cached = getCachedMerchCutout(item.id);
     if (cached) {
       setCutoutUrl(cached);
       setIsLoadingTexture(false);
-      return;
-    }
-
-    const fallback = getProductPhotoUrl(item.id) ?? null;
-    setCutoutUrl(fallback);
-
-    const proxied = getMerchProxyPhotoUrl(item.id);
-    if (!proxied) {
-      setIsLoadingTexture(false);
-      return;
-    }
-
-    setIsLoadingTexture(true);
-    getMerchCutout(item.id, proxied)
-      .then((url) => {
-        if (cancelled) return;
-        if (url) setCutoutUrl(url);
+    } else {
+      const fallback = getProductPhotoUrl(item.id) ?? null;
+      setCutoutUrl(fallback);
+      const proxied = getMerchProxyPhotoUrl(item.id);
+      if (!proxied) {
         setIsLoadingTexture(false);
-      })
-      .catch(() => {
-        if (!cancelled) setIsLoadingTexture(false);
-      });
+      } else {
+        setIsLoadingTexture(true);
+        getMerchCutout(item.id, proxied)
+          .then((url) => {
+            if (cancelled) return;
+            if (url) setCutoutUrl(url);
+            setIsLoadingTexture(false);
+          })
+          .catch(() => {
+            if (!cancelled) setIsLoadingTexture(false);
+          });
+      }
+    }
+
+    // Load real Shopify back-side photo cutout when available
+    if (!backPhotoUrl) {
+      setBackCutoutUrl(null);
+    } else {
+      const cachedBack = getCachedMerchBackCutout(item.id);
+      if (cachedBack) {
+        setBackCutoutUrl(cachedBack);
+      } else {
+        setBackCutoutUrl(null);
+        getMerchBackCutout(item.id, backPhotoUrl)
+          .then((url) => {
+            if (!cancelled && url) setBackCutoutUrl(url);
+          })
+          .catch(() => {});
+      }
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [item.id]);
+  }, [item.id, backPhotoUrl]);
 
   // Mount Three.js studio turntable scene
   useEffect(() => {
@@ -521,11 +517,14 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
 
     let disposed = false;
 
-    const mountGarmentFromUrl = async (src: string) => {
-      const img = await loadHtmlImage(src, src.startsWith('data:') ? undefined : 'anonymous');
+    const mountGarmentFromUrl = async (src: string, backSrc: string | null) => {
+      const [img, backImg] = await Promise.all([
+        loadHtmlImage(src, src.startsWith('data:') ? undefined : 'anonymous'),
+        backSrc ? loadHtmlImage(backSrc, backSrc.startsWith('data:') ? undefined : 'anonymous') : Promise.resolve(null),
+      ]);
       if (disposed || !img) return;
 
-      const { frontTexture, backTexture, aspect } = buildGarmentTextures(img, item);
+      const { frontTexture, backTexture, aspect } = buildGarmentTextures(img, item, backImg);
       texturesToDispose.push(frontTexture, backTexture);
 
       // Fit garment comfortably into a 2.25-unit tall studio framing box
@@ -583,7 +582,7 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
     };
 
     if (cutoutUrl) {
-      void mountGarmentFromUrl(cutoutUrl);
+      void mountGarmentFromUrl(cutoutUrl, backCutoutUrl);
     }
 
     // Resize observer
@@ -620,15 +619,17 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
     ) => {
       if (!geom || !base || prefersReducedMotion) return;
       const pos = geom.attributes.position;
-      const halfH = clothHeight * 0.5;
-      const clampedSpin = Math.max(-1.6, Math.min(1.6, spinImpulse));
+      const safeH = Number.isFinite(clothHeight) && clothHeight > 0.01 ? clothHeight : 1.8;
+      const halfH = safeH * 0.5;
+      const safeSpin = Number.isFinite(spinImpulse) ? spinImpulse : 0;
+      const clampedSpin = Math.max(-1.6, Math.min(1.6, safeSpin));
       const dir = invertZ ? -1 : 1;
 
       for (let i = 0; i < pos.count; i++) {
         const bx = base[i * 3];
         const by = base[i * 3 + 1];
         const bz = base[i * 3 + 2];
-        const fromTop = Math.max(0, Math.min(1, (halfH - by) / Math.max(0.01, clothHeight)));
+        const fromTop = Math.max(0, Math.min(1, (halfH - by) / safeH));
         const weight = fromTop * fromTop;
 
         // Subtle studio air current + rotational lag twist at lower hem
@@ -636,7 +637,8 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
         const spinBillow = clampedSpin * bx * 0.075 * weight * dir;
         const edgeTrail = Math.abs(clampedSpin) * 0.03 * weight * Math.cos(bx * 2.2) * dir;
 
-        pos.setZ(i, bz + ambientWave + spinBillow + edgeTrail);
+        const nextZ = bz + ambientWave + spinBillow + edgeTrail;
+        pos.setZ(i, Number.isFinite(nextZ) ? nextZ : bz);
       }
       pos.needsUpdate = true;
     };
@@ -726,7 +728,7 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
         container.removeChild(renderer.domElement);
       }
     };
-  }, [cutoutUrl, item, webglFailed]);
+  }, [cutoutUrl, backCutoutUrl, item, webglFailed]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);

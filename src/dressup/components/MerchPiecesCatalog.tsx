@@ -26,6 +26,14 @@ import type { CrumpleReceiptData } from '../../components/CrumpleReceipt';
 import type { CompletedReceiptPayload } from './OutfitReceiptPrinter';
 import { soundEngine } from '../utils/sound';
 import { useHaptics } from '../hooks/useHaptics';
+import { isOfficialMerchItem } from '../data/productArt';
+import {
+  findShopVariant,
+  formatShopPrice,
+  shopProductToWardrobeItem,
+  useShopCatalog,
+} from '../../services/shopifyShop';
+import { ShopCheckoutButton } from './ShopCheckoutButton';
 
 export interface StorefrontBagItem {
   key: string;
@@ -117,11 +125,13 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
   onTryPieceOnModel,
 }) => {
   const haptics = useHaptics();
+  const { products: shopProducts, storeUrl } = useShopCatalog();
   const [activeFilter, setActiveFilter] = useState<StoreFilterKey>('all');
   const [sortBy, setSortBy] = useState<SortKey>('featured');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPiece, setSelectedPiece] = useState<WardrobeItem | null>(null);
   const [selectedSize, setSelectedSize] = useState<string>('OS');
+  const [selectedPhotoIdx, setSelectedPhotoIdx] = useState<number>(0);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
 
   // Checkout state
@@ -131,11 +141,23 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<TipPaymentMethod>('Apple Pay');
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
+  const allCatalogItems = useMemo(() => {
+    const existingIds = new Set(WARDROBE_ITEMS.map((i) => i.id));
+    const extraShopifyItems = shopProducts
+      .filter((sp) => !existingIds.has(sp.itemId))
+      .map((sp) => shopProductToWardrobeItem(sp));
+    return [...extraShopifyItems, ...WARDROBE_ITEMS];
+  }, [shopProducts]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = WARDROBE_ITEMS.filter((item) => {
+    const list = allCatalogItems.filter((item) => {
       if (activeFilter === 'wcb') {
-        if (!item.id.startsWith('wcb-') && item.merchCategory === undefined) {
+        if (
+          !isOfficialMerchItem(item.id) &&
+          !item.id.startsWith('wcb-') &&
+          item.merchCategory === undefined
+        ) {
           return false;
         }
       } else if (activeFilter === 'wellness') {
@@ -165,7 +187,8 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
 
       if (q) {
         const listing = getItemPartnerListing(item);
-        const hay = `${item.name} ${item.tagline} ${listing.brand} ${item.category} ${item.merchCategory ?? ''}`.toLowerCase();
+        const liveTitle = shopProducts.find((p) => p.itemId === item.id)?.title ?? '';
+        const hay = `${item.name} ${liveTitle} ${item.tagline} ${listing.brand} ${item.category} ${item.merchCategory ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -177,16 +200,14 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
     if (sortBy === 'price-desc') {
       return [...list].sort((a, b) => b.price - a.price);
     }
-    // Featured puts W Club direct merch (starting with Some Smooth) first
+    // Featured puts live Shopify official merch & Some Smooth first
     return [...list].sort((a, b) => {
-      if (a.id === 'wcb-some-smooth' && b.id !== 'wcb-some-smooth') return -1;
-      if (b.id === 'wcb-some-smooth' && a.id !== 'wcb-some-smooth') return 1;
-      const aWcb = a.id.startsWith('wcb-') ? 0 : 1;
-      const bWcb = b.id.startsWith('wcb-') ? 0 : 1;
-      if (aWcb !== bWcb) return aWcb - bWcb;
+      const aOfficial = isOfficialMerchItem(a.id) ? 0 : a.id === 'wcb-some-smooth' ? 1 : a.id.startsWith('wcb-') ? 2 : 3;
+      const bOfficial = isOfficialMerchItem(b.id) ? 0 : b.id === 'wcb-some-smooth' ? 1 : b.id.startsWith('wcb-') ? 2 : 3;
+      if (aOfficial !== bOfficial) return aOfficial - bOfficial;
       return 0;
     });
-  }, [activeFilter, sortBy, searchQuery]);
+  }, [allCatalogItems, activeFilter, sortBy, searchQuery, shopProducts]);
 
   const bagSubtotal = useMemo(
     () => bag.reduce((sum, entry) => sum + entry.price * entry.qty, 0),
@@ -209,6 +230,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
     haptics.triggerTap();
     setSelectedPiece(item);
     setSelectedSize(listing.sizes[0] || 'OS');
+    setSelectedPhotoIdx(0);
   };
 
   const handleQuickAdd = (item: WardrobeItem, size?: string) => {
@@ -635,9 +657,17 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {filteredItems.map((item) => {
             const listing = getItemPartnerListing(item);
+            const liveProduct = shopProducts.find((p) => p.itemId === item.id);
+            const liveVariant =
+              liveProduct?.variants.find((v) => v.available) ?? liveProduct?.variants[0];
+            const cardPrice = liveVariant ? liveVariant.price : item.price;
+            const cardPriceLabel = liveVariant
+              ? formatShopPrice(liveVariant.price, liveVariant.currency)
+              : formatUsd(item.price);
+            const cardShopifyPhoto = liveProduct?.images?.[0] ?? null;
             const isSoldOut = item.availability === 'sold_out';
             const isPreOrder = item.availability === 'pre_order';
-            const eq = calculateStreamEquivalents(item.price);
+            const eq = calculateStreamEquivalents(cardPrice);
             const wasJustAdded = justAddedId === item.id;
 
             return (
@@ -650,14 +680,40 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                   type="button"
                   onClick={() => openPieceDetail(item)}
                   aria-label={`Inspect ${item.name}`}
-                  className="relative aspect-square w-full bg-gradient-to-b from-[#25252D] to-[#17171C] flex items-center justify-center p-4 overflow-hidden cursor-pointer"
+                  className={`relative aspect-square w-full flex items-center justify-center overflow-hidden cursor-pointer ${
+                    cardShopifyPhoto
+                      ? 'bg-white p-2.5'
+                      : 'bg-gradient-to-b from-[#25252D] to-[#17171C] p-4'
+                  }`}
                 >
+                  {!cardShopifyPhoto && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-6 rounded-full bg-white/6 blur-2xl pointer-events-none"
+                    />
+                  )}
                   <div
-                    aria-hidden="true"
-                    className="absolute inset-6 rounded-full bg-white/6 blur-2xl pointer-events-none"
-                  />
-                  <div className="relative z-10 w-[84%] h-[84%] flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-                    <ItemArtwork itemId={item.id} className="w-full h-full object-contain" />
+                    className={`relative z-10 flex items-center justify-center group-hover:scale-105 transition-transform duration-300 ${
+                      cardShopifyPhoto ? 'w-full h-full' : 'w-[84%] h-[84%]'
+                    }`}
+                  >
+                    {cardShopifyPhoto ? (
+                      <img
+                        src={cardShopifyPhoto.url}
+                        onError={(e) => {
+                          if (e.currentTarget.src !== cardShopifyPhoto.proxyUrl) {
+                            e.currentTarget.src = cardShopifyPhoto.proxyUrl;
+                          }
+                        }}
+                        alt={item.name}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        className="w-full h-full object-contain select-none"
+                      />
+                    ) : (
+                      <ItemArtwork itemId={item.id} className="w-full h-full object-contain" />
+                    )}
                   </div>
 
                   {(isSoldOut || isPreOrder) && (
@@ -694,7 +750,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                   <div className="pt-2 border-t border-white/8 space-y-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="text-sm font-extrabold text-white tabular-nums">
-                        {formatUsd(item.price)}
+                        {cardPriceLabel}
                       </div>
                       <div className="text-[11.5px] text-white/45 tabular-nums truncate">
                         ≈ {eq.avgPaidStreams.toLocaleString()} streams
@@ -763,8 +819,37 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
           >
             {(() => {
               const listing = getItemPartnerListing(selectedPiece);
-              const eq = calculateStreamEquivalents(selectedPiece.price);
-              const isSoldOut = selectedPiece.availability === 'sold_out';
+              const liveProduct = shopProducts.find((p) => p.itemId === selectedPiece.id);
+              const liveSizes =
+                liveProduct && liveProduct.variants.length > 0
+                  ? Array.from(
+                      new Set(
+                        liveProduct.variants.map((v) =>
+                          selectedPiece.id === 'wcb-printful-bandana' && v.size === 'S'
+                            ? 'S (pet)'
+                            : v.size === 'DEFAULTTITLE'
+                            ? 'OS'
+                            : v.size
+                        )
+                      )
+                    )
+                  : listing.sizes;
+              const detailSizes = liveSizes.length > 0 ? liveSizes : listing.sizes;
+              const activeSize = detailSizes.includes(selectedSize) ? selectedSize : detailSizes[0] || 'OS';
+              const liveVariant = findShopVariant(shopProducts, selectedPiece.id, activeSize);
+              const detailPrice = liveVariant ? liveVariant.price : selectedPiece.price;
+              const detailPriceLabel = liveVariant
+                ? formatShopPrice(liveVariant.price, liveVariant.currency)
+                : formatUsd(selectedPiece.price);
+              const shopifyPhotos = liveProduct?.images ?? [];
+              const safeDetailIdx =
+                shopifyPhotos.length > 0 ? Math.min(selectedPhotoIdx, shopifyPhotos.length - 1) : 0;
+              const activePhoto = shopifyPhotos[safeDetailIdx] ?? null;
+              const liveStoreHref = liveProduct?.productUrl ?? storeUrl ?? listing.affiliateUrl;
+              const eq = calculateStreamEquivalents(detailPrice);
+              const isSoldOut = liveProduct
+                ? !liveVariant?.available
+                : selectedPiece.availability === 'sold_out';
 
               return (
                 <motion.div
@@ -775,22 +860,77 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                   className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#16161B] text-white border border-white/15 shadow-2xl"
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-2">
-                    {/* Left: Studio Piece Render */}
-                    <div className="relative bg-gradient-to-b from-[#26262F] to-[#15151A] p-6 sm:p-8 flex items-center justify-center min-h-[240px] sm:min-h-[340px]">
+                    {/* Left: Real Shopify Product Photo Gallery or Studio Piece Render */}
+                    <div
+                      className={`relative flex flex-col items-center justify-between min-h-[260px] sm:min-h-[360px] ${
+                        activePhoto
+                          ? 'bg-white p-4'
+                          : 'bg-gradient-to-b from-[#26262F] to-[#15151A] p-6 sm:p-8 justify-center'
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => setSelectedPiece(null)}
                         aria-label="Close piece details"
-                        className="sm:hidden absolute top-3.5 right-3.5 w-10 h-10 rounded-full bg-black/50 text-white flex items-center justify-center cursor-pointer"
+                        className="sm:hidden absolute top-3.5 right-3.5 z-10 w-10 h-10 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
-                      <div className="w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center">
-                        <ItemArtwork
-                          itemId={selectedPiece.id}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
+
+                      {activePhoto ? (
+                        <>
+                          <div className="w-full flex-1 flex items-center justify-center py-2">
+                            <img
+                              src={activePhoto.url}
+                              onError={(e) => {
+                                if (e.currentTarget.src !== activePhoto.proxyUrl) {
+                                  e.currentTarget.src = activePhoto.proxyUrl;
+                                }
+                              }}
+                              alt={`${selectedPiece.name} — ${activePhoto.label}`}
+                              className="max-h-[240px] sm:max-h-[270px] w-full object-contain"
+                            />
+                          </div>
+                          {shopifyPhotos.length > 1 && (
+                            <div className="w-full flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                              {shopifyPhotos.map((img, idx) => (
+                                <button
+                                  key={`${selectedPiece.id}-modal-photo-${img.index}`}
+                                  type="button"
+                                  onClick={() => {
+                                    soundEngine.playTick();
+                                    setSelectedPhotoIdx(idx);
+                                  }}
+                                  className={`shrink-0 w-12 h-12 rounded-lg bg-white border-2 p-0.5 overflow-hidden cursor-pointer transition-colors ${
+                                    safeDetailIdx === idx
+                                      ? 'border-[#0D2F8A]'
+                                      : 'border-slate-200 hover:border-slate-400'
+                                  }`}
+                                  aria-label={`Show ${img.label} photo`}
+                                >
+                                  <img
+                                    src={img.url}
+                                    onError={(e) => {
+                                      if (e.currentTarget.src !== img.proxyUrl) {
+                                        e.currentTarget.src = img.proxyUrl;
+                                      }
+                                    }}
+                                    alt={img.label}
+                                    className="w-full h-full object-contain"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center">
+                          <ItemArtwork
+                            itemId={selectedPiece.id}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Right: Product Copy, Size Selector & Buy CTAs */}
@@ -817,7 +957,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
 
                         <div className="flex items-baseline gap-2.5">
                           <span className="text-2xl font-bold text-white tabular-nums">
-                            {formatUsd(selectedPiece.price)}
+                            {detailPriceLabel}
                           </span>
                           <span className="text-xs text-white/55">{listing.stockLabel}</span>
                         </div>
@@ -846,7 +986,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                             Select Size
                           </div>
                           <div className="flex flex-wrap gap-1.5">
-                            {listing.sizes.map((size) => (
+                            {detailSizes.map((size) => (
                               <button
                                 key={size}
                                 type="button"
@@ -855,7 +995,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                                   setSelectedSize(size);
                                 }}
                                 className={`min-w-[44px] min-h-[40px] px-3 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
-                                  selectedSize === size
+                                  activeSize === size
                                     ? 'bg-[#FFD23F] text-[#1B1815] border border-[#FFD23F]'
                                     : 'bg-[#111114] text-white/75 hover:text-white border border-white/12'
                                 }`}
@@ -866,7 +1006,7 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                           </div>
                           <SizeMeasurementsCard
                             item={selectedPiece}
-                            selectedSize={selectedSize}
+                            selectedSize={activeSize}
                             theme="dark"
                             className="mt-2.5"
                           />
@@ -875,12 +1015,20 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
 
                       {/* Primary Shopping Actions */}
                       <div className="space-y-2.5 pt-2">
+                        {liveProduct && !isSoldOut && (
+                          <ShopCheckoutButton
+                            products={shopProducts}
+                            lines={[{ itemId: selectedPiece.id, size: activeSize, qty: 1 }]}
+                            onStart={() => soundEngine.playTick()}
+                            captionClassName="text-white/65"
+                          />
+                        )}
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
                             disabled={isSoldOut}
                             onClick={() => {
-                              handleQuickAdd(selectedPiece, selectedSize);
+                              handleQuickAdd(selectedPiece, activeSize);
                               setSelectedPiece(null);
                             }}
                             className="min-h-[46px] px-4 rounded-full bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
@@ -892,25 +1040,25 @@ export const MerchPiecesCatalog: React.FC<MerchPiecesCatalogProps> = ({
                             type="button"
                             disabled={isSoldOut}
                             onClick={() => {
-                              handleQuickAdd(selectedPiece, selectedSize);
+                              handleQuickAdd(selectedPiece, activeSize);
                               setSelectedPiece(null);
                               onOpenBagView();
                             }}
-                            className="min-h-[46px] px-4 rounded-full bg-[#34C786] hover:bg-[#23B574] text-[#151916] text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
+                            className="min-h-[46px] px-4 rounded-full bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
                           >
-                            <span>{isSoldOut ? 'Sold Out' : 'Buy Now'}</span>
+                            <span>{isSoldOut ? 'Sold Out' : 'View Bag'}</span>
                           </button>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          {listing.fulfillmentType === 'partner-affiliate' && (
+                          {(liveProduct || listing.fulfillmentType === 'partner-affiliate') && liveStoreHref && (
                             <a
-                              href={listing.affiliateUrl}
+                              href={liveStoreHref}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-[13px] font-semibold text-white/60 hover:text-white inline-flex items-center gap-1"
                             >
-                              <span>Shop at {listing.retailer}</span>
+                              <span>View on Shopify Store</span>
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           )}

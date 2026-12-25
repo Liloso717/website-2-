@@ -64,7 +64,7 @@ export function SiteFooter({
               Official Merch
             </span>
             <span className="text-[13px] text-white/75 leading-snug">
-              W Club merch is printed &amp; shipped by Printful, and you pay for it on Printful&apos;s secure checkout.
+              Official W Club merch is made to order with secure checkout through our Shopify store.
             </span>
           </div>
 

@@ -2682,6 +2682,30 @@ export async function enrollOfficialMember(params: {
 
 export const SITE_SPONSORS_STORAGE_KEY = 'thewclubbiggs_site_sponsors_v1';
 
+export const FEATURED_SITE_SPONSOR: SiteSponsor = {
+  sponsorId: 'featured-thewclubbiggs-llc',
+  brandName: 'TheWclubbiggs LLC',
+  tagline: 'Official Music, Merch, Dress-Up Studio & WClub Social',
+  websiteUrl: 'https://thewclubbiggs.myshopify.com',
+  badgeText: 'FEATURED',
+  accentTone: 'gold',
+  logoDataUrl: '/assets/aistudio/thewclubbiggs_logo.webp',
+  slotTier: 'Season Partner',
+  active: true,
+  createdAt: '2099-01-01T00:00:00.000Z',
+};
+
+export function withFeaturedSiteSponsor(list: SiteSponsor[]): SiteSponsor[] {
+  const rest = list.filter(
+    (item) =>
+      item &&
+      item.active !== false &&
+      item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId &&
+      item.brandName.trim().toLowerCase() !== 'thewclubbiggs llc'
+  );
+  return [FEATURED_SITE_SPONSOR, ...rest];
+}
+
 export function loadLocalSiteSponsors(): SiteSponsor[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -2691,7 +2715,13 @@ export function loadLocalSiteSponsors(): SiteSponsor[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
       (item): item is SiteSponsor =>
-        Boolean(item && typeof item.sponsorId === 'string' && typeof item.brandName === 'string' && item.active !== false)
+        Boolean(
+          item &&
+            typeof item.sponsorId === 'string' &&
+            typeof item.brandName === 'string' &&
+            item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId &&
+            item.active !== false
+        )
     );
   } catch {
     return [];
@@ -2701,7 +2731,10 @@ export function loadLocalSiteSponsors(): SiteSponsor[] {
 function saveLocalSiteSponsors(list: SiteSponsor[]): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(SITE_SPONSORS_STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
+    const persistable = list.filter(
+      (item) => item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId
+    );
+    localStorage.setItem(SITE_SPONSORS_STORAGE_KEY, JSON.stringify(persistable.slice(0, 20)));
   } catch {
     // ignore storage quota errors
   }
@@ -2852,9 +2885,7 @@ export function subscribeSiteSponsors(
   onError?: (err: unknown) => void
 ) {
   const localInitial = loadLocalSiteSponsors();
-  if (localInitial.length > 0) {
-    onData(localInitial);
-  }
+  onData(withFeaturedSiteSponsor(localInitial));
 
   const q = query(collection(db, 'site_sponsors'), orderBy('createdAt', 'desc'), limit(20));
   return onSnapshot(
@@ -2876,11 +2907,11 @@ export function subscribeSiteSponsors(
       ].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
       saveLocalSiteSponsors(merged);
-      onData(merged);
+      onData(withFeaturedSiteSponsor(merged));
     },
     (error) => {
       const fallback = loadLocalSiteSponsors();
-      onData(fallback);
+      onData(withFeaturedSiteSponsor(fallback));
       if (onError) onError(error);
     }
   );

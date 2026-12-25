@@ -129,7 +129,7 @@ export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToB
             career.jobsDone === 0 ? 'career-nudge' : ''
           }`}
         >
-          {career.jobsDone === 0 ? 'First job' : 'Jobs'}
+          Sidequest
         </button>
       </div>
     </div>

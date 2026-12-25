@@ -12,7 +12,7 @@ import type { EquippedItem } from '../types/wardrobe';
 import type { ReceiptCatalogLineInput, ReceiptPricingSummary } from './OutfitReceiptPrinter';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
 import { ItemArtwork } from './ItemArtwork';
-import { findShopVariant, useShopProducts } from '../../services/shopifyShop';
+import { findShopVariant, useShopCatalog } from '../../services/shopifyShop';
 import { ShopCheckoutButton } from './ShopCheckoutButton';
 import { useHaptics } from '../hooks/useHaptics';
 
@@ -82,7 +82,7 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
   );
   const activeLines = useMemo(() => lines.filter((l) => !excluded[l.item.id]), [lines, excluded]);
 
-  const shopProducts = useShopProducts();
+  const { products: shopProducts, storeUrl } = useShopCatalog();
   const shopLines = activeLines.map((l) => ({ itemId: l.item.id, size: l.size, qty: l.qty }));
   // Check out on Shopify only when the whole receipt is sold there
   const shopReady =
@@ -113,11 +113,17 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
     });
   }, [subtotalCents, itemCount, onPricingChange]);
 
-  // One link per store page; Printful pieces each have their own product page
+  // One link per store page; prefer live Shopify product/store URLs over fallback links
+  const resolveStoreUrl = (itemId: string, fallbackUrl?: string): string | undefined => {
+    const product = shopProducts.find((p) => p.itemId === itemId);
+    if (product?.productUrl) return product.productUrl;
+    if (product && storeUrl) return storeUrl;
+    return fallbackUrl;
+  };
   const storeLinks = useMemo(() => {
     const map = new Map<string, { url: string; retailer: string; ids: string[]; names: string[] }>();
     for (const l of activeLines) {
-      const url = l.listing.affiliateUrl;
+      const url = resolveStoreUrl(l.item.id, l.listing.affiliateUrl);
       if (!url) continue;
       const e = map.get(url);
       if (e) {
@@ -126,7 +132,7 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
       } else map.set(url, { url, retailer: l.listing.retailer, ids: [l.item.id], names: [l.item.name] });
     }
     return Array.from(map.values());
-  }, [activeLines]);
+  }, [activeLines, shopProducts, storeUrl]);
   const storeName =
     storeLinks.length > 0 && storeLinks.every((s) => /printful/i.test(s.retailer)) ? 'Printful' : null;
 
@@ -165,7 +171,10 @@ export const IrlOutfitReceipt: React.FC<IrlOutfitReceiptProps> = ({
 
   const handleCopy = async () => {
     const text = activeLines
-      .map((l) => `${l.item.name} · size ${l.size} · ${formatUsd(unitPrice(l) * l.qty)}${l.listing.affiliateUrl ? ` · ${new URL(l.listing.affiliateUrl, window.location.origin).toString()}` : ''}`)
+      .map((l) => {
+        const url = resolveStoreUrl(l.item.id, l.listing.affiliateUrl);
+        return `${l.item.name} · size ${l.size} · ${formatUsd(unitPrice(l) * l.qty)}${url ? ` · ${new URL(url, window.location.origin).toString()}` : ''}`;
+      })
       .join('\n');
     try {
       await navigator.clipboard.writeText(text);

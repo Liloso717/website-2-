@@ -15,11 +15,17 @@ import {
   Menu,
   Search,
   Shirt,
+  ShoppingBag,
   ArrowLeft,
   Link2,
   MessageCircle,
 } from 'lucide-react';
 import { playIpodSound } from './utils/ipodSounds';
+import {
+  getUnifiedBagCount,
+  STOREFRONT_BAG_UPDATED_EVENT,
+} from './dressup/utils/storefrontBag';
+import { LOCKER_UPDATED_EVENT } from './utils/shopLater';
 import {
   auth,
   db,
@@ -90,6 +96,7 @@ import {
   subscribeLeaderboard,
   subscribeMentionNotifications,
   fetchListenerProfileByHandle,
+  loadLocalSiteSponsors,
   subscribeRadioAdSlots,
   subscribeRecentTop10Lists,
   subscribeSiteSponsors,
@@ -98,6 +105,7 @@ import {
   subscribeTourCityRequests,
   upsertActivePresence,
   upsertListenerProfileInFirestore,
+  withFeaturedSiteSponsor,
 } from './services/community';
 import {
   normalizeProfileSlug,
@@ -396,6 +404,21 @@ export default function App() {
       return false;
     }
   });
+  const [bagOpenSeq, setBagOpenSeq] = useState(0);
+  const [unifiedBagCount, setUnifiedBagCount] = useState<number>(() => getUnifiedBagCount());
+
+  useEffect(() => {
+    const syncBag = () => setUnifiedBagCount(getUnifiedBagCount());
+    syncBag();
+    window.addEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBag);
+    window.addEventListener(LOCKER_UPDATED_EVENT, syncBag);
+    window.addEventListener('storage', syncBag);
+    return () => {
+      window.removeEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBag);
+      window.removeEventListener(LOCKER_UPDATED_EVENT, syncBag);
+      window.removeEventListener('storage', syncBag);
+    };
+  }, []);
 
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
@@ -459,7 +482,9 @@ export default function App() {
   const [calendarInitialDateKey, setCalendarInitialDateKey] = useState<string | undefined>(
     undefined
   );
-  const [siteSponsors, setSiteSponsors] = useState<SiteSponsor[]>([]);
+  const [siteSponsors, setSiteSponsors] = useState<SiteSponsor[]>(() =>
+    withFeaturedSiteSponsor(loadLocalSiteSponsors())
+  );
   const [radioAdSlots, setRadioAdSlots] = useState<RadioAdSlot[]>([]);
   const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() =>
     loadVirtualWallet()
@@ -3944,6 +3969,7 @@ export default function App() {
     const onOpenBag = (e: Event) => {
       const detail = (e as CustomEvent<{ title?: string; added?: number; total?: number }>).detail || {};
       setOpenBagDrawerOnShop(true);
+      setBagOpenSeq((n) => n + 1);
       openModalView('shop');
       const added = detail.added ?? 0;
       showMusicToast(
@@ -3991,6 +4017,7 @@ export default function App() {
 
   const handleHeaderOpenBag = useCallback(() => {
     setOpenBagDrawerOnShop(true);
+    setBagOpenSeq((n) => n + 1);
     handleNavClick('shop');
   }, [handleNavClick]);
 
@@ -4481,10 +4508,10 @@ export default function App() {
             <div
               className={`sticky ${
                 activeModal === 'shop'
-                  ? '-top-2 sm:-top-5 -mx-2 sm:-mx-5 -mt-2 sm:-mt-5 mb-1.5 sm:mb-3 px-3 sm:px-5 py-1.5 sm:py-2'
+                  ? '-top-2 sm:-top-5 -mx-2 sm:-mx-5 -mt-2 sm:-mt-5 mb-1.5 sm:mb-3 px-2.5 sm:px-5 py-1.5 sm:py-2'
                   : activeModal === 'club'
-                  ? '-top-2 sm:-top-5 -mx-2 sm:-mx-5 -mt-2 sm:-mt-5 mb-2 sm:mb-4 px-3 sm:px-5 py-2'
-                  : '-top-3 sm:-top-7 -mx-3 sm:-mx-7 -mt-3 sm:-mt-7 mb-3.5 sm:mb-4 px-3.5 sm:px-5 py-2.5'
+                  ? '-top-2 sm:-top-5 -mx-2 sm:-mx-5 -mt-2 sm:-mt-5 mb-2 sm:mb-4 px-2.5 sm:px-5 py-1.5 sm:py-2'
+                  : '-top-3 sm:-top-7 -mx-3 sm:-mx-7 -mt-3 sm:-mt-7 mb-3 sm:mb-4 px-2.5 sm:px-5 py-2 sm:py-2.5'
               } z-30 ${
                 activeModal === 'music'
                   ? 'crystal-header-bar'
@@ -4504,17 +4531,17 @@ export default function App() {
                   : 'bg-[#14110E] border-b border-[#E5C158]/35 text-white shadow-[0_6px_20px_rgba(0,0,0,0.55)]'
               }`}
             >
-              <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                   <button
                     type="button"
                     onClick={handleModalBack}
                     aria-label="Go back"
                     title="Back"
-                    className="px-2.5 sm:px-3 py-1.5 min-w-[36px] min-h-[36px] sm:min-h-[40px] rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
+                    className="w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
                   >
-                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />
-                    <span className="hidden min-[460px]:inline">Back</span>
+                    <ArrowLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" strokeWidth={2.6} />
+                    <span className="hidden sm:inline">Back</span>
                   </button>
 
                   <button
@@ -4526,63 +4553,71 @@ export default function App() {
                       setMobileMenuOpen(true);
                       triggerHaptic(8);
                     }}
-                    className="px-2.5 sm:px-3 py-1.5 min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
+                    className="w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
                   >
-                    <Menu className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                    <Menu className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" strokeWidth={2.5} />
                     <span className="hidden sm:inline">Menu</span>
                   </button>
 
                   {activeModal === 'club' || activeModal === 'shop' ? (
-                    <div
-                      role="tablist"
-                      aria-label="Switch between WClub VIP and Merch & Dress-Up"
-                      className={`inline-flex items-center gap-1 p-0.5 rounded-[11px] border-2 shrink-0 ${
-                        activeModal === 'club'
-                          ? 'bg-[#FFFDF7] border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
-                          : 'bg-[#211C17] border-[#E5C158]/50 shadow-[2px_2px_0_rgba(0,0,0,0.45)]'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeModal === 'club'}
-                        onClick={() => {
-                          if (activeModal === 'club') return;
-                          setShopFullscreen(false);
-                          openModalView('club');
-                        }}
-                        className={`min-h-[32px] sm:min-h-[34px] px-2.5 sm:px-3 rounded-[8px] text-[11.5px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
+                    <>
+                      <span
+                        className={`sm:hidden text-[13.5px] font-extrabold tracking-tight truncate min-w-0 pl-0.5 ${
+                          activeModal === 'club' ? 'text-[#1B1815]' : 'text-white'
+                        }`}
+                      >
+                        {activeModal === 'club' ? 'WClub VIP' : 'Merch & Dress-Up'}
+                      </span>
+                      <div
+                        role="tablist"
+                        aria-label="Switch between WClub VIP and Merch & Dress-Up"
+                        className={`hidden sm:inline-flex items-center gap-1 p-0.5 rounded-[11px] border-2 shrink-0 ${
                           activeModal === 'club'
-                            ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
-                            : 'border-transparent text-white/80 hover:text-white hover:bg-white/10'
+                            ? 'bg-[#FFFDF7] border-[#1E1B18] shadow-[2px_2px_0_#1E1B18]'
+                            : 'bg-[#211C17] border-[#E5C158]/50 shadow-[2px_2px_0_rgba(0,0,0,0.45)]'
                         }`}
                       >
-                        <Crown className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
-                        <span>WClub VIP</span>
-                      </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={activeModal === 'club'}
+                          onClick={() => {
+                            if (activeModal === 'club') return;
+                            setShopFullscreen(false);
+                            openModalView('club');
+                          }}
+                          className={`min-h-[34px] px-3 rounded-[8px] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
+                            activeModal === 'club'
+                              ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
+                              : 'border-transparent text-white/80 hover:text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <Crown className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                          <span>WClub VIP</span>
+                        </button>
 
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeModal === 'shop'}
-                        onClick={() => {
-                          if (activeModal === 'shop') return;
-                          openModalView('shop');
-                        }}
-                        className={`min-h-[32px] sm:min-h-[34px] px-2.5 sm:px-3 rounded-[8px] text-[11.5px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
-                          activeModal === 'shop'
-                            ? 'bg-[#34C786] text-[#151916] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
-                            : 'border-transparent text-[#5C5346] hover:text-[#1B1815] hover:bg-[#FAF3E1]'
-                        }`}
-                      >
-                        <Shirt className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
-                        <span className="sm:hidden">Merch</span>
-                        <span className="hidden sm:inline">Merch &amp; Dress-Up</span>
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={activeModal === 'shop'}
+                          onClick={() => {
+                            if (activeModal === 'shop') return;
+                            openModalView('shop');
+                          }}
+                          className={`min-h-[34px] px-3 rounded-[8px] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
+                            activeModal === 'shop'
+                              ? 'bg-[#34C786] text-[#151916] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
+                              : 'border-transparent text-[#5C5346] hover:text-[#1B1815] hover:bg-[#FAF3E1]'
+                          }`}
+                        >
+                          <Shirt className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                          <span>Merch &amp; Dress-Up</span>
+                        </button>
+                      </div>
+                    </>
                   ) : (
                     <span
-                      className={`text-[13.5px] sm:text-base font-extrabold tracking-tight truncate min-w-0 ${
+                      className={`text-[13.5px] sm:text-base font-extrabold tracking-tight truncate min-w-0 pl-0.5 sm:pl-0 ${
                         activeModal === 'music' ||
                         activeModal === 'calendar' ||
                         activeModal === 'profile' ||
@@ -4645,12 +4680,37 @@ export default function App() {
                       setSiteIndexOpen(true);
                       triggerHaptic(8);
                     }}
-                    className="min-w-[36px] min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all"
+                    className="w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all whitespace-nowrap"
                     aria-label="Open Site Map"
                     title="Site Map"
                   >
-                    <MapIcon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
-                    <span className="hidden min-[520px]:inline">Map</span>
+                    <MapIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" strokeWidth={2.5} />
+                    <span className="hidden sm:inline">Map</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenBagDrawerOnShop(true);
+                      setBagOpenSeq((n) => n + 1);
+                      setActiveModal('shop');
+                      triggerHaptic(8);
+                    }}
+                    className="relative w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#FFFDF7] hover:bg-[#FAF3E1] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all whitespace-nowrap"
+                    aria-label={
+                      unifiedBagCount > 0
+                        ? `Open Bag (${unifiedBagCount} item${unifiedBagCount === 1 ? '' : 's'})`
+                        : 'Open Bag'
+                    }
+                    title={unifiedBagCount > 0 ? `Bag (${unifiedBagCount})` : 'Bag'}
+                  >
+                    <ShoppingBag className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" strokeWidth={2.5} />
+                    <span className="hidden sm:inline">Bag</span>
+                    {unifiedBagCount > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 sm:static min-w-[18px] h-[18px] px-1 rounded-full bg-[#34C786] text-[#063B24] border border-[#1E1B18]/40 text-[10px] sm:text-[11px] font-mono font-extrabold inline-flex items-center justify-center leading-none tabular-nums shadow-sm sm:shadow-none">
+                        {unifiedBagCount > 99 ? '99+' : unifiedBagCount}
+                      </span>
+                    )}
                   </button>
 
                   <button
@@ -4661,7 +4721,7 @@ export default function App() {
                       triggerHaptic(8);
                       showMusicToast('Direct Link Copied', shareUrl);
                     }}
-                    className="hidden min-[400px]:flex w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] items-center justify-center cursor-pointer active:translate-y-[1px] transition-all"
+                    className="hidden sm:flex w-10 h-10 rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] items-center justify-center cursor-pointer active:translate-y-[1px] transition-all"
                     aria-label="Copy shareable link to this view"
                     title="Copy direct link"
                   >
@@ -4678,15 +4738,65 @@ export default function App() {
                       setActiveModal(null);
                       triggerHaptic(8);
                     }}
-                    className="min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3.5 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs tracking-wide inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1B18]"
+                    className="w-9 h-9 sm:w-auto sm:min-h-[40px] sm:px-3.5 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs tracking-wide inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1B18]"
                     aria-label="Close page and go back"
                     title="Close (Esc)"
                   >
                     <X className="w-4 h-4 text-[#1B1815]" strokeWidth={2.8} />
-                    <span className="hidden min-[360px]:inline">Close</span>
+                    <span className="hidden sm:inline">Close</span>
                   </button>
                 </div>
               </div>
+
+              {/* Mobile-only clean segmented switcher for WClub VIP / Merch & Dress-Up */}
+              {(activeModal === 'club' || activeModal === 'shop') && (
+                <div
+                  role="tablist"
+                  aria-label="Switch between WClub VIP and Merch & Dress-Up"
+                  className={`sm:hidden mt-1.5 grid grid-cols-2 gap-1 p-0.5 rounded-[10px] border-[1.5px] ${
+                    activeModal === 'club'
+                      ? 'bg-[#FFFDF7] border-[#1E1B18]'
+                      : 'bg-[#211C17] border-[#E5C158]/45'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeModal === 'club'}
+                    onClick={() => {
+                      if (activeModal === 'club') return;
+                      setShopFullscreen(false);
+                      openModalView('club');
+                    }}
+                    className={`min-h-[34px] px-2.5 rounded-[7px] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all border ${
+                      activeModal === 'club'
+                        ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18]'
+                        : 'border-transparent text-white/80 hover:text-white'
+                    }`}
+                  >
+                    <Crown className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                    <span>WClub VIP</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeModal === 'shop'}
+                    onClick={() => {
+                      if (activeModal === 'shop') return;
+                      openModalView('shop');
+                    }}
+                    className={`min-h-[34px] px-2.5 rounded-[7px] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all border ${
+                      activeModal === 'shop'
+                        ? 'bg-[#34C786] text-[#151916] border-[#1E1B18]'
+                        : 'border-transparent text-[#5C5346] hover:text-[#1B1815]'
+                    }`}
+                  >
+                    <Shirt className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                    <span>Merch &amp; Dress-Up</span>
+                  </button>
+                </div>
+              )}
             </div>
             )}
 
@@ -4735,6 +4845,7 @@ export default function App() {
                   onTriggerHaptic={() => triggerHaptic(8)}
                   onQuickDropSignup={handleQuickDropSignup}
                   initialBagOpen={openBagDrawerOnShop}
+                  bagOpenSeq={bagOpenSeq}
                   isStudioFullscreen={shopFullscreen}
                   onToggleStudioFullscreen={setShopFullscreen}
                   hasProfile={Boolean(listenerProfile)}

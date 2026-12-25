@@ -1,6 +1,12 @@
 import { RackOrderCard } from '../data/rackOrders';
 import { getItemById } from '../data/wardrobe';
 import {
+  getMerchProxyPhotoUrl,
+  getProductArtUrl,
+  isOfficialMerchItem,
+} from '../data/productArt';
+import { getCachedMerchCutout, getMerchCutout } from './merchCutouts';
+import {
   getCachedFlatLayPiece,
   getFlatLayPieceDataUrl,
   isFlatLayPiece,
@@ -163,7 +169,15 @@ export async function loadWardrobeItemImage(
 
   const task = (async () => {
     let dataUrl: string | null = null;
-    if (isFlatLayPiece(itemId)) {
+    const proxiedMerch = getMerchProxyPhotoUrl(itemId);
+    if (proxiedMerch) {
+      dataUrl =
+        getCachedMerchCutout(itemId) ||
+        (await getMerchCutout(itemId, proxiedMerch)) ||
+        proxiedMerch;
+    } else if (getProductArtUrl(itemId)) {
+      dataUrl = getProductArtUrl(itemId) ?? null;
+    } else if (isFlatLayPiece(itemId)) {
       dataUrl = getCachedFlatLayPiece(itemId) || (await getFlatLayPieceDataUrl(itemId));
     } else {
       const { get3DItemThumbnail } = await import('../three/thumbnailRenderer3D');
@@ -1021,6 +1035,14 @@ export function paintGarmentInteriorCanvas(
     .map((id) => ({ id, meta: getItemById(id), img: itemImages.get(id) ?? null }))
     .filter((entry) => Boolean(entry.meta));
 
+  // Check for official Shopify merch pieces so they hang front-and-center inside the sleeve
+  const officialMerchEntries = purchasedMetas.filter((p) => isOfficialMerchItem(p.id));
+  const officialMerchTop = officialMerchEntries.find(
+    (p) => p.meta?.merchCategory === 'long-sleeve-shirts' || p.meta?.category === 'tops'
+  );
+  const officialMerchOthers = officialMerchEntries.filter((p) => p !== officialMerchTop);
+  const isOfficialMerchOrder = officialMerchEntries.length > 0;
+
   const outerItem = purchasedMetas.find(
     (p) => p.id === 'croc-blazer' && p.img
   );
@@ -1049,6 +1071,10 @@ export function paintGarmentInteriorCanvas(
   const hatItem = purchasedMetas.find((p) => p.meta?.slot === 'hat' && p.img);
 
   const placedIds = new Set<string>();
+  if (officialMerchTop) placedIds.add(officialMerchTop.id);
+  if (isOfficialMerchOrder && !officialMerchTop) {
+    officialMerchOthers.slice(0, 2).forEach((p) => placedIds.add(p.id));
+  }
   if (outerItem) placedIds.add(outerItem.id);
   if (shirtItem) placedIds.add(shirtItem.id);
   if (trouserItem) placedIds.add(trouserItem.id);
@@ -1061,9 +1087,9 @@ export function paintGarmentInteriorCanvas(
   if (hatItem) placedIds.add(hatItem.id);
 
   const hasCustomOuter = Boolean(outerItem || irlVectorOuter);
-  const hasCustomTop = Boolean(shirtItem || irlVectorTop);
+  const hasCustomTop = Boolean(shirtItem || irlVectorTop || officialMerchTop);
   const isCasualIrlOutfit = Boolean(
-    irlVectorOuter || irlVectorTop || irlVectorBottoms
+    isOfficialMerchOrder || irlVectorOuter || irlVectorTop || irlVectorBottoms
   );
 
   // 1. Base pressed suit / shirt / trousers on hanger only for tailored pieces not already drawn
@@ -1077,10 +1103,28 @@ export function paintGarmentInteriorCanvas(
       Boolean(shirtItem),
       Boolean(trouserItem)
     );
-  } else {
+  } else if (!isOfficialMerchOrder) {
     // If casual IRL order only has bottoms (e.g. boots + jeans), hang a crisp neutral tee above
     if (!hasCustomTop && !hasCustomOuter) {
       drawIrlTopOnHanger(ctx, w, 'irl-waffle-knit-top');
+    }
+  }
+
+  // 1b. Real Shopify official merch photos hanging inside the dry-cleaner garment sleeve!
+  if (officialMerchTop?.img) {
+    drawContainedImage(ctx, officialMerchTop.img, w * 0.5, 392, 650, 560, true);
+  } else if (isOfficialMerchOrder) {
+    // e.g. Boxer Briefs 2-Pack or Bandana-only order: display the real Shopify photos large & centered
+    const featured = officialMerchOthers.slice(0, 2);
+    if (featured.length === 1 && featured[0].img) {
+      drawContainedImage(ctx, featured[0].img, w * 0.5, 445, 540, 540, true);
+    } else if (featured.length >= 2) {
+      if (featured[0].img) {
+        drawContainedImage(ctx, featured[0].img, w * 0.5, 315, 470, 340, true);
+      }
+      if (featured[1].img) {
+        drawContainedImage(ctx, featured[1].img, w * 0.5, 645, 470, 340, true);
+      }
     }
   }
 

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Aperture,
   Crown,
@@ -28,6 +28,11 @@ import { ModalType } from '../types';
 import { DEFAULT_SOUNDCLOUD_CATALOG_COUNT } from '../data/featuredTrackStub';
 import { ToyIconPlate, ToyTone } from './ToyIconPlate';
 import { PWAInstallButton } from './PWAInstallButton';
+import {
+  getUnifiedBagCount,
+  STOREFRONT_BAG_UPDATED_EVENT,
+} from '../dressup/utils/storefrontBag';
+import { LOCKER_UPDATED_EVENT } from '../utils/shopLater';
 
 interface TopHeaderProps {
   mobileMenuOpen: boolean;
@@ -65,6 +70,20 @@ export const TopHeader = React.memo(function TopHeader({
   onTriggerHaptic,
 }: TopHeaderProps) {
   const totalCatalogCount = totalCatalogTracks || DEFAULT_SOUNDCLOUD_CATALOG_COUNT;
+  const [bagCount, setBagCount] = useState<number>(() => getUnifiedBagCount());
+
+  useEffect(() => {
+    const syncBagCount = () => setBagCount(getUnifiedBagCount());
+    syncBagCount();
+    window.addEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBagCount);
+    window.addEventListener(LOCKER_UPDATED_EVENT, syncBagCount);
+    window.addEventListener('storage', syncBagCount);
+    return () => {
+      window.removeEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBagCount);
+      window.removeEventListener(LOCKER_UPDATED_EVENT, syncBagCount);
+      window.removeEventListener('storage', syncBagCount);
+    };
+  }, []);
 
   // Close dropdown on Escape key
   useEffect(() => {
@@ -269,12 +288,17 @@ export const TopHeader = React.memo(function TopHeader({
               }
               onTriggerHaptic(8);
             }}
-            aria-label="Open Bag"
-            title="Bag"
+            aria-label={bagCount > 0 ? `Open Bag (${bagCount} item${bagCount === 1 ? '' : 's'})` : 'Open Bag'}
+            title={bagCount > 0 ? `Bag (${bagCount})` : 'Bag'}
             className="toy-btn toy-brown h-8 px-2 sm:px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.4} />
             <span>Bag</span>
+            {bagCount > 0 && (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#34C786] text-[#063B24] border border-[#063B24]/25 text-[11px] font-mono font-extrabold inline-flex items-center justify-center leading-none tabular-nums shadow-xs">
+                {bagCount > 99 ? '99+' : bagCount}
+              </span>
+            )}
           </button>
 
           <button
@@ -439,10 +463,19 @@ export const TopHeader = React.memo(function TopHeader({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <ToyIconPlate tone={plateTone} size="xs">
-                          <Icon
-                            className={`w-3.5 h-3.5 ${isLightPlate ? 'text-[#1F1207]' : 'text-white'}`}
-                            strokeWidth={2.3}
-                          />
+                          {id === 'club' ? (
+                            <img
+                              src="/assets/aistudio/thewclubbiggs_logo.webp"
+                              alt=""
+                              draggable={false}
+                              className="w-5 h-5 object-contain select-none"
+                            />
+                          ) : (
+                            <Icon
+                              className={`w-3.5 h-3.5 ${isLightPlate ? 'text-[#1F1207]' : 'text-white'}`}
+                              strokeWidth={2.3}
+                            />
+                          )}
                         </ToyIconPlate>
                         <span className="text-[13px] font-semibold text-white truncate">
                           {label}

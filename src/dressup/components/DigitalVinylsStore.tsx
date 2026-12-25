@@ -274,7 +274,11 @@ export const DigitalVinylsStore: React.FC<DigitalVinylsStoreProps> = ({
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bag));
+      const nextSerialized = JSON.stringify(bag);
+      if (window.localStorage.getItem(BAG_STORAGE_KEY) !== nextSerialized) {
+        window.localStorage.setItem(BAG_STORAGE_KEY, nextSerialized);
+        window.dispatchEvent(new CustomEvent(STOREFRONT_BAG_UPDATED_EVENT));
+      }
     } catch {
       // Ignore storage quota errors
     }

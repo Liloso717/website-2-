@@ -11,6 +11,12 @@ import type { IrlModelLook } from '../data/irlModels';
 import type { WardrobeItem } from '../types/wardrobe';
 import type { IrlCheckoutSelection } from './IrlModelStage';
 import { ItemArtwork } from './ItemArtwork';
+import {
+  findShopVariant,
+  formatShopPrice,
+  shopProductToWardrobeItem,
+  useShopCatalog,
+} from '../../services/shopifyShop';
 
 interface IrlMerchPanelProps {
   look: IrlModelLook;
@@ -20,10 +26,10 @@ interface IrlMerchPanelProps {
   onTickSound: () => void;
 }
 
-const STORE_LINK = `${PRINTFUL_STORE_URL}/?utm_source=thewclubbiggs&utm_medium=site&utm_campaign=irl_panel`;
+const FALLBACK_STORE_LINK = `${PRINTFUL_STORE_URL}/?utm_source=thewclubbiggs&utm_medium=site&utm_campaign=irl_panel`;
 
 /**
- * Right-side panel on the IRL model: every official Printful piece with a size
+ * Right-side panel on the IRL model: every official Shopify merch piece with a size
  * picker, Buy (opens the site invoice with that size) and Wear (puts the virtual
  * piece on the model). Starts as a slim tab on phones so the model stays visible.
  */
@@ -34,14 +40,51 @@ export const IrlMerchPanel: React.FC<IrlMerchPanelProps> = ({
   onWear,
   onTickSound,
 }) => {
-  const merch = useMemo(
-    () =>
-      WARDROBE_ITEMS.filter((item) => isOfficialMerchItem(item.id)).map((item) => ({
+  const { storeUrl, products: shopProducts } = useShopCatalog();
+  const activeStoreLink = storeUrl ?? FALLBACK_STORE_LINK;
+
+  const merch = useMemo(() => {
+    const byId = new Map<string, WardrobeItem>();
+    for (const item of WARDROBE_ITEMS) {
+      if (isOfficialMerchItem(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+    const items: WardrobeItem[] = [];
+    const seen = new Set<string>();
+    for (const sp of shopProducts) {
+      const existing = byId.get(sp.itemId);
+      items.push(existing ?? shopProductToWardrobeItem(sp));
+      seen.add(sp.itemId);
+    }
+    for (const [id, item] of byId.entries()) {
+      if (!seen.has(id)) items.push(item);
+    }
+    return items.map((item) => {
+      const baseListing = getItemPartnerListing(item);
+      const liveProduct = shopProducts.find((p) => p.itemId === item.id);
+      const liveSizes =
+        liveProduct && liveProduct.variants.length > 0
+          ? Array.from(
+              new Set(
+                liveProduct.variants.map((v) =>
+                  item.id === 'wcb-printful-bandana' && v.size === 'S'
+                    ? 'S (pet)'
+                    : v.size === 'DEFAULTTITLE'
+                    ? 'OS'
+                    : v.size
+                )
+              )
+            )
+          : baseListing.sizes;
+      return {
         item,
-        listing: getItemPartnerListing(item),
-      })),
-    []
-  );
+        liveProduct,
+        listing: { ...baseListing, sizes: liveSizes.length > 0 ? liveSizes : baseListing.sizes },
+      };
+    });
+  }, [shopProducts]);
+
   const [open, setOpen] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : false
   );
@@ -100,9 +143,16 @@ export const IrlMerchPanel: React.FC<IrlMerchPanelProps> = ({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-2">
-        {merch.map(({ item, listing }) => {
+        {merch.map(({ item, liveProduct, listing }) => {
           const chosenSize = sizes[item.id] ?? listing.sizes[0] ?? 'OS';
           const isWorn = wornItemIds.includes(item.id);
+          const shopVariant = findShopVariant(shopProducts, item.id, chosenSize);
+          const displayPrice = shopVariant
+            ? formatShopPrice(shopVariant.price, shopVariant.currency)
+            : `$${item.price.toFixed(2)}`;
+          const displayName = item.variant
+            ? `${item.variant.groupName} · ${item.variant.label}`
+            : liveProduct?.title || item.name;
           return (
             <div key={item.id} className="rounded-xl bg-[#F5F7FF] border border-[#0D2F8A]/12 p-2">
               <div className="flex items-center gap-2">
@@ -111,17 +161,17 @@ export const IrlMerchPanel: React.FC<IrlMerchPanelProps> = ({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[12px] font-bold text-[#111111] leading-snug line-clamp-2">
-                    {item.variant ? `${item.variant.groupName} · ${item.variant.label}` : item.name}
+                    {displayName}
                   </div>
                   <div className="font-mono text-[12px] font-extrabold text-[#0D2F8A] tabular-nums mt-0.5">
-                    ${item.price.toFixed(2)}
+                    {displayPrice}
                   </div>
                 </div>
               </div>
 
               <div
                 role="radiogroup"
-                aria-label={`Size for ${item.name}`}
+                aria-label={`Size for ${displayName}`}
                 className="mt-1.5 flex items-center gap-1 flex-wrap"
               >
                 {listing.sizes.map((size) => {
@@ -187,13 +237,13 @@ export const IrlMerchPanel: React.FC<IrlMerchPanelProps> = ({
       </div>
 
       <a
-        href={STORE_LINK}
+        href={activeStoreLink}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => onTickSound()}
         className="shrink-0 h-10 border-t border-[#0D2F8A]/15 text-[12px] font-bold text-[#0D2F8A] hover:bg-[#EEF3FF] inline-flex items-center justify-center gap-1 transition-colors"
       >
-        <span>See the full Printful store</span>
+        <span>Visit Official Store</span>
         <ArrowUpRight className="w-3.5 h-3.5" />
       </a>
     </aside>

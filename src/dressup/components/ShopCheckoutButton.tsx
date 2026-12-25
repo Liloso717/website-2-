@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ShoppingBag } from 'lucide-react';
+import { ExternalLink, ShoppingBag } from 'lucide-react';
 import {
   createCheckout,
   findShopVariant,
@@ -18,6 +18,7 @@ interface ShopCheckoutButtonProps {
   /** Every line must exist in the shop; filter with findShopVariant first */
   lines: ShopLine[];
   className?: string;
+  captionClassName?: string;
   onStart?: () => void;
 }
 
@@ -26,6 +27,7 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
   products,
   lines,
   className = '',
+  captionClassName = 'text-neutral-500',
   onStart,
 }) => {
   const [busy, setBusy] = useState(false);
@@ -53,6 +55,7 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
   const total = priced.reduce((sum, { l, v }) => sum + (v?.price ?? 0) * l.qty, 0);
   const currency = priced[0]?.v?.currency ?? 'USD';
   const soldOut = priced.some(({ v }) => !v?.available);
+  const formattedTotal = formatShopPrice(total, currency);
 
   const start = async () => {
     if (busy) return;
@@ -76,7 +79,12 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
     }
   };
 
-  const look = `w-full min-h-12 px-4 py-2 rounded-xl inline-flex items-center justify-center gap-2 text-[14px] font-extrabold transition-colors ${className}`;
+  const defaultTone =
+    className.trim().length > 0
+      ? className
+      : 'bg-[#34C786] hover:bg-[#23B574] text-[#063B24] border border-[#1B1815]/20 shadow-xs';
+  const look = `w-full min-h-12 px-4 py-2 rounded-xl inline-flex items-center justify-center gap-2 text-[14px] font-extrabold tracking-tight transition-colors whitespace-nowrap ${defaultTone}`;
+
   return (
     <div>
       <p role="alert" className={error ? 'mb-1.5 text-[13px] leading-snug font-bold text-[#B91C1C]' : 'hidden'}>
@@ -84,7 +92,11 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
       </p>
       {embedUrl ? (
         <a href={embedUrl} target="_blank" rel="noopener noreferrer" className={look}>
-          Open checkout
+          <ShoppingBag className="w-4 h-4 shrink-0" />
+          <span>Open Shopify Checkout</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono-tabular">{formattedTotal}</span>
+          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
         </a>
       ) : (
         <button
@@ -95,11 +107,21 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
           className={`${look} cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`}
         >
           <ShoppingBag className="w-4 h-4 shrink-0" />
-          {busy ? 'Opening checkout…' : soldOut ? 'Sold out in this size' : `Checkout · ${formatShopPrice(total, currency)}`}
+          {busy ? (
+            <span>Opening checkout…</span>
+          ) : soldOut ? (
+            <span>Sold out in this size</span>
+          ) : (
+            <>
+              <span>Checkout</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">{formattedTotal}</span>
+            </>
+          )}
         </button>
       )}
-      <p className="mt-1.5 text-[12px] leading-snug text-[#475569]">
-        Secure payment on Shopify. Shipping and tax are added there.
+      <p className={`mt-1.5 text-[12px] leading-snug ${captionClassName}`}>
+        Secure payment on Shopify · shipping &amp; tax calculated at checkout
       </p>
     </div>
   );
