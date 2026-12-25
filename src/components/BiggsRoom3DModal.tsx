@@ -65,7 +65,6 @@ export interface BiggsRoom3DModalProps {
   onClose: () => void;
   runtimeSync: RoomRuntimeSync;
   onTriggerHaptic?: (pattern?: number | number[]) => void;
-  onOpenFullShowroom?: () => void;
   onOpenDressUpWithItem?: (itemId: string) => void;
 }
 
@@ -194,7 +193,6 @@ export function BiggsRoom3DModal({
   onClose,
   runtimeSync,
   onTriggerHaptic,
-  onOpenFullShowroom,
   onOpenDressUpWithItem,
 }: BiggsRoom3DModalProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -811,21 +809,6 @@ export function BiggsRoom3DModal({
                 </span>
               )}
             </button>
-
-            {onOpenFullShowroom && (
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic?.(8);
-                  onOpenFullShowroom();
-                }}
-                className={`border rounded-full px-2.5 py-1 text-[11px] font-semibold hidden sm:flex items-center gap-1 shadow-sm transition-all cursor-pointer ${glassSurface}`}
-                title="Open full-screen 3D Locker Room"
-              >
-                <Store className="w-3 h-3" />
-                <span>Lockers</span>
-              </button>
-            )}
 
             {runtimeSync.isPlayingMusic && (
               <span className={`px-1.5 py-0.5 text-[10px] font-semibold flex items-center gap-1 ${subText}`}>
