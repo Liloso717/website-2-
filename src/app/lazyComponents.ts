@@ -98,12 +98,6 @@ export const FanBookingChatWidget = lazyWithRetry(() =>
   }))
 );
 
-export const TipArtistDialog = lazyWithRetry(() =>
-  import('../components/TipArtistDialog').then((m) => ({
-    default: m.TipArtistDialog,
-  }))
-);
-
 export const SiteIndexModal = lazyWithRetry(() =>
   import('../components/SiteIndexModal').then((m) => ({
     default: m.SiteIndexModal,
