@@ -43,6 +43,92 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export class OrthographicCamera extends Object3D {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+    near: number;
+    far: number;
+    zoom: number;
+    updateProjectionMatrix(): void;
+    constructor(
+      left?: number,
+      right?: number,
+      top?: number,
+      bottom?: number,
+      near?: number,
+      far?: number
+    );
+  }
+
+  export class Clock {
+    constructor(autoStart?: boolean);
+    getDelta(): number;
+    getElapsedTime(): number;
+    start(): void;
+    stop(): void;
+  }
+
+  export class KeyframeTrack {
+    name: string;
+    times: Float32Array;
+    values: Float32Array;
+    constructor(name: string, times: ArrayLike<number>, values: ArrayLike<number>);
+  }
+
+  export class NumberKeyframeTrack extends KeyframeTrack {}
+  export class VectorKeyframeTrack extends KeyframeTrack {}
+  export class QuaternionKeyframeTrack extends KeyframeTrack {}
+
+  export class AnimationClip {
+    name: string;
+    duration: number;
+    tracks: KeyframeTrack[];
+    constructor(name?: string, duration?: number, tracks?: KeyframeTrack[]);
+  }
+
+  export class AnimationAction {
+    [key: string]: any;
+    timeScale: number;
+    clampWhenFinished: boolean;
+    play(): this;
+    stop(): this;
+    reset(): this;
+    fadeIn(duration: number): this;
+    fadeOut(duration: number): this;
+    crossFadeTo(fadeInAction: AnimationAction, duration: number, warp?: boolean): this;
+    setLoop(mode: number, repetitions: number): this;
+    setEffectiveWeight(weight: number): this;
+    setEffectiveTimeScale(timeScale: number): this;
+    isRunning(): boolean;
+  }
+
+  export class AnimationMixer {
+    constructor(root: Object3D);
+    clipAction(clip: AnimationClip, optionalRoot?: Object3D): AnimationAction;
+    update(deltaTime: number): this;
+    stopAllAction(): this;
+  }
+
+  export class LineSegments<TGeometry = any, TMaterial = Material | Material[]> extends Object3D {
+    constructor(geometry?: TGeometry, material?: TMaterial);
+    geometry: TGeometry;
+    material: TMaterial;
+  }
+
+  export class EdgesGeometry extends BufferGeometry {
+    constructor(geometry?: BufferGeometry, thresholdAngle?: number);
+  }
+
+  export class LineBasicMaterial extends Material {
+    constructor(...args: any[]);
+  }
+
+  export class MeshLambertMaterial extends Material {
+    constructor(...args: any[]);
+  }
+
   export class WebGLRenderer {
     [key: string]: any;
     constructor(...args: any[]);
@@ -258,6 +344,9 @@ declare module 'three' {
   export const UnsignedByteType: any;
   export const AdditiveBlending: any;
   export const NormalBlending: any;
+  export const LoopRepeat: number;
+  export const LoopOnce: number;
+  export const EquirectangularReflectionMapping: any;
 }
 
 declare module 'three/addons/loaders/GLTFLoader.js' {

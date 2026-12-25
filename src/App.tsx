@@ -218,6 +218,7 @@ import {
   SiteSearchModal,
   SiteIndexModal,
   LoyaltyRewardsModal,
+  BiggsRoom3DModal,
   FanBookingChatWidget,
   TipArtistDialog,
 } from './app/lazyComponents';
@@ -4369,7 +4370,7 @@ export default function App() {
             className={`fixed inset-0 z-50 flex ${
               activeModal === 'shop' && !shopFullscreen
                 ? 'items-start pt-1.5 px-1 sm:items-center sm:p-6'
-                : activeModal === 'shop' && shopFullscreen
+                : (activeModal === 'shop' && shopFullscreen) || activeModal === 'room'
                 ? 'items-center p-0'
                 : 'items-end sm:items-center p-0 sm:p-6'
             } justify-center bg-black/80`}
@@ -4406,7 +4407,7 @@ export default function App() {
                   : { type: 'spring', stiffness: 390, damping: 32 }
               }
               className={`origin-bottom sm:origin-center relative w-full ${
-                activeModal === 'shop' && shopFullscreen
+                (activeModal === 'shop' && shopFullscreen) || activeModal === 'room'
                   ? 'max-w-none h-[100dvh] max-h-[100dvh] rounded-none border-0 p-0 overflow-hidden'
                   : `${
                       activeModal === 'shop'
@@ -4422,7 +4423,9 @@ export default function App() {
                         : 'max-w-3xl p-3 sm:p-7 rounded-t-[24px] sm:rounded-[28px] max-h-[96dvh] sm:max-h-[92dvh]'
                     } border-b-0 sm:border-b overflow-y-auto overscroll-y-contain pb-safe`
               } ${
-                activeModal === 'music'
+                activeModal === 'room'
+                  ? 'bg-transparent border-0'
+                  : activeModal === 'music'
                   ? 'crystal-modal-surface border text-[#161D2A]'
                   : activeModal === 'calendar'
                   ? 'lg-calendar-modal border text-[#11151E]'
@@ -4441,7 +4444,7 @@ export default function App() {
               }`}
               onClick={(e) => e.stopPropagation()}
             >
-            {!(activeModal === 'shop' && shopFullscreen) && activeModal !== 'shop' && (
+            {!(activeModal === 'shop' && shopFullscreen) && activeModal !== 'shop' && activeModal !== 'room' && (
             <div
               className={`w-12 h-1 rounded-full mx-auto mb-3 sm:hidden shrink-0 ${
                 activeModal === 'music' ||
@@ -4466,7 +4469,8 @@ export default function App() {
               activeModal !== 'rewards' &&
               activeModal !== 'talent' &&
               activeModal !== 'club' &&
-              activeModal !== 'Lookbook' && (
+              activeModal !== 'Lookbook' &&
+              activeModal !== 'room' && (
               <div
                 className={`pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-2/3 h-[1px] ${
                   activeModal === 'bio'
@@ -4477,7 +4481,7 @@ export default function App() {
             )}
 
             {/* STICKY COMPACT MODAL HEADER BAR (EASY-TO-READ CLOSE & NAVIGATION) */}
-            {!(activeModal === 'shop' && shopFullscreen) && (
+            {!(activeModal === 'shop' && shopFullscreen) && activeModal !== 'room' && (
             <div
               className={`sticky ${
                 activeModal === 'shop'
@@ -4753,6 +4757,23 @@ export default function App() {
                   onAdvertiseBrand={() => {
                     setShopFullscreen(false);
                     openBookMe({ type: 'Virtual Brand Ambassador' });
+                  }}
+                />
+              )}
+
+              {activeModal === 'room' && (
+                <BiggsRoom3DModal
+                  onClose={() => {
+                    setActiveModal(null);
+                    triggerHaptic(8);
+                  }}
+                  onTriggerHaptic={triggerHaptic}
+                  runtimeSync={{
+                    isPlayingMusic: isPlaying,
+                    currentTrackTitle: trackInfo?.title,
+                    activeVisitorsCount: activePresenceRecords.length,
+                    completedTasksCount: listenerProfile?.completedTaskIds?.length ?? 0,
+                    userDisplayName: listenerProfile?.displayName || currentUser?.displayName || undefined,
                   }}
                 />
               )}
@@ -5444,7 +5465,13 @@ export default function App() {
             playerVolume={playerVolume}
             heroScrollOpacity={heroScrollOpacity}
             mobileMenuOpen={mobileMenuOpen}
-            hidden={Boolean(pendingBooking || mobileMenuOpen || siteSearchOpen || activeModal === 'shop')}
+            hidden={Boolean(
+              pendingBooking ||
+                mobileMenuOpen ||
+                siteSearchOpen ||
+                activeModal === 'shop' ||
+                activeModal === 'room'
+            )}
             isModalOpen={Boolean(activeModal)}
             isMusicModalOpen={activeModal === 'music'}
             bringUpTrigger={ipodBringUpSeq}

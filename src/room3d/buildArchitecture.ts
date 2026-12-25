@@ -1,0 +1,917 @@
+import * as THREE from 'three';
+import type { VillaTextures } from './textures';
+
+export interface InteractiveZoneHit {
+  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom';
+  label: string;
+}
+
+export interface VillaArchitectureHandle {
+  group: THREE.Group;
+  cutawayRoofGroup: THREE.Group;
+  frontGlassMeshes: THREE.Mesh[];
+  interiorLights: THREE.PointLight[];
+  exteriorLights: THREE.PointLight[];
+  emissiveWarmMaterials: THREE.MeshStandardMaterial[];
+  cobblestoneMat: THREE.MeshStandardMaterial;
+  monitorMat: THREE.MeshStandardMaterial;
+  grassBlades: THREE.Object3D[];
+  interactables: THREE.Object3D[];
+  stairwayConfig: {
+    xCenter: number;
+    bottomZ: number;
+    topZ: number;
+    bottomY: number;
+    topY: number;
+  };
+}
+
+function tagInteractable(obj: THREE.Object3D, hit: InteractiveZoneHit, list: THREE.Object3D[]) {
+  obj.userData.villaAction = hit.action;
+  obj.userData.villaLabel = hit.label;
+  list.push(obj);
+}
+
+function shadowBox(
+  w: number,
+  h: number,
+  d: number,
+  mat: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  cast = true,
+  receive = true
+): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  return m;
+}
+
+export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectureHandle {
+  const group = new THREE.Group();
+  const cutawayRoofGroup = new THREE.Group();
+  const frontGlassMeshes: THREE.Mesh[] = [];
+  const interiorLights: THREE.PointLight[] = [];
+  const exteriorLights: THREE.PointLight[] = [];
+  const emissiveWarmMaterials: THREE.MeshStandardMaterial[] = [];
+  const grassBlades: THREE.Object3D[] = [];
+  const interactables: THREE.Object3D[] = [];
+
+  // Core architectural PBR materials matching IMG_4312
+  const concreteLightMat = new THREE.MeshStandardMaterial({
+    color: 0xe3dfd7,
+    map: textures.concrete,
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  const concreteMidMat = new THREE.MeshStandardMaterial({
+    color: 0xc2beb6,
+    map: textures.concrete,
+    roughness: 0.88,
+    metalness: 0.03,
+  });
+  const concreteDarkPlinthMat = new THREE.MeshStandardMaterial({
+    color: 0x3b3e45,
+    roughness: 0.85,
+    metalness: 0.08,
+  });
+  const mullionMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1f26,
+    roughness: 0.36,
+    metalness: 0.72,
+  });
+  const darkMetalMat = new THREE.MeshStandardMaterial({
+    color: 0x22262d,
+    roughness: 0.42,
+    metalness: 0.65,
+  });
+  const chromeMat = new THREE.MeshStandardMaterial({
+    color: 0xdce3ec,
+    roughness: 0.16,
+    metalness: 0.92,
+  });
+  const brushedGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xd8b15a,
+    roughness: 0.25,
+    metalness: 0.88,
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xbdd4df,
+    roughness: 0.06,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.24,
+    transmission: 0.0,
+    reflectivity: 0.9,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const balconyGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x8fb4b8,
+    roughness: 0.08,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0.36,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const interiorWallMat = new THREE.MeshStandardMaterial({
+    color: 0xeeeae2,
+    roughness: 0.9,
+    metalness: 0.0,
+  });
+  const oakFloorMat = new THREE.MeshStandardMaterial({
+    map: textures.oakWood,
+    roughness: 0.64,
+    metalness: 0.04,
+  });
+  const walnutMat = new THREE.MeshStandardMaterial({
+    color: 0x5c3c24,
+    roughness: 0.52,
+    metalness: 0.06,
+  });
+  const showroomFloorMat = new THREE.MeshStandardMaterial({
+    map: textures.showroomFloor,
+    roughness: 0.34,
+    metalness: 0.06,
+  });
+  const monogramWallMat = new THREE.MeshStandardMaterial({
+    map: textures.biggsMonogramWall,
+    roughness: 0.68,
+    metalness: 0.08,
+  });
+  const cobblestoneMat = new THREE.MeshStandardMaterial({
+    map: textures.cobblestone,
+    bumpMap: textures.cobblestoneBump,
+    bumpScale: 0.035,
+    roughness: 0.86,
+    metalness: 0.04,
+  });
+  const gravelMat = new THREE.MeshStandardMaterial({
+    map: textures.gravel,
+    roughness: 0.95,
+    metalness: 0.0,
+  });
+  const lawnMat = new THREE.MeshStandardMaterial({
+    color: 0x537342,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const warmGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3dc,
+    emissive: 0xffd28e,
+    emissiveIntensity: 1.5,
+    roughness: 0.3,
+  });
+  emissiveWarmMaterials.push(warmGlowMat);
+
+  // =========================================================
+  // 1. ARCHITECTURAL DIORAMA PLINTH & LANDSCAPING (y <= 0)
+  // =========================================================
+  const plinth = shadowBox(14.8, 0.56, 11.4, concreteDarkPlinthMat, -0.3, -0.32, 0.95, false, true);
+  group.add(plinth);
+  const plinthLip = shadowBox(14.92, 0.08, 11.52, concreteMidMat, -0.3, -0.04, 0.95, false, true);
+  group.add(plinthLip);
+
+  // Main cobblestone driveway (left + foreground)
+  const driveway = shadowBox(11.4, 0.04, 11.1, cobblestoneMat, -1.9, 0.01, 0.95, false, true);
+  group.add(driveway);
+
+  // Crushed limestone gravel bed hugging the front-right glass showroom
+  const gravelBed = shadowBox(7.2, 0.055, 2.35, gravelMat, 2.35, 0.015, 2.95, false, true);
+  group.add(gravelBed);
+  // Concrete curb border along gravel bed
+  const gravelCurbFront = shadowBox(7.25, 0.07, 0.1, concreteMidMat, 2.35, 0.025, 4.15, true, true);
+  const gravelCurbLeft = shadowBox(0.1, 0.07, 2.4, concreteMidMat, -1.25, 0.025, 2.95, true, true);
+  group.add(gravelCurbFront, gravelCurbLeft);
+
+  // Right-side patio tiles & lawn strip (matching bottom-right of IMG_4312)
+  const rightPatio = shadowBox(3.4, 0.05, 6.2, concreteLightMat, 5.3, 0.015, -1.4, false, true);
+  group.add(rightPatio);
+  const lawnStrip = shadowBox(3.4, 0.045, 4.7, lawnMat, 5.3, 0.012, 4.1, false, true);
+  group.add(lawnStrip);
+
+  // 2 Modern rectangular concrete stepping stones on right lawn/gravel transition
+  const step1 = shadowBox(1.55, 0.06, 0.62, concreteLightMat, 4.95, 0.032, 4.75, true, true);
+  step1.rotation.y = 0.08;
+  const step2 = shadowBox(1.55, 0.06, 0.62, concreteLightMat, 4.55, 0.032, 5.65, true, true);
+  step2.rotation.y = 0.08;
+  group.add(step1, step2);
+
+  // Ornamental grass tufts in the gravel bed (exact detail from IMG_4312)
+  const tuftCoords: [number, number][] = [
+    [-0.25, 2.45],
+    [1.1, 2.9],
+    [2.6, 3.3],
+    [4.15, 3.55],
+    [5.55, 2.8],
+  ];
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x5c6844, roughness: 0.85 });
+  const dryGrassMat = new THREE.MeshStandardMaterial({ color: 0x8e7d5c, roughness: 0.88 });
+  tuftCoords.forEach(([gx, gz], idx) => {
+    const tuft = new THREE.Group();
+    tuft.position.set(gx, 0.04, gz);
+    for (let b = 0; b < 11; b++) {
+      const angle = (b / 11) * Math.PI * 2 + idx * 0.4;
+      const blade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.035, 0.34 + (b % 3) * 0.08, 4),
+        b % 3 === 0 ? dryGrassMat : grassMat
+      );
+      blade.position.set(Math.cos(angle) * 0.09, 0.14, Math.sin(angle) * 0.09);
+      blade.rotation.z = -Math.cos(angle) * 0.45;
+      blade.rotation.x = Math.sin(angle) * 0.45;
+      blade.castShadow = true;
+      tuft.add(blade);
+    }
+    group.add(tuft);
+    grassBlades.push(tuft);
+  });
+
+  // =========================================================
+  // 2. GROUND FLOOR STRUCTURE (y = 0.02 .. 3.20)
+  // =========================================================
+  // Left wing concrete back & side enclosure (Garage + Entry)
+  group.add(
+    shadowBox(6.4, 3.18, 0.32, concreteMidMat, -3.7, 1.61, -3.76),
+    shadowBox(0.32, 3.18, 5.2, concreteMidMat, -6.76, 1.61, -1.2),
+    // Recessed garage wall
+    shadowBox(3.7, 3.18, 0.25, concreteMidMat, -4.85, 1.61, 0.35),
+    // Charcoal sectional garage door
+    shadowBox(2.95, 2.45, 0.12, darkMetalMat, -4.85, 1.24, 0.48)
+  );
+  // Horizontal grooves on garage door
+  for (let i = 0; i < 4; i++) {
+    group.add(shadowBox(2.96, 0.03, 0.14, mullionMat, -4.85, 0.55 + i * 0.56, 0.49, false, false));
+  }
+
+  // Cantilevered concrete carport beam extending left (iconic detail in IMG_4312)
+  group.add(shadowBox(4.8, 0.28, 3.2, concreteLightMat, -5.0, 3.26, 0.3));
+
+  // Entry vestibule + dark front door + welcome mat + 2 tall dark planters
+  group.add(
+    shadowBox(2.3, 0.14, 1.7, concreteMidMat, -1.9, 0.07, 0.95, true, true), // Entry step
+    shadowBox(2.15, 3.18, 0.22, darkMetalMat, -1.9, 1.61, 0.18), // Dark entry facade
+    shadowBox(1.12, 2.48, 0.1, mullionMat, -1.9, 1.38, 0.3), // Front door leaf
+    shadowBox(0.04, 1.15, 0.08, chromeMat, -1.48, 1.35, 0.38, false, false), // Door pull handle
+    shadowBox(0.88, 0.025, 0.52, new THREE.MeshStandardMaterial({ color: 0x9c7651, roughness: 0.95 }), -1.9, 0.155, 0.98, false, true)
+  );
+  // Two tall matte-black cylindrical planters flanking the front door
+  [-2.82, -0.96].forEach((px, idx) => {
+    const planter = new THREE.Group();
+    planter.position.set(px, 0.14, 1.2);
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.19, 0.68, 16),
+      mullionMat
+    );
+    pot.position.y = 0.34;
+    pot.castShadow = true;
+    pot.receiveShadow = true;
+    planter.add(pot);
+    for (let s = 0; s < 14; s++) {
+      const ang = (s / 14) * Math.PI * 2 + idx;
+      const stalk = new THREE.Mesh(
+        new THREE.ConeGeometry(0.025, 0.62 + (s % 4) * 0.1, 4),
+        s % 2 === 0 ? grassMat : dryGrassMat
+      );
+      stalk.position.set(Math.cos(ang) * 0.07, 0.85, Math.sin(ang) * 0.07);
+      stalk.rotation.z = -Math.cos(ang) * 0.3;
+      stalk.rotation.x = Math.sin(ang) * 0.3;
+      stalk.castShadow = true;
+      planter.add(stalk);
+    }
+    group.add(planter);
+    grassBlades.push(planter);
+  });
+
+  // Partition pillar between entrance & glass showroom
+  group.add(shadowBox(0.45, 3.18, 0.52, concreteMidMat, -0.62, 1.61, 1.62));
+  group.add(shadowBox(0.26, 3.18, 5.2, interiorWallMat, -0.68, 1.61, -1.1));
+
+  // =========================================================
+  // 3. GROUND FLOOR — BIGGS PRIVATE FASHION SHOWROOM
+  //    (x: -0.55 .. +5.75, z: -3.72 .. +1.80)
+  // =========================================================
+  const showroomFloor = shadowBox(6.35, 0.06, 5.6, showroomFloorMat, 2.6, 0.03, -0.95, false, true);
+  group.add(showroomFloor);
+
+  // Back wall: Iconic Navy "Biggs" Monogram Feature Wall!
+  const backShowroomWall = shadowBox(6.4, 3.18, 0.24, monogramWallMat, 2.6, 1.61, -3.76, true, true);
+  group.add(backShowroomWall);
+  // Right-back partial concrete corner wall (matches right pillar in IMG_4312)
+  group.add(shadowBox(0.32, 3.18, 1.25, concreteMidMat, 5.76, 1.61, -3.15));
+
+  // Glowing Illuminated White "Biggs" Sign high on the monogram wall
+  const neonSignMat = new THREE.MeshBasicMaterial({
+    map: textures.biggsNeonSign,
+    transparent: true,
+    depthWrite: false,
+  });
+  const neonSign = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.64), neonSignMat);
+  neonSign.position.set(2.55, 2.58, -3.59);
+  group.add(neonSign);
+
+  // Backlit Full-Length Showroom Mirror on the monogram wall
+  const mirrorGroup = new THREE.Group();
+  mirrorGroup.position.set(2.55, 1.26, -3.61);
+  const mirrorBacklight = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.98, 0.04), warmGlowMat);
+  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.9, 0.06), chromeMat);
+  mirrorFrame.position.z = 0.02;
+  const mirrorGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.78, 1.8),
+    new THREE.MeshStandardMaterial({
+      color: 0xdbe7f2,
+      roughness: 0.05,
+      metalness: 0.95,
+    })
+  );
+  mirrorGlass.position.z = 0.055;
+  mirrorGroup.add(mirrorBacklight, mirrorFrame, mirrorGlass);
+  tagInteractable(mirrorGroup, { action: 'showroom', label: 'Biggs Showroom Mirror' }, interactables);
+  group.add(mirrorGroup);
+
+  // Structural white cylindrical corner column inside front-right glass corner (IMG_4312!)
+  const gfCornerCol = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 3.18, 20),
+    concreteLightMat
+  );
+  gfCornerCol.position.set(5.36, 1.61, 1.42);
+  gfCornerCol.castShadow = true;
+  gfCornerCol.receiveShadow = true;
+  group.add(gfCornerCol);
+
+  // Glass Jewelry Display Vitrine Case (front-left of showroom, matching IMG_4312)
+  const jewelryCase = new THREE.Group();
+  jewelryCase.position.set(1.55, 0.06, 0.48);
+  const darkMarbleMat = new THREE.MeshStandardMaterial({
+    color: 0x1e2026,
+    roughness: 0.25,
+    metalness: 0.2,
+  });
+  jewelryCase.add(
+    shadowBox(1.18, 0.66, 0.58, darkMarbleMat, 0, 0.33, 0),
+    shadowBox(1.2, 0.04, 0.6, brushedGoldMat, 0, 0.67, 0),
+    shadowBox(1.14, 0.44, 0.54, glassMat, 0, 0.91, 0, false, false),
+    shadowBox(1.16, 0.025, 0.56, mullionMat, 0, 1.13, 0, false, false)
+  );
+  // Miniature velvet jewelry busts & gold chains inside the display case
+  [-0.34, 0, 0.34].forEach((jx) => {
+    const bust = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 8), darkMarbleMat);
+    bust.position.set(jx, 0.78, 0);
+    const chainRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 16), brushedGoldMat);
+    chainRing.position.set(jx, 0.81, 0.03);
+    chainRing.rotation.x = 0.6;
+    jewelryCase.add(bust, chainRing);
+  });
+  tagInteractable(jewelryCase, { action: 'showroom', label: 'Jewelry Display Case' }, interactables);
+  group.add(jewelryCase);
+
+  // Rolling Chrome Streetwear Garment Rack (center-front of showroom, matching IMG_4312!)
+  const rackGroup = new THREE.Group();
+  rackGroup.position.set(3.25, 0.06, 0.72);
+  rackGroup.rotation.y = -0.14;
+  // Base & wheels
+  rackGroup.add(
+    shadowBox(1.55, 0.035, 0.46, chromeMat, 0, 0.08, 0),
+    shadowBox(0.035, 1.48, 0.035, chromeMat, -0.74, 0.82, 0),
+    shadowBox(0.035, 1.48, 0.035, chromeMat, 0.74, 0.82, 0),
+    shadowBox(1.56, 0.035, 0.035, chromeMat, 0, 1.54, 0)
+  );
+  // 4 casters
+  [
+    [-0.7, -0.18],
+    [0.7, -0.18],
+    [-0.7, 0.18],
+    [0.7, 0.18],
+  ].forEach(([wx, wz]) => {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), mullionMat);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(wx, 0.04, wz);
+    rackGroup.add(wheel);
+  });
+  // Hanging colorful streetwear garments (red/black graphic, cyan-teal, white, navy, cream)
+  const garmentPalette = [0xc4202e, 0x1c1e24, 0x1ca5b8, 0xf2ede4, 0xc82633, 0x22385a, 0x1ea99f, 0x18191e, 0xeae4da];
+  garmentPalette.forEach((col, i) => {
+    const gx = -0.6 + i * 0.15;
+    const gMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.78 });
+    const garment = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.88 + (i % 3) * 0.08, 0.36), gMat);
+    garment.position.set(gx, 1.02, 0);
+    garment.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.06;
+    garment.castShadow = true;
+    rackGroup.add(garment);
+  });
+  tagInteractable(rackGroup, { action: 'showroom', label: 'Biggs Streetwear Rack' }, interactables);
+  group.add(rackGroup);
+
+  // Showroom Design Worktable (mid-right of showroom)
+  const workTable = new THREE.Group();
+  workTable.position.set(4.15, 0.06, -1.25);
+  workTable.add(
+    shadowBox(1.75, 0.08, 0.88, walnutMat, 0, 0.78, 0),
+    shadowBox(0.06, 0.76, 0.06, mullionMat, -0.78, 0.38, -0.36),
+    shadowBox(0.06, 0.76, 0.06, mullionMat, 0.78, 0.38, -0.36),
+    shadowBox(0.06, 0.76, 0.06, mullionMat, -0.78, 0.38, 0.36),
+    shadowBox(0.06, 0.76, 0.06, mullionMat, 0.78, 0.38, 0.36),
+    // Folded lookbook & streetwear pieces on table
+    shadowBox(0.45, 0.06, 0.34, new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.8 }), -0.38, 0.85, 0.05),
+    shadowBox(0.38, 0.09, 0.32, new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 }), 0.22, 0.86, -0.06),
+    shadowBox(0.28, 0.04, 0.22, new THREE.MeshStandardMaterial({ color: 0xc82633, roughness: 0.85 }), 0.52, 0.84, 0.16)
+  );
+  group.add(workTable);
+
+  // Plush Round Navy Velvet Accent Armchair with Gold Ring Base (front-right corner, IMG_4312!)
+  const velvetChair = new THREE.Group();
+  velvetChair.position.set(4.82, 0.06, 0.56);
+  velvetChair.rotation.y = -2.35;
+  const velvetMat = new THREE.MeshStandardMaterial({ color: 0x24344d, roughness: 0.88, metalness: 0.04 });
+  const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.45, 0.07, 20), brushedGoldMat);
+  chairBase.position.y = 0.035;
+  const chairSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.44, 0.34, 20), velvetMat);
+  chairSeat.position.y = 0.24;
+  chairSeat.castShadow = true;
+  const chairBack = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.46, 0.46, 0.42, 20, 1, true, Math.PI * 0.22, Math.PI * 1.56),
+    new THREE.MeshStandardMaterial({ color: 0x24344d, roughness: 0.88, side: THREE.DoubleSide })
+  );
+  chairBack.position.y = 0.56;
+  velvetChair.add(chairBase, chairSeat, chairBack);
+  tagInteractable(velvetChair, { action: 'showroom', label: 'Velvet Showroom Chair' }, interactables);
+  group.add(velvetChair);
+
+  // Tailor's Dress Form Mannequin + Back Wall Garment Rack + Potted Ficus Tree
+  const mannequin = new THREE.Group();
+  mannequin.position.set(3.85, 0.06, -2.85);
+  const manBase = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 14), brushedGoldMat);
+  manBase.position.y = 0.02;
+  const manPole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.05, 10), brushedGoldMat);
+  manPole.position.y = 0.54;
+  const manTorso = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19, 0.14, 0.62, 14),
+    new THREE.MeshStandardMaterial({ color: 0x1d2028, roughness: 0.85 })
+  );
+  manTorso.position.y = 1.24;
+  manTorso.castShadow = true;
+  mannequin.add(manBase, manPole, manTorso);
+  group.add(mannequin);
+
+  // Potted Indoor Ficus Tree near mirror
+  const ficus = new THREE.Group();
+  ficus.position.set(1.42, 0.06, -3.02);
+  const ficusPot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.46, 14), concreteMidMat);
+  ficusPot.position.y = 0.23;
+  const ficusTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 8), walnutMat);
+  ficusTrunk.position.y = 0.78;
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
+  const leafCoords: [number, number, number, number][] = [
+    [0, 1.38, 0, 0.34],
+    [0.18, 1.22, 0.12, 0.24],
+    [-0.18, 1.25, -0.08, 0.26],
+    [0.06, 1.56, -0.1, 0.22],
+  ];
+  leafCoords.forEach(([lx, ly, lz, r]) => {
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMat);
+    crown.position.set(lx, ly, lz);
+    crown.castShadow = true;
+    ficus.add(crown);
+  });
+  ficus.add(ficusPot, ficusTrunk);
+  group.add(ficus);
+
+  // Ground Floor Wrap-Around Glass Windows + Dark Aluminum Mullions
+  // Front glass wall (z = 1.78, x from -0.4 to +5.72)
+  const gfFrontGlass = new THREE.Mesh(new THREE.PlaneGeometry(6.12, 3.04), glassMat);
+  gfFrontGlass.position.set(2.66, 1.62, 1.78);
+  group.add(gfFrontGlass);
+  frontGlassMeshes.push(gfFrontGlass);
+
+  // Right glass wall (x = 5.74, z from -2.55 to +1.78)
+  const gfRightGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.33, 3.04), glassMat);
+  gfRightGlass.rotation.y = Math.PI / 2;
+  gfRightGlass.position.set(5.74, 1.62, -0.38);
+  group.add(gfRightGlass);
+  frontGlassMeshes.push(gfRightGlass);
+
+  // Mullions for ground floor windows
+  group.add(
+    shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 0.08, 1.78, false, false),
+    shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 3.16, 1.78, false, false),
+    shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 0.08, -0.38, false, false),
+    shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 3.16, -0.38, false, false)
+  );
+  [-0.4, 1.15, 2.68, 4.2, 5.74].forEach((mx) => {
+    group.add(shadowBox(0.085, 3.16, 0.1, mullionMat, mx, 1.62, 1.78));
+  });
+  [-2.52, -0.38, 1.78].forEach((mz) => {
+    group.add(shadowBox(0.1, 3.16, 0.085, mullionMat, 5.74, 1.62, mz));
+  });
+
+  // =========================================================
+  // 4. FLOATING OAK INTERIOR STAIRCASE (CONNECTING FLOORS!)
+  //    xCenter = 0.24, z = +0.75 (ground) -> -2.75 (upper)
+  // =========================================================
+  const stairwayConfig = {
+    xCenter: 0.24,
+    bottomZ: 0.72,
+    topZ: -2.62,
+    bottomY: 0.06,
+    topY: 3.56,
+  };
+  const stepCount = 14;
+  const stairGroup = new THREE.Group();
+  for (let i = 0; i < stepCount; i++) {
+    const t = (i + 0.5) / stepCount;
+    const sy = THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, t);
+    const sz = THREE.MathUtils.lerp(stairwayConfig.bottomZ, stairwayConfig.topZ, t);
+    const tread = shadowBox(0.92, 0.065, 0.27, walnutMat, stairwayConfig.xCenter, sy, sz, true, true);
+    stairGroup.add(tread);
+  }
+  // Diagonal sleek black steel central stringer beam
+  const stairLen = Math.hypot(
+    stairwayConfig.topZ - stairwayConfig.bottomZ,
+    stairwayConfig.topY - stairwayConfig.bottomY
+  );
+  const stairPitch = Math.atan2(
+    stairwayConfig.topY - stairwayConfig.bottomY,
+    stairwayConfig.bottomZ - stairwayConfig.topZ
+  );
+  const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, stairLen), mullionMat);
+  stringer.position.set(
+    stairwayConfig.xCenter,
+    (stairwayConfig.bottomY + stairwayConfig.topY) * 0.5 - 0.1,
+    (stairwayConfig.bottomZ + stairwayConfig.topZ) * 0.5
+  );
+  stringer.rotation.x = stairPitch;
+  stringer.castShadow = true;
+  stairGroup.add(stringer);
+
+  // Frameless glass stair rail on right side of stairs
+  const stairRail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.78, stairLen), balconyGlassMat);
+  stairRail.position.set(
+    stairwayConfig.xCenter + 0.48,
+    (stairwayConfig.bottomY + stairwayConfig.topY) * 0.5 + 0.42,
+    (stairwayConfig.bottomZ + stairwayConfig.topZ) * 0.5
+  );
+  stairRail.rotation.x = stairPitch;
+  stairGroup.add(stairRail);
+  group.add(stairGroup);
+
+  // =========================================================
+  // 5. MID-LEVEL CONCRETE SLAB (y = 3.20 .. 3.55) WITH STAIRWELL CUTOUT
+  // =========================================================
+  // Left wing mid slab (balcony floor)
+  group.add(shadowBox(6.8, 0.35, 5.9, concreteLightMat, -3.72, 3.375, -0.9));
+  // Right wing mid slab built around the stairwell opening (x: -0.35..0.82, z: -2.95..+0.45)
+  group.add(
+    // Main right floor slab (x: 0.82 .. 6.08)
+    shadowBox(5.26, 0.35, 5.95, concreteLightMat, 3.45, 3.375, -0.88),
+    // Front cantilever strip in front of stairwell (x: -0.35 .. 0.82, z: +0.45 .. +2.10)
+    shadowBox(1.18, 0.35, 1.65, concreteLightMat, 0.24, 3.375, 1.27),
+    // Back strip behind stairwell (x: -0.35 .. 0.82, z: -3.86 .. -2.95)
+    shadowBox(1.18, 0.35, 0.92, concreteLightMat, 0.24, 3.375, -3.4)
+  );
+  // Crisp cantilevered concrete eyebrow trim along front & right edges (IMG_4312!)
+  group.add(
+    shadowBox(10.0, 0.14, 0.28, concreteLightMat, 1.15, 3.34, 2.02),
+    shadowBox(0.28, 0.14, 6.0, concreteLightMat, 6.08, 3.34, -0.88)
+  );
+
+  // =========================================================
+  // 6. UPPER FLOOR STRUCTURE & BALCONY (y = 3.55 .. 6.60)
+  // =========================================================
+  // Left recessed balcony enclosure + upper-left wing with horizontal window (IMG_4312)
+  group.add(
+    shadowBox(3.4, 3.05, 4.9, concreteMidMat, -5.2, 5.08, -1.4), // Upper left massing
+    // Horizontal window recess on far-left wing
+    shadowBox(1.55, 0.95, 0.12, mullionMat, -5.45, 5.32, 1.04),
+    shadowBox(1.42, 0.82, 0.14, glassMat, -5.45, 5.32, 1.05, false, false),
+    // Recessed balcony back wall & patio glass slider
+    shadowBox(3.0, 3.05, 0.22, concreteMidMat, -2.05, 5.08, -0.35),
+    shadowBox(2.35, 2.68, 0.1, mullionMat, -2.05, 4.92, -0.22),
+    shadowBox(2.2, 2.54, 0.08, glassMat, -2.05, 4.92, -0.18, false, false),
+    // Concrete side cheek wall framing balcony & upstairs glass
+    shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48),
+    // Exterior architectural balcony sconce light
+    shadowBox(0.12, 0.22, 0.1, mullionMat, -3.42, 5.45, 1.15),
+    shadowBox(0.08, 0.08, 0.08, warmGlowMat, -3.42, 5.33, 1.15, false, false)
+  );
+  // Frameless glass balcony balustrade (matching IMG_4312!)
+  const balconyRail = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.98, 0.05), balconyGlassMat);
+  balconyRail.position.set(-2.35, 4.06, 1.72);
+  group.add(balconyRail);
+  group.add(shadowBox(2.86, 0.05, 0.08, chromeMat, -2.35, 3.58, 1.72, false, false));
+
+  // Upper Floor Interior Walls (Back wall + left divider wall + right-back pillar)
+  group.add(
+    shadowBox(6.48, 3.05, 0.26, interiorWallMat, 2.6, 5.08, -3.76),
+    shadowBox(0.24, 3.05, 5.4, interiorWallMat, -0.68, 5.08, -1.1),
+    shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
+  );
+  // Warm oak floor panels upstairs around stairwell cutout
+  group.add(
+    shadowBox(5.0, 0.05, 5.5, oakFloorMat, 3.3, 3.575, -0.95, false, true),
+    shadowBox(1.22, 0.05, 1.42, oakFloorMat, 0.22, 3.575, 1.09, false, true),
+    shadowBox(1.22, 0.05, 0.82, oakFloorMat, 0.22, 3.575, -3.35, false, true)
+  );
+  // Glass stairwell safety guard upstairs along x = 0.82
+  const stairGuard = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.85, 3.25), balconyGlassMat);
+  stairGuard.position.set(0.82, 4.02, -1.3);
+  group.add(stairGuard);
+
+  // Structural white cylindrical corner column upstairs (IMG_4312!)
+  const ufCornerCol = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 3.05, 20),
+    concreteLightMat
+  );
+  ufCornerCol.position.set(5.36, 5.08, 1.42);
+  ufCornerCol.castShadow = true;
+  group.add(ufCornerCol);
+
+  // =========================================================
+  // 7. UPPER FLOOR FURNITURE — STUDIO DESK, CHAIR, SOFA, BED, ART
+  // =========================================================
+
+  // 7A. Executive Studio Desk + Monitor + Tufted Leather Swivel Chair + Circular Halo Pendant Lamp (IMG_4312!)
+  const deskGroup = new THREE.Group();
+  deskGroup.position.set(4.15, 3.6, 0.32);
+  // Desk slab & side legs
+  deskGroup.add(
+    shadowBox(1.55, 0.075, 0.72, walnutMat, 0, 0.74, 0),
+    shadowBox(0.06, 0.72, 0.64, mullionMat, -0.7, 0.36, 0),
+    shadowBox(0.06, 0.72, 0.64, mullionMat, 0.7, 0.36, 0),
+    shadowBox(1.32, 0.28, 0.04, walnutMat, 0, 0.55, 0.28)
+  );
+  // Glowing Studio Monitor + stand + keyboard + audio interface + studio speakers
+  const monitorMat = new THREE.MeshStandardMaterial({
+    map: textures.monitorScreen,
+    emissive: 0x1c758a,
+    emissiveMap: textures.monitorScreen,
+    emissiveIntensity: 0.72,
+    roughness: 0.22,
+  });
+  const monitorHousing = shadowBox(0.76, 0.42, 0.04, mullionMat, 0, 1.06, 0.14);
+  const monitorPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.36), monitorMat);
+  monitorPlane.position.set(0, 1.06, 0.118);
+  monitorPlane.rotation.y = Math.PI;
+  const monitorStand = shadowBox(0.08, 0.18, 0.06, chromeMat, 0, 0.85, 0.16);
+  const keyboard = shadowBox(0.42, 0.025, 0.15, mullionMat, 0, 0.79, -0.1);
+  // Pair of compact studio speakers flanking monitor
+  [-0.54, 0.54].forEach((sx) => {
+    deskGroup.add(
+      shadowBox(0.18, 0.26, 0.18, mullionMat, sx, 0.91, 0.12),
+      new THREE.Mesh(
+        new THREE.CircleGeometry(0.055, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd8b15a, roughness: 0.4, metalness: 0.5 })
+      )
+    );
+    const woofer = deskGroup.children[deskGroup.children.length - 1];
+    woofer.position.set(sx, 0.87, 0.028);
+    woofer.rotation.y = Math.PI;
+  });
+  deskGroup.add(monitorHousing, monitorPlane, monitorStand, keyboard);
+  tagInteractable(deskGroup, { action: 'work', label: 'Executive Studio Desk' }, interactables);
+  group.add(deskGroup);
+
+  // Plush Tufted Dark Espresso Leather Executive Swivel Chair (exact silhouette from IMG_4312!)
+  const execChair = new THREE.Group();
+  execChair.position.set(4.15, 3.6, -0.34);
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2a2421, roughness: 0.45, metalness: 0.12 });
+  // 5-star caster base
+  for (let l = 0; l < 5; l++) {
+    const a = (l / 5) * Math.PI * 2;
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.34), chromeMat);
+    leg.position.set(Math.sin(a) * 0.16, 0.07, Math.cos(a) * 0.16);
+    leg.rotation.y = a;
+    execChair.add(leg);
+  }
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.34, 12), chromeMat);
+  stem.position.y = 0.24;
+  // Seat cushion + ribbed tufted tall backrest + curved chrome armrests
+  const seat = shadowBox(0.56, 0.11, 0.54, leatherMat, 0, 0.44, 0);
+  const backrestLower = shadowBox(0.54, 0.26, 0.12, leatherMat, 0, 0.64, -0.22);
+  const backrestMid = shadowBox(0.54, 0.26, 0.12, leatherMat, 0, 0.89, -0.24);
+  const headrest = shadowBox(0.46, 0.2, 0.11, leatherMat, 0, 1.11, -0.25);
+  const armL = shadowBox(0.055, 0.24, 0.38, chromeMat, -0.29, 0.58, -0.02);
+  const armR = shadowBox(0.055, 0.24, 0.38, chromeMat, 0.29, 0.58, -0.02);
+  execChair.add(stem, seat, backrestLower, backrestMid, headrest, armL, armR);
+  tagInteractable(execChair, { action: 'work', label: 'Executive Chair' }, interactables);
+  group.add(execChair);
+
+  // Suspended Circular Halo Ring Pendant Lamp right over the desk (signature detail in IMG_4312!)
+  const haloPendant = new THREE.Group();
+  haloPendant.position.set(4.15, 5.56, 0.28);
+  const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.02, 8), chromeMat);
+  wire.position.y = 0.51;
+  const ringBody = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 12, 32), brushedGoldMat);
+  ringBody.rotation.x = Math.PI / 2;
+  const ringGlow = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.018, 10, 32), warmGlowMat);
+  ringGlow.rotation.x = Math.PI / 2;
+  ringGlow.position.y = -0.018;
+  haloPendant.add(wire, ringBody, ringGlow);
+  cutawayRoofGroup.add(haloPendant);
+
+  // 7B. Cozy Modern Linen Sofa + Plush Rug + Low Travertine Coffee Table (Center-Back)
+  const loungeGroup = new THREE.Group();
+  loungeGroup.position.set(2.05, 3.6, -1.68);
+  const rugMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.96 });
+  const sofaMat = new THREE.MeshStandardMaterial({ color: 0xf1ece3, roughness: 0.9 });
+  const tealPillowMat = new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 });
+  const rustPillowMat = new THREE.MeshStandardMaterial({ color: 0xc25d42, roughness: 0.85 });
+  loungeGroup.add(
+    // Soft woven area rug
+    shadowBox(2.45, 0.02, 1.95, rugMat, 0.05, 0.01, 0.45, false, true),
+    // Sofa base & cushions
+    shadowBox(1.88, 0.24, 0.82, walnutMat, 0, 0.14, 0),
+    shadowBox(0.86, 0.16, 0.72, sofaMat, -0.44, 0.34, 0.03),
+    shadowBox(0.86, 0.16, 0.72, sofaMat, 0.44, 0.34, 0.03),
+    shadowBox(1.88, 0.52, 0.18, sofaMat, 0, 0.52, -0.34),
+    shadowBox(0.18, 0.42, 0.82, sofaMat, -0.88, 0.42, 0),
+    shadowBox(0.18, 0.42, 0.82, sofaMat, 0.88, 0.42, 0),
+    // Accent pillows
+    shadowBox(0.32, 0.28, 0.11, tealPillowMat, -0.62, 0.54, -0.18),
+    shadowBox(0.3, 0.26, 0.11, rustPillowMat, 0.64, 0.53, -0.18),
+    // Low sculptural travertine coffee table
+    shadowBox(1.02, 0.06, 0.52, concreteLightMat, 0, 0.32, 0.92),
+    shadowBox(0.2, 0.28, 0.24, concreteMidMat, -0.28, 0.15, 0.92),
+    shadowBox(0.2, 0.28, 0.24, concreteMidMat, 0.28, 0.15, 0.92)
+  );
+  tagInteractable(loungeGroup, { action: 'lounge', label: 'Loft Sofa Lounge' }, interactables);
+  group.add(loungeGroup);
+
+  // 7C. Minimalist Platform Loft Bed (Back-Right Sleeping Alcove, x = 4.35, z = -2.65)
+  const bedGroup = new THREE.Group();
+  bedGroup.position.set(4.35, 3.6, -2.62);
+  const beddingWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.92 });
+  const throwTealMat = new THREE.MeshStandardMaterial({ color: 0x1a7f86, roughness: 0.88 });
+  bedGroup.add(
+    // Walnut platform frame + upholstered headboard
+    shadowBox(1.75, 0.18, 1.92, walnutMat, 0, 0.1, 0),
+    shadowBox(1.82, 0.94, 0.12, new THREE.MeshStandardMaterial({ color: 0xd8d1c5, roughness: 0.9 }), 0, 0.52, -0.94),
+    // Crisp mattress & duvet
+    shadowBox(1.62, 0.22, 1.8, beddingWhiteMat, 0, 0.29, 0.02),
+    // Folded teal accent throw blanket at foot of bed
+    shadowBox(1.64, 0.06, 0.55, throwTealMat, 0, 0.41, 0.62),
+    // Two soft pillows
+    shadowBox(0.64, 0.14, 0.36, beddingWhiteMat, -0.38, 0.46, -0.64),
+    shadowBox(0.64, 0.14, 0.36, beddingWhiteMat, 0.38, 0.46, -0.64),
+    // Bedside floating nightstand + warm glowing globe lamp
+    shadowBox(0.4, 0.16, 0.38, walnutMat, -1.12, 0.32, -0.72)
+  );
+  const bedLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.12, 12), brushedGoldMat);
+  bedLampBase.position.set(-1.12, 0.46, -0.72);
+  const bedLampGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), warmGlowMat);
+  bedLampGlobe.position.set(-1.12, 0.58, -0.72);
+  bedGroup.add(bedLampBase, bedLampGlobe);
+  tagInteractable(bedGroup, { action: 'sleep', label: 'Loft Platform Bed' }, interactables);
+  group.add(bedGroup);
+
+  // 7D. Back-Left Credenza, Framed WClub Artwork, & Built-in Illuminated Shelving (IMG_4312!)
+  group.add(
+    shadowBox(1.65, 0.68, 0.44, walnutMat, 2.05, 3.94, -3.38),
+    shadowBox(0.95, 1.15, 0.05, mullionMat, 2.05, 5.15, -3.61)
+  );
+  const artCanvasMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.86, 1.06),
+    new THREE.MeshStandardMaterial({ map: textures.wallArt, roughness: 0.65 })
+  );
+  artCanvasMesh.position.set(2.05, 5.15, -3.58);
+  group.add(artCanvasMesh);
+
+  // Sheer floor-to-ceiling cream curtains framing left of upstairs window (IMG_4312!)
+  const curtainMat = new THREE.MeshStandardMaterial({
+    color: 0xf0ebe1,
+    roughness: 0.92,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+  });
+  for (let f = 0; f < 4; f++) {
+    const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.94, 8), curtainMat);
+    fold.position.set(-0.24 + f * 0.13, 5.08, 1.62);
+    group.add(fold);
+  }
+
+  // Clickable Window Overlook Hot-Spot Plate (invisible subtle floor pad)
+  const windowSpot = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 0.08, 1.0),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  windowSpot.position.set(2.2, 3.64, 1.12);
+  tagInteractable(windowSpot, { action: 'window', label: 'Floor-to-Ceiling Window View' }, interactables);
+  group.add(windowSpot);
+
+  // Upper Floor Wrap-Around Glass Windows + Dark Aluminum Mullions
+  const ufFrontGlass = new THREE.Mesh(new THREE.PlaneGeometry(6.12, 2.92), glassMat);
+  ufFrontGlass.position.set(2.66, 5.08, 1.78);
+  group.add(ufFrontGlass);
+  frontGlassMeshes.push(ufFrontGlass);
+
+  const ufRightGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.33, 2.92), glassMat);
+  ufRightGlass.rotation.y = Math.PI / 2;
+  ufRightGlass.position.set(5.74, 5.08, -0.38);
+  group.add(ufRightGlass);
+  frontGlassMeshes.push(ufRightGlass);
+
+  // Upper Floor Mullions (exact 3-bay front rhythm from IMG_4312!)
+  group.add(
+    shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 3.6, 1.78, false, false),
+    shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 6.56, 1.78, false, false),
+    shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 3.6, -0.38, false, false),
+    shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 6.56, -0.38, false, false)
+  );
+  [-0.4, 1.15, 2.68, 4.2, 5.74].forEach((mx) => {
+    group.add(shadowBox(0.085, 3.04, 0.1, mullionMat, mx, 5.08, 1.78));
+  });
+  [-2.52, -0.38, 1.78].forEach((mz) => {
+    group.add(shadowBox(0.1, 3.04, 0.085, mullionMat, 5.74, 5.08, mz));
+  });
+
+  // =========================================================
+  // 8. CANTILEVERED PARAPET ROOF SLAB (CUTAWAY-TOGGLEABLE)
+  // =========================================================
+  const roofMembraneMat = new THREE.MeshStandardMaterial({
+    color: 0xc8c5be,
+    map: textures.concrete,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  cutawayRoofGroup.add(
+    shadowBox(10.15, 0.48, 6.35, concreteLightMat, 1.12, 6.84, -0.82),
+    shadowBox(9.7, 0.05, 5.9, roofMembraneMat, 1.12, 7.1, -0.82, false, true),
+    shadowBox(3.45, 0.34, 5.15, concreteMidMat, -5.2, 6.72, -1.42),
+    // Slim dark metal parapet coping strips along roof edges only (architectural modern detail)
+    shadowBox(10.22, 0.08, 0.14, mullionMat, 1.12, 7.12, 2.31, false, false),
+    shadowBox(10.22, 0.08, 0.14, mullionMat, 1.12, 7.12, -3.95, false, false),
+    shadowBox(0.14, 0.08, 6.4, mullionMat, 6.16, 7.12, -0.82, false, false),
+    shadowBox(0.14, 0.08, 6.4, mullionMat, -3.92, 7.12, -0.82, false, false)
+  );
+
+  // Warm recessed ceiling downlight discs (upper & ground ceilings)
+  const recessedCoords: [number, number, number][] = [
+    [1.6, 6.58, 0.6],
+    [3.8, 6.58, 0.6],
+    [1.6, 6.58, -1.8],
+    [4.1, 6.58, -2.0],
+    [1.6, 3.18, 0.5],
+    [4.0, 3.18, 0.5],
+    [2.6, 3.18, -2.2],
+  ];
+  recessedCoords.forEach(([lx, ly, lz]) => {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 14), warmGlowMat);
+    disc.position.set(lx, ly, lz);
+    if (ly > 5) {
+      cutawayRoofGroup.add(disc);
+    } else {
+      group.add(disc);
+    }
+  });
+  group.add(cutawayRoofGroup);
+
+  // =========================================================
+  // 9. INTERIOR & EXTERIOR WARM ARCHITECTURAL LIGHTING
+  // =========================================================
+  const upperStudioLight = new THREE.PointLight(0xffdca8, 5.5, 11.5, 1.6);
+  upperStudioLight.position.set(3.2, 6.1, -0.3);
+  group.add(upperStudioLight);
+  interiorLights.push(upperStudioLight);
+
+  const upperBedLight = new THREE.PointLight(0xffcf94, 2.8, 8.5, 1.7);
+  upperBedLight.position.set(3.3, 4.7, -2.7);
+  group.add(upperBedLight);
+  interiorLights.push(upperBedLight);
+
+  const showroomMainLight = new THREE.PointLight(0xffe1b5, 6.2, 11.5, 1.5);
+  showroomMainLight.position.set(2.8, 2.95, -0.6);
+  group.add(showroomMainLight);
+  interiorLights.push(showroomMainLight);
+
+  const showroomMirrorLight = new THREE.PointLight(0xfff0d4, 3.6, 7.5, 1.6);
+  showroomMirrorLight.position.set(2.55, 1.9, -2.8);
+  group.add(showroomMirrorLight);
+  interiorLights.push(showroomMirrorLight);
+
+  const balconySconceLight = new THREE.PointLight(0xffcf8a, 2.6, 8.0, 1.8);
+  balconySconceLight.position.set(-3.1, 5.1, 1.35);
+  group.add(balconySconceLight);
+  exteriorLights.push(balconySconceLight);
+
+  const entryLight = new THREE.PointLight(0xffd79e, 2.2, 7.0, 1.8);
+  entryLight.position.set(-1.9, 2.85, 0.9);
+  group.add(entryLight);
+  exteriorLights.push(entryLight);
+
+  return {
+    group,
+    cutawayRoofGroup,
+    frontGlassMeshes,
+    interiorLights,
+    exteriorLights,
+    emissiveWarmMaterials,
+    cobblestoneMat,
+    monitorMat,
+    grassBlades,
+    interactables,
+    stairwayConfig,
+  };
+}

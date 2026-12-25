@@ -115,3 +115,9 @@ export const LoyaltyRewardsModal = lazyWithRetry(() =>
     default: m.LoyaltyRewardsModal,
   }))
 );
+
+export const BiggsRoom3DModal = lazyWithRetry(() =>
+  import('../components/BiggsRoom3DModal').then((m) => ({
+    default: m.BiggsRoom3DModal,
+  }))
+);

@@ -5,6 +5,7 @@
 
 import {
   Brain,
+  Building2,
   ChevronRight,
   Gift,
   ListOrdered,
@@ -105,6 +106,39 @@ export function GamesHubStudio({
               Play Now
             </span>
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-orange-600 transition-colors shrink-0" />
+          </div>
+        </button>
+
+        {/* Biggs Interactive 3D House */}
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(8);
+            onNavigateModal('room');
+          }}
+          className="group sm:col-span-2 rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+              style={{ background: 'linear-gradient(145deg, #0D9488 0%, #0F766E 100%)' }}
+            >
+              <Building2 className="w-5 h-5" strokeWidth={2.4} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                Biggs 3D House
+              </h3>
+              <p className="text-xs text-slate-500 truncate">
+                Explore the 2-story glass villa, showroom &amp; loft with Biggs walking upstairs &amp; downstairs
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden min-[400px]:inline text-[13px] font-bold text-teal-700">
+              Enter 3D
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 transition-colors shrink-0" />
           </div>
         </button>
 

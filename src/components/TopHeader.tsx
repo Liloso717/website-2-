@@ -6,6 +6,7 @@
 import React, { useEffect } from 'react';
 import {
   Aperture,
+  Building2,
   Crown,
   Disc3,
   Calendar,
@@ -116,6 +117,13 @@ export const TopHeader = React.memo(function TopHeader({
           meta: 'Fits · Feed · VIP',
           plateTone: 'navy',
           Icon: Trophy,
+        },
+        {
+          id: 'room',
+          label: 'Biggs 3D House',
+          meta: '2F Studio · 1F Shop',
+          plateTone: 'teal',
+          Icon: Building2,
         },
         {
           id: 'games',
