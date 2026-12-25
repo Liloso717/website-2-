@@ -115,3 +115,9 @@ export const BiggsRoom3DModal = lazyWithRetry(() =>
     default: m.BiggsRoom3DModal,
   }))
 );
+
+export const MerchShowroomModal = lazyWithRetry(() =>
+  import('../components/showroom/MerchShowroomModal').then((m) => ({
+    default: m.MerchShowroomModal,
+  }))
+);
