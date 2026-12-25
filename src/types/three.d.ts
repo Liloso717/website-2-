@@ -291,6 +291,7 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export const MultiplyBlending: any;
   export class CircleGeometry extends BufferGeometry {
     constructor(...args: any[]);
   }

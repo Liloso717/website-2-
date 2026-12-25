@@ -53,6 +53,7 @@ import {
   type ShopLine,
   type ShopProduct,
 } from '../services/shopifyShop';
+import { LookbookCover } from './LookbookCover';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
 import {
   addWardrobeItemToStorefrontBag,
@@ -322,6 +323,8 @@ export function BiggsRoom3DModal({
 
   // Interactive Storefront Lookbook Magazine drawer state (synced with Dress-Up closet & locker)
   const [lookbookOpen, setLookbookOpen] = useState(false);
+  /** The magazine shows its front cover first; tapping it opens the pages. */
+  const [lookbookOnCover, setLookbookOnCover] = useState(true);
   const [savedLooks, setSavedLooks] = useState<SavedCustomLook[]>(() => loadSavedClosetLooks());
   const [votedLookIds, setVotedLookIds] = useState<string[]>(() => {
     try {
@@ -696,6 +699,7 @@ export function BiggsRoom3DModal({
         setBagDrawerOpen(false);
         setCareerTab(null);
         setActiveAudioDevice(null);
+        setLookbookOnCover(true);
         controllerRef.current?.setAudioInteraction?.(null);
         setLookbookOpen(true);
       },
@@ -1749,8 +1753,20 @@ export function BiggsRoom3DModal({
           <div
             aria-hidden="true"
             onClick={() => setLookbookOpen(false)}
-            className="absolute inset-0 bg-[#1B1815]/55"
+            className={`absolute inset-0 ${lookbookOnCover ? 'bg-[#1B1815]/80' : 'bg-[#1B1815]/55'}`}
           />
+          {lookbookOnCover ? (
+            <LookbookCover
+              onOpenInside={() => {
+                onTriggerHaptic?.(8);
+                setLookbookOnCover(false);
+              }}
+              onClose={() => {
+                onTriggerHaptic?.(6);
+                setLookbookOpen(false);
+              }}
+            />
+          ) : (
           <section
             role="dialog"
             aria-modal="true"
@@ -1875,18 +1891,10 @@ export function BiggsRoom3DModal({
                   }}
                   onLoadLookToDressUp={(look) => {
                     setLookbookOpen(false);
-                    const firstShopMatchIdx = shopProducts.findIndex((p) =>
-                      look.itemIds.includes(p.itemId)
-                    );
-                    if (firstShopMatchIdx >= 0) {
-                      const prod = shopProducts[firstShopMatchIdx];
-                      setSelectedProductId(prod.itemId);
-                      setClothingHudActive(true);
-                      controllerRef.current?.tryOnShowroomItem(toShowroomMerchSpec(prod));
-                      pushToast(`Trying on ${prod.title} from Lookbook`);
-                    } else if (look.itemIds[0] && onOpenDressUpWithItem) {
-                      onOpenDressUpWithItem(look.itemIds[0]);
-                    }
+                    const wearId =
+                      look.itemIds.find((id) => shopProducts.some((p) => p.itemId === id)) ??
+                      look.itemIds[0];
+                    if (wearId) onOpenDressUpWithItem?.(wearId);
                   }}
                   onShareLookToSocial={(look) => {
                     setLookbookOpen(false);
@@ -1901,6 +1909,7 @@ export function BiggsRoom3DModal({
               </Suspense>
             </div>
           </section>
+          )}
         </div>
       )}
     </div>
