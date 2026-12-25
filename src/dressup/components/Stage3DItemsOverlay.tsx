@@ -13,6 +13,7 @@ import { preloadBlenderPieces } from '../three/blenderPieces';
 import { isFlatLayPiece } from '../utils/flatLayExtractor';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 import { ItemArtwork } from './ItemArtwork';
+import { getMerchFitBox } from '../utils/merchFit';
 import {
   motionPhase,
   PIECE_MOTION,
@@ -98,6 +99,7 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     : overlayItems.filter((i) => !has3DWardrobeModel(i.itemId));
   const has3DItems = items3D.length > 0;
   const hasAnyItems = overlayItems.length > 0;
+  const wearingBottoms = items.some((i) => getItemById(i.itemId)?.slot === 'bottoms');
 
   itemsRef.current = items3D;
   angleRef.current = heroAngleDeg;
@@ -588,6 +590,32 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
             }
 
             const shiftX = isWorn ? sinA * 6 : 0;
+
+            const fit = getMerchFitBox(meta, wearingBottoms);
+            if (fit) {
+              return (
+                <div
+                  key={eq.instanceId}
+                  style={{
+                    left: `${eq.x + shiftX}%`,
+                    top: `${fit.top + (eq.y - meta.heroAnchor.y)}%`,
+                    width: `${fit.width}%`,
+                    height: `${fit.height}%`,
+                    zIndex: 22 + eq.zIndex,
+                    transformOrigin: '50% 0',
+                    transform: `translateX(-50%) scale(${eq.scale}) rotate(${
+                      eq.rotation
+                    }deg) scaleX(${eq.flipped ? -1 : 1})`,
+                  }}
+                  className="absolute pointer-events-none drop-shadow-[0_4px_8px_rgba(15,23,42,0.22)]"
+                >
+                  <ItemArtwork
+                    itemId={eq.itemId}
+                    className={`w-full h-full object-top block ${pieceMotionClass(eq.itemId)}`}
+                  />
+                </div>
+              );
+            }
 
             return (
               <div

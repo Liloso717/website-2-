@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import type { WardrobeItem } from '../dressup/types/wardrobe';
+import { registerLiveShopItems } from '../dressup/data/liveShopItems';
 import { registerLiveShopItemIds } from '../dressup/data/productArt';
 
 /**
@@ -55,6 +56,7 @@ function notifyListeners(next: ShopCatalog) {
   currentCatalog = next;
   if (next.products.length > 0) {
     registerLiveShopItemIds(next.products.map((p) => p.itemId));
+    registerLiveShopItems(next.products.map(shopProductToWardrobeItem));
   }
   listeners.forEach((fn) => fn(next));
 }
