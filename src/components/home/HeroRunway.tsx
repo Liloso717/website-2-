@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction, RefObject } from 'react';
 import { motion } from 'motion/react';
 import {
   Aperture,
+  Building2,
   Calendar,
   CalendarDays,
   Check,
@@ -66,6 +67,12 @@ const HERO_COLORFUL_BUTTONS: HeroButtonItem[] = [
     label: 'Photo & Visuals',
     toneClass: 'toy-brown',
     Icon: Aperture,
+  },
+  {
+    id: 'room',
+    label: '3D House',
+    toneClass: 'toy-turquoise',
+    Icon: Building2,
   },
   {
     id: 'club',
