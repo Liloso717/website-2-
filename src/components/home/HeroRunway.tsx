@@ -8,6 +8,7 @@ import {
   Check,
   Disc3,
   ShoppingBag,
+  Store,
   Trophy,
   UserCheck,
 } from 'lucide-react';
@@ -61,6 +62,12 @@ const HERO_COLORFUL_BUTTONS: HeroButtonItem[] = [
     label: 'Merch',
     toneClass: 'toy-sand',
     Icon: ShoppingBag,
+  },
+  {
+    id: 'showroom',
+    label: 'Merch Showroom',
+    toneClass: 'toy-orange',
+    Icon: Store,
   },
   {
     id: 'Lookbook',

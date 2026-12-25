@@ -2444,7 +2444,14 @@ async function startServer() {
         res.status(404).send('Image unavailable');
         return;
       }
-      const upstream = await fetch(targetUrl, { signal: AbortSignal.timeout(8000) });
+      // ?w=720 asks Shopify for a phone-sized copy instead of the full mockup
+      let fetchUrl = targetUrl;
+      if (req.query.w === '720' && new URL(targetUrl).hostname === 'cdn.shopify.com') {
+        const sized = new URL(targetUrl);
+        sized.searchParams.set('width', '720');
+        fetchUrl = sized.toString();
+      }
+      const upstream = await fetch(fetchUrl, { signal: AbortSignal.timeout(8000) });
       if (!upstream.ok) {
         res.status(upstream.status).send('Upstream error');
         return;

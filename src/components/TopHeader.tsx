@@ -24,6 +24,7 @@ import {
   MessageSquarePlus,
   Trophy,
   ShoppingBag,
+  Store,
 } from 'lucide-react';
 import { ModalType } from '../types';
 import { DEFAULT_SOUNDCLOUD_CATALOG_COUNT } from '../data/featuredTrackStub';
@@ -188,6 +189,13 @@ export const TopHeader = React.memo(function TopHeader({
           meta: 'Pieces · Vinyls · Support',
           plateTone: 'sand',
           Icon: ShoppingBag,
+        },
+        {
+          id: 'showroom',
+          label: 'Merch Showroom',
+          meta: 'Step in & shop',
+          plateTone: 'orange',
+          Icon: Store,
         },
         {
           id: 'bio',
