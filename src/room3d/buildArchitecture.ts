@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { VillaTextures } from './textures';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
+import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 
 export interface InteractiveZoneHit {
-  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom';
+  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod';
   label: string;
 }
 
@@ -27,6 +28,7 @@ export interface VillaArchitectureHandle {
   grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
   merchRack: MerchRackHandle;
+  audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
   stairwayConfig: {
     xCenter: number;
@@ -512,7 +514,186 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(rackGroup, { action: 'showroom', label: 'the merch rack' }, interactables);
   group.add(rackGroup);
 
-  // Showroom Design Worktable (mid-right of showroom)
+  // Interactive Lookbook Editorial Magazine Shelf (prominent inside 1F storefront!)
+  const createLookbookCoverTexture = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 340;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      // Warm editorial paper cover with obsidian ink & brushed gold accents
+      ctx.fillStyle = '#FAF3E1';
+      ctx.fillRect(0, 0, 256, 340);
+
+      // Gold outer editorial border
+      ctx.strokeStyle = '#D4AF37';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(10, 10, 236, 320);
+
+      // Top dark banner masthead
+      ctx.fillStyle = '#181614';
+      ctx.fillRect(18, 18, 220, 56);
+      ctx.fillStyle = '#F4D482';
+      ctx.font = '900 26px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LOOKBOOK', 128, 52);
+      ctx.fillStyle = '#D1FAE5';
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      ctx.fillText('THEWCLUBBIGGS · AW26', 128, 68);
+
+      // Editorial central runway frame
+      const grad = ctx.createLinearGradient(34, 88, 222, 260);
+      grad.addColorStop(0, '#0C3A3D');
+      grad.addColorStop(0.55, '#174E52');
+      grad.addColorStop(1, '#102429');
+      ctx.fillStyle = grad;
+      ctx.fillRect(30, 88, 196, 174);
+
+      // Stylized emerald diamond emblem & silhouette on cover
+      ctx.fillStyle = '#34D399';
+      ctx.beginPath();
+      ctx.moveTo(128, 102);
+      ctx.lineTo(140, 118);
+      ctx.lineTo(128, 134);
+      ctx.lineTo(116, 118);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#F4D482';
+      ctx.beginPath();
+      ctx.arc(128, 158, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FAF3E1';
+      ctx.beginPath();
+      ctx.roundRect?.(94, 182, 68, 64, 14);
+      if (!ctx.roundRect) ctx.fillRect(94, 182, 68, 64);
+      ctx.fill();
+
+      // Bold Issue footer
+      ctx.fillStyle = '#181614';
+      ctx.font = '800 16px system-ui, -apple-system, sans-serif';
+      ctx.fillText('ISSUE 01 · ARCHIVE', 128, 290);
+      ctx.fillStyle = '#0F766E';
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.fillText('TAP TO FLIP PAGES', 128, 312);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const lookbookCoverTex = createLookbookCoverTexture();
+  const lookbookCoverMat = new THREE.MeshStandardMaterial({
+    map: lookbookCoverTex,
+    roughness: 0.28,
+    metalness: 0.08,
+    emissive: 0x3b2d12,
+    emissiveIntensity: 0.22,
+  });
+  const lookbookPagesMat = new THREE.MeshStandardMaterial({
+    color: 0xf7f1e3,
+    roughness: 0.72,
+  });
+  const lookbookSpineMat = new THREE.MeshStandardMaterial({
+    color: 0x0c3a3d,
+    roughness: 0.45,
+  });
+
+  const lookbookShelf = new THREE.Group();
+  lookbookShelf.position.set(1.48, 0.06, -1.18);
+  lookbookShelf.rotation.y = 0.24;
+
+  // Sleek 3-tier dark-walnut & brushed-gold boutique magazine console
+  lookbookShelf.add(
+    // Gold vertical side rails
+    shadowBox(0.036, 1.18, 0.34, brushedGoldMat, -0.44, 0.59, 0),
+    shadowBox(0.036, 1.18, 0.34, brushedGoldMat, 0.44, 0.59, 0),
+    // Back frosted display panel
+    shadowBox(0.86, 1.12, 0.024, lockerSpruceMat, 0, 0.58, -0.15),
+    // 3 walnut shelves (bottom, mid, top editorial display)
+    shadowBox(0.88, 0.045, 0.34, walnutMat, 0, 0.22, 0),
+    shadowBox(0.88, 0.045, 0.34, walnutMat, 0, 0.64, 0),
+    shadowBox(0.92, 0.05, 0.36, walnutMat, 0, 1.16, 0),
+    // Subtle gold shelf edge trim & warm under-shelf accent glow
+    shadowBox(0.92, 0.02, 0.025, brushedGoldMat, 0, 1.16, 0.18, false, false),
+    shadowBox(0.76, 0.018, 0.03, warmGlowMat, 0, 1.12, 0.04, false, false),
+    shadowBox(0.76, 0.018, 0.03, warmGlowMat, 0, 0.60, 0.04, false, false)
+  );
+
+  // Hero Upright/Tilted Glossy WCLUB LOOKBOOK Magazine on brushed-gold easel (top shelf)
+  const heroMagGroup = new THREE.Group();
+  heroMagGroup.position.set(-0.14, 1.38, 0.02);
+  heroMagGroup.rotation.x = -0.22;
+  // Gold display stand behind magazine
+  heroMagGroup.add(
+    shadowBox(0.28, 0.022, 0.16, brushedGoldMat, 0, -0.17, -0.02, false, false),
+    shadowBox(0.03, 0.28, 0.02, brushedGoldMat, 0, -0.04, -0.04, false, false)
+  );
+  // Magazine thick pages + spine + front glossy cover
+  const heroMagBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.42, 0.028),
+    [
+      lookbookPagesMat, // right page edge
+      lookbookSpineMat, // left spine
+      lookbookPagesMat, // top
+      lookbookPagesMat, // bottom
+      lookbookCoverMat, // front glossy cover
+      lookbookSpineMat, // back cover
+    ]
+  );
+  heroMagBody.castShadow = true;
+  heroMagGroup.add(heroMagBody);
+  lookbookShelf.add(heroMagGroup);
+
+  // Stacked flat Lookbook Collector Issues beside the upright hero magazine (top shelf)
+  for (let s = 0; s < 3; s++) {
+    const stackMag = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.022, 0.34),
+      s === 2
+        ? [
+            lookbookPagesMat,
+            lookbookSpineMat,
+            lookbookCoverMat,
+            lookbookSpineMat,
+            lookbookPagesMat,
+            lookbookPagesMat,
+          ]
+        : lookbookPagesMat
+    );
+    stackMag.position.set(0.22, 1.198 + s * 0.024, 0.01);
+    stackMag.rotation.y = (s - 1) * 0.09;
+    stackMag.castShadow = true;
+    lookbookShelf.add(stackMag);
+  }
+
+  // Middle shelf: two upright archival Lookbook issues + gold binder box
+  const midMag1 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.34, 0.026),
+    [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, lookbookCoverMat, lookbookSpineMat]
+  );
+  midMag1.position.set(-0.22, 0.84, 0.02);
+  midMag1.rotation.x = -0.18;
+  midMag1.rotation.y = 0.08;
+  const midMag2 = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.34, 0.026),
+    [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, lookbookCoverMat, lookbookSpineMat]
+  );
+  midMag2.position.set(0.18, 0.84, 0.02);
+  midMag2.rotation.x = -0.18;
+  midMag2.rotation.y = -0.06;
+  lookbookShelf.add(midMag1, midMag2);
+
+  // Bottom shelf: neat archival lookbook stacks
+  lookbookShelf.add(
+    shadowBox(0.32, 0.12, 0.24, lookbookSpineMat, -0.2, 0.3, 0),
+    shadowBox(0.32, 0.1, 0.24, lockerMapleMat, 0.2, 0.29, 0)
+  );
+
+  tagInteractable(lookbookShelf, { action: 'lookbook', label: 'WCLUB Lookbook Magazine' }, interactables);
+  group.add(lookbookShelf);
+
+  // Showroom Design Worktable (mid-right of showroom) + Interactive 3D Radio & Classic iPod Dock
   const workTable = new THREE.Group();
   workTable.position.set(4.15, 0.06, -1.25);
   workTable.add(
@@ -521,12 +702,32 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.06, 0.76, 0.06, mullionMat, 0.78, 0.38, -0.36),
     shadowBox(0.06, 0.76, 0.06, mullionMat, -0.78, 0.38, 0.36),
     shadowBox(0.06, 0.76, 0.06, mullionMat, 0.78, 0.38, 0.36),
-    // Folded lookbook & streetwear pieces on table
-    shadowBox(0.45, 0.06, 0.34, new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.8 }), -0.38, 0.85, 0.05),
-    shadowBox(0.38, 0.09, 0.32, new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 }), 0.22, 0.86, -0.06),
-    shadowBox(0.28, 0.04, 0.22, new THREE.MeshStandardMaterial({ color: 0xc82633, roughness: 0.85 }), 0.52, 0.84, 0.16)
+    // Folded streetwear stack tucked cleanly at back-center so Radio & iPod have clear display space
+    shadowBox(0.36, 0.06, 0.28, new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.8 }), 0.06, 0.85, -0.22),
+    shadowBox(0.3, 0.055, 0.24, new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 }), 0.08, 0.905, -0.22)
   );
   group.add(workTable);
+
+  // Interactive 3D WCLUB 717 Boombox FM Radio & Classic Click-Wheel iPod Docks
+  const audioProps = buildVillaAudioProps();
+
+  // 1F Showroom Worktable (left side): Hero WCLUB Boombox Radio (grounded flush on tabletop y = 0.88)
+  audioProps.radioGroup.position.set(3.74, 0.88, -1.14);
+  audioProps.radioGroup.rotation.y = -0.22;
+  tagInteractable(audioProps.radioGroup, { action: 'radio', label: 'WCLUB 717 Studio Radio' }, interactables);
+  group.add(audioProps.radioGroup);
+
+  // 1F Showroom Worktable (right side): Classic Click-Wheel iPod on Brushed-Gold Speaker Dock
+  audioProps.ipodShowroomGroup.position.set(4.56, 0.88, -1.10);
+  audioProps.ipodShowroomGroup.rotation.y = -0.34;
+  tagInteractable(audioProps.ipodShowroomGroup, { action: 'ipod', label: 'Biggs Classic iPod' }, interactables);
+  group.add(audioProps.ipodShowroomGroup);
+
+  // 2F Executive Studio Desk (left front): Classic Click-Wheel iPod on Dock (grounded at desk y = 4.378)
+  audioProps.ipodStudioGroup.position.set(3.62, 4.378, 0.14);
+  audioProps.ipodStudioGroup.rotation.y = Math.PI - 0.32;
+  tagInteractable(audioProps.ipodStudioGroup, { action: 'ipod', label: 'Studio Classic iPod' }, interactables);
+  group.add(audioProps.ipodStudioGroup);
 
   // Plush Round Navy Velvet Accent Armchair with Gold Ring Base (front-right corner, IMG_4312!)
   const velvetChair = new THREE.Group();
@@ -1021,6 +1222,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     grassBlades,
     interactables,
     merchRack,
+    audioProps,
     lockerBays,
     stairwayConfig,
   };

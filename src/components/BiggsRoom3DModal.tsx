@@ -3,10 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Camera,
   Check,
   ChevronLeft,
@@ -26,6 +27,7 @@ import {
   Trash2,
   User,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   createVillaScene,
@@ -35,6 +37,7 @@ import type {
   BiggsActivityMode,
   BiggsOutfitId,
   CameraPreset,
+  PlayerOverheadScreenAnchor,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
   ShowroomMerchSpec,
@@ -60,12 +63,91 @@ import {
   updateStorefrontBagItemQty,
   type PersistedStorefrontBagItem,
 } from '../dressup/utils/storefrontBag';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { CareerSheet, type CareerTab } from '../dressup/components/career/CareerSheet';
+import { CareerShowtime } from '../dressup/components/career/CareerShowtime';
+import {
+  CAREER_QUESTS,
+  CAREER_UPDATED_EVENT,
+  ENERGY_REFILL_COST_WS,
+  FAME_DROPS,
+  buyUpgrade,
+  claimFameDrop,
+  claimQuest,
+  countReadyDrops,
+  doJob,
+  energyCap,
+  formatCountdown,
+  formatFans,
+  formatMoney,
+  levelFromXp,
+  loadCareer,
+  msToNextBolt,
+  refillEnergy,
+  regenEnergy,
+  saveCareer,
+  tierForLevel,
+  type CareerJob,
+  type CareerState,
+  type JobResult,
+  type LadderTierId,
+  type UpgradeId,
+} from '../dressup/career/careerMode';
+import {
+  recordCareerJobActivity,
+  recordCareerQuestActivity,
+} from '../dressup/career/careerNotifications';
+import {
+  addBonusWsToVirtualWallet,
+  computeAvailableWs,
+  grantItemsToVirtualWallet,
+  loadVirtualWallet,
+  saveVirtualWallet,
+  subscribeVirtualWallet,
+  type VirtualWalletState,
+} from '../dressup/utils/virtualWallet';
+import { getItemById } from '../dressup/data/wardrobe';
+import type { WardrobeItem } from '../dressup/types/wardrobe';
+import {
+  CLOSET_LOOKS_UPDATED_EVENT,
+  loadSavedClosetLooks,
+  type SavedCustomLook,
+} from '../dressup/data/lookbook';
+import {
+  LOCKER_STORAGE_KEY,
+  LOCKER_UPDATED_EVENT,
+  loadLockerItemIds,
+} from '../utils/shopLater';
+import { publishCareerToBoard } from '../services/careerLeaderboard';
+import { playIpodSound } from '../utils/ipodSounds';
+import {
+  VillaAudioDeck,
+  type VillaAudioControllerProps,
+  type VillaAudioDeviceMode,
+} from './room/VillaAudioDeck';
+
+const LookbookStudio = lazyWithRetry(() =>
+  import('../dressup/components/LookbookStudio').then((m) => ({
+    default: m.LookbookStudio,
+  }))
+);
+
+const LookbookFigureThumb = lazyWithRetry(() =>
+  import('../dressup/components/LookbookFigureThumb').then((m) => ({
+    default: m.LookbookFigureThumb,
+  }))
+);
 
 export interface BiggsRoom3DModalProps {
   onClose: () => void;
   runtimeSync: RoomRuntimeSync;
+  audio?: VillaAudioControllerProps;
   onTriggerHaptic?: (pattern?: number | number[]) => void;
   onOpenDressUpWithItem?: (itemId: string) => void;
+  onOpenSocialApp?: () => void;
+  memberHandle?: string;
+  memberDisplayName?: string;
+  profileWinsCount?: number;
 }
 
 const ACTIVITY_ITEMS: { id: BiggsActivityMode; label: string; shortLabel: string; floorHint?: string }[] = [
@@ -192,11 +274,20 @@ function FlipIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
 export function BiggsRoom3DModal({
   onClose,
   runtimeSync,
+  audio,
   onTriggerHaptic,
   onOpenDressUpWithItem,
+  onOpenSocialApp,
+  memberHandle,
+  memberDisplayName,
+  profileWinsCount = 0,
 }: BiggsRoom3DModalProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<VillaSceneController | null>(null);
+  const overheadBadgeRef = useRef<HTMLDivElement | null>(null);
+  const audioRef = useRef<VillaAudioControllerProps | undefined>(audio);
+  audioRef.current = audio;
+  const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
 
   const shopProducts = useShopProducts();
   const shopProductsRef = useRef<ShopProduct[]>(shopProducts);
@@ -221,6 +312,27 @@ export function BiggsRoom3DModal({
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [bagItems, setBagItems] = useState<PersistedStorefrontBagItem[]>(() => readStorefrontBag());
 
+  // Shared Career HUD + Sidequests + Top 100 state (synced live with Dress-Up)
+  const [career, setCareer] = useState<CareerState>(() => loadCareer());
+  const [careerNow, setCareerNow] = useState(() => Date.now());
+  const [careerTab, setCareerTab] = useState<CareerTab | null>(null);
+  const [careerNotice, setCareerNotice] = useState<string | null>(null);
+  const [showtime, setShowtime] = useState<{ job: CareerJob; run: number } | null>(null);
+  const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() => loadVirtualWallet());
+
+  // Interactive Storefront Lookbook Magazine drawer state (synced with Dress-Up closet & locker)
+  const [lookbookOpen, setLookbookOpen] = useState(false);
+  const [savedLooks, setSavedLooks] = useState<SavedCustomLook[]>(() => loadSavedClosetLooks());
+  const [votedLookIds, setVotedLookIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('webstepper_voted_looks_v1');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [lockerItemIds, setLockerItemIds] = useState<string[]>(() => loadLockerItemIds());
+
   const [snapshot, setSnapshot] = useState<RoomSceneStateSnapshot>({
     resolvedPose: 'showroom',
     floor: 'downstairs',
@@ -234,6 +346,218 @@ export function BiggsRoom3DModal({
     holdingItemFlipped: false,
     tryingOnItemId: null,
   });
+
+  // Live Career computed values
+  const careerLive = useMemo(() => regenEnergy(career, careerNow), [career, careerNow]);
+  const availableWs = useMemo(
+    () => computeAvailableWs(virtualWallet, profileWinsCount),
+    [virtualWallet, profileWinsCount]
+  );
+  const careerProgress = useMemo(() => levelFromXp(careerLive.xp), [careerLive.xp]);
+  const careerTier = useMemo(() => tierForLevel(careerProgress.level), [careerProgress.level]);
+  const careerXpPct = Math.min(
+    100,
+    Math.round((careerProgress.intoLevel / Math.max(1, careerProgress.needed)) * 100)
+  );
+  const careerMaxEnergy = useMemo(() => energyCap(careerLive), [careerLive]);
+  const careerEnergyRatio = careerMaxEnergy > 0 ? careerLive.energy / careerMaxEnergy : 1;
+
+  // Keep Career + Virtual Wallet + Saved Lookbook Closet/Locker synced across tabs/modals
+  useEffect(() => {
+    const syncCareer = () => setCareer(loadCareer());
+    const syncWallet = () => setVirtualWallet(loadVirtualWallet());
+    const syncCloset = () => setSavedLooks(loadSavedClosetLooks());
+    const syncLocker = () => setLockerItemIds(loadLockerItemIds());
+
+    window.addEventListener(CAREER_UPDATED_EVENT, syncCareer);
+    window.addEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncCloset);
+    window.addEventListener(LOCKER_UPDATED_EVENT, syncLocker);
+    const unsubWallet = subscribeVirtualWallet(syncWallet);
+    const timer = window.setInterval(() => setCareerNow(Date.now()), 1000);
+    return () => {
+      window.removeEventListener(CAREER_UPDATED_EVENT, syncCareer);
+      window.removeEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncCloset);
+      window.removeEventListener(LOCKER_UPDATED_EVENT, syncLocker);
+      unsubWallet();
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Sync career energy ratio into Biggs's 3D hovering emerald crystal (Plumbob)
+  useEffect(() => {
+    controllerRef.current?.setCareerEnergyRatio?.(careerEnergyRatio);
+  }, [careerEnergyRatio]);
+
+  // Publish career progress to Top 100 when signed in with a social handle
+  const lastBoardKeyRef = useRef('');
+  useEffect(() => {
+    const handle = memberHandle?.trim();
+    if (!handle || career.jobsDone === 0) return;
+    const key = `${handle}|${career.fans}|${career.xp}|${career.money}|${career.jobsDone}`;
+    if (key === lastBoardKeyRef.current) return;
+    const t = window.setTimeout(() => {
+      void publishCareerToBoard(
+        { handle, displayName: memberDisplayName?.trim() || runtimeSync.userDisplayName || handle },
+        { fans: career.fans, xp: career.xp, money: career.money, jobsDone: career.jobsDone }
+      ).then((ok) => {
+        if (ok) lastBoardKeyRef.current = key;
+      });
+    }, 3500);
+    return () => window.clearTimeout(t);
+  }, [career.fans, career.xp, career.money, career.jobsDone, memberHandle, memberDisplayName, runtimeSync.userDisplayName]);
+
+  const commitCareer = useCallback((next: CareerState) => {
+    setCareer(next);
+    setCareerNow(Date.now());
+    saveCareer(next);
+  }, []);
+
+  const roomFitScore = snapshot.tryingOnItemId ? 92 : outfit === 'biggs-717' ? 88 : 84;
+  const roomFitGrade = roomFitScore >= 90 ? 'S' : 'A';
+  const roomWearingOfficialMerch = Boolean(snapshot.tryingOnItemId || outfit === 'biggs-717');
+  const roomFitKey = `villa:${outfit}:${snapshot.tryingOnItemId ?? 'base'}`;
+
+  const handleCareerJob = useCallback(
+    (job: CareerJob, poseHits: number): JobResult | null => {
+      const res = doJob(
+        careerLive,
+        job,
+        roomFitScore,
+        roomWearingOfficialMerch,
+        roomFitKey,
+        true,
+        Date.now(),
+        poseHits
+      );
+      if (!res) {
+        setCareerNotice('Not enough energy for that job yet.');
+        return null;
+      }
+      commitCareer(res.state);
+      if (res.payout.ws > 0) setVirtualWallet(addBonusWsToVirtualWallet(res.payout.ws));
+      onTriggerHaptic?.(12);
+      const level = levelFromXp(res.state.xp).level;
+      recordCareerJobActivity({
+        job,
+        followersGained: res.payout.fans,
+        pay: res.payout.pay,
+        xp: res.payout.xp,
+        ws: res.payout.ws,
+        fitGrade: roomFitGrade,
+        leveledUp: res.leveledUp,
+        levelAfter: level,
+        newTier: res.newTier,
+        maxEnergy: energyCap(res.state),
+        fitSnapshot: {
+          colorwayId: 'emerald',
+          backdropId: 'studio',
+          modelBaseId: 'base-1',
+          itemIds: snapshot.tryingOnItemId ? [snapshot.tryingOnItemId] : [],
+        },
+      });
+      const msg = res.newTier
+        ? `You made the ${res.newTier.name}! Level ${level}.`
+        : res.leveledUp
+        ? `Level up! You're Level ${level}.`
+        : `${job.title}: +${formatMoney(res.payout.pay)}, +${formatFans(res.payout.fans)} followers, +${res.payout.xp} XP`;
+      setCareerNotice(msg);
+      return res;
+    },
+    [careerLive, roomFitScore, roomWearingOfficialMerch, roomFitKey, roomFitGrade, commitCareer, onTriggerHaptic]
+  );
+
+  const handleCareerRefill = useCallback(() => {
+    if (availableWs < ENERGY_REFILL_COST_WS) {
+      setCareerNotice(`You need ${ENERGY_REFILL_COST_WS} W's to refill energy.`);
+      return;
+    }
+    const nextWallet = { ...virtualWallet, spentWs: virtualWallet.spentWs + ENERGY_REFILL_COST_WS };
+    saveVirtualWallet(nextWallet);
+    setVirtualWallet(nextWallet);
+    commitCareer(refillEnergy(careerLive));
+    onTriggerHaptic?.(8);
+    setCareerNotice('Energy refilled.');
+  }, [availableWs, virtualWallet, careerLive, commitCareer, onTriggerHaptic]);
+
+  const handleClaimCareerQuest = useCallback(
+    (questId: string) => {
+      const quest = CAREER_QUESTS.find((q) => q.id === questId);
+      const res = claimQuest(careerLive, questId);
+      if (!res) return;
+      commitCareer(res.state);
+      if (res.ws > 0) setVirtualWallet(addBonusWsToVirtualWallet(res.ws));
+      onTriggerHaptic?.(10);
+      const levelAfter = levelFromXp(res.state.xp).level;
+      if (quest) {
+        recordCareerQuestActivity({ quest, levelAfter, leveledUp: res.leveledUp });
+      }
+      setCareerNotice(res.leveledUp ? `Quest done. Level ${levelAfter}!` : 'Quest reward claimed.');
+    },
+    [careerLive, commitCareer, onTriggerHaptic]
+  );
+
+  const handleBuyUpgrade = useCallback(
+    (id: UpgradeId) => {
+      const res = buyUpgrade(careerLive, id);
+      if (!res) {
+        setCareerNotice('Not enough cash for that yet.');
+        return;
+      }
+      commitCareer(res.state);
+      onTriggerHaptic?.(10);
+      setCareerNotice(`${res.bought.name} unlocked: ${res.line.bonusText(res.bought.bonus)}.`);
+    },
+    [careerLive, commitCareer, onTriggerHaptic]
+  );
+
+  const handleClaimFameDrop = useCallback(
+    (id: LadderTierId) => {
+      const res = claimFameDrop(careerLive, id);
+      if (!res) return;
+      const items = res.itemIds.map(getItemById).filter((x): x is WardrobeItem => Boolean(x));
+      const { wallet, refundedWs } = grantItemsToVirtualWallet(items);
+      setVirtualWallet(wallet);
+      commitCareer(res.state);
+      onTriggerHaptic?.(12);
+      setCareerNotice(
+        `${res.name} unlocked!${refundedWs > 0 ? ` +${refundedWs} W's refunded.` : ''}`
+      );
+    },
+    [careerLive, commitCareer, onTriggerHaptic]
+  );
+
+  // Lookbook Magazine persistence helpers
+  const persistLockerIds = useCallback((next: string[]) => {
+    setLockerItemIds(next);
+    try {
+      window.localStorage.setItem(LOCKER_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent(LOCKER_UPDATED_EVENT));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const persistSavedLooks = useCallback((next: SavedCustomLook[]) => {
+    setSavedLooks(next);
+    try {
+      window.localStorage.setItem('webstepper_saved_looks_v1', JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent(CLOSET_LOOKS_UPDATED_EVENT));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleToggleLookbookVote = useCallback((entryId: string) => {
+    setVotedLookIds((prev) => {
+      const next = prev.includes(entryId) ? prev.filter((id) => id !== entryId) : [...prev, entryId];
+      try {
+        window.localStorage.setItem('webstepper_voted_looks_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const bagCount = useMemo(() => getStorefrontBagCount(bagItems), [bagItems]);
 
@@ -344,6 +668,9 @@ export function BiggsRoom3DModal({
         setActivityMode('showroom');
         setCameraPreset('showroom');
         setBagDrawerOpen(false);
+        setLookbookOpen(false);
+        setCareerTab(null);
+        setActiveAudioDevice(null);
         const list = shopProductsRef.current;
         if (list.length > 0) {
           const matchedIdx = merchItemId
@@ -365,8 +692,45 @@ export function BiggsRoom3DModal({
           }
         }
       },
+      onOpenLookbook: () => {
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setActiveAudioDevice(null);
+        setLookbookOpen(true);
+      },
+      onOpenAudioDevice: (device) => {
+        onTriggerHaptic?.(10);
+        playIpodSound(device === 'radio' ? 'radioPowerUp' : 'select', { enabled: true });
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setClothingHudActive(false);
+        setActiveAudioDevice(device);
+        const liveAudio = audioRef.current;
+        if (liveAudio && !liveAudio.isPlaying) {
+          liveAudio.onTogglePlay();
+        }
+        pushToast(
+          device === 'radio'
+            ? 'WCLUB 717 FM Radio · Playing website tracks'
+            : 'Biggs Classic iPod · Browse website songs'
+        );
+      },
+      onPlayerOverheadUpdate: (anchor: PlayerOverheadScreenAnchor) => {
+        const el = overheadBadgeRef.current;
+        if (!el) return;
+        if (!anchor.visible) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          return;
+        }
+        el.style.transform = `translate3d(${anchor.x.toFixed(1)}px, ${anchor.y.toFixed(1)}px, 0)`;
+        el.style.opacity = '1';
+        el.style.pointerEvents = 'auto';
+      },
     });
     controllerRef.current = ctrl;
+    ctrl.setCareerEnergyRatio?.(careerEnergyRatio);
 
     // Immediately populate the 3D Glass Jewelry-Case Lockers (Biggs stays free-roaming until user taps a piece)
     if (shopProductsRef.current.length > 0 && typeof ctrl.setShowroomCatalog === 'function') {
@@ -594,6 +958,10 @@ export function BiggsRoom3DModal({
         return;
       }
       if (e.key === 'Escape') {
+        if (activeAudioDevice) {
+          setActiveAudioDevice(null);
+          return;
+        }
         if (bagDrawerOpen) {
           setBagDrawerOpen(false);
           return;
@@ -683,13 +1051,6 @@ export function BiggsRoom3DModal({
       ? 'bg-emerald-400'
       : 'bg-amber-400';
 
-  const floorBadgeLabel =
-    snapshot.floor === 'stairs'
-      ? 'Stairs'
-      : snapshot.floor === 'downstairs'
-      ? '1F Showroom'
-      : '2F Studio';
-
   return (
     <div
       className="relative w-full h-[100dvh] overflow-hidden select-none"
@@ -702,195 +1063,251 @@ export function BiggsRoom3DModal({
         aria-label="Interactive 3D Biggs Architectural Villa"
       />
 
-      {/* TOP BAR — MINIMALIST LIVE CLOCK, STATUS, 1F SHOP TRIGGER & WEATHER/TIME HUD */}
-      <div className="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-5">
-        {/* Top-Left: Live Clock + Synced Activity Status + Floor & 1F Merch Shop Switcher */}
-        <div className="pointer-events-auto flex flex-col gap-1.5 max-w-[68vw] sm:max-w-md">
-          <div
-            className={`border rounded-2xl px-3.5 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.14)] transition-colors duration-300 ${glassSurface}`}
-          >
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-lg sm:text-xl font-semibold tracking-tight tabular-nums leading-none">
-                {clockTime}
-              </span>
-              <span className={`text-[11px] font-medium tracking-wide uppercase ${subText}`}>
-                {clockDate}
-              </span>
-            </div>
-            <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
-              <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotColor}`} />
-              <span className="text-[11px] sm:text-xs font-medium truncate">
-                {snapshot.statusText}
-              </span>
-            </div>
-          </div>
-
-          {/* Upstairs / Downstairs Floor + Live 3rd / 1st POV Switcher + 1F Merch Shop */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Segmented 3rd POV | 2nd POV | 1st POV Live Switcher */}
-            <div
-              className={`border rounded-full p-0.5 flex items-center gap-0.5 shadow-sm ${glassSurface}`}
-              role="group"
-              aria-label="Camera Point of View"
-            >
-              <button
-                type="button"
-                onClick={() => handleSetPovMode('third-person')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
-                  snapshot.povMode === 'third-person'
-                    ? 'bg-[#0c3a3d] text-[#f4d482]'
-                    : pillIdle
-                }`}
-                title="Third-Person Showroom View"
-              >
-                <User className="w-3 h-3" />
-                <span>3rd POV</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetPovMode('second-person')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
-                  snapshot.povMode === 'second-person'
-                    ? 'bg-[#0c3a3d] text-[#f4d482]'
-                    : pillIdle
-                }`}
-                title="Second-Person Face-to-Face / Mirror POV"
-              >
-                <Camera className="w-3 h-3" />
-                <span>2nd POV</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetPovMode('first-person')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
-                  snapshot.povMode === 'first-person'
-                    ? 'bg-[#0c3a3d] text-[#f4d482]'
-                    : pillIdle
-                }`}
-                title="First-Person POV holding up merch"
-              >
-                <Eye className="w-3 h-3" />
-                <span>1st POV</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleFloorToggle}
-              className={`border rounded-full px-3 py-1 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
-              title="Send Biggs upstairs or downstairs"
-            >
-              {snapshot.floor === 'downstairs' ? (
-                <ArrowUp className="w-3 h-3" />
-              ) : (
-                <ArrowDown className="w-3 h-3" />
-              )}
-              <span>{floorBadgeLabel}</span>
-              <span className={`text-[10px] font-normal ${subText}`}>
-                · Go {snapshot.floor === 'downstairs' ? '2F' : '1F'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleOpenShowroomShop('bag')}
-              className={`border rounded-full px-3 py-1 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${
-                bagDrawerOpen
-                  ? 'bg-[#0c3a3d] text-[#f4d482] border-[#d8b15a]/50'
-                  : glassSurface
+      {/* FLOATING WORLD-ANCHORED SIMS-STYLE OVERHEAD BADGE ABOVE 3D BIGGS */}
+      <div
+        ref={overheadBadgeRef}
+        style={{ opacity: 0, pointerEvents: 'none', willChange: 'transform, opacity' }}
+        className="fixed top-0 left-0 z-20 transition-opacity duration-150"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic?.(8);
+            setBagDrawerOpen(false);
+            setLookbookOpen(false);
+            setCareerNotice(null);
+            setCareerTab('jobs');
+          }}
+          title="Open Career & Sidequests"
+          className={`-translate-x-1/2 -translate-y-full flex flex-col items-center gap-0.5 px-2 py-0.5 rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.18)] active:scale-95 transition-transform cursor-pointer ${
+            isDarkSky
+              ? 'bg-slate-950/85 text-white border-emerald-400/35 hover:bg-slate-900/95'
+              : 'bg-white/88 text-slate-900 border-emerald-600/25 hover:bg-white'
+          }`}
+        >
+          <div className="flex items-center gap-1.5 text-[10px] font-bold leading-none whitespace-nowrap tabular-nums">
+            <span
+              aria-hidden="true"
+              className={`w-1.5 h-1.5 rotate-45 shrink-0 ${
+                careerEnergyRatio >= 0.5
+                  ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.85)]'
+                  : careerEnergyRatio > 0
+                  ? 'bg-amber-400'
+                  : 'bg-orange-500'
               }`}
-              title="Open Shopping Bag & Shopify Checkout"
+            />
+            <span>
+              {careerTier.id}-List · Lv{careerProgress.level}
+            </span>
+            <span
+              className={`inline-flex items-center gap-0.5 ${
+                careerLive.energy === 0
+                  ? 'text-orange-500'
+                  : isDarkSky
+                  ? 'text-emerald-300'
+                  : 'text-emerald-700'
+              }`}
             >
-              <ShoppingBag className="w-3 h-3" />
-              <span>Bag</span>
-              {bagCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-none">
-                  {bagCount}
-                </span>
-              )}
-            </button>
-
-            {runtimeSync.isPlayingMusic && (
-              <span className={`px-1.5 py-0.5 text-[10px] font-semibold flex items-center gap-1 ${subText}`}>
-                <Music2 className="w-3 h-3 text-emerald-500" />
-                <span>Audio Synced</span>
-              </span>
-            )}
+              <Zap className="w-2.5 h-2.5 fill-current" />
+              {careerLive.energy}/{careerMaxEnergy}
+            </span>
           </div>
-        </div>
-
-        {/* Top-Right: Weather, Day-Night Cycle, Cutaway, Reset & Close */}
-        <div className="pointer-events-auto flex items-center gap-1.5 flex-wrap justify-end">
-          <button
-            type="button"
-            onClick={handleCycleTime}
-            className={`border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
-            title="Switch Time of Day"
-          >
-            {snapshot.resolvedTimeSlot === 'night' ? (
-              <MoonIcon className="w-3.5 h-3.5" />
-            ) : (
-              <SunIcon className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden min-[420px]:inline">{TIME_LABELS[timeMode]}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCycleWeather}
-            className={`border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
-            title="Switch Weather"
-          >
-            {weatherMode === 'rain' ? (
-              <RainIcon className="w-3.5 h-3.5" />
-            ) : weatherMode === 'cloudy' ? (
-              <Cloud className="w-3.5 h-3.5" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5" />
-            )}
-            <span className="hidden min-[420px]:inline">{WEATHER_LABELS[weatherMode]}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleCutaway}
-            className={`border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${
-              cutaway ? pillActive + ' border-transparent' : glassSurface
+          <span
+            aria-hidden="true"
+            className={`w-full h-[2px] rounded-full overflow-hidden ${
+              isDarkSky ? 'bg-white/15' : 'bg-slate-900/10'
             }`}
-            title="Toggle Roof Cutaway View"
           >
-            <Layers className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Cutaway</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic?.(6);
-              setCameraPreset('hero');
-              controllerRef.current?.resetCamera();
-            }}
-            className={`border rounded-full p-2 shadow-sm transition-all cursor-pointer ${glassSurface}`}
-            aria-label="Reset camera view"
-            title="Full Villa View"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic?.(8);
-              onClose();
-            }}
-            className={`border rounded-full p-2 shadow-sm transition-all cursor-pointer ${glassSurface}`}
-            aria-label="Close 3D Room"
-            title="Close 3D Room"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <span
+              className="block h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+              style={{ width: `${Math.max(8, careerXpPct)}%` }}
+            />
+          </span>
+        </button>
       </div>
+
+      {/* TOP BAR — MINIMAL SIMS-STYLE HUD (Status · Level · Energy · Money · Wins · Sidequests | Weather · Close) */}
+      {(() => {
+        const readyDrops = countReadyDrops(careerLive);
+        const isEnergyFull = careerLive.energy >= careerMaxEnergy;
+        const boltMs = msToNextBolt(careerLive, careerNow);
+        const formattedWs =
+          availableWs >= 10000
+            ? `${(availableWs / 1000).toFixed(1).replace(/\.0$/, '')}K`
+            : availableWs.toLocaleString();
+        const dividerCls = isDarkSky ? 'bg-white/15' : 'bg-slate-900/12';
+        const openCareer = (tab: CareerTab) => {
+          onTriggerHaptic?.(8);
+          setBagDrawerOpen(false);
+          setLookbookOpen(false);
+          setCareerNotice(null);
+          setCareerTab(tab);
+        };
+
+        return (
+          <div className="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 p-2.5 sm:p-3.5">
+            {/* Single Blended Status + Career Pill */}
+            <div
+              role="group"
+              aria-label="Status, stats, and sidequests"
+              className={`pointer-events-auto min-w-0 border rounded-full px-1.5 py-1 shadow-[0_6px_22px_rgba(0,0,0,0.14)] flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar ${glassSurface}`}
+            >
+              {/* Status */}
+              <div
+                className="flex items-center gap-1.5 pl-2 pr-1.5 py-0.5 shrink-0"
+                title={snapshot.statusText}
+              >
+                <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotColor}`} />
+                <span className="text-[11px] font-semibold truncate max-w-[92px] sm:max-w-[155px] leading-none">
+                  {snapshot.statusText}
+                </span>
+              </div>
+
+              <span className={`w-px h-3.5 shrink-0 ${dividerCls}`} />
+
+              {/* Level + Plumbob XP */}
+              <button
+                type="button"
+                onClick={() => openCareer('ladder')}
+                title={`${careerTier.id}-List · Level ${careerProgress.level} (${careerXpPct}% XP)`}
+                className={`relative flex items-center gap-1.5 px-2 py-1 rounded-full transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rotate-45 shrink-0 ${
+                    careerEnergyRatio >= 0.5
+                      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]'
+                      : careerEnergyRatio > 0
+                      ? 'bg-amber-400'
+                      : 'bg-orange-500'
+                  }`}
+                />
+                <div className="flex flex-col items-start leading-none gap-0.5">
+                  <span className="text-[10.5px] font-extrabold whitespace-nowrap tabular-nums">
+                    Lv{careerProgress.level}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`w-9 h-[2.5px] rounded-full overflow-hidden ${
+                      isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'
+                    }`}
+                  >
+                    <span
+                      className="block h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+                      style={{ width: `${Math.max(8, careerXpPct)}%` }}
+                    />
+                  </span>
+                </div>
+                {readyDrops > 0 && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" title="Free fit ready!" />
+                )}
+              </button>
+
+              {/* Energy */}
+              <button
+                type="button"
+                onClick={() => openCareer('jobs')}
+                title={
+                  isEnergyFull
+                    ? `Energy ${careerLive.energy}/${careerMaxEnergy}`
+                    : `Energy ${careerLive.energy}/${careerMaxEnergy} · +1 in ${formatCountdown(boltMs)}`
+                }
+                className={`px-2 py-1 rounded-full flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+              >
+                <Zap
+                  className={`w-3 h-3 fill-current shrink-0 ${
+                    careerLive.energy === 0 ? 'text-orange-500' : 'text-emerald-500'
+                  }`}
+                />
+                <span>
+                  {careerLive.energy}/{careerMaxEnergy}
+                </span>
+              </button>
+
+              {/* Money */}
+              <button
+                type="button"
+                onClick={() => openCareer('shop')}
+                title="Money · Open Glow Up Shop"
+                className={`px-2 py-1 rounded-full flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+              >
+                <span className="text-emerald-500 font-extrabold">$</span>
+                <span>{formatMoney(careerLive.money, true).replace(/^\$/, '')}</span>
+              </button>
+
+              {/* Wins (W's) */}
+              <button
+                type="button"
+                onClick={() => openCareer('jobs')}
+                title="Wins"
+                className={`px-2 py-1 rounded-full flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+              >
+                <span className="text-amber-500 font-extrabold">W</span>
+                <span>{formattedWs}</span>
+              </button>
+
+              {/* Sidequests */}
+              <button
+                type="button"
+                onClick={() => openCareer('jobs')}
+                className="ml-0.5 px-2.5 py-1 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-[10.5px] font-extrabold tracking-tight whitespace-nowrap transition-all cursor-pointer shrink-0 shadow-[0_2px_10px_rgba(16,185,129,0.35)]"
+              >
+                Sidequests
+              </button>
+            </div>
+
+            {/* Top-Right: Weather Toggle (+ Bag only if items inside) + Close */}
+            <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleCycleWeather}
+                className={`border rounded-full px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
+                title={`Weather: ${WEATHER_LABELS[weatherMode]}`}
+              >
+                {weatherMode === 'rain' ? (
+                  <RainIcon className="w-3.5 h-3.5 text-sky-400" />
+                ) : weatherMode === 'cloudy' ? (
+                  <Cloud className="w-3.5 h-3.5 text-slate-400" />
+                ) : (
+                  <SunIcon className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span className="hidden sm:inline">{WEATHER_LABELS[weatherMode]}</span>
+              </button>
+
+              {bagCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenShowroomShop('bag')}
+                  className={`border rounded-full px-2 py-1.5 text-[11px] font-semibold flex items-center gap-1 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${
+                    bagDrawerOpen
+                      ? 'bg-emerald-600 text-white border-emerald-500'
+                      : glassSurface
+                  }`}
+                  title="Open Shopping Bag"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-extrabold leading-none">
+                    {bagCount}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic?.(8);
+                  onClose();
+                }}
+                className={`border rounded-full p-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
+                aria-label="Close 3D Room"
+                title="Close 3D Room"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* SUBTLE CENTER FEEDBACK TOAST OR INTERACTION HINT */}
       {(toast || showHint) && (
@@ -898,9 +1315,11 @@ export function BiggsRoom3DModal({
           className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw] transition-all ${
             bagDrawerOpen
               ? 'bottom-[260px]'
+              : activeAudioDevice
+              ? 'bottom-[230px]'
               : isClothingHudVisible
               ? 'bottom-[154px] sm:bottom-[142px]'
-              : 'bottom-24 sm:bottom-22'
+              : 'bottom-20 sm:bottom-20'
           }`}
         >
           <div
@@ -910,17 +1329,24 @@ export function BiggsRoom3DModal({
               (isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
-                ? '1st-Person POV · Tap any glass locker or rack to pick up a piece'
+                ? '1st-Person POV · Tap lockers, Radio, or iPod to interact'
                 : snapshot.povMode === 'second-person'
-                ? '2nd-Person POV · Drag to orbit · Tap any glass locker to pick up a piece'
-                : 'Tap any 1F glass locker or clothing rack to inspect a piece · 1/2/3 for POV')}
+                ? '2nd-Person POV · Drag to orbit · Tap lockers, Radio, or iPod'
+                : 'Tap lockers, the 3D Radio, iPod, or Lookbook shelf to interact')}
           </div>
         </div>
       )}
 
-      {/* BOTTOM FLOATING DOCK — CONTEXTUAL GAME-STYLE SINGLE-PIECE HUD OR ON-DEMAND BAG OR VILLA CONTROLS */}
+      {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
       <div className="pointer-events-none fixed bottom-3 sm:bottom-5 left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]">
-        {bagDrawerOpen ? (
+        {activeAudioDevice && audio ? (
+          <VillaAudioDeck
+            {...audio}
+            mode={activeAudioDevice}
+            onSwitchMode={(next) => setActiveAudioDevice(next)}
+            onClose={() => setActiveAudioDevice(null)}
+          />
+        ) : bagDrawerOpen ? (
           /* On-Demand Compact Bag & Shopify Checkout Overlay */
           <div
             className={`pointer-events-auto w-full max-w-md border rounded-2xl shadow-[0_14px_42px_rgba(0,0,0,0.32)] overflow-hidden ${panelSurface}`}
@@ -1214,165 +1640,332 @@ export function BiggsRoom3DModal({
             </div>
           </div>
         ) : (
-          <>
-            {/* Desktop: Unified minimalist single bar */}
+          /* Minimal Single-Row Bottom Dock: POV Toggle + Camera Angles */
+          <div
+            className={`pointer-events-auto flex items-center gap-1 border rounded-full px-1.5 py-1 shadow-[0_10px_32px_rgba(0,0,0,0.18)] max-w-full overflow-x-auto no-scrollbar ${glassSurface}`}
+          >
+            {/* POV Toggle */}
             <div
-              className={`pointer-events-auto hidden md:flex items-center gap-1.5 border rounded-full px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.18)] max-w-full overflow-x-auto ${glassSurface}`}
+              className="flex items-center gap-0.5 shrink-0"
+              role="group"
+              aria-label="Camera Point of View"
             >
-              {/* Activity Controls */}
-              <div className="flex items-center gap-0.5">
-                {ACTIVITY_ITEMS.map((item) => {
-                  const active = activityMode === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectActivity(item.id)}
-                      className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                        active ? pillActive : pillIdle
-                      }`}
-                    >
-                      {item.id === 'work' && <Monitor className="w-3 h-3" />}
-                      {item.id === 'showroom' && <Store className="w-3 h-3" />}
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <span className={`w-px h-4 mx-1 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
-
-              {/* Outfit Switcher */}
-              <div className="flex items-center gap-0.5">
-                {OUTFIT_ITEMS.map((o) => {
-                  const active = outfit === o.id;
-                  return (
-                    <button
-                      key={o.id}
-                      type="button"
-                      onClick={() => handleSelectOutfit(o.id)}
-                      className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                        active ? pillActive : pillIdle
-                      }`}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                        style={{ backgroundColor: o.dot }}
-                      />
-                      <span>{o.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <span className={`w-px h-4 mx-1 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
-
-              {/* Camera Views */}
-              <div className="flex items-center gap-0.5">
-                {CAMERA_ITEMS.map((c) => {
-                  const active = cameraPreset === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => handleCameraPreset(c.id)}
-                      className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
-                        active ? pillActive : pillIdle
-                      }`}
-                    >
-                      {c.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                onClick={() => handleSetPovMode('third-person')}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                  snapshot.povMode === 'third-person'
+                    ? 'bg-emerald-600 text-white'
+                    : pillIdle
+                }`}
+                title="Third-Person View"
+              >
+                <User className="w-3 h-3" />
+                <span>3rd</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetPovMode('second-person')}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                  snapshot.povMode === 'second-person'
+                    ? 'bg-emerald-600 text-white'
+                    : pillIdle
+                }`}
+                title="Second-Person Mirror View"
+              >
+                <Camera className="w-3 h-3" />
+                <span>2nd</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetPovMode('first-person')}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                  snapshot.povMode === 'first-person'
+                    ? 'bg-emerald-600 text-white'
+                    : pillIdle
+                }`}
+                title="First-Person POV"
+              >
+                <Eye className="w-3 h-3" />
+                <span>1st</span>
+              </button>
             </div>
 
-            {/* Mobile: Clean 2-tier compact minimalist dock */}
-            <div
-              className={`pointer-events-auto flex md:hidden flex-col gap-1.5 border rounded-2xl p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.2)] w-full max-w-md ${glassSurface}`}
-            >
-              <div className="flex items-center justify-between gap-1 px-1">
-                {(
-                  [
-                    { id: 'actions', label: 'Actions', Icon: Sparkles },
-                    { id: 'style', label: 'Outfits', Icon: Shirt },
-                    { id: 'camera', label: 'Views', Icon: Camera },
-                  ] as const
-                ).map(({ id, label, Icon }) => (
+            <span className={`w-px h-4 mx-0.5 shrink-0 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
+
+            {/* Camera Angles */}
+            <div className="flex items-center gap-0.5 shrink-0" role="group" aria-label="Camera Angles">
+              {CAMERA_ITEMS.map((c) => {
+                const active = cameraPreset === c.id && snapshot.povMode === 'third-person';
+                return (
                   <button
-                    key={id}
+                    key={c.id}
                     type="button"
-                    onClick={() => setDrawerTab(id)}
-                    className={`flex-1 py-1 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
-                      drawerTab === id ? pillActive : pillIdle
+                    onClick={() => {
+                      if (snapshot.povMode !== 'third-person') {
+                        controllerRef.current?.setPovMode('third-person');
+                      }
+                      handleCameraPreset(c.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      active ? pillActive : pillIdle
                     }`}
                   >
-                    <Icon className="w-3 h-3" />
-                    <span>{label}</span>
+                    {c.label}
                   </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1 overflow-x-auto px-0.5 pb-0.5 no-scrollbar">
-                {drawerTab === 'actions' &&
-                  ACTIVITY_ITEMS.map((item) => {
-                    const active = activityMode === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleSelectActivity(item.id)}
-                        className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                          active ? pillActive : pillIdle
-                        }`}
-                      >
-                        {item.shortLabel}
-                      </button>
-                    );
-                  })}
-
-                {drawerTab === 'style' &&
-                  OUTFIT_ITEMS.map((o) => {
-                    const active = outfit === o.id;
-                    return (
-                      <button
-                        key={o.id}
-                        type="button"
-                        onClick={() => handleSelectOutfit(o.id)}
-                        className={`flex-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          active ? pillActive : pillIdle
-                        }`}
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                          style={{ backgroundColor: o.dot }}
-                        />
-                        <span>{o.label}</span>
-                      </button>
-                    );
-                  })}
-
-                {drawerTab === 'camera' &&
-                  CAMERA_ITEMS.map((c) => {
-                    const active = cameraPreset === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => handleCameraPreset(c.id)}
-                        className={`flex-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                          active ? pillActive : pillIdle
-                        }`}
-                      >
-                        {c.label}
-                      </button>
-                    );
-                  })}
-              </div>
+                );
+              })}
             </div>
-          </>
+          </div>
         )}
       </div>
+
+      {/* CAREER SHEET OVERLAY — Sidequests, Quests, Glow Up Shop, Fame Ladder & Top 100 */}
+      {careerTab && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center">
+          <div
+            aria-hidden="true"
+            onClick={() => setCareerTab(null)}
+            className="absolute inset-0 bg-[#1B1815]/45"
+          />
+          <div className="relative z-10 w-full max-w-3xl h-[86dvh] max-h-[820px]">
+            <CareerSheet
+              tab={careerTab}
+              onTab={(t) => setCareerTab(t)}
+              onClose={() => setCareerTab(null)}
+              career={careerLive}
+              availableWs={availableWs}
+              msToBolt={msToNextBolt(careerLive, careerNow)}
+              fitScore={roomFitScore}
+              fitGrade={roomFitGrade}
+              wearingOfficialMerch={roomWearingOfficialMerch}
+              currentFitKey={roomFitKey}
+              onDragHandle={() => {}}
+              notice={careerNotice}
+              onDoJob={(job) => {
+                onTriggerHaptic?.(8);
+                setShowtime({ job, run: 0 });
+              }}
+              onRefill={handleCareerRefill}
+              onClaimQuest={handleClaimCareerQuest}
+              onBuyUpgrade={handleBuyUpgrade}
+              onClaimDrop={handleClaimFameDrop}
+              onWearDrop={(tierId) => {
+                setCareerTab(null);
+                const drop = FAME_DROPS[tierId];
+                const firstId = drop?.itemIds[0];
+                if (firstId && onOpenDressUpWithItem) {
+                  onOpenDressUpWithItem(firstId);
+                } else {
+                  pushToast(`${drop?.name ?? 'Fame drop'} ready in Dress-Up!`);
+                }
+              }}
+              onOpenWardrobe={() => {
+                setCareerTab(null);
+                if (selectedProduct) {
+                  onOpenDressUpWithItem?.(selectedProduct.itemId);
+                } else if (shopProducts[0]) {
+                  onOpenDressUpWithItem?.(shopProducts[0].itemId);
+                }
+              }}
+              hasSocialProfile={Boolean(memberHandle?.trim())}
+              onOpenSocialApp={onOpenSocialApp}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* CAREER SIDEQUEST SHOWTIME MINI-GAME */}
+      {showtime && (
+        <div className="fixed inset-0 z-50">
+          <CareerShowtime
+            key={`${showtime.job.id}-${showtime.run}`}
+            job={showtime.job}
+            figure={
+              <Suspense
+                fallback={
+                  <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/80">
+                    Taking the stage…
+                  </div>
+                }
+              >
+                <LookbookFigureThumb
+                  equippedItems={[]}
+                  colorwayId="emerald"
+                  modelBaseId="base-1"
+                  renderHeight={760}
+                  alt="Biggs on stage"
+                />
+              </Suspense>
+            }
+            onFinish={(poseHits) => handleCareerJob(showtime.job, poseHits)}
+            onTapFeedback={(hit) => onTriggerHaptic?.(hit ? 10 : 4)}
+            onAgain={() => setShowtime((prev) => prev && { ...prev, run: prev.run + 1 })}
+            onClose={() => setShowtime(null)}
+          />
+        </div>
+      )}
+
+      {/* INTERACTIVE LOOKBOOK MAGAZINE DRAWER — Triggered by tapping the 1F Storefront Shelf Magazine */}
+      {lookbookOpen && (
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4">
+          <div
+            aria-hidden="true"
+            onClick={() => setLookbookOpen(false)}
+            className="absolute inset-0 bg-[#1B1815]/55"
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="WCLUB Lookbook Magazine"
+            className="relative z-10 w-full max-w-5xl h-[88dvh] sm:h-[86dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#F4EEE0] border-2 border-[#E5C158] shadow-[0_20px_56px_rgba(0,0,0,0.48)] overflow-hidden"
+          >
+            <div className="shrink-0 px-3.5 sm:px-5 py-2.5 border-b border-[#E5C158]/60 bg-[#FAF3E1] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-[#0C3A3D] text-[#F4D482] border border-[#D8B15A]/60 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-display font-extrabold text-sm sm:text-base text-[#1B1815] leading-tight truncate">
+                    WCLUB Lookbook Magazine · AW26
+                  </h2>
+                  <p className="text-[11px] font-semibold text-[#5C5346] leading-tight truncate">
+                    1F Storefront Shelf Edition · Flip through saved fits, editorial looks &amp; bag
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic?.(6);
+                  setLookbookOpen(false);
+                }}
+                aria-label="Close Lookbook Magazine"
+                className="shrink-0 inline-flex items-center gap-1 h-9 px-3 rounded-full bg-white hover:bg-[#FFF8E6] border-2 border-[#1B1815] text-xs font-extrabold text-[#1B1815] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Back to Villa</span>
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain">
+              <Suspense
+                fallback={
+                  <div className="flex-1 flex items-center justify-center text-xs font-bold text-[#1B1815]/70">
+                    Opening Lookbook Magazine…
+                  </div>
+                }
+              >
+                <LookbookStudio
+                  initialTab="voting"
+                  savedLooks={savedLooks}
+                  votedIds={votedLookIds}
+                  lockerItemIds={lockerItemIds}
+                  currentColorwayId="emerald"
+                  currentBackdropId="studio"
+                  currentEquippedItems={[]}
+                  modelBaseId="base-1"
+                  onSaveCurrentLook={(name, publishToVoting) => {
+                    const created: SavedCustomLook = {
+                      id: `look_${Date.now().toString(36)}`,
+                      name: name.trim() || `Showroom Fit (${outfit})`,
+                      colorwayId: 'emerald',
+                      backdropId: 'studio',
+                      itemIds: snapshot.tryingOnItemId ? [snapshot.tryingOnItemId] : [],
+                      createdAt: new Date().toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      }),
+                      publishedToVoting: publishToVoting,
+                    };
+                    persistSavedLooks([created, ...savedLooks]);
+                    pushToast(`Saved "${created.name}" to Lookbook`);
+                  }}
+                  onDeleteSavedLook={(lookId) => {
+                    persistSavedLooks(savedLooks.filter((l) => l.id !== lookId));
+                  }}
+                  onTogglePublishLook={(lookId) => {
+                    persistSavedLooks(
+                      savedLooks.map((l) =>
+                        l.id === lookId ? { ...l, publishedToVoting: !l.publishedToVoting } : l
+                      )
+                    );
+                  }}
+                  onToggleVote={handleToggleLookbookVote}
+                  onToggleLockerItem={(itemId) => {
+                    const next = lockerItemIds.includes(itemId)
+                      ? lockerItemIds.filter((id) => id !== itemId)
+                      : [...lockerItemIds, itemId];
+                    persistLockerIds(next);
+                  }}
+                  onAddItemsToLocker={(itemIds) => {
+                    const next = Array.from(new Set([...lockerItemIds, ...itemIds]));
+                    persistLockerIds(next);
+                    pushToast(`Added ${itemIds.length} piece${itemIds.length === 1 ? '' : 's'} to bag`);
+                  }}
+                  onClearLocker={() => persistLockerIds([])}
+                  onTryLockerItem={(item) => {
+                    setLookbookOpen(false);
+                    const matchIdx = shopProducts.findIndex((p) => p.itemId === item.id);
+                    if (matchIdx >= 0) {
+                      const prod = shopProducts[matchIdx];
+                      setSelectedProductId(prod.itemId);
+                      setClothingHudActive(true);
+                      controllerRef.current?.holdUpShowroomItem(
+                        toShowroomMerchSpec(prod),
+                        matchIdx
+                      );
+                      pushToast(`Biggs picked up ${prod.title}`);
+                    } else if (onOpenDressUpWithItem) {
+                      onOpenDressUpWithItem(item.id);
+                    }
+                  }}
+                  onEquipLockerBag={() => {
+                    setLookbookOpen(false);
+                    const firstId = lockerItemIds[0];
+                    if (firstId && onOpenDressUpWithItem) {
+                      onOpenDressUpWithItem(firstId);
+                    } else {
+                      pushToast('Head to Dress-Up to wear your full bag');
+                    }
+                  }}
+                  onOpenFitCheck={() => {
+                    setLookbookOpen(false);
+                    if (selectedProduct) {
+                      onOpenDressUpWithItem?.(selectedProduct.itemId);
+                    } else if (shopProducts[0]) {
+                      onOpenDressUpWithItem?.(shopProducts[0].itemId);
+                    }
+                  }}
+                  onLoadLookToDressUp={(look) => {
+                    setLookbookOpen(false);
+                    const firstShopMatchIdx = shopProducts.findIndex((p) =>
+                      look.itemIds.includes(p.itemId)
+                    );
+                    if (firstShopMatchIdx >= 0) {
+                      const prod = shopProducts[firstShopMatchIdx];
+                      setSelectedProductId(prod.itemId);
+                      setClothingHudActive(true);
+                      controllerRef.current?.tryOnShowroomItem(toShowroomMerchSpec(prod));
+                      pushToast(`Trying on ${prod.title} from Lookbook`);
+                    } else if (look.itemIds[0] && onOpenDressUpWithItem) {
+                      onOpenDressUpWithItem(look.itemIds[0]);
+                    }
+                  }}
+                  onShareLookToSocial={(look) => {
+                    setLookbookOpen(false);
+                    if (look.itemIds[0] && onOpenDressUpWithItem) {
+                      onOpenDressUpWithItem(look.itemIds[0]);
+                    } else {
+                      onOpenSocialApp?.();
+                    }
+                  }}
+                  onTickSound={() => onTriggerHaptic?.(5)}
+                />
+              </Suspense>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -869,6 +869,7 @@ export default function App() {
   useEffect(() => {
     if (
       activeModal === 'music' ||
+      activeModal === 'room' ||
       activeModal === 'analytics' ||
       activeModal === 'club' ||
       activeModal === 'games' ||
@@ -2751,6 +2752,7 @@ export default function App() {
     if (scIframeSrc) return;
     if (
       activeModal !== 'music' &&
+      activeModal !== 'room' &&
       !isPlaying &&
       ipodExpandSeq === 0 &&
       ipodBringUpSeq === 0 &&
@@ -4887,6 +4889,13 @@ export default function App() {
                     setActiveModal('shop');
                     triggerHaptic(8);
                   }}
+                  onOpenSocialApp={() => {
+                    setActiveModal('media');
+                    triggerHaptic(8);
+                  }}
+                  memberHandle={listenerProfile?.handle}
+                  memberDisplayName={listenerProfile?.displayName || currentUser?.displayName || ''}
+                  profileWinsCount={listenerProfile?.winsCount ?? 0}
                   onTriggerHaptic={triggerHaptic}
                   runtimeSync={{
                     isPlayingMusic: isPlaying,
@@ -4894,6 +4903,43 @@ export default function App() {
                     activeVisitorsCount: activePresenceRecords.length,
                     completedTasksCount: listenerProfile?.completedTaskIds?.length ?? 0,
                     userDisplayName: listenerProfile?.displayName || currentUser?.displayName || undefined,
+                  }}
+                  audio={{
+                    tracks: catalogTracks,
+                    currentTrackIndex,
+                    trackTitle: trackInfo.title,
+                    trackArtist: trackInfo.artist,
+                    trackArtwork: trackInfo.artwork,
+                    isPlaying,
+                    playbackPercent: playbackProgress.percent,
+                    currentMs: playbackProgress.currentMs,
+                    durationMs: playbackProgress.durationMs,
+                    isMuted,
+                    shuffleMode,
+                    onTogglePlay: (e) => {
+                      togglePlayMusic(e);
+                      triggerHaptic(10);
+                    },
+                    onNextTrack: () => {
+                      nextTrack();
+                      triggerHaptic(10);
+                    },
+                    onPrevTrack: () => {
+                      prevTrack();
+                      triggerHaptic(8);
+                    },
+                    onSelectTrack: (idx) => {
+                      selectSoundCloudTrack(idx, true);
+                      triggerHaptic(10);
+                    },
+                    onToggleMute: () => {
+                      toggleMuteVolume();
+                      triggerHaptic(8);
+                    },
+                    onToggleShuffle: () => {
+                      toggleShuffleMode();
+                      triggerHaptic(8);
+                    },
                   }}
                 />
               )}

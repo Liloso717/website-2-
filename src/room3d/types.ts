@@ -60,3 +60,10 @@ export interface RoomSceneStateSnapshot {
   holdingItemFlipped?: boolean;
   tryingOnItemId?: string | null;
 }
+
+export interface PlayerOverheadScreenAnchor {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+

@@ -9,6 +9,7 @@ import type {
   BiggsOutfitId,
   BiggsResolvedPose,
   CameraPreset,
+  PlayerOverheadScreenAnchor,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
   ShowroomMerchSpec,
@@ -52,6 +53,7 @@ export interface VillaSceneController {
   enterShowroomShop: (spotIndex?: number) => void;
   inspectShowroomItem: (slotIndex: number, itemTitle: string) => void;
   setShoppingBagState: (bagCount: number, justBagged?: boolean) => void;
+  setCareerEnergyRatio: (ratio: number) => void;
   resetCamera: () => void;
   dispose: () => void;
 }
@@ -68,6 +70,9 @@ export interface VillaSceneOptions {
   onStateChange?: (snapshot: RoomSceneStateSnapshot) => void;
   onToast?: (message: string) => void;
   onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
+  onOpenLookbook?: () => void;
+  onOpenAudioDevice?: (device: 'radio' | 'ipod') => void;
+  onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
 }
 
 const UPPER_Y = 3.6;
@@ -700,14 +705,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (holdingItemSpec) return `Holding up · ${holdingItemSpec.title}`;
       if (tryingOnItemId && inspectedItemLabel) return `Trying on · ${inspectedItemLabel}`;
       if (inspectedItemLabel) return `Inspecting · ${inspectedItemLabel}`;
+      if (runtimeSync.isPlayingMusic && runtimeSync.currentTrackTitle) {
+        return `♪ ${runtimeSync.currentTrackTitle}`;
+      }
       return SHOWROOM_SHOP_STOPS[showroomStopIndex % SHOWROOM_SHOP_STOPS.length].label;
+    }
+    if (runtimeSync.isPlayingMusic && runtimeSync.currentTrackTitle) {
+      return `♪ ${runtimeSync.currentTrackTitle}`;
     }
     if (activityMode === 'auto') {
       if (resolvedTime === 'night') return 'Sleeping · Night Auto-Sync';
       if (runtimeSync.isPlayingMusic) {
-        return runtimeSync.currentTrackTitle
-          ? `Studio Session · ${runtimeSync.currentTrackTitle}`
-          : 'Studio Session · Music Playing';
+        return 'Studio Session · Music Playing';
       }
     }
     if (activePose === 'walk') return 'Exploring Upstairs & Downstairs';
@@ -979,8 +988,51 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         obj = obj.parent;
       }
       if (obj?.userData.villaAction) {
-        const action = obj.userData.villaAction as Exclude<BiggsResolvedPose, 'walk'>;
+        const rawAction = obj.userData.villaAction as Exclude<BiggsResolvedPose, 'walk'> | 'lookbook' | 'radio' | 'ipod';
         const label = String(obj.userData.villaLabel || 'Showroom');
+        if (rawAction === 'lookbook') {
+          activityMode = 'showroom';
+          targetPose = 'showroom';
+          activePose = 'showroom';
+          showroomFocusHoldTimer = 14;
+          buildPathTo({
+            floor: 'downstairs',
+            pos: new THREE.Vector3(1.92, LOWER_Y, -0.82),
+            facingY: -0.95,
+            clip: 'showroom',
+            label: 'Flipping through WCLUB Lookbook',
+          });
+          if (povMode === 'third-person') triggerCameraPreset('showroom');
+          options.onToast?.('Opening WCLUB Lookbook Magazine');
+          options.onOpenLookbook?.();
+          return;
+        }
+        if (rawAction === 'radio' || rawAction === 'ipod') {
+          const isUpstairsIpod = rawAction === 'ipod' && /studio/i.test(label);
+          if (isUpstairsIpod) {
+            activityMode = 'work';
+            targetPose = 'work';
+            activePose = 'work';
+            buildPathTo(POSE_TARGETS.work);
+            if (povMode === 'third-person') triggerCameraPreset('upstairs');
+          } else {
+            activityMode = 'showroom';
+            targetPose = 'showroom';
+            activePose = 'showroom';
+            showroomFocusHoldTimer = 14;
+            buildPathTo({
+              floor: 'downstairs',
+              pos: new THREE.Vector3(rawAction === 'radio' ? 3.74 : 4.46, LOWER_Y, -0.42),
+              facingY: Math.PI,
+              clip: 'showroom',
+              label: rawAction === 'radio' ? 'Tuning WCLUB 717 Radio' : 'Queueing Biggs Classic iPod',
+            });
+            if (povMode === 'third-person') triggerCameraPreset('showroom');
+          }
+          options.onOpenAudioDevice?.(rawAction);
+          return;
+        }
+        const action = rawAction;
         const lockerBayIndex =
           typeof obj.userData.lockerBayIndex === 'number'
             ? (obj.userData.lockerBayIndex as number)
@@ -1322,6 +1374,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       });
     }
     villa.merchRack.update(elapsed);
+    villa.audioProps.update(elapsed, runtimeSync.isPlayingMusic);
 
     // 4. Advance AnimationMixer & secondary motion
     biggs.mixer.update(dt);
@@ -1382,8 +1435,34 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateEnvironment(dt, elapsed);
     emitStateSnapshot();
 
-    renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
+    const activeCam = isPerspectivePov() ? fpCamera : camera;
+    renderer.render(scene, activeCam);
+
+    // 6. Project world-anchored overhead player HUD coordinates (hidden in 1st POV or sleeping)
+    if (options.onPlayerOverheadUpdate) {
+      const isHidden = povMode === 'first-person' || (activePose === 'sleep' && waypoints.length === 0);
+      if (isHidden) {
+        options.onPlayerOverheadUpdate({ x: -999, y: -999, visible: false });
+      } else {
+        biggs.getOverheadWorldAnchor(overheadProjVec);
+        overheadProjVec.project(activeCam);
+        const w = container.clientWidth || window.innerWidth;
+        const h = container.clientHeight || window.innerHeight;
+        const sx = (overheadProjVec.x * 0.5 + 0.5) * w;
+        const sy = (-overheadProjVec.y * 0.5 + 0.5) * h;
+        const inView =
+          overheadProjVec.z >= -1 &&
+          overheadProjVec.z <= 1 &&
+          sx >= -40 &&
+          sx <= w + 40 &&
+          sy >= 48 &&
+          sy <= h - 40;
+        options.onPlayerOverheadUpdate({ x: sx, y: sy, visible: inView });
+      }
+    }
   };
+
+  const overheadProjVec = new THREE.Vector3();
 
   applyActivityMode(activityMode);
   animate();
@@ -1603,6 +1682,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       syncBiggsShoppingBag(justBagged);
       emitStateSnapshot(true);
     },
+    setCareerEnergyRatio: (ratio) => {
+      biggs.setPlumbobEnergyRatio(ratio);
+    },
     resetCamera: () => triggerCameraPreset('hero'),
     dispose: () => {
       disposed = true;
@@ -1618,6 +1700,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       controls.dispose();
       biggs.mixer.stopAllAction();
       villa.merchRack.dispose();
+      villa.audioProps.dispose();
       merchTextureCache.forEach((t) => t.dispose());
       merchTextureCache.clear();
       textures.disposeAll();

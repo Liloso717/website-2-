@@ -37,6 +37,8 @@ export interface BiggsCharacterHandle {
   clearLiveTryOn: () => void;
   setFirstPersonMode: (enabled: boolean) => void;
   getEyeWorldAnchor: (outEye: THREE.Vector3, outLookTarget: THREE.Vector3) => void;
+  getOverheadWorldAnchor: (outWorld: THREE.Vector3) => void;
+  setPlumbobEnergyRatio: (ratio: number) => void;
   playClip: (clip: BiggsClipName, fadeDuration?: number) => void;
   getCurrentClip: () => BiggsClipName;
   updateSecondaryMotion: (elapsed: number, isSleeping: boolean, dt?: number) => void;
@@ -765,6 +767,7 @@ export function buildBiggsCharacter(
   const setFirstPersonMode = (enabled: boolean) => {
     firstPersonMode = enabled;
     head.visible = !enabled;
+    plumbobPivot.visible = !enabled;
   };
 
   const getEyeWorldAnchor = (outEye: THREE.Vector3, outLookTarget: THREE.Vector3) => {
@@ -773,6 +776,76 @@ export function buildBiggsCharacter(
     head.localToWorld(outEye);
     outLookTarget.copy(lookLocalOffset);
     head.localToWorld(outLookTarget);
+  };
+
+  // =========================================================
+  // FLOATING 3D FACETED JADE-EMERALD CRYSTAL (PLUMBOB) ABOVE BIGGS
+  // =========================================================
+  const plumbobPivot = new THREE.Group();
+  plumbobPivot.name = 'BiggsPlumbob';
+  plumbobPivot.position.set(0, 2.02, 0);
+
+  const plumbobOuterMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    emissive: 0x059669,
+    emissiveIntensity: 0.72,
+    roughness: 0.16,
+    metalness: 0.25,
+    flatShading: true,
+    transparent: true,
+    opacity: 0.94,
+  });
+  const plumbobGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.115, 0), plumbobOuterMat);
+  plumbobGem.scale.set(0.76, 1.56, 0.76);
+  plumbobPivot.add(plumbobGem);
+
+  const plumbobCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xd1fae5,
+    transparent: true,
+    opacity: 0.55,
+  });
+  const plumbobCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), plumbobCoreMat);
+  plumbobCore.scale.set(0.68, 1.38, 0.68);
+  plumbobPivot.add(plumbobCore);
+
+  const plumbobWireMat = new THREE.MeshBasicMaterial({
+    color: 0xa7f3d0,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.42,
+  });
+  const plumbobWire = new THREE.Mesh(new THREE.OctahedronGeometry(0.118, 0), plumbobWireMat);
+  plumbobWire.scale.set(0.77, 1.57, 0.77);
+  plumbobPivot.add(plumbobWire);
+
+  root.add(plumbobPivot);
+
+  let plumbobEnergyRatio = 1;
+  const setPlumbobEnergyRatio = (ratio: number) => {
+    plumbobEnergyRatio = THREE.MathUtils.clamp(ratio, 0, 1);
+    if (plumbobEnergyRatio >= 0.5) {
+      plumbobOuterMat.color.setHex(0x10b981);
+      plumbobOuterMat.emissive.setHex(0x059669);
+      plumbobCoreMat.color.setHex(0xd1fae5);
+      plumbobWireMat.color.setHex(0xa7f3d0);
+    } else if (plumbobEnergyRatio > 0) {
+      plumbobOuterMat.color.setHex(0xf59e0b);
+      plumbobOuterMat.emissive.setHex(0xb45309);
+      plumbobCoreMat.color.setHex(0xfef3c7);
+      plumbobWireMat.color.setHex(0xfde68a);
+    } else {
+      plumbobOuterMat.color.setHex(0xf97316);
+      plumbobOuterMat.emissive.setHex(0xc2410c);
+      plumbobCoreMat.color.setHex(0xffedd5);
+      plumbobWireMat.color.setHex(0xfdba74);
+    }
+  };
+
+  const overheadLocalOffset = new THREE.Vector3(0, 0.58, 0);
+  const getOverheadWorldAnchor = (outWorld: THREE.Vector3) => {
+    root.updateMatrixWorld(true);
+    outWorld.copy(overheadLocalOffset);
+    head.localToWorld(outWorld);
   };
 
   // Floating Sleep "Zzz" Sprites (visible only while sleeping!)
@@ -1113,6 +1186,16 @@ export function buildBiggsCharacter(
       }
     }
 
+    // Floating 3D faceted jade-emerald crystal (Plumbob) hovering cleanly above Biggs's head
+    plumbobPivot.visible = !firstPersonMode && !isSleeping;
+    if (plumbobPivot.visible) {
+      const bob = Math.sin(elapsed * 2.6) * 0.045;
+      plumbobPivot.position.set(0, 2.02 + bob, 0);
+      plumbobPivot.rotation.y = elapsed * 1.45;
+      plumbobPivot.rotation.z = Math.sin(elapsed * 1.3) * 0.06;
+      plumbobOuterMat.emissiveIntensity = 0.62 + Math.sin(elapsed * 3.4) * 0.18;
+    }
+
     sleepZzzGroup.visible = isSleeping;
     if (isSleeping) {
       const cycle = (elapsed * 0.55) % 1;
@@ -1135,6 +1218,8 @@ export function buildBiggsCharacter(
     clearLiveTryOn,
     setFirstPersonMode,
     getEyeWorldAnchor,
+    getOverheadWorldAnchor,
+    setPlumbobEnergyRatio,
     playClip,
     getCurrentClip: () => currentClip,
     updateSecondaryMotion,
