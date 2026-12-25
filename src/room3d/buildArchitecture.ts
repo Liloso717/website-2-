@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { VillaTextures } from './textures';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
+import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
+import { buildBrandDecor } from './buildBrandDecor';
+import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 
 export interface InteractiveZoneHit {
@@ -515,81 +518,22 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(rackGroup);
 
   // Interactive Lookbook Editorial Magazine Shelf (prominent inside 1F storefront!)
-  const createLookbookCoverTexture = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 340;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      // Warm editorial paper cover with obsidian ink & brushed gold accents
-      ctx.fillStyle = '#FAF3E1';
-      ctx.fillRect(0, 0, 256, 340);
-
-      // Gold outer editorial border
-      ctx.strokeStyle = '#D4AF37';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(10, 10, 236, 320);
-
-      // Top dark banner masthead
-      ctx.fillStyle = '#181614';
-      ctx.fillRect(18, 18, 220, 56);
-      ctx.fillStyle = '#F4D482';
-      ctx.font = '900 26px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('LOOKBOOK', 128, 52);
-      ctx.fillStyle = '#D1FAE5';
-      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
-      ctx.fillText('THEWCLUBBIGGS · AW26', 128, 68);
-
-      // Editorial central runway frame
-      const grad = ctx.createLinearGradient(34, 88, 222, 260);
-      grad.addColorStop(0, '#0C3A3D');
-      grad.addColorStop(0.55, '#174E52');
-      grad.addColorStop(1, '#102429');
-      ctx.fillStyle = grad;
-      ctx.fillRect(30, 88, 196, 174);
-
-      // Stylized emerald diamond emblem & silhouette on cover
-      ctx.fillStyle = '#34D399';
-      ctx.beginPath();
-      ctx.moveTo(128, 102);
-      ctx.lineTo(140, 118);
-      ctx.lineTo(128, 134);
-      ctx.lineTo(116, 118);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#F4D482';
-      ctx.beginPath();
-      ctx.arc(128, 158, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FAF3E1';
-      ctx.beginPath();
-      ctx.roundRect?.(94, 182, 68, 64, 14);
-      if (!ctx.roundRect) ctx.fillRect(94, 182, 68, 64);
-      ctx.fill();
-
-      // Bold Issue footer
-      ctx.fillStyle = '#181614';
-      ctx.font = '800 16px system-ui, -apple-system, sans-serif';
-      ctx.fillText('ISSUE 01 · ARCHIVE', 128, 290);
-      ctx.fillStyle = '#0F766E';
-      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
-      ctx.fillText('TAP TO FLIP PAGES', 128, 312);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    return tex;
-  };
-
-  const lookbookCoverTex = createLookbookCoverTexture();
   const lookbookCoverMat = new THREE.MeshStandardMaterial({
-    map: lookbookCoverTex,
-    roughness: 0.28,
-    metalness: 0.08,
-    emissive: 0x3b2d12,
-    emissiveIntensity: 0.22,
+    color: 0xd9d7d3,
+    roughness: 0.32,
+    metalness: 0.02,
+  });
+  new THREE.TextureLoader().load(lookbookCoverUrl, (tex: THREE.Texture) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    lookbookCoverMat.color.set(0xffffff);
+    lookbookCoverMat.map = tex;
+    // A little self-light keeps the cover readable inside the room
+    lookbookCoverMat.emissive.set(0xffffff);
+    lookbookCoverMat.emissiveMap = tex;
+    lookbookCoverMat.emissiveIntensity = 0.22;
+    lookbookCoverMat.needsUpdate = true;
+    lookbookCoverMat.addEventListener('dispose', () => tex.dispose());
   });
   const lookbookPagesMat = new THREE.MeshStandardMaterial({
     color: 0xf7f1e3,
@@ -623,16 +567,16 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Hero Upright/Tilted Glossy WCLUB LOOKBOOK Magazine on brushed-gold easel (top shelf)
   const heroMagGroup = new THREE.Group();
-  heroMagGroup.position.set(-0.14, 1.38, 0.02);
+  heroMagGroup.position.set(0, 1.5, 0.02);
   heroMagGroup.rotation.x = -0.22;
   // Gold display stand behind magazine
   heroMagGroup.add(
-    shadowBox(0.28, 0.022, 0.16, brushedGoldMat, 0, -0.17, -0.02, false, false),
-    shadowBox(0.03, 0.28, 0.02, brushedGoldMat, 0, -0.04, -0.04, false, false)
+    shadowBox(0.5, 0.022, 0.16, brushedGoldMat, 0, -0.32, -0.02, false, false),
+    shadowBox(0.03, 0.5, 0.02, brushedGoldMat, 0, -0.06, -0.04, false, false)
   );
-  // Magazine thick pages + spine + front glossy cover
+  // Landscape 4:3 issue, matching the cover art so nothing is cropped
   const heroMagBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.42, 0.028),
+    new THREE.BoxGeometry(0.82, 0.615, 0.03),
     [
       lookbookPagesMat, // right page edge
       lookbookSpineMat, // left spine
@@ -646,40 +590,19 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   heroMagGroup.add(heroMagBody);
   lookbookShelf.add(heroMagGroup);
 
-  // Stacked flat Lookbook Collector Issues beside the upright hero magazine (top shelf)
-  for (let s = 0; s < 3; s++) {
-    const stackMag = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.022, 0.34),
-      s === 2
-        ? [
-            lookbookPagesMat,
-            lookbookSpineMat,
-            lookbookCoverMat,
-            lookbookSpineMat,
-            lookbookPagesMat,
-            lookbookPagesMat,
-          ]
-        : lookbookPagesMat
-    );
-    stackMag.position.set(0.22, 1.198 + s * 0.024, 0.01);
-    stackMag.rotation.y = (s - 1) * 0.09;
-    stackMag.castShadow = true;
-    lookbookShelf.add(stackMag);
-  }
-
   // Middle shelf: two upright archival Lookbook issues + gold binder box
   const midMag1 = new THREE.Mesh(
-    new THREE.BoxGeometry(0.26, 0.34, 0.026),
+    new THREE.BoxGeometry(0.4, 0.3, 0.026),
     [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, lookbookCoverMat, lookbookSpineMat]
   );
-  midMag1.position.set(-0.22, 0.84, 0.02);
+  midMag1.position.set(-0.21, 0.82, 0.02);
   midMag1.rotation.x = -0.18;
   midMag1.rotation.y = 0.08;
   const midMag2 = new THREE.Mesh(
-    new THREE.BoxGeometry(0.26, 0.34, 0.026),
+    new THREE.BoxGeometry(0.4, 0.3, 0.026),
     [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, lookbookCoverMat, lookbookSpineMat]
   );
-  midMag2.position.set(0.18, 0.84, 0.02);
+  midMag2.position.set(0.21, 0.82, 0.02);
   midMag2.rotation.x = -0.18;
   midMag2.rotation.y = -0.06;
   lookbookShelf.add(midMag1, midMag2);
@@ -880,6 +803,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     // Back strip behind stairwell (x: -0.35 .. 0.82, z: -3.86 .. -2.95)
     shadowBox(1.18, 0.35, 0.92, concreteLightMat, 0.24, 3.375, -3.4)
   );
+  // The W Club Biggs logo sign over the shopfront glass, fixed to the ledge between floors
+  const storefrontSign = buildStorefrontSign();
+  storefrontSign.position.set(2.95, 3.5, 2.32);
+  group.add(storefrontSign);
+  group.add(buildBrandDecor());
+
   // Crisp cantilevered concrete eyebrow trim along front & right edges (IMG_4312!)
   group.add(
     shadowBox(10.0, 0.14, 0.28, concreteLightMat, 1.15, 3.34, 2.02),

@@ -1,0 +1,101 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+import bedroomArtUrl from '../assets/images/villa_bedroom_art_900.webp';
+import sealRugUrl from '../assets/images/villa_seal_rug_900.webp';
+import sealStoneUrl from '../assets/images/villa_seal_stone_1024.webp';
+
+/** Loads a picture, hands it over once ready, and frees it with the material that uses it. */
+function withPicture(url: string, material: THREE.Material, apply: (tex: THREE.Texture) => void) {
+  new THREE.TextureLoader().load(url, (tex: THREE.Texture) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    apply(tex);
+    material.needsUpdate = true;
+    material.addEventListener('dispose', () => tex.dispose());
+  });
+}
+
+/** Large framed print for the wall above the loft bed. */
+function buildBedroomArt(): THREE.Group {
+  const art = new THREE.Group();
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(1.46, 1.46, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.4, metalness: 0.3 })
+  );
+  frame.castShadow = true;
+  const print = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.6 });
+  withPicture(bedroomArtUrl, print, (tex) => {
+    print.color.set(0xffffff);
+    print.map = tex;
+    print.emissive.set(0xffffff);
+    print.emissiveMap = tex;
+    print.emissiveIntensity = 0.16;
+  });
+  const canvas = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.36), print);
+  canvas.position.z = 0.032;
+  art.add(frame, canvas);
+  return art;
+}
+
+/** Round woven mat with the seal, for the showroom floor. */
+function buildSealMat(diameter: number): THREE.Group {
+  const mat = new THREE.Group();
+  const border = new THREE.MeshStandardMaterial({ color: 0x004b26, roughness: 0.95 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(diameter / 2, diameter / 2, 0.012, 56), border);
+  base.receiveShadow = true;
+  const weave = new THREE.MeshStandardMaterial({ color: 0xf3eee0, roughness: 0.95 });
+  withPicture(sealRugUrl, weave, (tex) => {
+    weave.color.set(0xffffff);
+    weave.map = tex;
+  });
+  const top = new THREE.Mesh(new THREE.CircleGeometry(diameter / 2, 56), weave);
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = 0.008;
+  top.receiveShadow = true;
+  mat.add(base, top);
+  return mat;
+}
+
+/**
+ * The seal set into the driveway. It multiplies over the cobbles, so the ink stains the
+ * stone and every joint still shows through, instead of looking like a sticker.
+ */
+function buildDrivewaySeal(diameter: number): THREE.Mesh {
+  const ink = new THREE.MeshBasicMaterial({
+    transparent: true,
+    blending: THREE.MultiplyBlending,
+    premultipliedAlpha: true,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const seal = new THREE.Mesh(new THREE.PlaneGeometry(diameter, diameter), ink);
+  seal.rotation.x = -Math.PI / 2;
+  withPicture(sealStoneUrl, ink, (tex) => {
+    ink.map = tex;
+  });
+  return seal;
+}
+
+/** Everything branded that hangs on a wall or lies on the ground around the villa. */
+export function buildBrandDecor(): THREE.Group {
+  const decor = new THREE.Group();
+
+  const art = buildBedroomArt();
+  art.position.set(4.35, 5.36, -3.58);
+
+  const mat = buildSealMat(2.5);
+  mat.position.set(2.75, 0.067, -0.1);
+
+  // Turned so it reads upright from the villa's front-left opening view
+  const seal = new THREE.Group();
+  seal.add(buildDrivewaySeal(2.7));
+  seal.position.set(-3.05, 0.036, 5.05);
+  seal.rotation.y = -0.4;
+
+  decor.add(art, mat, seal);
+  return decor;
+}

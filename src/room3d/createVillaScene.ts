@@ -234,9 +234,10 @@ const CAMERA_PRESETS: Record<
     zoom: 0.96,
   },
   upstairs: {
-    pos: new THREE.Vector3(6.8, 9.8, 12.6),
-    target: new THREE.Vector3(2.8, 4.75, -0.6),
-    zoom: 1.62,
+    // Low enough to see under the roof edge to the art on the back wall
+    pos: new THREE.Vector3(3.1, 6.35, 13.4),
+    target: new THREE.Vector3(3.0, 4.85, -0.6),
+    zoom: 1.8,
   },
   showroom: {
     pos: new THREE.Vector3(4.5, 4.6, 13.8),
