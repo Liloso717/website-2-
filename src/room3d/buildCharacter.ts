@@ -9,9 +9,13 @@ export type BiggsClipName =
   | 'showroom'
   | 'holdUp'
   | 'fitCheck'
+  | 'useIpod'
+  | 'useRadio'
   | 'walk'
   | 'climb'
   | 'sleep';
+
+export type BiggsAudioHandGesture = 'tune' | 'press' | 'scroll';
 
 export interface HeldGarmentRenderSpec {
   frontTex: THREE.Texture | null;
@@ -28,6 +32,8 @@ export interface BiggsCharacterHandle {
   setCarryingBag: (carrying: boolean, triggerPulse?: boolean) => void;
   setHeldGarment: (spec: HeldGarmentRenderSpec | null) => void;
   setHeldGarmentFlipped: (flipped: boolean) => void;
+  setAudioInteractionMode: (mode: 'radio' | 'ipod' | null) => void;
+  triggerAudioHandGesture: (kind: BiggsAudioHandGesture) => void;
   applyLiveTryOn: (
     slot: MerchTryOnSlot,
     frontTex: THREE.Texture | null,
@@ -41,7 +47,13 @@ export interface BiggsCharacterHandle {
   setPlumbobEnergyRatio: (ratio: number) => void;
   playClip: (clip: BiggsClipName, fadeDuration?: number) => void;
   getCurrentClip: () => BiggsClipName;
-  updateSecondaryMotion: (elapsed: number, isSleeping: boolean, dt?: number) => void;
+  updateSecondaryMotion: (
+    elapsed: number,
+    isSleeping: boolean,
+    dt?: number,
+    isPlayingMusic?: boolean
+  ) => void;
+  dispose: () => void;
 }
 
 export function buildBiggsCharacter(
@@ -310,19 +322,16 @@ export function buildBiggsCharacter(
     chest.position.set(0, 0.21, 0);
     addToOutfit(o, torso, chest);
 
-    // Muscular bare shoulders, upper arms, forearms & hands
+    // Muscular bare shoulders, upper arms & forearms (articulated human hands attached globally)
     const buildBareArm = (upperP: THREE.Group, foreP: THREE.Group) => {
       const delt = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), skinMat);
       addToOutfit(o, upperP, delt);
       const bicep = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.16, 6, 10), skinMat);
       bicep.position.y = -0.12;
       addToOutfit(o, upperP, bicep);
-      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.16, 6, 10), skinMat);
+      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.16, 6, 10), skinMat);
       fore.position.y = -0.11;
       addToOutfit(o, foreP, fore);
-      const fist = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), skinMat);
-      fist.position.y = -0.23;
-      addToOutfit(o, foreP, fist);
     };
     buildBareArm(armL, forearmL);
     buildBareArm(armR, forearmR);
@@ -379,12 +388,9 @@ export function buildBiggsCharacter(
       const uSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.068, 0.24, 12), sleeveMat);
       uSleeve.position.y = -0.12;
       addToOutfit(o, upperP, uSleeve);
-      const fSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.052, 0.22, 12), sleeveMat);
-      fSleeve.position.y = -0.11;
+      const fSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.048, 0.21, 12), sleeveMat);
+      fSleeve.position.y = -0.105;
       addToOutfit(o, foreP, fSleeve);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), skinMat);
-      hand.position.y = -0.235;
-      addToOutfit(o, foreP, hand);
     };
     buildLongSleeveArm(armL, forearmL, creamCrewMat);
     buildLongSleeveArm(armR, forearmR, creamCrewMat);
@@ -422,12 +428,9 @@ export function buildBiggsCharacter(
       const uSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.066, 0.24, 12), biggs717Mat);
       uSleeve.position.y = -0.12;
       addToOutfit(o, upperP, uSleeve);
-      const fSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.052, 0.22, 12), biggs717Mat);
-      fSleeve.position.y = -0.11;
+      const fSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.048, 0.21, 12), biggs717Mat);
+      fSleeve.position.y = -0.105;
       addToOutfit(o, foreP, fSleeve);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), skinMat);
-      hand.position.y = -0.235;
-      addToOutfit(o, foreP, hand);
     };
     buildJacketArm(armL, forearmL);
     buildJacketArm(armR, forearmR);
@@ -450,6 +453,346 @@ export function buildBiggsCharacter(
     build717Leg(legL, shinL);
     build717Leg(legR, shinR);
   }
+
+  // =========================================================
+  // ARTICULATED 5-FINGER HUMAN HANDS + GOLD WATCH + HANDHELD 3D IPOD
+  //   Note: ArmL (-X) is Biggs's anatomical right hand; ArmR (+X) is Biggs's anatomical left hand.
+  // =========================================================
+  const palmInnerMat = new THREE.MeshStandardMaterial({
+    color: 0x915a3b,
+    roughness: 0.58,
+    metalness: 0.02,
+  });
+
+  interface ArticulatedHandRig {
+    wrist: THREE.Group;
+    palm: THREE.Group;
+    thumbBase: THREE.Group;
+    thumbTip: THREE.Group;
+    indexBase: THREE.Group;
+    indexMid: THREE.Group;
+    middleBase: THREE.Group;
+    middleMid: THREE.Group;
+    ringBase: THREE.Group;
+    ringMid: THREE.Group;
+    pinkyBase: THREE.Group;
+    pinkyMid: THREE.Group;
+  }
+
+  const buildArticulatedHumanHand = (
+    forearmParent: THREE.Group,
+    side: -1 | 1, // -1 = ArmL (-X, anatomical right hand), +1 = ArmR (+X, anatomical left hand)
+    hasWatch: boolean
+  ): ArticulatedHandRig => {
+    const inward = -side; // +X for ArmL (-1), -X for ArmR (+1)
+
+    const wrist = new THREE.Group();
+    wrist.name = side === -1 ? 'HandL' : 'HandR';
+    wrist.position.set(0, -0.215, 0);
+    forearmParent.add(wrist);
+
+    // Sculpted wrist cuff & joint
+    const wristJoint = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.031, 0.029, 0.036, 10),
+      skinMat
+    );
+    wristJoint.position.set(0, -0.008, 0);
+    wristJoint.castShadow = true;
+    wrist.add(wristJoint);
+
+    // Sleek brushed-gold luxury wristwatch on Biggs's left wrist
+    if (hasWatch) {
+      const watchBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.039, 0.039, 0.024, 14),
+        goldMat
+      );
+      watchBand.position.set(0, 0.014, 0);
+      const watchFace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.019, 0.019, 0.01, 14),
+        new THREE.MeshStandardMaterial({ color: 0x0c3a3d, roughness: 0.14, metalness: 0.65 })
+      );
+      watchFace.rotation.z = Math.PI / 2;
+      watchFace.position.set(side * 0.036, 0.014, 0.006);
+      const watchBezel = new THREE.Mesh(
+        new THREE.TorusGeometry(0.019, 0.004, 8, 16),
+        goldMat
+      );
+      watchBezel.rotation.y = Math.PI / 2;
+      watchBezel.position.set(side * 0.04, 0.014, 0.006);
+      wrist.add(watchBand, watchFace, watchBezel);
+    }
+
+    const palm = new THREE.Group();
+    palm.position.set(0, -0.024, 0);
+    wrist.add(palm);
+
+    // Tapered human palm back + warmer inner palm pad + rounded knuckle ridge
+    const palmBack = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.068, 0.068), skinMat);
+    palmBack.position.set(0, -0.034, 0);
+    palmBack.castShadow = true;
+    palm.add(palmBack);
+
+    const palmPad = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.058, 0.058), palmInnerMat);
+    palmPad.position.set(inward * 0.012, -0.034, 0.002);
+    palm.add(palmPad);
+
+    const knuckleBar = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.013, 0.054, 5, 8),
+      skinMat
+    );
+    knuckleBar.rotation.x = Math.PI / 2;
+    knuckleBar.position.set(0, -0.066, 0);
+    palm.add(knuckleBar);
+
+    // Helper to build a realistic 2-phalanx articulated finger
+    const buildFinger = (
+      zOffset: number,
+      proxLen: number,
+      distLen: number,
+      radius: number
+    ) => {
+      const base = new THREE.Group();
+      base.position.set(0, -0.068, zOffset);
+      palm.add(base);
+
+      const prox = new THREE.Mesh(
+        new THREE.CapsuleGeometry(radius, Math.max(0.008, proxLen - radius * 1.4), 5, 8),
+        skinMat
+      );
+      prox.position.set(0, -proxLen * 0.5, 0);
+      prox.castShadow = true;
+      base.add(prox);
+
+      const mid = new THREE.Group();
+      mid.position.set(0, -proxLen, 0);
+      base.add(mid);
+
+      const dist = new THREE.Mesh(
+        new THREE.CapsuleGeometry(radius * 0.88, Math.max(0.006, distLen - radius * 1.2), 5, 8),
+        skinMat
+      );
+      dist.position.set(0, -distLen * 0.5, 0);
+      dist.castShadow = true;
+      mid.add(dist);
+
+      return { base, mid };
+    };
+
+    const indexF = buildFinger(0.024, 0.036, 0.03, 0.0082);
+    const middleF = buildFinger(0.008, 0.04, 0.033, 0.0084);
+    const ringF = buildFinger(-0.009, 0.037, 0.03, 0.008);
+    const pinkyF = buildFinger(-0.025, 0.029, 0.024, 0.0072);
+
+    // Opposable articulated Thumb (front-inner edge of palm!)
+    const thumbBase = new THREE.Group();
+    thumbBase.position.set(inward * 0.014, -0.026, 0.034);
+    palm.add(thumbBase);
+
+    const thumbProx = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.02, 5, 8), skinMat);
+    thumbProx.position.set(0, -0.016, 0.008);
+    thumbProx.rotation.x = 0.45;
+    thumbProx.castShadow = true;
+    thumbBase.add(thumbProx);
+
+    const thumbTip = new THREE.Group();
+    thumbTip.position.set(0, -0.03, 0.016);
+    thumbBase.add(thumbTip);
+
+    const thumbDist = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.018, 5, 8), skinMat);
+    thumbDist.position.set(0, -0.014, 0.006);
+    thumbDist.rotation.x = 0.35;
+    thumbDist.castShadow = true;
+    thumbTip.add(thumbDist);
+
+    return {
+      wrist,
+      palm,
+      thumbBase,
+      thumbTip,
+      indexBase: indexF.base,
+      indexMid: indexF.mid,
+      middleBase: middleF.base,
+      middleMid: middleF.mid,
+      ringBase: ringF.base,
+      ringMid: ringF.mid,
+      pinkyBase: pinkyF.base,
+      pinkyMid: pinkyF.mid,
+    };
+  };
+
+  const handL = buildArticulatedHumanHand(forearmL, -1, false);
+  const handR = buildArticulatedHumanHand(forearmR, 1, true);
+
+  // =========================================================
+  // SCULPTED 3D HANDHELD CLASSIC CLICK-WHEEL IPOD (Cradled in Biggs's left palm!)
+  // =========================================================
+  const createHandheldIpodScreenTex = (): THREE.CanvasTexture => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 200;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const bg = ctx.createLinearGradient(0, 0, 0, 200);
+      bg.addColorStop(0, '#eef5fc');
+      bg.addColorStop(1, '#d3e3f4');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 256, 200);
+
+      const bar = ctx.createLinearGradient(0, 0, 0, 34);
+      bar.addColorStop(0, '#1e293b');
+      bar.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bar;
+      ctx.fillRect(0, 0, 256, 34);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('▶ Now Playing', 12, 22);
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(216, 11, 26, 12);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(219, 14, 19, 6);
+
+      const art = ctx.createLinearGradient(16, 48, 102, 134);
+      art.addColorStop(0, '#0c3a3d');
+      art.addColorStop(1, '#156268');
+      ctx.fillStyle = art;
+      ctx.fillRect(16, 48, 86, 86);
+      ctx.strokeStyle = '#d8b15a';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(18, 50, 82, 82);
+
+      ctx.fillStyle = '#f4d482';
+      ctx.font = '900 30px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('W', 59, 98);
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillText('717 CLUB', 59, 120);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('WCLUB RADIO', 114, 78);
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.fillText('mrbiggs717o', 114, 102);
+      ctx.fillStyle = '#059669';
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillText('CLICK WHEEL', 114, 124);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(16, 158, 224, 12);
+      const prog = ctx.createLinearGradient(16, 158, 162, 158);
+      prog.addColorStop(0, '#10b981');
+      prog.addColorStop(1, '#3b82f6');
+      ctx.fillStyle = prog;
+      ctx.fillRect(16, 158, 146, 12);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const handheldIpodScreenTex = createHandheldIpodScreenTex();
+  const handheldIpodAlumMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.2,
+    metalness: 0.88,
+  });
+  const handheldIpodBezelMat = new THREE.MeshStandardMaterial({
+    color: 0x161a21,
+    roughness: 0.42,
+    metalness: 0.2,
+  });
+  const handheldIpodScreenMat = new THREE.MeshStandardMaterial({
+    map: handheldIpodScreenTex,
+    emissive: 0x93c5fd,
+    emissiveMap: handheldIpodScreenTex,
+    emissiveIntensity: 0.85,
+    roughness: 0.1,
+    metalness: 0.05,
+  });
+  const handheldWheelMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.46,
+    metalness: 0.04,
+  });
+  const handheldCenterMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    emissive: 0x38bdf8,
+    emissiveIntensity: 0,
+    roughness: 0.22,
+    metalness: 0.82,
+  });
+
+  // Seated snugly in Biggs's anatomical left palm (handR.palm, inward = -X!)
+  const heldIpodPivot = new THREE.Group();
+  heldIpodPivot.name = 'BiggsHeldIpod';
+  // Screen faces -X (into the open left palm / upward toward Biggs's face once wrist turns!)
+  heldIpodPivot.position.set(-0.028, -0.045, 0.006);
+  heldIpodPivot.rotation.set(0, -Math.PI / 2, 0);
+  heldIpodPivot.visible = false;
+
+  const heldIpodBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.115, 0.192, 0.022),
+    handheldIpodAlumMat
+  );
+  heldIpodBody.castShadow = true;
+  heldIpodPivot.add(heldIpodBody);
+
+  const heldIpodScreenBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.098, 0.078, 0.005),
+    handheldIpodBezelMat
+  );
+  heldIpodScreenBezel.position.set(0, 0.042, 0.011);
+  const heldIpodScreenFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.09, 0.07),
+    handheldIpodScreenMat
+  );
+  heldIpodScreenFace.position.set(0, 0.042, 0.0145);
+  heldIpodPivot.add(heldIpodScreenBezel, heldIpodScreenFace);
+
+  const heldIpodWheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.04, 0.005, 24),
+    handheldWheelMat
+  );
+  heldIpodWheel.rotation.x = Math.PI / 2;
+  heldIpodWheel.position.set(0, -0.044, 0.0115);
+
+  const heldIpodCenterBtn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 0.007, 18),
+    handheldCenterMat
+  );
+  heldIpodCenterBtn.rotation.x = Math.PI / 2;
+  heldIpodCenterBtn.position.set(0, -0.044, 0.0125);
+  heldIpodPivot.add(heldIpodWheel, heldIpodCenterBtn);
+
+  handR.palm.add(heldIpodPivot);
+
+  let audioInteractionMode: 'radio' | 'ipod' | null = null;
+  let audioGestureKind: BiggsAudioHandGesture = 'press';
+  let audioGestureTimer = 0;
+
+  const setAudioInteractionMode = (mode: 'radio' | 'ipod' | null) => {
+    audioInteractionMode = mode;
+    heldIpodPivot.visible = mode === 'ipod';
+    if (mode === 'ipod') {
+      audioGestureKind = 'scroll';
+      audioGestureTimer = 0.7;
+    } else if (mode === 'radio') {
+      audioGestureKind = 'tune';
+      audioGestureTimer = 0.75;
+    }
+  };
+
+  const triggerAudioHandGesture = (kind: BiggsAudioHandGesture) => {
+    audioGestureKind = kind;
+    audioGestureTimer = kind === 'tune' ? 0.65 : 0.48;
+  };
 
   // Sculpted 3D WClub Luxury Shopping Bag (attached to Biggs' right hand while shopping 1F Showroom!)
   const shoppingBagPivot = new THREE.Group();
@@ -1106,6 +1449,61 @@ export function buildBiggsCharacter(
     numTrack('ShinR.rotation[x]', [0, 3.4], [0, 0]),
   ]);
 
+  // 4D. USE IPOD POSE (Left hand cradles glowing Classic iPod; right hand hovers over Click Wheel!)
+  const clipUseIpod = new THREE.AnimationClip('useIpod', 2.8, [
+    numTrack('Pelvis.position[y]', [0, 0.7, 1.4, 2.1, 2.8], [0.82, 0.838, 0.82, 0.838, 0.82]),
+    numTrack('Pelvis.rotation[x]', [0, 2.8], [0, 0]),
+    numTrack('Torso.rotation[x]', [0, 1.4, 2.8], [0.05, 0.08, 0.05]),
+    numTrack('Torso.rotation[y]', [0, 1.4, 2.8], [-0.04, 0.04, -0.04]),
+    // Head tilted down looking at the iPod screen, nodding subtly to the track
+    numTrack('Head.rotation[x]', [0, 0.7, 1.4, 2.1, 2.8], [0.24, 0.31, 0.22, 0.3, 0.24]),
+    numTrack('Head.rotation[y]', [0, 1.4, 2.8], [-0.04, 0.05, -0.04]),
+    // ArmR (+X, anatomical left arm): raised naturally holding iPod in left palm
+    numTrack('ArmR.rotation[x]', [0, 1.4, 2.8], [-0.74, -0.79, -0.74]),
+    numTrack('ArmR.rotation[z]', [0, 1.4, 2.8], [0.16, 0.18, 0.16]),
+    numTrack('ForearmR.rotation[x]', [0, 1.4, 2.8], [-1.04, -1.09, -1.04]),
+    numTrack('ForearmR.rotation[z]', [0, 1.4, 2.8], [0.46, 0.49, 0.46]),
+    // ArmL (-X, anatomical right arm): brought across chest to scroll & tap the Click Wheel
+    numTrack('ArmL.rotation[x]', [0, 0.7, 1.4, 2.1, 2.8], [-0.78, -0.82, -0.76, -0.81, -0.78]),
+    numTrack('ArmL.rotation[z]', [0, 1.4, 2.8], [-0.18, -0.21, -0.18]),
+    numTrack('ForearmL.rotation[x]', [0, 0.7, 1.4, 2.1, 2.8], [-1.06, -1.11, -1.04, -1.1, -1.06]),
+    numTrack('ForearmL.rotation[z]', [0, 1.4, 2.8], [-0.52, -0.56, -0.52]),
+    // Relaxed music-listening stance
+    numTrack('LegL.rotation[x]', [0, 2.8], [0.04, 0.04]),
+    numTrack('LegL.rotation[z]', [0, 2.8], [-0.06, -0.06]),
+    numTrack('ShinL.rotation[x]', [0, 2.8], [0, 0]),
+    numTrack('LegR.rotation[x]', [0, 2.8], [-0.04, -0.04]),
+    numTrack('LegR.rotation[z]', [0, 2.8], [0.06, 0.06]),
+    numTrack('ShinR.rotation[x]', [0, 2.8], [0, 0]),
+  ]);
+
+  // 4E. USE RADIO POSE (Leans toward 1F Boombox; left hand rests/taps cabinet, right hand tunes gold FM knob!)
+  const clipUseRadio = new THREE.AnimationClip('useRadio', 3.0, [
+    numTrack('Pelvis.position[y]', [0, 0.75, 1.5, 2.25, 3.0], [0.81, 0.826, 0.81, 0.826, 0.81]),
+    numTrack('Pelvis.rotation[x]', [0, 3.0], [0, 0]),
+    numTrack('Torso.rotation[x]', [0, 1.5, 3.0], [0.16, 0.2, 0.16]),
+    numTrack('Torso.rotation[y]', [0, 1.5, 3.0], [-0.05, 0.03, -0.05]),
+    numTrack('Head.rotation[x]', [0, 0.75, 1.5, 2.25, 3.0], [0.18, 0.25, 0.16, 0.24, 0.18]),
+    numTrack('Head.rotation[y]', [0, 1.5, 3.0], [-0.06, 0.06, -0.06]),
+    // ArmR (+X, anatomical left arm): reaches forward onto left top edge of Boombox Radio
+    numTrack('ArmR.rotation[x]', [0, 1.5, 3.0], [-0.94, -0.99, -0.94]),
+    numTrack('ArmR.rotation[z]', [0, 1.5, 3.0], [-0.06, -0.09, -0.06]),
+    numTrack('ForearmR.rotation[x]', [0, 1.5, 3.0], [-0.42, -0.48, -0.42]),
+    numTrack('ForearmR.rotation[z]', [0, 3.0], [0.08, 0.08]),
+    // ArmL (-X, anatomical right arm): reaches right onto the gold rotary FM tuning knob & buttons
+    numTrack('ArmL.rotation[x]', [0, 0.75, 1.5, 2.25, 3.0], [-1.02, -1.08, -0.98, -1.06, -1.02]),
+    numTrack('ArmL.rotation[z]', [0, 1.5, 3.0], [-0.08, -0.14, -0.08]),
+    numTrack('ForearmL.rotation[x]', [0, 0.75, 1.5, 2.25, 3.0], [-0.44, -0.36, -0.5, -0.38, -0.44]),
+    numTrack('ForearmL.rotation[z]', [0, 1.5, 3.0], [-0.06, -0.1, -0.06]),
+    // Grounded leaning stance
+    numTrack('LegL.rotation[x]', [0, 3.0], [0.05, 0.05]),
+    numTrack('LegL.rotation[z]', [0, 3.0], [-0.06, -0.06]),
+    numTrack('ShinL.rotation[x]', [0, 3.0], [0.04, 0.04]),
+    numTrack('LegR.rotation[x]', [0, 3.0], [-0.05, -0.05]),
+    numTrack('LegR.rotation[z]', [0, 3.0], [0.06, 0.06]),
+    numTrack('ShinR.rotation[x]', [0, 3.0], [0.04, 0.04]),
+  ]);
+
   const actions: Record<BiggsClipName, THREE.AnimationAction> = {
     window: mixer.clipAction(clipWindow),
     work: mixer.clipAction(clipWork),
@@ -1113,6 +1511,8 @@ export function buildBiggsCharacter(
     showroom: mixer.clipAction(clipShowroom),
     holdUp: mixer.clipAction(clipHoldUp),
     fitCheck: mixer.clipAction(clipFitCheck),
+    useIpod: mixer.clipAction(clipUseIpod),
+    useRadio: mixer.clipAction(clipUseRadio),
     walk: mixer.clipAction(clipWalk),
     climb: mixer.clipAction(clipClimb),
     sleep: mixer.clipAction(clipSleep),
@@ -1134,13 +1534,318 @@ export function buildBiggsCharacter(
     currentClip = clip;
   };
 
-  const updateSecondaryMotion = (elapsed: number, isSleeping: boolean, dt = 0.016) => {
+  // Smooth procedural helper to set natural finger curl on an articulated human hand
+  const dampHandPose = (
+    hand: ArticulatedHandRig,
+    side: -1 | 1,
+    t: {
+      wx: number;
+      wy: number;
+      wz: number;
+      thumbX: number;
+      thumbZ: number;
+      thumbTipZ: number;
+      indexCurl: number;
+      middleCurl: number;
+      ringCurl: number;
+      pinkyCurl: number;
+    },
+    alpha: number
+  ) => {
+    const inward = -side; // +1 for handL (curls toward +X), -1 for handR (curls toward -X)
+    hand.wrist.rotation.x = THREE.MathUtils.lerp(hand.wrist.rotation.x, t.wx, alpha);
+    hand.wrist.rotation.y = THREE.MathUtils.lerp(hand.wrist.rotation.y, t.wy, alpha);
+    hand.wrist.rotation.z = THREE.MathUtils.lerp(hand.wrist.rotation.z, t.wz, alpha);
+
+    hand.thumbBase.rotation.x = THREE.MathUtils.lerp(hand.thumbBase.rotation.x, t.thumbX, alpha);
+    hand.thumbBase.rotation.z = THREE.MathUtils.lerp(
+      hand.thumbBase.rotation.z,
+      inward * t.thumbZ,
+      alpha
+    );
+    hand.thumbTip.rotation.z = THREE.MathUtils.lerp(
+      hand.thumbTip.rotation.z,
+      inward * t.thumbTipZ,
+      alpha
+    );
+
+    hand.indexBase.rotation.z = THREE.MathUtils.lerp(
+      hand.indexBase.rotation.z,
+      inward * t.indexCurl,
+      alpha
+    );
+    hand.indexMid.rotation.z = THREE.MathUtils.lerp(
+      hand.indexMid.rotation.z,
+      inward * (t.indexCurl * 0.95),
+      alpha
+    );
+    hand.middleBase.rotation.z = THREE.MathUtils.lerp(
+      hand.middleBase.rotation.z,
+      inward * t.middleCurl,
+      alpha
+    );
+    hand.middleMid.rotation.z = THREE.MathUtils.lerp(
+      hand.middleMid.rotation.z,
+      inward * (t.middleCurl * 0.98),
+      alpha
+    );
+    hand.ringBase.rotation.z = THREE.MathUtils.lerp(
+      hand.ringBase.rotation.z,
+      inward * t.ringCurl,
+      alpha
+    );
+    hand.ringMid.rotation.z = THREE.MathUtils.lerp(
+      hand.ringMid.rotation.z,
+      inward * (t.ringCurl * 1.02),
+      alpha
+    );
+    hand.pinkyBase.rotation.z = THREE.MathUtils.lerp(
+      hand.pinkyBase.rotation.z,
+      inward * t.pinkyCurl,
+      alpha
+    );
+    hand.pinkyMid.rotation.z = THREE.MathUtils.lerp(
+      hand.pinkyMid.rotation.z,
+      inward * (t.pinkyCurl * 1.05),
+      alpha
+    );
+  };
+
+  // Pre-allocated pose structs so updateSecondaryMotion allocates zero GC objects per frame
+  const leftHandPose = {
+    wx: 0,
+    wy: 0,
+    wz: 0,
+    thumbX: 0,
+    thumbZ: 0.25,
+    thumbTipZ: 0.2,
+    indexCurl: 0.3,
+    middleCurl: 0.36,
+    ringCurl: 0.42,
+    pinkyCurl: 0.48,
+  };
+  const rightHandPose = {
+    wx: 0,
+    wy: 0,
+    wz: 0,
+    thumbX: 0,
+    thumbZ: 0.25,
+    thumbTipZ: 0.2,
+    indexCurl: 0.3,
+    middleCurl: 0.36,
+    ringCurl: 0.42,
+    pinkyCurl: 0.48,
+  };
+
+  const updateSecondaryMotion = (
+    elapsed: number,
+    isSleeping: boolean,
+    dt = 0.016,
+    isPlayingMusic = false
+  ) => {
     // Subtle natural locs sway & chain bounce
     const isMoving = currentClip === 'walk' || currentClip === 'climb';
-    const swayAmp = isMoving ? 0.08 : 0.025;
-    locsPivot.rotation.z = Math.sin(elapsed * (isMoving ? 7.0 : 1.8)) * swayAmp;
-    locsPivot.rotation.x = Math.cos(elapsed * (isMoving ? 7.0 : 1.4)) * (swayAmp * 0.6);
+    const musicGroove = isPlayingMusic && (currentClip === 'useIpod' || currentClip === 'useRadio');
+    const swayAmp = isMoving ? 0.08 : musicGroove ? 0.045 : 0.025;
+    locsPivot.rotation.z = Math.sin(elapsed * (isMoving ? 7.0 : musicGroove ? 6.18 : 1.8)) * swayAmp;
+    locsPivot.rotation.x = Math.cos(elapsed * (isMoving ? 7.0 : musicGroove ? 3.09 : 1.4)) * (swayAmp * 0.6);
     chainGroup.rotation.x = Math.sin(elapsed * (isMoving ? 8.0 : 2.0)) * (isMoving ? 0.07 : 0.015);
+
+    // Decay reactive hand interaction pulse timer
+    if (audioGestureTimer > 0) {
+      audioGestureTimer = Math.max(0, audioGestureTimer - dt);
+    }
+    const gesturePulse =
+      audioGestureTimer > 0
+        ? Math.sin((1 - audioGestureTimer / (audioGestureKind === 'tune' ? 0.65 : 0.48)) * Math.PI)
+        : 0;
+
+    // ---------------------------------------------------------
+    // EXPRESSIVE HUMAN HAND & FINGER CHOREOGRAPHY
+    //   handR (+X) = Biggs's anatomical left hand (holds iPod / rests on Radio)
+    //   handL (-X) = Biggs's anatomical right hand (scrolls Click Wheel / tunes Radio knob)
+    // ---------------------------------------------------------
+    const handAlpha = Math.min(1, dt * 13);
+    const showHeldIpod = audioInteractionMode === 'ipod' && currentClip === 'useIpod';
+    heldIpodPivot.visible = showHeldIpod;
+
+    if (currentClip === 'useIpod') {
+      // Elevate arms gently in 1st-person POV so Biggs's hands & glowing iPod sit right in view!
+      if (firstPersonMode) {
+        armR.rotation.x -= 0.22;
+        forearmR.rotation.x -= 0.1;
+        armL.rotation.x -= 0.22;
+        forearmL.rotation.x -= 0.1;
+      }
+
+      // Anatomical LEFT hand (handR): open palm facing up cradling the Classic iPod, fingers hugging edges!
+      const ipodRecoil = gesturePulse * (audioGestureKind === 'press' ? 0.09 : 0.04);
+      rightHandPose.wx = 0.22 + ipodRecoil;
+      rightHandPose.wy = -1.16;
+      rightHandPose.wz = -0.18;
+      rightHandPose.thumbX = -0.12;
+      rightHandPose.thumbZ = 0.44;
+      rightHandPose.thumbTipZ = 0.34;
+      rightHandPose.indexCurl = 0.68;
+      rightHandPose.middleCurl = 0.74;
+      rightHandPose.ringCurl = 0.78;
+      rightHandPose.pinkyCurl = 0.82;
+
+      // Anatomical RIGHT hand (handL): hovers cleanly over Click Wheel, thumb tracing circular scroll + tactile taps!
+      const scrollFreq = audioGestureTimer > 0 && audioGestureKind === 'scroll' ? 11.5 : isPlayingMusic ? 4.2 : 2.6;
+      const wheelCos = Math.cos(elapsed * scrollFreq);
+      const wheelSin = Math.sin(elapsed * scrollFreq);
+      const tapDip =
+        audioGestureTimer > 0 && audioGestureKind === 'press'
+          ? gesturePulse * 0.42
+          : Math.pow(Math.max(0, Math.sin(elapsed * 2.1)), 10) * 0.24;
+
+      leftHandPose.wx = -0.24 - tapDip * 0.35 + wheelSin * 0.05;
+      leftHandPose.wy = 0.94 + wheelCos * 0.1;
+      leftHandPose.wz = 0.12 + wheelSin * 0.06;
+      leftHandPose.thumbX = -0.14 + wheelCos * 0.28;
+      leftHandPose.thumbZ = 0.38 + wheelSin * 0.18 + tapDip;
+      leftHandPose.thumbTipZ = 0.26 + tapDip * 0.85;
+      leftHandPose.indexCurl = 0.46 + wheelSin * 0.06;
+      leftHandPose.middleCurl = 0.74;
+      leftHandPose.ringCurl = 0.84;
+      leftHandPose.pinkyCurl = 0.9;
+
+      // Tactile LCD brightness & center select button glow when thumb taps!
+      handheldIpodScreenMat.emissiveIntensity =
+        (isPlayingMusic ? 1.05 : 0.68) + gesturePulse * 0.45;
+      handheldCenterMat.emissiveIntensity =
+        audioGestureKind === 'press' ? gesturePulse * 1.4 : gesturePulse * 0.4;
+      heldIpodPivot.rotation.z = Math.sin(elapsed * 2.2) * 0.03 - ipodRecoil * 0.6;
+    } else if (currentClip === 'useRadio') {
+      // Elevate slightly in 1st-person POV so reaching hands over Boombox Radio are clearly framed
+      if (firstPersonMode) {
+        armR.rotation.x -= 0.08;
+        armL.rotation.x -= 0.08;
+      }
+
+      // Anatomical LEFT hand (handR): palm-down resting on top-left edge of Boombox, tapping rhythm with fingers!
+      const tapSpeed = isPlayingMusic ? 6.18 : 1.6;
+      const tapAmp = isPlayingMusic ? 0.32 : 0.06;
+      rightHandPose.wx = 0.22;
+      rightHandPose.wy = 1.38;
+      rightHandPose.wz = 0.04;
+      rightHandPose.thumbX = 0.1;
+      rightHandPose.thumbZ = 0.16;
+      rightHandPose.thumbTipZ = 0.12;
+      rightHandPose.indexCurl = 0.26 + Math.max(0, Math.sin(elapsed * tapSpeed)) * tapAmp;
+      rightHandPose.middleCurl = 0.24 + Math.max(0, Math.sin(elapsed * tapSpeed - 0.65)) * tapAmp;
+      rightHandPose.ringCurl = 0.28 + Math.max(0, Math.sin(elapsed * tapSpeed - 1.3)) * tapAmp;
+      rightHandPose.pinkyCurl = 0.34 + Math.max(0, Math.sin(elapsed * tapSpeed - 1.85)) * (tapAmp * 0.75);
+
+      // Anatomical RIGHT hand (handL): thumb + index pinch-turning the gold rotary FM tuning knob,
+      // switching to crisp index-finger press when clicking station/play buttons!
+      const isPressingBtn = audioGestureTimer > 0 && audioGestureKind === 'press';
+      const isTuningKnob = audioGestureTimer > 0 && audioGestureKind === 'tune';
+      const twistWave = isTuningKnob
+        ? Math.sin(elapsed * 16) * 0.44 * gesturePulse
+        : Math.sin(elapsed * 2.4) * 0.22;
+
+      if (isPressingBtn) {
+        leftHandPose.wx = 0.18 + gesturePulse * 0.28;
+        leftHandPose.wy = -1.25;
+        leftHandPose.wz = -0.04;
+        leftHandPose.thumbX = 0.05;
+        leftHandPose.thumbZ = 0.46;
+        leftHandPose.thumbTipZ = 0.35;
+        // Extended index finger pressing down onto radio preset button!
+        leftHandPose.indexCurl = 0.08 + gesturePulse * 0.38;
+        leftHandPose.middleCurl = 0.88;
+        leftHandPose.ringCurl = 0.94;
+        leftHandPose.pinkyCurl = 0.98;
+      } else {
+        // Classic human thumb+index rotary knob pinch twist!
+        leftHandPose.wx = 0.24;
+        leftHandPose.wy = -0.96 + twistWave;
+        leftHandPose.wz = twistWave * 0.45;
+        leftHandPose.thumbX = 0.08;
+        leftHandPose.thumbZ = 0.68;
+        leftHandPose.thumbTipZ = 0.44;
+        leftHandPose.indexCurl = 0.72;
+        leftHandPose.middleCurl = 0.84;
+        leftHandPose.ringCurl = 0.9;
+        leftHandPose.pinkyCurl = 0.94;
+      }
+    } else if (currentClip === 'holdUp') {
+      // Gripping the wooden merch hanger shoulders cleanly
+      leftHandPose.wx = 0.1;
+      leftHandPose.wy = 0.3;
+      leftHandPose.wz = 0;
+      leftHandPose.thumbX = 0;
+      leftHandPose.thumbZ = 0.62;
+      leftHandPose.thumbTipZ = 0.4;
+      leftHandPose.indexCurl = 0.72;
+      leftHandPose.middleCurl = 0.78;
+      leftHandPose.ringCurl = 0.82;
+      leftHandPose.pinkyCurl = 0.85;
+
+      rightHandPose.wx = 0.1;
+      rightHandPose.wy = -0.3;
+      rightHandPose.wz = 0;
+      rightHandPose.thumbX = 0;
+      rightHandPose.thumbZ = 0.62;
+      rightHandPose.thumbTipZ = 0.4;
+      rightHandPose.indexCurl = 0.72;
+      rightHandPose.middleCurl = 0.78;
+      rightHandPose.ringCurl = 0.82;
+      rightHandPose.pinkyCurl = 0.85;
+    } else if (currentClip === 'work') {
+      // Typing / producing beats on the 2F studio desk keyboard!
+      leftHandPose.wx = 0.24;
+      leftHandPose.wy = -1.2;
+      leftHandPose.wz = 0;
+      leftHandPose.thumbX = 0;
+      leftHandPose.thumbZ = 0.25;
+      leftHandPose.thumbTipZ = 0.2;
+      leftHandPose.indexCurl = 0.35 + Math.max(0, Math.sin(elapsed * 9.2)) * 0.35;
+      leftHandPose.middleCurl = 0.35 + Math.max(0, Math.sin(elapsed * 9.2 + 1.4)) * 0.35;
+      leftHandPose.ringCurl = 0.4 + Math.max(0, Math.sin(elapsed * 9.2 + 2.6)) * 0.32;
+      leftHandPose.pinkyCurl = 0.48;
+
+      rightHandPose.wx = 0.24;
+      rightHandPose.wy = 1.2;
+      rightHandPose.wz = 0;
+      rightHandPose.thumbX = 0;
+      rightHandPose.thumbZ = 0.25;
+      rightHandPose.thumbTipZ = 0.2;
+      rightHandPose.indexCurl = 0.35 + Math.max(0, Math.sin(elapsed * 8.4 + 0.8)) * 0.35;
+      rightHandPose.middleCurl = 0.35 + Math.max(0, Math.sin(elapsed * 8.4 + 2.1)) * 0.35;
+      rightHandPose.ringCurl = 0.4 + Math.max(0, Math.sin(elapsed * 8.4 + 3.4)) * 0.32;
+      rightHandPose.pinkyCurl = 0.48;
+    } else {
+      // Natural relaxed human hand posture (subtle organic finger curve, grips bag when carrying!)
+      const breath = Math.sin(elapsed * 1.9) * 0.04;
+      leftHandPose.wx = 0.04;
+      leftHandPose.wy = 0;
+      leftHandPose.wz = 0;
+      leftHandPose.thumbX = 0;
+      leftHandPose.thumbZ = 0.26;
+      leftHandPose.thumbTipZ = 0.22;
+      leftHandPose.indexCurl = 0.28 + breath;
+      leftHandPose.middleCurl = 0.36 + breath;
+      leftHandPose.ringCurl = 0.44 + breath;
+      leftHandPose.pinkyCurl = 0.52 + breath;
+
+      const bagGrip = carryingBag && shoppingBagPivot.visible ? 0.55 : 0;
+      rightHandPose.wx = 0.04;
+      rightHandPose.wy = 0;
+      rightHandPose.wz = 0;
+      rightHandPose.thumbX = 0;
+      rightHandPose.thumbZ = 0.26 + bagGrip * 0.6;
+      rightHandPose.thumbTipZ = 0.22 + bagGrip * 0.5;
+      rightHandPose.indexCurl = 0.28 + breath + bagGrip;
+      rightHandPose.middleCurl = 0.36 + breath + bagGrip;
+      rightHandPose.ringCurl = 0.44 + breath + bagGrip;
+      rightHandPose.pinkyCurl = 0.52 + breath + bagGrip;
+    }
+
+    dampHandPose(handL, -1, leftHandPose, handAlpha);
+    dampHandPose(handR, 1, rightHandPose, handAlpha);
 
     // Held garment smooth 180-degree front/back flip & subtle hand sway
     if (heldGarmentPivot.visible) {
@@ -1168,8 +1873,11 @@ export function buildBiggsCharacter(
 
     // Shopping bag natural pendulum swing + celebration pulse when a new piece is bagged!
     if (carryingBag) {
-      const hideBagWhileHolding = heldGarmentPivot.visible && currentClip === 'holdUp';
-      shoppingBagPivot.visible = !isSleeping && !hideBagWhileHolding;
+      const hideBagWhileHandsBusy =
+        (heldGarmentPivot.visible && currentClip === 'holdUp') ||
+        currentClip === 'useIpod' ||
+        currentClip === 'useRadio';
+      shoppingBagPivot.visible = !isSleeping && !hideBagWhileHandsBusy;
       if (bagPulseTimer > 0) {
         bagPulseTimer = Math.max(0, bagPulseTimer - dt);
         const pulse = Math.sin((1 - bagPulseTimer / 0.95) * Math.PI);
@@ -1206,6 +1914,10 @@ export function buildBiggsCharacter(
     }
   };
 
+  const dispose = () => {
+    handheldIpodScreenTex.dispose();
+  };
+
   return {
     root,
     mixer,
@@ -1214,6 +1926,8 @@ export function buildBiggsCharacter(
     setCarryingBag,
     setHeldGarment,
     setHeldGarmentFlipped,
+    setAudioInteractionMode,
+    triggerAudioHandGesture,
     applyLiveTryOn,
     clearLiveTryOn,
     setFirstPersonMode,
@@ -1223,5 +1937,6 @@ export function buildBiggsCharacter(
     playClip,
     getCurrentClip: () => currentClip,
     updateSecondaryMotion,
+    dispose,
   };
 }

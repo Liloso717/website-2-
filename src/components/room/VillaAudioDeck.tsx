@@ -46,6 +46,7 @@ interface VillaAudioDeckProps extends VillaAudioControllerProps {
   mode: VillaAudioDeviceMode;
   onSwitchMode: (mode: VillaAudioDeviceMode) => void;
   onClose: () => void;
+  onInteractionGesture?: (kind: 'tune' | 'press' | 'scroll') => void;
 }
 
 function formatMs(ms: number): string {
@@ -84,6 +85,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
   onSelectTrack,
   onToggleMute,
   onToggleShuffle,
+  onInteractionGesture,
 }) => {
   const [ipodScreen, setIpodScreen] = useState<'now-playing' | 'songs'>('now-playing');
   const [searchQuery, setSearchQuery] = useState('');
@@ -118,16 +120,19 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
     const clamped = Math.max(0, Math.min(totalTracks - 1, nextIdx));
     if (clamped === safeIndex) return;
     playIpodSound('radioTick', { enabled: true });
+    onInteractionGesture?.('tune');
     onSelectTrack(clamped);
   };
 
   const handleTunePreset = (idx: number) => {
     playIpodSound('radioLock', { enabled: true });
+    onInteractionGesture?.('press');
     onSelectTrack(idx);
   };
 
   const handleRandomFm = () => {
     playIpodSound('radioStatic', { enabled: true });
+    onInteractionGesture?.('tune');
     const rand = Math.floor(Math.random() * totalTracks);
     onSelectTrack(rand === safeIndex ? (rand + 1) % totalTracks : rand);
   };
@@ -267,6 +272,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
               type="button"
               onClick={() => {
                 playIpodSound('radioTick', { enabled: true });
+                onInteractionGesture?.('press');
                 onPrevTrack();
               }}
               className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/18 flex items-center justify-center cursor-pointer transition-colors"
@@ -278,6 +284,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
               type="button"
               onClick={(e) => {
                 playIpodSound('radioLock', { enabled: true });
+                onInteractionGesture?.('press');
                 onTogglePlay(e);
               }}
               className="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer transition-colors shadow-sm"
@@ -289,6 +296,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
               type="button"
               onClick={() => {
                 playIpodSound('radioTick', { enabled: true });
+                onInteractionGesture?.('press');
                 onNextTrack();
               }}
               className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/18 flex items-center justify-center cursor-pointer transition-colors"
@@ -300,6 +308,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
               type="button"
               onClick={() => {
                 playIpodSound('click', { enabled: true });
+                onInteractionGesture?.('press');
                 onToggleMute();
               }}
               className="w-7 h-7 rounded-full bg-white/8 hover:bg-white/16 text-white/75 flex items-center justify-center cursor-pointer transition-colors"
@@ -362,6 +371,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
               type="button"
               onClick={() => {
                 playIpodSound('menu', { enabled: true });
+                onInteractionGesture?.('scroll');
                 setIpodScreen((s) => (s === 'songs' ? 'now-playing' : 'songs'));
               }}
               className="flex items-center gap-0.5 text-emerald-300 hover:text-emerald-200 cursor-pointer"
@@ -376,7 +386,10 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  onInteractionGesture?.('scroll');
+                  setSearchQuery(e.target.value);
+                }}
                 placeholder="Filter songs..."
                 className="w-full px-2 py-0.5 rounded bg-white border border-slate-300 text-[10px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
               />
@@ -389,6 +402,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
                       type="button"
                       onClick={() => {
                         playIpodSound('select', { enabled: true });
+                        onInteractionGesture?.('press');
                         onSelectTrack(idx);
                         setIpodScreen('now-playing');
                       }}
@@ -456,6 +470,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
             type="button"
             onClick={() => {
               playIpodSound('menu', { enabled: true });
+              onInteractionGesture?.('scroll');
               setIpodScreen((s) => (s === 'songs' ? 'now-playing' : 'songs'));
             }}
             className="absolute top-1 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[8.5px] font-black tracking-wider text-slate-600 hover:text-slate-950 cursor-pointer"
@@ -469,6 +484,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
             type="button"
             onClick={() => {
               playIpodSound('click', { enabled: true });
+              onInteractionGesture?.('scroll');
               onPrevTrack();
             }}
             className="absolute left-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-600 hover:text-slate-950 cursor-pointer"
@@ -482,6 +498,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
             type="button"
             onClick={() => {
               playIpodSound('click', { enabled: true });
+              onInteractionGesture?.('scroll');
               onNextTrack();
             }}
             className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-600 hover:text-slate-950 cursor-pointer"
@@ -495,6 +512,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
             type="button"
             onClick={(e) => {
               playIpodSound('select', { enabled: true });
+              onInteractionGesture?.('press');
               onTogglePlay(e);
             }}
             className="absolute bottom-1 left-1/2 -translate-x-1/2 p-1 text-slate-600 hover:text-slate-950 cursor-pointer"
@@ -508,6 +526,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
             type="button"
             onClick={(e) => {
               playIpodSound('select', { enabled: true });
+              onInteractionGesture?.('press');
               if (ipodScreen === 'songs') {
                 setIpodScreen('now-playing');
               } else {
@@ -516,6 +535,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
             }}
             onDoubleClick={() => {
               playIpodSound('click', { enabled: true });
+              onInteractionGesture?.('press');
               onToggleShuffle();
             }}
             className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-gradient-to-b from-[#e2e7ef] to-[#c4ccd8] border border-slate-400/70 hover:brightness-105 active:scale-95 transition-all cursor-pointer shadow-inner"

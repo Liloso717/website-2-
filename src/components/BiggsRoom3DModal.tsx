@@ -696,6 +696,7 @@ export function BiggsRoom3DModal({
         setBagDrawerOpen(false);
         setCareerTab(null);
         setActiveAudioDevice(null);
+        controllerRef.current?.setAudioInteraction?.(null);
         setLookbookOpen(true);
       },
       onOpenAudioDevice: (device) => {
@@ -937,6 +938,7 @@ export function BiggsRoom3DModal({
       if (e.key === 'Escape') {
         if (activeAudioDevice) {
           setActiveAudioDevice(null);
+          controllerRef.current?.setAudioInteraction?.(null);
           return;
         }
         if (bagDrawerOpen) {
@@ -1313,8 +1315,17 @@ export function BiggsRoom3DModal({
           <VillaAudioDeck
             {...audio}
             mode={activeAudioDevice}
-            onSwitchMode={(next) => setActiveAudioDevice(next)}
-            onClose={() => setActiveAudioDevice(null)}
+            onSwitchMode={(next) => {
+              setActiveAudioDevice(next);
+              controllerRef.current?.setAudioInteraction?.(next);
+            }}
+            onClose={() => {
+              setActiveAudioDevice(null);
+              controllerRef.current?.setAudioInteraction?.(null);
+            }}
+            onInteractionGesture={(kind) => {
+              controllerRef.current?.triggerAudioGesture?.(kind);
+            }}
           />
         ) : bagDrawerOpen ? (
           /* On-Demand Compact Bag & Shopify Checkout Overlay */
