@@ -75,7 +75,6 @@ interface ContactModalProps {
   onCopyEmail: (e?: React.MouseEvent) => void;
   onCopyPhone?: (e?: React.MouseEvent) => void;
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
-  onOpenTip?: () => void;
   onShareSite: () => void;
   /** Site & music analytics shown inside the artist bio. */
   bioAnalyticsSlot?: React.ReactNode;
@@ -100,7 +99,6 @@ export function ContactModal({
   onCopyEmail,
   onCopyPhone,
   onNavigateModal,
-  onOpenTip,
   onShareSite,
   bioAnalyticsSlot,
 }: ContactModalProps) {
@@ -116,7 +114,6 @@ export function ContactModal({
     return (
       <ArtistBioZine
         onNavigateModal={onNavigateModal}
-        onOpenTip={onOpenTip}
         analyticsSlot={bioAnalyticsSlot}
       />
     );

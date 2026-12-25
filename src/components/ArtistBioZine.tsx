@@ -15,7 +15,6 @@ import {
   ChevronRight,
   Copy,
   Disc3,
-  DollarSign,
   Expand,
   Mail,
   MapPin,
@@ -245,7 +244,6 @@ const CAREER_SKILL_GROUPS: { group: string; skills: string[] }[] = [
 
 interface ArtistBioZineProps {
   onNavigateModal: (modal: Exclude<ModalType, null>) => void;
-  onOpenTip?: () => void;
   /** Site & music analytics, shown under the socials cards. */
   analyticsSlot?: React.ReactNode;
 }
@@ -587,7 +585,7 @@ const FLOATING_ROLES: FloatingRole[] = [
   },
 ];
 
-export function ArtistBioZine({ onNavigateModal, onOpenTip, analyticsSlot }: ArtistBioZineProps) {
+export function ArtistBioZine({ onNavigateModal, analyticsSlot }: ArtistBioZineProps) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
@@ -1143,31 +1141,6 @@ export function ArtistBioZine({ onNavigateModal, onOpenTip, analyticsSlot }: Art
             </a>
           ))}
         </div>
-
-        {/* Tip Me Support Bar — Right Under Social Cards */}
-        {onOpenTip && (
-          <div className="rounded-2xl border border-[#F7DF94]/35 bg-gradient-to-r from-[#2A1F0B]/90 via-[#17130E]/95 to-[#121622]/90 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_10px_28px_rgba(0,0,0,0.4)]">
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-white">
-                Support Michael Morris · Tip Me Directly
-              </div>
-              <p className="text-xs text-slate-300/85 mt-0.5 leading-snug">
-                Show love for independent Nashville music, live streams, and new studio drops.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                playIpodSound('select');
-                onOpenTip();
-              }}
-              className="h-10 px-5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#1A1308] border border-[#FFF2BE]/75 shadow-[0_4px_16px_rgba(212,175,55,0.35)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-transform active:scale-95"
-            >
-              <DollarSign className="w-3.5 h-3.5 shrink-0" strokeWidth={2.7} />
-              <span>Tip Me</span>
-            </button>
-          </div>
-        )}
 
         {/* Site & Music Analytics — under the socials cards */}
         {analyticsSlot && (

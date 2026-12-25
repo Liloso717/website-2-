@@ -228,7 +228,6 @@ import {
   LoyaltyRewardsModal,
   BiggsRoom3DModal,
   FanBookingChatWidget,
-  TipArtistDialog,
 } from './app/lazyComponents';
 import {
   getSoundCloudTrackApiUrl,
@@ -492,7 +491,6 @@ export default function App() {
   );
   const [sponsorAdSkippedThisSession, setSponsorAdSkippedThisSession] =
     useState<boolean>(false);
-  const [tipDialogOpen, setTipDialogOpen] = useState<boolean>(false);
   const [activeOutfitId, setActiveOutfitId] = useState<string>('copper-royale');
   const [ipodDeferredReady, setIpodDeferredReady] = useState<boolean>(false);
 
@@ -5294,11 +5292,6 @@ export default function App() {
                   }}
                   onCopyEmail={copyEmail}
                   onNavigateModal={openModalView}
-                  onOpenTip={() => {
-                    playIpodSound('select');
-                    triggerHaptic(8);
-                    setTipDialogOpen(true);
-                  }}
                   bioAnalyticsSlot={
                     activeModal === 'bio' ? (
                       <SiteAnalyticsModal
@@ -5397,20 +5390,6 @@ export default function App() {
           </Suspense>
         )}
       </AnimatePresence>
-
-      {/* TIP ARTIST DIALOG (Lazy-loaded on open from Header & Hero Tip buttons) */}
-      {tipDialogOpen && (
-        <Suspense fallback={null}>
-          <TipArtistDialog
-            open={tipDialogOpen}
-            onClose={() => setTipDialogOpen(false)}
-            defaultName={listenerProfile?.displayName}
-            defaultHandle={listenerProfile?.handle}
-            defaultEmail={currentUser?.email || undefined}
-            onTriggerHaptic={triggerHaptic}
-          />
-        </Suspense>
-      )}
 
       {/* BRANDED THEWCLUBBIGGS PUBLIC PROFILE CARD MODAL (?profile=handle or /@handle) */}
       {(sharedProfileSlug || sharedPublicProfile) && (
