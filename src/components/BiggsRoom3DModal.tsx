@@ -875,19 +875,15 @@ export function BiggsRoom3DModal({
   const handleSetPovMode = (mode: ShowroomPovMode) => {
     onTriggerHaptic?.(8);
     if (mode === 'first-person' || mode === 'second-person') {
-      if (snapshot.floor !== 'downstairs') {
-        setActivityMode('showroom');
-        setCameraPreset('showroom');
-      }
       controllerRef.current?.setPovMode(mode);
       pushToast(
         mode === 'first-person'
-          ? '1st-Person POV · Drag to look around'
-          : '2nd-Person POV · Face-to-face · Drag to orbit'
+          ? '1st-Person 360° POV · Drag to look 360° · WASD to walk'
+          : '2nd-Person 360° POV · Drag to orbit 360° around Biggs'
       );
     } else {
       controllerRef.current?.setPovMode('third-person');
-      pushToast('3rd-Person Showroom View');
+      pushToast('3rd-Person 360° Villa View');
     }
   };
 

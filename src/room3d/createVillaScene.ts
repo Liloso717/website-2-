@@ -315,11 +315,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   controls.target.copy(startPreset.target);
   controls.minZoom = 0.58;
   controls.maxZoom = 3.6;
-  controls.minPolarAngle = 0.18;
-  controls.maxPolarAngle = Math.PI * 0.485;
+  controls.minAzimuthAngle = -Infinity;
+  controls.maxAzimuthAngle = Infinity;
+  controls.minPolarAngle = 0.08;
+  controls.maxPolarAngle = Math.PI * 0.495;
   controls.enablePan = true;
   controls.panSpeed = 0.85;
-  controls.rotateSpeed = 0.78;
+  controls.rotateSpeed = 0.92;
   controls.update();
 
   // =========================================================
@@ -475,10 +477,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const isPerspectivePov = () => povMode === 'first-person' || povMode === 'second-person';
   let fpPendingEnter = false;
   let fpYawOffset = 0;
-  let fpPitchOffset = -0.06;
+  let fpTargetYaw = 0;
+  let fpPitchOffset = -0.04;
+  let fpTargetPitch = -0.04;
+  let fpTargetFov = 64;
+  let spOrbitDist = 2.25;
   let fpDragActive = false;
   let fpLastPointerX = 0;
   let fpLastPointerY = 0;
+  const pressedKeys = new Set<string>();
 
   let holdingItemSpec: ShowroomMerchSpec | null = null;
   let holdingItemFlipped = false;
@@ -803,32 +810,35 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   function applyPovMode(nextMode: ShowroomPovMode, animateZoom = true) {
     if (nextMode === 'first-person') {
-      if (arrivalFloor !== 'downstairs' && currentFloor !== 'downstairs') {
-        activityMode = 'showroom';
-        commandShowroomStop(0);
-      }
       const fromSecondPerson = povMode === 'second-person';
-      fpYawOffset = 0;
-      fpPitchOffset = holdingItemSpec ? -0.14 : -0.05;
+      const initialYaw = biggs.root.rotation.y;
+      fpYawOffset = initialYaw;
+      fpTargetYaw = initialYaw;
+      fpPitchOffset = holdingItemSpec ? -0.14 : -0.04;
+      fpTargetPitch = fpPitchOffset;
+      fpTargetFov = holdingItemSpec ? 56 : 66;
       if (animateZoom && povMode === 'third-person') {
         fpPendingEnter = true;
         const bx = biggs.root.position.x;
+        const by = biggs.root.position.y;
         const bz = biggs.root.position.z;
         camTransition = {
           startPos: camera.position.clone(),
-          endPos: new THREE.Vector3(bx + 0.6, 2.25, bz + 4.8),
+          endPos: new THREE.Vector3(bx + 0.6, by + 2.2, bz + 4.8),
           startTarget: controls.target.clone(),
-          endTarget: new THREE.Vector3(bx, 1.38, bz + 0.2),
+          endTarget: new THREE.Vector3(bx, by + 1.38, bz + 0.2),
           startZoom: camera.zoom,
           endZoom: 3.05,
           t: 0,
-          speed: 3.1,
+          speed: 3.2,
           onComplete: () => {
             fpPendingEnter = false;
             povMode = 'first-person';
+            fpYawOffset = biggs.root.rotation.y;
+            fpTargetYaw = fpYawOffset;
             biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
             fpCamera.position.copy(fpEyePos);
-            fpCamera.fov = 66;
+            fpCamera.fov = fpTargetFov;
             fpCamera.updateProjectionMatrix();
             controls.enabled = false;
             biggs.setFirstPersonMode(true);
@@ -842,29 +852,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
           fpCamera.position.copy(fpEyePos);
         }
-        fpCamera.fov = fromSecondPerson ? 62 : 56;
+        fpCamera.fov = fpTargetFov;
         fpCamera.updateProjectionMatrix();
         controls.enabled = false;
         biggs.setFirstPersonMode(true);
         emitStateSnapshot(true);
       }
     } else if (nextMode === 'second-person') {
-      if (arrivalFloor !== 'downstairs' && currentFloor !== 'downstairs') {
-        activityMode = 'showroom';
-        commandShowroomStop(0);
-      }
       const fromFirstPerson = povMode === 'first-person';
       fpYawOffset = 0;
-      fpPitchOffset = 0.04;
+      fpTargetYaw = 0;
+      fpPitchOffset = 0.08;
+      fpTargetPitch = 0.08;
+      spOrbitDist = holdingItemSpec ? 1.85 : 2.3;
       if (animateZoom && povMode === 'third-person') {
         fpPendingEnter = true;
         const bx = biggs.root.position.x;
+        const by = biggs.root.position.y;
         const bz = biggs.root.position.z;
         camTransition = {
           startPos: camera.position.clone(),
-          endPos: new THREE.Vector3(bx + 0.85, 2.1, bz + 5.2),
+          endPos: new THREE.Vector3(bx + 0.85, by + 2.05, bz + 5.2),
           startTarget: controls.target.clone(),
-          endTarget: new THREE.Vector3(bx, 1.15, bz),
+          endTarget: new THREE.Vector3(bx, by + 1.15, bz),
           startZoom: camera.zoom,
           endZoom: 2.95,
           t: 0,
@@ -873,11 +883,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             fpPendingEnter = false;
             povMode = 'second-person';
             const angle = biggs.root.rotation.y;
-            const dist = holdingItemSpec ? 1.95 : 2.35;
             fpCamera.position.set(
-              biggs.root.position.x + Math.sin(angle) * dist,
+              biggs.root.position.x + Math.sin(angle) * spOrbitDist,
               biggs.root.position.y + 1.24,
-              Math.min(-0.18, biggs.root.position.z + Math.cos(angle) * dist)
+              biggs.root.position.z + Math.cos(angle) * spOrbitDist
             );
             fpCamera.fov = 54;
             fpCamera.updateProjectionMatrix();
@@ -893,14 +902,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         controls.enabled = false;
         if (!fromFirstPerson) {
           const angle = biggs.root.rotation.y;
-          const dist = holdingItemSpec ? 1.72 : 2.15;
           fpCamera.position.set(
-            biggs.root.position.x + Math.sin(angle) * dist,
+            biggs.root.position.x + Math.sin(angle) * spOrbitDist,
             biggs.root.position.y + 1.22,
-            Math.min(-0.18, biggs.root.position.z + Math.cos(angle) * dist)
+            biggs.root.position.z + Math.cos(angle) * spOrbitDist
           );
         }
-        fpCamera.fov = fromFirstPerson ? 54 : 46;
+        fpCamera.fov = fromFirstPerson ? 54 : 50;
         fpCamera.updateProjectionMatrix();
         emitStateSnapshot(true);
       }
@@ -912,9 +920,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       controls.enabled = true;
       if (animateZoom && wasClosePov) {
         const bx = biggs.root.position.x;
+        const by = biggs.root.position.y;
         const bz = biggs.root.position.z;
-        camera.position.set(bx + 1.0, 2.4, bz + 5.6);
-        controls.target.set(bx, 1.25, bz);
+        camera.position.set(bx + 1.0, by + 2.35, bz + 5.6);
+        controls.target.set(bx, by + 1.2, bz);
         camera.zoom = 2.95;
         camera.updateProjectionMatrix();
         triggerThirdPersonBiggsFocus(2.15);
@@ -933,7 +942,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   controls.addEventListener('start', onControlsStart);
 
   // =========================================================
-  // RAYCAST CLICK-TO-INTERACT & 1ST/2ND-POV DRAG-TO-LOOK
+  // RAYCAST CLICK-TO-INTERACT & FULL 360° 1ST/2ND-POV CONTROLS
   // =========================================================
   const raycaster = new THREE.Raycaster();
   const pointerDownPos = new THREE.Vector2();
@@ -955,12 +964,36 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fpLastPointerX = ev.clientX;
     fpLastPointerY = ev.clientY;
     if (povMode === 'first-person') {
-      fpYawOffset = THREE.MathUtils.clamp(fpYawOffset - dx * 0.0045, -0.58, 0.58);
-      fpPitchOffset = THREE.MathUtils.clamp(fpPitchOffset - dy * 0.0035, -0.34, 0.24);
+      // Unrestricted full 360° horizontal look + floor-to-ceiling vertical tilt
+      fpTargetYaw -= dx * 0.0068;
+      fpTargetPitch = THREE.MathUtils.clamp(fpTargetPitch - dy * 0.0052, -1.22, 1.18);
     } else {
-      fpYawOffset = THREE.MathUtils.clamp(fpYawOffset - dx * 0.0055, -0.85, 0.85);
-      fpPitchOffset = THREE.MathUtils.clamp(fpPitchOffset + dy * 0.0038, -0.22, 0.32);
+      // Unrestricted full 360° orbit around Biggs
+      fpTargetYaw -= dx * 0.0072;
+      fpTargetPitch = THREE.MathUtils.clamp(fpTargetPitch + dy * 0.0048, -0.38, 0.85);
     }
+  };
+
+  const onWheel = (ev: WheelEvent) => {
+    if (!isPerspectivePov()) return;
+    ev.preventDefault();
+    if (povMode === 'first-person') {
+      fpTargetFov = THREE.MathUtils.clamp(fpTargetFov + ev.deltaY * 0.028, 42, 78);
+    } else {
+      spOrbitDist = THREE.MathUtils.clamp(spOrbitDist + ev.deltaY * 0.0022, 1.35, 3.6);
+    }
+  };
+
+  const onKeyDown = (ev: KeyboardEvent) => {
+    const target = ev.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      return;
+    }
+    pressedKeys.add(ev.code);
+  };
+
+  const onKeyUp = (ev: KeyboardEvent) => {
+    pressedKeys.delete(ev.code);
   };
 
   const onPointerUp = (ev: PointerEvent) => {
@@ -1084,6 +1117,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
 
   const onContextLost = (ev: Event) => {
     ev.preventDefault();
@@ -1346,7 +1382,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       } else if (
         activityMode === 'showroom' &&
         currentFloor === 'downstairs' &&
-        !holdingItemSpec
+        !holdingItemSpec &&
+        povMode !== 'first-person'
       ) {
         if (showroomFocusHoldTimer > 0) {
           showroomFocusHoldTimer = Math.max(0, showroomFocusHoldTimer - dt);
@@ -1384,49 +1421,88 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       dt
     );
 
-    // 4b. Sync Perspective Camera for 1st-Person POV & 2nd-Person POV
+    // 4b. Sync Perspective Camera for Full 360° 1st-Person POV & 2nd-Person Orbit POV
     if (povMode === 'first-person') {
-      biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
-      fpLookDir.subVectors(fpEyeTarget, fpEyePos).normalize();
-      fpLookDir.applyAxisAngle(fpRotAxisY, fpYawOffset);
-      fpRotAxisRight.crossVectors(fpLookDir, fpRotAxisY).normalize();
-      fpLookDir.applyAxisAngle(fpRotAxisRight, fpPitchOffset);
+      // Smooth keyboard 360° turning (A/D or Left/Right when not inspecting clothing) & W/S roaming
+      const turnSpeed = 2.05;
+      if (pressedKeys.has('KeyA') || (!holdingItemSpec && pressedKeys.has('ArrowLeft'))) {
+        fpTargetYaw += turnSpeed * dt;
+      }
+      if (pressedKeys.has('KeyD') || (!holdingItemSpec && pressedKeys.has('ArrowRight'))) {
+        fpTargetYaw -= turnSpeed * dt;
+      }
 
-      fpCamera.position.lerp(fpEyePos, Math.min(1, dt * 16));
-      fpEyeTarget.copy(fpCamera.position).addScaledVector(fpLookDir, 2.0);
+      fpYawOffset = THREE.MathUtils.damp(fpYawOffset, fpTargetYaw, 14, dt);
+      fpPitchOffset = THREE.MathUtils.damp(fpPitchOffset, fpTargetPitch, 14, dt);
+
+      const moveFwd =
+        (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) -
+        (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0);
+      if (moveFwd !== 0 && waypoints.length === 0) {
+        const walkStep = moveFwd * 2.15 * dt;
+        const nextX = biggs.root.position.x + Math.sin(fpYawOffset) * walkStep;
+        const nextZ = biggs.root.position.z + Math.cos(fpYawOffset) * walkStep;
+        if (currentFloor === 'downstairs') {
+          biggs.root.position.x = THREE.MathUtils.clamp(nextX, 0.75, 5.25);
+          biggs.root.position.z = THREE.MathUtils.clamp(nextZ, -2.75, 1.35);
+        } else {
+          biggs.root.position.x = THREE.MathUtils.clamp(nextX, 1.05, 5.25);
+          biggs.root.position.z = THREE.MathUtils.clamp(nextZ, -3.15, 1.35);
+        }
+        biggs.playClip('walk', 0.18);
+      }
+
+      // Compute unrestricted 360° spherical look direction from world eye anchor
+      biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
+      const cosPitch = Math.cos(fpPitchOffset);
+      fpLookDir
+        .set(
+          Math.sin(fpYawOffset) * cosPitch,
+          Math.sin(fpPitchOffset),
+          Math.cos(fpYawOffset) * cosPitch
+        )
+        .normalize();
+
+      fpCamera.position.lerp(fpEyePos, Math.min(1, dt * 18));
+      fpEyeTarget.copy(fpCamera.position).addScaledVector(fpLookDir, 2.5);
       fpCamera.lookAt(fpEyeTarget);
 
-      const targetFov = holdingItemSpec ? 54 : 60;
-      if (Math.abs(fpCamera.fov - targetFov) > 0.05) {
-        fpCamera.fov = THREE.MathUtils.lerp(fpCamera.fov, targetFov, Math.min(1, dt * 6));
+      if (Math.abs(fpCamera.fov - fpTargetFov) > 0.05) {
+        fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, fpTargetFov, 8, dt);
         fpCamera.updateProjectionMatrix();
       }
     } else if (povMode === 'second-person') {
+      const turnSpeed = 2.05;
+      if (pressedKeys.has('KeyA') || (!holdingItemSpec && pressedKeys.has('ArrowLeft'))) {
+        fpTargetYaw -= turnSpeed * dt;
+      }
+      if (pressedKeys.has('KeyD') || (!holdingItemSpec && pressedKeys.has('ArrowRight'))) {
+        fpTargetYaw += turnSpeed * dt;
+      }
+
+      fpYawOffset = THREE.MathUtils.damp(fpYawOffset, fpTargetYaw, 12, dt);
+      fpPitchOffset = THREE.MathUtils.damp(fpPitchOffset, fpTargetPitch, 12, dt);
+
       const lookY = biggs.root.position.y + (holdingItemSpec ? 1.16 : 1.06);
       spLookTarget.set(biggs.root.position.x, lookY, biggs.root.position.z);
 
       const orbitAngle = biggs.root.rotation.y + fpYawOffset;
-      const dist = holdingItemSpec ? 1.72 : 2.12;
+      const dist = holdingItemSpec ? Math.min(spOrbitDist, 2.15) : spOrbitDist;
       const cosPitch = Math.cos(fpPitchOffset);
-      const desiredX = THREE.MathUtils.clamp(
-        spLookTarget.x + Math.sin(orbitAngle) * dist * cosPitch,
-        0.55,
-        5.15
+      const desiredX = spLookTarget.x + Math.sin(orbitAngle) * dist * cosPitch;
+      const desiredY = Math.max(
+        biggs.root.position.y + 0.35,
+        lookY + 0.1 + Math.sin(fpPitchOffset) * dist
       );
-      const desiredY = THREE.MathUtils.clamp(
-        lookY + 0.08 + Math.sin(fpPitchOffset) * dist,
-        0.74,
-        2.15
-      );
-      const desiredZ = Math.min(-0.18, spLookTarget.z + Math.cos(orbitAngle) * dist * cosPitch);
+      const desiredZ = spLookTarget.z + Math.cos(orbitAngle) * dist * cosPitch;
       spCamPos.set(desiredX, desiredY, desiredZ);
 
-      fpCamera.position.lerp(spCamPos, Math.min(1, dt * 8.5));
+      fpCamera.position.lerp(spCamPos, Math.min(1, dt * 10));
       fpCamera.lookAt(spLookTarget);
 
-      const targetFov = holdingItemSpec ? 46 : 48;
+      const targetFov = holdingItemSpec ? 48 : 52;
       if (Math.abs(fpCamera.fov - targetFov) > 0.05) {
-        fpCamera.fov = THREE.MathUtils.lerp(fpCamera.fov, targetFov, Math.min(1, dt * 6));
+        fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 8, dt);
         fpCamera.updateProjectionMatrix();
       }
     }
@@ -1556,10 +1632,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (povMode === 'third-person') {
         triggerThirdPersonBiggsFocus(2.22);
       } else if (povMode === 'first-person') {
-        fpPitchOffset = -0.14;
+        fpTargetYaw = 0.14;
+        fpTargetPitch = -0.14;
       } else {
-        fpYawOffset = 0;
-        fpPitchOffset = 0.04;
+        fpTargetYaw = 0;
+        fpTargetPitch = 0.06;
       }
       emitStateSnapshot(true);
     },
@@ -1580,10 +1657,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (povMode === 'third-person') {
         triggerCameraPreset('showroom');
       } else if (povMode === 'first-person') {
-        fpPitchOffset = -0.04;
+        fpTargetPitch = -0.04;
       } else {
-        fpYawOffset = 0;
-        fpPitchOffset = 0.04;
+        fpTargetYaw = 0;
+        fpTargetPitch = 0.08;
       }
       emitStateSnapshot(true);
     },
@@ -1636,8 +1713,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       } else if (povMode === 'third-person') {
         triggerThirdPersonBiggsFocus(2.3);
       } else {
-        fpYawOffset = 0;
-        fpPitchOffset = 0.05;
+        fpTargetYaw = 0;
+        fpTargetPitch = 0.06;
       }
       emitStateSnapshot(true);
     },
@@ -1695,6 +1772,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
