@@ -18,7 +18,6 @@ import {
   Map as MapIcon,
   Search,
   Shirt,
-  Store,
   Trophy,
   User,
   X,
@@ -69,17 +68,6 @@ const SITE_INDEX_ITEMS: SiteIndexItem[] = [
     targetModal: 'shop',
     Icon: Shirt,
     accent: '#D97706',
-  },
-  {
-    id: 'merch-showroom',
-    title: 'Merch Showroom',
-    section: 'Style & Shop',
-    description:
-      'Spin through a 3D locker room of official merch, step into a locker, pick your size, and check out on Shopify.',
-    keywords: ['showroom', 'merch', 'shop', 'store', 'buy', '3d', 'locker', 'jersey', 'clothing'],
-    targetModal: 'showroom',
-    Icon: Store,
-    accent: '#0F766E',
   },
   {
     id: 'stream-music',
