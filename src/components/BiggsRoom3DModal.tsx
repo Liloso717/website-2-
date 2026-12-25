@@ -3,19 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   Cloud,
+  Eye,
   Layers,
+  Minus,
   Monitor,
   Music2,
+  Plus,
   RotateCcw,
   Shirt,
+  ShoppingBag,
   Sparkles,
   Store,
+  Trash2,
+  User,
   X,
 } from 'lucide-react';
 import {
@@ -28,14 +37,36 @@ import type {
   CameraPreset,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
+  ShowroomMerchSpec,
+  ShowroomPovMode,
   TimeOfDayMode,
   WeatherMode,
 } from '../room3d/types';
+import {
+  findShopVariant,
+  formatShopPrice,
+  shopProductToWardrobeItem,
+  useShopProducts,
+  type ShopLine,
+  type ShopProduct,
+} from '../services/shopifyShop';
+import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
+import {
+  addWardrobeItemToStorefrontBag,
+  getStorefrontBagCount,
+  readStorefrontBag,
+  removeStorefrontBagItem,
+  STOREFRONT_BAG_UPDATED_EVENT,
+  updateStorefrontBagItemQty,
+  type PersistedStorefrontBagItem,
+} from '../dressup/utils/storefrontBag';
 
 export interface BiggsRoom3DModalProps {
   onClose: () => void;
   runtimeSync: RoomRuntimeSync;
   onTriggerHaptic?: (pattern?: number | number[]) => void;
+  onOpenFullShowroom?: () => void;
+  onOpenDressUpWithItem?: (itemId: string) => void;
 }
 
 const ACTIVITY_ITEMS: { id: BiggsActivityMode; label: string; shortLabel: string; floorHint?: string }[] = [
@@ -77,6 +108,52 @@ const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
   { id: 'cars', label: 'Cars' },
 ];
 
+function formatSizeLabel(itemId: string, size: string): string {
+  if (itemId === 'wcb-printful-bandana' && size === 'S') return 'S (pet)';
+  return /^(DEFAULTTITLE|DEFAULT)$/i.test(size) ? 'One Size' : size;
+}
+
+function getShopThumbUrl(product: ShopProduct): string {
+  return `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=360`;
+}
+
+function toShowroomMerchSpec(product: ShopProduct): ShowroomMerchSpec {
+  const wardrobe = shopProductToWardrobeItem(product);
+  const category =
+    wardrobe.category === 'bottoms'
+      ? 'bottoms'
+      : wardrobe.category === 'headwear'
+      ? 'headwear'
+      : 'tops';
+  const isLongSleeve = wardrobe.merchCategory === 'long-sleeve-shirts';
+  const frontImageUrl = `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=720`;
+
+  const imgs = product.images ?? [];
+  let backImageUrl: string | undefined;
+  if (imgs.length > 1) {
+    const firstIsBack = /back/i.test(imgs[0]?.label ?? '');
+    const alternate = firstIsBack
+      ? imgs.find((im) => im.index !== 0 && /^front/i.test(im.label ?? '')) ?? imgs[1]
+      : imgs.find((im) => im.index !== 0 && /back/i.test(im.label ?? '')) ?? imgs[1];
+    if (alternate && typeof alternate.index === 'number') {
+      backImageUrl = `/api/shop/image/${encodeURIComponent(product.itemId)}?index=${alternate.index}&w=720`;
+    }
+  }
+
+  const firstAvail = product.variants.find((v) => v.available) ?? product.variants[0];
+  const priceLabel = firstAvail ? formatShopPrice(firstAvail.price, firstAvail.currency) : undefined;
+
+  return {
+    itemId: product.itemId,
+    title: product.title,
+    category,
+    isLongSleeve,
+    frontImageUrl,
+    backImageUrl,
+    priceLabel,
+  };
+}
+
 function SunIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -103,32 +180,131 @@ function RainIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   );
 }
 
+function FlipIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 3v18" />
+      <path d="m8 7-5 5 5 5V7Z" />
+      <path d="m16 7 5 5-5 5V7Z" />
+    </svg>
+  );
+}
+
 export function BiggsRoom3DModal({
   onClose,
   runtimeSync,
   onTriggerHaptic,
+  onOpenFullShowroom,
+  onOpenDressUpWithItem,
 }: BiggsRoom3DModalProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<VillaSceneController | null>(null);
 
-  const [activityMode, setActivityMode] = useState<BiggsActivityMode>('auto');
+  const shopProducts = useShopProducts();
+  const shopProductsRef = useRef<ShopProduct[]>(shopProducts);
+  shopProductsRef.current = shopProducts;
+
+  const [activityMode, setActivityMode] = useState<BiggsActivityMode>('showroom');
   const [outfit, setOutfit] = useState<BiggsOutfitId>('teal-tank');
   const [timeMode, setTimeMode] = useState<TimeOfDayMode>('afternoon');
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('clear');
   const [cutaway, setCutaway] = useState(false);
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('hero');
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
   const [now, setNow] = useState<Date>(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(true);
   const [drawerTab, setDrawerTab] = useState<'actions' | 'style' | 'camera'>('actions');
 
+  // Contextual single-piece clothing interaction & on-demand Bag drawer state
+  const [clothingHudActive, setClothingHudActive] = useState(false);
+  const [bagDrawerOpen, setBagDrawerOpen] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedSize, setSelectedSize] = useState<string>('');
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [bagItems, setBagItems] = useState<PersistedStorefrontBagItem[]>(() => readStorefrontBag());
+
   const [snapshot, setSnapshot] = useState<RoomSceneStateSnapshot>({
-    resolvedPose: 'window',
-    floor: 'upstairs',
+    resolvedPose: 'showroom',
+    floor: 'downstairs',
     isMoving: false,
     resolvedTimeSlot: 'afternoon',
-    statusText: 'Looking out the upstairs glass',
+    statusText: 'Shopping the 1F Glass Lockers',
+    shoppingSpotLabel: '1F Glass Lockers',
+    baggedCount: getStorefrontBagCount(),
+    povMode: 'third-person',
+    holdingItemId: null,
+    holdingItemFlipped: false,
+    tryingOnItemId: null,
   });
+
+  const bagCount = useMemo(() => getStorefrontBagCount(bagItems), [bagItems]);
+
+  const selectedProduct = useMemo<ShopProduct | null>(() => {
+    if (shopProducts.length === 0) return null;
+    if (selectedProductId) {
+      const match = shopProducts.find((p) => p.itemId === selectedProductId);
+      if (match) return match;
+    }
+    return shopProducts[0] ?? null;
+  }, [shopProducts, selectedProductId]);
+
+  const selectedSpec = useMemo<ShowroomMerchSpec | null>(() => {
+    return selectedProduct ? toShowroomMerchSpec(selectedProduct) : null;
+  }, [selectedProduct]);
+
+  const selectedSizes = useMemo(() => {
+    if (!selectedProduct) return [];
+    const seen = new Set<string>();
+    const list: { size: string; available: boolean; price: number; currency: string }[] = [];
+    for (const v of selectedProduct.variants) {
+      if (seen.has(v.size)) continue;
+      seen.add(v.size);
+      list.push({
+        size: v.size,
+        available: v.available,
+        price: v.price,
+        currency: v.currency,
+      });
+    }
+    return list;
+  }, [selectedProduct]);
+
+  const activeVariant = useMemo(() => {
+    if (!selectedProduct) return undefined;
+    return (
+      findShopVariant(shopProducts, selectedProduct.itemId, selectedSize) ??
+      selectedProduct.variants.find((v) => v.available) ??
+      selectedProduct.variants[0]
+    );
+  }, [shopProducts, selectedProduct, selectedSize]);
+
+  // Keep selectedSize valid whenever selectedProduct changes
+  useEffect(() => {
+    if (!selectedProduct) {
+      setSelectedSize('');
+      return;
+    }
+    const hasCurrent = selectedProduct.variants.some((v) => v.size === selectedSize && v.available);
+    if (!hasCurrent) {
+      const firstAvail = selectedProduct.variants.find((v) => v.available) ?? selectedProduct.variants[0];
+      setSelectedSize(firstAvail?.size ?? 'One Size');
+    }
+  }, [selectedProduct, selectedSize]);
+
+  // Keep bagItems synced with the global top-nav Storefront Bag
+  useEffect(() => {
+    const syncBag = () => {
+      const next = readStorefrontBag();
+      setBagItems(next);
+      controllerRef.current?.setShoppingBagState(getStorefrontBagCount(next), false);
+    };
+    window.addEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBag);
+    window.addEventListener('storage', syncBag);
+    return () => {
+      window.removeEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBag);
+      window.removeEventListener('storage', syncBag);
+    };
+  }, []);
 
   // Live clock tick
   useEffect(() => {
@@ -162,11 +338,42 @@ export function BiggsRoom3DModal({
       initialTime: timeMode,
       initialWeather: weatherMode,
       initialCutaway: cutaway,
+      initialBagCount: getStorefrontBagCount(),
       runtimeSync,
       onStateChange: (next) => setSnapshot(next),
       onToast: (msg) => pushToast(msg),
+      onOpenShowroomShop: (_spotLabel, lockerBayIndex, merchItemId) => {
+        setActivityMode('showroom');
+        setCameraPreset('showroom');
+        setBagDrawerOpen(false);
+        const list = shopProductsRef.current;
+        if (list.length > 0) {
+          const matchedIdx = merchItemId
+            ? list.findIndex((p) => p.itemId === merchItemId)
+            : -1;
+          const idx =
+            matchedIdx >= 0
+              ? matchedIdx
+              : typeof lockerBayIndex === 'number'
+              ? lockerBayIndex % list.length
+              : 0;
+          const picked = list[idx];
+          if (picked) {
+            setSelectedProductId(picked.itemId);
+            const firstAvail = picked.variants.find((v) => v.available) ?? picked.variants[0];
+            setSelectedSize(firstAvail?.size ?? 'One Size');
+            setClothingHudActive(true);
+            controllerRef.current?.holdUpShowroomItem(toShowroomMerchSpec(picked), idx);
+          }
+        }
+      },
     });
     controllerRef.current = ctrl;
+
+    // Immediately populate the 3D Glass Jewelry-Case Lockers (Biggs stays free-roaming until user taps a piece)
+    if (shopProductsRef.current.length > 0) {
+      ctrl.setShowroomCatalog(shopProductsRef.current.map(toShowroomMerchSpec));
+    }
 
     return () => {
       ctrl.dispose();
@@ -177,24 +384,59 @@ export function BiggsRoom3DModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Populate 3D Glass Jewelry-Case Locker bays whenever live Shopify catalog arrives
+  useEffect(() => {
+    if (shopProducts.length === 0) return;
+    controllerRef.current?.setShowroomCatalog(shopProducts.map(toShowroomMerchSpec));
+  }, [shopProducts]);
+
   // Sync live site runtime status into the 3D scene
   useEffect(() => {
     controllerRef.current?.setRuntimeSync(runtimeSync);
   }, [runtimeSync]);
 
-  // Escape key closes room
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Keep clothing HUD strictly tied to active clothing interaction
+  const isClothingHudVisible =
+    clothingHudActive &&
+    !bagDrawerOpen &&
+    Boolean(selectedProduct && selectedSpec) &&
+    Boolean(snapshot.holdingItemId || snapshot.tryingOnItemId);
+
+  const handleOpenShowroomShop = (tab: 'browse' | 'bag' = 'browse') => {
+    onTriggerHaptic?.(8);
+    setActivityMode('showroom');
+    setCameraPreset('showroom');
+    if (tab === 'bag') {
+      setBagDrawerOpen((prev) => !prev);
+      return;
+    }
+    setBagDrawerOpen(false);
+    if (shopProducts.length > 0) {
+      const target = selectedProduct ?? shopProducts[0];
+      const idx = Math.max(0, shopProducts.findIndex((p) => p.itemId === target.itemId));
+      setSelectedProductId(target.itemId);
+      setClothingHudActive(true);
+      controllerRef.current?.holdUpShowroomItem(toShowroomMerchSpec(target), idx);
+    } else {
+      controllerRef.current?.enterShowroomShop(0);
+    }
+  };
 
   const handleSelectActivity = (mode: BiggsActivityMode) => {
     onTriggerHaptic?.(8);
     setActivityMode(mode);
+    setBagDrawerOpen(false);
+    if (mode === 'showroom') {
+      setCameraPreset('showroom');
+      controllerRef.current?.enterShowroomShop(0);
+      return;
+    }
+    setClothingHudActive(false);
     controllerRef.current?.setActivityMode(mode);
+    if (mode === 'window' || mode === 'work' || mode === 'lounge' || mode === 'sleep') {
+      setCameraPreset('upstairs');
+      controllerRef.current?.setCameraPreset('upstairs');
+    }
   };
 
   const handleSelectOutfit = (id: BiggsOutfitId) => {
@@ -236,14 +478,191 @@ export function BiggsRoom3DModal({
   const handleFloorToggle = () => {
     onTriggerHaptic?.(8);
     const targetFloor = snapshot.floor === 'downstairs' ? 'upstairs' : 'downstairs';
-    setActivityMode(targetFloor === 'downstairs' ? 'showroom' : 'window');
-    controllerRef.current?.goToFloor(targetFloor);
+    setBagDrawerOpen(false);
+    if (targetFloor === 'downstairs') {
+      setActivityMode('showroom');
+      setCameraPreset('showroom');
+      controllerRef.current?.enterShowroomShop(0);
+      pushToast('1F Glass-Locker Showroom · Tap any locker or rack to inspect a piece');
+    } else {
+      setClothingHudActive(false);
+      setActivityMode('window');
+      setCameraPreset('upstairs');
+      controllerRef.current?.goToFloor('upstairs');
+      controllerRef.current?.setCameraPreset('upstairs');
+    }
   };
+
+  const handleCycleSinglePiece = (delta: -1 | 1) => {
+    if (shopProducts.length === 0) return;
+    onTriggerHaptic?.(6);
+    const currIdx = selectedProduct
+      ? Math.max(0, shopProducts.findIndex((p) => p.itemId === selectedProduct.itemId))
+      : 0;
+    const nextIdx = (currIdx + delta + shopProducts.length) % shopProducts.length;
+    const nextProduct = shopProducts[nextIdx];
+    setSelectedProductId(nextProduct.itemId);
+    const firstAvail = nextProduct.variants.find((v) => v.available) ?? nextProduct.variants[0];
+    setSelectedSize(firstAvail?.size ?? 'One Size');
+    setActivityMode('showroom');
+    setCameraPreset('showroom');
+    setClothingHudActive(true);
+    controllerRef.current?.holdUpShowroomItem(toShowroomMerchSpec(nextProduct), nextIdx);
+  };
+
+  const handleSetPovMode = (mode: ShowroomPovMode) => {
+    onTriggerHaptic?.(8);
+    if (mode === 'first-person' || mode === 'second-person') {
+      if (snapshot.floor !== 'downstairs') {
+        setActivityMode('showroom');
+        setCameraPreset('showroom');
+      }
+      controllerRef.current?.setPovMode(mode);
+      pushToast(
+        mode === 'first-person'
+          ? '1st-Person POV · Drag to look around'
+          : '2nd-Person POV · Face-to-face · Drag to orbit'
+      );
+    } else {
+      controllerRef.current?.setPovMode('third-person');
+      pushToast('3rd-Person Showroom View');
+    }
+  };
+
+  const handleTryOnSelected = () => {
+    if (!selectedSpec) return;
+    onTriggerHaptic?.(10);
+    setActivityMode('showroom');
+    setCameraPreset('showroom');
+    setClothingHudActive(true);
+    controllerRef.current?.tryOnShowroomItem(selectedSpec);
+  };
+
+  const handleHoldUpSelected = () => {
+    if (!selectedProduct || !selectedSpec) return;
+    onTriggerHaptic?.(8);
+    const idx = Math.max(0, shopProducts.findIndex((p) => p.itemId === selectedProduct.itemId));
+    setActivityMode('showroom');
+    setCameraPreset('showroom');
+    setClothingHudActive(true);
+    controllerRef.current?.holdUpShowroomItem(selectedSpec, idx);
+  };
+
+  const handlePutDownAndRoam = () => {
+    onTriggerHaptic?.(8);
+    setClothingHudActive(false);
+    setBagDrawerOpen(false);
+    setActivityMode('showroom');
+    controllerRef.current?.putDownShowroomItem();
+    pushToast(
+      snapshot.holdingItemId
+        ? 'Put piece down · Free roaming'
+        : 'Free roaming 1F Showroom'
+    );
+  };
+
+  const handleToggleFlip = () => {
+    onTriggerHaptic?.(6);
+    controllerRef.current?.toggleHeldItemFlip();
+  };
+
+  const handleResetLiveFit = () => {
+    onTriggerHaptic?.(6);
+    controllerRef.current?.clearLiveTryOn();
+    setClothingHudActive(false);
+    pushToast('Reset outfit · Free roaming');
+  };
+
+  const handleAddSelectedToBag = () => {
+    if (!selectedProduct || !activeVariant || !activeVariant.available) return;
+    onTriggerHaptic?.(12);
+    const wardrobeItem = shopProductToWardrobeItem(selectedProduct);
+    const nextBag = addWardrobeItemToStorefrontBag(wardrobeItem, activeVariant.size, 1);
+    setBagItems(nextBag);
+    const totalCount = getStorefrontBagCount(nextBag);
+    controllerRef.current?.setShoppingBagState(totalCount, true);
+    setJustAddedId(selectedProduct.itemId);
+    window.setTimeout(() => {
+      setJustAddedId((curr) => (curr === selectedProduct.itemId ? null : curr));
+    }, 1300);
+    pushToast(`Bagged ${selectedProduct.title} (${formatSizeLabel(selectedProduct.itemId, activeVariant.size)})`);
+  };
+
+  // Game-style keyboard shortcuts (1/2/3 POV, E Try On, F Flip, Q Put Down & Roam, ←/→ Cycle Piece, Esc Close)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (bagDrawerOpen) {
+          setBagDrawerOpen(false);
+          return;
+        }
+        if (isClothingHudVisible) {
+          handlePutDownAndRoam();
+          return;
+        }
+        onClose();
+        return;
+      }
+      if (e.key === '1') {
+        handleSetPovMode('first-person');
+        return;
+      }
+      if (e.key === '2') {
+        handleSetPovMode('second-person');
+        return;
+      }
+      if (e.key === '3') {
+        handleSetPovMode('third-person');
+        return;
+      }
+      if (!isClothingHudVisible || !selectedProduct || !selectedSpec) return;
+      const lower = e.key.toLowerCase();
+      if (lower === 'e') {
+        if (snapshot.tryingOnItemId === selectedProduct.itemId) {
+          handleHoldUpSelected();
+        } else {
+          handleTryOnSelected();
+        }
+      } else if (lower === 'f' && selectedSpec.backImageUrl && snapshot.holdingItemId === selectedProduct.itemId) {
+        handleToggleFlip();
+      } else if (lower === 'q') {
+        handlePutDownAndRoam();
+      } else if (lower === 'b') {
+        handleAddSelectedToBag();
+      } else if (lower === 'd' && onOpenDressUpWithItem) {
+        onTriggerHaptic?.(8);
+        onOpenDressUpWithItem(selectedProduct.itemId);
+      } else if (e.key === 'ArrowLeft') {
+        handleCycleSinglePiece(-1);
+      } else if (e.key === 'ArrowRight') {
+        handleCycleSinglePiece(1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const checkoutLines = useMemo<ShopLine[]>(() => {
+    return bagItems
+      .filter((entry) => Boolean(findShopVariant(shopProducts, entry.itemId, entry.size)))
+      .map((entry) => ({
+        itemId: entry.itemId,
+        size: entry.size,
+        qty: entry.qty,
+      }));
+  }, [bagItems, shopProducts]);
 
   const isDarkSky = snapshot.resolvedTimeSlot === 'night' || snapshot.resolvedTimeSlot === 'sunset';
   const glassSurface = isDarkSky
-    ? 'bg-slate-950/65 text-white border-white/15'
-    : 'bg-white/75 text-slate-900 border-slate-900/10';
+    ? 'bg-slate-950/90 text-white border-white/15'
+    : 'bg-white/92 text-slate-900 border-slate-900/12';
+  const panelSurface = isDarkSky
+    ? 'bg-slate-950/95 text-white border-white/15'
+    : 'bg-white/96 text-slate-900 border-slate-900/14';
   const subText = isDarkSky ? 'text-white/65' : 'text-slate-500';
   const pillIdle = isDarkSky
     ? 'text-white/75 hover:bg-white/12 hover:text-white'
@@ -260,6 +679,8 @@ export function BiggsRoom3DModal({
       ? 'bg-indigo-400'
       : snapshot.floor === 'stairs' || snapshot.isMoving
       ? 'bg-sky-400'
+      : snapshot.resolvedPose === 'showroom'
+      ? 'bg-teal-400'
       : runtimeSync.isPlayingMusic || snapshot.resolvedPose === 'work'
       ? 'bg-emerald-400'
       : 'bg-amber-400';
@@ -283,12 +704,12 @@ export function BiggsRoom3DModal({
         aria-label="Interactive 3D Biggs Architectural Villa"
       />
 
-      {/* TOP BAR — MINIMALIST LIVE CLOCK, STATUS & WEATHER/TIME HUD */}
+      {/* TOP BAR — MINIMALIST LIVE CLOCK, STATUS, 1F SHOP TRIGGER & WEATHER/TIME HUD */}
       <div className="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-start justify-between gap-2 p-3 sm:p-5">
-        {/* Top-Left: Live Clock + Synced Activity Status + Floor Switcher */}
-        <div className="pointer-events-auto flex flex-col gap-1.5 max-w-[66vw] sm:max-w-sm">
+        {/* Top-Left: Live Clock + Synced Activity Status + Floor & 1F Merch Shop Switcher */}
+        <div className="pointer-events-auto flex flex-col gap-1.5 max-w-[68vw] sm:max-w-md">
           <div
-            className={`backdrop-blur-xl border rounded-2xl px-3.5 py-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)] transition-colors duration-300 ${glassSurface}`}
+            className={`border rounded-2xl px-3.5 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.14)] transition-colors duration-300 ${glassSurface}`}
           >
             <div className="flex items-baseline gap-2.5">
               <span className="text-lg sm:text-xl font-semibold tracking-tight tabular-nums leading-none">
@@ -306,12 +727,59 @@ export function BiggsRoom3DModal({
             </div>
           </div>
 
-          {/* Upstairs / Downstairs Live Floor Pill */}
+          {/* Upstairs / Downstairs Floor + Live 3rd / 1st POV Switcher + 1F Merch Shop */}
           <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Segmented 3rd POV | 2nd POV | 1st POV Live Switcher */}
+            <div
+              className={`border rounded-full p-0.5 flex items-center gap-0.5 shadow-sm ${glassSurface}`}
+              role="group"
+              aria-label="Camera Point of View"
+            >
+              <button
+                type="button"
+                onClick={() => handleSetPovMode('third-person')}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                  snapshot.povMode === 'third-person'
+                    ? 'bg-[#0c3a3d] text-[#f4d482]'
+                    : pillIdle
+                }`}
+                title="Third-Person Showroom View"
+              >
+                <User className="w-3 h-3" />
+                <span>3rd POV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetPovMode('second-person')}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                  snapshot.povMode === 'second-person'
+                    ? 'bg-[#0c3a3d] text-[#f4d482]'
+                    : pillIdle
+                }`}
+                title="Second-Person Face-to-Face / Mirror POV"
+              >
+                <Camera className="w-3 h-3" />
+                <span>2nd POV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetPovMode('first-person')}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                  snapshot.povMode === 'first-person'
+                    ? 'bg-[#0c3a3d] text-[#f4d482]'
+                    : pillIdle
+                }`}
+                title="First-Person POV holding up merch"
+              >
+                <Eye className="w-3 h-3" />
+                <span>1st POV</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleFloorToggle}
-              className={`backdrop-blur-xl border rounded-full px-3 py-1 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
+              className={`border rounded-full px-3 py-1 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
               title="Send Biggs upstairs or downstairs"
             >
               {snapshot.floor === 'downstairs' ? (
@@ -325,12 +793,44 @@ export function BiggsRoom3DModal({
               </span>
             </button>
 
-            {runtimeSync.isPlayingMusic && (
-              <span
-                className={`backdrop-blur-xl border rounded-full px-2.5 py-1 text-[10px] font-semibold flex items-center gap-1 ${glassSurface}`}
+            <button
+              type="button"
+              onClick={() => handleOpenShowroomShop('bag')}
+              className={`border rounded-full px-3 py-1 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${
+                bagDrawerOpen
+                  ? 'bg-[#0c3a3d] text-[#f4d482] border-[#d8b15a]/50'
+                  : glassSurface
+              }`}
+              title="Open Shopping Bag & Shopify Checkout"
+            >
+              <ShoppingBag className="w-3 h-3" />
+              <span>Bag</span>
+              {bagCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-none">
+                  {bagCount}
+                </span>
+              )}
+            </button>
+
+            {onOpenFullShowroom && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic?.(8);
+                  onOpenFullShowroom();
+                }}
+                className={`border rounded-full px-2.5 py-1 text-[11px] font-semibold hidden sm:flex items-center gap-1 shadow-sm transition-all cursor-pointer ${glassSurface}`}
+                title="Open full-screen 3D Locker Room"
               >
+                <Store className="w-3 h-3" />
+                <span>Lockers</span>
+              </button>
+            )}
+
+            {runtimeSync.isPlayingMusic && (
+              <span className={`px-1.5 py-0.5 text-[10px] font-semibold flex items-center gap-1 ${subText}`}>
                 <Music2 className="w-3 h-3 text-emerald-500" />
-                <span>Synced</span>
+                <span>Audio Synced</span>
               </span>
             )}
           </div>
@@ -341,7 +841,7 @@ export function BiggsRoom3DModal({
           <button
             type="button"
             onClick={handleCycleTime}
-            className={`backdrop-blur-xl border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
+            className={`border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
             title="Switch Time of Day"
           >
             {snapshot.resolvedTimeSlot === 'night' ? (
@@ -355,7 +855,7 @@ export function BiggsRoom3DModal({
           <button
             type="button"
             onClick={handleCycleWeather}
-            className={`backdrop-blur-xl border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
+            className={`border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${glassSurface}`}
             title="Switch Weather"
           >
             {weatherMode === 'rain' ? (
@@ -371,7 +871,7 @@ export function BiggsRoom3DModal({
           <button
             type="button"
             onClick={handleToggleCutaway}
-            className={`backdrop-blur-xl border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${
+            className={`border rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer ${
               cutaway ? pillActive + ' border-transparent' : glassSurface
             }`}
             title="Toggle Roof Cutaway View"
@@ -387,9 +887,9 @@ export function BiggsRoom3DModal({
               setCameraPreset('hero');
               controllerRef.current?.resetCamera();
             }}
-            className={`backdrop-blur-xl border rounded-full p-2 shadow-sm transition-all cursor-pointer ${glassSurface}`}
+            className={`border rounded-full p-2 shadow-sm transition-all cursor-pointer ${glassSurface}`}
             aria-label="Reset camera view"
-            title="Reset camera view"
+            title="Full Villa View"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -400,7 +900,7 @@ export function BiggsRoom3DModal({
               onTriggerHaptic?.(8);
               onClose();
             }}
-            className={`backdrop-blur-xl border rounded-full p-2 shadow-sm transition-all cursor-pointer ${glassSurface}`}
+            className={`border rounded-full p-2 shadow-sm transition-all cursor-pointer ${glassSurface}`}
             aria-label="Close 3D Room"
             title="Close 3D Room"
           >
@@ -411,172 +911,484 @@ export function BiggsRoom3DModal({
 
       {/* SUBTLE CENTER FEEDBACK TOAST OR INTERACTION HINT */}
       {(toast || showHint) && (
-        <div className="pointer-events-none fixed bottom-24 sm:bottom-22 left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw]">
+        <div
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw] transition-all ${
+            bagDrawerOpen
+              ? 'bottom-[260px]'
+              : isClothingHudVisible
+              ? 'bottom-[154px] sm:bottom-[142px]'
+              : 'bottom-24 sm:bottom-22'
+          }`}
+        >
           <div
-            className={`backdrop-blur-xl border rounded-full px-3.5 py-1.5 text-[11px] font-medium shadow-md transition-opacity ${glassSurface}`}
+            className={`border rounded-full px-3.5 py-1.5 text-[11px] font-medium shadow-md ${glassSurface}`}
           >
-            {toast ?? 'Drag to orbit · Pinch/scroll to zoom · Tap desk, bed, sofa, rack or cars'}
+            {toast ??
+              (isClothingHudVisible
+                ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
+                : snapshot.povMode === 'first-person'
+                ? '1st-Person POV · Tap any glass locker or rack to pick up a piece'
+                : snapshot.povMode === 'second-person'
+                ? '2nd-Person POV · Drag to orbit · Tap any glass locker to pick up a piece'
+                : 'Tap any 1F glass locker or clothing rack to inspect a piece · 1/2/3 for POV')}
           </div>
         </div>
       )}
 
-      {/* BOTTOM FLOATING MINIMALIST CONTROL DOCK */}
+      {/* BOTTOM FLOATING DOCK — CONTEXTUAL GAME-STYLE SINGLE-PIECE HUD OR ON-DEMAND BAG OR VILLA CONTROLS */}
       <div className="pointer-events-none fixed bottom-3 sm:bottom-5 left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]">
-        {/* Desktop: Unified minimalist single glass bar */}
-        <div
-          className={`pointer-events-auto hidden md:flex items-center gap-1.5 backdrop-blur-2xl border rounded-full px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.18)] max-w-full overflow-x-auto ${glassSurface}`}
-        >
-          {/* Activity Controls */}
-          <div className="flex items-center gap-0.5">
-            {ACTIVITY_ITEMS.map((item) => {
-              const active = activityMode === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectActivity(item.id)}
-                  className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                    active ? pillActive : pillIdle
-                  }`}
-                >
-                  {item.id === 'work' && <Monitor className="w-3 h-3" />}
-                  {item.id === 'showroom' && <Store className="w-3 h-3" />}
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <span className={`w-px h-4 mx-1 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
-
-          {/* Outfit Switcher */}
-          <div className="flex items-center gap-0.5">
-            {OUTFIT_ITEMS.map((o) => {
-              const active = outfit === o.id;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => handleSelectOutfit(o.id)}
-                  className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    active ? pillActive : pillIdle
-                  }`}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                    style={{ backgroundColor: o.dot }}
-                  />
-                  <span>{o.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <span className={`w-px h-4 mx-1 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
-
-          {/* Camera Views */}
-          <div className="flex items-center gap-0.5">
-            {CAMERA_ITEMS.map((c) => {
-              const active = cameraPreset === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => handleCameraPreset(c.id)}
-                  className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
-                    active ? pillActive : pillIdle
-                  }`}
-                >
-                  {c.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Mobile: Clean 2-tier compact minimalist dock */}
-        <div
-          className={`pointer-events-auto flex md:hidden flex-col gap-1.5 backdrop-blur-2xl border rounded-2xl p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.2)] w-full max-w-md ${glassSurface}`}
-        >
-          <div className="flex items-center justify-between gap-1 px-1">
-            {(
-              [
-                { id: 'actions', label: 'Actions', Icon: Sparkles },
-                { id: 'style', label: 'Outfits', Icon: Shirt },
-                { id: 'camera', label: 'Views', Icon: Camera },
-              ] as const
-            ).map(({ id, label, Icon }) => (
+        {bagDrawerOpen ? (
+          /* On-Demand Compact Bag & Shopify Checkout Overlay */
+          <div
+            className={`pointer-events-auto w-full max-w-md border rounded-2xl shadow-[0_14px_42px_rgba(0,0,0,0.32)] overflow-hidden ${panelSurface}`}
+          >
+            <div
+              className={`flex items-center justify-between gap-2 px-3.5 py-2.5 border-b ${
+                isDarkSky ? 'border-white/10' : 'border-slate-900/10'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="w-3.5 h-3.5 text-teal-600" />
+                <span className="text-xs font-bold tracking-tight">
+                  Showroom Bag · {bagCount} {bagCount === 1 ? 'piece' : 'pieces'}
+                </span>
+              </div>
               <button
-                key={id}
                 type="button"
-                onClick={() => setDrawerTab(id)}
-                className={`flex-1 py-1 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
-                  drawerTab === id ? pillActive : pillIdle
-                }`}
+                onClick={() => setBagDrawerOpen(false)}
+                className={`p-1 rounded-lg cursor-pointer ${pillIdle}`}
+                aria-label="Close bag"
               >
-                <Icon className="w-3 h-3" />
-                <span>{label}</span>
+                <X className="w-3.5 h-3.5" />
               </button>
-            ))}
-          </div>
+            </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto px-0.5 pb-0.5 no-scrollbar">
-            {drawerTab === 'actions' &&
-              ACTIVITY_ITEMS.map((item) => {
-                const active = activityMode === item.id;
-                return (
+            <div className="p-3 flex flex-col gap-2.5 max-h-[220px] overflow-y-auto">
+              {bagItems.length === 0 ? (
+                <div className="py-4 text-center flex flex-col items-center gap-2">
+                  <span className={`text-xs ${subText}`}>
+                    Bag is empty. Tap any glass locker or rack in the 1F Showroom to pick up a piece!
+                  </span>
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => handleSelectActivity(item.id)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                      active ? pillActive : pillIdle
-                    }`}
+                    onClick={() => setBagDrawerOpen(false)}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#0c3a3d] text-[#f4d482] text-xs font-bold cursor-pointer"
                   >
-                    {item.shortLabel}
+                    Back to Showroom
                   </button>
-                );
-              })}
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    {bagItems.map((entry) => (
+                      <div
+                        key={entry.key}
+                        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border ${
+                          isDarkSky ? 'border-white/10 bg-white/5' : 'border-slate-900/10 bg-slate-50'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold truncate">{entry.name}</div>
+                          <div className={`text-[10px] ${subText}`}>
+                            Size {formatSizeLabel(entry.itemId, entry.size)} · ${entry.price.toFixed(2)}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setBagItems(updateStorefrontBagItemQty(entry.key, -1))}
+                            className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer ${pillIdle}`}
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="text-xs font-bold w-5 text-center tabular-nums">
+                            {entry.qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setBagItems(updateStorefrontBagItemQty(entry.key, 1))}
+                            className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer ${pillIdle}`}
+                            aria-label="Increase quantity"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBagItems(removeStorefrontBagItem(entry.key))}
+                            className="w-6 h-6 rounded-md flex items-center justify-center cursor-pointer text-rose-500 hover:bg-rose-500/10"
+                            aria-label="Remove item"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
 
-            {drawerTab === 'style' &&
-              OUTFIT_ITEMS.map((o) => {
-                const active = outfit === o.id;
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    onClick={() => handleSelectOutfit(o.id)}
-                    className={`flex-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      active ? pillActive : pillIdle
-                    }`}
-                  >
-                    <span
-                      className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
-                      style={{ backgroundColor: o.dot }}
+                  {checkoutLines.length > 0 && (
+                    <ShopCheckoutButton
+                      products={shopProducts}
+                      lines={checkoutLines}
+                      captionClassName={subText}
                     />
-                    <span>{o.label}</span>
-                  </button>
-                );
-              })}
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        ) : isClothingHudVisible && selectedProduct && selectedSpec ? (
+          /* GAME-STYLE SINGLE-PIECE INTERACTION BUTTON HUD (Only visible while interacting with a single clothing piece) */
+          <div className="pointer-events-auto flex flex-col items-center gap-2 max-w-[96vw]">
+            {/* Compact Single-Piece Info + Inline Size Bar */}
+            <div className="flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-xl bg-[#071b1d]/95 border border-[#d8b15a]/45 text-white shadow-[0_10px_30px_rgba(0,0,0,0.42)] max-w-full">
+              {shopProducts.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleCycleSinglePiece(-1)}
+                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/18 active:scale-95 flex items-center justify-center text-[#f4d482] transition-all cursor-pointer shrink-0"
+                  aria-label="Previous piece"
+                  title="Previous piece (←)"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              )}
 
-            {drawerTab === 'camera' &&
-              CAMERA_ITEMS.map((c) => {
-                const active = cameraPreset === c.id;
-                return (
+              <div className="w-8 h-8 rounded-lg bg-white/95 overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  src={getShopThumbUrl(selectedProduct)}
+                  alt={selectedProduct.title}
+                  className="w-full h-full object-contain p-0.5"
+                />
+              </div>
+
+              <div className="min-w-0 max-w-[155px] sm:max-w-[210px] pr-1">
+                <div className="text-[11px] sm:text-xs font-bold leading-tight truncate text-white">
+                  {selectedProduct.title}
+                </div>
+                <div className="text-[10px] font-semibold text-[#f4d482] tabular-nums truncate">
+                  {activeVariant
+                    ? formatShopPrice(activeVariant.price, activeVariant.currency)
+                    : selectedSpec.priceLabel ?? ''}
+                  {' · '}
+                  {snapshot.tryingOnItemId === selectedProduct.itemId ? 'Wearing' : 'Holding'}
+                </div>
+              </div>
+
+              {selectedSizes.length > 0 && (
+                <div className="flex items-center gap-1 pl-1.5 border-l border-white/15 overflow-x-auto no-scrollbar max-w-[110px] sm:max-w-none">
+                  {selectedSizes.map((entry) => {
+                    const active = activeVariant?.size === entry.size;
+                    return (
+                      <button
+                        key={entry.size}
+                        type="button"
+                        disabled={!entry.available}
+                        onClick={() => {
+                          onTriggerHaptic?.(5);
+                          setSelectedSize(entry.size);
+                        }}
+                        className={`min-w-[26px] h-6 px-1.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 ${
+                          active
+                            ? 'bg-[#d8b15a] text-[#071b1d]'
+                            : 'bg-white/8 text-white/80 hover:bg-white/18'
+                        }`}
+                      >
+                        {formatSizeLabel(selectedProduct.itemId, entry.size)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {shopProducts.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleCycleSinglePiece(1)}
+                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/18 active:scale-95 flex items-center justify-center text-[#f4d482] transition-all cursor-pointer shrink-0"
+                  aria-label="Next piece"
+                  title="Next piece (→)"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Tactile Game Action Button Strip */}
+            <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+              {/* Primary Action: TRY ON / HOLD */}
+              {snapshot.tryingOnItemId === selectedProduct.itemId ? (
+                <>
                   <button
-                    key={c.id}
                     type="button"
-                    onClick={() => handleCameraPreset(c.id)}
-                    className={`flex-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                      active ? pillActive : pillIdle
+                    onClick={handleHoldUpSelected}
+                    className="group flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-[11px] font-black uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.38)] transition-all cursor-pointer"
+                    title="Hold piece back up (E)"
+                  >
+                    <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-[#071b1d]/20 text-[9px] font-black">
+                      E
+                    </span>
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Hold</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetLiveFit}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#071b1d]/95 hover:bg-[#0e3236] active:scale-95 border border-white/20 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                    title="Take off and reset outfit"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[#f4d482]" />
+                    <span>Take Off</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleTryOnSelected}
+                  className="group flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-[11px] font-black uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.38)] transition-all cursor-pointer"
+                  title="Try piece directly onto 3D Biggs (E)"
+                >
+                  <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-[#071b1d]/20 text-[9px] font-black">
+                    E
+                  </span>
+                  <Shirt className="w-3.5 h-3.5" />
+                  <span>Try On</span>
+                </button>
+              )}
+
+              {/* Flip Print (only if reverse print exists & holding) */}
+              {selectedSpec.backImageUrl && snapshot.holdingItemId === selectedProduct.itemId && (
+                <button
+                  type="button"
+                  onClick={handleToggleFlip}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#071b1d]/95 hover:bg-[#0e3236] active:scale-95 border border-white/20 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                  title="Flip front / back print (F)"
+                >
+                  <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-white/15 text-[#f4d482] text-[9px] font-black">
+                    F
+                  </span>
+                  <FlipIcon className="w-3.5 h-3.5 text-[#f4d482]" />
+                  <span>{snapshot.holdingItemFlipped ? 'Front' : 'Flip'}</span>
+                </button>
+              )}
+
+              {/* Add to Bag */}
+              <button
+                type="button"
+                disabled={!activeVariant?.available}
+                onClick={handleAddSelectedToBag}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 active:scale-95 disabled:opacity-45 border border-teal-400/35 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                title="Add piece to Bag (B)"
+              >
+                <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-black/25 text-[9px] font-black">
+                  B
+                </span>
+                {justAddedId === selectedProduct.itemId ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Bagged</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Bag</span>
+                  </>
+                )}
+              </button>
+
+              {/* Full Dress-Up Handoff */}
+              {onOpenDressUpWithItem && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    onOpenDressUpWithItem(selectedProduct.itemId);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#071b1d]/95 hover:bg-[#0e3236] active:scale-95 border border-[#d8b15a]/45 text-[#f4d482] text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                  title="Open in Full 2D Dress-Up Studio (D)"
+                >
+                  <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-[#d8b15a]/20 text-[9px] font-black">
+                    D
+                  </span>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Dress-Up</span>
+                </button>
+              )}
+
+              {/* Put Down / Continue Free Roam (Dismisses HUD) */}
+              <button
+                type="button"
+                onClick={handlePutDownAndRoam}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#071b1d]/95 hover:bg-rose-950/90 active:scale-95 border border-white/20 text-white/90 text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                title="Put clothes down and continue free roam (Q)"
+              >
+                <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-white/15 text-[9px] font-black">
+                  Q
+                </span>
+                <ArrowDown className="w-3.5 h-3.5" />
+                <span>{snapshot.holdingItemId ? 'Put Down' : 'Roam'}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Desktop: Unified minimalist single bar */}
+            <div
+              className={`pointer-events-auto hidden md:flex items-center gap-1.5 border rounded-full px-2.5 py-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.18)] max-w-full overflow-x-auto ${glassSurface}`}
+            >
+              {/* Activity Controls */}
+              <div className="flex items-center gap-0.5">
+                {ACTIVITY_ITEMS.map((item) => {
+                  const active = activityMode === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectActivity(item.id)}
+                      className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+                        active ? pillActive : pillIdle
+                      }`}
+                    >
+                      {item.id === 'work' && <Monitor className="w-3 h-3" />}
+                      {item.id === 'showroom' && <Store className="w-3 h-3" />}
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className={`w-px h-4 mx-1 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
+
+              {/* Outfit Switcher */}
+              <div className="flex items-center gap-0.5">
+                {OUTFIT_ITEMS.map((o) => {
+                  const active = outfit === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => handleSelectOutfit(o.id)}
+                      className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                        active ? pillActive : pillIdle
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                        style={{ backgroundColor: o.dot }}
+                      />
+                      <span>{o.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className={`w-px h-4 mx-1 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
+
+              {/* Camera Views */}
+              <div className="flex items-center gap-0.5">
+                {CAMERA_ITEMS.map((c) => {
+                  const active = cameraPreset === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleCameraPreset(c.id)}
+                      className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                        active ? pillActive : pillIdle
+                      }`}
+                    >
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Mobile: Clean 2-tier compact minimalist dock */}
+            <div
+              className={`pointer-events-auto flex md:hidden flex-col gap-1.5 border rounded-2xl p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.2)] w-full max-w-md ${glassSurface}`}
+            >
+              <div className="flex items-center justify-between gap-1 px-1">
+                {(
+                  [
+                    { id: 'actions', label: 'Actions', Icon: Sparkles },
+                    { id: 'style', label: 'Outfits', Icon: Shirt },
+                    { id: 'camera', label: 'Views', Icon: Camera },
+                  ] as const
+                ).map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDrawerTab(id)}
+                    className={`flex-1 py-1 rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      drawerTab === id ? pillActive : pillIdle
                     }`}
                   >
-                    {c.label}
+                    <Icon className="w-3 h-3" />
+                    <span>{label}</span>
                   </button>
-                );
-              })}
-          </div>
-        </div>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1 overflow-x-auto px-0.5 pb-0.5 no-scrollbar">
+                {drawerTab === 'actions' &&
+                  ACTIVITY_ITEMS.map((item) => {
+                    const active = activityMode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectActivity(item.id)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                          active ? pillActive : pillIdle
+                        }`}
+                      >
+                        {item.shortLabel}
+                      </button>
+                    );
+                  })}
+
+                {drawerTab === 'style' &&
+                  OUTFIT_ITEMS.map((o) => {
+                    const active = outfit === o.id;
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        onClick={() => handleSelectOutfit(o.id)}
+                        className={`flex-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          active ? pillActive : pillIdle
+                        }`}
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: o.dot }}
+                        />
+                        <span>{o.label}</span>
+                      </button>
+                    );
+                  })}
+
+                {drawerTab === 'camera' &&
+                  CAMERA_ITEMS.map((c) => {
+                    const active = cameraPreset === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => handleCameraPreset(c.id)}
+                        className={`flex-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                          active ? pillActive : pillIdle
+                        }`}
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

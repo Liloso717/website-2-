@@ -63,6 +63,7 @@ import { IRL_MODEL_LOOKS, IrlModelLook } from './data/irlModels';
 import { CrayonSvgDefs, CrayonTileButton } from './components/CrayonTileButton';
 import { StudioTooltip, dismissAllStudioTooltips } from './components/StudioTooltip';
 import { ContextNavTip } from './components/ContextNavTip';
+import { shopProductToWardrobeItem, useShopProducts } from '../services/shopifyShop';
 import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
 import {
@@ -205,6 +206,8 @@ export interface DressUpStudioProps {
   initialMode?: 'rack' | 'queue' | 'lookbook';
   initialLookbookTab?: 'voting' | 'closet' | 'locker';
   bagOpenSeq?: number;
+  initialTryOnItemId?: string | null;
+  tryOnSeq?: number;
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
   onAdvertiseBrand?: () => void;
@@ -221,6 +224,8 @@ export function DressUpStudio({
   initialMode,
   initialLookbookTab,
   bagOpenSeq = 0,
+  initialTryOnItemId = null,
+  tryOnSeq = 0,
   isFullscreen: controlledFullscreen,
   onFullscreenChange,
   onAdvertiseBrand,
@@ -231,6 +236,8 @@ export function DressUpStudio({
   memberHandle,
   profileWinsCount = 0,
 }: DressUpStudioProps = {}) {
+  const liveShopProducts = useShopProducts();
+  const appliedTryOnKeyRef = useRef<string>('');
   const initialSharedFit = useMemo(() => {
     if (typeof window === 'undefined') return null;
     return decodeFitFromSearch(window.location.search);
@@ -1125,6 +1132,37 @@ export function DressUpStudio({
       soundEngine.playEquip();
     }
   };
+
+  // Auto-equip an item handed off from the 1F Villa Showroom ("Full Dress-Up")
+  useEffect(() => {
+    if (!initialTryOnItemId || tryOnSeq <= 0) return;
+    const key = `${tryOnSeq}:${initialTryOnItemId}`;
+    if (appliedTryOnKeyRef.current === key) return;
+
+    const matchedShop = liveShopProducts.find((p) => p.itemId === initialTryOnItemId);
+    const resolvedItem =
+      getItemById(initialTryOnItemId) ??
+      (matchedShop ? shopProductToWardrobeItem(matchedShop) : undefined);
+    if (!resolvedItem) return;
+
+    appliedTryOnKeyRef.current = key;
+    setStudioMode('queue');
+    setLookbookDrawerTab(null);
+    setEquippedItems((prev) => {
+      if (prev.some((eq) => eq.itemId === resolvedItem.id)) return prev;
+      const maxZ = prev.reduce((m, i) => Math.max(m, i.zIndex), 0);
+      const filtered =
+        resolvedItem.slot !== 'free'
+          ? prev.filter((eq) => {
+              const meta = getItemById(eq.itemId);
+              return meta?.slot !== resolvedItem.slot;
+            })
+          : prev;
+      return [...filtered, buildEquippedItem(resolvedItem, viewMode, maxZ + 1)];
+    });
+    soundEngine.playEquip();
+    haptics.triggerEquip();
+  }, [initialTryOnItemId, tryOnSeq, liveShopProducts, viewMode, haptics]);
 
   const handleApplyPreset = (preset: PresetLook) => {
     pushHistory();

@@ -30,6 +30,7 @@ import './showroom.css';
 export interface MerchShowroomModalProps {
   onClose: () => void;
   onTriggerHaptic?: (pattern?: number | number[]) => void;
+  onReturnToVilla?: () => void;
 }
 
 type Hang = 'hanger' | 'clips' | 'shelf';
@@ -258,7 +259,7 @@ function Locker({
   );
 }
 
-export function MerchShowroomModal({ onClose, onTriggerHaptic }: MerchShowroomModalProps) {
+export function MerchShowroomModal({ onClose, onTriggerHaptic, onReturnToVilla }: MerchShowroomModalProps) {
   const products = useShopProducts();
   const [loadState, setLoadState] = useState<'loading' | 'done'>('loading');
   const [facingSlot, setFacingSlot] = useState(0);
@@ -614,7 +615,20 @@ export function MerchShowroomModal({ onClose, onTriggerHaptic }: MerchShowroomMo
         >
           {steppedIn ? <ArrowLeft className="sr-icon" /> : <X className="sr-icon" />}
         </button>
-        {!steppedIn && <h2 className="sr-title">Merch showroom</h2>}
+        {!steppedIn && (
+          <div className="flex items-center gap-2">
+            <h2 className="sr-title">Merch showroom</h2>
+            {onReturnToVilla && (
+              <button
+                type="button"
+                onClick={onReturnToVilla}
+                className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold tracking-wide transition-colors cursor-pointer"
+              >
+                1F Villa · Biggs
+              </button>
+            )}
+          </div>
+        )}
         <button
           type="button"
           className="sr-round sr-bagbtn"

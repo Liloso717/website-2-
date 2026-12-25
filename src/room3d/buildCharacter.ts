@@ -1,24 +1,45 @@
 import * as THREE from 'three';
 import type { VillaTextures } from './textures';
-import type { BiggsOutfitId, BiggsResolvedPose } from './types';
+import type { BiggsOutfitId, MerchTryOnSlot } from './types';
 
 export type BiggsClipName =
   | 'window'
   | 'work'
   | 'lounge'
   | 'showroom'
+  | 'holdUp'
+  | 'fitCheck'
   | 'walk'
   | 'climb'
   | 'sleep';
+
+export interface HeldGarmentRenderSpec {
+  frontTex: THREE.Texture | null;
+  backTex?: THREE.Texture | null;
+  flipped?: boolean;
+  category?: MerchTryOnSlot;
+}
 
 export interface BiggsCharacterHandle {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   sleepZzzGroup: THREE.Group;
   setOutfit: (outfit: BiggsOutfitId) => void;
+  setCarryingBag: (carrying: boolean, triggerPulse?: boolean) => void;
+  setHeldGarment: (spec: HeldGarmentRenderSpec | null) => void;
+  setHeldGarmentFlipped: (flipped: boolean) => void;
+  applyLiveTryOn: (
+    slot: MerchTryOnSlot,
+    frontTex: THREE.Texture | null,
+    backTex?: THREE.Texture | null,
+    isLongSleeve?: boolean
+  ) => void;
+  clearLiveTryOn: () => void;
+  setFirstPersonMode: (enabled: boolean) => void;
+  getEyeWorldAnchor: (outEye: THREE.Vector3, outLookTarget: THREE.Vector3) => void;
   playClip: (clip: BiggsClipName, fadeDuration?: number) => void;
   getCurrentClip: () => BiggsClipName;
-  updateSecondaryMotion: (elapsed: number, isSleeping: boolean) => void;
+  updateSecondaryMotion: (elapsed: number, isSleeping: boolean, dt?: number) => void;
 }
 
 export function buildBiggsCharacter(
@@ -428,6 +449,332 @@ export function buildBiggsCharacter(
     build717Leg(legR, shinR);
   }
 
+  // Sculpted 3D WClub Luxury Shopping Bag (attached to Biggs' right hand while shopping 1F Showroom!)
+  const shoppingBagPivot = new THREE.Group();
+  shoppingBagPivot.name = 'BiggsShoppingBag';
+  shoppingBagPivot.position.set(0.02, -0.24, 0.04);
+  shoppingBagPivot.visible = false;
+
+  const bagBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x12151c,
+    roughness: 0.56,
+    metalness: 0.14,
+  });
+  const bagCuffMat = new THREE.MeshStandardMaterial({
+    color: 0x1ea99f,
+    roughness: 0.42,
+    metalness: 0.18,
+  });
+  const bagTissueMat = new THREE.MeshStandardMaterial({
+    color: 0xf6f1e6,
+    roughness: 0.9,
+  });
+
+  const bagBody = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.22, 0.09), bagBodyMat);
+  bagBody.position.y = -0.17;
+  bagBody.castShadow = true;
+
+  const bagCuff = new THREE.Mesh(new THREE.BoxGeometry(0.196, 0.036, 0.096), bagCuffMat);
+  bagCuff.position.y = -0.072;
+  bagCuff.castShadow = true;
+
+  // Tissue paper peaks tucked inside top of shopping bag
+  const tissueL = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.075, 4), bagTissueMat);
+  tissueL.position.set(-0.035, -0.032, 0);
+  tissueL.rotation.z = 0.28;
+  const tissueR = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.082, 4), bagTissueMat);
+  tissueR.position.set(0.03, -0.028, 0.008);
+  tissueR.rotation.z = -0.22;
+
+  // Twin braided gold rope handles arching into Biggs' hand
+  const handleGeo = new THREE.TorusGeometry(0.044, 0.0085, 8, 16, Math.PI);
+  const handleFront = new THREE.Mesh(handleGeo, goldMat);
+  handleFront.position.set(0, -0.056, 0.032);
+  const handleBack = new THREE.Mesh(handleGeo, goldMat);
+  handleBack.position.set(0, -0.056, -0.032);
+
+  // Gold WClub medallion emblem centered on both sides of the bag
+  const badgeFront = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.01, 14), goldMat);
+  badgeFront.rotation.x = Math.PI / 2;
+  badgeFront.position.set(0, -0.17, 0.046);
+  const badgeBack = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.01, 14), goldMat);
+  badgeBack.rotation.x = Math.PI / 2;
+  badgeBack.position.set(0, -0.17, -0.046);
+
+  shoppingBagPivot.add(
+    bagBody,
+    bagCuff,
+    tissueL,
+    tissueR,
+    handleFront,
+    handleBack,
+    badgeFront,
+    badgeBack
+  );
+  forearmR.add(shoppingBagPivot);
+
+  let carryingBag = false;
+  let bagPulseTimer = 0;
+
+  const setCarryingBag = (carrying: boolean, triggerPulse = false) => {
+    carryingBag = carrying;
+    shoppingBagPivot.visible = carrying;
+    if (triggerPulse && carrying) {
+      bagPulseTimer = 0.95;
+    }
+  };
+
+  // =========================================================
+  // SCULPTED 3D HELD GARMENT PROP (Biggs holds up live Shopify merch!)
+  // =========================================================
+  const heldGarmentPivot = new THREE.Group();
+  heldGarmentPivot.name = 'BiggsHeldGarment';
+  heldGarmentPivot.position.set(0, 0.45, 0.44);
+  heldGarmentPivot.visible = false;
+
+  const heldSpinGroup = new THREE.Group();
+  heldGarmentPivot.add(heldSpinGroup);
+
+  const hangerWoodMat = new THREE.MeshStandardMaterial({
+    color: 0xd39a5a,
+    roughness: 0.48,
+    metalness: 0.08,
+  });
+  const hangerHook = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8), goldMat);
+  hangerHook.position.set(0, 0.09, 0);
+  const hangerShoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.018), hangerWoodMat);
+  hangerShoulderL.position.set(-0.085, 0.035, 0);
+  hangerShoulderL.rotation.z = 0.22;
+  const hangerShoulderR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.018), hangerWoodMat);
+  hangerShoulderR.position.set(0.085, 0.035, 0);
+  hangerShoulderR.rotation.z = -0.22;
+  const hangerCrossBar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 0.014), goldMat);
+  hangerCrossBar.position.set(0, 0.01, 0);
+
+  // Subtle fabric backing card + twin live-textured garment faces (visible from BOTH 3rd-POV and 1st-POV!)
+  const heldBackingMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f1ea,
+    roughness: 0.85,
+  });
+  const heldBacking = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.012), heldBackingMat);
+  heldBacking.position.set(0, -0.23, 0);
+  heldBacking.castShadow = true;
+
+  const heldDisplayMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.72,
+    metalness: 0.04,
+    transparent: true,
+    alphaTest: 0.05,
+  });
+  const heldFaceOut = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.48), heldDisplayMat);
+  heldFaceOut.position.set(0, -0.23, 0.008);
+  const heldFaceIn = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.48), heldDisplayMat);
+  heldFaceIn.position.set(0, -0.23, -0.008);
+  heldFaceIn.rotation.y = Math.PI;
+
+  heldSpinGroup.add(
+    hangerHook,
+    hangerShoulderL,
+    hangerShoulderR,
+    hangerCrossBar,
+    heldBacking,
+    heldFaceOut,
+    heldFaceIn
+  );
+  torso.add(heldGarmentPivot);
+
+  let heldFrontTex: THREE.Texture | null = null;
+  let heldBackTex: THREE.Texture | null = null;
+  let heldFlipped = false;
+  let heldFlipTargetY = 0;
+
+  const syncHeldTexture = () => {
+    const activeTex = heldFlipped && heldBackTex ? heldBackTex : heldFrontTex;
+    heldDisplayMat.map = activeTex;
+    heldDisplayMat.needsUpdate = true;
+  };
+
+  const setHeldGarment = (spec: HeldGarmentRenderSpec | null) => {
+    if (!spec) {
+      heldGarmentPivot.visible = false;
+      heldFrontTex = null;
+      heldBackTex = null;
+      heldFlipped = false;
+      heldFlipTargetY = 0;
+      return;
+    }
+    heldFrontTex = spec.frontTex;
+    heldBackTex = spec.backTex ?? null;
+    heldFlipped = Boolean(spec.flipped);
+    heldFlipTargetY = heldFlipped ? Math.PI : 0;
+    const isHat = spec.category === 'headwear';
+    heldBacking.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
+    heldFaceOut.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
+    heldFaceIn.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
+    syncHeldTexture();
+    heldGarmentPivot.visible = true;
+  };
+
+  const setHeldGarmentFlipped = (flipped: boolean) => {
+    heldFlipped = flipped;
+    heldFlipTargetY = flipped ? Math.PI : 0;
+    syncHeldTexture();
+  };
+
+  // =========================================================
+  // LIVE 3D TRY-ON GARMENT OVERLAYS DIRECTLY ON BIGGS!
+  // =========================================================
+  const tryOnSideMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1e25,
+    roughness: 0.82,
+    metalness: 0.04,
+  });
+  const tryOnFrontMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+  const tryOnBackMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+
+  // Live Try-On Torso (Tops / Hoodies / Tees)
+  const tryOnTopMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.435, 0.505, 0.255),
+    [tryOnSideMat, tryOnSideMat, tryOnSideMat, tryOnSideMat, tryOnFrontMat, tryOnBackMat]
+  );
+  tryOnTopMesh.position.set(0, 0.2, 0);
+  tryOnTopMesh.castShadow = true;
+  tryOnTopMesh.visible = false;
+  torso.add(tryOnTopMesh);
+
+  // Live Try-On Sleeves (visible when trying on long-sleeves/hoodies/jackets)
+  const tryOnSleeveMeshes: THREE.Object3D[] = [];
+  const buildTryOnSleeve = (upperP: THREE.Group, foreP: THREE.Group) => {
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.086, 12, 10), tryOnSideMat);
+    const up = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.072, 0.245, 12), tryOnSideMat);
+    up.position.y = -0.12;
+    const fo = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.056, 0.225, 12), tryOnSideMat);
+    fo.position.y = -0.11;
+    sh.visible = false;
+    up.visible = false;
+    fo.visible = false;
+    sh.castShadow = true;
+    up.castShadow = true;
+    fo.castShadow = true;
+    upperP.add(sh, up);
+    foreP.add(fo);
+    tryOnSleeveMeshes.push(sh, up, fo);
+  };
+  buildTryOnSleeve(armL, forearmL);
+  buildTryOnSleeve(armR, forearmR);
+
+  // Live Try-On Bottoms (Shorts / Pants / Boxers)
+  const tryOnBottomMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.8,
+  });
+  const tryOnBottomMeshes: THREE.Object3D[] = [];
+  const tryOnPelvisMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.395, 0.17, 0.242),
+    [tryOnSideMat, tryOnSideMat, tryOnSideMat, tryOnSideMat, tryOnBottomMat, tryOnBottomMat]
+  );
+  tryOnPelvisMesh.position.set(0, -0.04, 0);
+  tryOnPelvisMesh.visible = false;
+  pelvis.add(tryOnPelvisMesh);
+  tryOnBottomMeshes.push(tryOnPelvisMesh);
+
+  [legL, legR].forEach((legGroup) => {
+    const legWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.122, 0.36, 12), tryOnBottomMat);
+    legWrap.position.y = -0.18;
+    legWrap.castShadow = true;
+    legWrap.visible = false;
+    legGroup.add(legWrap);
+    tryOnBottomMeshes.push(legWrap);
+  });
+
+  // Live Try-On Headwear (Caps / Beanies)
+  const tryOnHatGroup = new THREE.Group();
+  tryOnHatGroup.position.set(0, 0.245, 0.01);
+  tryOnHatGroup.visible = false;
+  const hatCrown = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.145, 0.158, 0.12, 16),
+    tryOnFrontMat
+  );
+  const hatBrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.16), tryOnSideMat);
+  hatBrim.position.set(0, -0.052, 0.12);
+  hatBrim.rotation.x = 0.08;
+  tryOnHatGroup.add(hatCrown, hatBrim);
+  head.add(tryOnHatGroup);
+
+  let activeTryOnSlot: MerchTryOnSlot | null = null;
+  let tryOnPulseTimer = 0;
+
+  const clearLiveTryOn = () => {
+    activeTryOnSlot = null;
+    tryOnTopMesh.visible = false;
+    tryOnSleeveMeshes.forEach((m) => {
+      m.visible = false;
+    });
+    tryOnBottomMeshes.forEach((m) => {
+      m.visible = false;
+    });
+    tryOnHatGroup.visible = false;
+  };
+
+  const applyLiveTryOn = (
+    slot: MerchTryOnSlot,
+    frontTex: THREE.Texture | null,
+    backTex?: THREE.Texture | null,
+    isLongSleeve = false
+  ) => {
+    clearLiveTryOn();
+    activeTryOnSlot = slot;
+    tryOnPulseTimer = 0.7;
+
+    if (slot === 'tops') {
+      tryOnFrontMat.map = frontTex;
+      tryOnFrontMat.needsUpdate = true;
+      tryOnBackMat.map = backTex ?? frontTex;
+      tryOnBackMat.needsUpdate = true;
+      tryOnTopMesh.visible = true;
+      tryOnSleeveMeshes.forEach((m) => {
+        m.visible = isLongSleeve;
+      });
+    } else if (slot === 'bottoms') {
+      tryOnBottomMat.map = frontTex;
+      tryOnBottomMat.needsUpdate = true;
+      tryOnBottomMeshes.forEach((m) => {
+        m.visible = true;
+      });
+    } else if (slot === 'headwear') {
+      tryOnFrontMat.map = frontTex;
+      tryOnFrontMat.needsUpdate = true;
+      tryOnHatGroup.visible = true;
+    }
+  };
+
+  // First-Person POV Head visibility & world eye anchor helpers
+  let firstPersonMode = false;
+  const eyeLocalOffset = new THREE.Vector3(0, 0.145, 0.08);
+  const lookLocalOffset = new THREE.Vector3(0, 0.02, 1.35);
+
+  const setFirstPersonMode = (enabled: boolean) => {
+    firstPersonMode = enabled;
+    head.visible = !enabled;
+  };
+
+  const getEyeWorldAnchor = (outEye: THREE.Vector3, outLookTarget: THREE.Vector3) => {
+    root.updateMatrixWorld(true);
+    outEye.copy(eyeLocalOffset);
+    head.localToWorld(outEye);
+    outLookTarget.copy(lookLocalOffset);
+    head.localToWorld(outLookTarget);
+  };
+
   // Floating Sleep "Zzz" Sprites (visible only while sleeping!)
   const sleepZzzGroup = new THREE.Group();
   sleepZzzGroup.visible = false;
@@ -444,6 +791,7 @@ export function buildBiggsCharacter(
   root.add(sleepZzzGroup);
 
   const setOutfit = (outfit: BiggsOutfitId) => {
+    clearLiveTryOn();
     (['teal-tank', 'cream-denim', 'biggs-717'] as BiggsOutfitId[]).forEach((id) => {
       const visible = id === outfit;
       outfitMeshes[id].forEach((m) => {
@@ -537,28 +885,30 @@ export function buildBiggsCharacter(
     numTrack('ShinR.rotation[x]', [0, 1.6, 3.2], [1.14, 1.26, 1.14]),
   ]);
 
-  // 4. SHOWROOM POSE (Downstairs browsing the streetwear rack & checking fit in backlit mirror)
-  const clipShowroom = new THREE.AnimationClip('showroom', 3.4, [
-    numTrack('Pelvis.position[y]', [0, 1.7, 3.4], [0.82, 0.84, 0.82]),
-    numTrack('Pelvis.rotation[x]', [0, 3.4], [0, 0]),
-    numTrack('Torso.rotation[x]', [0, 1.7, 3.4], [0.02, 0.08, 0.02]),
-    numTrack('Torso.rotation[y]', [0, 1.1, 2.3, 3.4], [-0.14, 0.16, 0.04, -0.14]),
-    numTrack('Head.rotation[y]', [0, 1.1, 2.3, 3.4], [-0.22, 0.24, 0.06, -0.22]),
-    numTrack('Head.rotation[x]', [0, 1.7, 3.4], [0, 0.08, 0]),
-    numTrack('ArmL.rotation[x]', [0, 1.7, 3.4], [-0.18, -0.35, -0.18]),
-    numTrack('ArmL.rotation[z]', [0, 1.7, 3.4], [0.12, 0.18, 0.12]),
-    numTrack('ForearmL.rotation[x]', [0, 1.7, 3.4], [-0.35, -0.58, -0.35]),
-    numTrack('ForearmL.rotation[z]', [0, 3.4], [0, 0]),
-    numTrack('ArmR.rotation[x]', [0, 1.2, 2.4, 3.4], [-0.2, -0.95, -0.52, -0.2]),
-    numTrack('ArmR.rotation[z]', [0, 1.2, 3.4], [-0.1, -0.25, -0.1]),
-    numTrack('ForearmR.rotation[x]', [0, 1.2, 2.4, 3.4], [-0.3, -0.82, -0.45, -0.3]),
-    numTrack('ForearmR.rotation[z]', [0, 3.4], [0, 0]),
-    numTrack('LegL.rotation[x]', [0, 3.4], [0.04, 0.04]),
-    numTrack('LegL.rotation[z]', [0, 3.4], [-0.04, -0.04]),
-    numTrack('ShinL.rotation[x]', [0, 3.4], [0, 0]),
-    numTrack('LegR.rotation[x]', [0, 3.4], [-0.04, -0.04]),
-    numTrack('LegR.rotation[z]', [0, 3.4], [0.04, 0.04]),
-    numTrack('ShinR.rotation[x]', [0, 3.4], [0, 0]),
+  // 4. SHOWROOM POSE (Downstairs actively browsing hangers on left hand, holding WClub bag on right!)
+  const clipShowroom = new THREE.AnimationClip('showroom', 3.6, [
+    numTrack('Pelvis.position[y]', [0, 1.8, 3.6], [0.82, 0.842, 0.82]),
+    numTrack('Pelvis.rotation[x]', [0, 3.6], [0, 0]),
+    numTrack('Torso.rotation[x]', [0, 1.2, 2.4, 3.6], [0.02, 0.1, 0.05, 0.02]),
+    numTrack('Torso.rotation[y]', [0, 1.1, 2.3, 3.6], [-0.14, 0.18, -0.04, -0.14]),
+    numTrack('Head.rotation[y]', [0, 0.9, 1.8, 2.7, 3.6], [-0.2, 0.22, 0.06, -0.12, -0.2]),
+    numTrack('Head.rotation[x]', [0, 1.2, 2.4, 3.6], [0.02, 0.12, -0.03, 0.02]),
+    // Left arm reaches forward to inspect garments on the rack/table
+    numTrack('ArmL.rotation[x]', [0, 0.9, 1.8, 2.7, 3.6], [-0.28, -0.92, -0.78, -0.42, -0.28]),
+    numTrack('ArmL.rotation[z]', [0, 1.2, 2.4, 3.6], [0.12, 0.24, 0.06, 0.12]),
+    numTrack('ForearmL.rotation[x]', [0, 0.9, 1.8, 2.7, 3.6], [-0.36, -0.68, -0.84, -0.48, -0.36]),
+    numTrack('ForearmL.rotation[z]', [0, 3.6], [0, 0]),
+    // Right arm carries the shopping bag comfortably at hip/mid level with natural shift
+    numTrack('ArmR.rotation[x]', [0, 1.2, 2.4, 3.6], [-0.12, -0.28, -0.18, -0.12]),
+    numTrack('ArmR.rotation[z]', [0, 1.2, 2.4, 3.6], [-0.14, -0.22, -0.16, -0.14]),
+    numTrack('ForearmR.rotation[x]', [0, 1.2, 2.4, 3.6], [-0.28, -0.42, -0.32, -0.28]),
+    numTrack('ForearmR.rotation[z]', [0, 3.6], [0, 0]),
+    numTrack('LegL.rotation[x]', [0, 3.6], [0.04, 0.04]),
+    numTrack('LegL.rotation[z]', [0, 3.6], [-0.04, -0.04]),
+    numTrack('ShinL.rotation[x]', [0, 3.6], [0, 0]),
+    numTrack('LegR.rotation[x]', [0, 3.6], [-0.04, -0.04]),
+    numTrack('LegR.rotation[z]', [0, 3.6], [0.04, 0.04]),
+    numTrack('ShinR.rotation[x]', [0, 3.6], [0, 0]),
   ]);
 
   // 5. WALK CYCLE (Smooth natural walking across floors)
@@ -634,11 +984,62 @@ export function buildBiggsCharacter(
     numTrack('ShinR.rotation[x]', [0, 4.0], [0.08, 0.08]),
   ]);
 
+  // 4B. HOLD-UP INSPECTION POSE (Biggs raises both hands holding up a real Shopify piece!)
+  const clipHoldUp = new THREE.AnimationClip('holdUp', 3.2, [
+    numTrack('Pelvis.position[y]', [0, 1.6, 3.2], [0.82, 0.836, 0.82]),
+    numTrack('Pelvis.rotation[x]', [0, 3.2], [0, 0]),
+    numTrack('Torso.rotation[x]', [0, 1.6, 3.2], [-0.03, 0.02, -0.03]),
+    numTrack('Torso.rotation[y]', [0, 1.6, 3.2], [-0.04, 0.04, -0.04]),
+    numTrack('Head.rotation[y]', [0, 1.6, 3.2], [-0.06, 0.06, -0.06]),
+    numTrack('Head.rotation[x]', [0, 1.6, 3.2], [0.06, 0.1, 0.06]),
+    // Both arms lifted forward cleanly holding the garment hanger right in front of chest/eyes
+    numTrack('ArmL.rotation[x]', [0, 1.6, 3.2], [-1.14, -1.24, -1.14]),
+    numTrack('ArmL.rotation[z]', [0, 1.6, 3.2], [-0.14, -0.1, -0.14]),
+    numTrack('ForearmL.rotation[x]', [0, 1.6, 3.2], [-0.36, -0.44, -0.36]),
+    numTrack('ForearmL.rotation[z]', [0, 3.2], [0.1, 0.1]),
+    numTrack('ArmR.rotation[x]', [0, 1.6, 3.2], [-1.14, -1.24, -1.14]),
+    numTrack('ArmR.rotation[z]', [0, 1.6, 3.2], [0.14, 0.1, 0.14]),
+    numTrack('ForearmR.rotation[x]', [0, 1.6, 3.2], [-0.36, -0.44, -0.36]),
+    numTrack('ForearmR.rotation[z]', [0, 3.2], [-0.1, -0.1]),
+    numTrack('LegL.rotation[x]', [0, 3.2], [0.03, 0.03]),
+    numTrack('LegL.rotation[z]', [0, 3.2], [-0.05, -0.05]),
+    numTrack('ShinL.rotation[x]', [0, 3.2], [0, 0]),
+    numTrack('LegR.rotation[x]', [0, 3.2], [-0.03, -0.03]),
+    numTrack('LegR.rotation[z]', [0, 3.2], [0.05, 0.05]),
+    numTrack('ShinR.rotation[x]', [0, 3.2], [0, 0]),
+  ]);
+
+  // 4C. FIT-CHECK POSE (Confident mirror turn admiring the newly equipped live try-on piece!)
+  const clipFitCheck = new THREE.AnimationClip('fitCheck', 3.4, [
+    numTrack('Pelvis.position[y]', [0, 1.7, 3.4], [0.82, 0.845, 0.82]),
+    numTrack('Pelvis.rotation[x]', [0, 3.4], [0, 0]),
+    numTrack('Torso.rotation[x]', [0, 1.7, 3.4], [-0.04, 0.04, -0.04]),
+    numTrack('Torso.rotation[y]', [0, 0.9, 1.8, 2.7, 3.4], [-0.26, 0.28, 0.1, -0.2, -0.26]),
+    numTrack('Head.rotation[y]', [0, 0.9, 1.8, 2.7, 3.4], [0.16, -0.18, -0.06, 0.12, 0.16]),
+    numTrack('Head.rotation[x]', [0, 1.7, 3.4], [-0.02, 0.06, -0.02]),
+    numTrack('ArmL.rotation[x]', [0, 1.7, 3.4], [-0.16, -0.34, -0.16]),
+    numTrack('ArmL.rotation[z]', [0, 1.7, 3.4], [0.22, 0.34, 0.22]),
+    numTrack('ForearmL.rotation[x]', [0, 1.7, 3.4], [-0.52, -0.78, -0.52]),
+    numTrack('ForearmL.rotation[z]', [0, 3.4], [0, 0]),
+    numTrack('ArmR.rotation[x]', [0, 1.7, 3.4], [-0.2, -0.32, -0.2]),
+    numTrack('ArmR.rotation[z]', [0, 1.7, 3.4], [-0.18, -0.26, -0.18]),
+    numTrack('ForearmR.rotation[x]', [0, 1.7, 3.4], [-0.42, -0.56, -0.42]),
+    numTrack('ForearmR.rotation[z]', [0, 3.4], [0, 0]),
+    numTrack('LegL.rotation[x]', [0, 3.4], [0.06, 0.06]),
+    numTrack('LegL.rotation[z]', [0, 3.4], [-0.06, -0.06]),
+    numTrack('ShinL.rotation[x]', [0, 3.4], [0, 0]),
+    numTrack('LegR.rotation[x]', [0, 3.4], [-0.05, -0.05]),
+    numTrack('LegR.rotation[z]', [0, 3.4], [0.06, 0.06]),
+    numTrack('ShinR.rotation[x]', [0, 3.4], [0, 0]),
+  ]);
+
   const actions: Record<BiggsClipName, THREE.AnimationAction> = {
     window: mixer.clipAction(clipWindow),
     work: mixer.clipAction(clipWork),
     lounge: mixer.clipAction(clipLounge),
     showroom: mixer.clipAction(clipShowroom),
+    holdUp: mixer.clipAction(clipHoldUp),
+    fitCheck: mixer.clipAction(clipFitCheck),
     walk: mixer.clipAction(clipWalk),
     climb: mixer.clipAction(clipClimb),
     sleep: mixer.clipAction(clipSleep),
@@ -660,13 +1061,57 @@ export function buildBiggsCharacter(
     currentClip = clip;
   };
 
-  const updateSecondaryMotion = (elapsed: number, isSleeping: boolean) => {
+  const updateSecondaryMotion = (elapsed: number, isSleeping: boolean, dt = 0.016) => {
     // Subtle natural locs sway & chain bounce
     const isMoving = currentClip === 'walk' || currentClip === 'climb';
     const swayAmp = isMoving ? 0.08 : 0.025;
     locsPivot.rotation.z = Math.sin(elapsed * (isMoving ? 7.0 : 1.8)) * swayAmp;
     locsPivot.rotation.x = Math.cos(elapsed * (isMoving ? 7.0 : 1.4)) * (swayAmp * 0.6);
     chainGroup.rotation.x = Math.sin(elapsed * (isMoving ? 8.0 : 2.0)) * (isMoving ? 0.07 : 0.015);
+
+    // Held garment smooth 180-degree front/back flip & subtle hand sway
+    if (heldGarmentPivot.visible) {
+      heldSpinGroup.rotation.y = THREE.MathUtils.lerp(
+        heldSpinGroup.rotation.y,
+        heldFlipTargetY,
+        Math.min(1, dt * 8.5)
+      );
+      heldGarmentPivot.position.y =
+        (firstPersonMode ? 0.5 : 0.45) + Math.sin(elapsed * 2.2) * 0.012;
+      heldGarmentPivot.position.z = firstPersonMode ? 0.56 : 0.44;
+      heldGarmentPivot.rotation.z = Math.sin(elapsed * 1.7) * 0.025;
+    }
+
+    // Subtle pop-in scale confirmation when a live try-on piece is equipped onto 3D Biggs
+    if (tryOnPulseTimer > 0 && activeTryOnSlot) {
+      tryOnPulseTimer = Math.max(0, tryOnPulseTimer - dt);
+      const bump = 1 + Math.sin((1 - tryOnPulseTimer / 0.7) * Math.PI) * 0.07;
+      if (activeTryOnSlot === 'tops') tryOnTopMesh.scale.set(bump, bump, bump);
+      if (activeTryOnSlot === 'headwear') tryOnHatGroup.scale.set(bump, bump, bump);
+    } else {
+      tryOnTopMesh.scale.set(1, 1, 1);
+      tryOnHatGroup.scale.set(1, 1, 1);
+    }
+
+    // Shopping bag natural pendulum swing + celebration pulse when a new piece is bagged!
+    if (carryingBag) {
+      const hideBagWhileHolding = heldGarmentPivot.visible && currentClip === 'holdUp';
+      shoppingBagPivot.visible = !isSleeping && !hideBagWhileHolding;
+      if (bagPulseTimer > 0) {
+        bagPulseTimer = Math.max(0, bagPulseTimer - dt);
+        const pulse = Math.sin((1 - bagPulseTimer / 0.95) * Math.PI);
+        const sc = 1 + pulse * 0.24;
+        shoppingBagPivot.scale.set(sc, sc, sc);
+        shoppingBagPivot.rotation.z = Math.sin(elapsed * 16) * 0.22 * pulse;
+        shoppingBagPivot.rotation.x = 0.25 + pulse * 0.35;
+      } else {
+        shoppingBagPivot.scale.set(1, 1, 1);
+        shoppingBagPivot.rotation.x = isMoving
+          ? 0.28 + Math.sin(elapsed * 7.0) * 0.16
+          : 0.32 + Math.sin(elapsed * 2.1) * 0.05;
+        shoppingBagPivot.rotation.z = Math.sin(elapsed * (isMoving ? 6.5 : 1.9)) * (isMoving ? 0.1 : 0.04);
+      }
+    }
 
     sleepZzzGroup.visible = isSleeping;
     if (isSleeping) {
@@ -683,6 +1128,13 @@ export function buildBiggsCharacter(
     mixer,
     sleepZzzGroup,
     setOutfit,
+    setCarryingBag,
+    setHeldGarment,
+    setHeldGarmentFlipped,
+    applyLiveTryOn,
+    clearLiveTryOn,
+    setFirstPersonMode,
+    getEyeWorldAnchor,
     playClip,
     getCurrentClip: () => currentClip,
     updateSecondaryMotion,

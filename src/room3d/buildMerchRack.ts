@@ -395,6 +395,8 @@ export function buildMerchRack(): MerchRackHandle {
     const kind = shopProductToWardrobeItem(product);
     const isBottom = kind.category === 'bottoms';
     spot.hanger.userData.merchLabel = `${product.title}, ${priceText(product)}`;
+    spot.hanger.userData.merchItemId = product.itemId;
+    spot.hanger.userData.merchSlotIndex = index;
     const cut = await getMerchCutout(
       product.itemId,
       `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=720`

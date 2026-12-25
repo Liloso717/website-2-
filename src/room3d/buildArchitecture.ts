@@ -7,6 +7,14 @@ export interface InteractiveZoneHit {
   label: string;
 }
 
+export interface LockerBayHandle {
+  index: number;
+  worldX: number;
+  garmentMesh: THREE.Mesh;
+  garmentMat: THREE.MeshStandardMaterial;
+  accentMat: THREE.MeshStandardMaterial;
+}
+
 export interface VillaArchitectureHandle {
   group: THREE.Group;
   cutawayRoofGroup: THREE.Group;
@@ -19,6 +27,7 @@ export interface VillaArchitectureHandle {
   grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
   merchRack: MerchRackHandle;
+  lockerBays: LockerBayHandle[];
   stairwayConfig: {
     xCenter: number;
     bottomZ: number;
@@ -61,6 +70,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const emissiveWarmMaterials: THREE.MeshStandardMaterial[] = [];
   const grassBlades: THREE.Object3D[] = [];
   const interactables: THREE.Object3D[] = [];
+  const lockerBays: LockerBayHandle[] = [];
 
   // Core architectural PBR materials matching IMG_4312
   const concreteLightMat = new THREE.MeshStandardMaterial({
@@ -315,14 +325,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   neonSign.position.set(2.55, 2.58, -3.59);
   group.add(neonSign);
 
-  // Backlit Full-Length Showroom Mirror on the monogram wall
+  // Backlit Full-Length Showroom Mirror centered on the monogram wall (gold trim + backlit halo)
   const mirrorGroup = new THREE.Group();
-  mirrorGroup.position.set(2.55, 1.26, -3.61);
-  const mirrorBacklight = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.98, 0.04), warmGlowMat);
-  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.9, 0.06), chromeMat);
+  mirrorGroup.position.set(2.55, 1.26, -3.59);
+  const mirrorBacklight = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.02, 0.04), warmGlowMat);
+  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.94, 0.06), brushedGoldMat);
   mirrorFrame.position.z = 0.02;
   const mirrorGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.78, 1.8),
+    new THREE.PlaneGeometry(0.8, 1.84),
     new THREE.MeshStandardMaterial({
       color: 0xdbe7f2,
       roughness: 0.05,
@@ -331,8 +341,132 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   mirrorGlass.position.z = 0.055;
   mirrorGroup.add(mirrorBacklight, mirrorFrame, mirrorGlass);
-  tagInteractable(mirrorGroup, { action: 'showroom', label: 'Biggs Showroom Mirror' }, interactables);
+  tagInteractable(mirrorGroup, { action: 'showroom', label: 'Backlit Showroom Mirror' }, interactables);
   group.add(mirrorGroup);
+
+  // =========================================================
+  // 1F ILLUMINATED GLASS JEWELRY-CASE LOCKER WALL (5 BAYS)
+  // =========================================================
+  const lockerSpruceMat = new THREE.MeshStandardMaterial({
+    color: 0x0c3a3d,
+    roughness: 0.36,
+    metalness: 0.42,
+  });
+  const lockerMapleMat = new THREE.MeshStandardMaterial({
+    color: 0xd39a5a,
+    roughness: 0.56,
+    metalness: 0.04,
+  });
+  const lockerGlassDoorMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe6f4f5,
+    roughness: 0.06,
+    metalness: 0.05,
+    transmission: 0.72,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const lockerTapeMat = new THREE.MeshStandardMaterial({
+    color: 0xf4eee0,
+    roughness: 0.85,
+  });
+  const lockerFallbackColors = [0x1ea99f, 0xf2e7d0, 0xd92838, 0x24344d, 0xd8b15a];
+  const lockerXPositions = [1.02, 1.66, 3.46, 4.10, 4.74];
+
+  lockerXPositions.forEach((lx, bayIdx) => {
+    const bayGroup = new THREE.Group();
+    bayGroup.position.set(lx, 0.06, -3.35);
+
+    const bayW = 0.58;
+    const bayH = 2.06;
+    const bayD = 0.48;
+
+    // Spruce steel exterior carcass + warm maple interior backing & shelf
+    bayGroup.add(
+      shadowBox(bayW, 0.24, bayD, lockerSpruceMat, 0, 0.12, 0),
+      shadowBox(bayW + 0.02, 0.035, bayD + 0.02, brushedGoldMat, 0, 0.255, 0),
+      shadowBox(bayW, 0.12, bayD, lockerSpruceMat, 0, bayH - 0.06, 0),
+      shadowBox(bayW + 0.02, 0.03, bayD + 0.02, brushedGoldMat, 0, bayH, 0),
+      shadowBox(0.035, bayH, bayD, lockerSpruceMat, -bayW / 2 + 0.0175, bayH / 2, 0),
+      shadowBox(0.035, bayH, bayD, lockerSpruceMat, bayW / 2 - 0.0175, bayH / 2, 0),
+      shadowBox(bayW - 0.07, bayH - 0.34, 0.03, lockerMapleMat, 0, 1.12, -bayD / 2 + 0.02),
+      shadowBox(bayW - 0.08, 0.028, bayD - 0.08, lockerMapleMat, 0, 0.42, 0),
+      // Athletic tape nameplate on header
+      shadowBox(0.26, 0.045, 0.014, lockerTapeMat, 0, bayH - 0.055, bayD / 2 + 0.008, false, false)
+    );
+
+    // Recessed warm jewelry-case LED soffit bar (pulses when selected!)
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: 0xfff5db,
+      emissive: 0xffd27a,
+      emissiveIntensity: 1.35,
+      roughness: 0.2,
+    });
+    const ledBar = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.12, 0.026, 0.06), accentMat);
+    ledBar.position.set(0, bayH - 0.14, 0.04);
+    bayGroup.add(ledBar);
+
+    // Chrome hanging rod inside the glass locker
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, bayW - 0.09, 10), chromeMat);
+    rod.rotation.z = Math.PI / 2;
+    rod.position.set(0, 1.66, -0.02);
+    bayGroup.add(rod);
+
+    // Live-texturable hanging garment display panel inside each glass locker bay
+    const garmentMat = new THREE.MeshStandardMaterial({
+      color: lockerFallbackColors[bayIdx % lockerFallbackColors.length],
+      roughness: 0.72,
+      metalness: 0.02,
+      transparent: true,
+      alphaTest: 0.15,
+      side: THREE.DoubleSide,
+    });
+    const garmentMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), garmentMat);
+    garmentMesh.position.set(0, 1.24, -0.01);
+    garmentMesh.castShadow = true;
+    bayGroup.add(garmentMesh);
+
+    // Transparent glass vitrine door + brushed-gold vertical frame strips + gold pull handle
+    const doorPane = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.07, bayH - 0.36, 0.016), lockerGlassDoorMat);
+    doorPane.position.set(0, 1.12, bayD / 2 - 0.01);
+    bayGroup.add(
+      doorPane,
+      shadowBox(0.018, bayH - 0.36, 0.024, brushedGoldMat, -bayW / 2 + 0.045, 1.12, bayD / 2, false, false),
+      shadowBox(0.018, bayH - 0.36, 0.024, brushedGoldMat, bayW / 2 - 0.045, 1.12, bayD / 2, false, false),
+      shadowBox(0.018, 0.24, 0.032, brushedGoldMat, bayW / 2 - 0.085, 1.12, bayD / 2 + 0.022, false, false)
+    );
+
+    bayGroup.userData.villaAction = 'showroom';
+    bayGroup.userData.villaLabel = `Glass Locker #${bayIdx + 1}`;
+    bayGroup.userData.lockerBayIndex = bayIdx;
+    interactables.push(bayGroup);
+    group.add(bayGroup);
+
+    lockerBays.push({
+      index: bayIdx,
+      worldX: lx,
+      garmentMesh,
+      garmentMat,
+      accentMat,
+    });
+  });
+
+  // Secondary Angled Full-Length Corner Fit-Check Mirror on Right Showroom Wall
+  const sideMirrorGroup = new THREE.Group();
+  sideMirrorGroup.position.set(5.32, 1.16, -2.32);
+  sideMirrorGroup.rotation.y = -Math.PI * 0.44;
+  sideMirrorGroup.add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.88, 0.04), warmGlowMat),
+    shadowBox(0.78, 1.82, 0.05, brushedGoldMat, 0, 0, 0.02, false, false)
+  );
+  const sideMirrorGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.68, 1.72),
+    new THREE.MeshStandardMaterial({ color: 0xdbe7f2, roughness: 0.05, metalness: 0.95 })
+  );
+  sideMirrorGlass.position.z = 0.052;
+  sideMirrorGroup.add(sideMirrorGlass);
+  tagInteractable(sideMirrorGroup, { action: 'showroom', label: 'Corner Fit Mirror' }, interactables);
+  group.add(sideMirrorGroup);
 
   // Structural white cylindrical corner column inside front-right glass corner (IMG_4312!)
   const gfCornerCol = new THREE.Mesh(
@@ -413,9 +547,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(velvetChair, { action: 'showroom', label: 'Velvet Showroom Chair' }, interactables);
   group.add(velvetChair);
 
-  // Tailor's Dress Form Mannequin + Back Wall Garment Rack + Potted Ficus Tree
+  // Tailor's Dress Form Mannequin + Potted Ficus Tree (positioned cleanly clear of Glass Locker wall)
   const mannequin = new THREE.Group();
-  mannequin.position.set(3.85, 0.06, -2.85);
+  mannequin.position.set(5.26, 0.06, -1.18);
   const manBase = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 14), brushedGoldMat);
   manBase.position.y = 0.02;
   const manPole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.05, 10), brushedGoldMat);
@@ -427,11 +561,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   manTorso.position.y = 1.24;
   manTorso.castShadow = true;
   mannequin.add(manBase, manPole, manTorso);
+  tagInteractable(mannequin, { action: 'showroom', label: 'Showroom Mannequin' }, interactables);
   group.add(mannequin);
 
-  // Potted Indoor Ficus Tree near mirror
+  // Potted Indoor Ficus Tree tucked cleanly left of the Glass Locker bays
   const ficus = new THREE.Group();
-  ficus.position.set(1.42, 0.06, -3.02);
+  ficus.position.set(0.22, 0.06, -3.28);
   const ficusPot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.46, 14), concreteMidMat);
   ficusPot.position.y = 0.23;
   const ficusTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 8), walnutMat);
@@ -886,6 +1021,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     grassBlades,
     interactables,
     merchRack,
+    lockerBays,
     stairwayConfig,
   };
 }

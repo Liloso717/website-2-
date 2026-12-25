@@ -406,6 +406,8 @@ export default function App() {
     }
   });
   const [bagOpenSeq, setBagOpenSeq] = useState(0);
+  const [pendingDressUpTryOnItemId, setPendingDressUpTryOnItemId] = useState<string | null>(null);
+  const [dressUpTryOnSeq, setDressUpTryOnSeq] = useState(0);
   const [unifiedBagCount, setUnifiedBagCount] = useState<number>(() => getUnifiedBagCount());
 
   useEffect(() => {
@@ -4850,6 +4852,8 @@ export default function App() {
                   onQuickDropSignup={handleQuickDropSignup}
                   initialBagOpen={openBagDrawerOnShop}
                   bagOpenSeq={bagOpenSeq}
+                  initialTryOnItemId={pendingDressUpTryOnItemId}
+                  tryOnSeq={dressUpTryOnSeq}
                   isStudioFullscreen={shopFullscreen}
                   onToggleStudioFullscreen={setShopFullscreen}
                   hasProfile={Boolean(listenerProfile)}
@@ -4878,6 +4882,10 @@ export default function App() {
                     setActiveModal(null);
                     triggerHaptic(8);
                   }}
+                  onReturnToVilla={() => {
+                    setActiveModal('room');
+                    triggerHaptic(8);
+                  }}
                   onTriggerHaptic={triggerHaptic}
                 />
               )}
@@ -4886,6 +4894,17 @@ export default function App() {
                 <BiggsRoom3DModal
                   onClose={() => {
                     setActiveModal(null);
+                    triggerHaptic(8);
+                  }}
+                  onOpenFullShowroom={() => {
+                    setActiveModal('showroom');
+                    triggerHaptic(8);
+                  }}
+                  onOpenDressUpWithItem={(itemId) => {
+                    setPendingDressUpTryOnItemId(itemId);
+                    setDressUpTryOnSeq((s) => s + 1);
+                    setOpenBagDrawerOnShop(false);
+                    setActiveModal('shop');
                     triggerHaptic(8);
                   }}
                   onTriggerHaptic={triggerHaptic}

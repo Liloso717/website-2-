@@ -11,6 +11,8 @@ import type {
   CameraPreset,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
+  ShowroomMerchSpec,
+  ShowroomPovMode,
   TimeOfDayMode,
   VillaFloor,
   WeatherMode,
@@ -38,8 +40,18 @@ export interface VillaSceneController {
   setWeather: (mode: WeatherMode) => void;
   setCutaway: (enabled: boolean) => void;
   setCameraPreset: (preset: CameraPreset) => void;
+  setPovMode: (mode: ShowroomPovMode) => void;
+  setShowroomCatalog: (items: ShowroomMerchSpec[]) => void;
+  holdUpShowroomItem: (spec: ShowroomMerchSpec, slotIndex?: number) => void;
+  putDownShowroomItem: () => void;
+  toggleHeldItemFlip: () => boolean;
+  tryOnShowroomItem: (spec: ShowroomMerchSpec) => void;
+  clearLiveTryOn: () => void;
   setRuntimeSync: (sync: RoomRuntimeSync) => void;
   goToFloor: (floor: 'upstairs' | 'downstairs') => void;
+  enterShowroomShop: (spotIndex?: number) => void;
+  inspectShowroomItem: (slotIndex: number, itemTitle: string) => void;
+  setShoppingBagState: (bagCount: number, justBagged?: boolean) => void;
   resetCamera: () => void;
   dispose: () => void;
 }
@@ -51,13 +63,46 @@ export interface VillaSceneOptions {
   initialTime?: TimeOfDayMode;
   initialWeather?: WeatherMode;
   initialCutaway?: boolean;
+  initialBagCount?: number;
   runtimeSync: RoomRuntimeSync;
   onStateChange?: (snapshot: RoomSceneStateSnapshot) => void;
   onToast?: (message: string) => void;
+  onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
 }
 
 const UPPER_Y = 3.6;
 const LOWER_Y = 0.06;
+
+const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
+  {
+    floor: 'downstairs',
+    pos: new THREE.Vector3(2.85, LOWER_Y, -0.35),
+    facingY: 0.35,
+    clip: 'showroom',
+    label: '1F Streetwear Rack',
+  },
+  {
+    floor: 'downstairs',
+    pos: new THREE.Vector3(3.75, LOWER_Y, -2.05),
+    facingY: -0.15,
+    clip: 'showroom',
+    label: '1F Glass Lockers',
+  },
+  {
+    floor: 'downstairs',
+    pos: new THREE.Vector3(2.55, LOWER_Y, -2.18),
+    facingY: 0.2,
+    clip: 'showroom',
+    label: 'Backlit Showroom Mirror',
+  },
+  {
+    floor: 'downstairs',
+    pos: new THREE.Vector3(1.55, LOWER_Y, -0.45),
+    facingY: 0.1,
+    clip: 'showroom',
+    label: 'Jewelry Display Case',
+  },
+];
 
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   window: {
@@ -88,13 +133,7 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
     clip: 'sleep',
     label: 'Sleeping in the loft bed',
   },
-  showroom: {
-    floor: 'downstairs',
-    pos: new THREE.Vector3(2.55, LOWER_Y, -1.65),
-    facingY: 0.25,
-    clip: 'showroom',
-    label: 'Browsing the Biggs Showroom',
-  },
+  showroom: SHOWROOM_SHOP_STOPS[0],
 };
 
 function resolveLiveTimeSlot(date: Date): Exclude<TimeOfDayMode, 'live'> {
@@ -144,7 +183,7 @@ const TIME_PALETTES: Record<
     sunColor: 0xfff8ec,
     sunIntensity: 2.05,
     sunPos: [-9, 19, 14],
-    interiorBoost: 0.9,
+    interiorBoost: 0.95,
     exteriorBoost: 0.25,
     carLightsOn: false,
     starsOpacity: 0,
@@ -184,7 +223,6 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: THREE.Vector3; target: THREE.Vector3; zoom: number }
 > = {
-  // Exact 3/4 front-left architectural angle matching IMG_4312 with balanced HUD clearance!
   hero: {
     pos: new THREE.Vector3(-12.2, 9.6, 15.8),
     target: new THREE.Vector3(-0.2, 2.35, 0.55),
@@ -197,8 +235,8 @@ const CAMERA_PRESETS: Record<
   },
   showroom: {
     pos: new THREE.Vector3(4.5, 4.6, 13.8),
-    target: new THREE.Vector3(2.55, 1.55, -0.75),
-    zoom: 1.65,
+    target: new THREE.Vector3(2.55, 1.45, -1.1),
+    zoom: 1.72,
   },
   cars: {
     pos: new THREE.Vector3(-10.5, 6.2, 13.5),
@@ -209,8 +247,8 @@ const CAMERA_PRESETS: Record<
 
 const SHOWROOM_PHONE_VIEW = {
   pos: new THREE.Vector3(4.3, 3.6, 13.8),
-  target: new THREE.Vector3(3.2, 1.0, 0.3),
-  zoom: 2.9,
+  target: new THREE.Vector3(2.9, 1.05, -0.5),
+  zoom: 2.65,
 };
 
 export function createVillaScene(options: VillaSceneOptions): VillaSceneController {
@@ -218,7 +256,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const isMobile = window.innerWidth < 768;
 
   // =========================================================
-  // RENDERER, SCENE, ORTHOGRAPHIC CAMERA & ORBIT CONTROLS
+  // RENDERER, SCENE, DUAL CAMERAS (ORTHO 3RD + PERSPECTIVE 1ST/2ND)
   // =========================================================
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -245,6 +283,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   const initAspect = getAspect();
   const initFrustum = getFrustumForAspect(initAspect);
+  const startsInShowroom = (options.initialActivity ?? 'showroom') === 'showroom';
+  const startPreset = startsInShowroom
+    ? initAspect < 0.8
+      ? SHOWROOM_PHONE_VIEW
+      : CAMERA_PRESETS.showroom
+    : CAMERA_PRESETS.hero;
+
   const camera = new THREE.OrthographicCamera(
     (-initFrustum * initAspect) / 2,
     (initFrustum * initAspect) / 2,
@@ -253,14 +298,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     -40,
     90
   );
-  camera.position.copy(CAMERA_PRESETS.hero.pos);
-  camera.zoom = CAMERA_PRESETS.hero.zoom;
+  camera.position.copy(startPreset.pos);
+  camera.zoom = startPreset.zoom;
   camera.updateProjectionMatrix();
+
+  const fpCamera = new THREE.PerspectiveCamera(56, initAspect, 0.05, 85);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.065;
-  controls.target.copy(CAMERA_PRESETS.hero.target);
+  controls.target.copy(startPreset.target);
   controls.minZoom = 0.58;
   controls.maxZoom = 3.6;
   controls.minPolarAngle = 0.18;
@@ -282,9 +329,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   scene.add(cars.group);
   scene.add(biggs.root);
 
-  // Start Biggs at the iconic upstairs floor-to-ceiling window (matching IMG_4312!)
-  biggs.root.position.copy(POSE_TARGETS.window.pos);
-  biggs.root.rotation.y = POSE_TARGETS.window.facingY;
+  const initialSpawn = startsInShowroom ? SHOWROOM_SHOP_STOPS[0] : POSE_TARGETS.window;
+  biggs.root.position.copy(initialSpawn.pos);
+  biggs.root.rotation.y = initialSpawn.facingY;
 
   // =========================================================
   // LIGHTING, STARS, CLOUDS & 3D RAIN SYSTEM
@@ -307,7 +354,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   sunLight.shadow.normalBias = 0.025;
   scene.add(sunLight);
 
-  // Subtle cool rim fill light from opposite side for crisp miniature volume
   const rimLight = new THREE.DirectionalLight(0xcfe4ff, 0.42);
   rimLight.position.set(14, 10, -12);
   scene.add(rimLight);
@@ -335,7 +381,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const starField = new THREE.Points(starGeo, starMat);
   scene.add(starField);
 
-  // Low-poly stylized drifting clouds (visible in cloudy / rain weather)
+  // Low-poly drifting clouds
   const cloudGroup = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({
     color: 0xf4f7fb,
@@ -396,27 +442,85 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   scene.add(rainLines);
 
   // =========================================================
-  // MULTI-FLOOR PATHFINDING ENGINE (UPSTAIRS <-> STAIRS <-> DOWNSTAIRS)
+  // MULTI-FLOOR PATHFINDING, POV & SHOWROOM STATE
   // =========================================================
-  let activityMode: BiggsActivityMode = options.initialActivity ?? 'auto';
-  let timeMode: TimeOfDayMode = options.initialTime ?? 'live';
+  let activityMode: BiggsActivityMode = options.initialActivity ?? 'showroom';
+  let timeMode: TimeOfDayMode = options.initialTime ?? 'afternoon';
   let weatherMode: WeatherMode = options.initialWeather ?? 'clear';
   let cutawayEnabled = options.initialCutaway ?? false;
   let runtimeSync: RoomRuntimeSync = { ...options.runtimeSync };
 
-  let currentFloor: VillaFloor = 'upstairs';
-  let activePose: BiggsResolvedPose = 'window';
-  let targetPose: Exclude<BiggsResolvedPose, 'walk'> = 'window';
+  let currentFloor: VillaFloor = startsInShowroom ? 'downstairs' : 'upstairs';
+  let activePose: BiggsResolvedPose = startsInShowroom ? 'showroom' : 'window';
+  let targetPose: Exclude<BiggsResolvedPose, 'walk'> = startsInShowroom ? 'showroom' : 'window';
   let waypoints: Waypoint[] = [];
-  let arrivalClip: BiggsClipName = 'window';
-  let arrivalFacingY = 0;
-  let arrivalFloor: 'upstairs' | 'downstairs' = 'upstairs';
+  let arrivalClip: BiggsClipName = startsInShowroom ? 'showroom' : 'window';
+  let arrivalFacingY = initialSpawn.facingY;
+  let arrivalFloor: 'upstairs' | 'downstairs' = startsInShowroom ? 'downstairs' : 'upstairs';
   let patrolTimer = 0;
   let patrolIndex = 0;
+  let showroomStopIndex = 0;
+  let showroomWanderTimer = 0;
+  let showroomFocusHoldTimer = 0;
+  let inspectedItemLabel: string | null = null;
+  let highlightedLockerBayIndex = -1;
+  let bagItemCount = Math.max(0, options.initialBagCount ?? 0);
+
+  let povMode: ShowroomPovMode = 'third-person';
+  const isPerspectivePov = () => povMode === 'first-person' || povMode === 'second-person';
+  let fpPendingEnter = false;
+  let fpYawOffset = 0;
+  let fpPitchOffset = -0.06;
+  let fpDragActive = false;
+  let fpLastPointerX = 0;
+  let fpLastPointerY = 0;
+
+  let holdingItemSpec: ShowroomMerchSpec | null = null;
+  let holdingItemFlipped = false;
+  let tryingOnItemId: string | null = null;
   let autoCycleTimer = 0;
   let autoCycleStep = 0;
   let carFlashTimer = 0;
   let lastNotifiedKey = '';
+
+  // Cached TextureLoader for live Shopify merch photos mapped onto glass lockers, held prop, & 3D try-on
+  const textureLoader = new THREE.TextureLoader();
+  textureLoader.setCrossOrigin('anonymous');
+  const merchTextureCache = new Map<string, THREE.Texture>();
+  const merchTexturePending = new Map<string, Promise<THREE.Texture | null>>();
+
+  const loadMerchTexture = (url?: string | null): Promise<THREE.Texture | null> => {
+    if (!url) return Promise.resolve(null);
+    const cached = merchTextureCache.get(url);
+    if (cached) return Promise.resolve(cached);
+    const pending = merchTexturePending.get(url);
+    if (pending) return pending;
+
+    const promise = new Promise<THREE.Texture | null>((resolve) => {
+      textureLoader.load(
+        url,
+        (tex: THREE.Texture) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.needsUpdate = true;
+          merchTextureCache.set(url, tex);
+          merchTexturePending.delete(url);
+          resolve(tex);
+        },
+        undefined,
+        () => {
+          merchTexturePending.delete(url);
+          resolve(null);
+        }
+      );
+    });
+    merchTexturePending.set(url, promise);
+    return promise;
+  };
+
+  function syncBiggsShoppingBag(pulse = false) {
+    biggs.setCarryingBag(bagItemCount > 0 && currentFloor === 'downstairs', pulse);
+  }
+  syncBiggsShoppingBag(false);
 
   const { xCenter: sx, bottomZ: sbz, topZ: stz, bottomY: sby, topY: sty } = villa.stairwayConfig;
 
@@ -427,7 +531,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     toX: number,
     toZ: number
   ) {
-    // Open corridor hubs upstairs avoiding the sofa/coffee-table zone (x: 1.05..3.05, z: -2.15..-0.35)
     const AISLE_X = 3.25;
     const BACK_Z = -2.85;
     const FRONT_Z = 1.02;
@@ -446,13 +549,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return;
     }
 
-    // Route smoothly through the clear center aisle (x = 3.25) between the sofa and desk/bed
     if (fromFront) {
       path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
     } else if (fromBack) {
       path.push({ x: AISLE_X, y: UPPER_Y, z: BACK_Z });
     } else if (fromX < 3.1) {
-      // Starting from sofa: step forward to front walkway, then to aisle
       path.push({ x: fromX, y: UPPER_Y, z: FRONT_Z });
       path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
     } else {
@@ -464,7 +565,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     } else if (toFront) {
       path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
     } else if (toX < 3.1) {
-      // Heading to sofa: approach cleanly from front walkway
       path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
       path.push({ x: toX, y: UPPER_Y, z: FRONT_Z });
     } else {
@@ -476,9 +576,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   function buildPathTo(destination: PoseTarget) {
     const start = biggs.root.position.clone();
-    const startFloor: 'upstairs' | 'downstairs' =
-      start.y > 1.85 ? 'upstairs' : 'downstairs';
-
+    const startFloor: 'upstairs' | 'downstairs' = start.y > 1.85 ? 'upstairs' : 'downstairs';
     const path: Waypoint[] = [];
 
     if (startFloor === destination.floor) {
@@ -488,14 +586,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         path.push({ x: destination.pos.x, y: destination.pos.y, z: destination.pos.z });
       }
     } else if (startFloor === 'upstairs' && destination.floor === 'downstairs') {
-      // Upstairs -> Clear Corridors -> Top Landing -> Descend Floating Oak Stairs -> Downstairs Showroom
       appendUpstairsRoute(path, start.x, start.z, 1.15, -2.85);
       path.push({ x: sx, y: sty, z: stz - 0.35 });
       path.push({ x: sx, y: sby, z: sbz + 0.25, isStair: true });
       path.push({ x: 1.15, y: LOWER_Y, z: 0.95 });
       path.push({ x: destination.pos.x, y: destination.pos.y, z: destination.pos.z });
     } else {
-      // Downstairs -> Bottom Landing -> Climb Floating Oak Stairs -> Top Landing -> Clear Corridors -> Destination
       path.push({ x: 1.05, y: LOWER_Y, z: 0.95 });
       path.push({ x: sx, y: sby, z: sbz + 0.25 });
       path.push({ x: sx, y: sty, z: stz - 0.35, isStair: true });
@@ -509,17 +605,42 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     arrivalFloor = destination.floor;
   }
 
+  function commandShowroomStop(stopIdx: number, itemLabel?: string) {
+    showroomStopIndex = ((stopIdx % SHOWROOM_SHOP_STOPS.length) + SHOWROOM_SHOP_STOPS.length) % SHOWROOM_SHOP_STOPS.length;
+    showroomWanderTimer = 0;
+    if (itemLabel) {
+      inspectedItemLabel = itemLabel;
+      showroomFocusHoldTimer = 10;
+    }
+    targetPose = 'showroom';
+    activePose = 'showroom';
+    buildPathTo(SHOWROOM_SHOP_STOPS[showroomStopIndex]);
+    syncBiggsShoppingBag(false);
+  }
+
   function commandPose(pose: Exclude<BiggsResolvedPose, 'walk'>) {
+    if (pose === 'showroom') {
+      commandShowroomStop(showroomStopIndex);
+      return;
+    }
+    if (isPerspectivePov()) {
+      applyPovMode('third-person', false);
+    }
+    holdingItemSpec = null;
+    holdingItemFlipped = false;
+    biggs.setHeldGarment(null);
+    inspectedItemLabel = null;
+    highlightedLockerBayIndex = -1;
     targetPose = pose;
     activePose = pose;
     buildPathTo(POSE_TARGETS[pose]);
+    syncBiggsShoppingBag(false);
   }
 
-  // Patrol stops covering BOTH upstairs & downstairs so Biggs climbs up & down continuously in Walk mode!
   const PATROL_STOPS: { floor: 'upstairs' | 'downstairs'; pos: THREE.Vector3; facingY: number; clip: BiggsClipName }[] = [
     { floor: 'upstairs', pos: new THREE.Vector3(2.02, UPPER_Y, 1.18), facingY: 0, clip: 'window' },
-    { floor: 'downstairs', pos: new THREE.Vector3(2.55, LOWER_Y, -1.65), facingY: 0.25, clip: 'showroom' },
-    { floor: 'downstairs', pos: new THREE.Vector3(3.15, LOWER_Y, -0.45), facingY: 0.4, clip: 'showroom' },
+    { floor: 'downstairs', pos: SHOWROOM_SHOP_STOPS[0].pos.clone(), facingY: SHOWROOM_SHOP_STOPS[0].facingY, clip: 'showroom' },
+    { floor: 'downstairs', pos: SHOWROOM_SHOP_STOPS[1].pos.clone(), facingY: SHOWROOM_SHOP_STOPS[1].facingY, clip: 'showroom' },
     { floor: 'upstairs', pos: new THREE.Vector3(3.15, UPPER_Y, 0.75), facingY: -0.35, clip: 'window' },
   ];
 
@@ -537,10 +658,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const next = resolveAutoTarget();
       commandPose(next);
     } else if (mode === 'walk') {
+      if (isPerspectivePov()) applyPovMode('third-person', false);
       activePose = 'walk';
       patrolTimer = 0;
+      inspectedItemLabel = null;
+      holdingItemSpec = null;
+      biggs.setHeldGarment(null);
       const stop = PATROL_STOPS[patrolIndex % PATROL_STOPS.length];
       buildPathTo({ ...stop, label: 'Walking around the villa' });
+      syncBiggsShoppingBag(false);
     } else {
       commandPose(mode);
     }
@@ -550,10 +676,31 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function computeStatusText(): string {
     const resolvedTime = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
     if (currentFloor === 'stairs') {
-      return arrivalFloor === 'downstairs' ? 'Walking downstairs to Showroom' : 'Heading upstairs to Studio';
+      return arrivalFloor === 'downstairs' ? 'Heading downstairs to 1F Glass Lockers' : 'Heading upstairs to Studio';
     }
     if (waypoints.length > 0) {
-      return arrivalFloor === 'downstairs' ? 'Heading to Biggs Showroom' : 'Moving through Upstairs Loft';
+      if (arrivalFloor === 'downstairs') {
+        return inspectedItemLabel
+          ? `Walking to grab ${inspectedItemLabel}`
+          : 'Heading to 1F Glass-Locker Showroom';
+      }
+      return 'Moving through Upstairs Loft';
+    }
+    if (activePose === 'showroom') {
+      if (povMode === 'first-person') {
+        return holdingItemSpec
+          ? `1st POV · Holding ${holdingItemSpec.title}`
+          : '1st POV · Inside 1F Glass-Locker Showroom';
+      }
+      if (povMode === 'second-person') {
+        if (holdingItemSpec) return `2nd POV · Biggs showing ${holdingItemSpec.title}`;
+        if (tryingOnItemId && inspectedItemLabel) return `2nd POV · Mirror Fit Check · ${inspectedItemLabel}`;
+        return '2nd POV · Face-to-Face in 1F Showroom';
+      }
+      if (holdingItemSpec) return `Holding up · ${holdingItemSpec.title}`;
+      if (tryingOnItemId && inspectedItemLabel) return `Trying on · ${inspectedItemLabel}`;
+      if (inspectedItemLabel) return `Inspecting · ${inspectedItemLabel}`;
+      return SHOWROOM_SHOP_STOPS[showroomStopIndex % SHOWROOM_SHOP_STOPS.length].label;
     }
     if (activityMode === 'auto') {
       if (resolvedTime === 'night') return 'Sleeping · Night Auto-Sync';
@@ -575,15 +722,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       isMoving: waypoints.length > 0,
       resolvedTimeSlot,
       statusText: computeStatusText(),
+      shoppingSpotLabel: SHOWROOM_SHOP_STOPS[showroomStopIndex % SHOWROOM_SHOP_STOPS.length].label,
+      baggedCount: bagItemCount,
+      povMode,
+      holdingItemId: holdingItemSpec?.itemId ?? null,
+      holdingItemFlipped,
+      tryingOnItemId,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.tryingOnItemId}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
     }
   }
 
-  // Smooth Camera Preset Transition State
+  // =========================================================
+  // CAMERA PRESETS & 1ST / 2ND / 3RD POV CHOREOGRAPHY
+  // =========================================================
   let camTransition: {
     startPos: THREE.Vector3;
     endPos: THREE.Vector3;
@@ -592,10 +747,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     startZoom: number;
     endZoom: number;
     t: number;
+    speed?: number;
+    onComplete?: () => void;
   } | null = null;
 
+  const fpEyePos = new THREE.Vector3();
+  const fpEyeTarget = new THREE.Vector3();
+  const fpLookDir = new THREE.Vector3();
+  const fpRotAxisY = new THREE.Vector3(0, 1, 0);
+  const fpRotAxisRight = new THREE.Vector3();
+  const spCamPos = new THREE.Vector3();
+  const spLookTarget = new THREE.Vector3();
+
   function triggerCameraPreset(preset: CameraPreset) {
-    // Upright phones get a closer look at the shop floor, or the merch is too small to see
+    if (isPerspectivePov()) {
+      applyPovMode('third-person', false);
+    }
     const p = preset === 'showroom' && getAspect() < 0.8 ? SHOWROOM_PHONE_VIEW : CAMERA_PRESETS[preset];
     camTransition = {
       startPos: camera.position.clone(),
@@ -608,14 +775,156 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     };
   }
 
-  // Cancel preset tween if user manually interacts with camera
+  function triggerThirdPersonBiggsFocus(zoomLevel = 2.18) {
+    const bx = biggs.root.position.x;
+    const bz = biggs.root.position.z;
+    const endTarget = new THREE.Vector3(bx, 1.05, bz - 0.15);
+    const endPos = new THREE.Vector3(bx + 2.3, 2.95, bz + 9.2);
+    camTransition = {
+      startPos: camera.position.clone(),
+      endPos,
+      startTarget: controls.target.clone(),
+      endTarget,
+      startZoom: camera.zoom,
+      endZoom: getAspect() < 0.8 ? Math.max(zoomLevel, 2.55) : zoomLevel,
+      t: 0,
+      speed: 2.5,
+    };
+  }
+
+  function applyPovMode(nextMode: ShowroomPovMode, animateZoom = true) {
+    if (nextMode === 'first-person') {
+      if (arrivalFloor !== 'downstairs' && currentFloor !== 'downstairs') {
+        activityMode = 'showroom';
+        commandShowroomStop(0);
+      }
+      const fromSecondPerson = povMode === 'second-person';
+      fpYawOffset = 0;
+      fpPitchOffset = holdingItemSpec ? -0.14 : -0.05;
+      if (animateZoom && povMode === 'third-person') {
+        fpPendingEnter = true;
+        const bx = biggs.root.position.x;
+        const bz = biggs.root.position.z;
+        camTransition = {
+          startPos: camera.position.clone(),
+          endPos: new THREE.Vector3(bx + 0.6, 2.25, bz + 4.8),
+          startTarget: controls.target.clone(),
+          endTarget: new THREE.Vector3(bx, 1.38, bz + 0.2),
+          startZoom: camera.zoom,
+          endZoom: 3.05,
+          t: 0,
+          speed: 3.1,
+          onComplete: () => {
+            fpPendingEnter = false;
+            povMode = 'first-person';
+            biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
+            fpCamera.position.copy(fpEyePos);
+            fpCamera.fov = 66;
+            fpCamera.updateProjectionMatrix();
+            controls.enabled = false;
+            biggs.setFirstPersonMode(true);
+            emitStateSnapshot(true);
+          },
+        };
+      } else {
+        fpPendingEnter = false;
+        povMode = 'first-person';
+        if (!fromSecondPerson) {
+          biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
+          fpCamera.position.copy(fpEyePos);
+        }
+        fpCamera.fov = fromSecondPerson ? 62 : 56;
+        fpCamera.updateProjectionMatrix();
+        controls.enabled = false;
+        biggs.setFirstPersonMode(true);
+        emitStateSnapshot(true);
+      }
+    } else if (nextMode === 'second-person') {
+      if (arrivalFloor !== 'downstairs' && currentFloor !== 'downstairs') {
+        activityMode = 'showroom';
+        commandShowroomStop(0);
+      }
+      const fromFirstPerson = povMode === 'first-person';
+      fpYawOffset = 0;
+      fpPitchOffset = 0.04;
+      if (animateZoom && povMode === 'third-person') {
+        fpPendingEnter = true;
+        const bx = biggs.root.position.x;
+        const bz = biggs.root.position.z;
+        camTransition = {
+          startPos: camera.position.clone(),
+          endPos: new THREE.Vector3(bx + 0.85, 2.1, bz + 5.2),
+          startTarget: controls.target.clone(),
+          endTarget: new THREE.Vector3(bx, 1.15, bz),
+          startZoom: camera.zoom,
+          endZoom: 2.95,
+          t: 0,
+          speed: 3.0,
+          onComplete: () => {
+            fpPendingEnter = false;
+            povMode = 'second-person';
+            const angle = biggs.root.rotation.y;
+            const dist = holdingItemSpec ? 1.95 : 2.35;
+            fpCamera.position.set(
+              biggs.root.position.x + Math.sin(angle) * dist,
+              biggs.root.position.y + 1.24,
+              Math.min(-0.18, biggs.root.position.z + Math.cos(angle) * dist)
+            );
+            fpCamera.fov = 54;
+            fpCamera.updateProjectionMatrix();
+            controls.enabled = false;
+            biggs.setFirstPersonMode(false);
+            emitStateSnapshot(true);
+          },
+        };
+      } else {
+        fpPendingEnter = false;
+        povMode = 'second-person';
+        biggs.setFirstPersonMode(false);
+        controls.enabled = false;
+        if (!fromFirstPerson) {
+          const angle = biggs.root.rotation.y;
+          const dist = holdingItemSpec ? 1.72 : 2.15;
+          fpCamera.position.set(
+            biggs.root.position.x + Math.sin(angle) * dist,
+            biggs.root.position.y + 1.22,
+            Math.min(-0.18, biggs.root.position.z + Math.cos(angle) * dist)
+          );
+        }
+        fpCamera.fov = fromFirstPerson ? 54 : 46;
+        fpCamera.updateProjectionMatrix();
+        emitStateSnapshot(true);
+      }
+    } else {
+      const wasClosePov = isPerspectivePov() || fpPendingEnter;
+      fpPendingEnter = false;
+      povMode = 'third-person';
+      biggs.setFirstPersonMode(false);
+      controls.enabled = true;
+      if (animateZoom && wasClosePov) {
+        const bx = biggs.root.position.x;
+        const bz = biggs.root.position.z;
+        camera.position.set(bx + 1.0, 2.4, bz + 5.6);
+        controls.target.set(bx, 1.25, bz);
+        camera.zoom = 2.95;
+        camera.updateProjectionMatrix();
+        triggerThirdPersonBiggsFocus(2.15);
+      } else if (animateZoom) {
+        triggerThirdPersonBiggsFocus(2.15);
+      }
+      emitStateSnapshot(true);
+    }
+  }
+
   const onControlsStart = () => {
-    camTransition = null;
+    if (povMode === 'third-person' && !fpPendingEnter) {
+      camTransition = null;
+    }
   };
   controls.addEventListener('start', onControlsStart);
 
   // =========================================================
-  // RAYCAST CLICK-TO-INTERACT (TAP FURNITURE OR CARS!)
+  // RAYCAST CLICK-TO-INTERACT & 1ST/2ND-POV DRAG-TO-LOOK
   // =========================================================
   const raycaster = new THREE.Raycaster();
   const pointerDownPos = new THREE.Vector2();
@@ -623,36 +932,92 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   const onPointerDown = (ev: PointerEvent) => {
     pointerDownPos.set(ev.clientX, ev.clientY);
+    if (isPerspectivePov()) {
+      fpDragActive = true;
+      fpLastPointerX = ev.clientX;
+      fpLastPointerY = ev.clientY;
+    }
+  };
+
+  const onPointerMove = (ev: PointerEvent) => {
+    if (!fpDragActive || !isPerspectivePov()) return;
+    const dx = ev.clientX - fpLastPointerX;
+    const dy = ev.clientY - fpLastPointerY;
+    fpLastPointerX = ev.clientX;
+    fpLastPointerY = ev.clientY;
+    if (povMode === 'first-person') {
+      fpYawOffset = THREE.MathUtils.clamp(fpYawOffset - dx * 0.0045, -0.58, 0.58);
+      fpPitchOffset = THREE.MathUtils.clamp(fpPitchOffset - dy * 0.0035, -0.34, 0.24);
+    } else {
+      fpYawOffset = THREE.MathUtils.clamp(fpYawOffset - dx * 0.0055, -0.85, 0.85);
+      fpPitchOffset = THREE.MathUtils.clamp(fpPitchOffset + dy * 0.0038, -0.22, 0.32);
+    }
   };
 
   const onPointerUp = (ev: PointerEvent) => {
-    // Ignore drags (orbiting/panning)
+    fpDragActive = false;
     const dist = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
     if (dist > 7) return;
 
     const rect = renderer.domElement.getBoundingClientRect();
     ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(ndc, camera);
+    raycaster.setFromCamera(ndc, isPerspectivePov() ? fpCamera : camera);
 
-    // Check interactive furniture zones first
     const furnHits = raycaster.intersectObjects(villa.interactables, true);
     if (furnHits.length > 0) {
       let obj: THREE.Object3D | null = furnHits[0].object;
       let merchLabel: string | undefined;
+      let merchItemId: string | undefined;
+      let merchSlotIndex: number | undefined;
       while (obj && !obj.userData.villaAction) {
         merchLabel ??= obj.userData.merchLabel;
+        merchItemId ??= obj.userData.merchItemId;
+        if (typeof merchSlotIndex !== 'number' && typeof obj.userData.merchSlotIndex === 'number') {
+          merchSlotIndex = obj.userData.merchSlotIndex;
+        }
         obj = obj.parent;
       }
       if (obj?.userData.villaAction) {
         const action = obj.userData.villaAction as Exclude<BiggsResolvedPose, 'walk'>;
+        const label = String(obj.userData.villaLabel || 'Showroom');
+        const lockerBayIndex =
+          typeof obj.userData.lockerBayIndex === 'number'
+            ? (obj.userData.lockerBayIndex as number)
+            : undefined;
+        if (action === 'showroom') {
+          activityMode = 'showroom';
+          if (typeof lockerBayIndex === 'number') {
+            highlightedLockerBayIndex = lockerBayIndex;
+            options.onToast?.(`Picked up from ${label}`);
+            options.onOpenShowroomShop?.(label, lockerBayIndex);
+            return;
+          }
+          const isMirror = /mirror/i.test(label);
+          const isChair = /chair/i.test(label);
+          const spotIdx = isMirror
+            ? 2
+            : /table|mannequin/i.test(label)
+            ? 1
+            : /jewelry|vitrine/i.test(label)
+            ? 3
+            : 0;
+          if (isMirror || isChair) {
+            commandShowroomStop(spotIdx);
+            if (povMode === 'third-person') triggerCameraPreset('showroom');
+            options.onToast?.(isMirror ? `Checking the ${label}` : `Resting by ${label}`);
+            return;
+          }
+          options.onToast?.(merchLabel ? `Picked up ${merchLabel}` : `Picked up from ${label}`);
+          options.onOpenShowroomShop?.(label, merchSlotIndex ?? spotIdx, merchItemId);
+          return;
+        }
         applyActivityMode(action);
-        options.onToast?.(merchLabel ?? `Guiding Biggs to ${obj.userData.villaLabel}`);
+        options.onToast?.(`Guiding Biggs to ${label}`);
         return;
       }
     }
 
-    // Check luxury cars for headlight flash easter egg!
     const carHits = raycaster.intersectObjects(cars.carClickTargets, true);
     if (carHits.length > 0) {
       let obj: THREE.Object3D | null = carHits[0].object;
@@ -665,7 +1030,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
+
+  const onContextLost = (ev: Event) => {
+    ev.preventDefault();
+  };
+  const onContextRestored = () => {
+    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+  };
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
 
   // =========================================================
   // RESPONSIVE RESIZE OBSERVER
@@ -680,6 +1055,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     camera.top = frustum / 2;
     camera.bottom = -frustum / 2;
     camera.updateProjectionMatrix();
+    fpCamera.aspect = aspect;
+    fpCamera.updateProjectionMatrix();
     renderer.setSize(w, h);
   };
   const resizeObserver = new ResizeObserver(handleResize);
@@ -699,7 +1076,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const slot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
     const pal = TIME_PALETTES[slot];
 
-    // Weather modifies sky tone, sun intensity, and cobblestone wetness
     const isRain = weatherMode === 'rain';
     const isCloudy = weatherMode === 'cloudy';
     const weatherDim = isRain ? 0.52 : isCloudy ? 0.72 : 1.0;
@@ -728,29 +1104,26 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, pal.exposure, lerpRate);
 
-    // Interior warm architectural lighting (dims softly when sleeping at night!)
     const sleepingDim = activePose === 'sleep' && waypoints.length === 0 ? 0.42 : 1.0;
     const interiorBase = [5.5, 2.8, 6.2, 3.6];
     villa.interiorLights.forEach((l, i) => {
-      const targetI = interiorBase[i] * pal.interiorBoost * (i === 0 ? sleepingDim : 1);
+      const targetI = (interiorBase[i] ?? 3.6) * pal.interiorBoost * (i === 0 ? sleepingDim : 1);
       l.intensity = THREE.MathUtils.lerp(l.intensity, targetI, lerpRate);
     });
     const extBase = [2.6, 2.2];
     villa.exteriorLights.forEach((l, i) => {
-      l.intensity = THREE.MathUtils.lerp(l.intensity, extBase[i] * pal.exteriorBoost, lerpRate);
+      l.intensity = THREE.MathUtils.lerp(l.intensity, (extBase[i] ?? 2.2) * pal.exteriorBoost, lerpRate);
     });
     villa.emissiveWarmMaterials.forEach((m) => {
       m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, 1.1 + pal.interiorBoost * 0.7, lerpRate);
     });
 
-    // Studio DAW monitor pulses subtly when music is playing or Biggs is working
     const monitorPulse =
       runtimeSync.isPlayingMusic || activePose === 'work'
         ? 0.85 + Math.sin(elapsed * 5.2) * 0.2
         : 0.45;
     villa.monitorMat.emissiveIntensity = monitorPulse;
 
-    // Car headlights & taillights glow at sunset/night or when flashed!
     const flashPulse = carFlashTimer > 0 ? (Math.sin(carFlashTimer * 22) > 0 ? 3.5 : 0.4) : 0;
     if (carFlashTimer > 0) carFlashTimer = Math.max(0, carFlashTimer - dt);
     const carHeadTarget = pal.carLightsOn ? 2.2 : 0.35;
@@ -764,14 +1137,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       sp.intensity = pal.carLightsOn || flashPulse > 1 ? 3.6 : 0;
     });
 
-    // Wet cobblestone sheen during rain!
     villa.cobblestoneMat.roughness = THREE.MathUtils.lerp(
       villa.cobblestoneMat.roughness,
       isRain ? 0.36 : 0.86,
       lerpRate
     );
 
-    // Stars
     starMat.opacity = THREE.MathUtils.lerp(
       starMat.opacity,
       isRain ? pal.starsOpacity * 0.2 : pal.starsOpacity,
@@ -779,7 +1150,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     );
     starField.rotation.y += dt * 0.008;
 
-    // Drifting clouds
     cloudGroup.visible = isCloudy || isRain;
     if (cloudGroup.visible) {
       cloudMat.color.setHex(slot === 'night' ? 0x2d3b55 : isRain ? 0x9aa6b5 : 0xf4f7fb);
@@ -789,7 +1159,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       });
     }
 
-    // Falling 3D rain streaks
     rainLines.visible = isRain;
     if (isRain) {
       const posAttr = rainGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -809,13 +1178,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       posAttr.needsUpdate = true;
     }
 
-    // Subtle breeze swaying ornamental grasses
     const windAmp = isRain ? 0.08 : 0.028;
     villa.grassBlades.forEach((tuft, idx) => {
       tuft.rotation.z = Math.sin(elapsed * 2.2 + idx * 1.1) * windAmp;
     });
 
-    // Cutaway roof & glass transparency
     villa.cutawayRoofGroup.visible = !cutawayEnabled;
     const targetGlassOpacity = cutawayEnabled ? 0.06 : 0.24;
     villa.frontGlassMeshes.forEach((mesh) => {
@@ -838,19 +1205,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.getElapsedTime();
 
-    // 1. Update smooth camera preset transition
+    // 1. Update smooth orthographic camera transition
     if (camTransition) {
-      camTransition.t = Math.min(1, camTransition.t + dt * 2.1);
+      camTransition.t = Math.min(1, camTransition.t + dt * (camTransition.speed ?? 2.1));
       const ease = 1 - Math.pow(1 - camTransition.t, 3);
       camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
       controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, ease);
       camera.zoom = THREE.MathUtils.lerp(camTransition.startZoom, camTransition.endZoom, ease);
       camera.updateProjectionMatrix();
-      if (camTransition.t >= 1) camTransition = null;
+      if (camTransition.t >= 1) {
+        const cb = camTransition.onComplete;
+        camTransition = null;
+        cb?.();
+      }
     }
-    controls.update();
+    if (controls.enabled) {
+      controls.update();
+    }
 
-    // 2. Auto-mode gentle schedule & live sync check
+    // 2. Auto-mode schedule
     if (activityMode === 'auto') {
       autoCycleTimer += dt;
       if (autoCycleTimer > 22) {
@@ -863,7 +1236,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
-    // 3. Multi-floor waypoint navigation (including smooth stair climbing!)
+    // 3. Multi-floor waypoint navigation
     if (waypoints.length > 0) {
       const wp = waypoints[0];
       const pos = biggs.root.position;
@@ -873,7 +1246,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const dist = Math.hypot(dx, dy, dz);
       const speed = wp.isStair ? 1.55 : 2.15;
 
-      // Determine floor state & animation clip
       if (wp.isStair || (pos.y > LOWER_Y + 0.25 && pos.y < UPPER_Y - 0.25)) {
         currentFloor = 'stairs';
         biggs.playClip('climb', 0.22);
@@ -888,6 +1260,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         if (waypoints.length === 0) {
           currentFloor = arrivalFloor;
           biggs.playClip(arrivalClip, 0.34);
+          syncBiggsShoppingBag(false);
           emitStateSnapshot();
         }
       } else {
@@ -895,7 +1268,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         pos.y += (dy / dist) * speed * dt;
         pos.z += (dz / dist) * speed * dt;
 
-        // Smoothly rotate to face movement direction
         const horizLen = Math.hypot(dx, dz);
         if (horizLen > 0.01) {
           const desiredYaw = Math.atan2(dx, dz);
@@ -906,13 +1278,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         }
       }
     } else {
-      // Smoothly settle to destination facing angle
       let diff = arrivalFacingY - biggs.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       biggs.root.rotation.y += diff * Math.min(1, dt * 7);
 
-      // In Walk patrol mode, pause briefly then head to the next upstairs/downstairs stop!
       if (activityMode === 'walk') {
         patrolTimer += dt;
         if (patrolTimer > 3.2) {
@@ -921,22 +1291,98 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           const nextStop = PATROL_STOPS[patrolIndex];
           buildPathTo({ ...nextStop, label: 'Walking around the villa' });
         }
+      } else if (
+        activityMode === 'showroom' &&
+        currentFloor === 'downstairs' &&
+        !holdingItemSpec
+      ) {
+        if (showroomFocusHoldTimer > 0) {
+          showroomFocusHoldTimer = Math.max(0, showroomFocusHoldTimer - dt);
+        } else {
+          showroomWanderTimer += dt;
+          if (showroomWanderTimer > 5.8) {
+            showroomWanderTimer = 0;
+            commandShowroomStop((showroomStopIndex + 1) % SHOWROOM_SHOP_STOPS.length);
+          }
+        }
       }
     }
 
-    // 4. Advance AnimationMixer & secondary motion (locs, Cuban chain, Zzz sprites)
+    // 3b. Gentle motion on illuminated Glass Locker bays & padded rolling Merch Rack
+    if (villa.lockerBays.length > 0) {
+      villa.lockerBays.forEach((bay) => {
+        const isHighlighted = bay.index === highlightedLockerBayIndex && activityMode === 'showroom';
+        const targetEmissive = isHighlighted ? 2.6 + Math.sin(elapsed * 4.5) * 0.45 : 1.35;
+        bay.accentMat.emissiveIntensity = THREE.MathUtils.lerp(
+          bay.accentMat.emissiveIntensity,
+          targetEmissive,
+          Math.min(1, dt * 7)
+        );
+        bay.garmentMesh.rotation.y = Math.sin(elapsed * 1.4 + bay.index * 0.9) * (isHighlighted ? 0.14 : 0.04);
+      });
+    }
+    villa.merchRack.update(elapsed);
+
+    // 4. Advance AnimationMixer & secondary motion
     biggs.mixer.update(dt);
     biggs.updateSecondaryMotion(
       elapsed,
-      biggs.getCurrentClip() === 'sleep' && waypoints.length === 0
+      biggs.getCurrentClip() === 'sleep' && waypoints.length === 0,
+      dt
     );
 
+    // 4b. Sync Perspective Camera for 1st-Person POV & 2nd-Person POV
+    if (povMode === 'first-person') {
+      biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
+      fpLookDir.subVectors(fpEyeTarget, fpEyePos).normalize();
+      fpLookDir.applyAxisAngle(fpRotAxisY, fpYawOffset);
+      fpRotAxisRight.crossVectors(fpLookDir, fpRotAxisY).normalize();
+      fpLookDir.applyAxisAngle(fpRotAxisRight, fpPitchOffset);
+
+      fpCamera.position.lerp(fpEyePos, Math.min(1, dt * 16));
+      fpEyeTarget.copy(fpCamera.position).addScaledVector(fpLookDir, 2.0);
+      fpCamera.lookAt(fpEyeTarget);
+
+      const targetFov = holdingItemSpec ? 54 : 60;
+      if (Math.abs(fpCamera.fov - targetFov) > 0.05) {
+        fpCamera.fov = THREE.MathUtils.lerp(fpCamera.fov, targetFov, Math.min(1, dt * 6));
+        fpCamera.updateProjectionMatrix();
+      }
+    } else if (povMode === 'second-person') {
+      const lookY = biggs.root.position.y + (holdingItemSpec ? 1.16 : 1.06);
+      spLookTarget.set(biggs.root.position.x, lookY, biggs.root.position.z);
+
+      const orbitAngle = biggs.root.rotation.y + fpYawOffset;
+      const dist = holdingItemSpec ? 1.72 : 2.12;
+      const cosPitch = Math.cos(fpPitchOffset);
+      const desiredX = THREE.MathUtils.clamp(
+        spLookTarget.x + Math.sin(orbitAngle) * dist * cosPitch,
+        0.55,
+        5.15
+      );
+      const desiredY = THREE.MathUtils.clamp(
+        lookY + 0.08 + Math.sin(fpPitchOffset) * dist,
+        0.74,
+        2.15
+      );
+      const desiredZ = Math.min(-0.18, spLookTarget.z + Math.cos(orbitAngle) * dist * cosPitch);
+      spCamPos.set(desiredX, desiredY, desiredZ);
+
+      fpCamera.position.lerp(spCamPos, Math.min(1, dt * 8.5));
+      fpCamera.lookAt(spLookTarget);
+
+      const targetFov = holdingItemSpec ? 46 : 48;
+      if (Math.abs(fpCamera.fov - targetFov) > 0.05) {
+        fpCamera.fov = THREE.MathUtils.lerp(fpCamera.fov, targetFov, Math.min(1, dt * 6));
+        fpCamera.updateProjectionMatrix();
+      }
+    }
+
     // 5. Update day-night lighting, weather, and HUD snapshot
-    villa.merchRack.update(elapsed);
     updateEnvironment(dt, elapsed);
     emitStateSnapshot();
 
-    renderer.render(scene, camera);
+    renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
   };
 
   applyActivityMode(activityMode);
@@ -944,7 +1390,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   return {
     setActivityMode: (mode) => applyActivityMode(mode),
-    setOutfit: (outfit) => biggs.setOutfit(outfit),
+    setOutfit: (outfit) => {
+      tryingOnItemId = null;
+      biggs.setOutfit(outfit);
+      emitStateSnapshot(true);
+    },
     setTimeOfDay: (mode) => {
       timeMode = mode;
       if (activityMode === 'auto') {
@@ -960,6 +1410,163 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       cutawayEnabled = enabled;
     },
     setCameraPreset: (preset) => triggerCameraPreset(preset),
+    setPovMode: (mode) => applyPovMode(mode, true),
+    setShowroomCatalog: (items) => {
+      villa.lockerBays.forEach((bay, idx) => {
+        const item = items[idx % Math.max(1, items.length)];
+        if (!item?.frontImageUrl) return;
+        void loadMerchTexture(item.frontImageUrl).then((tex) => {
+          if (disposed || !tex) return;
+          bay.garmentMat.map = tex;
+          bay.garmentMat.color.setHex(0xffffff);
+          bay.garmentMat.needsUpdate = true;
+        });
+      });
+    },
+    holdUpShowroomItem: (spec, slotIndex = 0) => {
+      activityMode = 'showroom';
+      holdingItemSpec = spec;
+      holdingItemFlipped = false;
+      inspectedItemLabel = spec.title;
+      showroomFocusHoldTimer = 14;
+
+      const bayCount = villa.lockerBays.length;
+      const bayIdx = bayCount > 0 ? ((slotIndex % bayCount) + bayCount) % bayCount : 0;
+      highlightedLockerBayIndex = bayIdx;
+
+      const bayX = villa.lockerBays[bayIdx]?.worldX ?? 2.55;
+      const holdPos = new THREE.Vector3(
+        THREE.MathUtils.clamp(bayX, 1.35, 4.35),
+        LOWER_Y,
+        -2.08
+      );
+      targetPose = 'showroom';
+      activePose = 'showroom';
+      buildPathTo({
+        floor: 'downstairs',
+        pos: holdPos,
+        facingY: 0.14,
+        clip: 'holdUp',
+        label: `Holding up · ${spec.title}`,
+      });
+      if (waypoints.length <= 1 && currentFloor === 'downstairs') {
+        biggs.playClip('holdUp', 0.28);
+      }
+
+      biggs.setHeldGarment({
+        frontTex: merchTextureCache.get(spec.frontImageUrl) ?? null,
+        backTex: spec.backImageUrl ? merchTextureCache.get(spec.backImageUrl) ?? null : null,
+        flipped: false,
+        category: spec.category,
+      });
+
+      const targetId = spec.itemId;
+      void Promise.all([
+        loadMerchTexture(spec.frontImageUrl),
+        spec.backImageUrl ? loadMerchTexture(spec.backImageUrl) : Promise.resolve(null),
+      ]).then(([frontTex, backTex]) => {
+        if (disposed || holdingItemSpec?.itemId !== targetId) return;
+        biggs.setHeldGarment({
+          frontTex,
+          backTex,
+          flipped: holdingItemFlipped,
+          category: spec.category,
+        });
+      });
+
+      if (povMode === 'third-person') {
+        triggerThirdPersonBiggsFocus(2.22);
+      } else if (povMode === 'first-person') {
+        fpPitchOffset = -0.14;
+      } else {
+        fpYawOffset = 0;
+        fpPitchOffset = 0.04;
+      }
+      emitStateSnapshot(true);
+    },
+    putDownShowroomItem: () => {
+      holdingItemSpec = null;
+      holdingItemFlipped = false;
+      inspectedItemLabel = null;
+      highlightedLockerBayIndex = -1;
+      showroomFocusHoldTimer = 0;
+      showroomWanderTimer = 0;
+      biggs.setHeldGarment(null);
+
+      activityMode = 'showroom';
+      targetPose = 'showroom';
+      activePose = 'showroom';
+      const nextStopIdx = (showroomStopIndex + 1) % SHOWROOM_SHOP_STOPS.length;
+      commandShowroomStop(nextStopIdx);
+      if (povMode === 'third-person') {
+        triggerCameraPreset('showroom');
+      } else if (povMode === 'first-person') {
+        fpPitchOffset = -0.04;
+      } else {
+        fpYawOffset = 0;
+        fpPitchOffset = 0.04;
+      }
+      emitStateSnapshot(true);
+    },
+    toggleHeldItemFlip: () => {
+      if (!holdingItemSpec) return false;
+      holdingItemFlipped = !holdingItemFlipped;
+      biggs.setHeldGarmentFlipped(holdingItemFlipped);
+      emitStateSnapshot(true);
+      return holdingItemFlipped;
+    },
+    tryOnShowroomItem: (spec) => {
+      activityMode = 'showroom';
+      tryingOnItemId = spec.itemId;
+      holdingItemSpec = null;
+      holdingItemFlipped = false;
+      inspectedItemLabel = spec.title;
+      showroomFocusHoldTimer = 16;
+
+      biggs.setHeldGarment(null);
+
+      const cachedFront = merchTextureCache.get(spec.frontImageUrl) ?? null;
+      const cachedBack = spec.backImageUrl ? merchTextureCache.get(spec.backImageUrl) ?? null : null;
+      if (cachedFront) {
+        biggs.applyLiveTryOn(spec.category, cachedFront, cachedBack, spec.isLongSleeve);
+      }
+      const targetId = spec.itemId;
+      void Promise.all([
+        loadMerchTexture(spec.frontImageUrl),
+        spec.backImageUrl ? loadMerchTexture(spec.backImageUrl) : Promise.resolve(null),
+      ]).then(([frontTex, backTex]) => {
+        if (disposed || tryingOnItemId !== targetId) return;
+        biggs.applyLiveTryOn(spec.category, frontTex, backTex, spec.isLongSleeve);
+      });
+
+      targetPose = 'showroom';
+      activePose = 'showroom';
+      buildPathTo({
+        floor: 'downstairs',
+        pos: new THREE.Vector3(2.55, LOWER_Y, -2.18),
+        facingY: 0.24,
+        clip: 'fitCheck',
+        label: `Trying on · ${spec.title}`,
+      });
+      if (currentFloor === 'downstairs') {
+        biggs.playClip('fitCheck', 0.26);
+      }
+
+      if (povMode === 'first-person') {
+        applyPovMode('third-person', true);
+      } else if (povMode === 'third-person') {
+        triggerThirdPersonBiggsFocus(2.3);
+      } else {
+        fpYawOffset = 0;
+        fpPitchOffset = 0.05;
+      }
+      emitStateSnapshot(true);
+    },
+    clearLiveTryOn: () => {
+      tryingOnItemId = null;
+      biggs.clearLiveTryOn();
+      emitStateSnapshot(true);
+    },
     setRuntimeSync: (sync) => {
       const prevPlaying = runtimeSync.isPlayingMusic;
       runtimeSync = { ...sync };
@@ -972,11 +1579,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     goToFloor: (floor) => {
       if (floor === 'downstairs') {
         applyActivityMode('showroom');
-        options.onToast?.('Biggs is walking downstairs to the Showroom');
+        options.onToast?.('Biggs is walking downstairs to the 1F Glass Lockers');
       } else {
+        if (isPerspectivePov()) applyPovMode('third-person', false);
         applyActivityMode('window');
         options.onToast?.('Biggs is heading upstairs to the Studio Loft');
       }
+    },
+    enterShowroomShop: (spotIndex = 0) => {
+      activityMode = 'showroom';
+      commandShowroomStop(spotIndex);
+      if (povMode === 'third-person') triggerCameraPreset('showroom');
+      emitStateSnapshot(true);
+    },
+    inspectShowroomItem: (slotIndex, itemTitle) => {
+      activityMode = 'showroom';
+      const stopIdx = slotIndex % SHOWROOM_SHOP_STOPS.length;
+      commandShowroomStop(stopIdx, itemTitle);
+      if (povMode === 'third-person') triggerCameraPreset('showroom');
+    },
+    setShoppingBagState: (count, justBagged = false) => {
+      bagItemCount = Math.max(0, count);
+      syncBiggsShoppingBag(justBagged);
+      emitStateSnapshot(true);
     },
     resetCamera: () => triggerCameraPreset('hero'),
     dispose: () => {
@@ -986,10 +1611,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       window.removeEventListener('resize', handleResize);
       controls.removeEventListener('start', onControlsStart);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
       biggs.mixer.stopAllAction();
       villa.merchRack.dispose();
+      merchTextureCache.forEach((t) => t.dispose());
+      merchTextureCache.clear();
       textures.disposeAll();
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {

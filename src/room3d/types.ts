@@ -23,7 +23,21 @@ export type WeatherMode = 'clear' | 'cloudy' | 'rain';
 
 export type CameraPreset = 'hero' | 'upstairs' | 'showroom' | 'cars';
 
+export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
+
 export type VillaFloor = 'upstairs' | 'downstairs' | 'stairs';
+
+export type MerchTryOnSlot = 'tops' | 'bottoms' | 'headwear';
+
+export interface ShowroomMerchSpec {
+  itemId: string;
+  title: string;
+  category: MerchTryOnSlot;
+  isLongSleeve?: boolean;
+  frontImageUrl: string;
+  backImageUrl?: string | null;
+  priceLabel?: string;
+}
 
 export interface RoomRuntimeSync {
   isPlayingMusic: boolean;
@@ -39,4 +53,10 @@ export interface RoomSceneStateSnapshot {
   isMoving: boolean;
   resolvedTimeSlot: Exclude<TimeOfDayMode, 'live'>;
   statusText: string;
+  shoppingSpotLabel?: string;
+  baggedCount?: number;
+  povMode?: ShowroomPovMode;
+  holdingItemId?: string | null;
+  holdingItemFlipped?: boolean;
+  tryingOnItemId?: string | null;
 }

@@ -193,6 +193,17 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export class TextureLoader {
+    constructor(...args: any[]);
+    setCrossOrigin(crossOrigin: string): this;
+    load(
+      url: string,
+      onLoad?: (texture: Texture) => void,
+      onProgress?: (event: ProgressEvent) => void,
+      onError?: (err: unknown) => void
+    ): Texture;
+  }
+
   export class Fog {
     [key: string]: any;
     constructor(...args: any[]);
