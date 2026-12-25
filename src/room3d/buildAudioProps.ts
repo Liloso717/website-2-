@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softBox } from './softBox';
 
 export interface VillaAudioPropsHandle {
   radioGroup: THREE.Group;
@@ -240,7 +241,7 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
   });
 
   // Primary matte-onyx cabinet body
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.27, 0.19), chassisDarkMat);
+  const body = new THREE.Mesh(softBox(0.58, 0.27, 0.19), chassisDarkMat);
   body.position.set(0, 0.15, 0);
   body.castShadow = true;
   body.receiveShadow = true;
@@ -381,7 +382,7 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     g.name = name;
 
     // Brushed-gold angled speaker dock base (grounded at y = 0)
-    const dockBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.068, 0.19), brushedGoldMat);
+    const dockBase = new THREE.Mesh(softBox(0.32, 0.068, 0.19), brushedGoldMat);
     dockBase.position.set(0, 0.034, 0);
     dockBase.castShadow = true;
     dockBase.receiveShadow = true;
@@ -407,7 +408,7 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     ipodPivot.position.set(0, 0.064, -0.01);
     ipodPivot.rotation.x = -0.22;
 
-    const ipodBody = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.255, 0.028), brushedAluminumMat);
+    const ipodBody = new THREE.Mesh(softBox(0.155, 0.255, 0.028), brushedAluminumMat);
     ipodBody.position.set(0, 0.128, 0);
     ipodBody.castShadow = true;
     ipodPivot.add(ipodBody);

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { VillaTextures } from './textures';
+import { softBox } from './softBox';
+import { createContactShadows } from './contactShadows';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBrandDecor } from './buildBrandDecor';
@@ -59,7 +61,17 @@ function shadowBox(
   cast = true,
   receive = true
 ): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  // Furniture gets softened edges. Walls, slabs, glass and thin trims stay crisp
+  const small = Math.max(w, h, d) <= 2.3 && Math.min(w, h, d) >= 0.04 && !mat.transparent;
+  // Upholstery (sofa, bed, pillows) is matte, and rounder than wood or metal
+  const cushioned = small && (mat.roughness ?? 0) >= 0.85 && !mat.map && Math.min(w, h, d) >= 0.1;
+  const thin = Math.min(w, h, d);
+  const m = new THREE.Mesh(
+    small
+      ? softBox(w, h, d, cushioned ? Math.min(thin * 0.45, 0.09) : Math.min(thin * 0.28, 0.022), cushioned ? 3 : 1)
+      : new THREE.BoxGeometry(w, h, d),
+    mat
+  );
   m.position.set(x, y, z);
   m.castShadow = cast;
   m.receiveShadow = receive;
@@ -1138,6 +1150,30 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   entryLight.position.set(-1.9, 2.85, 0.9);
   group.add(entryLight);
   exteriorLights.push(entryLight);
+
+  // =========================================================
+  // 10. CONTACT SHADING (where furniture and walls meet the floor)
+  // =========================================================
+  const contact = createContactShadows();
+  const FLOOR_1 = 0.079; // just above the showroom mat
+  const FLOOR_2 = 3.624; // just above the loft rug
+  contact.under(jewelryCase, FLOOR_1, 0.6);
+  contact.under(lookbookShelf, FLOOR_1, 0.55);
+  contact.under(workTable, FLOOR_1, 0.36);
+  contact.under(velvetChair, FLOOR_1, 0.6);
+  contact.under(mannequin, FLOOR_1, 0.5);
+  contact.under(rackGroup, FLOOR_1, 0.3);
+  contact.patch(ficus.position.x, ficus.position.z, 0.55, 0.55, FLOOR_1, 0.55);
+  contact.patch(2.05, -1.68, 1.95, 0.9, FLOOR_2, 0.6); // sofa
+  contact.patch(2.05, -0.76, 1.05, 0.55, FLOOR_2, 0.42); // coffee table
+  contact.under(deskGroup, FLOOR_2, 0.42);
+  contact.under(execChair, FLOOR_2, 0.45);
+  contact.patch(4.35, -2.62, 1.85, 2.0, FLOOR_2, 0.62); // bed
+  contact.patch(2.05, -3.38, 1.7, 0.5, FLOOR_2, 0.5); // credenza
+  contact.alongWall(2.6, -3.63, 6.2, FLOOR_1);
+  contact.alongWall(-0.55, -1.1, 5.2, FLOOR_1, Math.PI / 2);
+  contact.alongWall(3.3, -3.6, 4.9, FLOOR_2);
+  group.add(contact.group);
 
   return {
     group,

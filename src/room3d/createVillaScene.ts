@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
@@ -275,7 +277,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     alpha: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+  // Draws lighter while the view moves, then sharpens once it settles (see updateSharpness)
+  const movingRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+  const stillRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 2.5 : 2);
+  renderer.setPixelRatio(movingRatio);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -286,6 +291,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdce5f0);
+  // Something for glass, chrome, gold and car paint to reflect
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const reflections = pmrem.fromScene(new RoomEnvironment(), 0.03);
+  pmrem.dispose();
+  scene.environment = reflections.texture;
+  scene.environmentIntensity = 0.2;
 
   const baseFrustumSize = 13.8;
   const getAspect = () =>
@@ -341,6 +352,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   scene.add(villa.group);
   scene.add(cars.group);
+  const carShade = createContactShadows();
+  cars.carClickTargets.forEach((car) => carShade.under(car, 0.045, 0.72, -0.1));
+  scene.add(carShade.group);
   scene.add(biggs.root);
 
   const initialSpawn = startsInShowroom ? SHOWROOM_SHOP_STOPS[0] : POSE_TARGETS.window;
@@ -1287,13 +1301,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     const lerpRate = Math.min(1, dt * 3.5);
+    // Low overall so walls keep their contrast; metal and car paint get a stronger share
+    const reflect = slot === 'night' ? 0.08 : slot === 'sunset' ? 0.15 : 0.2;
+    scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, reflect, lerpRate);
+    for (const mat of shinyMaterials) mat.envMapIntensity = scene.environmentIntensity * 2.6;
     (scene.background as THREE.Color).lerp(targetBgColor, lerpRate);
 
     targetHemiSky.setHex(pal.hemiSky);
     targetHemiGround.setHex(pal.hemiGround);
     hemiLight.color.lerp(targetHemiSky, lerpRate);
     hemiLight.groundColor.lerp(targetHemiGround, lerpRate);
-    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * (isRain ? 0.85 : 1), lerpRate);
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * 0.74 * (isRain ? 0.85 : 1), lerpRate);
 
     targetSunColor.setHex(pal.sunColor);
     sunLight.color.lerp(targetSunColor, lerpRate);
@@ -1396,6 +1414,45 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const clock = new THREE.Clock();
   let rafId = 0;
   let disposed = false;
+
+  const shinyMaterials = new Set<any>();
+  scene.traverse((obj: any) => {
+    for (const mat of [obj.material].flat()) {
+      if (mat?.isMeshStandardMaterial && !mat.transparent && mat.metalness >= 0.55) {
+        mat.envMap = reflections.texture;
+        shinyMaterials.add(mat);
+      }
+    }
+  });
+
+  let sharp = false;
+  let canSharpen = stillRatio > movingRatio;
+  let stillFor = 0;
+  let slowFor = 0;
+  const lastView = { x: 0, y: 0, z: 0, qx: 0, qy: 0, zoom: 0 };
+  /** Full sharpness while the camera is still; back to the lighter size as soon as it moves. */
+  const updateSharpness = (cam: THREE.Object3D, frameSeconds: number) => {
+    if (!canSharpen) return;
+    const { position: v, quaternion: q, zoom } = cam;
+    const moved =
+      Math.abs(v.x - lastView.x) + Math.abs(v.y - lastView.y) + Math.abs(v.z - lastView.z) > 0.004 ||
+      Math.abs(q.x - lastView.qx) + Math.abs(q.y - lastView.qy) > 0.0008 ||
+      Math.abs(zoom - lastView.zoom) > 0.002;
+    Object.assign(lastView, { x: v.x, y: v.y, z: v.z, qx: q.x, qy: q.y, zoom });
+    stillFor = moved ? 0 : stillFor + frameSeconds;
+
+    if (sharp) {
+      // Below about 35 frames a second for a while: this phone can't afford it, so stop trying
+      slowFor = frameSeconds > 0.028 ? slowFor + frameSeconds : Math.max(0, slowFor - frameSeconds * 2);
+      if (slowFor > 0.8) canSharpen = false;
+    }
+    const want = canSharpen && stillFor > 0.4;
+    if (want !== sharp) {
+      sharp = want;
+      slowFor = 0;
+      renderer.setPixelRatio(sharp ? stillRatio : movingRatio);
+    }
+  };
 
   const animate = () => {
     if (disposed) return;
@@ -1628,6 +1685,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     emitStateSnapshot();
 
     const activeCam = isPerspectivePov() ? fpCamera : camera;
+    updateSharpness(activeCam, dt);
     renderer.render(scene, activeCam);
 
     // 6. Project world-anchored overhead player HUD coordinates (hidden in 1st POV or sleeping)
@@ -1928,6 +1986,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       starMat.dispose();
       rainGeo.dispose();
       rainMat.dispose();
+      reflections.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

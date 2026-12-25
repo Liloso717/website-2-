@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
 
@@ -209,7 +210,7 @@ export function buildBiggsCharacter(
   });
 
   // Sculpted nose
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.044, 0.036), skinMat);
+  const nose = new THREE.Mesh(softBox(0.032, 0.044, 0.036), skinMat);
   nose.position.set(0, 0.105, 0.135);
   head.add(nose);
 
@@ -222,18 +223,18 @@ export function buildBiggsCharacter(
   head.add(smile);
 
   // Subtle goatee
-  const goatee = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.026, 0.02), locDarkMat);
+  const goatee = new THREE.Mesh(softBox(0.052, 0.026, 0.02), locDarkMat);
   goatee.position.set(0, 0.02, 0.128);
   head.add(goatee);
 
   // Tinted reddish-amber designer sunglasses (IMG_4644 & IMG_4685)
   const shades = new THREE.Group();
   shades.position.set(0, 0.142, 0.128);
-  const lensL = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.042, 0.02), shadesLensMat);
+  const lensL = new THREE.Mesh(softBox(0.068, 0.042, 0.02), shadesLensMat);
   lensL.position.set(-0.046, 0, 0);
-  const lensR = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.042, 0.02), shadesLensMat);
+  const lensR = new THREE.Mesh(softBox(0.068, 0.042, 0.02), shadesLensMat);
   lensR.position.set(0.046, 0, 0);
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.018), goldMat);
+  const bridge = new THREE.Mesh(softBox(0.03, 0.012, 0.018), goldMat);
   bridge.position.set(0, 0.008, 0.004);
   shades.add(lensL, lensR, bridge);
   head.add(shades);
@@ -288,13 +289,13 @@ export function buildBiggsCharacter(
   chainGroup.add(cubanCollar);
 
   // Large Portrait Pendant hanging center-chest
-  const pendantBail = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.042, 0.026), goldMat);
+  const pendantBail = new THREE.Mesh(softBox(0.036, 0.042, 0.026), goldMat);
   pendantBail.position.set(0, -0.055, 0.135);
   const pendantBody = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.145, 4), diamondSilverMat);
   pendantBody.rotation.y = Math.PI / 4;
   pendantBody.scale.set(1.15, 1.0, 0.32);
   pendantBody.position.set(0, -0.14, 0.142);
-  const pendantCrown = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.024, 0.032), goldMat);
+  const pendantCrown = new THREE.Mesh(softBox(0.092, 0.024, 0.032), goldMat);
   pendantCrown.position.set(0, -0.082, 0.146);
   chainGroup.add(pendantBail, pendantBody, pendantCrown);
   torso.add(chainGroup);
@@ -318,7 +319,7 @@ export function buildBiggsCharacter(
   {
     const o: BiggsOutfitId = 'teal-tank';
     // Ribbed white athletic tank torso
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.44, 0.21), tankTopMat);
+    const chest = new THREE.Mesh(softBox(0.36, 0.44, 0.21, 0.075, 3), tankTopMat);
     chest.position.set(0, 0.21, 0);
     addToOutfit(o, torso, chest);
 
@@ -337,14 +338,14 @@ export function buildBiggsCharacter(
     buildBareArm(armR, forearmR);
 
     // White & teal zebra belt + teal "B" buckle + teal zebra shorts pelvis
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.06, 0.22), whiteMat);
+    const belt = new THREE.Mesh(softBox(0.35, 0.06, 0.22), whiteMat);
     belt.position.set(0, 0.04, 0);
     addToOutfit(o, pelvis, belt);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.075, 0.045), beltTealBuckleMat);
+    const buckle = new THREE.Mesh(softBox(0.095, 0.075, 0.045), beltTealBuckleMat);
     buckle.position.set(0, 0.04, 0.115);
     addToOutfit(o, pelvis, buckle);
 
-    const hipShorts = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.14, 0.21), tealShortsMat);
+    const hipShorts = new THREE.Mesh(softBox(0.35, 0.14, 0.21, 0.05, 3), tealShortsMat);
     hipShorts.position.set(0, -0.05, 0);
     addToOutfit(o, pelvis, hipShorts);
 
@@ -363,10 +364,10 @@ export function buildBiggsCharacter(
       sock.position.y = -0.28;
       addToOutfit(o, shinP, sock);
       // White & Teal Air Max 95 sneaker
-      const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.085, 0.24), whiteMat);
+      const shoeUpper = new THREE.Mesh(softBox(0.115, 0.085, 0.24, 0.036, 3), whiteMat);
       shoeUpper.position.set(0, -0.37, 0.045);
       addToOutfit(o, shinP, shoeUpper);
-      const shoeSole = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.045, 0.255), tealSneakerMat);
+      const shoeSole = new THREE.Mesh(softBox(0.122, 0.045, 0.255, 0.018, 3), tealSneakerMat);
       shoeSole.position.set(0, -0.415, 0.048);
       addToOutfit(o, shinP, shoeSole);
     };
@@ -378,7 +379,7 @@ export function buildBiggsCharacter(
   {
     const o: BiggsOutfitId = 'cream-denim';
     // Oversized relaxed cream long-sleeve top
-    const sweater = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.24), creamCrewMat);
+    const sweater = new THREE.Mesh(softBox(0.42, 0.5, 0.24, 0.09, 3), creamCrewMat);
     sweater.position.set(0, 0.2, 0);
     addToOutfit(o, torso, sweater);
 
@@ -395,7 +396,7 @@ export function buildBiggsCharacter(
     buildLongSleeveArm(armL, forearmL, creamCrewMat);
     buildLongSleeveArm(armR, forearmR, creamCrewMat);
 
-    const denimPelvis = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.23), denimMat);
+    const denimPelvis = new THREE.Mesh(softBox(0.38, 0.16, 0.23, 0.055, 3), denimMat);
     denimPelvis.position.set(0, -0.04, 0);
     addToOutfit(o, pelvis, denimPelvis);
 
@@ -407,7 +408,7 @@ export function buildBiggsCharacter(
       lower.position.y = -0.19;
       addToOutfit(o, shinP, lower);
       // Crisp white low-top sneakers peeking beneath baggy jeans
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.085, 0.245), whiteMat);
+      const shoe = new THREE.Mesh(softBox(0.12, 0.085, 0.245, 0.036, 3), whiteMat);
       shoe.position.set(0, -0.4, 0.05);
       addToOutfit(o, shinP, shoe);
     };
@@ -418,7 +419,7 @@ export function buildBiggsCharacter(
   // --- OUTFIT 3: BIGGS 717 RED/BLACK GRAPHIC SET (IMG_4312.jpeg) ---
   {
     const o: BiggsOutfitId = 'biggs-717';
-    const jacket = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.48, 0.23), biggs717Mat);
+    const jacket = new THREE.Mesh(softBox(0.41, 0.48, 0.23, 0.085, 3), biggs717Mat);
     jacket.position.set(0, 0.2, 0);
     addToOutfit(o, torso, jacket);
 
@@ -435,7 +436,7 @@ export function buildBiggsCharacter(
     buildJacketArm(armL, forearmL);
     buildJacketArm(armR, forearmR);
 
-    const pantsPelvis = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.16, 0.22), biggs717Mat);
+    const pantsPelvis = new THREE.Mesh(softBox(0.37, 0.16, 0.22, 0.055, 3), biggs717Mat);
     pantsPelvis.position.set(0, -0.04, 0);
     addToOutfit(o, pelvis, pantsPelvis);
 
@@ -446,7 +447,7 @@ export function buildBiggsCharacter(
       const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.116, 0.39, 12), biggs717Mat);
       lower.position.y = -0.19;
       addToOutfit(o, shinP, lower);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.085, 0.245), whiteMat);
+      const shoe = new THREE.Mesh(softBox(0.12, 0.085, 0.245, 0.036, 3), whiteMat);
       shoe.position.set(0, -0.4, 0.05);
       addToOutfit(o, shinP, shoe);
     };
@@ -527,12 +528,12 @@ export function buildBiggsCharacter(
     wrist.add(palm);
 
     // Tapered human palm back + warmer inner palm pad + rounded knuckle ridge
-    const palmBack = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.068, 0.068), skinMat);
+    const palmBack = new THREE.Mesh(softBox(0.028, 0.068, 0.068), skinMat);
     palmBack.position.set(0, -0.034, 0);
     palmBack.castShadow = true;
     palm.add(palmBack);
 
-    const palmPad = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.058, 0.058), palmInnerMat);
+    const palmPad = new THREE.Mesh(softBox(0.012, 0.058, 0.058), palmInnerMat);
     palmPad.position.set(inward * 0.012, -0.034, 0.002);
     palm.add(palmPad);
 
@@ -815,11 +816,11 @@ export function buildBiggsCharacter(
     roughness: 0.9,
   });
 
-  const bagBody = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.22, 0.09), bagBodyMat);
+  const bagBody = new THREE.Mesh(softBox(0.19, 0.22, 0.09), bagBodyMat);
   bagBody.position.y = -0.17;
   bagBody.castShadow = true;
 
-  const bagCuff = new THREE.Mesh(new THREE.BoxGeometry(0.196, 0.036, 0.096), bagCuffMat);
+  const bagCuff = new THREE.Mesh(softBox(0.196, 0.036, 0.096), bagCuffMat);
   bagCuff.position.y = -0.072;
   bagCuff.castShadow = true;
 
@@ -887,13 +888,13 @@ export function buildBiggsCharacter(
   });
   const hangerHook = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8), goldMat);
   hangerHook.position.set(0, 0.09, 0);
-  const hangerShoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.018), hangerWoodMat);
+  const hangerShoulderL = new THREE.Mesh(softBox(0.18, 0.022, 0.018), hangerWoodMat);
   hangerShoulderL.position.set(-0.085, 0.035, 0);
   hangerShoulderL.rotation.z = 0.22;
-  const hangerShoulderR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.018), hangerWoodMat);
+  const hangerShoulderR = new THREE.Mesh(softBox(0.18, 0.022, 0.018), hangerWoodMat);
   hangerShoulderR.position.set(0.085, 0.035, 0);
   hangerShoulderR.rotation.z = -0.22;
-  const hangerCrossBar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 0.014), goldMat);
+  const hangerCrossBar = new THREE.Mesh(softBox(0.32, 0.014, 0.014), goldMat);
   hangerCrossBar.position.set(0, 0.01, 0);
 
   // Subtle fabric backing card + twin live-textured garment faces (visible from BOTH 3rd-POV and 1st-POV!)
@@ -901,7 +902,7 @@ export function buildBiggsCharacter(
     color: 0xf4f1ea,
     roughness: 0.85,
   });
-  const heldBacking = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.012), heldBackingMat);
+  const heldBacking = new THREE.Mesh(softBox(0.42, 0.48, 0.012), heldBackingMat);
   heldBacking.position.set(0, -0.23, 0);
   heldBacking.castShadow = true;
 
@@ -1049,7 +1050,7 @@ export function buildBiggsCharacter(
     new THREE.CylinderGeometry(0.145, 0.158, 0.12, 16),
     tryOnFrontMat
   );
-  const hatBrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.16), tryOnSideMat);
+  const hatBrim = new THREE.Mesh(softBox(0.24, 0.018, 0.16), tryOnSideMat);
   hatBrim.position.set(0, -0.052, 0.12);
   hatBrim.rotation.x = 0.08;
   tryOnHatGroup.add(hatCrown, hatBrim);
