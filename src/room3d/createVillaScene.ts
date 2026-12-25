@@ -207,6 +207,12 @@ const CAMERA_PRESETS: Record<
   },
 };
 
+const SHOWROOM_PHONE_VIEW = {
+  pos: new THREE.Vector3(4.3, 3.6, 13.8),
+  target: new THREE.Vector3(3.2, 1.0, 0.3),
+  zoom: 2.9,
+};
+
 export function createVillaScene(options: VillaSceneOptions): VillaSceneController {
   const { container } = options;
   const isMobile = window.innerWidth < 768;
@@ -256,7 +262,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   controls.dampingFactor = 0.065;
   controls.target.copy(CAMERA_PRESETS.hero.target);
   controls.minZoom = 0.58;
-  controls.maxZoom = 2.75;
+  controls.maxZoom = 3.6;
   controls.minPolarAngle = 0.18;
   controls.maxPolarAngle = Math.PI * 0.485;
   controls.enablePan = true;
@@ -589,7 +595,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   } | null = null;
 
   function triggerCameraPreset(preset: CameraPreset) {
-    const p = CAMERA_PRESETS[preset];
+    // Upright phones get a closer look at the shop floor, or the merch is too small to see
+    const p = preset === 'showroom' && getAspect() < 0.8 ? SHOWROOM_PHONE_VIEW : CAMERA_PRESETS[preset];
     camTransition = {
       startPos: camera.position.clone(),
       endPos: p.pos.clone(),
@@ -632,13 +639,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const furnHits = raycaster.intersectObjects(villa.interactables, true);
     if (furnHits.length > 0) {
       let obj: THREE.Object3D | null = furnHits[0].object;
+      let merchLabel: string | undefined;
       while (obj && !obj.userData.villaAction) {
+        merchLabel ??= obj.userData.merchLabel;
         obj = obj.parent;
       }
       if (obj?.userData.villaAction) {
         const action = obj.userData.villaAction as Exclude<BiggsResolvedPose, 'walk'>;
         applyActivityMode(action);
-        options.onToast?.(`Guiding Biggs to ${obj.userData.villaLabel}`);
+        options.onToast?.(merchLabel ?? `Guiding Biggs to ${obj.userData.villaLabel}`);
         return;
       }
     }
@@ -923,6 +932,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     );
 
     // 5. Update day-night lighting, weather, and HUD snapshot
+    villa.merchRack.update(elapsed);
     updateEnvironment(dt, elapsed);
     emitStateSnapshot();
 
@@ -979,6 +989,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
       biggs.mixer.stopAllAction();
+      villa.merchRack.dispose();
       textures.disposeAll();
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {

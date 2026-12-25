@@ -90,6 +90,11 @@ function fetchCatalog(forceRefresh = false): Promise<ShopCatalog> {
   return request;
 }
 
+/** Current catalog for code outside React; shares the hook's request and cache. */
+export function getShopCatalog(): Promise<ShopCatalog> {
+  return fetchCatalog();
+}
+
 /** Forces a live re-fetch from Shopify and broadcasts the updated catalog to all listeners. */
 export function refreshShopCatalog(): Promise<ShopCatalog> {
   return fetchCatalog(true);
