@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { VillaTextures } from './textures';
-import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 
 export interface InteractiveZoneHit {
   action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom';
@@ -18,7 +17,6 @@ export interface VillaArchitectureHandle {
   monitorMat: THREE.MeshStandardMaterial;
   grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
-  merchRack: MerchRackHandle;
   stairwayConfig: {
     xCenter: number;
     bottomZ: number;
@@ -370,12 +368,41 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(jewelryCase, { action: 'showroom', label: 'Jewelry Display Case' }, interactables);
   group.add(jewelryCase);
 
-  // Boutique shopping rack hung with real Shopify merch (center-front of showroom)
-  const merchRack = buildMerchRack();
-  const rackGroup = merchRack.group;
+  // Rolling Chrome Streetwear Garment Rack (center-front of showroom, matching IMG_4312!)
+  const rackGroup = new THREE.Group();
   rackGroup.position.set(3.25, 0.06, 0.72);
   rackGroup.rotation.y = -0.14;
-  tagInteractable(rackGroup, { action: 'showroom', label: 'the merch rack' }, interactables);
+  // Base & wheels
+  rackGroup.add(
+    shadowBox(1.55, 0.035, 0.46, chromeMat, 0, 0.08, 0),
+    shadowBox(0.035, 1.48, 0.035, chromeMat, -0.74, 0.82, 0),
+    shadowBox(0.035, 1.48, 0.035, chromeMat, 0.74, 0.82, 0),
+    shadowBox(1.56, 0.035, 0.035, chromeMat, 0, 1.54, 0)
+  );
+  // 4 casters
+  [
+    [-0.7, -0.18],
+    [0.7, -0.18],
+    [-0.7, 0.18],
+    [0.7, 0.18],
+  ].forEach(([wx, wz]) => {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), mullionMat);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(wx, 0.04, wz);
+    rackGroup.add(wheel);
+  });
+  // Hanging colorful streetwear garments (red/black graphic, cyan-teal, white, navy, cream)
+  const garmentPalette = [0xc4202e, 0x1c1e24, 0x1ca5b8, 0xf2ede4, 0xc82633, 0x22385a, 0x1ea99f, 0x18191e, 0xeae4da];
+  garmentPalette.forEach((col, i) => {
+    const gx = -0.6 + i * 0.15;
+    const gMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.78 });
+    const garment = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.88 + (i % 3) * 0.08, 0.36), gMat);
+    garment.position.set(gx, 1.02, 0);
+    garment.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.06;
+    garment.castShadow = true;
+    rackGroup.add(garment);
+  });
+  tagInteractable(rackGroup, { action: 'showroom', label: 'Biggs Streetwear Rack' }, interactables);
   group.add(rackGroup);
 
   // Showroom Design Worktable (mid-right of showroom)
@@ -885,7 +912,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     monitorMat,
     grassBlades,
     interactables,
-    merchRack,
     stairwayConfig,
   };
 }
