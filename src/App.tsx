@@ -548,6 +548,8 @@ export default function App() {
     if (activeModal !== 'shop') {
       setShopFullscreen(false);
       setOpenBagDrawerOnShop(false);
+      // Otherwise the last piece tried on would be worn again next time Merch opens
+      setPendingDressUpTryOnItemId(null);
     }
   }, [activeModal]);
   useEffect(() => {

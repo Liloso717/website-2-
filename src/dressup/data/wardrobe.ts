@@ -1,3 +1,4 @@
+import { getLiveShopItem } from './liveShopItems';
 import {
   BackdropId,
   BackdropOption,
@@ -1930,7 +1931,7 @@ export const PRESET_LOOKS: PresetLook[] = [
 ];
 
 export function getItemById(id: string): WardrobeItem | undefined {
-  return WARDROBE_ITEMS.find((item) => item.id === id);
+  return WARDROBE_ITEMS.find((item) => item.id === id) ?? getLiveShopItem(id);
 }
 
 export function getColorwayById(id: SuitColorwayId): SuitColorway {

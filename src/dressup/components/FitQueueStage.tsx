@@ -75,7 +75,7 @@ const RunwayLineupStage = lazyWithRetry(() =>
 import { IRL_MODEL_LOOKS } from '../data/irlModels';
 import { IrlModelDressedPhoto } from './IrlModelDressedPhoto';
 import { IrlMerchPanel } from './IrlMerchPanel';
-import { isRealIrlProduct } from '../data/productArt';
+import { isOfficialMerchItem, isRealIrlProduct } from '../data/productArt';
 import type { IrlCheckoutSelection } from './IrlModelStage';
 import {
   applyStudioLightPreset,
@@ -387,12 +387,16 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const servedHeroCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const webglStageCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  // Shop merch is worn from its store photo; the WebGL stage has no model for it and
+  // would show a sparkle, so those fits use the photo stage instead.
+  const usePhotoStage =
+    threeStageFailed || liveEquippedItems.some((eq) => isOfficialMerchItem(eq.itemId));
   const useThreeStage =
     formation === 'queue' &&
     modelViewMode === 'avatar' &&
     !isZoomSpecsOpen &&
     !isBreakdownOpen &&
-    !threeStageFailed;
+    !usePhotoStage;
 
   const posRef = useRef(0);
   const targetPosRef = useRef<number | null>(null);
@@ -2088,7 +2092,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 )}
               </AnimatePresence>
 
-              {!threeStageFailed ? (
+              {!usePhotoStage ? (
                 <div className="relative z-[15] w-full h-full">
                   <Suspense fallback={null}>
                     <ThreeDressUpStage
