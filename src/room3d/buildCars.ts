@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { softBox } from './softBox';
 
 export interface DrivewayCarsHandle {
   group: THREE.Group;
@@ -74,14 +75,14 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   });
 
   // Lower champagne body
-  const mLower = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.34, 3.16), champagneLowerMat);
+  const mLower = new THREE.Mesh(softBox(1.36, 0.34, 3.16, 0.1, 3), champagneLowerMat);
   mLower.position.set(0, 0.38, 0);
   mLower.castShadow = true;
   mLower.receiveShadow = true;
   maybach.add(mLower);
 
   // Sculpted rose-copper hood & upper body beltline
-  const mUpper = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.19, 3.06), copperUpperMat);
+  const mUpper = new THREE.Mesh(softBox(1.3, 0.19, 3.06, 0.07, 3), copperUpperMat);
   mUpper.position.set(0, 0.61, -0.02);
   mUpper.castShadow = true;
   maybach.add(mUpper);
@@ -107,12 +108,12 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   mCabin.castShadow = true;
   maybach.add(mCabin);
 
-  const mRoofCap = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.045, 0.96), copperUpperMat);
+  const mRoofCap = new THREE.Mesh(softBox(1.06, 0.045, 0.96, 0.02, 3), copperUpperMat);
   mRoofCap.position.set(0, 1.11, -0.25);
   maybach.add(mRoofCap);
 
   // Iconic vertical-slat chrome Maybach grille
-  const mGrilleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.28, 0.07), chromeMat);
+  const mGrilleFrame = new THREE.Mesh(softBox(0.68, 0.28, 0.07), chromeMat);
   mGrilleFrame.position.set(0, 0.44, 1.58);
   maybach.add(mGrilleFrame);
   const darkGrillBack = new THREE.Mesh(
@@ -122,11 +123,11 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   darkGrillBack.position.set(0, 0.44, 1.585);
   maybach.add(darkGrillBack);
   for (let s = -2; s <= 2; s++) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.22, 0.09), chromeMat);
+    const slat = new THREE.Mesh(softBox(0.025, 0.22, 0.09), chromeMat);
     slat.position.set(s * 0.11, 0.44, 1.59);
     maybach.add(slat);
   }
-  const mBumper = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.065, 0.08), chromeMat);
+  const mBumper = new THREE.Mesh(softBox(1.24, 0.065, 0.08), chromeMat);
   mBumper.position.set(0, 0.24, 1.58);
   maybach.add(mBumper);
 
@@ -147,10 +148,10 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   taillightMaterials.push(mTailMat);
 
   [-0.47, 0.47].forEach((hx) => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.06), mHeadMat);
+    const hl = new THREE.Mesh(softBox(0.24, 0.11, 0.06), mHeadMat);
     hl.position.set(hx, 0.5, 1.57);
     maybach.add(hl);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.06), mTailMat);
+    const tl = new THREE.Mesh(softBox(0.32, 0.09, 0.06), mTailMat);
     tl.position.set(hx, 0.52, -1.57);
     maybach.add(tl);
   });
@@ -198,14 +199,14 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   });
 
   // Smooth aerodynamic supercar chassis built from clean layered sculpted forms (no harsh bevel glare!)
-  const scLowerChassis = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.24, 2.86), tealPaintMat);
+  const scLowerChassis = new THREE.Mesh(softBox(1.42, 0.24, 2.86, 0.09, 3), tealPaintMat);
   scLowerChassis.position.set(0, 0.3, 0);
   scLowerChassis.castShadow = true;
   scLowerChassis.receiveShadow = true;
   supercar.add(scLowerChassis);
 
   // Low tapered supercar front nose hood
-  const scHood = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.16, 1.12), tealPaintMat);
+  const scHood = new THREE.Mesh(softBox(1.36, 0.16, 1.12, 0.07, 3), tealPaintMat);
   scHood.position.set(0, 0.42, 0.86);
   scHood.rotation.x = 0.11;
   scHood.castShadow = true;
@@ -219,7 +220,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   supercar.add(scNose);
 
   // Muscular rear engine haunches + deck
-  const scRearDeck = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.26, 1.24), tealPaintMat);
+  const scRearDeck = new THREE.Mesh(softBox(1.4, 0.26, 1.24, 0.1, 3), tealPaintMat);
   scRearDeck.position.set(0, 0.48, -0.78);
   scRearDeck.rotation.x = -0.06;
   scRearDeck.castShadow = true;
@@ -232,7 +233,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
     [-0.64, 0.44, -0.88],
     [0.64, 0.44, -0.88],
   ].forEach(([fx, fy, fz]) => {
-    const fender = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.72), tealPaintMat);
+    const fender = new THREE.Mesh(softBox(0.24, 0.22, 0.72, 0.09, 3), tealPaintMat);
     fender.position.set(fx, fy, fz);
     supercar.add(fender);
   });
@@ -246,11 +247,11 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
 
   // Side aero air intakes & rear louver vent
   [-0.72, 0.72].forEach((sx) => {
-    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.56), darkIntakeMat);
+    const intake = new THREE.Mesh(softBox(0.06, 0.16, 0.56), darkIntakeMat);
     intake.position.set(sx, 0.39, -0.26);
     supercar.add(intake);
   });
-  const rearVent = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.48), darkIntakeMat);
+  const rearVent = new THREE.Mesh(softBox(0.76, 0.04, 0.48), darkIntakeMat);
   rearVent.position.set(0, 0.63, -0.92);
   supercar.add(rearVent);
 
@@ -276,7 +277,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
     hlPod.position.set(hx, 0.43, 1.24);
     supercar.add(hlPod);
   });
-  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.075, 0.06), scTailMat);
+  const tailBar = new THREE.Mesh(softBox(1.18, 0.075, 0.06), scTailMat);
   tailBar.position.set(0, 0.5, -1.44);
   supercar.add(tailBar);
 
