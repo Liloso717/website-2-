@@ -3,7 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createVillaTextures } from './textures';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
-import { buildBiggsCharacter, type BiggsClipName } from './buildCharacter';
+import {
+  buildBiggsCharacter,
+  type BiggsAudioHandGesture,
+  type BiggsClipName,
+} from './buildCharacter';
 import type {
   BiggsActivityMode,
   BiggsOutfitId,
@@ -54,6 +58,8 @@ export interface VillaSceneController {
   inspectShowroomItem: (slotIndex: number, itemTitle: string) => void;
   setShoppingBagState: (bagCount: number, justBagged?: boolean) => void;
   setCareerEnergyRatio: (ratio: number) => void;
+  setAudioInteraction: (device: 'radio' | 'ipod' | null) => void;
+  triggerAudioGesture: (kind: BiggsAudioHandGesture) => void;
   resetCamera: () => void;
   dispose: () => void;
 }
@@ -618,6 +624,129 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     arrivalFloor = destination.floor;
   }
 
+  let activeAudioInteraction: 'radio' | 'ipod' | null = null;
+  let activeIpodDock: 'showroom' | 'studio' | null = null;
+
+  function applyAudioInteraction(
+    device: 'radio' | 'ipod' | null,
+    preferUpstairsIpod?: boolean
+  ) {
+    if (!device) {
+      const wasAudio = activeAudioInteraction !== null;
+      activeAudioInteraction = null;
+      activeIpodDock = null;
+      villa.audioProps.setIpodPickedUp(null);
+      biggs.setAudioInteractionMode(null);
+      if (wasAudio && (biggs.getCurrentClip() === 'useIpod' || biggs.getCurrentClip() === 'useRadio')) {
+        arrivalClip = currentFloor === 'upstairs' ? 'window' : 'showroom';
+        biggs.playClip(arrivalClip, 0.32);
+      }
+      emitStateSnapshot(true);
+      return;
+    }
+
+    // Release any held garment so Biggs's hands are free for the Radio or iPod
+    if (holdingItemSpec) {
+      holdingItemSpec = null;
+      holdingItemFlipped = false;
+      biggs.setHeldGarment(null);
+    }
+
+    activeAudioInteraction = device;
+    showroomFocusHoldTimer = 24;
+
+    if (device === 'radio') {
+      activeIpodDock = null;
+      villa.audioProps.setIpodPickedUp(null);
+      biggs.setAudioInteractionMode('radio');
+      activityMode = 'showroom';
+      targetPose = 'showroom';
+      activePose = 'showroom';
+      // Stand directly in front of the 1F Worktable Boombox Radio so Biggs's hands reach the top deck & gold knob!
+      const radioStand = new THREE.Vector3(3.68, LOWER_Y, -0.62);
+      const radioFacing = Math.PI - 0.22;
+      buildPathTo({
+        floor: 'downstairs',
+        pos: radioStand,
+        facingY: radioFacing,
+        clip: 'useRadio',
+        label: 'Tuning WCLUB 717 Radio',
+      });
+      if (povMode === 'first-person') {
+        fpTargetYaw = radioFacing;
+        fpTargetPitch = -0.22;
+      } else if (povMode === 'third-person') {
+        triggerCameraPreset('showroom');
+      }
+      if (biggs.root.position.distanceTo(radioStand) < 0.35 && currentFloor === 'downstairs') {
+        waypoints = [];
+        biggs.playClip('useRadio', 0.28);
+      }
+      emitStateSnapshot(true);
+      return;
+    }
+
+    // Classic iPod interaction: lift the iPod off its 1F or 2F dock into Biggs's left palm!
+    const useStudioIpod =
+      typeof preferUpstairsIpod === 'boolean'
+        ? preferUpstairsIpod
+        : currentFloor === 'upstairs';
+    activeIpodDock = useStudioIpod ? 'studio' : 'showroom';
+    biggs.setAudioInteractionMode('ipod');
+
+    if (useStudioIpod) {
+      activityMode = 'work';
+      targetPose = 'work';
+      activePose = 'work';
+      const studioStand = new THREE.Vector3(3.52, UPPER_Y, -0.52);
+      const studioFacing = 0.24;
+      buildPathTo({
+        floor: 'upstairs',
+        pos: studioStand,
+        facingY: studioFacing,
+        clip: 'useIpod',
+        label: 'Scrolling Biggs Classic iPod',
+      });
+      if (povMode === 'first-person') {
+        fpTargetYaw = studioFacing;
+        fpTargetPitch = -0.26;
+      } else if (povMode === 'third-person') {
+        triggerCameraPreset('upstairs');
+      }
+      if (biggs.root.position.distanceTo(studioStand) < 0.45 && currentFloor === 'upstairs') {
+        waypoints = [];
+        villa.audioProps.setIpodPickedUp('studio');
+        biggs.playClip('useIpod', 0.28);
+      }
+    } else {
+      activityMode = 'showroom';
+      targetPose = 'showroom';
+      activePose = 'showroom';
+      // 3/4 stance beside the 1F Worktable dock so BOTH hands & the glowing handheld iPod face the viewer!
+      const ipodStand = new THREE.Vector3(4.36, LOWER_Y, -0.56);
+      const ipodFacing = 0.38;
+      buildPathTo({
+        floor: 'downstairs',
+        pos: ipodStand,
+        facingY: ipodFacing,
+        clip: 'useIpod',
+        label: 'Scrolling Biggs Classic iPod',
+      });
+      if (povMode === 'first-person') {
+        fpTargetYaw = ipodFacing;
+        fpTargetPitch = -0.26;
+      } else if (povMode === 'third-person') {
+        triggerCameraPreset('showroom');
+      }
+      if (biggs.root.position.distanceTo(ipodStand) < 0.45 && currentFloor === 'downstairs') {
+        waypoints = [];
+        villa.audioProps.setIpodPickedUp('showroom');
+        biggs.playClip('useIpod', 0.28);
+      }
+    }
+    emitStateSnapshot(true);
+  }
+
   function commandShowroomStop(stopIdx: number, itemLabel?: string) {
     showroomStopIndex = ((stopIdx % SHOWROOM_SHOP_STOPS.length) + SHOWROOM_SHOP_STOPS.length) % SHOWROOM_SHOP_STOPS.length;
     showroomWanderTimer = 0;
@@ -1043,26 +1172,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         }
         if (rawAction === 'radio' || rawAction === 'ipod') {
           const isUpstairsIpod = rawAction === 'ipod' && /studio/i.test(label);
-          if (isUpstairsIpod) {
-            activityMode = 'work';
-            targetPose = 'work';
-            activePose = 'work';
-            buildPathTo(POSE_TARGETS.work);
-            if (povMode === 'third-person') triggerCameraPreset('upstairs');
-          } else {
-            activityMode = 'showroom';
-            targetPose = 'showroom';
-            activePose = 'showroom';
-            showroomFocusHoldTimer = 14;
-            buildPathTo({
-              floor: 'downstairs',
-              pos: new THREE.Vector3(rawAction === 'radio' ? 3.74 : 4.46, LOWER_Y, -0.42),
-              facingY: Math.PI,
-              clip: 'showroom',
-              label: rawAction === 'radio' ? 'Tuning WCLUB 717 Radio' : 'Queueing Biggs Classic iPod',
-            });
-            if (povMode === 'third-person') triggerCameraPreset('showroom');
-          }
+          applyAudioInteraction(rawAction, isUpstairsIpod);
           options.onOpenAudioDevice?.(rawAction);
           return;
         }
@@ -1348,6 +1458,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         waypoints.shift();
         if (waypoints.length === 0) {
           currentFloor = arrivalFloor;
+          if (arrivalClip === 'useIpod' && activeIpodDock) {
+            villa.audioProps.setIpodPickedUp(activeIpodDock);
+          }
           biggs.playClip(arrivalClip, 0.34);
           syncBiggsShoppingBag(false);
           emitStateSnapshot();
@@ -1384,6 +1497,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         activityMode === 'showroom' &&
         currentFloor === 'downstairs' &&
         !holdingItemSpec &&
+        !activeAudioInteraction &&
         povMode !== 'first-person'
       ) {
         if (showroomFocusHoldTimer > 0) {
@@ -1414,12 +1528,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.merchRack.update(elapsed);
     villa.audioProps.update(elapsed, runtimeSync.isPlayingMusic);
 
-    // 4. Advance AnimationMixer & secondary motion
+    // 4. Advance AnimationMixer & secondary motion (with live music rhythm for hands!)
     biggs.mixer.update(dt);
     biggs.updateSecondaryMotion(
       elapsed,
       biggs.getCurrentClip() === 'sleep' && waypoints.length === 0,
-      dt
+      dt,
+      runtimeSync.isPlayingMusic
     );
 
     // 4b. Sync Perspective Camera for Full 360° 1st-Person POV & 2nd-Person Orbit POV
@@ -1580,6 +1695,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       });
     },
     holdUpShowroomItem: (spec, slotIndex = 0) => {
+      if (activeAudioInteraction) {
+        applyAudioInteraction(null);
+      }
       activityMode = 'showroom';
       holdingItemSpec = spec;
       holdingItemFlipped = false;
@@ -1763,6 +1881,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setCareerEnergyRatio: (ratio) => {
       biggs.setPlumbobEnergyRatio(ratio);
     },
+    setAudioInteraction: (device) => {
+      applyAudioInteraction(device);
+    },
+    triggerAudioGesture: (kind) => {
+      biggs.triggerAudioHandGesture(kind);
+      if (kind === 'tune' || activeAudioInteraction === 'radio') {
+        villa.audioProps.pulseRadioKnob(kind === 'tune' ? 1 : -1);
+      }
+    },
     resetCamera: () => triggerCameraPreset('hero'),
     dispose: () => {
       disposed = true;
@@ -1780,6 +1907,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
       biggs.mixer.stopAllAction();
+      biggs.dispose();
       villa.merchRack.dispose();
       villa.audioProps.dispose();
       merchTextureCache.forEach((t) => t.dispose());

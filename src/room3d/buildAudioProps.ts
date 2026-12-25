@@ -4,6 +4,8 @@ export interface VillaAudioPropsHandle {
   radioGroup: THREE.Group;
   ipodShowroomGroup: THREE.Group;
   ipodStudioGroup: THREE.Group;
+  setIpodPickedUp: (location: 'showroom' | 'studio' | null) => void;
+  pulseRadioKnob: (direction?: number) => void;
   update: (elapsed: number, isPlayingMusic: boolean) => void;
   dispose: () => void;
 }
@@ -304,14 +306,28 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     eqBars.push(bar);
   }
 
-  // Tactile chrome tuning & volume rotary knobs on top deck
+  // Tactile chrome & gold tuning/volume rotary knobs on top deck (gold FM knob is rotary-animated!)
+  let radioTuningKnobPivot: THREE.Group | null = null;
   [-0.08, 0.08, 0.14].forEach((kx, idx) => {
+    const knobPivot = new THREE.Group();
+    knobPivot.position.set(kx, 0.302, 0.045);
+    const radius = idx === 2 ? 0.019 : 0.014;
     const knob = new THREE.Mesh(
-      new THREE.CylinderGeometry(idx === 2 ? 0.018 : 0.014, idx === 2 ? 0.018 : 0.014, 0.024, 12),
+      new THREE.CylinderGeometry(radius, radius, 0.026, 14),
       idx === 2 ? brushedGoldMat : brushedAluminumMat
     );
-    knob.position.set(kx, 0.302, 0.045);
-    radioGroup.add(knob);
+    knobPivot.add(knob);
+    // Visible tactile index notch on top of each knob so twisting is unmistakable
+    const notch = new THREE.Mesh(
+      new THREE.BoxGeometry(0.004, 0.004, radius * 0.85),
+      chassisDarkMat
+    );
+    notch.position.set(0, 0.014, radius * 0.32);
+    knobPivot.add(notch);
+    radioGroup.add(knobPivot);
+    if (idx === 2) {
+      radioTuningKnobPivot = knobPivot;
+    }
   });
 
   // Glowing ON AIR LED indicator
@@ -358,7 +374,9 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     metalness: 0.04,
   });
 
-  const buildIpodDockInstance = (name: string): THREE.Group => {
+  const buildIpodDockInstance = (
+    name: string
+  ): { group: THREE.Group; ipodPivot: THREE.Group } => {
     const g = new THREE.Group();
     g.name = name;
 
@@ -373,6 +391,11 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     const dockGrille = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.036, 0.012), speakerMeshMat);
     dockGrille.position.set(0, 0.034, 0.092);
     g.add(dockGrille);
+
+    // Recessed dark 30-pin dock slot visible when Biggs picks up the iPod!
+    const dockSlot = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.01, 0.04), speakerMeshMat);
+    dockSlot.position.set(0, 0.067, -0.01);
+    g.add(dockSlot);
 
     // Tiny glowing status LED on dock front
     const dockLed = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), ipodLedMat);
@@ -415,13 +438,32 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     hitbox.position.set(0, 0.18, 0);
     g.add(hitbox);
 
-    return g;
+    return { group: g, ipodPivot };
   };
 
-  const ipodShowroomGroup = buildIpodDockInstance('BiggsShowroomIpod');
-  const ipodStudioGroup = buildIpodDockInstance('BiggsStudioIpod');
+  const showroomIpod = buildIpodDockInstance('BiggsShowroomIpod');
+  const studioIpod = buildIpodDockInstance('BiggsStudioIpod');
+  const ipodShowroomGroup = showroomIpod.group;
+  const ipodStudioGroup = studioIpod.group;
+
+  let knobTargetRot = 0;
+  let knobCurrentRot = 0;
+
+  const setIpodPickedUp = (location: 'showroom' | 'studio' | null) => {
+    showroomIpod.ipodPivot.visible = location !== 'showroom';
+    studioIpod.ipodPivot.visible = location !== 'studio';
+  };
+
+  const pulseRadioKnob = (direction = 1) => {
+    knobTargetRot += (direction >= 0 ? 1 : -1) * 0.72;
+  };
 
   const update = (elapsed: number, isPlayingMusic: boolean) => {
+    if (radioTuningKnobPivot) {
+      knobCurrentRot = THREE.MathUtils.lerp(knobCurrentRot, knobTargetRot, 0.16);
+      radioTuningKnobPivot.rotation.y = knobCurrentRot;
+    }
+
     if (isPlayingMusic) {
       // Rhythmic 118 BPM groove pulse for woofers, EQ bars, and dial glow
       const beat = Math.pow(Math.abs(Math.sin(elapsed * 6.18)), 3);
@@ -467,6 +509,8 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     radioGroup,
     ipodShowroomGroup,
     ipodStudioGroup,
+    setIpodPickedUp,
+    pulseRadioKnob,
     update,
     dispose,
   };
