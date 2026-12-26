@@ -409,8 +409,6 @@ export default function App() {
     }
   });
   const [bagOpenSeq, setBagOpenSeq] = useState(0);
-  const [pendingDressUpTryOnItemId, setPendingDressUpTryOnItemId] = useState<string | null>(null);
-  const [dressUpTryOnSeq, setDressUpTryOnSeq] = useState(0);
   const [unifiedBagCount, setUnifiedBagCount] = useState<number>(() => getUnifiedBagCount());
 
   useEffect(() => {
@@ -552,8 +550,6 @@ export default function App() {
     if (activeModal !== 'shop') {
       setShopFullscreen(false);
       setOpenBagDrawerOnShop(false);
-      // Otherwise the last piece tried on would be worn again next time Merch opens
-      setPendingDressUpTryOnItemId(null);
     }
   }, [activeModal]);
   useEffect(() => {
@@ -3787,7 +3783,7 @@ export default function App() {
       if (e.key === 'Escape') {
         if (
           e.defaultPrevented ||
-          document.querySelector('[data-dressup-submodal="true"]')
+          document.querySelector('[data-dressup-submodal="true"], [data-villa-dressup="true"]')
         ) {
           return;
         }
@@ -4170,6 +4166,27 @@ export default function App() {
     } finally {
       setSubmittingNewsletter(false);
     }
+  };
+
+  // Who is playing the Dress-Up Game, shared by the Merch page and the villa mirror
+  const dressUpPlayerProps = {
+    hasProfile: Boolean(listenerProfile),
+    isVipMember: Boolean(memberProfile),
+    defaultCustomerName: listenerProfile?.displayName || currentUser?.displayName || '',
+    defaultCustomerEmail: memberProfile?.email || currentUser?.email || '',
+    currentUser,
+    memberHandle: listenerProfile?.handle,
+    profileWinsCount: listenerProfile?.winsCount ?? 0,
+    onSignInGoogle: async () => {
+      const user = await signInWithGoogleCommunity();
+      if (user && !user.isAnonymous) {
+        setCurrentUser(user);
+      }
+    },
+    onAdvertiseBrand: () => {
+      setShopFullscreen(false);
+      openBookMe({ type: 'Virtual Brand Ambassador' });
+    },
   };
 
   return (
@@ -4864,27 +4881,9 @@ export default function App() {
                   onQuickDropSignup={handleQuickDropSignup}
                   initialBagOpen={openBagDrawerOnShop}
                   bagOpenSeq={bagOpenSeq}
-                  initialTryOnItemId={pendingDressUpTryOnItemId}
-                  tryOnSeq={dressUpTryOnSeq}
                   isStudioFullscreen={shopFullscreen}
                   onToggleStudioFullscreen={setShopFullscreen}
-                  hasProfile={Boolean(listenerProfile)}
-                  isVipMember={Boolean(memberProfile)}
-                  defaultCustomerName={listenerProfile?.displayName || currentUser?.displayName || ''}
-                  defaultCustomerEmail={memberProfile?.email || currentUser?.email || ''}
-                  currentUser={currentUser}
-                  memberHandle={listenerProfile?.handle}
-                  profileWinsCount={listenerProfile?.winsCount ?? 0}
-                  onSignInGoogle={async () => {
-                    const user = await signInWithGoogleCommunity();
-                    if (user && !user.isAnonymous) {
-                      setCurrentUser(user);
-                    }
-                  }}
-                  onAdvertiseBrand={() => {
-                    setShopFullscreen(false);
-                    openBookMe({ type: 'Virtual Brand Ambassador' });
-                  }}
+                  {...dressUpPlayerProps}
                 />
               )}
 
@@ -4894,13 +4893,20 @@ export default function App() {
                     setActiveModal(null);
                     triggerHaptic(8);
                   }}
-                  onOpenDressUpWithItem={(itemId) => {
-                    setPendingDressUpTryOnItemId(itemId);
-                    setDressUpTryOnSeq((s) => s + 1);
-                    setOpenBagDrawerOnShop(false);
-                    setActiveModal('shop');
-                    triggerHaptic(8);
-                  }}
+                  renderDressUp={({ itemId, seq, isFullscreen, onFullscreenChange }) => (
+                    <MerchShopModal
+                      activeOutfitId={activeOutfitId}
+                      onSelectOutfit={setActiveOutfitId}
+                      onNavigateModal={openModalView}
+                      onTriggerHaptic={() => triggerHaptic(8)}
+                      onQuickDropSignup={handleQuickDropSignup}
+                      initialTryOnItemId={itemId}
+                      tryOnSeq={seq}
+                      isStudioFullscreen={isFullscreen}
+                      onToggleStudioFullscreen={onFullscreenChange}
+                      {...dressUpPlayerProps}
+                    />
+                  )}
                   onOpenSocialApp={() => {
                     setActiveModal('media');
                     triggerHaptic(8);

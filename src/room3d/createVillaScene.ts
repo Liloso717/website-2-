@@ -62,6 +62,10 @@ export interface VillaSceneController {
   setCareerEnergyRatio: (ratio: number) => void;
   setAudioInteraction: (device: 'radio' | 'ipod' | null) => void;
   triggerAudioGesture: (kind: BiggsAudioHandGesture) => void;
+  /** Biggs walks to the showroom mirror; onMirrorReached fires once he's facing it. */
+  goToMirror: () => void;
+  /** Stops drawing and frees most of the picture memory while something covers the villa. */
+  setPaused: (paused: boolean) => void;
   resetCamera: () => void;
   dispose: () => void;
 }
@@ -79,6 +83,7 @@ export interface VillaSceneOptions {
   onToast?: (message: string) => void;
   onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
   onOpenLookbook?: () => void;
+  onMirrorReached?: (heldItemId: string | null) => void;
   onOpenAudioDevice?: (device: 'radio' | 'ipod') => void;
   onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
 }
@@ -116,6 +121,24 @@ const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
     label: 'Jewelry Display Case',
   },
 ];
+
+// Standing in front of each showroom mirror, facing the glass
+const MIRROR_STOPS: Record<'main' | 'corner', PoseTarget> = {
+  main: {
+    floor: 'downstairs',
+    pos: new THREE.Vector3(2.55, LOWER_Y, -2.45),
+    facingY: Math.PI,
+    clip: 'showroom',
+    label: 'Backlit Showroom Mirror',
+  },
+  corner: {
+    floor: 'downstairs',
+    pos: new THREE.Vector3(4.3, LOWER_Y, -2.12),
+    facingY: Math.PI * 0.56,
+    clip: 'showroom',
+    label: 'Corner Fit Mirror',
+  },
+};
 
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   window: {
@@ -499,6 +522,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let showroomStopIndex = 0;
   let showroomWanderTimer = 0;
   let showroomFocusHoldTimer = 0;
+  /** Seconds spent facing the mirror, or null when he isn't on his way to one. */
+  let mirrorWait: number | null = null;
+  /** Walking up to a mirror by hand opens it once, until you step away again. */
+  let mirrorArmed = true;
+  let paused = false;
   let inspectedItemLabel: string | null = null;
   let highlightedLockerBayIndex = -1;
   let bagItemCount = Math.max(0, options.initialBagCount ?? 0);
@@ -616,7 +644,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     path.push({ x: toX, y: UPPER_Y, z: toZ });
   }
 
+  function walkToMirror(which: 'main' | 'corner') {
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    activityMode = 'showroom';
+    targetPose = 'showroom';
+    activePose = 'showroom';
+    showroomWanderTimer = 0;
+    showroomFocusHoldTimer = 14;
+    buildPathTo(MIRROR_STOPS[which]);
+    mirrorWait = 0;
+    mirrorArmed = false;
+    if (povMode === 'third-person') triggerCameraPreset('showroom');
+    options.onToast?.('Heading to the mirror');
+  }
+
   function buildPathTo(destination: PoseTarget) {
+    mirrorWait = null; // any new destination cancels a mirror visit
     const start = biggs.root.position.clone();
     const startFloor: 'upstairs' | 'downstairs' = start.y > 1.85 ? 'upstairs' : 'downstairs';
     const path: Waypoint[] = [];
@@ -1150,6 +1193,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   const onKeyDown = (ev: KeyboardEvent) => {
+    if (paused) return;
     const target = ev.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
       return;
@@ -1224,19 +1268,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             options.onOpenShowroomShop?.(label, lockerBayIndex);
             return;
           }
-          const isMirror = /mirror/i.test(label);
+          if (/mirror/i.test(label)) {
+            walkToMirror(/corner/i.test(label) ? 'corner' : 'main');
+            return;
+          }
           const isChair = /chair/i.test(label);
-          const spotIdx = isMirror
-            ? 2
-            : /table|mannequin/i.test(label)
+          const spotIdx = /table|mannequin/i.test(label)
             ? 1
             : /jewelry|vitrine/i.test(label)
             ? 3
             : 0;
-          if (isMirror || isChair) {
+          if (isChair) {
             commandShowroomStop(spotIdx);
             if (povMode === 'third-person') triggerCameraPreset('showroom');
-            options.onToast?.(isMirror ? `Checking the ${label}` : `Resting by ${label}`);
+            options.onToast?.(`Resting by ${label}`);
             return;
           }
           options.onToast?.(merchLabel ? `Picked up ${merchLabel}` : `Picked up from ${label}`);
@@ -1292,6 +1337,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fpCamera.aspect = aspect;
     fpCamera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    // Resizing blanks the picture, and nothing redraws it while paused
+    if (paused) renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
   };
   const resizeObserver = new ResizeObserver(handleResize);
   resizeObserver.observe(container);
@@ -1475,8 +1522,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   };
 
+  const setPaused = (next: boolean) => {
+    if (disposed || next === paused) return;
+    paused = next;
+    pressedKeys.clear();
+    sharp = false;
+    stillFor = 0;
+    if (paused) {
+      cancelAnimationFrame(rafId);
+      renderer.setPixelRatio(0.75);
+      renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
+    } else {
+      renderer.setPixelRatio(movingRatio);
+      clock.getDelta(); // skip the time spent paused
+      animate();
+    }
+  };
+
   const animate = () => {
-    if (disposed) return;
+    if (disposed || paused) return;
     rafId = requestAnimationFrame(animate);
 
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -1562,6 +1626,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       biggs.root.rotation.y += diff * Math.min(1, dt * 7);
+
+      // At the mirror: a beat to face the glass, then the Dress-Up Game opens
+      if (mirrorWait !== null) {
+        if (mirrorWait === 0 && povMode === 'first-person') {
+          const turn = arrivalFacingY - fpTargetYaw;
+          fpTargetYaw += Math.atan2(Math.sin(turn), Math.cos(turn));
+          fpTargetPitch = 0;
+        }
+        mirrorWait += dt;
+        if (mirrorWait > 0.6) {
+          mirrorWait = null;
+          options.onMirrorReached?.(holdingItemSpec?.itemId ?? null);
+        }
+      }
 
       if (activityMode === 'walk') {
         patrolTimer += dt;
@@ -1723,6 +1801,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           }
         }
         focusedPropLabel = nextLabel;
+
+        // Walked up to a mirror by hand and looking into it
+        const mirrorGap = Math.min(
+          ...Object.values(MIRROR_STOPS).map((stop) =>
+            Math.hypot(biggs.root.position.x - stop.pos.x, biggs.root.position.z - stop.pos.z)
+          )
+        );
+        if (currentFloor !== 'downstairs' || mirrorGap > 1.3) {
+          mirrorArmed = true;
+        } else if (
+          mirrorArmed &&
+          mirrorGap < 0.6 &&
+          waypoints.length === 0 &&
+          nextLabel &&
+          /mirror/i.test(nextLabel)
+        ) {
+          mirrorArmed = false;
+          options.onMirrorReached?.(holdingItemSpec?.itemId ?? null);
+        }
       }
 
       if (Math.abs(fpCamera.fov - fpTargetFov) > 0.05) {
@@ -2016,6 +2113,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (povMode === 'third-person') triggerCameraPreset('showroom');
       emitStateSnapshot(true);
     },
+    goToMirror: () => walkToMirror('main'),
+    setPaused,
     inspectShowroomItem: (slotIndex, itemTitle) => {
       activityMode = 'showroom';
       const stopIdx = slotIndex % SHOWROOM_SHOP_STOPS.length;
