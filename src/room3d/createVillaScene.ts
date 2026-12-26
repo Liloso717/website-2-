@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import { buildPropMarker, MARKER_PX, type PropIcon } from './buildPropMarkers';
 import { createVillaNav, type NavFloor } from './villaNav';
+import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
 import { buildVillaArchitecture } from './buildArchitecture';
@@ -387,6 +388,26 @@ const SHOWROOM_PHONE_VIEW = {
   zoom: 2.5,
 };
 
+const QUALITY_KEY = 'wcb-villa-quality';
+
+/** Starts at the level this device settled on last time, so it doesn't stutter first every visit. */
+function loadQuality(levels: number): number {
+  try {
+    const saved = Number(window.localStorage.getItem(QUALITY_KEY));
+    return Number.isInteger(saved) ? Math.min(Math.max(saved, 0), levels - 1) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveQuality(level: number) {
+  try {
+    window.localStorage.setItem(QUALITY_KEY, String(level));
+  } catch {
+    // Private browsing: it just measures again next time
+  }
+}
+
 export function createVillaScene(options: VillaSceneOptions): VillaSceneController {
   const { container } = options;
   const isMobile = window.innerWidth < 768;
@@ -400,12 +421,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     powerPreference: 'high-performance',
   });
   // Draws lighter while the view moves, then sharpens once it settles (see updateSharpness)
-  const movingRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-  const stillRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 2.5 : 2);
-  renderer.setPixelRatio(movingRatio);
+  const screenRatio = window.devicePixelRatio || 1;
+  // Each step is lighter than the last. Slow phones settle on the one they can keep up with
+  const RATIO_STEPS = (isMobile ? [1.5, 1.25, 1, 0.8] : [2, 1.5, 1.25, 1]).map((q) => Math.min(screenRatio, q));
+  let quality = loadQuality(RATIO_STEPS.length);
+  const stillRatio = Math.min(screenRatio, isMobile ? 2.5 : 2);
+  renderer.setPixelRatio(RATIO_STEPS[quality]);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Redrawn only when something that casts one has moved (see updateShadows)
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1911,6 +1938,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     cars.headlightSpots.forEach((sp) => {
       sp.intensity = pal.carLightsOn || flashPulse > 1 ? 3.6 : 0;
     });
+    if (isMobile) {
+      // Every lamp is worked out for every pixel, so phones only pay for the outdoor ones after dark
+      villa.exteriorLights.forEach((l) => (l.visible = pal.carLightsOn));
+      cars.headlightSpots.forEach((l) => (l.visible = pal.carLightsOn));
+    }
 
     villa.cobblestoneMat.roughness = THREE.MathUtils.lerp(
       villa.cobblestoneMat.roughness,
@@ -1983,14 +2015,88 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   });
 
+  // ---------- Lighter to draw ----------
+  const audio = villa.audioProps;
+  batchStatic(villa.group, [
+    villa.cutawayRoofGroup,
+    villa.merchRack.group,
+    villa.bookingFolder,
+    audio.radioGroup,
+    audio.ipodShowroomGroup,
+    audio.ipodStudioGroup,
+    ...villa.lockerBays.map((bay) => bay.garmentMesh),
+    ...villa.frontGlassMeshes,
+    ...villa.grassBlades,
+  ]);
+  batchStatic(villa.cutawayRoofGroup);
+  villa.grassBlades.forEach((plant) => batchStatic(plant));
+  batchStatic(cars.group);
+  raycaster.layers.enable(TAP_ONLY_LAYER);
+
+  // Fingers, laces and the like are too small for their shadows to be seen
+  biggs.root.traverse((obj: any) => {
+    if (!obj.isMesh || !obj.castShadow) return;
+    if (!obj.geometry.boundingSphere) obj.geometry.computeBoundingSphere();
+    if (obj.geometry.boundingSphere.radius < 0.035) obj.castShadow = false;
+  });
+
+  if (isMobile) {
+    fpDetailLight.visible = false;
+    // The big window panes don't need a second glossy layer
+    scene.traverse((obj: any) => {
+      if (obj.material?.isMeshPhysicalMaterial && obj.material.transparent) obj.material.clearcoat = 0;
+    });
+  }
+
   let sharp = false;
-  let canSharpen = stillRatio > movingRatio;
+  let canSharpen = quality === 0 && stillRatio > RATIO_STEPS[0];
   let stillFor = 0;
   let slowFor = 0;
+  let smoothFor = 0;
+  let triedBetter = false;
+  let lastTick = 0;
+  let age = 0;
   const lastView = { x: 0, y: 0, z: 0, qx: 0, qy: 0, zoom: 0 };
+
+  const setQuality = (level: number) => {
+    quality = level;
+    sharp = false;
+    canSharpen = level === 0 && stillRatio > RATIO_STEPS[0];
+    slowFor = 0;
+    smoothFor = 0;
+    renderer.setPixelRatio(RATIO_STEPS[level]);
+    saveQuality(level);
+  };
+
+  /** Keeps an eye on the real frame rate and moves the sharpness down (or once back up) to suit. */
+  const watchSpeed = (now: number) => {
+    const gap = (now - lastTick) / 1000;
+    lastTick = now;
+    // The first seconds are loading, and a long gap is a switched tab. A steady 30 a second is fine:
+    // Low Power Mode holds every phone there, and a blurrier picture wouldn't speed it up
+    if (gap > 0.25 || (age += gap) < 3) return;
+    slowFor = gap > (sharp ? 0.03 : 0.038) ? slowFor + gap : Math.max(0, slowFor - gap * 2);
+    smoothFor = gap < 0.02 ? smoothFor + gap : 0;
+    if (slowFor > (sharp ? 0.8 : 1.4)) {
+      if (sharp) {
+        // Too much for this phone: stay on the lighter picture from now on
+        sharp = false;
+        canSharpen = false;
+        slowFor = 0;
+        renderer.setPixelRatio(RATIO_STEPS[quality]);
+      } else if (quality < RATIO_STEPS.length - 1) {
+        setQuality(quality + 1);
+      } else {
+        slowFor = 0;
+      }
+    } else if (quality > 0 && !triedBetter && smoothFor > 10) {
+      triedBetter = true;
+      setQuality(quality - 1);
+    }
+  };
+
   /** Full sharpness while the camera is still; back to the lighter size as soon as it moves. */
   const updateSharpness = (cam: THREE.Object3D, frameSeconds: number) => {
-    if (!canSharpen) return;
     const { position: v, quaternion: q, zoom } = cam;
     const moved =
       Math.abs(v.x - lastView.x) + Math.abs(v.y - lastView.y) + Math.abs(v.z - lastView.z) > 0.004 ||
@@ -1999,19 +2105,28 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     Object.assign(lastView, { x: v.x, y: v.y, z: v.z, qx: q.x, qy: q.y, zoom });
     stillFor = moved ? 0 : stillFor + frameSeconds;
 
-    if (sharp) {
-      // Below about 35 frames a second for a while: this phone can't afford it, so stop trying
-      slowFor = frameSeconds > 0.028 ? slowFor + frameSeconds : Math.max(0, slowFor - frameSeconds * 2);
-      if (slowFor > 0.8) canSharpen = false;
-    }
     const want = canSharpen && stillFor > 0.4;
     if (want !== sharp) {
       sharp = want;
       slowFor = 0;
-      renderer.setPixelRatio(sharp ? stillRatio : movingRatio);
+      renderer.setPixelRatio(sharp ? stillRatio : RATIO_STEPS[quality]);
     }
   };
 
+  /** Biggs is walking, dancing or busy with his hands */
+  const isActive = () =>
+    waypoints.length > 0 || biggs.getCurrentClip() === 'dance' || writing || pressedKeys.size > 0 || camTransition !== null;
+
+  let shadowAge = 0;
+  const updateShadows = (dt: number) => {
+    shadowAge += dt;
+    const every = isActive() ? (isMobile ? (quality > 1 ? 0.1 : 0.045) : 0) : age < 6 ? 0.1 : 0.5;
+    if (shadowAge < every) return;
+    shadowAge = 0;
+    renderer.shadowMap.needsUpdate = true;
+  };
+
+  let skipFrame = false;
   const setPaused = (next: boolean) => {
     if (disposed || next === paused) return;
     paused = next;
@@ -2023,7 +2138,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       renderer.setPixelRatio(0.75);
       renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
     } else {
-      renderer.setPixelRatio(movingRatio);
+      renderer.setPixelRatio(RATIO_STEPS[quality]);
       clock.getDelta(); // skip the time spent paused
       animate();
     }
@@ -2032,6 +2147,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const animate = () => {
     if (disposed || paused) return;
     rafId = requestAnimationFrame(animate);
+    watchSpeed(performance.now());
+    // Nothing going on: half the frames look the same and save battery and heat on a phone
+    skipFrame = isMobile && stillFor > 1.2 && !fpDragActive && !isActive() && !skipFrame;
+    if (skipFrame) return;
 
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.getElapsedTime();
@@ -2411,6 +2530,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const activeCam = isPerspectivePov() ? fpCamera : camera;
     updateThingsToUse(activeCam, dt, elapsed);
     updateSharpness(activeCam, dt);
+    updateShadows(dt);
     renderer.render(scene, activeCam);
 
     // 6. Project world-anchored overhead player HUD coordinates (hidden in 1st POV or sleeping)
