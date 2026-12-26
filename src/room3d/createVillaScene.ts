@@ -94,8 +94,9 @@ const LOWER_Y = 0.06;
 const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
   {
     floor: 'downstairs',
-    pos: new THREE.Vector3(2.85, LOWER_Y, -0.35),
-    facingY: 0.35,
+    // Far enough back to see the whole rack in first person
+    pos: new THREE.Vector3(2.85, LOWER_Y, -1.35),
+    facingY: 0.2,
     clip: 'showroom',
     label: '1F Streetwear Rack',
   },
@@ -255,10 +256,56 @@ const TIME_PALETTES: Record<
   },
 };
 
-const CAMERA_PRESETS: Record<
-  CameraPreset,
-  { pos: THREE.Vector3; target: THREE.Vector3; zoom: number }
-> = {
+interface CameraView {
+  pos: THREE.Vector3;
+  target: THREE.Vector3;
+  zoom?: number;
+  /** Width and height in metres to fit on screen, instead of a fixed zoom */
+  fit?: [number, number];
+  /** Standing in the room: whatever is behind the camera is left out, walls included */
+  inside?: boolean;
+}
+
+const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
+  front: {
+    pos: new THREE.Vector3(-0.2, 4.2, 16),
+    target: new THREE.Vector3(-0.2, 3.1, 0),
+    fit: [14.5, 9.5],
+  },
+  side: {
+    pos: new THREE.Vector3(15.5, 6.4, 9),
+    target: new THREE.Vector3(1.2, 2.9, 0.2),
+    fit: [12.5, 9.5],
+  },
+  above: {
+    pos: new THREE.Vector3(-3, 18, 7),
+    target: new THREE.Vector3(-0.2, 1.5, 0.8),
+    fit: [15, 13],
+  },
+  rack: {
+    pos: new THREE.Vector3(2.6, 1.95, -2.2),
+    target: new THREE.Vector3(3.25, 1.22, 0.72),
+    fit: [2.35, 2.5],
+    inside: true,
+  },
+  lockers: {
+    pos: new THREE.Vector3(2.9, 2.2, 0.35),
+    target: new THREE.Vector3(2.75, 1.42, -3.4),
+    fit: [4.4, 3.2],
+    inside: true,
+  },
+  studio: {
+    pos: new THREE.Vector3(2.0, 5.7, -1.9),
+    target: new THREE.Vector3(4.1, 4.5, 0.35),
+    fit: [2.6, 2.6],
+    inside: true,
+  },
+  bedroom: {
+    pos: new THREE.Vector3(2.7, 5.75, -0.2),
+    target: new THREE.Vector3(4.2, 4.6, -3),
+    fit: [3.1, 3.2],
+    inside: true,
+  },
   hero: {
     pos: new THREE.Vector3(-12.2, 9.6, 15.8),
     target: new THREE.Vector3(-0.2, 2.35, 0.55),
@@ -345,7 +392,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     90
   );
   camera.position.copy(startPreset.pos);
-  camera.zoom = startPreset.zoom;
+  camera.zoom = startPreset.zoom ?? 1;
   camera.updateProjectionMatrix();
 
   const fpCamera = new THREE.PerspectiveCamera(56, initAspect, 0.025, 85);
@@ -358,7 +405,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   controls.dampingFactor = 0.065;
   controls.target.copy(startPreset.target);
   controls.minZoom = 0.58;
-  controls.maxZoom = 3.6;
+  controls.maxZoom = 7;
   controls.minAzimuthAngle = -Infinity;
   controls.maxAzimuthAngle = Infinity;
   controls.minPolarAngle = 0.08;
@@ -987,19 +1034,32 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (isPerspectivePov()) {
       applyPovMode('third-person', false);
     }
-    const p = preset === 'showroom' && getAspect() < 0.8 ? SHOWROOM_PHONE_VIEW : CAMERA_PRESETS[preset];
+    const p: CameraView =
+      preset === 'showroom' && getAspect() < 0.8 ? SHOWROOM_PHONE_VIEW : CAMERA_PRESETS[preset];
+    const zoom = p.fit
+      ? Math.min((camera.right - camera.left) / p.fit[0], (camera.top - camera.bottom) / p.fit[1])
+      : p.zoom ?? 1;
+    setViewInside(false);
     camTransition = {
       startPos: camera.position.clone(),
       endPos: p.pos.clone(),
       startTarget: controls.target.clone(),
       endTarget: p.target.clone(),
       startZoom: camera.zoom,
-      endZoom: p.zoom,
+      endZoom: zoom,
       t: 0,
+      onComplete: () => setViewInside(Boolean(p.inside)),
     };
   }
 
+  /** Normally the camera also draws what's behind it, which from inside a room would be the wall. */
+  function setViewInside(inside: boolean) {
+    camera.near = inside ? 0.01 : -40;
+    camera.updateProjectionMatrix();
+  }
+
   function triggerThirdPersonBiggsFocus(zoomLevel = 2.18) {
+    setViewInside(false);
     const bx = biggs.root.position.x;
     const bz = biggs.root.position.z;
     const endTarget = new THREE.Vector3(bx, 1.05, bz - 0.15);
@@ -1014,6 +1074,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       t: 0,
       speed: 2.5,
     };
+  }
+
+  /** 2nd person normally faces Biggs. At a mirror that spot is inside the wall, so look over his shoulder. */
+  function secondPersonYaw(): number {
+    const atMirror =
+      currentFloor === 'downstairs' &&
+      Object.values(MIRROR_STOPS).some(
+        (stop) =>
+          arrivalFacingY === stop.facingY &&
+          Math.hypot(biggs.root.position.x - stop.pos.x, biggs.root.position.z - stop.pos.z) < 0.6
+      );
+    return atMirror ? Math.PI + 0.45 : 0;
   }
 
   function applyPovMode(nextMode: ShowroomPovMode, animateZoom = true) {
@@ -1068,8 +1140,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     } else if (nextMode === 'second-person') {
       const fromFirstPerson = povMode === 'first-person';
-      fpYawOffset = 0;
-      fpTargetYaw = 0;
+      fpYawOffset = secondPersonYaw();
+      fpTargetYaw = fpYawOffset;
       fpPitchOffset = 0.08;
       fpTargetPitch = 0.08;
       spOrbitDist = holdingItemSpec ? 1.85 : 2.3;
@@ -1090,7 +1162,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           onComplete: () => {
             fpPendingEnter = false;
             povMode = 'second-person';
-            const angle = biggs.root.rotation.y;
+            const angle = biggs.root.rotation.y + fpTargetYaw;
             fpCamera.position.set(
               biggs.root.position.x + Math.sin(angle) * spOrbitDist,
               biggs.root.position.y + 1.24,
@@ -1109,7 +1181,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.setFirstPersonMode(false);
         controls.enabled = false;
         if (!fromFirstPerson) {
-          const angle = biggs.root.rotation.y;
+          const angle = biggs.root.rotation.y + fpTargetYaw;
           fpCamera.position.set(
             biggs.root.position.x + Math.sin(angle) * spOrbitDist,
             biggs.root.position.y + 1.22,
@@ -1633,6 +1705,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           const turn = arrivalFacingY - fpTargetYaw;
           fpTargetYaw += Math.atan2(Math.sin(turn), Math.cos(turn));
           fpTargetPitch = 0;
+        } else if (mirrorWait === 0 && povMode === 'second-person') {
+          fpTargetYaw = secondPersonYaw();
         }
         mirrorWait += dt;
         if (mirrorWait > 0.6) {
@@ -1854,7 +1928,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.root.position.y + 0.35,
         lookY + 0.1 + Math.sin(fpPitchOffset) * dist
       );
-      const desiredZ = spLookTarget.z + Math.cos(orbitAngle) * dist * cosPitch;
+      // Stay on the room side of the back wall
+      const desiredZ = Math.max(-3.4, spLookTarget.z + Math.cos(orbitAngle) * dist * cosPitch);
       spCamPos.set(desiredX, desiredY, desiredZ);
 
       fpCamera.position.lerp(spCamPos, Math.min(1, dt * 10));

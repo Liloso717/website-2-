@@ -15,7 +15,8 @@ import { getMerchCutout } from '../dressup/utils/merchCutouts';
 /**
  * Boutique shopping rack for the villa's 1F showroom: a chrome rail with wooden
  * hangers holding real Shopify merch. Each piece is its store photo wrapped onto a
- * softly padded cloth shape. Plain tees hang there until the photos arrive.
+ * softly padded cloth shape, on both sides so it can be browsed from inside too.
+ * Plain tees hang there until the photos arrive.
  */
 
 export interface MerchRackHandle {
@@ -100,27 +101,16 @@ function clothGeometry(
   return geo;
 }
 
-/** Plain back of the piece: same outline, in the piece's average colour. */
-function backArtwork(art: HTMLCanvasElement): HTMLCanvasElement {
+/** The same picture for the far side, flipped so prints read the right way round from behind. */
+function farSideArtwork(art: HTMLCanvasElement): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(art.width / 4));
-  c.height = Math.max(1, Math.round(art.height / 4));
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return c;
-  ctx.drawImage(art, 0, 0, c.width, c.height);
-  const px = ctx.getImageData(0, 0, c.width, c.height).data;
-  const sum = [0, 0, 0];
-  let n = 0;
-  for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3] < 200) continue;
-    sum[0] += px[i];
-    sum[1] += px[i + 1];
-    sum[2] += px[i + 2];
-    n++;
-  }
-  ctx.globalCompositeOperation = 'source-in';
-  ctx.fillStyle = n > 0 ? `rgb(${sum.map((s) => Math.round(s / n)).join(',')})` : '#d8d4cc';
-  ctx.fillRect(0, 0, c.width, c.height);
+  c.width = art.width;
+  c.height = art.height;
+  const ctx = c.getContext('2d');
+  if (!ctx) return art;
+  ctx.translate(c.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(art, 0, 0);
   return c;
 }
 
@@ -301,7 +291,10 @@ export function buildMerchRack(): MerchRackHandle {
   add(group, new THREE.CylinderGeometry(0.01, 0.01, 0.12, 8), chrome, 0, RAIL_Y + 0.07, 0);
   add(group, new THREE.BoxGeometry(0.74, 0.232, 0.018), chrome, 0, RAIL_Y + 0.235, 0);
   const signMat = new THREE.MeshBasicMaterial({ map: canvasTexture(sign) });
-  add(group, new THREE.PlaneGeometry(0.71, 0.208), signMat, 0, RAIL_Y + 0.235, 0.0105, false);
+  [1, -1].forEach((side) => {
+    const face = add(group, new THREE.PlaneGeometry(0.71, 0.208), signMat, 0, RAIL_Y + 0.235, side * 0.0105, false);
+    if (side < 0) face.rotation.y = Math.PI;
+  });
 
   // ---------- Hangers and clothes ----------
   const hookGeo = new THREE.TorusGeometry(0.027, 0.0045, 6, 18, Math.PI * 1.35);
@@ -343,10 +336,10 @@ export function buildMerchRack(): MerchRackHandle {
     const scale = Math.min(max[0] / art.width, max[1] / art.height);
     const w = art.width * scale;
     const h = art.height * scale;
-    const outline = readOutline(art);
     const top = clipped ? -0.125 : -0.075;
     ([1, -1] as const).forEach((side) => {
-      const map = canvasTexture(side === 1 ? art : backArtwork(art));
+      const picture = side === 1 ? art : farSideArtwork(art);
+      const map = canvasTexture(picture);
       const mat = new THREE.MeshStandardMaterial({
         map,
         emissive: 0xffffff,
@@ -356,7 +349,7 @@ export function buildMerchRack(): MerchRackHandle {
         alphaTest: 0.5,
         side: side === 1 ? THREE.FrontSide : THREE.BackSide,
       });
-      add(spot.cloth, clothGeometry(w, h, outline, side, seed), mat, 0, top, 0);
+      add(spot.cloth, clothGeometry(w, h, readOutline(picture), side, seed), mat, 0, top, 0);
     });
     if (clipped) {
       const bar = add(spot.cloth, barGeo.clone(), chrome, 0, -0.075, 0);

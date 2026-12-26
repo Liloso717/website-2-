@@ -199,10 +199,18 @@ const WEATHER_LABELS: Record<WeatherMode, string> = {
 
 const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
   { id: 'hero', label: 'Villa' },
-  { id: 'upstairs', label: '2F Loft' },
-  { id: 'showroom', label: '1F Shop' },
+  { id: 'front', label: 'Front' },
+  { id: 'side', label: 'Side' },
+  { id: 'above', label: 'Above' },
   { id: 'cars', label: 'Cars' },
+  { id: 'showroom', label: '1F Shop' },
+  { id: 'rack', label: 'Clothes rack' },
+  { id: 'lockers', label: 'Lockers' },
+  { id: 'upstairs', label: '2F Loft' },
+  { id: 'studio', label: 'Studio desk' },
+  { id: 'bedroom', label: 'Bedroom' },
 ];
+const SHOP_ANGLES: CameraPreset[] = ['showroom', 'rack', 'lockers'];
 
 function formatSizeLabel(itemId: string, size: string): string {
   if (itemId === 'wcb-printful-bandana' && size === 'S') return 'S (pet)';
@@ -335,6 +343,7 @@ export function BiggsRoom3DModal({
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('clear');
   const [cutaway, setCutaway] = useState(false);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
+  const [anglesOpen, setAnglesOpen] = useState(false);
   const [now, setNow] = useState<Date>(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
@@ -1021,6 +1030,11 @@ export function BiggsRoom3DModal({
         return;
       }
       if (e.key === 'Escape') {
+        if (anglesOpen) {
+          e.preventDefault();
+          setAnglesOpen(false);
+          return;
+        }
         if (activeAudioDevice) {
           setActiveAudioDevice(null);
           controllerRef.current?.setAudioInteraction?.(null);
@@ -1745,7 +1759,37 @@ export function BiggsRoom3DModal({
         ) : (
           /* Minimal Single-Row Bottom Dock: POV Toggle + Camera Angles */
           <>
-          {renderDressUp && snapshot.floor === 'downstairs' && (cameraPreset === 'showroom' || snapshot.povMode !== 'third-person') && (
+          {anglesOpen && (
+            <div
+              role="group"
+              aria-label="Camera angles"
+              className={`pointer-events-auto w-full max-w-[360px] grid grid-cols-3 gap-1 p-1.5 rounded-2xl border shadow-[0_10px_32px_rgba(0,0,0,0.18)] ${glassSurface}`}
+            >
+              {CAMERA_ITEMS.map((c) => {
+                const active = cameraPreset === c.id && snapshot.povMode === 'third-person';
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (snapshot.povMode !== 'third-person') {
+                        controllerRef.current?.setPovMode('third-person');
+                      }
+                      handleCameraPreset(c.id);
+                      setAnglesOpen(false);
+                    }}
+                    className={`min-h-[40px] px-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                      active ? pillActive : pillIdle
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!anglesOpen && renderDressUp && snapshot.floor === 'downstairs' && (SHOP_ANGLES.includes(cameraPreset) || snapshot.povMode !== 'third-person') && (
             <button
               type="button"
               onClick={() => {
@@ -1811,28 +1855,25 @@ export function BiggsRoom3DModal({
             <span className={`w-px h-4 mx-0.5 shrink-0 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
 
             {/* Camera Angles */}
-            <div className="flex items-center gap-0.5 shrink-0" role="group" aria-label="Camera Angles">
-              {CAMERA_ITEMS.map((c) => {
-                const active = cameraPreset === c.id && snapshot.povMode === 'third-person';
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      if (snapshot.povMode !== 'third-person') {
-                        controllerRef.current?.setPovMode('third-person');
-                      }
-                      handleCameraPreset(c.id);
-                    }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                      active ? pillActive : pillIdle
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              aria-expanded={anglesOpen}
+              onClick={() => {
+                onTriggerHaptic?.(6);
+                setAnglesOpen((open) => !open);
+              }}
+              className={`min-h-[32px] px-3 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                anglesOpen ? pillActive : pillIdle
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>
+                {snapshot.povMode === 'third-person'
+                  ? CAMERA_ITEMS.find((c) => c.id === cameraPreset)?.label
+                  : 'Angles'}
+              </span>
+              <ChevronRight className={`w-3.5 h-3.5 transition-transform ${anglesOpen ? 'rotate-90' : '-rotate-90'}`} />
+            </button>
           </div>
           </>
         )}
