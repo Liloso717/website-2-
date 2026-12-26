@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSlidePhone } from './buildSlidePhone';
+import { buildSlidePhone, type PhoneFeed } from './buildSlidePhone';
 import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
@@ -55,6 +55,13 @@ export interface BiggsCharacterHandle {
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
   setAudioInteractionMode: (mode: 'radio' | 'ipod' | null) => void;
   updateHeldIpodTrack: (info: HeldIpodTrackDisplay) => void;
+  /** The live Now Playing picture, shared with the docked iPods */
+  ipodScreen: THREE.Texture;
+  /** What's lit up in his hands, so the camera can look at it */
+  deviceScreens: { ipod: THREE.Object3D; phone: THREE.Object3D };
+  setPhoneFeed: (feed: PhoneFeed) => void;
+  /** Turns the iPod in his hand to face whoever is looking */
+  showIpodTo: (viewer: THREE.Vector3 | null) => void;
   triggerAudioHandGesture: (kind: BiggsAudioHandGesture) => void;
   applyLiveTryOn: (
     slot: MerchTryOnSlot,
@@ -848,6 +855,7 @@ export function buildBiggsCharacter(
     metalness: 0.2,
   });
   const handheldIpodScreenMat = new THREE.MeshStandardMaterial({
+    envMapIntensity: 0.25,
     map: handheldIpodScreenTex,
     emissive: 0x93c5fd,
     emissiveMap: handheldIpodScreenTex,
@@ -871,7 +879,10 @@ export function buildBiggsCharacter(
   // Seated snugly in Biggs's anatomical left palm (handR.palm, inward = -X!)
   const heldIpodPivot = new THREE.Group();
   heldIpodPivot.name = 'BiggsHeldIpod';
-  heldIpodPivot.position.set(-0.028, -0.045, 0.006);
+  const IPOD_IN_PALM = new THREE.Vector3(-0.028, -0.045, 0.006);
+  const ipodSpot = new THREE.Vector3();
+  const ipodReach = new THREE.Vector3();
+  heldIpodPivot.position.copy(IPOD_IN_PALM);
   heldIpodPivot.rotation.set(0, -Math.PI / 2, 0);
   heldIpodPivot.visible = false;
 
@@ -949,6 +960,7 @@ export function buildBiggsCharacter(
     beltPhone.visible = !out;
   };
 
+  let ipodViewer: THREE.Vector3 | null = null;
   let audioInteractionMode: 'radio' | 'ipod' | null = null;
   let audioGestureKind: BiggsAudioHandGesture = 'press';
   let audioGestureTimer = 0;
@@ -2042,7 +2054,19 @@ export function buildBiggsCharacter(
         (isPlayingMusic ? 1.05 : 0.68) + gesturePulse * 0.45;
       handheldCenterMat.emissiveIntensity =
         audioGestureKind === 'press' ? gesturePulse * 1.4 : gesturePulse * 0.4;
-      heldIpodPivot.rotation.z = Math.sin(elapsed * 2.2) * 0.03 - ipodRecoil * 0.6;
+      heldIpodPivot.position.copy(IPOD_IN_PALM);
+      if (ipodViewer) {
+        // Held out towards whoever is looking, with his fingers behind it instead of over the screen
+        heldIpodPivot.updateWorldMatrix(true, false);
+        heldIpodPivot.getWorldPosition(ipodSpot);
+        ipodReach.copy(ipodViewer).sub(ipodSpot).normalize().multiplyScalar(0.085);
+        ipodSpot.add(ipodReach);
+        ipodSpot.y += 0.045;
+        handR.palm.worldToLocal(ipodSpot);
+        heldIpodPivot.position.copy(ipodSpot);
+        heldIpodPivot.lookAt(ipodViewer);
+      }
+      else heldIpodPivot.rotation.z = Math.sin(elapsed * 2.2) * 0.03 - ipodRecoil * 0.6;
     } else if (currentClip === 'useRadio') {
       // Elevate slightly in 1st-person POV so reaching hands over Boombox Radio are clearly framed
       if (firstPersonMode) {
@@ -2283,6 +2307,12 @@ export function buildBiggsCharacter(
     setHeldGarmentFlipped,
     setAudioInteractionMode,
     updateHeldIpodTrack: redrawHeldIpodScreen,
+    ipodScreen: handheldIpodScreenTex,
+    deviceScreens: { ipod: heldIpodScreenFace, phone: phone.screen },
+    setPhoneFeed: phone.setFeed,
+    showIpodTo: (viewer) => {
+      ipodViewer = viewer;
+    },
     triggerAudioHandGesture,
     applyLiveTryOn,
     clearLiveTryOn,

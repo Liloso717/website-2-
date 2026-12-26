@@ -7,10 +7,12 @@ import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
+import { buildCornerTv } from './buildCornerTv';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { createVideoCovers } from './videoCovers';
+import { createPcScreen } from './pcScreen';
+import { createVideoCovers, type VideoCoversHandle } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
 export interface InteractiveZoneHit {
@@ -37,7 +39,7 @@ export interface VillaArchitectureHandle {
   exteriorLights: THREE.PointLight[];
   emissiveWarmMaterials: THREE.MeshStandardMaterial[];
   cobblestoneMat: THREE.MeshStandardMaterial;
-  monitorMat: THREE.MeshStandardMaterial;
+  videoCovers: VideoCoversHandle;
   grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
   /** Furniture that isn't tappable but still has to be walked around */
@@ -906,6 +908,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const gallery = new THREE.Object3D();
   tagInteractable(gallery, { action: 'page', label: 'Museum', to: 'media' }, interactables);
   group.add(museum.group, gallery);
+  const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel, 3.2);
+  tagInteractable(cornerTv, { action: 'page', label: 'W Club TV', to: 'media' }, interactables);
+  group.add(cornerTv);
   // Concrete side cheek wall framing balcony & upstairs glass
   group.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
   // Frameless glass balcony balustrade (matching IMG_4312!)
@@ -957,17 +962,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(1.32, 0.28, 0.04, walnutMat, 0, 0.55, 0.28)
   );
   // Glowing Studio Monitor + stand + keyboard + audio interface + studio speakers
-  const monitorMat = new THREE.MeshStandardMaterial({
-    map: textures.monitorScreen,
-    emissive: 0x1c758a,
-    emissiveMap: textures.monitorScreen,
-    emissiveIntensity: 0.72,
-    roughness: 0.22,
-  });
   const monitorHousing = shadowBox(0.76, 0.42, 0.04, mullionMat, 0, 1.06, 0.14);
-  const monitorPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.36), monitorMat);
+  const monitorPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.36), createPcScreen(videoCovers));
   monitorPlane.position.set(0, 1.06, 0.118);
   monitorPlane.rotation.y = Math.PI;
+  // Tapping the screen opens what's on it; the rest of the desk sends him to work
+  [monitorPlane, monitorHousing].forEach((part) =>
+    Object.assign(part.userData, { villaAction: 'page', villaLabel: 'Studio PC', villaTo: 'media' })
+  );
   const monitorStand = shadowBox(0.08, 0.18, 0.06, chromeMat, 0, 0.85, 0.16);
   const keyboard = shadowBox(0.42, 0.025, 0.15, mullionMat, 0, 0.79, -0.1);
   // Pair of compact studio speakers flanking monitor
@@ -1245,7 +1247,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     exteriorLights,
     emissiveWarmMaterials,
     cobblestoneMat,
-    monitorMat,
+    videoCovers,
     grassBlades,
     interactables,
     merchRack,

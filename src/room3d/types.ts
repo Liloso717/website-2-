@@ -35,7 +35,8 @@ export type CameraPreset =
   | 'bedroom'
   | 'bio'
   | 'photos'
-  | 'videos';
+  | 'videos'
+  | 'tv';
 
 /** Parts of the site that open over the villa */
 export type VillaPage = 'bio' | 'media';

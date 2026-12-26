@@ -7,14 +7,17 @@ export interface VillaAudioPropsHandle {
   ipodStudioGroup: THREE.Group;
   setIpodPickedUp: (location: 'showroom' | 'studio' | null) => void;
   pulseRadioKnob: (direction?: number) => void;
+  /** The lit tuning dial, so the camera can look at it */
+  dialFace: THREE.Object3D;
+  /** Shows the same live screen on the docked iPods as on the one he picks up */
+  setIpodScreen: (screen: THREE.Texture) => void;
+  /** Puts the song on the radio's dial, or the station name when nothing is on */
+  setTrack: (title: string | null) => void;
   update: (elapsed: number, isPlayingMusic: boolean) => void;
   dispose: () => void;
 }
 
-function createRadioDialTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 160;
+function paintRadioDial(canvas: HTMLCanvasElement, title: string | null) {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const bg = ctx.createLinearGradient(0, 0, 0, 160);
@@ -40,7 +43,7 @@ function createRadioDialTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#f4d482';
     ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('WCLUB 717 · STEREO RADIO', 256, 33);
+    ctx.fillText(title ? `♪ ${title}` : 'WCLUB 717 · STEREO RADIO', 246, 33, 320);
 
     ctx.fillStyle = '#34d399';
     ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
@@ -80,91 +83,13 @@ function createRadioDialTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#fda4af';
     ctx.fillRect(223.5, 48, 2, 68);
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
 }
 
-function createIpodScreenTexture(): THREE.CanvasTexture {
+function createRadioDialTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 200;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    // Classic crisp backlit LCD background
-    const bg = ctx.createLinearGradient(0, 0, 0, 200);
-    bg.addColorStop(0, '#eef5fc');
-    bg.addColorStop(1, '#d7e4f2');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 256, 200);
-
-    // Top iPod status bar
-    const topBar = ctx.createLinearGradient(0, 0, 0, 32);
-    topBar.addColorStop(0, '#1e293b');
-    topBar.addColorStop(1, '#0f172a');
-    ctx.fillStyle = topBar;
-    ctx.fillRect(0, 0, 256, 32);
-
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('▶ Now Playing', 12, 21);
-
-    // Battery icon top-right
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(216, 10, 26, 12);
-    ctx.fillStyle = '#10b981';
-    ctx.fillRect(219, 13, 18, 6);
-
-    // Album cover tile (WCLUB emerald + gold emblem)
-    const artGrad = ctx.createLinearGradient(16, 46, 104, 134);
-    artGrad.addColorStop(0, '#0c3a3d');
-    artGrad.addColorStop(1, '#125c61');
-    ctx.fillStyle = artGrad;
-    ctx.fillRect(16, 46, 88, 88);
-    ctx.strokeStyle = '#d8b15a';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(18, 48, 84, 84);
-
-    ctx.fillStyle = '#f4d482';
-    ctx.font = '900 28px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('W', 60, 95);
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.fillText('717 CLUB', 60, 118);
-
-    // Track info right side
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('WCLUB RADIO', 116, 76);
-
-    ctx.fillStyle = '#334155';
-    ctx.font = '600 14px system-ui, -apple-system, sans-serif';
-    ctx.fillText('mrbiggs717o', 116, 100);
-
-    ctx.fillStyle = '#059669';
-    ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
-    ctx.fillText('TAP TO PLAY', 116, 122);
-
-    // Scrubber bar
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(16, 156, 224, 12);
-    const prog = ctx.createLinearGradient(16, 156, 154, 156);
-    prog.addColorStop(0, '#10b981');
-    prog.addColorStop(1, '#3b82f6');
-    ctx.fillStyle = prog;
-    ctx.fillRect(16, 156, 138, 12);
-
-    ctx.fillStyle = '#475569';
-    ctx.font = '600 11px system-ui, sans-serif';
-    ctx.fillText('1:42', 16, 186);
-    ctx.textAlign = 'right';
-    ctx.fillText('-1:18', 240, 186);
-  }
+  canvas.width = 512;
+  canvas.height = 160;
+  paintRadioDial(canvas, null);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -176,8 +101,7 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
   const disposableTextures: THREE.Texture[] = [];
 
   const dialTex = createRadioDialTexture();
-  const ipodScreenTex = createIpodScreenTexture();
-  disposableTextures.push(dialTex, ipodScreenTex);
+  disposableTextures.push(dialTex);
 
   // Shared PBR materials with distinct roughness/metalness contrast
   const chassisDarkMat = new THREE.MeshStandardMaterial({
@@ -356,9 +280,7 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
   //    Built via reusable factory for both 1F Showroom & 2F Desk
   // =========================================================
   const ipodScreenMat = new THREE.MeshStandardMaterial({
-    map: ipodScreenTex,
     emissive: 0x93c5fd,
-    emissiveMap: ipodScreenTex,
     emissiveIntensity: 0.35,
     roughness: 0.12,
     metalness: 0.05,
@@ -493,13 +415,28 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
         bar.scale.y = 0.22;
         bar.position.y = 0.077;
       });
-      dialMat.emissiveIntensity = 0.28;
+      dialMat.emissiveIntensity = 0.7;
       radioLedMat.emissive.setHex(0xf59e0b);
       radioLedMat.emissiveIntensity = 0.45;
       eqBarMat.emissiveIntensity = 0.22;
-      ipodScreenMat.emissiveIntensity = 0.3;
+      ipodScreenMat.emissiveIntensity = 0.62;
       ipodLedMat.emissiveIntensity = 0.35;
     }
+  };
+
+  let dialTitle: string | null = null;
+  const setTrack = (title: string | null) => {
+    const next = title?.trim().slice(0, 34) || null;
+    if (next === dialTitle) return;
+    dialTitle = next;
+    paintRadioDial(dialTex.image, next);
+    dialTex.needsUpdate = true;
+  };
+
+  const setIpodScreen = (screen: THREE.Texture) => {
+    ipodScreenMat.map = screen;
+    ipodScreenMat.emissiveMap = screen;
+    ipodScreenMat.needsUpdate = true;
   };
 
   const dispose = () => {
@@ -512,6 +449,9 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     ipodStudioGroup,
     setIpodPickedUp,
     pulseRadioKnob,
+    dialFace,
+    setIpodScreen,
+    setTrack,
     update,
     dispose,
   };

@@ -9,7 +9,6 @@ export interface VillaTextures {
   showroomFloor: THREE.CanvasTexture;
   biggsMonogramWall: THREE.CanvasTexture;
   biggsNeonSign: THREE.CanvasTexture;
-  monitorScreen: THREE.CanvasTexture;
   tealZebraFabric: THREE.CanvasTexture;
   ribbedTankFabric: THREE.CanvasTexture;
   washedDenimFabric: THREE.CanvasTexture;
@@ -233,30 +232,6 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   biggsNeonSign.colorSpace = THREE.SRGBColorSpace;
   biggsNeonSign.needsUpdate = true;
 
-  // 9. Studio Monitor / DAW Screen Texture
-  const [monCanvas, monCtx] = makeCanvas(512, 288);
-  monCtx.fillStyle = '#0e1420';
-  monCtx.fillRect(0, 0, 512, 288);
-  monCtx.fillStyle = '#182235';
-  monCtx.fillRect(0, 0, 512, 30);
-  monCtx.fillStyle = '#24c4d4';
-  monCtx.font = 'bold 14px monospace';
-  monCtx.fillText('WCLUB STUDIO DAW  ●  128 BPM  ·  BIGGS 717', 16, 20);
-  const trackColors = ['#22c5d4', '#f59e0b', '#ec4899', '#38bdf8', '#a855f7'];
-  for (let t = 0; t < 5; t++) {
-    const ty = 46 + t * 42;
-    monCtx.fillStyle = '#151e30';
-    monCtx.fillRect(14, ty, 484, 32);
-    monCtx.fillStyle = trackColors[t];
-    for (let b = 0; b < 32; b++) {
-      const bh = 6 + ((b * 13 + t * 7) % 22);
-      monCtx.fillRect(24 + b * 14, ty + 16 - bh / 2, 9, bh);
-    }
-  }
-  const monitorScreen = track(new THREE.CanvasTexture(monCanvas));
-  monitorScreen.colorSpace = THREE.SRGBColorSpace;
-  monitorScreen.needsUpdate = true;
-
   // 10. Outfit 1 (IMG_4644): Teal Zebra-Striped Shorts Texture
   const [tzCanvas, tzCtx] = makeCanvas(256, 256);
   tzCtx.fillStyle = '#1ea99f';
@@ -348,7 +323,6 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     showroomFloor,
     biggsMonogramWall,
     biggsNeonSign,
-    monitorScreen,
     tealZebraFabric,
     ribbedTankFabric,
     washedDenimFabric,

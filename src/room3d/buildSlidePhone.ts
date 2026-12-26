@@ -19,6 +19,17 @@ export interface SlidePhoneHandle {
   /** 0 is closed, 1 is slid open */
   setOpen: (amount: number) => void;
   getOpen: () => number;
+  /** The lit screen, so the camera can look at it */
+  screen: THREE.Object3D;
+  /** Puts the newest videos on the W Club Social feed */
+  setFeed: (feed: PhoneFeed) => void;
+}
+
+export interface PhoneFeed {
+  /** Covers side by side, `count` of them */
+  picture: HTMLCanvasElement;
+  count: number;
+  posts: { title: string; note: string }[];
 }
 
 const W = 0.098;
@@ -39,7 +50,7 @@ function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: 
 
 const font = (px: number, weight = 800) => `${weight} ${px}px "Plus Jakarta Sans", -apple-system, Arial, sans-serif`;
 
-function drawSocialScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function drawSocialScreen(ctx: CanvasRenderingContext2D, w: number, h: number, feed?: PhoneFeed) {
   // Warm cream W Club Social canvas
   ctx.fillStyle = '#faf3e1';
   ctx.fillRect(0, 0, w, h);
@@ -60,23 +71,29 @@ function drawSocialScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.font = font(23);
   ctx.fillText('W Club Social', 14, 49);
 
-  // Feed & chat cards matching W Club Social styling
-  const bubble = (x: number, y: number, bw: number, color: string, lines: number[]) => {
-    ctx.fillStyle = color;
+  // Two posts side by side: his newest videos, or blank cards until they arrive
+  [0, 1].forEach((i) => {
+    const post = feed?.posts[i];
+    const x = 12 + i * 119;
+    ctx.save();
     ctx.beginPath();
-    ctx.roundRect(x, y, bw, 22 + lines.length * 16, 13);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(27,24,21,0.14)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = color === '#ffffff' ? '#1b1815' : '#ffffff';
-    ctx.globalAlpha = 0.78;
-    lines.forEach((lw, i) => ctx.fillRect(x + 14, y + 14 + i * 16, lw, 6));
-    ctx.globalAlpha = 1;
-  };
-  bubble(12, 76, 174, '#ffffff', [132, 92]);
-  bubble(70, 140, 174, '#248f60', [130, 82]);
-  bubble(12, 204, 152, '#ffffff', [112]);
+    ctx.roundRect(x, 74, 113, 158, 10);
+    ctx.clip();
+    ctx.fillStyle = '#17757a';
+    ctx.fillRect(x, 74, 113, 158);
+    if (feed && post) {
+      const cell = feed.picture.width / feed.count;
+      const tall = (cell * 158) / 113;
+      ctx.drawImage(feed.picture, i * cell, (feed.picture.height - tall) * 0.35, cell, tall, x, 74, 113, 158);
+    }
+    ctx.restore();
+    ctx.fillStyle = '#1b1815';
+    ctx.font = font(14);
+    ctx.fillText(post?.title ?? 'Loading', x + 2, 249, 109);
+    ctx.fillStyle = '#6b5f4f';
+    ctx.font = font(11, 600);
+    ctx.fillText(post?.note ?? '@mrbiggs717o', x + 2, 264, 109);
+  });
 
   // Subtle slide-up prompt bar above gold tab bar
   ctx.fillStyle = '#ffd23f';
@@ -84,7 +101,7 @@ function drawSocialScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = '#1b1815';
   ctx.font = font(18);
   ctx.textAlign = 'center';
-  ctx.fillText('Feed   Fits   Chat', w / 2, h - 17);
+  ctx.fillText('Fits   For You   Profile', w / 2, h - 17);
 }
 
 function drawStripes(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -154,7 +171,13 @@ export function buildSlidePhone(): SlidePhoneHandle {
   group.add(top);
   add(top, softBox(W, H, 0.011, 0.005), dark, 0, 0, 0.0055);
   add(top, softBox(W + 0.003, H + 0.003, 0.004, 0.0018), gold, 0, 0, 0.0055);
-  const screenTex = printed(256, 320, drawSocialScreen);
+  // Drawn at 256 by 320, printed at twice that so it stays crisp up close
+  const paintScreen = (ctx: CanvasRenderingContext2D, feed?: PhoneFeed) => {
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.textAlign = 'left';
+    drawSocialScreen(ctx, 256, 320, feed);
+  };
+  const screenTex = printed(512, 640, (ctx) => paintScreen(ctx));
   const screenMat = new THREE.MeshStandardMaterial({
     map: screenTex,
     emissive: 0xffffff,
@@ -163,7 +186,7 @@ export function buildSlidePhone(): SlidePhoneHandle {
     roughness: 0.2,
   });
   screenMat.addEventListener('dispose', () => screenTex.dispose());
-  add(top, new THREE.PlaneGeometry(W * 0.86, W * 0.86 * 1.25), screenMat, 0, 0.022, 0.0114);
+  const screen = add(top, new THREE.PlaneGeometry(W * 0.86, W * 0.86 * 1.25), screenMat, 0, 0.022, 0.0114);
   const button = add(top, softBox(0.026, 0.026, 0.004, 0.0018), gold, 0, -0.058, 0.0122);
   button.rotation.z = Math.PI / 4;
   [-1, 1].forEach((s) => add(top, softBox(0.022, 0.011, 0.003, 0.0014), stripes, s * 0.033, -0.058, 0.0118));
@@ -191,5 +214,12 @@ export function buildSlidePhone(): SlidePhoneHandle {
       keysMat.emissiveIntensity = 0.08 + currentOpen * 0.5;
     },
     getOpen: () => currentOpen,
+    screen,
+    setFeed: (feed) => {
+      const ctx = screenTex.image.getContext('2d');
+      if (!ctx) return;
+      paintScreen(ctx, feed);
+      screenTex.needsUpdate = true;
+    },
   };
 }
