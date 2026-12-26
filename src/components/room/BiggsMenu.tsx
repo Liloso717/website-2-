@@ -26,6 +26,20 @@ interface BiggsMenuProps {
 const BASE_RADIUS_X = 112;
 const BASE_RADIUS_Y = 118;
 
+/** Evenly round the ring, or with 7 and up: one on top, then pairs down the sides so no two overlap. */
+function ringSpot(i: number, count: number): { x: number; y: number } {
+  if (count < 7) {
+    const angle = -Math.PI / 2 + (i / count) * Math.PI * 2;
+    return { x: Math.cos(angle), y: Math.sin(angle) };
+  }
+  if (i === 0) return { x: 0, y: -1 };
+  const rows = Math.ceil((count - 1) / 2);
+  const right = i <= rows;
+  const row = right ? i - 1 : count - 1 - i;
+  const y = -0.52 + (row * 1.3) / Math.max(1, rows - 1);
+  return { x: (right ? 1 : -1) * (Math.abs(y) > 0.4 ? 0.86 : 1), y };
+}
+
 /** Tap Biggs and his choices pop up in a ring around him. */
 export const BiggsMenu: React.FC<BiggsMenuProps> = ({ x, y, choices, onPicked, onClose }) => {
   const firstRef = useRef<HTMLButtonElement>(null);
@@ -71,7 +85,7 @@ export const BiggsMenu: React.FC<BiggsMenuProps> = ({ x, y, choices, onPicked, o
           }}
         />
         {choices.map((choice, i) => {
-          const angle = -Math.PI / 2 + (i / choices.length) * Math.PI * 2;
+          const spot = ringSpot(i, choices.length);
           const Icon = choice.icon;
           return (
             <button
@@ -86,8 +100,8 @@ export const BiggsMenu: React.FC<BiggsMenuProps> = ({ x, y, choices, onPicked, o
               }}
               style={
                 {
-                  left: Math.cos(angle) * radiusX,
-                  top: Math.sin(angle) * radiusY,
+                  left: spot.x * radiusX,
+                  top: spot.y * radiusY,
                   animationDelay: `${i * 28}ms`,
                 } as React.CSSProperties
               }

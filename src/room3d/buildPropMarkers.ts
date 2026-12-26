@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 /** Small icons floating over the things you can use, always the same size on screen. */
-export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'person';
+export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'person' | 'photos';
 
 export interface PropMarker {
   sprite: THREE.Sprite;
@@ -28,6 +28,12 @@ const ICONS: Record<PropIcon, string[]> = {
   music: ['M9 18V5l12-2v13', 'M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'M15 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
   tag: [
     'M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z',
+  ],
+  photos: [
+    'M18 22H4a2 2 0 0 1-2-2V6',
+    'M22 13l-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18',
+    'M10 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+    'M8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z',
   ],
   person: ['M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', 'M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0'],
   magazine: [

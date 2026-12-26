@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   Camera,
@@ -219,6 +220,8 @@ interface LookbookModalProps {
   onTriggerHaptic: (pattern?: number | number[]) => void;
   isOfficialMember?: boolean;
   onOpenMemberSignUp?: () => void;
+  /** A photo's id or a YouTube video's id, opened straight away */
+  initialItem?: string;
 }
 
 function formatPublishDate(iso?: string): string {
@@ -249,6 +252,7 @@ function normalizeAngleDeg(deg: number): number {
 export function LookbookModal({
   onNavigateModal: _onNavigateModal,
   onTriggerHaptic,
+  initialItem,
 }: LookbookModalProps) {
   const [activeTab, setActiveTab] = useState<VisualCategory>('all');
   const [feed, setFeed] = useState<MediaFeedResponse | null>(null);
@@ -422,6 +426,19 @@ export function LookbookModal({
     () => youtubeCards.filter((v) => v.category === 'fitcheck'),
     [youtubeCards]
   );
+
+  // Arriving for one photo or video in particular: open it as soon as it's here
+  const waitingForRef = useRef(initialItem);
+  useEffect(() => {
+    const wanted = waitingForRef.current;
+    if (!wanted) return;
+    const photo = STUDIO_EDITORIAL_PHOTOS.find((p) => p.id === wanted);
+    const video = youtubeCards.find((v) => v.youtubeId === wanted);
+    if (!photo && !video) return;
+    waitingForRef.current = undefined;
+    if (photo) setLightboxItem(photo);
+    else if (video) setPlayingItem(video);
+  }, [youtubeCards]);
 
   const carouselItems = useMemo<CarouselCardItem[]>(() => {
     const recentPhotos =
@@ -1275,12 +1292,14 @@ export function LookbookModal({
       )}
 
       {/* FULLSCREEN PHOTO & CLIP LIGHTBOX */}
-      {lightboxItem && (
+      {/* Over the whole screen: this page's own scrolling area would trap it part-way down */}
+      {lightboxItem && createPortal(
         <div
+          data-villa-submodal="true"
           role="dialog"
           aria-modal="true"
           onClick={() => setLightboxItem(null)}
-          className="fixed inset-0 z-[70] bg-[#101122]/88 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn"
+          className="fixed inset-0 z-[1250] bg-[#101122]/88 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1337,7 +1356,8 @@ export function LookbookModal({
               </a>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

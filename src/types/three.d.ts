@@ -189,6 +189,10 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export class VideoTexture extends Texture {
+    constructor(...args: any[]);
+  }
+
   export class DataTexture extends Texture {
     constructor(...args: any[]);
   }
