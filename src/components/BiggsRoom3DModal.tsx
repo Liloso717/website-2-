@@ -1210,13 +1210,13 @@ export function BiggsRoom3DModal({
 
   const biggsChoices: BiggsMenuChoice[] = [
     ...(onOpenSocialApp
-      ? [{ id: 'phone', label: 'Check phone', icon: Smartphone, onPick: onOpenSocialApp }]
+      ? [{ id: 'phone', label: 'Phone', icon: Smartphone, onPick: onOpenSocialApp }]
       : []),
     ...(renderBooking
       ? [
           {
             id: 'booking',
-            label: 'Take a booking',
+            label: 'Book Me',
             icon: BookOpen,
             onPick: () => controllerRef.current?.showBookingFolder(),
           },

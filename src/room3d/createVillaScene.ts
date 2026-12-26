@@ -1449,7 +1449,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const markers = (
     [
       ['shirt', 'Backlit Showroom Mirror', 'Dress up', MIRROR_STOPS.main.pos, [2.45, 1.9, -3.4]],
-      ['book', 'Booking folder', 'Take a booking', OPEN_SPOT, [1.9, 1.86, 0.46]],
+      ['book', 'Booking folder', 'Book Me', OPEN_SPOT, [1.9, 1.86, 0.46]],
       ['tag', 'the merch rack', 'Browse clothes', RACK_SPOT, [3.7, 2.3, 0.72]],
       ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(1.92, LOWER_Y, -0.82), [1.2, 2.05, -1.18]],
       ['music', 'WCLUB 717 Studio Radio', 'Play the radio', new THREE.Vector3(3.68, LOWER_Y, -0.62), [3.98, 1.62, -1.14]],
