@@ -131,6 +131,8 @@ import {
   recordCareerQuestActivity,
 } from './career/careerNotifications';
 import { CareerShowtime } from './components/career/CareerShowtime';
+import { JobOutfitPicker } from './components/career/JobOutfitPicker';
+import { isTopGrade, type JobFit } from './career/jobFits';
 import { LookbookFigureThumb } from './components/LookbookFigureThumb';
 import { CareerHud } from './components/career/CareerHud';
 import { CareerSheet, type CareerTab } from './components/career/CareerSheet';
@@ -661,7 +663,9 @@ export function DressUpStudio({
   const [career, setCareer] = useState<CareerState>(() => loadCareer());
   const [careerTab, setCareerTab] = useState<CareerTab | null>(null);
   /** The job being played; `run` changes on "Again" to restart the mini-game */
-  const [showtime, setShowtime] = useState<{ job: CareerJob; run: number } | null>(null);
+  const [showtime, setShowtime] = useState<{ job: CareerJob; run: number; fit: JobFit } | null>(null);
+  /** The job waiting on an outfit */
+  const [jobToDress, setJobToDress] = useState<CareerJob | null>(null);
   const [careerNotice, setCareerNotice] = useState<string | null>(null);
   const [careerNow, setCareerNow] = useState(() => Date.now());
   useEffect(() => {
@@ -1599,9 +1603,8 @@ export function DressUpStudio({
     saveCareer(next);
   }, []);
   const handleCareerJob = useCallback(
-    (job: CareerJob, poseHits: number): JobResult | null => {
-      const topGrade = ['A', 'S', 'S+'].includes(liveFitReport.grade);
-      const res = doJob(careerLive, job, liveFitReport.totalScore, wearingOfficialMerch, currentFitKey, topGrade, Date.now(), poseHits);
+    (job: CareerJob, poseHits: number, fit: JobFit): JobResult | null => {
+      const res = doJob(careerLive, job, fit.score, fit.merch, fit.key, isTopGrade(fit.grade), Date.now(), poseHits);
       if (!res) {
         setCareerNotice('Not enough energy for that job yet.');
         return null;
@@ -1616,16 +1619,16 @@ export function DressUpStudio({
         pay: res.payout.pay,
         xp: res.payout.xp,
         ws: res.payout.ws,
-        fitGrade: liveFitReport.grade,
+        fitGrade: fit.grade,
         leveledUp: res.leveledUp,
         levelAfter: level,
         newTier: res.newTier,
         maxEnergy: energyCap(res.state),
         fitSnapshot: {
-          colorwayId,
-          backdropId,
-          modelBaseId: avatarModelBaseId,
-          itemIds: equippedItems.map((eq) => eq.itemId),
+          colorwayId: fit.colorwayId,
+          backdropId: fit.backdropId,
+          modelBaseId: fit.modelBaseId,
+          itemIds: fit.equippedItems.map((eq) => eq.itemId),
         },
       });
       setCareerNotice(
@@ -1639,17 +1642,49 @@ export function DressUpStudio({
     },
     [
       careerLive,
-      liveFitReport,
-      wearingOfficialMerch,
-      currentFitKey,
       commitCareer,
       haptics,
-      colorwayId,
-      backdropId,
-      avatarModelBaseId,
-      equippedItems,
     ]
   );
+  /** What the avatar has on now, as the first choice for a job */
+  const wornJobFit = useMemo<JobFit | null>(
+    () =>
+      equippedItems.length === 0
+        ? null
+        : {
+            id: 'worn',
+            name: "What I'm wearing",
+            equippedItems,
+            colorwayId,
+            backdropId,
+            modelBaseId: avatarModelBaseId,
+            score: liveFitReport.totalScore,
+            grade: liveFitReport.grade,
+            merch: wearingOfficialMerch,
+            key: currentFitKey,
+          },
+    [equippedItems, colorwayId, backdropId, avatarModelBaseId, liveFitReport, wearingOfficialMerch, currentFitKey]
+  );
+  const closeJobPicker = useCallback(() => setJobToDress(null), []);
+  /** Puts the picked outfit on the avatar (Undo restores the old one) and takes the stage. */
+  const handleStartJob = (job: CareerJob, fit: JobFit) => {
+    if (fit.id !== 'worn') {
+      pushHistory();
+      setModelViewMode('avatar');
+      setAvatarModelBaseId(fit.modelBaseId);
+      setColorwayId(fit.colorwayId);
+      setBackdropId(fit.backdropId);
+      setEquippedItems(
+        fit.equippedItems
+          .map((eq) => getItemById(eq.itemId))
+          .filter((item): item is WardrobeItem => Boolean(item))
+          .map((item, i) => buildEquippedItem(item, viewMode, i + 1))
+      );
+    }
+    haptics.triggerEquip();
+    setJobToDress(null);
+    setShowtime({ job, run: 0, fit });
+  };
   const closeShowtime = useCallback(() => setShowtime(null), []);
   const handleCareerRefill = useCallback(() => {
     if (availableWs < ENERGY_REFILL_COST_WS) {
@@ -1927,7 +1962,7 @@ export function DressUpStudio({
             notice={careerNotice}
             onDoJob={(job) => {
               haptics.triggerTap();
-              setShowtime({ job, run: 0 });
+              setJobToDress(job);
             }}
             onRefill={handleCareerRefill}
             onClaimQuest={handleClaimCareerQuest}
@@ -1944,20 +1979,37 @@ export function DressUpStudio({
         </motion.div>
       )}
       </AnimatePresence>
+      {jobToDress && (
+        <JobOutfitPicker
+          job={jobToDress}
+          career={careerLive}
+          current={wornJobFit}
+          savedLooks={savedLooks}
+          onStart={(fit) => handleStartJob(jobToDress, fit)}
+          onOpenCloset={() => {
+            haptics.triggerTap();
+            setJobToDress(null);
+            setCareerTab(null);
+            setIsWardrobeOpen(true);
+          }}
+          onTap={() => haptics.triggerTap()}
+          onClose={closeJobPicker}
+        />
+      )}
       {showtime && (
         <CareerShowtime
           key={`${showtime.job.id}-${showtime.run}`}
           job={showtime.job}
           figure={
             <LookbookFigureThumb
-              equippedItems={equippedItems}
-              colorwayId={colorwayId}
-              modelBaseId={avatarModelBaseId}
+              equippedItems={showtime.fit.equippedItems}
+              colorwayId={showtime.fit.colorwayId}
+              modelBaseId={showtime.fit.modelBaseId}
               renderHeight={900}
               alt="Your avatar on stage"
             />
           }
-          onFinish={(poseHits) => handleCareerJob(showtime.job, poseHits)}
+          onFinish={(poseHits) => handleCareerJob(showtime.job, poseHits, showtime.fit)}
           onTapFeedback={(hit) => (hit ? haptics.triggerPose() : haptics.triggerRemove())}
           onAgain={() => setShowtime((prev) => prev && { ...prev, run: prev.run + 1 })}
           onClose={closeShowtime}
