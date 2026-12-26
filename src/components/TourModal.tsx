@@ -98,6 +98,8 @@ export function TourModal({
   onSponsorPublished,
   onRadioAdPublished,
   initialSubView = 'menu',
+  initialFolderId,
+  startQuickBooking = false,
   renderCollabsStudio,
   isOwnerAdmin = false,
   hasProfile = false,
@@ -113,9 +115,11 @@ export function TourModal({
   >({});
   const [ticketCounters, setTicketCounters] = useState<Record<string, TicketSalesCounterDoc>>({});
   const [bookMeHubView, setBookMeHubView] = useState<'intro-folder' | 'folder' | 'full-list'>(
-    'intro-folder'
+    initialFolderId ? 'folder' : 'intro-folder'
   );
-  const [selectedMenuFolderId, setSelectedMenuFolderId] = useState<BookMeGroupId>('ads');
+  const [selectedMenuFolderId, setSelectedMenuFolderId] = useState<BookMeGroupId>(
+    initialFolderId ?? 'ads'
+  );
   const [activeGroupFilter, setActiveGroupFilter] = useState<'all' | BookMeGroupId>('all');
   const [serviceQuery, setServiceQuery] = useState('');
   const [serviceSort, setServiceSort] = useState<'featured' | 'az'>('featured');
@@ -130,7 +134,9 @@ export function TourModal({
     loadSavedBookings()
   );
   const [quickBookingLaunch, setQuickBookingLaunch] =
-    useState<QuickBookingLaunchPayload | null>(null);
+    useState<QuickBookingLaunchPayload | null>(() =>
+      startQuickBooking ? { nonce: Date.now() } : null
+    );
   const [quickBookingReceipt, setQuickBookingReceipt] =
     useState<CrumpleReceiptData | null>(null);
   const [cityRequests, setCityRequests] = useState<TourCityRequest[]>([]);

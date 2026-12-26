@@ -41,6 +41,8 @@ export interface BiggsCharacterHandle {
   setCarryingBag: (carrying: boolean, triggerPulse?: boolean) => void;
   setHeldGarment: (spec: HeldGarmentRenderSpec | null) => void;
   setHeldGarmentFlipped: (flipped: boolean) => void;
+  /** Puts any prop in his raised hands, in place of a garment. */
+  setHeldProp: (prop: THREE.Object3D | null) => void;
   setAudioInteractionMode: (mode: 'radio' | 'ipod' | null) => void;
   updateHeldIpodTrack: (info: HeldIpodTrackDisplay) => void;
   triggerAudioHandGesture: (kind: BiggsAudioHandGesture) => void;
@@ -1102,6 +1104,15 @@ export function buildBiggsCharacter(
     heldFaceIn.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
     syncHeldTexture();
     heldGarmentPivot.visible = true;
+  };
+
+  let heldProp: THREE.Object3D | null = null;
+  const setHeldProp = (prop: THREE.Object3D | null) => {
+    if (heldProp) heldGarmentPivot.remove(heldProp);
+    heldProp = prop;
+    if (prop) heldGarmentPivot.add(prop);
+    heldSpinGroup.visible = !prop;
+    heldGarmentPivot.visible = Boolean(prop);
   };
 
   const setHeldGarmentFlipped = (flipped: boolean) => {
@@ -2170,6 +2181,7 @@ export function buildBiggsCharacter(
     setOutfit,
     setCarryingBag,
     setHeldGarment,
+    setHeldProp,
     setHeldGarmentFlipped,
     setAudioInteractionMode,
     updateHeldIpodTrack: redrawHeldIpodScreen,

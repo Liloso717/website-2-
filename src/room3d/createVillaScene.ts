@@ -64,6 +64,9 @@ export interface VillaSceneController {
   triggerAudioGesture: (kind: BiggsAudioHandGesture) => void;
   /** Biggs walks to the showroom mirror; onMirrorReached fires once he's facing it. */
   goToMirror: () => void;
+  /** Biggs walks to his Book Me folder, picks it up and holds it out. */
+  showBookingFolder: () => void;
+  putAwayBookingFolder: () => void;
   /** Stops drawing and frees most of the picture memory while something covers the villa. */
   setPaused: (paused: boolean) => void;
   resetCamera: () => void;
@@ -139,6 +142,15 @@ const MIRROR_STOPS: Record<'main' | 'corner', PoseTarget> = {
     clip: 'showroom',
     label: 'Corner Fit Mirror',
   },
+};
+
+// Behind the display case, holding the folder out to whoever is looking in
+const BOOKING_STOP: PoseTarget = {
+  floor: 'downstairs',
+  pos: new THREE.Vector3(1.5, LOWER_Y, -0.62),
+  facingY: 0.2,
+  clip: 'holdUp',
+  label: 'Booking folder',
 };
 
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
@@ -593,6 +605,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const pressedKeys = new Set<string>();
 
   let holdingItemSpec: ShowroomMerchSpec | null = null;
+  let holdingFolder = false;
+  /** Walking over to pick the folder up */
+  let fetchingFolder = false;
+  const heldFolder = villa.bookingFolder.clone();
+  heldFolder.rotation.set(0, 0, 0);
   let holdingItemFlipped = false;
   let tryingOnItemId: string | null = null;
   let autoCycleTimer = 0;
@@ -705,7 +722,51 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     options.onToast?.('Heading to the mirror');
   }
 
+  function releaseFolder() {
+    fetchingFolder = false;
+    if (!holdingFolder) return;
+    holdingFolder = false;
+    biggs.setHeldProp(null);
+    villa.bookingFolder.visible = true;
+  }
+
+  function fetchFolder() {
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    holdingItemSpec = null;
+    holdingItemFlipped = false;
+    inspectedItemLabel = null;
+    highlightedLockerBayIndex = -1;
+    biggs.setHeldGarment(null);
+    activityMode = 'showroom';
+    targetPose = 'showroom';
+    activePose = 'showroom';
+    showroomWanderTimer = 0;
+    buildPathTo(BOOKING_STOP);
+    fetchingFolder = true;
+    if (povMode === 'third-person') triggerCameraPreset('showroom');
+    options.onToast?.('Biggs is getting his booking folder');
+  }
+
+  function pickUpFolder() {
+    fetchingFolder = false;
+    holdingFolder = true;
+    villa.bookingFolder.visible = false;
+    biggs.setHeldProp(heldFolder);
+    biggs.playClip('holdUp', 0.28);
+    if (povMode === 'third-person') {
+      triggerThirdPersonBiggsFocus(getAspect() < 0.8 ? 3.9 : 3, getAspect() < 0.8 ? 0.02 : 0.3);
+    } else if (povMode === 'first-person') {
+      fpTargetYaw = BOOKING_STOP.facingY;
+      fpTargetPitch = -0.2;
+    } else {
+      fpTargetYaw = 0;
+      fpTargetPitch = 0.06;
+    }
+    emitStateSnapshot(true);
+  }
+
   function buildPathTo(destination: PoseTarget) {
+    releaseFolder(); // the folder stays at its stand
     mirrorWait = null; // any new destination cancels a mirror visit
     const start = biggs.root.position.clone();
     const startFloor: 'upstairs' | 'downstairs' = start.y > 1.85 ? 'upstairs' : 'downstairs';
@@ -929,6 +990,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   function computeStatusText(): string {
+    if (holdingFolder) return 'Holding the booking folder';
     const resolvedTime = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
     if (currentFloor === 'stairs') {
       return arrivalFloor === 'downstairs' ? 'Heading downstairs to 1F Glass Lockers' : 'Heading upstairs to Studio';
@@ -996,11 +1058,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       povMode,
       holdingItemId: holdingItemSpec?.itemId ?? null,
       holdingItemFlipped,
+      holdingBookingFolder: holdingFolder,
       tryingOnItemId,
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -1058,12 +1121,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     camera.updateProjectionMatrix();
   }
 
-  function triggerThirdPersonBiggsFocus(zoomLevel = 2.18) {
+  /** `lift` moves Biggs up the screen, clear of a tall panel at the bottom. */
+  function triggerThirdPersonBiggsFocus(zoomLevel = 2.18, lift = 0) {
     setViewInside(false);
     const bx = biggs.root.position.x;
     const bz = biggs.root.position.z;
-    const endTarget = new THREE.Vector3(bx, 1.05, bz - 0.15);
-    const endPos = new THREE.Vector3(bx + 2.3, 2.95, bz + 9.2);
+    const endTarget = new THREE.Vector3(bx, 1.05 - lift, bz - 0.15);
+    const endPos = new THREE.Vector3(bx + 2.3, 2.95 - lift, bz + 9.2);
     camTransition = {
       startPos: camera.position.clone(),
       endPos,
@@ -1302,7 +1366,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         obj = obj.parent;
       }
       if (obj?.userData.villaAction) {
-        const rawAction = obj.userData.villaAction as Exclude<BiggsResolvedPose, 'walk'> | 'lookbook' | 'radio' | 'ipod';
+        const rawAction = obj.userData.villaAction as Exclude<BiggsResolvedPose, 'walk'> | 'lookbook' | 'radio' | 'ipod' | 'booking';
         const label = String(obj.userData.villaLabel || 'Showroom');
         if (rawAction === 'lookbook') {
           activityMode = 'showroom';
@@ -1325,6 +1389,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           const isUpstairsIpod = rawAction === 'ipod' && /studio/i.test(label);
           applyAudioInteraction(rawAction, isUpstairsIpod);
           options.onOpenAudioDevice?.(rawAction);
+          return;
+        }
+        if (rawAction === 'booking') {
+          fetchFolder();
           return;
         }
         const action = rawAction;
@@ -1699,6 +1767,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       while (diff < -Math.PI) diff += Math.PI * 2;
       biggs.root.rotation.y += diff * Math.min(1, dt * 7);
 
+      if (fetchingFolder) pickUpFolder();
+      if (holdingFolder) {
+        // Smaller and higher in first person, or it would fill the screen right in front of your eyes
+        const close = povMode === 'first-person';
+        heldFolder.scale.setScalar(close ? 0.6 : 1.15);
+        heldFolder.position.y = close ? 0.02 : -0.16;
+      }
+
       // At the mirror: a beat to face the glass, then the Dress-Up Game opens
       if (mirrorWait !== null) {
         if (mirrorWait === 0 && povMode === 'first-person') {
@@ -1727,6 +1803,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         activityMode === 'showroom' &&
         currentFloor === 'downstairs' &&
         !holdingItemSpec &&
+        !holdingFolder &&
         !activeAudioInteraction &&
         !runtimeSync.isPlayingMusic &&
         povMode !== 'first-person'
@@ -1771,6 +1848,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       waypoints.length === 0 &&
       !fpManualWalking &&
       !holdingItemSpec &&
+      !holdingFolder &&
       !activeAudioInteraction &&
       activePose !== 'sleep' &&
       activePose !== 'lounge' &&
@@ -1852,7 +1930,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         fpCamera.position.y - 0.16,
         fpCamera.position.z + fpLookDir.z * 0.28
       );
-      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, 0.72, Math.min(1, dt * 8));
+      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, holdingFolder ? 0.06 : 0.72, Math.min(1, dt * 8));
 
       // Lightweight 8Hz center-reticle probe to surface tactile prop labels as you look around in 1st POV!
       fpFocusProbeTimer += dt;
@@ -1928,8 +2006,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.root.position.y + 0.35,
         lookY + 0.1 + Math.sin(fpPitchOffset) * dist
       );
-      // Stay on the room side of the back wall
-      const desiredZ = Math.max(-3.4, spLookTarget.z + Math.cos(orbitAngle) * dist * cosPitch);
+      // Stay on the room side of the back wall, and of the merch rack when he's behind it
+      const behindRack =
+        currentFloor === 'downstairs' && biggs.root.position.z < 0 && biggs.root.position.x > 2;
+      const desiredZ = THREE.MathUtils.clamp(
+        spLookTarget.z + Math.cos(orbitAngle) * dist * cosPitch,
+        -3.4,
+        behindRack ? 0.25 : Infinity
+      );
       spCamPos.set(desiredX, desiredY, desiredZ);
 
       fpCamera.position.lerp(spCamPos, Math.min(1, dt * 10));
@@ -2189,6 +2273,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot(true);
     },
     goToMirror: () => walkToMirror('main'),
+    showBookingFolder: fetchFolder,
+    putAwayBookingFolder: () => {
+      if (!holdingFolder && !fetchingFolder) return;
+      releaseFolder();
+      commandShowroomStop(0);
+      showroomFocusHoldTimer = 10;
+      if (povMode === 'third-person') triggerCameraPreset('showroom');
+      emitStateSnapshot(true);
+    },
     setPaused,
     inspectShowroomItem: (slotIndex, itemTitle) => {
       activityMode = 'showroom';

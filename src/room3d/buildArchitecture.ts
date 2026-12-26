@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { VillaTextures } from './textures';
 import { softBox } from './softBox';
 import { createContactShadows } from './contactShadows';
+import { buildBookingFolder } from './buildBookingFolder';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBrandDecor } from './buildBrandDecor';
@@ -9,7 +10,7 @@ import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 
 export interface InteractiveZoneHit {
-  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod';
+  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod' | 'booking';
   label: string;
 }
 
@@ -33,6 +34,8 @@ export interface VillaArchitectureHandle {
   grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
   merchRack: MerchRackHandle;
+  /** Biggs's Book Me folder, standing on the display case */
+  bookingFolder: THREE.Group;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
   stairwayConfig: {
@@ -523,6 +526,21 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
   tagInteractable(jewelryCase, { action: 'showroom', label: 'Jewelry Display Case' }, interactables);
   group.add(jewelryCase);
+
+  // Biggs's Book Me folder on a little gold stand on top of the case
+  const bookingStand = new THREE.Group();
+  bookingStand.position.set(1.9, 1.2, 0.46);
+  bookingStand.rotation.y = 0.1;
+  const bookingFolder = buildBookingFolder();
+  bookingFolder.position.set(0, 0.25, 0);
+  bookingFolder.rotation.x = -0.14;
+  bookingStand.add(
+    bookingFolder,
+    shadowBox(0.26, 0.014, 0.16, brushedGoldMat, 0, 0.007, 0),
+    shadowBox(0.26, 0.03, 0.014, brushedGoldMat, 0, 0.02, 0.066)
+  );
+  tagInteractable(bookingStand, { action: 'booking', label: 'Booking folder' }, interactables);
+  group.add(bookingStand);
 
   // Boutique shopping rack hung with real Shopify merch (center-front of showroom)
   const merchRack = buildMerchRack();
@@ -1198,6 +1216,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     grassBlades,
     interactables,
     merchRack,
+    bookingFolder,
     audioProps,
     lockerBays,
     stairwayConfig,
