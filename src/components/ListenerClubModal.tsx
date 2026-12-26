@@ -1026,7 +1026,7 @@ export function ListenerClubModal({
                 </span>
               </div>
             ) : (
-              <div className="rounded-[22px] bg-white/82 backdrop-blur-md border border-white/90 px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] flex flex-wrap items-center justify-between gap-2.5 animate-fadeIn">
+              <div className="wclub-vip-intro-banner rounded-[22px] bg-white/82 backdrop-blur-md border border-white/90 px-4 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] flex flex-wrap items-center justify-between gap-2.5 animate-fadeIn">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-extrabold tracking-tight text-[#141729]">

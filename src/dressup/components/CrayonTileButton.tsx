@@ -101,9 +101,9 @@ export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
         color: palette.text,
         ...style,
       }}
-      className={`crayon-tile relative inline-flex items-center justify-center gap-1 sm:gap-1.5 font-display font-extrabold tracking-tight whitespace-nowrap shrink-0 select-none cursor-pointer transition-transform duration-150 hover:-translate-y-[1px] active:translate-y-[1px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1815] disabled:opacity-45 disabled:cursor-not-allowed ${
+      className={`crayon-tile relative inline-flex items-center justify-center gap-1 sm:gap-1.5 font-display font-extrabold tracking-tight text-center leading-tight max-w-full overflow-hidden shrink-0 select-none cursor-pointer transition-transform duration-150 hover:-translate-y-[1px] active:translate-y-[1px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1815] disabled:opacity-45 disabled:cursor-not-allowed ${
         compact
-          ? 'min-h-[36px] sm:min-h-[40px] px-2 sm:px-3 py-1 sm:py-1.5 text-[13px] sm:text-[13px]'
+          ? 'min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 text-[12.5px] sm:text-[13px]'
           : 'min-h-[44px] px-4 py-2 text-xs sm:text-sm'
       } ${active ? 'crayon-tile-active' : ''} ${className}`}
       {...rest}
@@ -147,7 +147,7 @@ export const CrayonTileButton: React.FC<CrayonTileButtonProps> = ({
         className="pointer-events-none absolute inset-[2px] rounded-[5px] crayon-grain-overlay"
       />
 
-      <span className="relative z-10 inline-flex items-center gap-1.5">
+      <span className="relative z-10 inline-flex flex-wrap items-center justify-center gap-1.5 max-w-full leading-tight">
         {children}
       </span>
     </button>

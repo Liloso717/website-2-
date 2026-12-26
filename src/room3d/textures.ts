@@ -256,28 +256,157 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   wallArt.colorSpace = THREE.SRGBColorSpace;
   wallArt.needsUpdate = true;
 
-  // 9. Studio Monitor / DAW Screen Texture
-  const [monCanvas, monCtx] = makeCanvas(512, 288);
-  monCtx.fillStyle = '#0e1420';
+  // 9. Studio PC Monitor Screen Texture — High-Res Live WClubBiggs VIP Social Desktop App
+  const [monCanvas, monCtx] = makeCanvas(1024, 576);
+  monCtx.scale(2, 2); // Crisp 2x retina drawing in 512x288 logical coordinates
+  // Desktop warm cream app canvas
+  monCtx.fillStyle = '#faf3e1';
   monCtx.fillRect(0, 0, 512, 288);
-  monCtx.fillStyle = '#182235';
-  monCtx.fillRect(0, 0, 512, 30);
-  monCtx.fillStyle = '#24c4d4';
-  monCtx.font = 'bold 14px monospace';
-  monCtx.fillText('WCLUB STUDIO DAW  ●  128 BPM  ·  BIGGS 717', 16, 20);
-  const trackColors = ['#22c5d4', '#f59e0b', '#ec4899', '#38bdf8', '#a855f7'];
-  for (let t = 0; t < 5; t++) {
-    const ty = 46 + t * 42;
-    monCtx.fillStyle = '#151e30';
-    monCtx.fillRect(14, ty, 484, 32);
-    monCtx.fillStyle = trackColors[t];
-    for (let b = 0; b < 32; b++) {
-      const bh = 6 + ((b * 13 + t * 7) % 22);
-      monCtx.fillRect(24 + b * 14, ty + 16 - bh / 2, 9, bh);
-    }
-  }
+
+  // Top WClub OS browser chrome bar
+  monCtx.fillStyle = '#071b1e';
+  monCtx.fillRect(0, 0, 512, 24);
+  ['#ef4444', '#f59e0b', '#22c55e'].forEach((dotColor, idx) => {
+    monCtx.fillStyle = dotColor;
+    monCtx.beginPath();
+    monCtx.arc(14 + idx * 13, 12, 4, 0, Math.PI * 2);
+    monCtx.fill();
+  });
+  monCtx.fillStyle = '#0f3035';
+  monCtx.beginPath();
+  monCtx.roundRect(124, 4, 264, 16, 8);
+  monCtx.fill();
+  monCtx.fillStyle = '#d8e7e8';
+  monCtx.font = 'bold 10px sans-serif';
+  monCtx.textAlign = 'center';
+  monCtx.fillText('thewclubbiggs.com/vip', 256, 15);
+  monCtx.textAlign = 'right';
+  monCtx.fillStyle = '#f4d482';
+  monCtx.fillText('VIP LIVE', 498, 15);
+  monCtx.textAlign = 'left';
+
+  // Teal WClubBiggs VIP Header
+  monCtx.fillStyle = '#17757a';
+  monCtx.fillRect(0, 24, 512, 36);
+  monCtx.fillStyle = '#d8b15a';
+  monCtx.beginPath();
+  monCtx.roundRect(12, 31, 22, 22, 6);
+  monCtx.fill();
+  monCtx.fillStyle = '#0c3a3d';
+  monCtx.font = '900 14px sans-serif';
+  monCtx.textAlign = 'center';
+  monCtx.fillText('W', 23, 47);
+  monCtx.textAlign = 'left';
+  monCtx.fillStyle = '#ffffff';
+  monCtx.font = '800 16px sans-serif';
+  monCtx.fillText('WCLUBBIGGS VIP SOCIAL', 42, 47);
+  monCtx.fillStyle = '#ffd23f';
+  monCtx.beginPath();
+  monCtx.roundRect(418, 33, 82, 18, 9);
+  monCtx.fill();
+  monCtx.fillStyle = '#1b1815';
+  monCtx.font = '800 10px sans-serif';
+  monCtx.textAlign = 'center';
+  monCtx.fillText('STUDIO PC', 459, 45);
+  monCtx.textAlign = 'left';
+
+  // Left VIP Navigation Sidebar
+  monCtx.fillStyle = '#0c3a3d';
+  monCtx.fillRect(0, 60, 96, 204);
+  const navLabels = ['VIP Feed', 'Fit Checks', 'VIP Chat', 'Drops', 'Locker'];
+  navLabels.forEach((lbl, idx) => {
+    const ny = 68 + idx * 34;
+    monCtx.fillStyle = idx === 0 ? '#d8b15a' : '#145156';
+    monCtx.beginPath();
+    monCtx.roundRect(8, ny, 80, 26, 7);
+    monCtx.fill();
+    monCtx.fillStyle = idx === 0 ? '#0c3a3d' : '#f4eee0';
+    monCtx.font = '700 11px sans-serif';
+    monCtx.fillText(lbl, 16, ny + 17);
+  });
+
+  // Center VIP Social Feed Cards
+  const drawPostCard = (y: number, author: string, tag: string, accent: string) => {
+    monCtx.fillStyle = '#ffffff';
+    monCtx.beginPath();
+    monCtx.roundRect(106, y, 232, 88, 10);
+    monCtx.fill();
+    monCtx.strokeStyle = 'rgba(12,58,61,0.18)';
+    monCtx.lineWidth = 2;
+    monCtx.stroke();
+    monCtx.fillStyle = accent;
+    monCtx.beginPath();
+    monCtx.arc(122, y + 18, 8.5, 0, Math.PI * 2);
+    monCtx.fill();
+    monCtx.fillStyle = '#0c3a3d';
+    monCtx.font = '800 10px sans-serif';
+    monCtx.fillText(author, 136, y + 17);
+    monCtx.fillStyle = '#17757a';
+    monCtx.font = '700 8.5px sans-serif';
+    monCtx.fillText(tag, 136, y + 27);
+    monCtx.fillStyle = '#e8dfd0';
+    monCtx.beginPath();
+    monCtx.roundRect(116, y + 34, 212, 34, 6);
+    monCtx.fill();
+    monCtx.fillStyle = accent;
+    monCtx.beginPath();
+    monCtx.roundRect(124, y + 41, 76, 20, 5);
+    monCtx.fill();
+    monCtx.fillStyle = '#d8b15a';
+    monCtx.beginPath();
+    monCtx.roundRect(206, y + 41, 62, 20, 5);
+    monCtx.fill();
+    monCtx.fillStyle = '#0c3a3d';
+    monCtx.font = '700 8.5px sans-serif';
+    monCtx.fillText('♥ 717   ·   VIP FIT CHECK', 118, y + 80);
+  };
+  drawPostCard(68, '@biggs717', '2F Studio · Just now', '#17757a');
+  drawPostCard(164, '@thewclubbiggs', 'VIP Drop · Live', '#d8b15a');
+
+  // Right VIP Lounge Chat Panel
+  monCtx.fillStyle = '#f2e8d4';
+  monCtx.beginPath();
+  monCtx.roundRect(346, 68, 156, 184, 10);
+  monCtx.fill();
+  monCtx.fillStyle = '#0c3a3d';
+  monCtx.font = '800 11px sans-serif';
+  monCtx.fillText('VIP LOUNGE CHAT', 356, 86);
+  const drawChat = (x: number, y: number, w: number, bg: string, msg: string) => {
+    monCtx.fillStyle = bg;
+    monCtx.beginPath();
+    monCtx.roundRect(x, y, w, 28, 9);
+    monCtx.fill();
+    monCtx.fillStyle = bg === '#ffffff' ? '#0c3a3d' : '#ffffff';
+    monCtx.font = '700 9px sans-serif';
+    monCtx.fillText(msg, x + 9, y + 17);
+  };
+  drawChat(354, 96, 122, '#ffffff', 'New jersey drop?');
+  drawChat(374, 132, 120, '#248f60', 'Live in 1F Locker!');
+  drawChat(354, 168, 114, '#ffffff', 'Fit is crazy fire');
+  drawChat(368, 204, 126, '#17757a', 'Tap PC to join VIP');
+
+  // Bottom Desktop Taskbar
+  monCtx.fillStyle = '#071b1e';
+  monCtx.fillRect(0, 264, 512, 24);
+  monCtx.fillStyle = '#d8b15a';
+  monCtx.beginPath();
+  monCtx.roundRect(12, 268, 16, 16, 4);
+  monCtx.fill();
+  monCtx.fillStyle = '#17757a';
+  monCtx.beginPath();
+  monCtx.roundRect(38, 268, 146, 16, 4);
+  monCtx.fill();
+  monCtx.fillStyle = '#ffffff';
+  monCtx.font = '700 10px sans-serif';
+  monCtx.fillText('WClubBiggs VIP', 46, 279);
+  monCtx.fillStyle = '#f4d482';
+  monCtx.textAlign = 'right';
+  monCtx.fillText('BIGGS STUDIO OS', 498, 279);
+  monCtx.textAlign = 'left';
+
   const monitorScreen = track(new THREE.CanvasTexture(monCanvas));
   monitorScreen.colorSpace = THREE.SRGBColorSpace;
+  monitorScreen.anisotropy = 4;
   monitorScreen.needsUpdate = true;
 
   // 10. Outfit 1 (IMG_4644): Teal Zebra-Striped Shorts Texture

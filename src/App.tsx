@@ -3968,13 +3968,28 @@ export default function App() {
     [triggerHaptic, pickSocialSection]
   );
 
-  /** From Biggs's phone: moving around the social app stays on the phone, anything else opens as usual. */
+  /** From Biggs's iPhone Duo / Studio PC: keep EVERY WClub Social interaction inside the phone/PC interface. */
   const openFromVillaPhone = useCallback(
     (sectionName: Exclude<ModalType, null>) => {
-      if (pickSocialSection(sectionName)) triggerHaptic(8);
-      else openModalView(sectionName);
+      triggerHaptic(8);
+      if (pickSocialSection(sectionName)) return;
+      if (sectionName === 'games') {
+        setClubInitialTab('trivia');
+        return;
+      }
+      if (sectionName === 'music') {
+        if (!isPlaying) {
+          selectSoundCloudTrack(currentTrackIndex, true);
+        }
+        showMusicToast('Playing in Biggs\'s 3D Villa', 'Music plays live while you stay on his iPhone.');
+        return;
+      }
+      showMusicToast(
+        'Stay right in WClub Social',
+        'Use the 3D mirror, merch rack, or booking folder in the house for other rooms.'
+      );
     },
-    [pickSocialSection, openModalView, triggerHaptic]
+    [pickSocialSection, triggerHaptic, isPlaying, selectSoundCloudTrack, currentTrackIndex, showMusicToast]
   );
 
   const handleNavClick = openModalView;
@@ -4192,10 +4207,11 @@ export default function App() {
     }
   };
 
-  // The WClub hub (profile, games, and W Club Social), as its own page or on Biggs's phone in the villa
+  // The WClub hub (profile, games, and W Club Social), as its own page or inside Biggs's iPhone Duo / Studio PC
   const renderClubModal = (
     view: 'profile' | 'games' | 'club',
-    onNavigate: (modal: Exclude<ModalType, null>) => void
+    onNavigate: (modal: Exclude<ModalType, null>) => void,
+    inVillaDevice = false
   ) => (
     <ListenerClubModal
       viewMode={
@@ -4237,7 +4253,7 @@ export default function App() {
       onLikeTop10={handleLikeTop10}
       onPlayTrackIndex={(idx) => {
         selectSoundCloudTrack(idx, true);
-        setActiveModal('music');
+        if (!inVillaDevice) setActiveModal('music');
       }}
       onCopyTop10Share={handleCopyTop10Share}
       dailyVisitHistory={dailyVisitHistory}
@@ -5141,7 +5157,7 @@ export default function App() {
                   renderBooking={({ folderId, quick }) =>
                     renderTourModal({ initialFolderId: folderId, quickBookingOnly: quick })
                   }
-                  renderSocialApp={() => renderClubModal('club', openFromVillaPhone)}
+                  renderSocialApp={() => renderClubModal('club', openFromVillaPhone, true)}
                   onSocialOpenChange={(open) => {
                     if (open) pickSocialSection('media');
                     setVillaSocialOpen(open);
