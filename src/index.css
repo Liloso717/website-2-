@@ -2256,3 +2256,214 @@ button, a, [role="button"], input[type="range"] {
 @media (prefers-reduced-motion: reduce) {
   .biggs-menu-choice, .biggs-menu-ring { animation-duration: 0.01s; animation-delay: 0s !important; }
 }
+
+/* ===================================================================== */
+/* BIGGS 3D VILLA PHONE & STUDIO PC — LIVE WCLUB SOCIAL VIEWPORT FIT     */
+/* ===================================================================== */
+.villa-phone-screen,
+.villa-pc-screen {
+  font-family: var(--font-body);
+  contain: layout style paint;
+  isolation: isolate;
+}
+
+/* Never run backdrop-filter over the live 3D WebGL villa canvas (prevents see-through bleed) */
+.villa-phone-screen *,
+.villa-pc-screen * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Compact native-phone fit for WClub Social inside Biggs's held smartphone */
+.villa-phone-screen {
+  font-size: 13px;
+  line-height: 1.38;
+  scrollbar-width: thin;
+}
+
+.villa-phone-screen > div > .space-y-4,
+.villa-phone-screen > div > .space-y-4 > .space-y-3 {
+  gap: 0;
+}
+
+.villa-phone-screen > div > .space-y-4 > * + *,
+.villa-phone-screen > div > .space-y-4 > .space-y-3 > * + * {
+  margin-top: 0;
+}
+
+.villa-phone-screen .wclub-vip-intro-banner {
+  display: none !important;
+}
+
+.villa-phone-screen .wclub-social-root {
+  border: 0 !important;
+  border-radius: 0 !important;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  box-shadow: none !important;
+}
+
+/* Make the slide-out WClub Social menu fill the entire phone display edge-to-edge */
+.villa-phone-screen .wclub-social-drawer {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background-color: #f4eee0 !important;
+  z-index: 60 !important;
+}
+
+.villa-phone-screen .wclub-social-drawer-panel {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  border-right: 0 !important;
+  box-shadow: none !important;
+  padding: 12px 12px 28px !important;
+}
+
+.villa-phone-screen .wclub-social-drawer-backdrop {
+  display: none !important;
+}
+
+/* Prevent horizontal clipping or desktop-scale headings inside the ~350px phone viewport */
+.villa-phone-screen h1,
+.villa-phone-screen h2,
+.villa-phone-screen h3,
+.villa-phone-screen h4 {
+  font-family: var(--font-body) !important;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.villa-phone-screen h1,
+.villa-phone-screen h2 {
+  font-size: 17px !important;
+}
+
+.villa-phone-screen h3 {
+  font-size: 15px !important;
+}
+
+.villa-phone-screen h4 {
+  font-size: 14px !important;
+}
+
+/* Crisp, wrapped CrayonTileButtons that never poke outside their hand-drawn borders */
+.villa-phone-screen .crayon-tile {
+  font-family: var(--font-body) !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.01em !important;
+  padding: 7px 9px !important;
+  min-height: 36px !important;
+  white-space: normal !important;
+  max-width: 100% !important;
+}
+
+/* Collapse desktop-only breakpoint grids inside the narrow phone screen while preserving native mobile grids */
+.villa-phone-screen .sm\:grid-cols-2,
+.villa-phone-screen .md\:grid-cols-2,
+.villa-phone-screen .md\:grid-cols-3,
+.villa-phone-screen .lg\:grid-cols-2,
+.villa-phone-screen .lg\:grid-cols-3,
+.villa-phone-screen .lg\:grid-cols-4 {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.villa-phone-screen .sm\:flex-row,
+.villa-phone-screen .md\:flex-row {
+  flex-wrap: wrap;
+}
+
+/* Tighten desktop card/section padding so phone content breathes cleanly */
+.villa-phone-screen .sm\:p-4,
+.villa-phone-screen .sm\:p-5,
+.villa-phone-screen .p-4,
+.villa-phone-screen .p-5 {
+  padding: 11px !important;
+}
+
+.villa-phone-screen .sm\:px-4,
+.villa-phone-screen .px-4,
+.villa-phone-screen .px-5 {
+  padding-left: 11px !important;
+  padding-right: 11px !important;
+}
+
+.villa-phone-screen header {
+  padding: 8px 10px !important;
+}
+
+.villa-phone-screen [role="tablist"] {
+  padding: 8px 10px !important;
+  gap: 6px !important;
+}
+
+.villa-phone-screen img,
+.villa-phone-screen video,
+.villa-phone-screen canvas {
+  max-width: 100%;
+}
+
+/* Biggs Phone rise-in & OLED boot progress bar (compositor-only) */
+@keyframes biggsPhoneRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes biggsPhoneBootBar {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.45);
+  }
+  55% {
+    transform: translate3d(12%, 0, 0) scaleX(0.85);
+  }
+  100% {
+    transform: translate3d(105%, 0, 0) scaleX(0.45);
+  }
+}
+
+@keyframes biggsPhoneBootCrest {
+  0%,
+  100% {
+    opacity: 0.88;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.biggs-phone-rise {
+  animation: biggsPhoneRise 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.biggs-phone-boot-bar {
+  transform-origin: left center;
+  animation: biggsPhoneBootBar 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.biggs-phone-boot-crest {
+  animation: biggsPhoneBootCrest 1.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .biggs-phone-rise,
+  .biggs-phone-boot-bar,
+  .biggs-phone-boot-crest {
+    animation: none !important;
+  }
+}
+
+
