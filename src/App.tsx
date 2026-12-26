@@ -159,6 +159,7 @@ import {
   UgcBooking,
   WheelSpinResult,
 } from './types';
+import type { TourModalProps } from './components/tour/types';
 import { TopHeader } from './components/TopHeader';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SiteSponsorFrameSlot } from './components/SiteSponsorFrameSlot';
@@ -3783,7 +3784,7 @@ export default function App() {
       if (e.key === 'Escape') {
         if (
           e.defaultPrevented ||
-          document.querySelector('[data-dressup-submodal="true"], [data-villa-dressup="true"]')
+          document.querySelector('[data-dressup-submodal="true"], [data-villa-panel="true"]')
         ) {
           return;
         }
@@ -4167,6 +4168,64 @@ export default function App() {
       setSubmittingNewsletter(false);
     }
   };
+
+  // Book Me, shown as its own page or opened by Biggs inside the villa
+  const renderTourModal = (
+    start: Pick<TourModalProps, 'initialSubView' | 'initialFolderId' | 'startQuickBooking'>
+  ) => (
+    <TourModal
+      currentUser={currentUser}
+      calendarSuccessEvent={calendarSuccessEvent}
+      setCalendarSuccessEvent={setCalendarSuccessEvent}
+      tourDatesLoading={tourDatesLoading}
+      tourBookingForm={tourBookingForm}
+      setTourBookingForm={setTourBookingForm}
+      setPendingBooking={setPendingBooking}
+      onSignInCalendar={async () => {
+        try {
+          await signInWithGoogleCalendar();
+        } catch {}
+      }}
+      onCopyEmail={copyEmail}
+      onOpenCalendar={(dateKey) => {
+        setCalendarInitialDateKey(dateKey);
+        setActiveModal('calendar');
+      }}
+      onOpenMusicPlayer={() => openModalView('music')}
+      onCloseModal={() => setActiveModal(null)}
+      onSponsorPublished={(sponsor) =>
+        setSiteSponsors((prev) => [
+          sponsor,
+          ...prev.filter((item) => item.sponsorId !== sponsor.sponsorId),
+        ])
+      }
+      onRadioAdPublished={(slot) =>
+        setRadioAdSlots((prev) => [
+          slot,
+          ...prev.filter((item) => item.slotId !== slot.slotId),
+        ])
+      }
+      {...start}
+      isOwnerAdmin={isOwnerAdmin}
+      hasProfile={Boolean(listenerProfile)}
+      isVipMember={Boolean(memberProfile)}
+      onOpenProfile={() => openModalView('profile')}
+      onOpenVipUpgrade={() => openModalView('member')}
+      renderCollabsStudio={(tab) => (
+        <CollabsModal
+          collabForm={collabForm}
+          setCollabForm={setCollabForm}
+          collabSubmitted={collabSubmitted}
+          setCollabSubmitted={setCollabSubmitted}
+          submittingCollab={submittingCollab}
+          onSubmitCollab={handleCollabSubmit}
+          onCopyEmail={copyEmail}
+          initialTab={tab}
+          hideModeSwitcher
+        />
+      )}
+    />
+  );
 
   // Who is playing the Dress-Up Game, shared by the Merch page and the villa mirror
   const dressUpPlayerProps = {
@@ -4907,6 +4966,9 @@ export default function App() {
                       {...dressUpPlayerProps}
                     />
                   )}
+                  renderBooking={({ folderId, quick }) =>
+                    renderTourModal({ initialFolderId: folderId, startQuickBooking: quick })
+                  }
                   onOpenSocialApp={() => {
                     setActiveModal('media');
                     triggerHaptic(8);
@@ -5295,58 +5357,7 @@ export default function App() {
                 activeModal === 'ad-slots' ||
                 activeModal === 'sponsorships' ||
                 activeModal === 'brand collabs') && (
-                <TourModal
-                  currentUser={currentUser}
-                  calendarSuccessEvent={calendarSuccessEvent}
-                  setCalendarSuccessEvent={setCalendarSuccessEvent}
-                  tourDatesLoading={tourDatesLoading}
-                  tourBookingForm={tourBookingForm}
-                  setTourBookingForm={setTourBookingForm}
-                  setPendingBooking={setPendingBooking}
-                  onSignInCalendar={async () => {
-                    try {
-                      await signInWithGoogleCalendar();
-                    } catch {}
-                  }}
-                  onCopyEmail={copyEmail}
-                  onOpenCalendar={(dateKey) => {
-                    setCalendarInitialDateKey(dateKey);
-                    setActiveModal('calendar');
-                  }}
-                  onOpenMusicPlayer={() => openModalView('music')}
-                  onCloseModal={() => setActiveModal(null)}
-                  onSponsorPublished={(sponsor) =>
-                    setSiteSponsors((prev) => [
-                      sponsor,
-                      ...prev.filter((item) => item.sponsorId !== sponsor.sponsorId),
-                    ])
-                  }
-                  onRadioAdPublished={(slot) =>
-                    setRadioAdSlots((prev) => [
-                      slot,
-                      ...prev.filter((item) => item.slotId !== slot.slotId),
-                    ])
-                  }
-                  initialSubView={bookingInitialSubView}
-                  isOwnerAdmin={isOwnerAdmin}
-                  hasProfile={Boolean(listenerProfile)}
-                  isVipMember={Boolean(memberProfile)}
-                  onOpenProfile={() => openModalView('profile')}
-                  onOpenVipUpgrade={() => openModalView('member')}
-                  renderCollabsStudio={(tab) => (
-                    <CollabsModal
-                      collabForm={collabForm}
-                      setCollabForm={setCollabForm}
-                      collabSubmitted={collabSubmitted}
-                      setCollabSubmitted={setCollabSubmitted}
-                      submittingCollab={submittingCollab}
-                      onSubmitCollab={handleCollabSubmit}
-                      onCopyEmail={copyEmail}
-                      initialTab={tab}
-                      hideModeSwitcher
-                    />
-                  )}
-                />
+                renderTourModal({ initialSubView: bookingInitialSubView })
               )}
 
               {(activeModal === 'bio' ||

@@ -60,6 +60,10 @@ export interface TourModalProps {
   onSponsorPublished?: (sponsor: SiteSponsor) => void;
   onRadioAdPublished?: (slot: RadioAdSlot) => void;
   initialSubView?: BookingSubView;
+  /** Start inside one of the coloured tabs instead of the folder cover */
+  initialFolderId?: BookMeGroupId;
+  /** Start with the Quick Booking sheet open */
+  startQuickBooking?: boolean;
   renderCollabsStudio?: (tab: StudioTab) => React.ReactNode;
   isOwnerAdmin?: boolean;
   hasProfile?: boolean;

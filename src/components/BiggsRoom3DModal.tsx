@@ -54,6 +54,9 @@ import {
   type ShopProduct,
 } from '../services/shopifyShop';
 import { LookbookCover } from './LookbookCover';
+import { VillaPanel } from './room/VillaPanel';
+import { BookingFolderHud } from './room/BookingFolderHud';
+import type { BookMeGroupId } from './tour/types';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
 import {
   addWardrobeItemToStorefrontBag,
@@ -158,6 +161,8 @@ export interface BiggsRoom3DModalProps {
     isFullscreen: boolean;
     onFullscreenChange: (fullscreen: boolean) => void;
   }) => React.ReactNode;
+  /** Book Me, shown over the villa: at one of its tabs, or straight into Quick Booking */
+  renderBooking?: (start: { folderId?: BookMeGroupId; quick?: boolean }) => React.ReactNode;
   onOpenSocialApp?: () => void;
   onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
   memberHandle?: string;
@@ -300,6 +305,7 @@ export function BiggsRoom3DModal({
   audio,
   onTriggerHaptic,
   renderDressUp,
+  renderBooking,
   onOpenSocialApp,
   onOpenIpodWidget,
   memberHandle,
@@ -329,9 +335,20 @@ export function BiggsRoom3DModal({
     // Looks saved in the game are ready to wear to a job
     setSavedLooks(loadSavedClosetLooks());
   };
+  const [booking, setBooking] = useState<{ folderId?: BookMeGroupId; quick?: boolean } | null>(null);
+  const openBooking = (start: { folderId?: BookMeGroupId; quick?: boolean }) => {
+    onTriggerHaptic?.(8);
+    playIpodSound('select');
+    setBooking(start);
+  };
+  const closeBooking = () => {
+    onTriggerHaptic?.(8);
+    setBooking(null);
+  };
+  const isPanelOpen = isDressUpOpen || booking !== null;
   useEffect(() => {
-    controllerRef.current?.setPaused(isDressUpOpen);
-  }, [isDressUpOpen]);
+    controllerRef.current?.setPaused(isPanelOpen);
+  }, [isPanelOpen]);
 
   const shopProducts = useShopProducts();
   const shopProductsRef = useRef<ShopProduct[]>(shopProducts);
@@ -1021,11 +1038,12 @@ export function BiggsRoom3DModal({
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
-      if (isDressUpOpen) {
-        // The game has its own shortcuts; Escape steps back into the villa
+      if (isPanelOpen) {
+        // The page on top has its own shortcuts; Escape steps back into the villa
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault();
-          closeDressUp();
+          if (booking) closeBooking();
+          else closeDressUp();
         }
         return;
       }
@@ -1038,6 +1056,11 @@ export function BiggsRoom3DModal({
         if (activeAudioDevice) {
           setActiveAudioDevice(null);
           controllerRef.current?.setAudioInteraction?.(null);
+          return;
+        }
+        if (snapshot.holdingBookingFolder) {
+          e.preventDefault();
+          controllerRef.current?.putAwayBookingFolder();
           return;
         }
         if (bagDrawerOpen) {
@@ -1756,6 +1779,15 @@ export function BiggsRoom3DModal({
               </button>
             </div>
           </div>
+        ) : snapshot.holdingBookingFolder && renderBooking ? (
+          <BookingFolderHud
+            onOpenTab={(folderId) => openBooking({ folderId })}
+            onQuickBooking={() => openBooking({ quick: true })}
+            onPutAway={() => {
+              onTriggerHaptic?.(6);
+              controllerRef.current?.putAwayBookingFolder();
+            }}
+          />
         ) : (
           /* Minimal Single-Row Bottom Dock: POV Toggle + Camera Angles */
           <>
@@ -1789,19 +1821,38 @@ export function BiggsRoom3DModal({
               })}
             </div>
           )}
-          {!anglesOpen && renderDressUp && snapshot.floor === 'downstairs' && (SHOP_ANGLES.includes(cameraPreset) || snapshot.povMode !== 'third-person') && (
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerHaptic?.(8);
-                controllerRef.current?.goToMirror();
-              }}
-              className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-4 rounded-full bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-xs font-extrabold shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer"
-            >
-              <Shirt className="w-3.5 h-3.5" />
-              <span>Dress up at the mirror</span>
-            </button>
-          )}
+          {!anglesOpen &&
+            snapshot.floor === 'downstairs' &&
+            (SHOP_ANGLES.includes(cameraPreset) || snapshot.povMode !== 'third-person') && (
+              <div className="flex items-center justify-center gap-2 max-w-full">
+                {renderDressUp && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic?.(8);
+                      controllerRef.current?.goToMirror();
+                    }}
+                    className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-4 rounded-full bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer"
+                  >
+                    <Shirt className="w-3.5 h-3.5" />
+                    <span>Dress up at the mirror</span>
+                  </button>
+                )}
+                {renderBooking && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic?.(8);
+                      controllerRef.current?.showBookingFolder();
+                    }}
+                    className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-4 rounded-full bg-[#187A3D] hover:bg-[#1f8f49] active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Book Biggs</span>
+                  </button>
+                )}
+              </div>
+            )}
           <div
             className={`pointer-events-auto flex items-center gap-1 border rounded-full px-1.5 py-1 shadow-[0_10px_32px_rgba(0,0,0,0.18)] max-w-full overflow-x-auto no-scrollbar ${glassSurface}`}
           >
@@ -1881,53 +1932,30 @@ export function BiggsRoom3DModal({
 
       {/* DRESS-UP GAME — opens on the spot at the showroom mirror, or from Try On at the rack */}
       {dressUp && renderDressUp && (
-        <div
-          data-villa-dressup="true"
-          className={`fixed inset-0 z-40 flex justify-center ${
-            dressUpFullscreen ? '' : 'items-end sm:items-center sm:p-4'
-          }`}
+        <VillaPanel
+          title="Dress up at the mirror"
+          label="Dress-Up Game"
+          fullscreen={dressUpFullscreen}
+          onClose={closeDressUp}
         >
-          <div
-            aria-hidden="true"
-            onClick={closeDressUp}
-            className="absolute inset-0 bg-[#1B1815]/55"
-          />
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label="Dress-Up Game"
-            className={`relative z-10 w-full flex flex-col overflow-hidden bg-[#F4EEE0] text-[#1B1815] select-text ${
-              dressUpFullscreen
-                ? 'h-[100dvh]'
-                : 'max-w-6xl h-[calc(100dvh-6px)] sm:h-[95dvh] rounded-t-2xl sm:rounded-2xl border-2 border-[#E5C158] shadow-[0_20px_56px_rgba(0,0,0,0.48)]'
-            }`}
-          >
-            {!dressUpFullscreen && (
-              <div className="shrink-0 pl-4 pr-2 py-1.5 border-b border-[#E5C158]/60 bg-[#FAF3E1] flex items-center justify-between gap-3">
-                <h2 className="text-sm font-extrabold truncate">Dress up at the mirror</h2>
-                <button
-                  type="button"
-                  onClick={closeDressUp}
-                  className="min-h-[40px] px-3.5 rounded-full bg-[#0C3A3D] hover:bg-[#114a4e] active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition-transform cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Back to villa</span>
-                </button>
-              </div>
-            )}
-            <div
-              className={`flex-1 min-h-0 ${
-                dressUpFullscreen ? '' : 'overflow-y-auto overscroll-y-contain p-1.5 sm:p-3'
-              }`}
-            >
-              {renderDressUp({
-                ...dressUp,
-                isFullscreen: dressUpFullscreen,
-                onFullscreenChange: setDressUpFullscreen,
-              })}
-            </div>
-          </section>
-        </div>
+          {renderDressUp({
+            ...dressUp,
+            isFullscreen: dressUpFullscreen,
+            onFullscreenChange: setDressUpFullscreen,
+          })}
+        </VillaPanel>
+      )}
+
+      {/* BOOK ME — the real booking pages, opened from the folder Biggs is holding */}
+      {booking && renderBooking && (
+        <VillaPanel
+          title="Book Me"
+          label="Book Me"
+          bodyClassName="editorial-modal-surface text-white"
+          onClose={closeBooking}
+        >
+          {renderBooking(booking)}
+        </VillaPanel>
       )}
 
       {/* CAREER SHEET OVERLAY — Sidequests, Quests, Glow Up Shop, Fame Ladder & Top 100 */}

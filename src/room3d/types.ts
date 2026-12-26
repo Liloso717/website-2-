@@ -71,6 +71,7 @@ export interface RoomSceneStateSnapshot {
   povMode?: ShowroomPovMode;
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
+  holdingBookingFolder?: boolean;
   tryingOnItemId?: string | null;
   focusedPropLabel?: string | null;
   isDancing?: boolean;
