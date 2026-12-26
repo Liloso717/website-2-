@@ -1,0 +1,84 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+
+/** Small icons floating over the things you can use, always the same size on screen. */
+export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine';
+
+export interface PropMarker {
+  sprite: THREE.Sprite;
+  /** The thing it belongs to */
+  target: THREE.Object3D;
+  /** What Biggs does there, for the prompt */
+  label: string;
+  /** Where he stands to use it */
+  stand: THREE.Vector3;
+}
+
+const ICONS: Record<PropIcon, string[]> = {
+  shirt: [
+    'M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z',
+  ],
+  book: [
+    'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
+  ],
+  music: ['M9 18V5l12-2v13', 'M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'M15 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0'],
+  tag: [
+    'M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z',
+  ],
+  magazine: [
+    'M12 7v14',
+    'M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
+  ],
+};
+
+/** The picture is bigger than the badge, which leaves an invisible edge that's easy to tap. */
+const PICTURE = 128;
+const BADGE = 38;
+export const MARKER_PX = 50;
+
+export function buildPropMarker(icon: PropIcon, spec: Omit<PropMarker, 'sprite'>, at: THREE.Vector3): PropMarker {
+  const c = document.createElement('canvas');
+  c.width = c.height = PICTURE;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const mid = PICTURE / 2;
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#0c3a3d';
+    ctx.beginPath();
+    ctx.arc(mid, mid, BADGE, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f4d482';
+    ctx.stroke();
+    ctx.translate(mid, mid);
+    ctx.scale(1.75, 1.75);
+    ctx.translate(-12, -12);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ICONS[icon].forEach((d) => ctx.stroke(new Path2D(d)));
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({
+    map,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    opacity: 0,
+  });
+  mat.addEventListener('dispose', () => map.dispose());
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.copy(at);
+  sprite.renderOrder = 50;
+  return { ...spec, sprite };
+}

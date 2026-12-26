@@ -2227,3 +2227,18 @@ button, a, [role="button"], input[type="range"] {
   [class*='career-'] { animation: none !important; }
   .career-confetti, .career-float { display: none; }
 }
+
+/* Biggs's ring of choices in the 3D villa */
+@keyframes biggsMenuPop {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes biggsMenuRing {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+.biggs-menu-choice { transform: translate(-50%, -50%); animation: biggsMenuPop 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.biggs-menu-ring { animation: biggsMenuRing 0.22s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .biggs-menu-choice, .biggs-menu-ring { animation-duration: 0.01s; animation-delay: 0s !important; }
+}

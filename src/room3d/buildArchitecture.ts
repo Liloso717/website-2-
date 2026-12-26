@@ -33,6 +33,8 @@ export interface VillaArchitectureHandle {
   monitorMat: THREE.MeshStandardMaterial;
   grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
+  /** Furniture that isn't tappable but still has to be walked around */
+  obstacles: THREE.Object3D[];
   merchRack: MerchRackHandle;
   /** Biggs's Book Me folder, standing on the display case */
   bookingFolder: THREE.Group;
@@ -1216,6 +1218,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     grassBlades,
     interactables,
     merchRack,
+    obstacles: [workTable, ficus],
     bookingFolder,
     audioProps,
     lockerBays,
