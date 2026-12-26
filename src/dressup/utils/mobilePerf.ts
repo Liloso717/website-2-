@@ -65,3 +65,40 @@ export function safeAddMediaQueryListener(
   }
   return () => {};
 }
+
+let cachedSoftwareWebGL: boolean | null = null;
+
+/**
+ * Detects software WebGL renderers (SwiftShader, llvmpipe, WARP) once per page
+ * load without calling WEBGL_lose_context.loseContext(), which can trip
+ * Chromium's "Web page caused context loss and was blocked" origin lock.
+ */
+export function detectSoftwareWebGL(): boolean {
+  if (cachedSoftwareWebGL !== null) return cachedSoftwareWebGL;
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    cachedSoftwareWebGL = false;
+    return false;
+  }
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    if (!gl) {
+      cachedSoftwareWebGL = true;
+      return true;
+    }
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param) || '');
+    probe.width = 0;
+    probe.height = 0;
+    cachedSoftwareWebGL =
+      /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    return cachedSoftwareWebGL;
+  } catch {
+    cachedSoftwareWebGL = true;
+    return true;
+  }
+}
+

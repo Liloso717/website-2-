@@ -60,7 +60,8 @@ function detectSoftwareWebGL(): boolean {
     const rendererStr = ext
       ? String(probeGl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '')
       : '';
-    probeGl.getExtension('WEBGL_lose_context')?.loseContext();
+    probeCanvas.width = 0;
+    probeCanvas.height = 0;
     _cachedSoftwareWebGL =
       /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
     return _cachedSoftwareWebGL;

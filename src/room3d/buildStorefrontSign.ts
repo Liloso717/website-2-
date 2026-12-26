@@ -35,9 +35,18 @@ export function buildStorefrontSign(): THREE.Group {
   });
   const steel = new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.4, metalness: 0.6 });
 
+  let signDisposed = false;
+  face.addEventListener('dispose', () => {
+    signDisposed = true;
+  });
+
   new THREE.TextureLoader().load(logoUrl, (tex: THREE.Texture) => {
+    if (signDisposed) {
+      tex.dispose();
+      return;
+    }
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     const width = (SIGN_HEIGHT * tex.image.width) / tex.image.height;
     const plane = new THREE.PlaneGeometry(width, SIGN_HEIGHT);
 

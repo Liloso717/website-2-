@@ -982,8 +982,8 @@ export const PresentModal: React.FC<PresentModalProps> = ({
               ) : presentTab === 'irl-invoice' && isAvatarVirtualShop ? (
                 <div className="flex flex-col items-center">
                   <AvatarIrlWhereToBuyInvoice
-                    key={isAvatarVirtualShop ? 'avatar-invoice' : `irl-invoice-${irlModelLook?.id}`}
-                    subject={isAvatarVirtualShop ? 'avatar' : 'irl-model'}
+                    key="avatar-invoice"
+                    subject="avatar"
                     editionTitle={editionTitle}
                     catalogLines={rawDisplayedLines}
                     selectedSizes={selectedSizes}

@@ -337,6 +337,8 @@ export function BiggsRoom3DModal({
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
   const [now, setNow] = useState<Date>(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [webglRetrySeq, setWebglRetrySeq] = useState(0);
   const [showHint, setShowHint] = useState(true);
   const [drawerTab, setDrawerTab] = useState<'actions' | 'style' | 'camera'>('actions');
 
@@ -699,7 +701,10 @@ export function BiggsRoom3DModal({
     const container = mountRef.current;
     if (!container) return;
 
-    const ctrl = createVillaScene({
+    setWebglUnavailable(false);
+    let ctrl: VillaSceneController;
+    try {
+      ctrl = createVillaScene({
       container,
       initialOutfit: outfit,
       initialActivity: activityMode,
@@ -786,6 +791,10 @@ export function BiggsRoom3DModal({
         el.style.pointerEvents = 'auto';
       },
     });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
     controllerRef.current = ctrl;
     ctrl.setCareerEnergyRatio?.(careerEnergyRatio);
 
@@ -799,9 +808,9 @@ export function BiggsRoom3DModal({
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
-    // Mount once; subsequent updates flow via controller methods below
+    // Mount once (or on explicit retry); subsequent updates flow via controller methods below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [webglRetrySeq]);
 
   // Populate 3D Glass Jewelry-Case Locker bays whenever live Shopify catalog arrives
   useEffect(() => {
@@ -1110,6 +1119,33 @@ export function BiggsRoom3DModal({
         className="w-full h-full touch-none cursor-grab active:cursor-grabbing"
         aria-label="Interactive 3D Biggs Architectural Villa"
       />
+
+      {webglUnavailable && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/92 px-6 text-center text-white">
+          <div className="max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-6 shadow-2xl space-y-3">
+            <h2 className="text-base font-extrabold tracking-tight">3D Graphics Paused</h2>
+            <p className="text-xs text-white/70 leading-relaxed">
+              Your browser temporarily paused WebGL graphics for this tab. Retry below or refresh to restore Biggs&apos;s 3D House.
+            </p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setWebglRetrySeq((n) => n + 1)}
+                className="px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
+              >
+                Retry 3D View
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer transition-colors"
+              >
+                Refresh Page
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* FLOATING WORLD-ANCHORED SIMS-STYLE OVERHEAD BADGE ABOVE 3D BIGGS */}
       <div

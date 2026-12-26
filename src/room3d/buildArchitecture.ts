@@ -377,10 +377,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const lockerGlassDoorMat = new THREE.MeshPhysicalMaterial({
     color: 0xe6f4f5,
     roughness: 0.06,
-    metalness: 0.05,
-    transmission: 0.72,
+    metalness: 0.08,
+    transmission: 0.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    reflectivity: 0.9,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.28,
     depthWrite: false,
   });
   const lockerTapeMat = new THREE.MeshStandardMaterial({
@@ -535,9 +538,17 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     roughness: 0.32,
     metalness: 0.02,
   });
+  let lookbookMatDisposed = false;
+  lookbookCoverMat.addEventListener('dispose', () => {
+    lookbookMatDisposed = true;
+  });
   new THREE.TextureLoader().load(lookbookCoverUrl, (tex: THREE.Texture) => {
+    if (lookbookMatDisposed) {
+      tex.dispose();
+      return;
+    }
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     lookbookCoverMat.color.set(0xffffff);
     lookbookCoverMat.map = tex;
     // A little self-light keeps the cover readable inside the room

@@ -25,7 +25,8 @@ function detectSoftwareWebGL(): boolean {
     const gpu = String(
       gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''
     );
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    c.width = 0;
+    c.height = 0;
     _cachedCursorSoftwareGl =
       /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
     return _cachedCursorSoftwareGl;

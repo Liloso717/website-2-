@@ -61,7 +61,11 @@ function ensureStudioRenderer(): {
   camera: THREE.PerspectiveCamera;
 } | null {
   if (sharedRenderer && sharedScene && sharedCamera) {
-    return { renderer: sharedRenderer, scene: sharedScene, camera: sharedCamera };
+    const glCtx = sharedRenderer.getContext();
+    if (glCtx && !glCtx.isContextLost()) {
+      return { renderer: sharedRenderer, scene: sharedScene, camera: sharedCamera };
+    }
+    disposeStudioRenderer();
   }
 
   try {
@@ -84,7 +88,9 @@ function ensureStudioRenderer(): {
 
     // Procedural RoomEnvironment IBL so gold, chrome & diamonds gleam
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const envScene = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(envScene, 0.04);
+    envScene.dispose();
     scene.environment = envTarget.texture;
     pmrem.dispose();
 

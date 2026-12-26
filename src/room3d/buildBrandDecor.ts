@@ -10,9 +10,17 @@ import sealStoneUrl from '../assets/images/villa_seal_stone_1024.webp';
 
 /** Loads a picture, hands it over once ready, and frees it with the material that uses it. */
 function withPicture(url: string, material: THREE.Material, apply: (tex: THREE.Texture) => void) {
+  let disposed = false;
+  material.addEventListener('dispose', () => {
+    disposed = true;
+  });
   new THREE.TextureLoader().load(url, (tex: THREE.Texture) => {
+    if (disposed) {
+      tex.dispose();
+      return;
+    }
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
+    tex.anisotropy = 4;
     apply(tex);
     material.needsUpdate = true;
     material.addEventListener('dispose', () => tex.dispose());

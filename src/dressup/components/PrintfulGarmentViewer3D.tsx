@@ -426,6 +426,7 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
       pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new RoomEnvironment();
       const rt = pmrem.fromScene(envScene, 0.04);
+      envScene.dispose();
       envRT = rt;
       if (rt) scene.environment = rt.texture;
       pmrem.dispose();
@@ -678,6 +679,10 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
       deformCloth(frontClothGeom, frontBasePos, t, angularVelocity, false);
       deformCloth(backClothGeom, backBasePos, t, angularVelocity, true);
 
+      if (glCtx.isContextLost()) {
+        setWebglFailed(true);
+        return;
+      }
       camera.position.z = 4.7 / orbit.zoom;
       renderer.render(scene, camera);
 
@@ -723,9 +728,12 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
       texturesToDispose.forEach((t) => t.dispose());
       envRT?.dispose();
       pmrem?.dispose();
+      const glCanvas = renderer.domElement;
       renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
+      glCanvas.width = 0;
+      glCanvas.height = 0;
+      if (glCanvas.parentNode === container) {
+        container.removeChild(glCanvas);
       }
     };
   }, [cutoutUrl, backCutoutUrl, item, webglFailed]);
