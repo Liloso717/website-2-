@@ -229,6 +229,14 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export class Euler {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+  export class Quaternion {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
   export class Box3 {
     [key: string]: any;
     constructor(...args: any[]);

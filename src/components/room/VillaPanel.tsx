@@ -13,6 +13,8 @@ interface VillaPanelProps {
   fullscreen?: boolean;
   /** Extra classes for the scrolling area */
   bodyClassName?: string;
+  /** Looks like Biggs's phone: teal shell, gold rim and an earpiece */
+  phone?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }
@@ -23,6 +25,7 @@ export const VillaPanel: React.FC<VillaPanelProps> = ({
   label,
   fullscreen = false,
   bodyClassName = '',
+  phone = false,
   onClose,
   children,
 }) => (
@@ -38,11 +41,25 @@ export const VillaPanel: React.FC<VillaPanelProps> = ({
       className={`relative z-10 w-full flex flex-col overflow-hidden bg-[#F4EEE0] text-[#1B1815] select-text ${
         fullscreen
           ? 'h-[100dvh]'
-          : 'max-w-6xl h-[calc(100dvh-6px)] sm:h-[95dvh] rounded-t-2xl sm:rounded-2xl border-2 border-[#E5C158] shadow-[0_20px_56px_rgba(0,0,0,0.48)]'
+          : `max-w-6xl h-[calc(100dvh-6px)] sm:h-[95dvh] shadow-[0_20px_56px_rgba(0,0,0,0.48)] ${
+              phone
+                ? 'rounded-t-[30px] sm:rounded-[30px] border-[5px] border-[#17757A] ring-2 ring-[#D8B15A]'
+                : 'rounded-t-2xl sm:rounded-2xl border-2 border-[#E5C158]'
+            }`
       }`}
     >
       {!fullscreen && (
-        <div className="shrink-0 pl-4 pr-2 py-1.5 border-b border-[#E5C158]/60 bg-[#FAF3E1] flex items-center justify-between gap-3">
+        <div
+          className={`relative shrink-0 pl-4 pr-2 border-b flex items-center justify-between gap-3 ${
+            phone ? 'pt-3.5 pb-1.5 bg-[#17757A] border-[#0C3A3D] text-white' : 'py-1.5 bg-[#FAF3E1] border-[#E5C158]/60'
+          }`}
+        >
+          {phone && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 left-1/2 -translate-x-1/2 w-14 h-1 rounded-full bg-[#D8B15A]"
+            />
+          )}
           <h2 className="text-sm font-extrabold truncate">{title}</h2>
           <button
             type="button"

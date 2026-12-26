@@ -72,6 +72,8 @@ export interface RoomSceneStateSnapshot {
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
   holdingBookingFolder?: boolean;
+  usingPhone?: boolean;
+  writingBooking?: boolean;
   tryingOnItemId?: string | null;
   focusedPropLabel?: string | null;
   isDancing?: boolean;

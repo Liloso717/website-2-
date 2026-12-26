@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
@@ -290,6 +290,17 @@ export interface QuickBookingLaunchPayload {
   routeTo?: BookingSubView;
 }
 
+/** What the customer has filled in so far, for showing somewhere else while they type. */
+export interface QuickBookingDraft {
+  service: string;
+  when: string;
+  budget: string;
+  where: string;
+  name: string;
+  notes: string;
+  sent: boolean;
+}
+
 export interface QuickBookingSheetProps {
   launch: QuickBookingLaunchPayload | null;
   onClose: () => void;
@@ -316,6 +327,9 @@ export interface QuickBookingSheetProps {
     notes: string;
   };
   onBookingCreated: (card: SavedBookingCard, receipt: CrumpleReceiptData) => void;
+  onDraftChange?: (draft: QuickBookingDraft) => void;
+  /** Leaves the page behind in view, and keeps the form to the lower half (or the right side) */
+  seeThrough?: boolean;
 }
 
 export function QuickBookingSheet({
@@ -327,6 +341,8 @@ export function QuickBookingSheet({
   setTourBookingForm,
   tourBookingForm,
   onBookingCreated,
+  onDraftChange,
+  seeThrough = false,
 }: QuickBookingSheetProps) {
   const isOpen = Boolean(launch);
   const [step, setStep] = useState<EditorStep>('overview');
@@ -416,6 +432,21 @@ export function QuickBookingSheet({
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [isOpen, onClose]);
+
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
+  useEffect(() => {
+    if (!isOpen) return;
+    onDraftChangeRef.current?.({
+      service: service.trim(),
+      when: `${formatFriendlyDate(date)}, ${formatTime12h(time)}`,
+      budget: formatCustomerBudget(budget),
+      where: [city.trim(), venue.trim()].filter(Boolean).join(', '),
+      name: contactName.trim(),
+      notes: notes.trim(),
+      sent: step === 'pay',
+    });
+  }, [isOpen, service, date, time, budget, city, venue, contactName, notes, step]);
 
   const handleShuffleIdea = () => {
     playIpodSound('click');
@@ -621,8 +652,12 @@ export function QuickBookingSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[3px] p-0 sm:p-4"
-          onClick={onClose}
+          className={`fixed inset-0 z-[160] flex items-end sm:items-center p-0 sm:p-4 ${
+            seeThrough
+              ? 'justify-center sm:justify-end sm:pr-[5vw] pointer-events-none'
+              : 'justify-center bg-black/55 backdrop-blur-[3px]'
+          }`}
+          onClick={seeThrough ? undefined : onClose}
         >
           <motion.div
             initial={{ y: 48, opacity: 0.92 }}
@@ -630,7 +665,9 @@ export function QuickBookingSheet({
             exit={{ y: 48, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-[460px] bg-white text-[#141311] rounded-t-[28px] sm:rounded-[28px] shadow-[0_24px_64px_rgba(0,0,0,0.34)] max-h-[88dvh] flex flex-col overflow-hidden"
+            className={`pointer-events-auto w-full sm:max-w-[460px] bg-white text-[#141311] rounded-t-[28px] sm:rounded-[28px] shadow-[0_24px_64px_rgba(0,0,0,0.34)] flex flex-col overflow-hidden ${
+              seeThrough ? 'max-h-[54dvh] sm:max-h-[88dvh]' : 'max-h-[88dvh]'
+            }`}
           >
             {/* Grab Handle + Compact Top Row */}
             <div className="pt-3 px-5 pb-2 flex items-center justify-between shrink-0">
@@ -668,7 +705,7 @@ export function QuickBookingSheet({
             </div>
 
             {/* Scrollable Sheet Body */}
-            <div className="px-5 sm:px-6 pb-20 sm:pb-6 pt-1 overflow-y-auto flex-1">
+            <div className={`px-5 sm:px-6 sm:pb-6 pt-1 overflow-y-auto flex-1 ${seeThrough ? 'pb-6' : 'pb-20'}`}>
               {hintMessage && (
                 <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-[#FEF3C7] text-[#92400E] text-xs font-semibold">
                   {hintMessage}
