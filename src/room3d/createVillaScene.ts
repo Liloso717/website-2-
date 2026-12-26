@@ -22,6 +22,7 @@ import {
 import { getMerchCutout } from '../dressup/utils/merchCutouts';
 import { getProductArtUrl } from '../dressup/data/productArt';
 import type { BioSocialMetrics } from '../services/socialStats';
+import type { WallVideo } from '../services/villaMedia';
 import type {
   BiggsActivityMode,
   BiggsOutfitId,
@@ -86,6 +87,10 @@ export interface VillaSceneController {
   setBookingNotes: (notes: BookingNote[], sent: boolean) => void;
   /** The numbers on the plaques in his bedroom */
   setSocialStats: (metrics: BioSocialMetrics) => void;
+  /** The newest videos, for the screens in the museum */
+  setWallVideos: (videos: WallVideo[]) => void;
+  /** Biggs walks to his museum, and the view follows */
+  goToMuseum: () => void;
   /** Biggs takes out his phone; onPhoneReady fires once it's open in his hand. */
   /** Opens his ring of choices, as if he'd been tapped */
   openChoices: () => void;
@@ -116,8 +121,8 @@ export interface VillaSceneOptions {
   onToast?: (message: string) => void;
   onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
   onOpenLookbook?: () => void;
-  /** Opens part of the site over the villa */
-  onOpenPage?: (page: VillaPage) => void;
+  /** Opens part of the site over the villa. `item` is the photo or video that was tapped. */
+  onOpenPage?: (page: VillaPage, item?: string) => void;
   /** Opens one of his socials */
   onOpenLink?: (href: string) => void;
   onMirrorReached?: (heldItemId: string | null) => void;
@@ -212,6 +217,15 @@ const PHONE_STOPS: Record<'upstairs' | 'downstairs', PoseTarget> = {
     clip: 'holdUp',
     label: 'On W Club Social',
   },
+};
+
+const MUSEUM_STOP: PoseTarget = {
+  floor: 'upstairs',
+  // Between two photos, so he doesn't hide either, and turned to the big one
+  pos: new THREE.Vector3(-5.66, UPPER_Y, -2.15),
+  facingY: 2.76,
+  clip: 'showroom',
+  label: 'In the museum',
 };
 
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
@@ -383,6 +397,18 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(2.2, 5.36, -0.5),
     target: new THREE.Vector3(2.2, 5.36, -3.6),
     fit: [2.7, 2.3],
+    inside: true,
+  },
+  photos: {
+    pos: new THREE.Vector3(-5.1, 5.2, 0.7),
+    target: new THREE.Vector3(-5.1, 5.04, -3.6),
+    fit: [3.2, 3.1],
+    inside: true,
+  },
+  videos: {
+    pos: new THREE.Vector3(-2.12, 5.16, -0.45),
+    target: new THREE.Vector3(-2.12, 5.04, -3.6),
+    fit: [2.55, 3.1],
     inside: true,
   },
   hero: {
@@ -1147,6 +1173,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     emitStateSnapshot(true);
   }
 
+  /** The museum is left of this, through the doorway behind the stairs */
+  const MUSEUM_EDGE_X = -0.6;
+  /** Top of the stairs, on the way to that doorway */
+  const LANDING = { x: 0.24, z: -3.25 };
+  const inMuseum = () => currentFloor === 'upstairs' && biggs.root.position.x < MUSEUM_EDGE_X;
+
   function triggerPendingPickupReach(pickup: PendingPickup) {
     pickup.reachStarted = true;
     emitStateSnapshot(true);
@@ -1294,7 +1326,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         .path(startFloor, { x: start.x, z: start.z }, { x: destination.pos.x, z: destination.pos.z })
         .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     } else if (startFloor === 'upstairs' && destination.floor === 'downstairs') {
-      appendUpstairsRoute(path, start.x, start.z, 1.15, -2.85);
+      if (start.x < MUSEUM_EDGE_X) {
+        nav
+          .path('upstairs', { x: start.x, z: start.z }, LANDING)
+          .forEach(({ x, z }) => path.push({ x, y: UPPER_Y, z }));
+      } else {
+        appendUpstairsRoute(path, start.x, start.z, 1.15, -2.85);
+      }
       path.push({ x: sx, y: sty, z: stz - 0.35 });
       path.push({ x: sx, y: sby, z: sbz + 0.25, isStair: true });
       path.push({ x: 1.15, y: LOWER_Y, z: 0.95 });
@@ -1303,8 +1341,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       path.push({ x: 1.05, y: LOWER_Y, z: 0.95 });
       path.push({ x: sx, y: sby, z: sbz + 0.25 });
       path.push({ x: sx, y: sty, z: stz - 0.35, isStair: true });
-      path.push({ x: 1.15, y: UPPER_Y, z: -2.85 });
-      appendUpstairsRoute(path, 1.15, -2.85, destination.pos.x, destination.pos.z);
+      if (destination.pos.x < MUSEUM_EDGE_X) {
+        path.push({ x: LANDING.x, y: UPPER_Y, z: LANDING.z });
+        nav
+          .path('upstairs', LANDING, { x: destination.pos.x, z: destination.pos.z })
+          .forEach(({ x, z }) => path.push({ x, y: UPPER_Y, z }));
+      } else {
+        path.push({ x: 1.15, y: UPPER_Y, z: -2.85 });
+        appendUpstairsRoute(path, 1.15, -2.85, destination.pos.x, destination.pos.z);
+      }
     }
 
     waypoints = path;
@@ -1574,6 +1619,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (currentFloor === 'stairs') {
       return arrivalFloor === 'downstairs' ? 'Heading downstairs to 1F Glass Lockers' : 'Heading upstairs to Studio';
     }
+    if (waypoints.length === 0 && inMuseum()) return MUSEUM_STOP.label;
     if (waypoints.length > 0) {
       if (pendingPickup) {
         return `Walking over to grab ${pendingPickup.label}`;
@@ -1733,7 +1779,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           arrivalFacingY === stop.facingY &&
           Math.hypot(biggs.root.position.x - stop.pos.x, biggs.root.position.z - stop.pos.z) < 0.6
       );
-    return atMirror ? Math.PI + 0.45 : 0;
+    // Same in the museum, where he's looking at what's on the wall
+    return atMirror || inMuseum() ? Math.PI + 0.45 : 0;
   }
 
   function applyPovMode(nextMode: ShowroomPovMode, animateZoom = true) {
@@ -1895,6 +1942,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(1.92, LOWER_Y, -0.82), [1.2, 2.05, -1.18]],
       ['music', 'WCLUB 717 Studio Radio', 'Play the radio', new THREE.Vector3(3.68, LOWER_Y, -0.62), [3.98, 1.62, -1.14]],
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.52, UPPER_Y, -0.52), [3.62, 4.86, 0.14]],
+      ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
       ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.15, 5.18, 0.44]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
@@ -2125,7 +2173,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return true;
       }
       if (rawAction === 'page') {
-        options.onOpenPage?.(obj.userData.villaTo as VillaPage);
+        const tapped = obj;
+        const exhibit = villa.museum.exhibits.find((e) => e.object === tapped);
+        options.onOpenPage?.(obj.userData.villaTo as VillaPage, exhibit?.item || undefined);
         return true;
       }
       if (rawAction === 'link') {
@@ -2547,6 +2597,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   batchStatic(cars.group);
   raycaster.layers.enable(TAP_ONLY_LAYER);
 
+  // The museum's photos come once the rest of the house is up
+  const photosTimer = window.setTimeout(() => {
+    if (!disposed) villa.museum.hangPhotos();
+  }, 3500);
+
   // Fingers, laces and the like are too small for their shadows to be seen
   biggs.root.traverse((obj: any) => {
     if (!obj.isMesh || !obj.castShadow) return;
@@ -2556,6 +2611,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   if (isMobile) {
     fpDetailLight.visible = false;
+    villa.museum.light.visible = false; // its walls glow enough on their own
     // The big window panes don't need a second glossy layer
     scene.traverse((obj: any) => {
       if (obj.material?.isMeshPhysicalMaterial && obj.material.transparent) obj.material.clearcoat = 0;
@@ -2643,6 +2699,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     renderer.shadowMap.needsUpdate = true;
   };
 
+  // Screens that play the reel. It only runs while one of them is in sight
+  const reelScreens = [{ at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum }];
+  const reelSpot = new THREE.Vector3();
+  let reelCheck = 0;
+  const updateReel = (cam: any, dt: number) => {
+    reelCheck -= dt;
+    if (reelCheck > 0) return;
+    reelCheck = 0.4;
+    villa.videoReel.setPlaying(
+      reelScreens.some(({ at, inRoom }) => {
+        if (isPerspectivePov() ? !inRoom() : camera.zoom < 1.15) return false;
+        reelSpot.copy(at).project(cam);
+        return Math.abs(reelSpot.x) < 1.2 && Math.abs(reelSpot.y) < 1.2 && reelSpot.z < 1;
+      })
+    );
+  };
+
   let skipFrame = false;
   const setPaused = (next: boolean) => {
     if (disposed || next === paused) return;
@@ -2651,6 +2724,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     sharp = false;
     stillFor = 0;
     if (paused) {
+      villa.videoReel.setPlaying(false);
+      reelCheck = 0;
       cancelAnimationFrame(rafId);
       if (!contextLost && !docHidden && !renderer.getContext().isContextLost()) {
         renderer.setPixelRatio(0.75);
@@ -2933,11 +3008,24 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           biggs.root.position.x = THREE.MathUtils.clamp(nextX, 0.75, 5.25);
           biggs.root.position.z = THREE.MathUtils.clamp(nextZ, -2.75, 1.35);
         } else {
-          biggs.root.position.x = THREE.MathUtils.clamp(nextX, 1.05, 5.25);
-          biggs.root.position.z = THREE.MathUtils.clamp(nextZ, -3.15, 1.35);
+          // Slides along whatever is in the way. If he's up against something already, let him step off it
+          const { position: at } = biggs.root;
+          const stuck = !nav.isOpen('upstairs', at.x, at.z);
+          const x = THREE.MathUtils.clamp(nextX, -6.45, 5.2);
+          const z = THREE.MathUtils.clamp(nextZ, -3.4, 1.35);
+          if (stuck ? x > 0.9 || nav.isOpen('upstairs', x, z) : nav.isOpen('upstairs', x, z)) {
+            at.x = x;
+            at.z = z;
+          } else if (nav.isOpen('upstairs', x, at.z)) {
+            at.x = x;
+          } else if (nav.isOpen('upstairs', at.x, z)) {
+            at.z = z;
+          }
         }
         biggs.playClip('walk', 0.18);
         biggs.setMotionHints(1, 0);
+      } else if (waypoints.length === 0 && biggs.getCurrentClip() === 'walk') {
+        biggs.playClip(currentFloor === 'upstairs' ? 'window' : 'showroom', 0.25);
       }
 
       // Compute unrestricted 360° spherical look direction from world eye anchor + organic breath/beat micro-bob
@@ -3097,6 +3185,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const activeCam = isPerspectivePov() ? fpCamera : camera;
     updateThingsToUse(activeCam, dt, elapsed);
     updateSharpness(activeCam, dt);
+    updateReel(activeCam, dt);
     updateShadows(dt);
     renderer.render(scene, activeCam);
 
@@ -3429,6 +3518,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       options.onOpenAudioDevice?.('ipod');
     },
     setSocialStats: villa.bioWall.setStats,
+    setWallVideos: villa.museum.setVideos,
+    goToMuseum: () => {
+      activityMode = 'window';
+      targetPose = 'window';
+      activePose = 'window';
+      villa.museum.hangPhotos();
+      buildPathTo(MUSEUM_STOP);
+      if (povMode === 'third-person') triggerCameraPreset('photos');
+      emitStateSnapshot(true);
+    },
     takeOutPhone,
     putAwayPhone: () => {
       if (!usingPhone && phoneWait === null) return;
@@ -3514,6 +3613,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       bookingPad.dispose();
       villa.merchRack.dispose();
       villa.audioProps.dispose();
+      window.clearTimeout(photosTimer);
+      villa.videoReel.dispose();
       merchTextureCache.forEach((t) => t.dispose());
       merchTextureCache.clear();
       textures.disposeAll();

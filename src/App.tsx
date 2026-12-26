@@ -4208,6 +4208,30 @@ export default function App() {
     }
   };
 
+  // Photo & Visuals, as its own page or over the villa's museum with one photo or video open
+  const renderLookbookModal = (onClose: () => void, initialItem?: string) => (
+    <LookbookModal
+      activeOutfitId={activeOutfitId}
+      isPlayingMusic={isPlaying}
+      currentTrackTitle={trackInfo.title}
+      onSelectOutfit={setActiveOutfitId}
+      onPlayTrackIndex={(idx) => {
+        selectSoundCloudTrack(idx, true);
+        setActiveModal(null);
+        setIpodBringUpSeq((n) => n + 1);
+      }}
+      onCloseModal={onClose}
+      initialItem={initialItem}
+      onSetAngle={setHeroAngleDegrees}
+      onToggleAutoSpin={toggleAutoSpin360}
+      onRotate={rotateSubject}
+      onNavigateModal={openModalView}
+      onTriggerHaptic={triggerHaptic}
+      isOfficialMember={Boolean(memberProfile)}
+      onOpenMemberSignUp={() => openModalView('member')}
+    />
+  );
+
   // The WClub hub (profile, games, and W Club Social), as its own page or inside Biggs's iPhone Duo / Studio PC
   const renderClubModal = (
     view: 'profile' | 'games' | 'club',
@@ -5158,7 +5182,13 @@ export default function App() {
                   renderBooking={({ folderId, quick }) =>
                     renderTourModal({ initialFolderId: folderId, quickBookingOnly: quick })
                   }
-                  renderPage={() => <ArtistBioZine onNavigateModal={openModalView} />}
+                  renderPage={(page, { item, onClose }) =>
+                    page === 'media' ? (
+                      renderLookbookModal(onClose, item)
+                    ) : (
+                      <ArtistBioZine onNavigateModal={openModalView} />
+                    )
+                  }
                   renderSocialApp={() => renderClubModal('club', openFromVillaPhone, true)}
                   onSocialOpenChange={(open) => {
                     if (open) pickSocialSection('media');
@@ -5233,27 +5263,7 @@ export default function App() {
                 renderClubModal(activeModal, openModalView)
               )}
 
-              {activeModal === 'Lookbook' && (
-                <LookbookModal
-                  activeOutfitId={activeOutfitId}
-                  isPlayingMusic={isPlaying}
-                  currentTrackTitle={trackInfo.title}
-                  onSelectOutfit={setActiveOutfitId}
-                  onPlayTrackIndex={(idx) => {
-                    selectSoundCloudTrack(idx, true);
-                    setActiveModal(null);
-                    setIpodBringUpSeq((n) => n + 1);
-                  }}
-                  onCloseModal={() => setActiveModal(null)}
-                  onSetAngle={setHeroAngleDegrees}
-                  onToggleAutoSpin={toggleAutoSpin360}
-                  onRotate={rotateSubject}
-                  onNavigateModal={openModalView}
-                  onTriggerHaptic={triggerHaptic}
-                  isOfficialMember={Boolean(memberProfile)}
-                  onOpenMemberSignUp={() => openModalView('member')}
-                />
-              )}
+              {activeModal === 'Lookbook' && renderLookbookModal(() => setActiveModal(null))}
 
               {activeModal === 'rewards' && (
                 <LoyaltyRewardsModal

@@ -2293,6 +2293,35 @@ async function startServer() {
     }
   });
 
+  // YouTube covers for the screens in the 3D villa, which can only show pictures from this site
+  app.get('/api/youtube-cover/:videoId', async (req, res) => {
+    const videoId = typeof req.params.videoId === 'string' ? req.params.videoId : '';
+    if (!/^[\w-]{11}$/.test(videoId)) {
+      res.status(404).send('Unknown video');
+      return;
+    }
+    try {
+      const upstream = await fetch(`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      const contentType = upstream.headers.get('content-type') || '';
+      if (!upstream.ok || !contentType.toLowerCase().startsWith('image/')) {
+        res.status(404).send('Cover unavailable');
+        return;
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (buf.byteLength > 1024 * 1024) {
+        res.status(413).send('Image too large');
+        return;
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      res.send(buf);
+    } catch {
+      res.status(502).send('Failed to load cover');
+    }
+  });
+
   app.get('/api/twitter-feed', async (req, res) => {
     try {
       const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';

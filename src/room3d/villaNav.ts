@@ -20,11 +20,28 @@ const CELL = 0.15;
 const BODY = 0.2;
 const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; y: number }> = {
   downstairs: { x0: 0.8, x1: 5.2, z0: -3.0, z1: 1.35, y: 0.06 },
-  upstairs: { x0: 1.05, x1: 5.2, z0: -3.1, z1: 1.35, y: 3.6 },
+  // The loft, plus the museum on the left, reached by the strip of floor behind the stairs
+  upstairs: { x0: -6.45, x1: 5.2, z0: -3.4, z1: 1.35, y: 3.6 },
+};
+/** Left of this is the museum side, which is mostly wall, stairs and balcony */
+const LOFT_X = 0.9;
+/** Walls, glass and gaps in the floor: x0, x1, z0, z1 */
+const SOLID: Record<NavFloor, [number, number, number, number][]> = {
+  downstairs: [],
+  upstairs: [
+    [-0.35, 0.82, -2.95, 1.6], // stairwell and the ledge in front of it
+    [-0.8, -0.56, -2.95, 1.6], // wall between loft and museum, short of the doorway
+    [-3.52, -0.56, -0.3, 1.6], // balcony
+    [-6.9, -3.5, 1.0, 1.6], // museum front glass
+    [-3.5, -3.4, -3.7, -2.92], // divider between photos and videos
+    [1.22, 2.88, -3.6, -3.16], // sideboard under the bio wall
+  ],
 };
 
 export interface VillaNav {
   contains: (floor: NavFloor, x: number, z: number) => boolean;
+  /** Nothing in the way here */
+  isOpen: (floor: NavFloor, x: number, z: number) => boolean;
   /** The closest spot he can stand on */
   nearest: (floor: NavFloor, x: number, z: number) => NavPoint;
   /** Corners to walk through, without the start. The last one is the goal itself. */
@@ -40,6 +57,17 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     const cols = Math.floor((a.x1 - a.x0) / CELL) + 1;
     const rows = Math.floor((a.z1 - a.z0) / CELL) + 1;
     const blocked = new Uint8Array(cols * rows);
+    const block = (x0: number, x1: number, z0: number, z1: number) => {
+      for (let r = 0; r < rows; r++) {
+        const z = a.z0 + r * CELL;
+        if (z < z0 - BODY || z > z1 + BODY) continue;
+        for (let c = 0; c < cols; c++) {
+          const x = a.x0 + c * CELL;
+          if (x >= x0 - BODY && x <= x1 + BODY) blocked[r * cols + c] = 1;
+        }
+      }
+    };
+    SOLID[floor].forEach((solid) => block(...solid));
     furniture.forEach((root) => {
       root.updateWorldMatrix(true, true);
       root.traverse((obj: any) => {
@@ -47,14 +75,7 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
         box.setFromObject(obj);
         // Only what stands at body height. Rugs and hanging things don't get in the way
         if (box.max.y < a.y + 0.15 || box.min.y > a.y + 1.3) return;
-        for (let r = 0; r < rows; r++) {
-          const z = a.z0 + r * CELL;
-          if (z < box.min.z - BODY || z > box.max.z + BODY) continue;
-          for (let c = 0; c < cols; c++) {
-            const x = a.x0 + c * CELL;
-            if (x >= box.min.x - BODY && x <= box.max.x + BODY) blocked[r * cols + c] = 1;
-          }
-        }
+        block(box.min.x, box.max.x, box.min.z, box.max.z);
       });
     });
     grids[floor] = { cols, rows, blocked };
@@ -151,7 +172,14 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
   return {
     contains: (floor, x, z) => {
       const a = AREAS[floor];
-      return x >= a.x0 - 0.2 && x <= a.x1 + 0.2 && z >= a.z0 - 0.2 && z <= a.z1 + 0.15;
+      const inside = x >= a.x0 - 0.2 && x <= a.x1 + 0.2 && z >= a.z0 - 0.2 && z <= a.z1 + 0.15;
+      if (!inside || floor === 'downstairs' || x > LOFT_X) return inside;
+      const spot = toPoint(floor, nearestCell(floor, x, z));
+      return Math.hypot(spot.x - x, spot.z - z) < 0.45;
+    },
+    isOpen: (floor, x, z) => {
+      const a = AREAS[floor];
+      return x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && !grids[floor].blocked[toCell(floor, x, z)];
     },
     nearest: (floor, x, z) =>
       grids[floor].blocked[toCell(floor, x, z)] ? toPoint(floor, nearestCell(floor, x, z)) : { x, z },

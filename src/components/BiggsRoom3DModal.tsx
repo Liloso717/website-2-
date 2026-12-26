@@ -27,6 +27,7 @@ import {
   SkipBack,
   SkipForward,
   Smartphone,
+  Image as ImageIcon,
   Music,
   Sparkles,
   Store,
@@ -53,6 +54,8 @@ import type {
   WeatherMode,
 } from '../room3d/types';
 import { fetchSocialMetrics } from '../services/socialStats';
+import { fetchWallVideos } from '../services/villaMedia';
+import { COVER_COUNT } from '../room3d/videoCovers';
 import {
   findShopVariant,
   formatShopPrice,
@@ -178,7 +181,7 @@ export interface BiggsRoom3DModalProps {
     quick?: TourModalProps['quickBookingOnly'];
   }) => React.ReactNode;
   /** Part of the site shown over the villa, opened from something on the wall */
-  renderPage?: (page: VillaPage) => React.ReactNode;
+  renderPage?: (page: VillaPage, start: { item?: string; onClose: () => void }) => React.ReactNode;
   /** W Club Social, shown on Biggs's phone. `onSocialOpenChange` lets the app load its live data. */
   renderSocialApp?: () => React.ReactNode;
   onSocialOpenChange?: (open: boolean) => void;
@@ -236,11 +239,14 @@ const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
   { id: 'studio', label: 'Studio desk' },
   { id: 'bedroom', label: 'Bedroom' },
   { id: 'bio', label: 'Bio wall' },
+  { id: 'photos', label: 'Museum' },
+  { id: 'videos', label: 'Video wall' },
 ];
 
 /** Each page keeps the look it has elsewhere on the site */
 const PAGES: Record<VillaPage, { title: string; className: string }> = {
   bio: { title: 'Artist Bio', className: 'chrome-bio-modal text-[#F4F7FC]' },
+  media: { title: 'Photo & Visuals', className: 'visuals-3d-modal text-[#181A2C]' },
 };
 
 function formatSizeLabel(itemId: string, size: string): string {
@@ -477,7 +483,7 @@ export function BiggsRoom3DModal({
       controllerRef.current?.putAwayPhone();
     }
   };
-  const [page, setPage] = useState<VillaPage | null>(null);
+  const [page, setPage] = useState<{ id: VillaPage; item?: string } | null>(null);
   const closePage = () => {
     onTriggerHaptic?.(8);
     setPage(null);
@@ -945,13 +951,13 @@ export function BiggsRoom3DModal({
         controllerRef.current?.setAudioInteraction?.(null);
         setLookbookOpen(true);
       },
-      onOpenPage: (next) => {
+      onOpenPage: (id, item) => {
         onTriggerHaptic?.(10);
         setBagDrawerOpen(false);
         setCareerTab(null);
         setLookbookOpen(false);
         setActiveAudioDevice(null);
-        setPage(next);
+        setPage({ id, item });
       },
       onOpenLink: (href) => {
         onTriggerHaptic?.(10);
@@ -1045,6 +1051,9 @@ export function BiggsRoom3DModal({
     }
     void fetchSocialMetrics().then((metrics) => {
       if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
+    });
+    void fetchWallVideos(COVER_COUNT).then((videos) => {
+      if (videos.length > 0 && controllerRef.current === ctrl) ctrl.setWallVideos(videos);
     });
 
     return () => {
@@ -1258,6 +1267,8 @@ export function BiggsRoom3DModal({
     if (quickBooking) return; // the form handles its own keys
     if (isPanelOpen) {
       // The page on top has its own shortcuts; Escape steps back into the villa
+      // An enlarged photo closes itself first
+      if (document.querySelector('[data-villa-submodal="true"]')) return;
       if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
         if (page) closePage();
@@ -1376,6 +1387,17 @@ export function BiggsRoom3DModal({
       label: snapshot.floor === 'upstairs' ? 'Go downstairs' : 'Go upstairs',
       icon: ArrowDown,
       onPick: handleFloorToggle,
+    },
+    {
+      id: 'museum',
+      label: 'Museum',
+      icon: ImageIcon,
+      onPick: () => {
+        setClothingHudActive(false);
+        setActivityMode('window');
+        setCameraPreset('photos');
+        controllerRef.current?.goToMuseum();
+      },
     },
     { id: 'music', label: 'Play music', icon: Music, onPick: () => controllerRef.current?.playMusic() },
     ...(renderDressUp
@@ -2298,12 +2320,12 @@ export function BiggsRoom3DModal({
       {/* PART OF THE SITE — opened from the wall it hangs on */}
       {page && renderPage && (
         <VillaPanel
-          title={PAGES[page].title}
-          label={PAGES[page].title}
-          bodyClassName={PAGES[page].className}
+          title={PAGES[page.id].title}
+          label={PAGES[page.id].title}
+          bodyClassName={PAGES[page.id].className}
           onClose={closePage}
         >
-          <Suspense fallback={null}>{renderPage(page)}</Suspense>
+          <Suspense fallback={null}>{renderPage(page.id, { item: page.item, onClose: closePage })}</Suspense>
         </VillaPanel>
       )}
 

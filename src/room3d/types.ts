@@ -33,10 +33,12 @@ export type CameraPreset =
   | 'upstairs'
   | 'studio'
   | 'bedroom'
-  | 'bio';
+  | 'bio'
+  | 'photos'
+  | 'videos';
 
 /** Parts of the site that open over the villa */
-export type VillaPage = 'bio';
+export type VillaPage = 'bio' | 'media';
 
 export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 

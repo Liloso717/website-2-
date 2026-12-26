@@ -1,0 +1,48 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/** A YouTube video, as it hangs on a wall in the villa */
+export interface WallVideo {
+  id: string;
+  title: string;
+  note: string;
+  coverUrl: string;
+}
+
+/** YouTube titles are packed with search words. This is what a museum card would call it. */
+function cardTitle(title: string): string {
+  const topics: [RegExp, string][] = [
+    [/song|premiere|music video/i, 'Song premiere'],
+    [/\blive\b|restream|stream/i, 'Live'],
+    [/fit\s?check/i, 'Fitcheck'],
+    [/smoothie|drink|mukbang|healthy/i, 'Healthy mix'],
+    [/fitness|gym|workout|physique/i, 'Fitness'],
+    [/vlog/i, 'Vlog'],
+  ];
+  const topic = topics.find(([pattern]) => pattern.test(title))?.[1];
+  return topic ?? title.trim().split(/\s+/).slice(0, 3).join(' ');
+}
+
+/** The newest videos on the channel, or none if the feed can't be reached. */
+export async function fetchWallVideos(count: number): Promise<WallVideo[]> {
+  try {
+    const res = await fetch('/api/media-feed');
+    if (!res.ok) return [];
+    const videos = (await res.json())?.youtube?.videos;
+    if (!Array.isArray(videos)) return [];
+    return videos
+      .filter((v) => typeof v?.id === 'string')
+      .slice(0, count)
+      .map((v) => ({
+        id: v.id,
+        title: cardTitle(String(v.title ?? '')),
+        note: typeof v.views === 'number' ? `${v.views.toLocaleString('en-US')} views` : 'On YouTube',
+        // Through our own server, because a 3D screen can't show a picture from another site
+        coverUrl: `/api/youtube-cover/${encodeURIComponent(v.id)}`,
+      }));
+  } catch {
+    return [];
+  }
+}

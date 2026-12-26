@@ -7,8 +7,11 @@ import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
+import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
+import { createVideoCovers } from './videoCovers';
+import { createVideoReel, type VideoReelHandle } from './videoReel';
 
 export interface InteractiveZoneHit {
   action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod' | 'booking' | 'pc' | 'page' | 'link';
@@ -43,6 +46,8 @@ export interface VillaArchitectureHandle {
   /** Biggs's Book Me folder, standing on the display case */
   bookingFolder: THREE.Group;
   bioWall: BioWallHandle;
+  museum: MuseumHandle;
+  videoReel: VideoReelHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
   stairwayConfig: {
@@ -879,22 +884,30 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // =========================================================
   // 6. UPPER FLOOR STRUCTURE & BALCONY (y = 3.55 .. 6.60)
   // =========================================================
-  // Left recessed balcony enclosure + upper-left wing with horizontal window (IMG_4312)
-  group.add(
-    shadowBox(3.4, 3.05, 4.9, concreteMidMat, -5.2, 5.08, -1.4), // Upper left massing
-    // Horizontal window recess on far-left wing
-    shadowBox(1.55, 0.95, 0.12, mullionMat, -5.45, 5.32, 1.04),
-    shadowBox(1.42, 0.82, 0.14, glassMat, -5.45, 5.32, 1.05, false, false),
-    // Recessed balcony back wall & patio glass slider
-    shadowBox(3.0, 3.05, 0.22, concreteMidMat, -2.05, 5.08, -0.35),
-    shadowBox(2.35, 2.68, 0.1, mullionMat, -2.05, 4.92, -0.22),
-    shadowBox(2.2, 2.54, 0.08, glassMat, -2.05, 4.92, -0.18, false, false),
-    // Concrete side cheek wall framing balcony & upstairs glass
-    shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48),
-    // Exterior architectural balcony sconce light
-    shadowBox(0.12, 0.22, 0.1, mullionMat, -3.42, 5.45, 1.15),
-    shadowBox(0.08, 0.08, 0.08, warmGlowMat, -3.42, 5.33, 1.15, false, false)
+  // Upper-left wing: the photo & video museum, with the balcony recessed in front of its right half
+  const videoReel = createVideoReel();
+  const videoCovers = createVideoCovers();
+  const museum = buildMuseum(
+    {
+      concrete: concreteMidMat,
+      black: mullionMat,
+      gold: brushedGoldMat,
+      oak: oakFloorMat,
+      walnut: walnutMat,
+      glass: glassMat,
+    },
+    videoCovers,
+    videoReel
   );
+  museum.exhibits.forEach(({ object, label }) =>
+    tagInteractable(object, { action: 'page', label, to: 'media' }, interactables)
+  );
+  // Nothing to see: it's what the museum's floating icon opens, the whole page and not one picture
+  const gallery = new THREE.Object3D();
+  tagInteractable(gallery, { action: 'page', label: 'Museum', to: 'media' }, interactables);
+  group.add(museum.group, gallery);
+  // Concrete side cheek wall framing balcony & upstairs glass
+  group.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
   // Frameless glass balcony balustrade (matching IMG_4312!)
   const balconyRail = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.98, 0.05), balconyGlassMat);
   balconyRail.position.set(-2.35, 4.06, 1.72);
@@ -904,7 +917,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Upper Floor Interior Walls (Back wall + left divider wall + right-back pillar)
   group.add(
     shadowBox(6.48, 3.05, 0.26, interiorWallMat, 2.6, 5.08, -3.76),
-    shadowBox(0.24, 3.05, 5.4, interiorWallMat, -0.68, 5.08, -1.1),
+    // Left divider wall, with a doorway to the museum at the back
+    shadowBox(0.24, 3.05, 4.55, interiorWallMat, -0.68, 5.08, -0.675),
+    shadowBox(0.24, 0.86, 0.85, interiorWallMat, -0.68, 6.175, -3.375),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
   // Warm oak floor panels upstairs around stairwell cutout
@@ -1237,9 +1252,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     grassBlades,
     interactables,
     merchRack,
-    obstacles: [workTable, ficus],
+    obstacles: [workTable, ficus, ...museum.obstacles],
     bookingFolder,
     bioWall,
+    museum,
+    videoReel,
     audioProps,
     lockerBays,
     stairwayConfig,
