@@ -7,6 +7,7 @@ import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
+import { buildCornerTv } from './buildCornerTv';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
@@ -906,6 +907,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const gallery = new THREE.Object3D();
   tagInteractable(gallery, { action: 'page', label: 'Museum', to: 'media' }, interactables);
   group.add(museum.group, gallery);
+  const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel, 3.2);
+  tagInteractable(cornerTv, { action: 'page', label: 'W Club TV', to: 'media' }, interactables);
+  group.add(cornerTv);
   // Concrete side cheek wall framing balcony & upstairs glass
   group.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
   // Frameless glass balcony balustrade (matching IMG_4312!)

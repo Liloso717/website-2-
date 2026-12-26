@@ -235,6 +235,7 @@ const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
   { id: 'showroom', label: '1F Shop' },
   { id: 'rack', label: 'Clothes rack' },
   { id: 'lockers', label: 'Lockers' },
+  { id: 'tv', label: 'Shop TV' },
   { id: 'upstairs', label: '2F Loft' },
   { id: 'studio', label: 'Studio desk' },
   { id: 'bedroom', label: 'Bedroom' },

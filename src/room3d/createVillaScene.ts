@@ -141,6 +141,7 @@ const LOWER_Y = 0.06;
 
 // In the clear by the front glass, where nothing hides him or what he's holding
 const OPEN_SPOT = new THREE.Vector3(1.55, LOWER_Y, 1.12);
+const RADIO_SPOT = new THREE.Vector3(4.2, LOWER_Y, -0.48);
 // Far enough back to see the whole rack in first person
 const RACK_SPOT = new THREE.Vector3(2.85, LOWER_Y, -1.35);
 
@@ -399,6 +400,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [2.7, 2.3],
     inside: true,
   },
+  tv: {
+    pos: new THREE.Vector3(4.09, 2.36, -1.46),
+    target: new THREE.Vector3(4.92, 2.56, -2.62),
+    fit: [1.62, 1.5],
+    inside: true,
+  },
   photos: {
     pos: new THREE.Vector3(-5.1, 5.2, 0.7),
     target: new THREE.Vector3(-5.1, 5.04, -3.6),
@@ -561,7 +568,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   controls.dampingFactor = 0.065;
   controls.target.copy(startPreset.target);
   controls.minZoom = 0.58;
-  controls.maxZoom = 14;
+  controls.maxZoom = 30;
   controls.minAzimuthAngle = -Infinity;
   controls.maxAzimuthAngle = Infinity;
   controls.minPolarAngle = 0.08;
@@ -589,6 +596,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const initialSpawn = startsInShowroom ? SHOWROOM_SHOP_STOPS[0] : POSE_TARGETS.window;
   biggs.root.position.copy(initialSpawn.pos);
   biggs.root.rotation.y = initialSpawn.facingY;
+  villa.audioProps.setIpodScreen(biggs.ipodScreen);
+  villa.audioProps.setTrack(options.runtimeSync.isPlayingMusic ? options.runtimeSync.currentTrackTitle ?? null : null);
   biggs.updateHeldIpodTrack({
     title: options.runtimeSync.currentTrackTitle,
     artist: options.runtimeSync.currentTrackArtist,
@@ -1121,7 +1130,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         fpTargetYaw = 0;
         fpTargetPitch = -0.06;
       } else {
-        fpTargetYaw = 0.42;
+        fpTargetYaw = secondPersonYaw(); // over his shoulder, where the screen shows
         fpTargetPitch = 0.18;
       }
       emitStateSnapshot(true);
@@ -1362,30 +1371,65 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let activeIpodDock: 'showroom' | 'studio' | null = null;
   let audioWidgetOpen = false;
 
-  /** Frames Biggs and his hands clearly while using the 3D iPod or Radio, shifting cleanly away from any open widget. */
+  // Whatever he's using, the camera looks at its screen, in every view
+  /** Looking around by hand turns this off until he picks something up again */
+  let watchDevice = false;
+  let deviceFramed = false;
+  let frameDeviceIn = 0;
+  const devicePos = new THREE.Vector3();
+  const deviceDir = new THREE.Vector3();
+  const ipodViewer = new THREE.Vector3();
+
+  /** The lit screen he's using right now and how wide it is, once he's standing still with it */
+  function deviceInUse(): { kind: 'ipod' | 'radio'; screen: THREE.Object3D; width: number } | null {
+    if (waypoints.length > 0) return null;
+    if (activeAudioInteraction === 'ipod' && biggs.getCurrentClip() === 'useIpod') {
+      return { kind: 'ipod', screen: biggs.ipodFace, width: 0.115 };
+    }
+    if (activeAudioInteraction === 'radio' && biggs.getCurrentClip() === 'useRadio') {
+      return { kind: 'radio', screen: villa.audioProps.dialFace, width: 0.42 };
+    }
+    return null;
+  }
+
+  /** Which way to look at it from: the iPod from in front of him, the radio from the side he isn't on */
+  function deviceViewFrom(kind: 'ipod' | 'radio') {
+    if (kind === 'radio') return deviceDir.set(-0.34, 0.3, 0.89).normalize();
+    const turn = biggs.root.rotation.y + 0.12;
+    return deviceDir.set(Math.sin(turn), 0.16, Math.cos(turn)).normalize();
+  }
+
+  /** Third person: fills the screen's width with the device, higher up when the player panel is open. */
+  function focusOnDevice() {
+    const device = deviceInUse();
+    if (!device) return;
+    device.screen.getWorldPosition(devicePos);
+    const isPortrait = getAspect() < 0.8;
+    const width = device.width * (isPortrait ? 1.9 : device.kind === 'radio' ? 4.4 : 9);
+    const zoom = (camera.right - camera.left) / width;
+    const tall = (camera.top - camera.bottom) / zoom;
+    const height = audioWidgetOpen && isPortrait ? 0.24 : 0.44;
+    const aside = audioWidgetOpen && !isPortrait ? width * 0.24 : 0;
+    const target = new THREE.Vector3(devicePos.x + aside, devicePos.y - (0.5 - height) * tall, devicePos.z);
+    setViewInside(false);
+    camTransition = {
+      startPos: camera.position.clone(),
+      endPos: target.clone().addScaledVector(deviceViewFrom(device.kind), device.kind === 'radio' ? 1.5 : 1.1),
+      startTarget: controls.target.clone(),
+      endTarget: target,
+      startZoom: camera.zoom,
+      endZoom: zoom,
+      t: 0,
+      speed: 2.5,
+      onComplete: () => setViewInside(true),
+    };
+  }
+
+  /** Points the view at the iPod or Radio he's just started using, or makes room for its panel. */
   function frameAudioInteraction() {
     if (!activeAudioInteraction) return;
-    const isPortrait = getAspect() < 0.8;
-    if (povMode === 'third-person') {
-      if (audioWidgetOpen) {
-        if (isPortrait) focusOnHands(1.08, 0.27);
-        else focusOnHands(2.15, 0.48, 0.52);
-      } else {
-        if (isPortrait) focusOnHands(1.22, 0.45);
-        else focusOnHands(2.15, 0.46, 0);
-      }
-    } else if (povMode === 'first-person') {
-      fpTargetYaw = arrivalFacingY;
-      fpTargetPitch =
-        audioWidgetOpen && isPortrait
-          ? -0.14
-          : activeAudioInteraction === 'ipod'
-          ? -0.26
-          : -0.22;
-    } else {
-      fpTargetYaw = 0;
-      fpTargetPitch = audioWidgetOpen && isPortrait ? 0.14 : 0.08;
-    }
+    watchDevice = true;
+    if (povMode === 'third-person') frameDeviceIn = 0.45; // once his hands have settled
   }
 
   function applyAudioInteraction(
@@ -1430,9 +1474,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       activityMode = 'showroom';
       targetPose = 'showroom';
       activePose = 'showroom';
-      // Stand directly in front of the 1F Worktable Boombox Radio so Biggs's hands reach the top deck & gold knob!
-      const radioStand = new THREE.Vector3(3.68, LOWER_Y, -0.62);
-      const radioFacing = Math.PI - 0.22;
+      // Stand beside the worktable radio, so his hands reach the knobs and the lit dial stays in view
+      const radioStand = RADIO_SPOT;
+      const radioFacing = Math.PI + 0.62;
       buildPathTo({
         floor: 'downstairs',
         pos: radioStand,
@@ -1780,7 +1824,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           Math.hypot(biggs.root.position.x - stop.pos.x, biggs.root.position.z - stop.pos.z) < 0.6
       );
     // Same in the museum, where he's looking at what's on the wall
-    return atMirror || inMuseum() ? Math.PI + 0.45 : 0;
+    // and at his desk, where that shows his screen
+    const atDesk = activePose === 'work' && currentFloor === 'upstairs' && waypoints.length === 0;
+    return atMirror || inMuseum() || (atDesk && !activeAudioInteraction) ? Math.PI + 0.45 : 0;
   }
 
   function applyPovMode(nextMode: ShowroomPovMode, animateZoom = true) {
@@ -1940,7 +1986,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['book', 'Booking folder', 'Book Me', OPEN_SPOT, [1.9, 1.86, 0.46]],
       ['tag', 'the merch rack', 'Browse clothes', RACK_SPOT, [3.7, 2.3, 0.72]],
       ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(1.92, LOWER_Y, -0.82), [1.2, 2.05, -1.18]],
-      ['music', 'WCLUB 717 Studio Radio', 'Play the radio', new THREE.Vector3(3.68, LOWER_Y, -0.62), [3.98, 1.62, -1.14]],
+      ['music', 'WCLUB 717 Studio Radio', 'Play the radio', RADIO_SPOT, [3.98, 1.62, -1.14]],
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.52, UPPER_Y, -0.52), [3.62, 4.86, 0.14]],
       ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
@@ -2067,6 +2113,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   const onPointerMove = (ev: PointerEvent) => {
     if (!fpDragActive || !isPerspectivePov()) return;
+    if (Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y) > 7) watchDevice = false;
     const dx = ev.clientX - fpLastPointerX;
     const dy = ev.clientY - fpLastPointerY;
     fpLastPointerX = ev.clientX;
@@ -2700,7 +2747,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   // Screens that play the reel. It only runs while one of them is in sight
-  const reelScreens = [{ at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum }];
+  const reelScreens = [
+    { at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum },
+    { at: new THREE.Vector3(4.92, 2.62, -2.62), inRoom: () => currentFloor === 'downstairs' }, // the shop's TV
+  ];
   const reelSpot = new THREE.Vector3();
   let reelCheck = 0;
   const updateReel = (cam: any, dt: number) => {
@@ -2968,6 +3018,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     // 4. Advance AnimationMixer & secondary motion (with live music rhythm for hands!)
     biggs.mixer.update(dt);
+    if (activeAudioInteraction === 'ipod') {
+      if (isPerspectivePov()) {
+        ipodViewer.copy(fpCamera.position);
+      } else {
+        biggs.ipodFace.getWorldPosition(ipodViewer).addScaledVector(deviceViewFrom('ipod'), 5);
+      }
+      biggs.showIpodTo(ipodViewer);
+    }
     biggs.updateSecondaryMotion(
       elapsed,
       biggs.getCurrentClip() === 'sleep' && waypoints.length === 0,
@@ -3030,6 +3088,30 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
       // Compute unrestricted 360° spherical look direction from world eye anchor + organic breath/beat micro-bob
       biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
+
+      // Look down at what he's using, close enough to read it
+      const device = watchDevice ? deviceInUse() : null;
+      if (device) {
+        device.screen.getWorldPosition(devicePos);
+        // The dial sits low and upright, so he leans in to read it
+        if (device.kind === 'radio') fpEyePos.copy(devicePos).addScaledVector(deviceViewFrom('radio'), 0.62);
+        devicePos.sub(fpEyePos);
+        const away = Math.max(0.1, devicePos.length());
+        const turn = Math.atan2(devicePos.x, devicePos.z) - fpTargetYaw;
+        fpTargetYaw += Math.atan2(Math.sin(turn), Math.cos(turn));
+        fpTargetPitch = THREE.MathUtils.clamp(
+          Math.asin(devicePos.y / away) - (audioWidgetOpen && getAspect() < 0.8 ? 0.1 : 0),
+          -1.22,
+          1.18
+        );
+        const half = device.width / (1.1 * away) / fpCamera.aspect;
+        fpTargetFov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(Math.atan(half)) * 2, 22, 66);
+        deviceFramed = true;
+      } else if (deviceFramed) {
+        deviceFramed = false;
+        fpTargetFov = holdingItemSpec ? 56 : 66;
+        if (watchDevice) fpTargetPitch = -0.04;
+      }
       const isFpDancing = biggs.getCurrentClip() === 'dance' && runtimeSync.isPlayingMusic;
       const fpBobY =
         moveFwd !== 0
@@ -3080,7 +3162,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             nextLabel = String(o.userData.villaLabel);
           }
         }
-        focusedPropLabel = nextLabel;
+        focusedPropLabel = device ? null : nextLabel; // no label over a screen he's reading
 
         // Walked up to a mirror by hand and looking into it
         const mirrorGap = Math.min(
@@ -3168,10 +3250,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       );
       spCamPos.set(desiredX, desiredY, desiredZ);
 
+      // Come in close on what he's using
+      const device = watchDevice && !writing ? deviceInUse() : null;
+      if (device) {
+        device.screen.getWorldPosition(spLookTarget);
+        const tall = 2 * Math.tan(THREE.MathUtils.degToRad(20));
+        const share = device.kind === 'radio' ? 0.85 : 0.42;
+        const away = Math.max(0.55, device.width / (share * tall * Math.min(1, fpCamera.aspect)));
+        spCamPos.copy(spLookTarget).addScaledVector(deviceViewFrom(device.kind), away);
+        if (audioWidgetOpen && getAspect() < 0.8) spLookTarget.y -= away * tall * 0.24;
+      }
       fpCamera.position.lerp(spCamPos, Math.min(1, dt * 10));
       fpCamera.lookAt(spLookTarget);
 
-      const targetFov = holdingItemSpec ? 48 : 52;
+      const targetFov = device ? 40 : holdingItemSpec ? 48 : 52;
       if (Math.abs(fpCamera.fov - targetFov) > 0.05) {
         fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 8, dt);
         fpCamera.updateProjectionMatrix();
@@ -3186,6 +3278,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateThingsToUse(activeCam, dt, elapsed);
     updateSharpness(activeCam, dt);
     updateReel(activeCam, dt);
+    if (frameDeviceIn > 0) {
+      frameDeviceIn -= dt;
+      if (frameDeviceIn <= 0 && povMode === 'third-person') focusOnDevice();
+    }
     updateShadows(dt);
     renderer.render(scene, activeCam);
 
@@ -3480,6 +3576,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     setRuntimeSync: (sync) => {
       runtimeSync = { ...sync };
+      villa.audioProps.setTrack(runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? null : null);
       biggs.updateHeldIpodTrack({
         title: runtimeSync.currentTrackTitle,
         artist: runtimeSync.currentTrackArtist,
@@ -3518,7 +3615,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       options.onOpenAudioDevice?.('ipod');
     },
     setSocialStats: villa.bioWall.setStats,
-    setWallVideos: villa.museum.setVideos,
+    setWallVideos: (videos) => {
+      villa.museum.setVideos(videos);
+    },
     goToMuseum: () => {
       activityMode = 'window';
       targetPose = 'window';
