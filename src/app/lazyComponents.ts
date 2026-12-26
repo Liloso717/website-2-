@@ -26,6 +26,10 @@ export const ListenerClubModal = lazyWithRetry(() =>
   import('../components/ListenerClubModal').then((m) => ({ default: m.ListenerClubModal }))
 );
 
+export const ArtistBioZine = lazyWithRetry(() =>
+  import('../components/ArtistBioZine').then((m) => ({ default: m.ArtistBioZine }))
+);
+
 export const LookbookModal = lazyWithRetry(() =>
   import('../components/LookbookModal').then((m) => ({ default: m.LookbookModal }))
 );

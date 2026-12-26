@@ -21,6 +21,7 @@ import {
 } from '../dressup/utils/mobilePerf';
 import { getMerchCutout } from '../dressup/utils/merchCutouts';
 import { getProductArtUrl } from '../dressup/data/productArt';
+import type { BioSocialMetrics } from '../services/socialStats';
 import type {
   BiggsActivityMode,
   BiggsOutfitId,
@@ -33,6 +34,7 @@ import type {
   ShowroomPovMode,
   TimeOfDayMode,
   VillaFloor,
+  VillaPage,
   WeatherMode,
 } from './types';
 
@@ -82,6 +84,8 @@ export interface VillaSceneController {
   /** Swaps the folder for a clipboard so he can take a booking down, and back again. */
   setWriting: (writing: boolean) => void;
   setBookingNotes: (notes: BookingNote[], sent: boolean) => void;
+  /** The numbers on the plaques in his bedroom */
+  setSocialStats: (metrics: BioSocialMetrics) => void;
   /** Biggs takes out his phone; onPhoneReady fires once it's open in his hand. */
   /** Opens his ring of choices, as if he'd been tapped */
   openChoices: () => void;
@@ -112,6 +116,10 @@ export interface VillaSceneOptions {
   onToast?: (message: string) => void;
   onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
   onOpenLookbook?: () => void;
+  /** Opens part of the site over the villa */
+  onOpenPage?: (page: VillaPage) => void;
+  /** Opens one of his socials */
+  onOpenLink?: (href: string) => void;
   onMirrorReached?: (heldItemId: string | null) => void;
   onPhoneReady?: () => void;
   onPcReady?: () => void;
@@ -371,15 +379,21 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [3.1, 3.2],
     inside: true,
   },
+  bio: {
+    pos: new THREE.Vector3(2.2, 5.36, -0.5),
+    target: new THREE.Vector3(2.2, 5.36, -3.6),
+    fit: [2.7, 2.3],
+    inside: true,
+  },
   hero: {
     pos: new THREE.Vector3(-12.2, 9.6, 15.8),
     target: new THREE.Vector3(-0.2, 2.35, 0.55),
     zoom: 0.96,
   },
   upstairs: {
-    // Low enough to see under the roof edge to the art on the back wall
-    pos: new THREE.Vector3(3.1, 6.35, 13.4),
-    target: new THREE.Vector3(3.0, 4.85, -0.6),
+    // Low enough to see under the roof edge to the whole back wall
+    pos: new THREE.Vector3(3.1, 5.15, 13.4),
+    target: new THREE.Vector3(3.0, 4.9, -0.6),
     zoom: 1.8,
   },
   showroom: {
@@ -1881,6 +1895,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(1.92, LOWER_Y, -0.82), [1.2, 2.05, -1.18]],
       ['music', 'WCLUB 717 Studio Radio', 'Play the radio', new THREE.Vector3(3.68, LOWER_Y, -0.62), [3.98, 1.62, -1.14]],
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.52, UPPER_Y, -0.52), [3.62, 4.86, 0.14]],
+      ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
       ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.15, 5.18, 0.44]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
   ).flatMap(([icon, name, label, stand, at]) => {
@@ -2063,7 +2078,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'radio'
         | 'ipod'
         | 'booking'
-        | 'pc';
+        | 'pc'
+        | 'page'
+        | 'link';
       const label = String(obj.userData.villaLabel || 'Showroom');
       if (rawAction === 'pc') {
         openStudioPc();
@@ -2105,6 +2122,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       if (rawAction === 'booking') {
         fetchFolder();
+        return true;
+      }
+      if (rawAction === 'page') {
+        options.onOpenPage?.(obj.userData.villaTo as VillaPage);
+        return true;
+      }
+      if (rawAction === 'link') {
+        options.onOpenLink?.(String(obj.userData.villaTo));
         return true;
       }
       const action = rawAction;
@@ -3403,6 +3428,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       applyAudioInteraction('ipod', upstairs);
       options.onOpenAudioDevice?.('ipod');
     },
+    setSocialStats: villa.bioWall.setStats,
     takeOutPhone,
     putAwayPhone: () => {
       if (!usingPhone && phoneWait === null) return;

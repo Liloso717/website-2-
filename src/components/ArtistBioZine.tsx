@@ -25,20 +25,11 @@ import {
 } from 'lucide-react';
 import { AGENTMDG007_APPLE_MUSIC_URL } from '../data/soundcloudPlaylist';
 import { ModalType } from '../types';
+import { DEFAULT_SOCIAL_METRICS, fetchSocialMetrics, type BioSocialMetrics } from '../services/socialStats';
 import { playIpodSound } from '../utils/ipodSounds';
 
 const LINKEDIN_PROFILE_URL =
   'https://www.linkedin.com/in/thewclubbiggs/?lipi=urn%3Ali%3Apage%3Ap_mwlite_feed%3BSOZv11IuTSe38zP02hvCtg%3D%3D';
-
-interface BioSocialMetrics {
-  youtubeSubs: string | null;
-  youtubeViews: string | null;
-  twitchSubs: string | null;
-  twitchLive: boolean;
-  twitterFollowers: string | null;
-  tiktokFollowers: string | null;
-  instagramFollowers: string | null;
-}
 
 type CareerTrackFilter = 'all' | 'work' | 'creative';
 
@@ -593,35 +584,15 @@ export function ArtistBioZine({ onNavigateModal, analyticsSlot }: ArtistBioZineP
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [copiedLinkedIn, setCopiedLinkedIn] = useState<boolean>(false);
   const [careerFilter, setCareerFilter] = useState<CareerTrackFilter>('all');
-  const [socialMetrics, setSocialMetrics] = useState<BioSocialMetrics>({
-    youtubeSubs: null,
-    youtubeViews: null,
-    twitchSubs: null,
-    twitchLive: false,
-    twitterFollowers: null,
-    tiktokFollowers: '4.5K',
-    instagramFollowers: '1,009',
-  });
+  const [socialMetrics, setSocialMetrics] = useState<BioSocialMetrics>(DEFAULT_SOCIAL_METRICS);
   const aboutSectionRef = useRef<HTMLDivElement | null>(null);
   const linkedInSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/social-stats')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setSocialMetrics({
-          youtubeSubs: data?.youtube?.subscribers || null,
-          youtubeViews: data?.youtube?.views || null,
-          twitchSubs: data?.twitch?.followers || null,
-          twitchLive: Boolean(data?.twitch?.isLive),
-          twitterFollowers: data?.twitter?.followers || null,
-          tiktokFollowers: data?.tiktok?.followers || '4.5K',
-          instagramFollowers: data?.instagram?.followers || '1,009',
-        });
-      })
-      .catch(() => {});
+    void fetchSocialMetrics().then((metrics) => {
+      if (active && metrics) setSocialMetrics(metrics);
+    });
     return () => {
       active = false;
     };
@@ -723,7 +694,7 @@ export function ArtistBioZine({ onNavigateModal, analyticsSlot }: ArtistBioZineP
   const platformStatTiles = [
     {
       label: 'TikTok',
-      value: `${socialMetrics.tiktokFollowers || '4.5K'} Followers`,
+      value: `${socialMetrics.tiktokFollowers} Followers`,
       sub: '@thewclubbiggs',
       href: 'https://www.tiktok.com/@thewclubbiggs',
       accentClass: 'from-[#35C8C2]/20 to-black/45 border-[#35C8C2]/45',
@@ -741,8 +712,8 @@ export function ArtistBioZine({ onNavigateModal, analyticsSlot }: ArtistBioZineP
       labelClass: 'text-red-300',
     },
     {
-      label: socialMetrics.twitchLive ? 'Twitch · LIVE' : 'Twitch Subs',
-      value: socialMetrics.twitchSubs ? `${socialMetrics.twitchSubs} Subs` : 'twitch.tv/biggs717o',
+      label: socialMetrics.twitchLive ? 'Twitch · LIVE' : 'Twitch',
+      value: socialMetrics.twitchFollowers ? `${socialMetrics.twitchFollowers} Followers` : 'twitch.tv/biggs717o',
       sub: 'biggs717o',
       href: 'https://www.twitch.tv/biggs717o',
       accentClass: 'from-purple-500/20 to-black/45 border-purple-400/45',
@@ -750,7 +721,7 @@ export function ArtistBioZine({ onNavigateModal, analyticsSlot }: ArtistBioZineP
     },
     {
       label: 'Instagram',
-      value: `${socialMetrics.instagramFollowers || '1,009'} Followers`,
+      value: `${socialMetrics.instagramFollowers} Followers`,
       sub: '@biggs717og',
       href: 'https://www.instagram.com/biggs717og/',
       accentClass: 'from-pink-500/20 to-black/45 border-pink-400/45',

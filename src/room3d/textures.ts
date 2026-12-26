@@ -9,7 +9,6 @@ export interface VillaTextures {
   showroomFloor: THREE.CanvasTexture;
   biggsMonogramWall: THREE.CanvasTexture;
   biggsNeonSign: THREE.CanvasTexture;
-  wallArt: THREE.CanvasTexture;
   monitorScreen: THREE.CanvasTexture;
   tealZebraFabric: THREE.CanvasTexture;
   ribbedTankFabric: THREE.CanvasTexture;
@@ -233,28 +232,6 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const biggsNeonSign = track(new THREE.CanvasTexture(signCanvas));
   biggsNeonSign.colorSpace = THREE.SRGBColorSpace;
   biggsNeonSign.needsUpdate = true;
-
-  // 8. Framed Modern Artwork for Upstairs Loft Wall (warm red/blue/cream canvas)
-  const [artCanvas, artCtx] = makeCanvas(256, 320);
-  const artBg = artCtx.createLinearGradient(0, 0, 256, 320);
-  artBg.addColorStop(0, '#2a3c63');
-  artBg.addColorStop(0.55, '#c75a3d');
-  artBg.addColorStop(1, '#e8c58e');
-  artCtx.fillStyle = artBg;
-  artCtx.fillRect(0, 0, 256, 320);
-  artCtx.fillStyle = 'rgba(20, 28, 44, 0.65)';
-  artCtx.beginPath();
-  artCtx.arc(128, 130, 62, 0, Math.PI * 2);
-  artCtx.fill();
-  artCtx.fillStyle = '#22b3c2';
-  artCtx.fillRect(42, 210, 172, 26);
-  artCtx.fillStyle = 'rgba(255,255,255,0.85)';
-  artCtx.font = 'italic 700 28px Georgia, serif';
-  artCtx.textAlign = 'center';
-  artCtx.fillText('WCLUB 717', 128, 282);
-  const wallArt = track(new THREE.CanvasTexture(artCanvas));
-  wallArt.colorSpace = THREE.SRGBColorSpace;
-  wallArt.needsUpdate = true;
 
   // 9. Studio PC Monitor Screen Texture — High-Res Live WClubBiggs VIP Social Desktop App
   const [monCanvas, monCtx] = makeCanvas(1024, 576);
@@ -500,7 +477,6 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     showroomFloor,
     biggsMonogramWall,
     biggsNeonSign,
-    wallArt,
     monitorScreen,
     tealZebraFabric,
     ribbedTankFabric,
