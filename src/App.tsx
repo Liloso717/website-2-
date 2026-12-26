@@ -212,6 +212,7 @@ import {
   PublicProfileCardModal,
   SocialWallModal,
   ListenerClubModal,
+  ArtistBioZine,
   LookbookModal,
   MusicPlayerModal,
   TourModal,
@@ -5141,6 +5142,7 @@ export default function App() {
                   renderBooking={({ folderId, quick }) =>
                     renderTourModal({ initialFolderId: folderId, quickBookingOnly: quick })
                   }
+                  renderPage={() => <ArtistBioZine onNavigateModal={openModalView} />}
                   renderSocialApp={() => renderClubModal('club', openFromVillaPhone)}
                   onSocialOpenChange={(open) => {
                     if (open) pickSocialSection('media');

@@ -5,13 +5,16 @@ import { createContactShadows } from './contactShadows';
 import { buildBookingFolder } from './buildBookingFolder';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
+import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 
 export interface InteractiveZoneHit {
-  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod' | 'booking';
+  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod' | 'booking' | 'page' | 'link';
   label: string;
+  /** For 'page': which part of the site. For 'link': its web address. */
+  to?: string;
 }
 
 export interface LockerBayHandle {
@@ -39,6 +42,7 @@ export interface VillaArchitectureHandle {
   merchRack: MerchRackHandle;
   /** Biggs's Book Me folder, standing on the display case */
   bookingFolder: THREE.Group;
+  bioWall: BioWallHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
   stairwayConfig: {
@@ -53,6 +57,7 @@ export interface VillaArchitectureHandle {
 function tagInteractable(obj: THREE.Object3D, hit: InteractiveZoneHit, list: THREE.Object3D[]) {
   obj.userData.villaAction = hit.action;
   obj.userData.villaLabel = hit.label;
+  if (hit.to) obj.userData.villaTo = hit.to;
   list.push(obj);
 }
 
@@ -1060,17 +1065,15 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(bedGroup, { action: 'sleep', label: 'Loft Platform Bed' }, interactables);
   group.add(bedGroup);
 
-  // 7D. Back-Left Credenza, Framed WClub Artwork, & Built-in Illuminated Shelving (IMG_4312!)
-  group.add(
-    shadowBox(1.65, 0.68, 0.44, walnutMat, 2.05, 3.94, -3.38),
-    shadowBox(0.95, 1.15, 0.05, mullionMat, 2.05, 5.15, -3.61)
+  // 7D. Back-Left Credenza, with Biggs's bio and socials on the wall above it
+  group.add(shadowBox(1.65, 0.68, 0.44, walnutMat, 2.05, 3.94, -3.38));
+  const bioWall = buildBioWall(brushedGoldMat);
+  bioWall.group.position.set(2.2, 5.36, -3.62);
+  tagInteractable(bioWall.bioSign, { action: 'page', label: 'Artist Bio', to: 'bio' }, interactables);
+  bioWall.plaques.forEach(({ object, name, href }) =>
+    tagInteractable(object, { action: 'link', label: name, to: href }, interactables)
   );
-  const artCanvasMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.86, 1.06),
-    new THREE.MeshStandardMaterial({ map: textures.wallArt, roughness: 0.65 })
-  );
-  artCanvasMesh.position.set(2.05, 5.15, -3.58);
-  group.add(artCanvasMesh);
+  group.add(bioWall.group);
 
   // Sheer floor-to-ceiling cream curtains framing left of upstairs window (IMG_4312!)
   const curtainMat = new THREE.MeshStandardMaterial({
@@ -1233,6 +1236,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     merchRack,
     obstacles: [workTable, ficus],
     bookingFolder,
+    bioWall,
     audioProps,
     lockerBays,
     stairwayConfig,

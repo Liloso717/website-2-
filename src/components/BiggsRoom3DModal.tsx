@@ -49,8 +49,10 @@ import type {
   ShowroomMerchSpec,
   ShowroomPovMode,
   TimeOfDayMode,
+  VillaPage,
   WeatherMode,
 } from '../room3d/types';
+import { fetchSocialMetrics } from '../services/socialStats';
 import {
   findShopVariant,
   formatShopPrice,
@@ -174,6 +176,8 @@ export interface BiggsRoom3DModalProps {
     folderId?: BookMeGroupId;
     quick?: TourModalProps['quickBookingOnly'];
   }) => React.ReactNode;
+  /** Part of the site shown over the villa, opened from something on the wall */
+  renderPage?: (page: VillaPage) => React.ReactNode;
   /** W Club Social, shown on Biggs's phone. `onSocialOpenChange` lets the app load its live data. */
   renderSocialApp?: () => React.ReactNode;
   onSocialOpenChange?: (open: boolean) => void;
@@ -230,7 +234,13 @@ const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
   { id: 'upstairs', label: '2F Loft' },
   { id: 'studio', label: 'Studio desk' },
   { id: 'bedroom', label: 'Bedroom' },
+  { id: 'bio', label: 'Bio wall' },
 ];
+
+/** Each page keeps the look it has elsewhere on the site */
+const PAGES: Record<VillaPage, { title: string; className: string }> = {
+  bio: { title: 'Artist Bio', className: 'chrome-bio-modal text-[#F4F7FC]' },
+};
 
 function formatSizeLabel(itemId: string, size: string): string {
   if (itemId === 'wcb-printful-bandana' && size === 'S') return 'S (pet)';
@@ -363,6 +373,7 @@ export function BiggsRoom3DModal({
   onTriggerHaptic,
   renderDressUp,
   renderBooking,
+  renderPage,
   renderSocialApp,
   onSocialOpenChange,
   onOpenIpodWidget,
@@ -469,7 +480,12 @@ export function BiggsRoom3DModal({
     onSocialOpenChange?.(false);
     controllerRef.current?.putAwayPhone();
   };
-  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen;
+  const [page, setPage] = useState<VillaPage | null>(null);
+  const closePage = () => {
+    onTriggerHaptic?.(8);
+    setPage(null);
+  };
+  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen || page !== null;
   useEffect(() => {
     controllerRef.current?.setPaused(isPanelOpen);
   }, [isPanelOpen]);
@@ -930,6 +946,18 @@ export function BiggsRoom3DModal({
         controllerRef.current?.setAudioInteraction?.(null);
         setLookbookOpen(true);
       },
+      onOpenPage: (next) => {
+        onTriggerHaptic?.(10);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setActiveAudioDevice(null);
+        setPage(next);
+      },
+      onOpenLink: (href) => {
+        onTriggerHaptic?.(10);
+        window.open(href, '_blank', 'noopener,noreferrer');
+      },
       onMirrorReached: (heldItemId) => {
         onTriggerHaptic?.(10);
         setBagDrawerOpen(false);
@@ -1005,6 +1033,9 @@ export function BiggsRoom3DModal({
     if (lockerJerseySpecsRef.current.length > 0 && typeof ctrl.setShowroomCatalog === 'function') {
       ctrl.setShowroomCatalog(lockerJerseySpecsRef.current);
     }
+    void fetchSocialMetrics().then((metrics) => {
+      if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
+    });
 
     return () => {
       ctrl.dispose();
@@ -1220,7 +1251,8 @@ export function BiggsRoom3DModal({
       // The page on top has its own shortcuts; Escape steps back into the villa
       if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
-        if (socialOpen) closeSocial();
+        if (page) closePage();
+        else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
         else closeDressUp();
       }
@@ -2228,6 +2260,18 @@ export function BiggsRoom3DModal({
           onClose={closeBooking}
         >
           {renderBooking(booking)}
+        </VillaPanel>
+      )}
+
+      {/* PART OF THE SITE — opened from the wall it hangs on */}
+      {page && renderPage && (
+        <VillaPanel
+          title={PAGES[page].title}
+          label={PAGES[page].title}
+          bodyClassName={PAGES[page].className}
+          onClose={closePage}
+        >
+          <Suspense fallback={null}>{renderPage(page)}</Suspense>
         </VillaPanel>
       )}
 
