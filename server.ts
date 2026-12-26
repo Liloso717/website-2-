@@ -2904,16 +2904,40 @@ async function startServer() {
     const frontendHandlerPromise: Promise<express.RequestHandler> = (async () => {
       try {
         const { createServer: createViteServer } = await import('vite');
-        const hmrDisabled = process.env.DISABLE_HMR === 'true';
         const vite = await createViteServer({
           server: {
             middlewareMode: true,
-            ws: hmrDisabled ? false : undefined,
-            hmr: hmrDisabled ? false : { server },
+            ws: false,
+            hmr: false,
           },
           appType: 'spa',
         });
-        return vite.middlewares as unknown as express.RequestHandler;
+        const devRouter = express.Router();
+        let patchedViteClientCode: string | null = null;
+        devRouter.get('/@vite/client', async (_req, res, next) => {
+          try {
+            if (!patchedViteClientCode) {
+              const transformed = await vite.transformRequest('/@vite/client');
+              if (transformed?.code) {
+                patchedViteClientCode = transformed.code.replace(
+                  'transport.connect(createHMRHandler(handleMessage));',
+                  'void transport;'
+                );
+              }
+            }
+            if (patchedViteClientCode) {
+              res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-cache');
+              res.status(200).send(patchedViteClientCode);
+              return;
+            }
+            next();
+          } catch (err) {
+            next(err);
+          }
+        });
+        devRouter.use(vite.middlewares as unknown as express.RequestHandler);
+        return devRouter as unknown as express.RequestHandler;
       } catch (err) {
         console.error('Vite dev middleware failed to initialize, falling back to dist:', err);
         const fallbackRouter = express.Router();

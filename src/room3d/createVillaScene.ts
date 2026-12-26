@@ -99,6 +99,9 @@ export interface VillaSceneController {
   playMusic: () => void;
   takeOutPhone: () => void;
   putAwayPhone: () => void;
+  /** Biggs heads to his 2F Studio PC; onPcReady fires once he's seated at the glowing WClubBiggs VIP monitor. */
+  openStudioPc: () => void;
+  closeStudioPc: () => void;
   /** Stops drawing and frees most of the picture memory while something covers the villa. */
   setPaused: (paused: boolean) => void;
   resetCamera: () => void;
@@ -124,6 +127,7 @@ export interface VillaSceneOptions {
   onOpenLink?: (href: string) => void;
   onMirrorReached?: (heldItemId: string | null) => void;
   onPhoneReady?: () => void;
+  onPcReady?: () => void;
   /** Biggs was tapped, with his place on screen */
   onBiggsTapped?: (at: { x: number; y: number }) => void;
   /** What he can do where he's standing, or null. Called every frame. */
@@ -237,7 +241,7 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
     pos: new THREE.Vector3(4.15, UPPER_Y, -0.34),
     facingY: 0,
     clip: 'work',
-    label: 'Producing at the studio desk',
+    label: 'On WClubBiggs VIP · Studio PC',
   },
   lounge: {
     floor: 'upstairs',
@@ -749,16 +753,40 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let fpLastPointerY = 0;
   const pressedKeys = new Set<string>();
 
+  interface PendingPickup {
+    kind: 'garment' | 'folder' | 'ipod' | 'lookbook';
+    label: string;
+    targetWorld: THREE.Vector3;
+    hands: 'right' | 'left' | 'both';
+    spread?: number;
+    faceAfterYaw: number;
+    reachStarted: boolean;
+    bayIdx?: number;
+    spec?: ShowroomMerchSpec;
+    dock?: 'showroom' | 'studio';
+  }
+
   let holdingItemSpec: ShowroomMerchSpec | null = null;
   let holdingFolder = false;
   /** Walking over to pick the folder up */
   let fetchingFolder = false;
+  /** Queued physical reach-and-grab choreography executed once Biggs walks up & faces the item */
+  let pendingPickup: PendingPickup | null = null;
+  /** Locker bay index whose hanging jersey Biggs currently took off the hook, or -1 */
+  let takenLockerBayIndex = -1;
+  /** Tracks whether the last 3D merch click targeted a specific Glass Locker bay or the rolling rack */
+  let lastTappedMerchSource: { kind: 'locker' | 'rack'; bayIdx?: number; at: number } | null = null;
+  /** Smoothed current locomotion speed (m/s) for natural acceleration/deceleration */
+  let walkSpeedCurrent = 0;
   /** Taking a Quick Booking down on his clipboard */
   let writing = false;
   const bookingPad = buildBookingPad();
   let usingPhone = false;
   /** Seconds since the phone came out, or null when there's nothing left to wait for */
   let phoneWait: number | null = null;
+  let usingPc = false;
+  /** Seconds since Biggs sat at his 2F Studio PC, or null when idle */
+  let pcWait: number | null = null;
   const heldFolder = villa.bookingFolder.clone();
   heldFolder.rotation.set(0, 0, 0);
   let holdingItemFlipped = false;
@@ -767,6 +795,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let autoCycleStep = 0;
   let carFlashTimer = 0;
   let lastNotifiedKey = '';
+
+  function restoreTakenLockerBay() {
+    if (takenLockerBayIndex < 0) return;
+    const bay = villa.lockerBays[takenLockerBayIndex];
+    if (bay && bay.bayGroup.userData.merchItemId) {
+      bay.garmentMesh.visible = true;
+    }
+    takenLockerBayIndex = -1;
+  }
+
+  function cancelPendingPickup() {
+    if (!pendingPickup && !biggs.isReaching()) return;
+    pendingPickup = null;
+    biggs.cancelReachPickup();
+  }
 
   // Cached TextureLoader for live Shopify merch photos mapped onto glass lockers, held prop, & 3D try-on
   const textureLoader = new THREE.TextureLoader();
@@ -970,6 +1013,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   function releaseFolder() {
+    if (pendingPickup?.kind === 'folder') cancelPendingPickup();
     fetchingFolder = false;
     writing = false;
     if (!holdingFolder) return;
@@ -985,32 +1029,49 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     biggs.setPhoneOut(false);
   }
 
+  function releasePc() {
+    pcWait = null;
+    usingPc = false;
+  }
+
   function takeOutPhone() {
     if (activeAudioInteraction) applyAudioInteraction(null);
+    cancelPendingPickup();
+    restoreTakenLockerBay();
+    releaseFolder();
+    releasePc();
     holdingItemSpec = null;
     holdingItemFlipped = false;
     inspectedItemLabel = null;
     highlightedLockerBayIndex = -1;
     biggs.setHeldGarment(null);
-    // Stays on the floor he's on, or finishes the stairs first
-    const floor = currentFloor === 'stairs' ? arrivalFloor : currentFloor;
-    activityMode = floor === 'downstairs' ? 'showroom' : 'window';
-    targetPose = activityMode;
-    activePose = activityMode;
-    buildPathTo(PHONE_STOPS[floor]);
+    // Pull straight out of his pocket right where he's standing (only finish stairs if mid-climb)
+    if (currentFloor !== 'stairs') {
+      waypoints = [];
+      arrivalClip = 'holdUp';
+      arrivalFacingY = biggs.root.rotation.y;
+      const floor = currentFloor;
+      activityMode = floor === 'downstairs' ? 'showroom' : 'window';
+      targetPose = activityMode;
+      activePose = activityMode;
+    }
     phoneWait = 0;
-    if (povMode === 'third-person') triggerCameraPreset(floor === 'downstairs' ? 'showroom' : 'upstairs');
+    options.onToast?.('Biggs pulled out his iPhone Duo');
+    emitStateSnapshot(true);
   }
 
-  /** Runs once he's standing still: phone out, slide it open, then hand over to the app. */
+  /** Runs right on the spot: pull iPhone Duo out of pocket, wake screen, then open WClub Social. */
   function updatePhone(dt: number) {
     if (phoneWait === null) return;
     if (!usingPhone) {
       usingPhone = true;
       biggs.setPhoneOut(true);
-      biggs.playClip('holdUp', 0.28);
+      biggs.playClip('holdUp', 0.24);
       if (povMode === 'third-person') {
-        focusOnHands(getAspect() < 0.8 ? 1.25 : 2.6, 0.5);
+        const aspect = getAspect();
+        // Frame Biggs cleanly right where he stands so he stays visible beside his iPhone Duo
+        if (aspect < 0.85) focusOnHands(1.45, 0.26, 0);
+        else focusOnHands(2.55, 0.52, 0.58);
       } else if (povMode === 'first-person') {
         fpTargetYaw = arrivalFacingY;
         fpTargetPitch = -0.16;
@@ -1021,14 +1082,63 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot(true);
     }
     phoneWait += dt;
-    if (phoneWait > 1.7) {
+    if (phoneWait > 0.65) {
       phoneWait = null;
       options.onPhoneReady?.();
     }
   }
 
+  function openStudioPc() {
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    cancelPendingPickup();
+    restoreTakenLockerBay();
+    releaseFolder();
+    releasePhone();
+    holdingItemSpec = null;
+    holdingItemFlipped = false;
+    inspectedItemLabel = null;
+    highlightedLockerBayIndex = -1;
+    biggs.setHeldGarment(null);
+    activityMode = 'work';
+    targetPose = 'work';
+    activePose = 'work';
+    buildPathTo(POSE_TARGETS.work);
+    pcWait = 0;
+    if (povMode === 'third-person') triggerCameraPreset('studio');
+    options.onToast?.('Biggs is opening WClubBiggs VIP on his Studio PC');
+    emitStateSnapshot(true);
+  }
+
+  /** Runs once Biggs reaches his 2F Studio PC: sit & type, frame the screen, then open the PC display. */
+  function updatePc(dt: number) {
+    if (pcWait === null) return;
+    if (!usingPc) {
+      usingPc = true;
+      biggs.playClip('work', 0.28);
+      if (povMode === 'third-person') {
+        triggerCameraPreset('studio');
+      } else if (povMode === 'first-person') {
+        fpTargetYaw = 0;
+        fpTargetPitch = -0.06;
+      } else {
+        fpTargetYaw = 0.42;
+        fpTargetPitch = 0.18;
+      }
+      emitStateSnapshot(true);
+    }
+    pcWait += dt;
+    if (pcWait > 0.75) {
+      pcWait = null;
+      options.onPcReady?.();
+    }
+  }
+
   function fetchFolder() {
     if (activeAudioInteraction) applyAudioInteraction(null);
+    cancelPendingPickup();
+    restoreTakenLockerBay();
+    releasePhone();
+    releasePc();
     holdingItemSpec = null;
     holdingItemFlipped = false;
     inspectedItemLabel = null;
@@ -1038,27 +1148,28 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     targetPose = 'showroom';
     activePose = 'showroom';
     showroomWanderTimer = 0;
-    buildPathTo(BOOKING_STOP);
+    const stand = nav.nearest('downstairs', 1.88, 1.06);
+    const folderTarget = new THREE.Vector3(1.9, 1.42, 0.48);
+    const faceStandYaw = Math.atan2(folderTarget.x - stand.x, folderTarget.z - stand.z);
+    buildPathTo({
+      floor: 'downstairs',
+      pos: new THREE.Vector3(stand.x, LOWER_Y, stand.z),
+      facingY: faceStandYaw,
+      clip: 'showroom',
+      label: 'Booking folder',
+    });
     fetchingFolder = true;
+    pendingPickup = {
+      kind: 'folder',
+      label: 'Booking folder',
+      targetWorld: folderTarget,
+      hands: 'both',
+      spread: 0.1,
+      faceAfterYaw: BOOKING_STOP.facingY,
+      reachStarted: false,
+    };
     if (povMode === 'third-person') triggerCameraPreset('showroom');
-    options.onToast?.('Biggs is getting his booking folder');
-  }
-
-  function pickUpFolder() {
-    fetchingFolder = false;
-    holdingFolder = true;
-    villa.bookingFolder.visible = false;
-    biggs.setHeldProp(heldFolder);
-    biggs.playClip('holdUp', 0.28);
-    if (povMode === 'third-person') {
-      focusOnHands(getAspect() < 0.8 ? 1.5 : 3.4, getAspect() < 0.8 ? 0.35 : 0.42);
-    } else if (povMode === 'first-person') {
-      fpTargetYaw = BOOKING_STOP.facingY;
-      fpTargetPitch = -0.2;
-    } else {
-      fpTargetYaw = 0;
-      fpTargetPitch = 0.06;
-    }
+    options.onToast?.('Biggs is reaching for his booking folder');
     emitStateSnapshot(true);
   }
 
@@ -1068,7 +1179,141 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const LANDING = { x: 0.24, z: -3.25 };
   const inMuseum = () => currentFloor === 'upstairs' && biggs.root.position.x < MUSEUM_EDGE_X;
 
+  function triggerPendingPickupReach(pickup: PendingPickup) {
+    pickup.reachStarted = true;
+    emitStateSnapshot(true);
+
+    if (pickup.kind === 'garment' && pickup.spec) {
+      const spec = pickup.spec;
+      biggs.startReachPickup({
+        targetWorld: pickup.targetWorld,
+        hands: pickup.hands,
+        spread: pickup.spread ?? 0.12,
+        reachDuration: 0.42,
+        graspDuration: 0.16,
+        retractDuration: 0.36,
+        onGrasp: () => {
+          if (pendingPickup !== pickup) return;
+          if (typeof pickup.bayIdx === 'number') {
+            const bay = villa.lockerBays[pickup.bayIdx];
+            if (bay) bay.garmentMesh.visible = false;
+            takenLockerBayIndex = pickup.bayIdx;
+          }
+          holdingItemSpec = spec;
+          holdingItemFlipped = false;
+          arrivalClip = 'holdUp';
+          biggs.setHeldGarment({
+            frontTex: merchTextureCache.get(spec.frontImageUrl) ?? null,
+            backTex: spec.backImageUrl ? merchTextureCache.get(spec.backImageUrl) ?? null : null,
+            flipped: false,
+            category: spec.category,
+          });
+          biggs.playClip('holdUp', 0.22);
+          emitStateSnapshot(true);
+        },
+        onComplete: () => {
+          if (pendingPickup !== pickup) return;
+          pendingPickup = null;
+          arrivalFacingY = pickup.faceAfterYaw;
+          if (povMode === 'third-person') {
+            triggerThirdPersonBiggsFocus(2.22);
+          } else if (povMode === 'first-person') {
+            fpTargetYaw = pickup.faceAfterYaw;
+            fpTargetPitch = -0.14;
+          } else {
+            fpTargetYaw = 0;
+            fpTargetPitch = 0.06;
+          }
+          emitStateSnapshot(true);
+        },
+      });
+      return;
+    }
+
+    if (pickup.kind === 'folder') {
+      biggs.startReachPickup({
+        targetWorld: pickup.targetWorld,
+        hands: pickup.hands,
+        spread: pickup.spread ?? 0.1,
+        reachDuration: 0.38,
+        graspDuration: 0.14,
+        retractDuration: 0.32,
+        onGrasp: () => {
+          if (pendingPickup !== pickup) return;
+          fetchingFolder = false;
+          holdingFolder = true;
+          villa.bookingFolder.visible = false;
+          arrivalClip = 'holdUp';
+          biggs.setHeldProp(heldFolder);
+          biggs.playClip('holdUp', 0.24);
+          emitStateSnapshot(true);
+        },
+        onComplete: () => {
+          if (pendingPickup !== pickup) return;
+          pendingPickup = null;
+          arrivalFacingY = pickup.faceAfterYaw;
+          if (povMode === 'third-person') {
+            focusOnHands(getAspect() < 0.8 ? 1.5 : 3.4, getAspect() < 0.8 ? 0.35 : 0.42);
+          } else if (povMode === 'first-person') {
+            fpTargetYaw = pickup.faceAfterYaw;
+            fpTargetPitch = -0.2;
+          } else {
+            fpTargetYaw = 0;
+            fpTargetPitch = 0.06;
+          }
+          emitStateSnapshot(true);
+        },
+      });
+      return;
+    }
+
+    if (pickup.kind === 'ipod') {
+      biggs.startReachPickup({
+        targetWorld: pickup.targetWorld,
+        hands: pickup.hands,
+        reachDuration: 0.36,
+        graspDuration: 0.14,
+        retractDuration: 0.3,
+        onGrasp: () => {
+          if (pendingPickup !== pickup) return;
+          if (pickup.dock) {
+            villa.audioProps.setIpodPickedUp(pickup.dock);
+          }
+          biggs.setAudioInteractionMode('ipod');
+          arrivalClip = 'useIpod';
+          biggs.playClip('useIpod', 0.26);
+          emitStateSnapshot(true);
+        },
+        onComplete: () => {
+          if (pendingPickup !== pickup) return;
+          pendingPickup = null;
+          arrivalFacingY = pickup.faceAfterYaw;
+          frameAudioInteraction();
+          emitStateSnapshot(true);
+        },
+      });
+      return;
+    }
+
+    if (pickup.kind === 'lookbook') {
+      biggs.startReachPickup({
+        targetWorld: pickup.targetWorld,
+        hands: pickup.hands,
+        reachDuration: 0.34,
+        graspDuration: 0.14,
+        retractDuration: 0.28,
+        onComplete: () => {
+          if (pendingPickup !== pickup) return;
+          pendingPickup = null;
+          arrivalFacingY = pickup.faceAfterYaw;
+          emitStateSnapshot(true);
+        },
+      });
+    }
+  }
+
   function buildPathTo(destination: PoseTarget) {
+    cancelPendingPickup();
     releaseFolder(); // the folder stays at its stand
     releasePhone();
     mirrorWait = null; // any new destination cancels a mirror visit
@@ -1148,6 +1393,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     preferUpstairsIpod?: boolean
   ) {
     if (!device) {
+      if (pendingPickup?.kind === 'ipod') cancelPendingPickup();
       const wasAudio = activeAudioInteraction !== null;
       activeAudioInteraction = null;
       activeIpodDock = null;
@@ -1166,6 +1412,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     // Release any held garment so Biggs's hands are free for the Radio or iPod
+    cancelPendingPickup();
+    restoreTakenLockerBay();
     if (holdingItemSpec) {
       holdingItemSpec = null;
       holdingItemFlipped = false;
@@ -1206,34 +1454,45 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return;
     }
 
-    // Classic iPod interaction: lift the iPod off its 1F or 2F dock into Biggs's left palm!
+    // Classic iPod interaction: walk up facing the dock, physically reach out left hand, then lift iPod!
     const useStudioIpod =
       typeof preferUpstairsIpod === 'boolean'
         ? preferUpstairsIpod
         : currentFloor === 'upstairs';
     activeIpodDock = useStudioIpod ? 'studio' : 'showroom';
-    biggs.setAudioInteractionMode('ipod');
+    villa.audioProps.setIpodPickedUp(null);
+    biggs.setAudioInteractionMode(null);
 
     if (useStudioIpod) {
       activityMode = 'work';
       targetPose = 'work';
       activePose = 'work';
-      const studioStand = new THREE.Vector3(3.52, UPPER_Y, -0.52);
-      const studioFacing = 0.24;
+      const stand = nav.nearest('upstairs', 3.56, -0.44);
+      const studioStand = new THREE.Vector3(stand.x, UPPER_Y, stand.z);
+      const dockTarget = new THREE.Vector3(3.62, 4.46, 0.14);
+      const faceDockYaw = Math.atan2(dockTarget.x - studioStand.x, dockTarget.z - studioStand.z);
       buildPathTo({
         floor: 'upstairs',
         pos: studioStand,
-        facingY: studioFacing,
-        clip: 'useIpod',
-        label: 'Scrolling Biggs Classic iPod',
+        facingY: faceDockYaw,
+        clip: 'window',
+        label: 'Reaching for Studio Classic iPod',
       });
-      if (biggs.root.position.distanceTo(studioStand) < 0.45 && currentFloor === 'upstairs') {
+      if (biggs.root.position.distanceTo(studioStand) < 0.35 && currentFloor === 'upstairs') {
         waypoints = [];
-        villa.audioProps.setIpodPickedUp('studio');
-        biggs.playClip('useIpod', 0.28);
-        frameAudioInteraction();
-      } else if (povMode === 'first-person') {
-        fpTargetYaw = studioFacing;
+        arrivalFacingY = faceDockYaw;
+      }
+      pendingPickup = {
+        kind: 'ipod',
+        label: 'Studio Classic iPod',
+        targetWorld: dockTarget,
+        hands: 'left',
+        faceAfterYaw: 0.24,
+        reachStarted: false,
+        dock: 'studio',
+      };
+      if (povMode === 'first-person') {
+        fpTargetYaw = faceDockYaw;
         fpTargetPitch = -0.26;
       } else if (povMode === 'third-person') {
         triggerCameraPreset('upstairs');
@@ -1242,23 +1501,32 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       activityMode = 'showroom';
       targetPose = 'showroom';
       activePose = 'showroom';
-      // 3/4 stance beside the 1F Worktable dock so BOTH hands & the glowing handheld iPod face the viewer!
-      const ipodStand = new THREE.Vector3(4.36, LOWER_Y, -0.56);
-      const ipodFacing = 0.38;
+      const stand = nav.nearest('downstairs', 4.38, -0.58);
+      const ipodStand = new THREE.Vector3(stand.x, LOWER_Y, stand.z);
+      const dockTarget = new THREE.Vector3(4.56, 0.96, -1.1);
+      const faceDockYaw = Math.atan2(dockTarget.x - ipodStand.x, dockTarget.z - ipodStand.z);
       buildPathTo({
         floor: 'downstairs',
         pos: ipodStand,
-        facingY: ipodFacing,
-        clip: 'useIpod',
-        label: 'Scrolling Biggs Classic iPod',
+        facingY: faceDockYaw,
+        clip: 'showroom',
+        label: 'Reaching for Classic iPod',
       });
-      if (biggs.root.position.distanceTo(ipodStand) < 0.45 && currentFloor === 'downstairs') {
+      if (biggs.root.position.distanceTo(ipodStand) < 0.35 && currentFloor === 'downstairs') {
         waypoints = [];
-        villa.audioProps.setIpodPickedUp('showroom');
-        biggs.playClip('useIpod', 0.28);
-        frameAudioInteraction();
-      } else if (povMode === 'first-person') {
-        fpTargetYaw = ipodFacing;
+        arrivalFacingY = faceDockYaw;
+      }
+      pendingPickup = {
+        kind: 'ipod',
+        label: 'Classic iPod',
+        targetWorld: dockTarget,
+        hands: 'left',
+        faceAfterYaw: 0.38,
+        reachStarted: false,
+        dock: 'showroom',
+      };
+      if (povMode === 'first-person') {
+        fpTargetYaw = faceDockYaw;
         fpTargetPitch = -0.26;
       } else if (povMode === 'third-person') {
         triggerCameraPreset('showroom');
@@ -1288,6 +1556,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (isPerspectivePov()) {
       applyPovMode('third-person', false);
     }
+    cancelPendingPickup();
+    restoreTakenLockerBay();
     holdingItemSpec = null;
     holdingItemFlipped = false;
     biggs.setHeldGarment(null);
@@ -1321,6 +1591,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       commandPose(next);
     } else if (mode === 'walk') {
       if (isPerspectivePov()) applyPovMode('third-person', false);
+      cancelPendingPickup();
+      restoreTakenLockerBay();
       activePose = 'walk';
       patrolTimer = 0;
       inspectedItemLabel = null;
@@ -1338,13 +1610,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function computeStatusText(): string {
     if (writing) return 'Writing down your booking';
     if (holdingFolder) return 'Holding the booking folder';
-    if (usingPhone) return 'On W Club Social';
+    if (usingPhone) return 'On WClubBiggs VIP · Phone';
+    if (usingPc) return 'On WClubBiggs VIP · Studio PC';
+    if (pendingPickup && (pendingPickup.reachStarted || biggs.isReaching())) {
+      return `Reaching for ${pendingPickup.label}`;
+    }
     const resolvedTime = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
     if (currentFloor === 'stairs') {
       return arrivalFloor === 'downstairs' ? 'Heading downstairs to 1F Glass Lockers' : 'Heading upstairs to Studio';
     }
     if (waypoints.length === 0 && inMuseum()) return MUSEUM_STOP.label;
     if (waypoints.length > 0) {
+      if (pendingPickup) {
+        return `Walking over to grab ${pendingPickup.label}`;
+      }
       if (arrivalFloor === 'downstairs') {
         return inspectedItemLabel
           ? `Walking to grab ${inspectedItemLabel}`
@@ -1665,6 +1944,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.52, UPPER_Y, -0.52), [3.62, 4.86, 0.14]],
       ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
+      ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.15, 5.18, 0.44]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
   ).flatMap(([icon, name, label, stand, at]) => {
     const target = prop(name);
@@ -1697,7 +1977,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
     const handsFree =
-      !holdingFolder && !fetchingFolder && !usingPhone && phoneWait === null && !holdingItemSpec && !activeAudioInteraction;
+      !holdingFolder &&
+      !fetchingFolder &&
+      !pendingPickup &&
+      !biggs.isReaching() &&
+      !usingPhone &&
+      phoneWait === null &&
+      !usingPc &&
+      pcWait === null &&
+      !holdingItemSpec &&
+      !activeAudioInteraction;
     const still = waypoints.length === 0 && currentFloor !== 'stairs' && activePose !== 'sleep';
 
     // Nearest thing within reach
@@ -1804,7 +2093,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   const onKeyDown = (ev: KeyboardEvent) => {
-    if (paused) return;
+    if (paused || usingPhone || usingPc) return;
     const target = ev.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
       return;
@@ -1837,23 +2126,39 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'radio'
         | 'ipod'
         | 'booking'
+        | 'pc'
         | 'page'
         | 'link';
       const label = String(obj.userData.villaLabel || 'Showroom');
+      if (rawAction === 'pc') {
+        openStudioPc();
+        return true;
+      }
       if (rawAction === 'lookbook') {
         activityMode = 'showroom';
         targetPose = 'showroom';
         activePose = 'showroom';
         showroomFocusHoldTimer = 14;
+        const lookbookStand = new THREE.Vector3(1.92, LOWER_Y, -0.82);
+        const lookbookTarget = new THREE.Vector3(1.36, 1.36, -1.14);
+        const faceShelfYaw = Math.atan2(lookbookTarget.x - lookbookStand.x, lookbookTarget.z - lookbookStand.z);
         buildPathTo({
           floor: 'downstairs',
-          pos: new THREE.Vector3(1.92, LOWER_Y, -0.82),
-          facingY: -0.95,
+          pos: lookbookStand,
+          facingY: faceShelfYaw,
           clip: 'showroom',
           label: 'Flipping through WCLUB Lookbook',
         });
+        pendingPickup = {
+          kind: 'lookbook',
+          label: 'WCLUB Lookbook',
+          targetWorld: lookbookTarget,
+          hands: 'right',
+          faceAfterYaw: -0.82,
+          reachStarted: false,
+        };
         if (povMode === 'third-person') triggerCameraPreset('showroom');
-        options.onToast?.('Opening WCLUB Lookbook Magazine');
+        options.onToast?.('Biggs is reaching for the WCLUB Lookbook');
         options.onOpenLookbook?.();
         return true;
       }
@@ -1886,11 +2191,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         activityMode = 'showroom';
         if (typeof lockerBayIndex === 'number') {
           highlightedLockerBayIndex = lockerBayIndex;
+          lastTappedMerchSource = { kind: 'locker', bayIdx: lockerBayIndex, at: performance.now() };
           const bayMerchId =
             typeof obj.userData.merchItemId === 'string'
               ? (obj.userData.merchItemId as string)
               : undefined;
-          options.onToast?.(`Picked up ${label}`);
+          options.onToast?.(`Reaching for ${label}`);
           options.onOpenShowroomShop?.(label, lockerBayIndex, bayMerchId);
           return true;
         }
@@ -1910,7 +2216,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           options.onToast?.(`Resting by ${label}`);
           return true;
         }
-        options.onToast?.(merchLabel ? `Picked up ${merchLabel}` : `Picked up from ${label}`);
+        lastTappedMerchSource = { kind: 'rack', at: performance.now() };
+        options.onToast?.(merchLabel ? `Reaching for ${merchLabel}` : `Reaching for piece on ${label}`);
         options.onOpenShowroomShop?.(label, merchSlotIndex ?? spotIdx, merchItemId);
         return true;
       }
@@ -1957,7 +2264,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** He stops what he's doing and his choices open around him. */
   const tapBiggs = () => {
-    if (currentFloor !== 'stairs' && waypoints.length > 0 && !fetchingFolder && phoneWait === null && mirrorWait === null) {
+    if (
+      currentFloor !== 'stairs' &&
+      waypoints.length > 0 &&
+      !fetchingFolder &&
+      !pendingPickup &&
+      !biggs.isReaching() &&
+      phoneWait === null &&
+      pcWait === null &&
+      mirrorWait === null
+    ) {
       waypoints = [];
       arrivalClip = holdingItemSpec ? 'holdUp' : 'showroom';
       arrivalFacingY = biggs.root.rotation.y;
@@ -2364,9 +2680,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   };
 
-  /** Biggs is walking, dancing or busy with his hands */
+  /** Biggs is walking, reaching, dancing or busy with his hands */
   const isActive = () =>
-    waypoints.length > 0 || biggs.getCurrentClip() === 'dance' || writing || pressedKeys.size > 0 || camTransition !== null;
+    waypoints.length > 0 ||
+    biggs.isReaching() ||
+    pendingPickup !== null ||
+    biggs.getCurrentClip() === 'dance' ||
+    writing ||
+    pressedKeys.size > 0 ||
+    camTransition !== null;
 
   let shadowAge = 0;
   const updateShadows = (dt: number) => {
@@ -2459,7 +2781,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
-    // 3. Multi-floor waypoint navigation
+    // 3. Multi-floor waypoint navigation with smooth acceleration, ease-out braking & stride sync
+    let frameTurnRate = 0;
     if (waypoints.length > 0) {
       const wp = waypoints[0];
       const pos = biggs.root.position;
@@ -2467,7 +2790,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const dy = wp.y - pos.y;
       const dz = wp.z - pos.z;
       const dist = Math.hypot(dx, dy, dz);
-      const speed = wp.isStair ? 1.55 : 2.15;
+      const maxSpeed = wp.isStair ? 1.55 : 2.15;
+      const isFinalWp = waypoints.length === 1;
+      const approachScale = isFinalWp
+        ? Math.max(0.38, THREE.MathUtils.smoothstep(dist, 0.02, 0.48))
+        : 1;
+      const targetSpeed = maxSpeed * approachScale;
+      walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, targetSpeed, 11, dt);
+      const stepDist = walkSpeedCurrent * dt;
 
       if (wp.isStair || (pos.y > LOWER_Y + 0.25 && pos.y < UPPER_Y - 0.25)) {
         currentFloor = 'stairs';
@@ -2477,25 +2807,30 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.playClip('walk', 0.22);
       }
 
-      if (dist <= speed * dt + 0.04) {
-        pos.set(wp.x, wp.y, wp.z);
+      const cornerThreshold = isFinalWp ? stepDist + 0.035 : Math.max(stepDist + 0.04, 0.16);
+      if (dist <= cornerThreshold) {
+        if (isFinalWp) {
+          pos.set(wp.x, wp.y, wp.z);
+        }
         waypoints.shift();
         if (waypoints.length === 0) {
+          walkSpeedCurrent = 0;
           currentFloor = arrivalFloor;
-          if (arrivalClip === 'useIpod' && activeIpodDock) {
-            villa.audioProps.setIpodPickedUp(activeIpodDock);
-          }
-          biggs.playClip(arrivalClip, 0.34);
-          if (arrivalClip === 'useIpod' || arrivalClip === 'useRadio') {
-            frameAudioInteraction();
+          if (!pendingPickup) {
+            biggs.playClip(arrivalClip, 0.34);
+            if (arrivalClip === 'useRadio') {
+              frameAudioInteraction();
+            }
+          } else {
+            biggs.playClip(arrivalFloor === 'upstairs' ? 'window' : 'showroom', 0.24);
           }
           syncBiggsShoppingBag(false);
           emitStateSnapshot();
         }
       } else {
-        pos.x += (dx / dist) * speed * dt;
-        pos.y += (dy / dist) * speed * dt;
-        pos.z += (dz / dist) * speed * dt;
+        pos.x += (dx / dist) * stepDist;
+        pos.y += (dy / dist) * stepDist;
+        pos.z += (dz / dist) * stepDist;
 
         const horizLen = Math.hypot(dx, dz);
         if (horizLen > 0.01) {
@@ -2503,17 +2838,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           let diff = desiredYaw - biggs.root.rotation.y;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          biggs.root.rotation.y += diff * Math.min(1, dt * 10);
+          const prevYaw = biggs.root.rotation.y;
+          biggs.root.rotation.y += diff * Math.min(1, dt * 9.5);
+          frameTurnRate = (biggs.root.rotation.y - prevYaw) / Math.max(dt, 0.001);
         }
       }
+      biggs.setMotionHints(walkSpeedCurrent / 2.15, frameTurnRate);
     } else {
+      walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, 0, 14, dt);
       let diff = arrivalFacingY - biggs.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      biggs.root.rotation.y += diff * Math.min(1, dt * 7);
+      const prevYaw = biggs.root.rotation.y;
+      biggs.root.rotation.y += diff * Math.min(1, dt * 8.2);
+      frameTurnRate = (biggs.root.rotation.y - prevYaw) / Math.max(dt, 0.001);
+      biggs.setMotionHints(0, frameTurnRate);
 
-      if (fetchingFolder) pickUpFolder();
+      // Trigger physical reach-and-grab once Biggs arrives and turns to face the item!
+      if (pendingPickup && !pendingPickup.reachStarted && Math.abs(diff) < 0.28) {
+        triggerPendingPickupReach(pendingPickup);
+      }
+
       updatePhone(dt);
+      updatePc(dt);
       if (holdingFolder) {
         // Smaller and higher in first person, or it would fill the screen right in front of your eyes
         const close = povMode === 'first-person';
@@ -2557,6 +2904,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         currentFloor === 'downstairs' &&
         !holdingItemSpec &&
         !holdingFolder &&
+        !pendingPickup &&
+        !biggs.isReaching() &&
         !usingPhone &&
         !activeAudioInteraction &&
         !runtimeSync.isPlayingMusic &&
@@ -2603,6 +2952,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !fpManualWalking &&
       !holdingItemSpec &&
       !holdingFolder &&
+      !pendingPickup &&
+      !biggs.isReaching() &&
       !usingPhone &&
       !activeAudioInteraction &&
       activePose !== 'sleep' &&
@@ -2672,6 +3023,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           }
         }
         biggs.playClip('walk', 0.18);
+        biggs.setMotionHints(1, 0);
       } else if (waypoints.length === 0 && biggs.getCurrentClip() === 'walk') {
         biggs.playClip(currentFloor === 'upstairs' ? 'window' : 'showroom', 0.25);
       }
@@ -2921,7 +3273,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           bay.garmentMat.map = tex;
           bay.garmentMat.color.setHex(0xffffff);
           bay.garmentMat.needsUpdate = true;
-          bay.garmentMesh.visible = true;
+          bay.garmentMesh.visible = idx !== takenLockerBayIndex;
         });
       });
     },
@@ -2929,42 +3281,91 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (activeAudioInteraction) {
         applyAudioInteraction(null);
       }
-      activityMode = 'showroom';
-      holdingItemSpec = spec;
+      if (holdingItemSpec?.itemId === spec.itemId && !pendingPickup) {
+        return;
+      }
+
+      cancelPendingPickup();
+      restoreTakenLockerBay();
+      holdingItemSpec = null;
       holdingItemFlipped = false;
+      biggs.setHeldGarment(null);
+
+      activityMode = 'showroom';
       inspectedItemLabel = spec.title;
-      showroomFocusHoldTimer = 14;
+      showroomFocusHoldTimer = 16;
 
-      const bayCount = villa.lockerBays.length;
-      const bayIdx = bayCount > 0 ? ((slotIndex % bayCount) + bayCount) % bayCount : 0;
-      highlightedLockerBayIndex = bayIdx;
+      // Determine exact physical source: specific Glass Locker bay vs. Rolling Merch Rack
+      const freshTap =
+        lastTappedMerchSource && performance.now() - lastTappedMerchSource.at < 900
+          ? lastTappedMerchSource
+          : null;
+      lastTappedMerchSource = null;
 
-      const bayX = villa.lockerBays[bayIdx]?.worldX ?? 2.55;
-      const holdPos = new THREE.Vector3(
-        THREE.MathUtils.clamp(bayX, 1.35, 4.35),
-        LOWER_Y,
-        -2.08
+      const matchedBayIdx = villa.lockerBays.findIndex(
+        (b) => b.bayGroup.userData.merchItemId === spec.itemId
       );
+      let sourceBayIdx: number | undefined;
+      if (freshTap?.kind === 'locker' && typeof freshTap.bayIdx === 'number') {
+        sourceBayIdx = freshTap.bayIdx;
+      } else if (freshTap?.kind === 'rack') {
+        sourceBayIdx = undefined;
+      } else if (matchedBayIdx >= 0) {
+        sourceBayIdx = matchedBayIdx;
+      } else if (isJerseyMerchSpec(spec) && villa.lockerBays.length > 0) {
+        const bayCount = villa.lockerBays.length;
+        sourceBayIdx = ((slotIndex % bayCount) + bayCount) % bayCount;
+      }
+
+      let standPos: THREE.Vector3;
+      let reachTarget: THREE.Vector3;
+      let faceBeforeYaw: number;
+      let faceAfterYaw: number;
+
+      if (typeof sourceBayIdx === 'number' && villa.lockerBays[sourceBayIdx]) {
+        highlightedLockerBayIndex = sourceBayIdx;
+        const bayX = villa.lockerBays[sourceBayIdx].worldX;
+        const spot = nav.nearest('downstairs', bayX, -2.56);
+        standPos = new THREE.Vector3(spot.x, LOWER_Y, spot.z);
+        reachTarget = new THREE.Vector3(bayX, 1.44, -3.14);
+        faceBeforeYaw = Math.atan2(reachTarget.x - standPos.x, reachTarget.z - standPos.z);
+        faceAfterYaw = 0.14;
+      } else {
+        highlightedLockerBayIndex = -1;
+        const spot = nav.nearest('downstairs', 3.12, 0.08);
+        standPos = new THREE.Vector3(spot.x, LOWER_Y, spot.z);
+        reachTarget = new THREE.Vector3(3.25, 1.34, 0.66);
+        faceBeforeYaw = Math.atan2(reachTarget.x - standPos.x, reachTarget.z - standPos.z);
+        faceAfterYaw = 0.16;
+      }
+
       targetPose = 'showroom';
       activePose = 'showroom';
       buildPathTo({
         floor: 'downstairs',
-        pos: holdPos,
-        facingY: 0.14,
-        clip: 'holdUp',
-        label: `Holding up · ${spec.title}`,
+        pos: standPos,
+        facingY: faceBeforeYaw,
+        clip: 'showroom',
+        label: `Reaching for ${spec.title}`,
       });
-      if (waypoints.length <= 1 && currentFloor === 'downstairs') {
-        biggs.playClip('holdUp', 0.28);
+      if (biggs.root.position.distanceTo(standPos) < 0.3 && currentFloor === 'downstairs') {
+        waypoints = [];
+        arrivalFacingY = faceBeforeYaw;
       }
 
-      biggs.setHeldGarment({
-        frontTex: merchTextureCache.get(spec.frontImageUrl) ?? null,
-        backTex: spec.backImageUrl ? merchTextureCache.get(spec.backImageUrl) ?? null : null,
-        flipped: false,
-        category: spec.category,
-      });
+      pendingPickup = {
+        kind: 'garment',
+        label: spec.title,
+        targetWorld: reachTarget,
+        hands: 'both',
+        spread: typeof sourceBayIdx === 'number' ? 0.13 : 0.12,
+        faceAfterYaw,
+        reachStarted: false,
+        bayIdx: sourceBayIdx,
+        spec,
+      };
 
+      // Preload front & back textures in parallel while Biggs walks over and reaches
       const targetId = spec.itemId;
       void Promise.all([
         loadMerchTexture(spec.frontImageUrl),
@@ -2980,17 +3381,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       });
 
       if (povMode === 'third-person') {
-        triggerThirdPersonBiggsFocus(2.22);
+        triggerCameraPreset('showroom');
       } else if (povMode === 'first-person') {
-        fpTargetYaw = 0.14;
-        fpTargetPitch = -0.14;
+        fpTargetYaw = faceBeforeYaw;
+        fpTargetPitch = -0.06;
       } else {
         fpTargetYaw = 0;
-        fpTargetPitch = 0.06;
+        fpTargetPitch = 0.08;
       }
       emitStateSnapshot(true);
     },
     putDownShowroomItem: () => {
+      cancelPendingPickup();
+      restoreTakenLockerBay();
       holdingItemSpec = null;
       holdingItemFlipped = false;
       inspectedItemLabel = null;
@@ -3022,6 +3425,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return holdingItemFlipped;
     },
     tryOnShowroomItem: (spec) => {
+      cancelPendingPickup();
+      restoreTakenLockerBay();
       activityMode = 'showroom';
       tryingOnItemId = spec.itemId;
       holdingItemSpec = null;
@@ -3127,11 +3532,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     putAwayPhone: () => {
       if (!usingPhone && phoneWait === null) return;
       releasePhone();
-      if (currentFloor === 'downstairs') commandShowroomStop(0);
-      else commandPose('window');
+      // Tuck phone right back into his pocket where he's standing — no random walk
+      const idleClip: BiggsClipName = currentFloor === 'downstairs' ? 'showroom' : 'window';
+      arrivalClip = idleClip;
+      biggs.playClip(idleClip, 0.28);
       showroomFocusHoldTimer = 10;
       if (povMode === 'third-person') {
         triggerCameraPreset(currentFloor === 'downstairs' ? 'showroom' : 'upstairs');
+      }
+      emitStateSnapshot(true);
+    },
+    openStudioPc,
+    closeStudioPc: () => {
+      if (!usingPc && pcWait === null) return;
+      releasePc();
+      if (povMode === 'third-person') {
+        triggerCameraPreset('upstairs');
       }
       emitStateSnapshot(true);
     },
