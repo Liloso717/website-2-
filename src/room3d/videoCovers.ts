@@ -19,10 +19,6 @@ export interface VideoCoversHandle {
   material: THREE.MeshBasicMaterial;
   crop: (i: number) => [number, number, number, number];
   setVideos: (videos: WallVideo[]) => void;
-  /** The picture itself, for screens that paint it into something else */
-  picture: HTMLCanvasElement;
-  /** Calls back whenever the covers change */
-  onChange: (listener: () => void) => void;
 }
 
 export function createVideoCovers(): VideoCoversHandle {
@@ -31,9 +27,7 @@ export function createVideoCovers(): VideoCoversHandle {
   let seal: HTMLImageElement | null = null;
   let request = 0;
 
-  const listeners: (() => void)[] = [];
-
-  const draw = () => {
+  const draw = () =>
     paint((ctx) => {
       covers.forEach((img, i) => {
         const x = i * CELL_W;
@@ -77,8 +71,6 @@ export function createVideoCovers(): VideoCoversHandle {
         ctx.restore();
       });
     });
-    listeners.forEach((listener) => listener());
-  };
 
   draw();
   void loadPicture(sealUrl).then((img) => {
@@ -88,8 +80,6 @@ export function createVideoCovers(): VideoCoversHandle {
 
   return {
     material,
-    picture: material.map.image,
-    onChange: (listener) => listeners.push(listener),
     crop: (i) => gridCrop(i, COVER_COUNT, 1),
     setVideos: (videos) => {
       const mine = ++request;

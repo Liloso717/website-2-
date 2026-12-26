@@ -11,12 +11,11 @@ import { buildCornerTv } from './buildCornerTv';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { createPcScreen } from './pcScreen';
-import { createVideoCovers, type VideoCoversHandle } from './videoCovers';
+import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
 export interface InteractiveZoneHit {
-  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod' | 'booking' | 'page' | 'link';
+  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod' | 'booking' | 'pc' | 'page' | 'link';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
   to?: string;
@@ -39,7 +38,7 @@ export interface VillaArchitectureHandle {
   exteriorLights: THREE.PointLight[];
   emissiveWarmMaterials: THREE.MeshStandardMaterial[];
   cobblestoneMat: THREE.MeshStandardMaterial;
-  videoCovers: VideoCoversHandle;
+  monitorMat: THREE.MeshStandardMaterial;
   grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
   /** Furniture that isn't tappable but still has to be walked around */
@@ -961,19 +960,25 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.06, 0.72, 0.64, mullionMat, 0.7, 0.36, 0),
     shadowBox(1.32, 0.28, 0.04, walnutMat, 0, 0.55, 0.28)
   );
-  // Glowing Studio Monitor + stand + keyboard + audio interface + studio speakers
-  const monitorHousing = shadowBox(0.76, 0.42, 0.04, mullionMat, 0, 1.06, 0.14);
-  const monitorPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.36), createPcScreen(videoCovers));
-  monitorPlane.position.set(0, 1.06, 0.118);
+  // Glowing Studio PC Widescreen Monitor displaying WClubBiggs VIP Social + brushed-gold trim + keyboard + speakers
+  const monitorMat = new THREE.MeshStandardMaterial({
+    map: textures.monitorScreen,
+    emissive: 0x269aa6,
+    emissiveMap: textures.monitorScreen,
+    emissiveIntensity: 1.05,
+    roughness: 0.16,
+  });
+  const monitorHousing = shadowBox(0.94, 0.52, 0.04, mullionMat, 0, 1.11, 0.15);
+  const monitorTrim = shadowBox(0.955, 0.018, 0.044, brushedGoldMat, 0, 0.855, 0.15);
+  const monitorPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.46), monitorMat);
+  monitorPlane.position.set(0, 1.115, 0.128);
   monitorPlane.rotation.y = Math.PI;
-  // Tapping the screen opens what's on it; the rest of the desk sends him to work
-  [monitorPlane, monitorHousing].forEach((part) =>
-    Object.assign(part.userData, { villaAction: 'page', villaLabel: 'Studio PC', villaTo: 'media' })
-  );
-  const monitorStand = shadowBox(0.08, 0.18, 0.06, chromeMat, 0, 0.85, 0.16);
-  const keyboard = shadowBox(0.42, 0.025, 0.15, mullionMat, 0, 0.79, -0.1);
+  const monitorStand = shadowBox(0.085, 0.18, 0.06, chromeMat, 0, 0.86, 0.17);
+  const monitorBase = shadowBox(0.28, 0.016, 0.16, chromeMat, 0, 0.782, 0.15);
+  const keyboard = shadowBox(0.44, 0.025, 0.15, mullionMat, 0, 0.79, -0.1);
+  const mouse = shadowBox(0.06, 0.02, 0.1, mullionMat, 0.31, 0.788, -0.1);
   // Pair of compact studio speakers flanking monitor
-  [-0.54, 0.54].forEach((sx) => {
+  [-0.63, 0.63].forEach((sx) => {
     deskGroup.add(
       shadowBox(0.18, 0.26, 0.18, mullionMat, sx, 0.91, 0.12),
       new THREE.Mesh(
@@ -985,8 +990,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     woofer.position.set(sx, 0.87, 0.028);
     woofer.rotation.y = Math.PI;
   });
-  deskGroup.add(monitorHousing, monitorPlane, monitorStand, keyboard);
-  tagInteractable(deskGroup, { action: 'work', label: 'Executive Studio Desk' }, interactables);
+  deskGroup.add(monitorHousing, monitorTrim, monitorPlane, monitorStand, monitorBase, keyboard, mouse);
+  tagInteractable(deskGroup, { action: 'pc', label: 'Biggs Studio PC · WClubBiggs VIP' }, interactables);
   group.add(deskGroup);
 
   // Plush Tufted Dark Espresso Leather Executive Swivel Chair (exact silhouette from IMG_4312!)
@@ -1011,7 +1016,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const armL = shadowBox(0.055, 0.24, 0.38, chromeMat, -0.29, 0.58, -0.02);
   const armR = shadowBox(0.055, 0.24, 0.38, chromeMat, 0.29, 0.58, -0.02);
   execChair.add(stem, seat, backrestLower, backrestMid, headrest, armL, armR);
-  tagInteractable(execChair, { action: 'work', label: 'Executive Chair' }, interactables);
+  tagInteractable(execChair, { action: 'pc', label: 'Biggs Studio PC · WClubBiggs VIP' }, interactables);
   group.add(execChair);
 
   // Suspended Circular Halo Ring Pendant Lamp right over the desk (signature detail in IMG_4312!)
@@ -1247,7 +1252,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     exteriorLights,
     emissiveWarmMaterials,
     cobblestoneMat,
-    videoCovers,
+    monitorMat,
     grassBlades,
     interactables,
     merchRack,

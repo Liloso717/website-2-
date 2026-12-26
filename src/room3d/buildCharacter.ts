@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildSlidePhone, type PhoneFeed } from './buildSlidePhone';
+import { buildSlidePhone } from './buildSlidePhone';
 import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
@@ -27,11 +27,12 @@ export interface HeldIpodTrackDisplay {
   percent?: number;
 }
 
-/** Where his hands take hold of a prop, in the prop's own space. Can change as he goes. */
+/** Where his hands take hold of a prop, in the prop's own space. Either hand may be omitted for one-handed props. */
 export interface HandGrip {
   /** His right hand, on the left as you face him */
-  left: THREE.Vector3;
-  right: THREE.Vector3;
+  left?: THREE.Vector3;
+  /** His left hand, on the right as you face him */
+  right?: THREE.Vector3;
 }
 
 export interface HeldGarmentRenderSpec {
@@ -39,6 +40,25 @@ export interface HeldGarmentRenderSpec {
   backTex?: THREE.Texture | null;
   flipped?: boolean;
   category?: MerchTryOnSlot;
+}
+
+export interface BiggsReachPickupSpec {
+  /** World-space position of the item Biggs is reaching out to grab */
+  targetWorld: THREE.Vector3;
+  /** Which hand(s) reach: anatomical right ('right' = ArmL), anatomical left ('left' = ArmR), or 'both' */
+  hands: 'right' | 'left' | 'both';
+  /** Optional horizontal hand separation in metres for two-handed grabs */
+  spread?: number;
+  /** Seconds to extend arm(s) & lean toward target */
+  reachDuration?: number;
+  /** Seconds fingers close & grip the item before pulling back */
+  graspDuration?: number;
+  /** Seconds to smoothly pull the item into Biggs's holding stance */
+  retractDuration?: number;
+  /** Fired once right when Biggs's fingers close onto the item */
+  onGrasp?: () => void;
+  /** Fired once when the reach-and-pull sequence finishes */
+  onComplete?: () => void;
 }
 
 export interface BiggsCharacterHandle {
@@ -49,17 +69,22 @@ export interface BiggsCharacterHandle {
   setCarryingBag: (carrying: boolean, triggerPulse?: boolean) => void;
   setHeldGarment: (spec: HeldGarmentRenderSpec | null) => void;
   setHeldGarmentFlipped: (flipped: boolean) => void;
-  /** Takes his phone off his belt and slides it open, or puts it back. */
+  /** Takes his phone out of his pocket or tucks it smoothly back in. */
   setPhoneOut: (out: boolean) => void;
   /** Puts any prop in his raised hands, in place of a garment. */
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
+  /** Physically reaches out with 2-bone arm IK, torso lean, head gaze & finger grasp to pick up an item. */
+  startReachPickup: (spec: BiggsReachPickupSpec) => void;
+  cancelReachPickup: () => void;
+  isReaching: () => boolean;
+  /** Feeds live movement speed & turn angular velocity so stride, banking, and hair/chain inertia stay lifelike. */
+  setMotionHints: (speedRatio: number, turnRate?: number) => void;
   setAudioInteractionMode: (mode: 'radio' | 'ipod' | null) => void;
   updateHeldIpodTrack: (info: HeldIpodTrackDisplay) => void;
   /** The live Now Playing picture, shared with the docked iPods */
   ipodScreen: THREE.Texture;
-  /** What's lit up in his hands, so the camera can look at it */
-  deviceScreens: { ipod: THREE.Object3D; phone: THREE.Object3D };
-  setPhoneFeed: (feed: PhoneFeed) => void;
+  /** The lit screen of the iPod in his hand, so the camera can look at it */
+  ipodFace: THREE.Object3D;
   /** Turns the iPod in his hand to face whoever is looking */
   showIpodTo: (viewer: THREE.Vector3 | null) => void;
   triggerAudioHandGesture: (kind: BiggsAudioHandGesture) => void;
@@ -939,25 +964,32 @@ export function buildBiggsCharacter(
 
   handR.palm.add(heldIpodPivot);
 
-  // His W Club phone: clipped to his belt until he takes it out
+  // His iPhone Duo: tucked in his right pocket until he pulls it out in one hand (and tucks smoothly back!)
   const phone = buildSlidePhone();
   const phoneGrip: HandGrip = {
-    left: new THREE.Vector3(-0.055, -0.06, -0.012),
-    right: new THREE.Vector3(0.055, -0.06, -0.012),
+    left: new THREE.Vector3(0, -0.048, -0.012),
   };
-  const beltPhone = buildSlidePhone().group;
-  beltPhone.position.set(0.215, 0.02, 0.05);
-  beltPhone.rotation.set(0, Math.PI / 2, 0);
-  beltPhone.scale.setScalar(0.78);
-  pelvis.add(beltPhone);
   let phoneOut = false;
+  let phoneStowing = false;
   let phoneSlide = 0;
   const setPhoneOut = (out: boolean) => {
-    phoneOut = out;
-    phoneSlide = 0;
-    phone.setOpen(0);
-    setHeldProp(out ? phone.group : null, phoneGrip);
-    beltPhone.visible = !out;
+    if (out) {
+      phoneOut = true;
+      phoneStowing = false;
+      phoneSlide = 0;
+      phone.setOpen(0);
+      setHeldProp(phone.group, phoneGrip);
+    } else if (phoneOut || phoneStowing) {
+      phoneOut = false;
+      phoneStowing = true;
+      // Smoothly arcs back into his pocket over ~0.26s before hiding
+    } else {
+      phoneOut = false;
+      phoneStowing = false;
+      phoneSlide = 0;
+      phone.setOpen(0);
+      if (heldProp === phone.group) setHeldProp(null);
+    }
   };
 
   let ipodViewer: THREE.Vector3 | null = null;
@@ -1892,56 +1924,329 @@ export function buildBiggsCharacter(
     pinkyCurl: 0.48,
   };
 
-  // ---------- Reaching: bends each arm so the hand lands on whatever he's holding ----------
+  // ---------- Reaching & Full-Body Pickup IK Engine ----------
   const UPPER_ARM = 0.24;
   const LOWER_ARM = 0.25;
   const DOWN = new THREE.Vector3();
   const reachTarget = new THREE.Vector3();
+  const reachTargetSide = new THREE.Vector3();
+  const reachDirNorm = new THREE.Vector3();
   const reachTurn = new THREE.Quaternion();
+  const reachPoleTwist = new THREE.Quaternion();
   const reachBend = new THREE.Quaternion();
   const X_AXIS = new THREE.Vector3(1, 0, 0);
-  const reachJoints = [armL, forearmL, armR, forearmR].map((joint) => ({
+  const targetLocalRoot = new THREE.Vector3();
+  const graspStartLocal = new THREE.Vector3();
+  const desiredHoldPos = new THREE.Vector3();
+  const reachJoints = [armL, forearmL, armR, forearmR, torso, head, pelvis].map((joint) => ({
     joint,
-    before: new THREE.Euler(),
-    after: new THREE.Euler(),
+    beforeRot: new THREE.Euler(),
+    afterRot: new THREE.Euler(),
+    beforePosY: 0,
+    afterPosY: 0,
   }));
   let reach = 0;
+  let proceduralDirty = false;
 
-  const reachWith = (arm: THREE.Group, forearm: THREE.Group, point: THREE.Vector3) => {
+  // Live motion quality hints fed from locomotion controller
+  let motionSpeedRatio = 0;
+  let motionTurnRate = 0;
+  let smoothedTurnBank = 0;
+  let smoothedHeadLead = 0;
+  let dynamicHairLag = 0;
+  let dynamicChainLag = 0;
+
+  const setMotionHints = (speedRatio: number, turnRate = 0) => {
+    motionSpeedRatio = THREE.MathUtils.clamp(speedRatio, 0, 1.4);
+    motionTurnRate = THREE.MathUtils.clamp(turnRate, -6, 6);
+  };
+
+  interface ActiveReachState {
+    targetWorld: THREE.Vector3;
+    hands: 'right' | 'left' | 'both';
+    spread: number;
+    phase: 'extend' | 'grasp' | 'retract';
+    timer: number;
+    reachDuration: number;
+    graspDuration: number;
+    retractDuration: number;
+    grasped: boolean;
+    hasGraspAnchor: boolean;
+    onGrasp?: () => void;
+    onComplete?: () => void;
+  }
+  let activeReach: ActiveReachState | null = null;
+  let heldPullBlend = 0; // 1 = at world grasp point, 0 = settled in chest hold pose
+
+  const startReachPickup = (spec: BiggsReachPickupSpec) => {
+    activeReach = {
+      targetWorld: spec.targetWorld.clone(),
+      hands: spec.hands,
+      spread: spec.spread ?? 0.115,
+      phase: 'extend',
+      timer: 0,
+      reachDuration: spec.reachDuration ?? 0.36,
+      graspDuration: spec.graspDuration ?? 0.14,
+      retractDuration: spec.retractDuration ?? 0.34,
+      grasped: false,
+      hasGraspAnchor: false,
+      onGrasp: spec.onGrasp,
+      onComplete: spec.onComplete,
+    };
+    heldPullBlend = 0;
+  };
+
+  const cancelReachPickup = () => {
+    activeReach = null;
+    heldPullBlend = 0;
+  };
+
+  const isReaching = () => activeReach !== null;
+
+  const solveTwoBoneArm = (
+    arm: THREE.Group,
+    forearm: THREE.Group,
+    localShoulderToTarget: THREE.Vector3,
+    weight: number,
+    side: -1 | 1 // -1 = ArmL (anatomical right), +1 = ArmR (anatomical left)
+  ) => {
+    if (weight <= 0.001) return;
+    const dist = THREE.MathUtils.clamp(
+      localShoulderToTarget.length(),
+      0.11,
+      UPPER_ARM + LOWER_ARM - 0.004
+    );
+    const inner = (UPPER_ARM ** 2 + LOWER_ARM ** 2 - dist ** 2) / (2 * UPPER_ARM * LOWER_ARM);
+    const bend = Math.PI - Math.acos(THREE.MathUtils.clamp(inner, -1, 1));
+    // Where the hand lands with elbow bent forward (-X) and shoulder at rest
+    DOWN.set(0, -UPPER_ARM - LOWER_ARM * Math.cos(bend), LOWER_ARM * Math.sin(bend)).normalize();
+    reachDirNorm.copy(localShoulderToTarget).normalize();
+    reachTurn.setFromUnitVectors(DOWN, reachDirNorm);
+    // Subtle natural outward elbow flare so reaches look athletic rather than robotic
+    reachPoleTwist.setFromAxisAngle(reachDirNorm, side * 0.18 * Math.min(1, bend / 1.2));
+    reachTurn.premultiply(reachPoleTwist);
+    reachBend.setFromAxisAngle(X_AXIS, -bend);
+    arm.quaternion.slerp(reachTurn, weight);
+    forearm.quaternion.slerp(reachBend, weight);
+  };
+
+  const reachWith = (
+    arm: THREE.Group,
+    forearm: THREE.Group,
+    point: THREE.Vector3,
+    weight: number,
+    side: -1 | 1
+  ) => {
     if (!heldProp) return;
     reachTarget.copy(point);
     heldProp.localToWorld(reachTarget);
     torso.worldToLocal(reachTarget).sub(arm.position);
-    const dist = THREE.MathUtils.clamp(reachTarget.length(), 0.12, UPPER_ARM + LOWER_ARM - 0.004);
-    const inner = (UPPER_ARM ** 2 + LOWER_ARM ** 2 - dist ** 2) / (2 * UPPER_ARM * LOWER_ARM);
-    const bend = Math.PI - Math.acos(THREE.MathUtils.clamp(inner, -1, 1));
-    // Where the hand is with the elbow bent but the shoulder untouched
-    DOWN.set(0, -UPPER_ARM - LOWER_ARM * Math.cos(bend), LOWER_ARM * Math.sin(bend)).normalize();
-    reachTurn.setFromUnitVectors(DOWN, reachTarget.normalize());
-    reachBend.setFromAxisAngle(X_AXIS, -bend);
-    arm.quaternion.slerp(reachTurn, reach);
-    forearm.quaternion.slerp(reachBend, reach);
+    solveTwoBoneArm(arm, forearm, reachTarget, weight, side);
   };
 
-  /** The clips only touch angles that change, so put back what reaching overwrote last frame. */
-  const undoReach = () => {
-    if (reach <= 0) return;
-    reachJoints.forEach(({ joint, before, after }) => {
+  const reachArmToWorld = (
+    arm: THREE.Group,
+    forearm: THREE.Group,
+    worldPos: THREE.Vector3,
+    lateralOffset: number,
+    weight: number,
+    side: -1 | 1
+  ) => {
+    reachTargetSide.copy(worldPos);
+    torso.worldToLocal(reachTargetSide);
+    reachTargetSide.x += lateralOffset;
+    reachTargetSide.sub(arm.position);
+    solveTwoBoneArm(arm, forearm, reachTargetSide, weight, side);
+  };
+
+  /** Restore any joint channels overwritten by procedural IK/lean last frame so AnimationMixer stays clean. */
+  const undoProceduralPose = () => {
+    if (!proceduralDirty) return;
+    proceduralDirty = false;
+    reachJoints.forEach(({ joint, beforeRot, afterRot, beforePosY, afterPosY }) => {
       (['x', 'y', 'z'] as const).forEach((axis) => {
-        if (joint.rotation[axis] === after[axis]) joint.rotation[axis] = before[axis];
+        if (joint.rotation[axis] === afterRot[axis]) joint.rotation[axis] = beforeRot[axis];
       });
+      if (joint.position.y === afterPosY) joint.position.y = beforePosY;
     });
   };
 
-  const applyReach = (dt: number) => {
-    const wanted = heldProp && heldGrip && currentClip === 'holdUp' ? 1 : 0;
-    reach = wanted ? Math.min(1, reach + dt * 3.5) : 0;
-    if (!reach || !heldGrip) return;
-    reachJoints.forEach(({ joint, before }) => before.copy(joint.rotation));
-    root.updateMatrixWorld(true);
-    reachWith(armL, forearmL, heldGrip.left);
-    reachWith(armR, forearmR, heldGrip.right);
-    reachJoints.forEach(({ joint, after }) => after.copy(joint.rotation));
+  const relaxedArmRQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 0, -0.1));
+  const relaxedForearmRQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.24, 0, 0));
+  const relaxedArmLQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 0, 0.1));
+  const relaxedForearmLQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.24, 0, 0));
+
+  const snapshotProceduralBefore = () => {
+    reachJoints.forEach((entry) => {
+      entry.beforeRot.copy(entry.joint.rotation);
+      entry.beforePosY = entry.joint.position.y;
+    });
+  };
+
+  const snapshotProceduralAfter = () => {
+    reachJoints.forEach((entry) => {
+      entry.afterRot.copy(entry.joint.rotation);
+      entry.afterPosY = entry.joint.position.y;
+    });
+    proceduralDirty = true;
+  };
+
+  const applyReachAndQualityPose = (dt: number, elapsed: number, isSleeping: boolean) => {
+    const isMoving = currentClip === 'walk' || currentClip === 'climb';
+    const isPhoneActive = phoneOut || phoneStowing;
+    const wantedPropReach =
+      heldProp && heldGrip && (currentClip === 'holdUp' || phoneStowing) ? 1 : 0;
+
+    // Smooth ease-in AND ease-out (eliminates hard arm snap when releasing props!)
+    if (wantedPropReach) {
+      reach = Math.min(1, reach + dt * 4.2);
+    } else {
+      reach = Math.max(0, reach - dt * 4.6);
+    }
+
+    // Advance active reach-to-pickup choreography
+    let pickupWeight = 0;
+    if (activeReach) {
+      const r = activeReach;
+      r.timer += dt;
+      if (r.phase === 'extend') {
+        const u = Math.min(1, r.timer / Math.max(0.05, r.reachDuration));
+        // Smooth cubic ease-out with slight anticipation curve
+        pickupWeight = 1 - Math.pow(1 - u, 3);
+        if (u >= 1) {
+          r.phase = 'grasp';
+          r.timer = 0;
+          pickupWeight = 1;
+        }
+      } else if (r.phase === 'grasp') {
+        const u = Math.min(1, r.timer / Math.max(0.04, r.graspDuration));
+        pickupWeight = 1;
+        if (!r.grasped && u >= 0.42) {
+          r.grasped = true;
+          r.onGrasp?.();
+          // Capture world target in torso space so the newly picked garment/prop glides smoothly from the shelf/locker to chest!
+          root.updateMatrixWorld(true);
+          graspStartLocal.copy(r.targetWorld);
+          torso.worldToLocal(graspStartLocal);
+          graspStartLocal.z = THREE.MathUtils.clamp(graspStartLocal.z, 0.34, 0.78);
+          graspStartLocal.y = THREE.MathUtils.clamp(graspStartLocal.y, 0.05, 0.62);
+          graspStartLocal.x = THREE.MathUtils.clamp(graspStartLocal.x, -0.34, 0.34);
+          r.hasGraspAnchor = true;
+          heldPullBlend = 1;
+        }
+        if (u >= 1) {
+          r.phase = 'retract';
+          r.timer = 0;
+        }
+      } else {
+        const u = Math.min(1, r.timer / Math.max(0.05, r.retractDuration));
+        // Smooth ease-in-out pull-back to natural hold pose
+        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        pickupWeight = 1 - ease;
+        heldPullBlend = 1 - ease;
+        if (u >= 1) {
+          const done = r.onComplete;
+          activeReach = null;
+          pickupWeight = 0;
+          heldPullBlend = 0;
+          done?.();
+        }
+      }
+    } else if (heldPullBlend > 0) {
+      heldPullBlend = Math.max(0, heldPullBlend - dt * 5);
+    }
+
+    // Damped locomotion turn-bank & head-turn-lead
+    const targetBank = isMoving ? THREE.MathUtils.clamp(-motionTurnRate * 0.055, -0.12, 0.12) : 0;
+    const targetHeadLead = isMoving ? THREE.MathUtils.clamp(motionTurnRate * 0.09, -0.24, 0.24) : 0;
+    smoothedTurnBank = THREE.MathUtils.damp(smoothedTurnBank, targetBank, 9, dt);
+    smoothedHeadLead = THREE.MathUtils.damp(smoothedHeadLead, targetHeadLead, 10, dt);
+
+    // 1) Organic subtle breathing & locomotion turn banking / head lead
+    if (!isSleeping) {
+      const idleBreath = Math.sin(elapsed * 1.85) * 0.012;
+      if (!isMoving && currentClip !== 'dance') {
+        torso.rotation.x += idleBreath;
+      }
+      if (Math.abs(smoothedTurnBank) > 0.001) {
+        torso.rotation.z += smoothedTurnBank;
+        pelvis.rotation.z += smoothedTurnBank * 0.35;
+      }
+      if (Math.abs(smoothedHeadLead) > 0.001) {
+        head.rotation.y += smoothedHeadLead;
+      }
+    }
+
+    // 2) Full-body lean, pelvis dip, head gaze & 2-bone arm IK while reaching for an item!
+    if (activeReach && pickupWeight > 0.001) {
+      const r = activeReach;
+      root.updateMatrixWorld(true);
+      targetLocalRoot.copy(r.targetWorld);
+      root.worldToLocal(targetLocalRoot);
+
+      // Torso leans naturally toward target height & forward distance
+      const shoulderY = 1.29;
+      const dy = targetLocalRoot.y - shoulderY;
+      const forwardLean = THREE.MathUtils.clamp(
+        0.16 + Math.max(0, targetLocalRoot.z - 0.38) * 0.42 + Math.max(0, -dy) * 0.55,
+        0.04,
+        0.38
+      );
+      const sideBias = r.hands === 'right' ? 0.16 : r.hands === 'left' ? -0.16 : 0;
+      const yawToTarget = THREE.MathUtils.clamp(
+        Math.atan2(targetLocalRoot.x, Math.max(0.25, targetLocalRoot.z)) * 0.55 + sideBias,
+        -0.42,
+        0.42
+      );
+      torso.rotation.x += forwardLean * pickupWeight;
+      torso.rotation.y += yawToTarget * pickupWeight;
+
+      // Subtle knee/pelvis dip when reaching low (e.g. table iPod dock), slight lift when reaching high (locker hanger)
+      const pelvisShift = THREE.MathUtils.clamp(dy * 0.14, -0.065, 0.024);
+      pelvis.position.y += pelvisShift * pickupWeight;
+
+      // Head tracks directly onto the item Biggs is grabbing!
+      const headLookYaw = THREE.MathUtils.clamp(
+        Math.atan2(targetLocalRoot.x, Math.max(0.25, targetLocalRoot.z)) * 0.45,
+        -0.38,
+        0.38
+      );
+      const headLookPitch = THREE.MathUtils.clamp(-dy * 0.65 + 0.06, -0.24, 0.38);
+      head.rotation.y += headLookYaw * pickupWeight;
+      head.rotation.x += headLookPitch * pickupWeight;
+
+      // Recompute matrices after torso/pelvis lean so the 2-bone arm IK lands accurately on the world target!
+      root.updateMatrixWorld(true);
+
+      const useRight = r.hands === 'right' || r.hands === 'both'; // ArmL (-X)
+      const useLeft = r.hands === 'left' || r.hands === 'both'; // ArmR (+X)
+      const spreadX = r.hands === 'both' ? r.spread : 0;
+
+      if (useRight) {
+        reachArmToWorld(armL, forearmL, r.targetWorld, -spreadX, pickupWeight, -1);
+      }
+      if (useLeft) {
+        reachArmToWorld(armR, forearmR, r.targetWorld, spreadX, pickupWeight, 1);
+      }
+    } else if (reach > 0.001 && heldProp && heldGrip) {
+      // Held-prop 2-bone IK (phone in right hand, booking clipboard, etc.)
+      root.updateMatrixWorld(true);
+      const propWeight = isPhoneActive ? reach * Math.max(0.35, 1 - Math.pow(1 - phoneSlide, 2) * 0.4) : reach;
+      if (heldGrip.left) {
+        reachWith(armL, forearmL, heldGrip.left, propWeight, -1);
+      } else {
+        armL.quaternion.slerp(relaxedArmLQuat, reach);
+        forearmL.quaternion.slerp(relaxedForearmLQuat, reach);
+      }
+      if (heldGrip.right) {
+        reachWith(armR, forearmR, heldGrip.right, propWeight, 1);
+      } else {
+        armR.quaternion.slerp(relaxedArmRQuat, reach);
+        forearmR.quaternion.slerp(relaxedForearmRQuat, reach);
+      }
+    }
+
+    snapshotProceduralAfter();
   };
 
   const updateSecondaryMotion = (
@@ -1950,22 +2255,62 @@ export function buildBiggsCharacter(
     dt = 0.016,
     isPlayingMusic = false
   ) => {
-    // Subtle natural locs sway, chain bounce & live 118 BPM beat groove when music plays!
-    undoReach();
+    // Restore procedural channels before layering this frame's secondary motion & IK,
+    // then snapshot clean AnimationMixer baseline so unkeyframed channels never accumulate drift.
+    undoProceduralPose();
+    snapshotProceduralBefore();
+
     const isMoving = currentClip === 'walk' || currentClip === 'climb';
     const isDancing = currentClip === 'dance';
-    const musicGroove = isPlayingMusic && !isSleeping && !isMoving;
+    const musicGroove = isPlayingMusic && !isSleeping && !isMoving && !activeReach;
     const beatPhase = elapsed * 6.18; // ~118 BPM beat clock
     const beatPulse = Math.pow(Math.abs(Math.sin(beatPhase)), 3);
 
-    const swayAmp = isDancing ? 0.11 : isMoving ? 0.08 : musicGroove ? 0.055 : 0.025;
-    locsPivot.rotation.z = Math.sin(elapsed * (isDancing || musicGroove ? 6.18 : isMoving ? 7.0 : 1.8)) * swayAmp;
+    // Sync walk/climb animation cadence to actual smoothed ground speed (zero foot skating!)
+    if (currentClip === 'walk') {
+      const targetScale = 0.52 + 0.56 * THREE.MathUtils.clamp(motionSpeedRatio, 0, 1.25);
+      actions.walk.setEffectiveTimeScale(
+        THREE.MathUtils.damp(actions.walk.getEffectiveTimeScale(), targetScale, 12, dt)
+      );
+    } else if (currentClip === 'climb') {
+      const targetScale = 0.6 + 0.45 * THREE.MathUtils.clamp(motionSpeedRatio, 0, 1.2);
+      actions.climb.setEffectiveTimeScale(
+        THREE.MathUtils.damp(actions.climb.getEffectiveTimeScale(), targetScale, 12, dt)
+      );
+    }
+
+    // Damped locs & Cuban chain inertial follow-through (reacts to turns, speed, reaching & music!)
+    const targetHairLag = THREE.MathUtils.clamp(
+      -motionTurnRate * 0.065 + (activeReach ? 0.04 : 0),
+      -0.18,
+      0.18
+    );
+    const targetChainLag = THREE.MathUtils.clamp(
+      motionSpeedRatio * 0.09 + (activeReach ? 0.07 : 0),
+      -0.06,
+      0.16
+    );
+    dynamicHairLag = THREE.MathUtils.damp(dynamicHairLag, targetHairLag, 7.5, dt);
+    dynamicChainLag = THREE.MathUtils.damp(dynamicChainLag, targetChainLag, 8.5, dt);
+
+    const swayAmp = isDancing
+      ? 0.11
+      : isMoving
+      ? 0.035 + 0.06 * Math.min(1, motionSpeedRatio)
+      : musicGroove
+      ? 0.055
+      : 0.022;
+    locsPivot.rotation.z =
+      Math.sin(elapsed * (isDancing || musicGroove ? 6.18 : isMoving ? 7.0 : 1.8)) * swayAmp +
+      dynamicHairLag;
     locsPivot.rotation.x =
       Math.cos(elapsed * (isDancing || musicGroove ? 6.18 : isMoving ? 7.0 : 1.4)) * (swayAmp * 0.65) +
-      (musicGroove ? beatPulse * 0.05 : 0);
+      (musicGroove ? beatPulse * 0.05 : 0) +
+      dynamicChainLag * 0.45;
     chainGroup.rotation.x =
       Math.sin(elapsed * (isDancing || musicGroove ? 6.18 : isMoving ? 8.0 : 2.0)) *
-      (isDancing ? 0.11 : isMoving ? 0.07 : musicGroove ? 0.055 : 0.015);
+        (isDancing ? 0.11 : isMoving ? 0.04 + 0.05 * Math.min(1, motionSpeedRatio) : musicGroove ? 0.055 : 0.015) +
+      dynamicChainLag * 0.55;
 
     // Layer musical beat nod & torso vibe onto non-dance clips whenever music plays!
     if (musicGroove && !isDancing) {
@@ -1991,23 +2336,103 @@ export function buildBiggsCharacter(
     // ---------------------------------------------------------
     // EXPRESSIVE HUMAN HAND & FINGER CHOREOGRAPHY
     //   handR (+X) = Biggs's anatomical left hand (holds iPod / rests on Radio)
-    //   handL (-X) = Biggs's anatomical right hand (scrolls Click Wheel / tunes Radio knob)
+    //   handL (-X) = Biggs's anatomical right hand (scrolls Click Wheel / tunes Radio knob / holds Phone)
     // ---------------------------------------------------------
-    const handAlpha = Math.min(1, dt * 13);
+    const handAlpha = Math.min(1, dt * 14);
     const showHeldIpod = audioInteractionMode === 'ipod' && currentClip === 'useIpod';
     heldIpodPivot.visible = showHeldIpod;
+
+    // Smooth pocket-draw & pocket-stow arc for Biggs's iPhone Duo
     if (phoneOut && phoneSlide < 1) {
-      phoneSlide = Math.min(1, phoneSlide + dt * 1.6);
+      phoneSlide = Math.min(1, phoneSlide + dt * 2.35);
       phone.setOpen(1 - (1 - phoneSlide) ** 3);
+    } else if (phoneStowing) {
+      phoneSlide = Math.max(0, phoneSlide - dt * 3.8);
+      phone.setOpen(phoneSlide * phoneSlide);
+      if (phoneSlide <= 0.01) {
+        phoneStowing = false;
+        phoneSlide = 0;
+        phone.setOpen(0);
+        if (heldProp === phone.group) setHeldProp(null);
+      }
     }
-    if (phoneOut) {
-      // Shows you the screen, or turns it to his own eyes in first person
-      phone.group.rotation.set(firstPersonMode ? 0.35 : -0.12, firstPersonMode ? Math.PI : 0, 0);
-      phone.group.position.set(0, firstPersonMode ? -0.02 : -0.1, firstPersonMode ? -0.06 : -0.02);
-      phone.group.scale.setScalar(firstPersonMode ? 1.25 : 1.8);
+    if (phoneOut || phoneStowing) {
+      const drawT = 1 - (1 - phoneSlide) ** 3;
+      const targetX = firstPersonMode ? -0.11 : -0.16;
+      const targetY = firstPersonMode ? -0.04 : -0.08;
+      const targetZ = firstPersonMode ? -0.08 : -0.02;
+      const pocketX = -0.22;
+      const pocketY = -0.36;
+      const pocketZ = -0.14;
+      phone.group.position.set(
+        THREE.MathUtils.lerp(pocketX, targetX, drawT),
+        THREE.MathUtils.lerp(pocketY, targetY, drawT),
+        THREE.MathUtils.lerp(pocketZ, targetZ, drawT)
+      );
+      phone.group.rotation.set(
+        THREE.MathUtils.lerp(0.65, firstPersonMode ? 0.32 : -0.14, drawT),
+        THREE.MathUtils.lerp(0.55, firstPersonMode ? Math.PI - 0.14 : 0.16, drawT),
+        THREE.MathUtils.lerp(-0.22, firstPersonMode ? 0.04 : -0.06, drawT)
+      );
+      phone.group.scale.setScalar(firstPersonMode ? 0.96 : 1.16);
     }
 
-    if (currentClip === 'useIpod') {
+    if (activeReach) {
+      // Tactile 5-finger reach pre-shaping: fingers open wide while reaching out, then firmly close on grasp!
+      const isGraspingOrPulling = activeReach.phase === 'grasp' || activeReach.phase === 'retract';
+      const gripCurl = isGraspingOrPulling ? 0.84 : 0.12;
+      const thumbCurl = isGraspingOrPulling ? 0.62 : 0.16;
+      const rightActive = activeReach.hands === 'right' || activeReach.hands === 'both';
+      const leftActive = activeReach.hands === 'left' || activeReach.hands === 'both';
+
+      if (rightActive) {
+        leftHandPose.wx = isGraspingOrPulling ? 0.12 : -0.16;
+        leftHandPose.wy = 0.28;
+        leftHandPose.wz = 0;
+        leftHandPose.thumbX = isGraspingOrPulling ? -0.04 : -0.16;
+        leftHandPose.thumbZ = thumbCurl;
+        leftHandPose.thumbTipZ = thumbCurl * 0.72;
+        leftHandPose.indexCurl = gripCurl * 0.92;
+        leftHandPose.middleCurl = gripCurl;
+        leftHandPose.ringCurl = gripCurl * 1.04;
+        leftHandPose.pinkyCurl = gripCurl * 1.06;
+      } else {
+        leftHandPose.wx = 0.04;
+        leftHandPose.wy = 0;
+        leftHandPose.wz = 0;
+        leftHandPose.thumbX = 0;
+        leftHandPose.thumbZ = 0.25;
+        leftHandPose.thumbTipZ = 0.2;
+        leftHandPose.indexCurl = 0.28;
+        leftHandPose.middleCurl = 0.35;
+        leftHandPose.ringCurl = 0.42;
+        leftHandPose.pinkyCurl = 0.48;
+      }
+
+      if (leftActive) {
+        rightHandPose.wx = isGraspingOrPulling ? 0.12 : -0.16;
+        rightHandPose.wy = -0.28;
+        rightHandPose.wz = 0;
+        rightHandPose.thumbX = isGraspingOrPulling ? -0.04 : -0.16;
+        rightHandPose.thumbZ = thumbCurl;
+        rightHandPose.thumbTipZ = thumbCurl * 0.72;
+        rightHandPose.indexCurl = gripCurl * 0.92;
+        rightHandPose.middleCurl = gripCurl;
+        rightHandPose.ringCurl = gripCurl * 1.04;
+        rightHandPose.pinkyCurl = gripCurl * 1.06;
+      } else {
+        rightHandPose.wx = 0.04;
+        rightHandPose.wy = 0;
+        rightHandPose.wz = 0;
+        rightHandPose.thumbX = 0;
+        rightHandPose.thumbZ = 0.25;
+        rightHandPose.thumbTipZ = 0.2;
+        rightHandPose.indexCurl = 0.28;
+        rightHandPose.middleCurl = 0.35;
+        rightHandPose.ringCurl = 0.42;
+        rightHandPose.pinkyCurl = 0.48;
+      }
+    } else if (currentClip === 'useIpod') {
       // Elevate arms gently in 1st-person POV so Biggs's hands & glowing iPod sit right in view!
       if (firstPersonMode) {
         armR.rotation.x -= 0.22;
@@ -2065,8 +2490,7 @@ export function buildBiggsCharacter(
         handR.palm.worldToLocal(ipodSpot);
         heldIpodPivot.position.copy(ipodSpot);
         heldIpodPivot.lookAt(ipodViewer);
-      }
-      else heldIpodPivot.rotation.z = Math.sin(elapsed * 2.2) * 0.03 - ipodRecoil * 0.6;
+      } else heldIpodPivot.rotation.z = Math.sin(elapsed * 2.2) * 0.03 - ipodRecoil * 0.6;
     } else if (currentClip === 'useRadio') {
       // Elevate slightly in 1st-person POV so reaching hands over Boombox Radio are clearly framed
       if (firstPersonMode) {
@@ -2147,28 +2571,57 @@ export function buildBiggsCharacter(
       rightHandPose.ringCurl = 0.48 + snapR * 0.32;
       rightHandPose.pinkyCurl = 0.52 + snapR * 0.26;
     } else if (currentClip === 'holdUp') {
-      // Gripping the wooden merch hanger shoulders cleanly
-      leftHandPose.wx = 0.1;
-      leftHandPose.wy = 0.3;
-      leftHandPose.wz = 0;
-      leftHandPose.thumbX = 0;
-      leftHandPose.thumbZ = 0.62;
-      leftHandPose.thumbTipZ = 0.4;
-      leftHandPose.indexCurl = 0.72;
-      leftHandPose.middleCurl = 0.78;
-      leftHandPose.ringCurl = 0.82;
-      leftHandPose.pinkyCurl = 0.85;
+      if (phoneOut || phoneStowing) {
+        // One-handed palm grip on his iPhone Duo (right hand holds & thumb scrolls; left hand hangs relaxed)
+        const thumbScroll = Math.sin(elapsed * 2.8) * 0.08;
+        const slidePush = phoneSlide * 0.24;
+        leftHandPose.wx = 0.22;
+        leftHandPose.wy = 0.56;
+        leftHandPose.wz = -0.08;
+        leftHandPose.thumbX = -0.18 + slidePush + thumbScroll;
+        leftHandPose.thumbZ = 0.42 + thumbScroll * 0.5;
+        leftHandPose.thumbTipZ = 0.32;
+        leftHandPose.indexCurl = 0.78;
+        leftHandPose.middleCurl = 0.84;
+        leftHandPose.ringCurl = 0.88;
+        leftHandPose.pinkyCurl = 0.92;
 
-      rightHandPose.wx = 0.1;
-      rightHandPose.wy = -0.3;
-      rightHandPose.wz = 0;
-      rightHandPose.thumbX = 0;
-      rightHandPose.thumbZ = 0.62;
-      rightHandPose.thumbTipZ = 0.4;
-      rightHandPose.indexCurl = 0.72;
-      rightHandPose.middleCurl = 0.78;
-      rightHandPose.ringCurl = 0.82;
-      rightHandPose.pinkyCurl = 0.85;
+        // Free anatomical left hand (handR) rests naturally at his side
+        const breath = Math.sin(elapsed * 1.9) * 0.04;
+        rightHandPose.wx = 0.04;
+        rightHandPose.wy = 0;
+        rightHandPose.wz = 0;
+        rightHandPose.thumbX = 0;
+        rightHandPose.thumbZ = 0.24;
+        rightHandPose.thumbTipZ = 0.2;
+        rightHandPose.indexCurl = 0.26 + breath;
+        rightHandPose.middleCurl = 0.34 + breath;
+        rightHandPose.ringCurl = 0.42 + breath;
+        rightHandPose.pinkyCurl = 0.5 + breath;
+      } else {
+        // Gripping the wooden merch hanger shoulders / booking folder cleanly with two hands
+        leftHandPose.wx = 0.1;
+        leftHandPose.wy = 0.3;
+        leftHandPose.wz = 0;
+        leftHandPose.thumbX = 0;
+        leftHandPose.thumbZ = 0.62;
+        leftHandPose.thumbTipZ = 0.4;
+        leftHandPose.indexCurl = 0.72;
+        leftHandPose.middleCurl = 0.78;
+        leftHandPose.ringCurl = 0.82;
+        leftHandPose.pinkyCurl = 0.85;
+
+        rightHandPose.wx = 0.1;
+        rightHandPose.wy = -0.3;
+        rightHandPose.wz = 0;
+        rightHandPose.thumbX = 0;
+        rightHandPose.thumbZ = 0.62;
+        rightHandPose.thumbTipZ = 0.4;
+        rightHandPose.indexCurl = 0.72;
+        rightHandPose.middleCurl = 0.78;
+        rightHandPose.ringCurl = 0.82;
+        rightHandPose.pinkyCurl = 0.85;
+      }
     } else if (currentClip === 'work') {
       // Typing / producing beats on the 2F studio desk keyboard!
       leftHandPose.wx = 0.24;
@@ -2222,19 +2675,30 @@ export function buildBiggsCharacter(
     dampHandPose(handL, -1, leftHandPose, handAlpha);
     dampHandPose(handR, 1, rightHandPose, handAlpha);
 
-    // Held garment smooth 180-degree front/back flip & subtle hand sway
+    // Apply reach-and-grab IK + locomotion banking BEFORE positioning held garment pull-in!
+    applyReachAndQualityPose(dt, elapsed, isSleeping);
+
+    // Held garment smooth 180-degree front/back flip, pull-in from grasp point & subtle hand sway
     if (heldGarmentPivot.visible) {
       heldSpinGroup.rotation.y = THREE.MathUtils.lerp(
         heldSpinGroup.rotation.y,
         heldFlipTargetY,
         Math.min(1, dt * 8.5)
       );
-      heldGarmentPivot.position.y =
-        (firstPersonMode ? 0.5 : 0.45) + Math.sin(elapsed * 2.2) * 0.012;
-      heldGarmentPivot.position.z = firstPersonMode ? 0.56 : 0.44;
+      desiredHoldPos.set(
+        0,
+        (firstPersonMode ? 0.5 : 0.45) + Math.sin(elapsed * 2.2) * 0.012,
+        firstPersonMode ? 0.56 : 0.44
+      );
+      if (heldPullBlend > 0.001 && !phoneOut && !phoneStowing) {
+        heldGarmentPivot.position.lerpVectors(desiredHoldPos, graspStartLocal, heldPullBlend);
+        heldGarmentPivot.scale.setScalar(THREE.MathUtils.lerp(1, 0.88, heldPullBlend));
+      } else {
+        heldGarmentPivot.position.copy(desiredHoldPos);
+        heldGarmentPivot.scale.setScalar(1);
+      }
       heldGarmentPivot.rotation.z = Math.sin(elapsed * 1.7) * 0.025;
     }
-    applyReach(dt);
 
     // Subtle pop-in scale confirmation when a live try-on piece is equipped onto 3D Biggs
     if (tryOnPulseTimer > 0 && activeTryOnSlot) {
@@ -2251,6 +2715,7 @@ export function buildBiggsCharacter(
     if (carryingBag) {
       const hideBagWhileHandsBusy =
         (heldGarmentPivot.visible && currentClip === 'holdUp') ||
+        Boolean(activeReach) ||
         currentClip === 'useIpod' ||
         currentClip === 'useRadio';
       shoppingBagPivot.visible = !isSleeping && !hideBagWhileHandsBusy;
@@ -2264,9 +2729,10 @@ export function buildBiggsCharacter(
       } else {
         shoppingBagPivot.scale.set(1, 1, 1);
         shoppingBagPivot.rotation.x = isMoving
-          ? 0.28 + Math.sin(elapsed * 7.0) * 0.16
+          ? 0.28 + Math.sin(elapsed * 7.0) * 0.16 * Math.min(1, motionSpeedRatio)
           : 0.32 + Math.sin(elapsed * 2.1) * 0.05;
-        shoppingBagPivot.rotation.z = Math.sin(elapsed * (isMoving ? 6.5 : 1.9)) * (isMoving ? 0.1 : 0.04);
+        shoppingBagPivot.rotation.z =
+          Math.sin(elapsed * (isMoving ? 6.5 : 1.9)) * (isMoving ? 0.1 : 0.04) + dynamicHairLag * 0.6;
       }
     }
 
@@ -2304,12 +2770,15 @@ export function buildBiggsCharacter(
     setHeldGarment,
     setPhoneOut,
     setHeldProp,
+    startReachPickup,
+    cancelReachPickup,
+    isReaching,
+    setMotionHints,
     setHeldGarmentFlipped,
     setAudioInteractionMode,
     updateHeldIpodTrack: redrawHeldIpodScreen,
     ipodScreen: handheldIpodScreenTex,
-    deviceScreens: { ipod: heldIpodScreenFace, phone: phone.screen },
-    setPhoneFeed: phone.setFeed,
+    ipodFace: heldIpodScreenFace,
     showIpodTo: (viewer) => {
       ipodViewer = viewer;
     },

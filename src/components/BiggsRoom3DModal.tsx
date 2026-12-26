@@ -68,6 +68,8 @@ import { LookbookCover } from './LookbookCover';
 import { VillaPanel } from './room/VillaPanel';
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
+import { BiggsSocialDeviceOverlay, type VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
+import { GlassStarLoader } from './GlassStarLoader';
 import type { BookMeGroupId, TourModalProps } from './tour/types';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
 import {
@@ -123,8 +125,7 @@ import {
   subscribeVirtualWallet,
   type VirtualWalletState,
 } from '../dressup/utils/virtualWallet';
-import { getItemById, WARDROBE_ITEMS } from '../dressup/data/wardrobe';
-import { getProductArtUrl } from '../dressup/data/productArt';
+import { getItemById } from '../dressup/data/wardrobe';
 import type { WardrobeItem } from '../dressup/types/wardrobe';
 import {
   CLOSET_LOOKS_UPDATED_EVENT,
@@ -295,14 +296,6 @@ function toShowroomMerchSpec(product: ShopProduct): ShowroomMerchSpec {
   };
 }
 
-const FALLBACK_LOCKER_JERSEY_IDS = [
-  'titan-615-jersey',
-  'titan-615-jersey-white',
-  'tiger-jersey-white-blue-red',
-  'tiger-jersey-blue-white-red',
-  'tiger-jersey-black-blue-red',
-] as const;
-
 function isJerseyShopProduct(product: ShopProduct): boolean {
   const hay = `${product.title} ${product.productType ?? ''} ${product.itemId}`.toLowerCase();
   if (!/\bjerseys?\b/.test(hay)) return false;
@@ -313,28 +306,10 @@ function isJerseyShopProduct(product: ShopProduct): boolean {
 }
 
 function buildLockerJerseySpecs(shopProducts: ShopProduct[]): ShowroomMerchSpec[] {
-  const specs: ShowroomMerchSpec[] = shopProducts
+  return shopProducts
     .filter(isJerseyShopProduct)
-    .map(toShowroomMerchSpec);
-  const seen = new Set(specs.map((s) => s.itemId));
-
-  for (const id of FALLBACK_LOCKER_JERSEY_IDS) {
-    if (specs.length >= 5) break;
-    if (seen.has(id)) continue;
-    const item = WARDROBE_ITEMS.find((w) => w.id === id);
-    const artUrl = getProductArtUrl(id);
-    if (!item || !artUrl) continue;
-    seen.add(id);
-    specs.push({
-      itemId: item.id,
-      title: item.name,
-      category: 'tops',
-      isLongSleeve: item.merchCategory === 'long-sleeve-shirts' || id.startsWith('tiger-jersey-'),
-      frontImageUrl: artUrl,
-      priceLabel: item.price > 0 ? `$${item.price}` : undefined,
-    });
-  }
-  return specs.slice(0, 5);
+    .map(toShowroomMerchSpec)
+    .slice(0, 5);
 }
 
 function SunIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
@@ -471,21 +446,43 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(8);
     setBooking(null);
   };
-  // W Club Social opens on Biggs's phone, once he has it out
-  const [socialOpen, setSocialOpen] = useState(false);
+  // WClubBiggs VIP Social opens inside Biggs's 3D Phone or his 2F Studio PC monitor
+  const [socialDevice, setSocialDevice] = useState<VillaSocialDevice | null>(null);
+  const [socialBooting, setSocialBooting] = useState(false);
+  const socialOpen = socialDevice !== null;
   const onSocialOpenChangeRef = useRef(onSocialOpenChange);
   onSocialOpenChangeRef.current = onSocialOpenChange;
   const onOpenSocialApp = renderSocialApp
     ? () => {
         onTriggerHaptic?.(8);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setActiveAudioDevice(null);
+        setSocialBooting(true);
+        setSocialDevice('phone');
+        onSocialOpenChangeRef.current?.(true);
         controllerRef.current?.takeOutPhone();
+      }
+    : undefined;
+  const onOpenStudioPc = renderSocialApp
+    ? () => {
+        onTriggerHaptic?.(8);
+        setCameraPreset('studio');
+        controllerRef.current?.openStudioPc();
       }
     : undefined;
   const closeSocial = () => {
     onTriggerHaptic?.(8);
-    setSocialOpen(false);
+    const prevDevice = socialDevice;
+    setSocialBooting(false);
+    setSocialDevice(null);
     onSocialOpenChange?.(false);
-    controllerRef.current?.putAwayPhone();
+    if (prevDevice === 'pc') {
+      controllerRef.current?.closeStudioPc();
+    } else {
+      controllerRef.current?.putAwayPhone();
+    }
   };
   const [page, setPage] = useState<{ id: VillaPage; item?: string } | null>(null);
   const closePage = () => {
@@ -493,9 +490,11 @@ export function BiggsRoom3DModal({
     setPage(null);
   };
   const isPanelOpen = isDressUpOpen || booking !== null || socialOpen || page !== null;
+  // Keep the 3D Villa LIVE behind Biggs's in-hand Phone & 2F Studio PC so it feels like a real simulation!
+  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null;
   useEffect(() => {
-    controllerRef.current?.setPaused(isPanelOpen);
-  }, [isPanelOpen]);
+    controllerRef.current?.setPaused(pauseVillaScene);
+  }, [pauseVillaScene]);
 
   const shopProducts = useShopProducts();
   const shopProductsRef = useRef<ShopProduct[]>(shopProducts);
@@ -921,17 +920,17 @@ export function BiggsRoom3DModal({
         const matchedIdx = merchItemId
           ? list.findIndex((p) => p.itemId === merchItemId)
           : -1;
-        // Built-in jersey cutouts (when not a live Shopify SKU) open directly on Biggs in Dress-Up
-        if (merchItemId && matchedIdx < 0 && lockerJerseySpecsRef.current.some((s) => s.itemId === merchItemId)) {
-          if (onOpenDressUpWithItem) {
-            onOpenDressUpWithItem(merchItemId);
-          }
-          return;
-        }
         if (list.length > 0) {
+          const jerseyList = list.filter(isJerseyShopProduct);
+          const fallbackJersey =
+            typeof lockerBayIndex === 'number' && jerseyList.length > 0
+              ? jerseyList[lockerBayIndex % jerseyList.length]
+              : null;
           const idx =
             matchedIdx >= 0
               ? matchedIdx
+              : fallbackJersey
+              ? list.findIndex((p) => p.itemId === fallbackJersey.itemId)
               : typeof lockerBayIndex === 'number'
               ? lockerBayIndex % list.length
               : 0;
@@ -988,13 +987,24 @@ export function BiggsRoom3DModal({
         }
       },
       onPhoneReady: () => {
-        playIpodSound('select');
+        playIpodSound('select', { enabled: true });
         setBagDrawerOpen(false);
         setCareerTab(null);
         setLookbookOpen(false);
         setActiveAudioDevice(null);
         onSocialOpenChangeRef.current?.(true);
-        setSocialOpen(true);
+        setSocialDevice('phone');
+        setSocialBooting(false);
+      },
+      onPcReady: () => {
+        playIpodSound('select', { enabled: true });
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setActiveAudioDevice(null);
+        onSocialOpenChangeRef.current?.(true);
+        setSocialDevice('pc');
+        setSocialBooting(false);
       },
       onOpenAudioDevice: (device) => {
         onTriggerHaptic?.(10);
@@ -1036,8 +1046,8 @@ export function BiggsRoom3DModal({
     controllerRef.current = ctrl;
     ctrl.setCareerEnergyRatio?.(careerEnergyRatio);
 
-    // Immediately populate the 3D Glass Jewelry-Case Lockers with transparent cutouts of jerseys only
-    if (lockerJerseySpecsRef.current.length > 0 && typeof ctrl.setShowroomCatalog === 'function') {
+    // Populate the 3D Glass Jewelry-Case Lockers strictly with live Shopify jersey cutouts
+    if (typeof ctrl.setShowroomCatalog === 'function') {
       ctrl.setShowroomCatalog(lockerJerseySpecsRef.current);
     }
     void fetchSocialMetrics().then((metrics) => {
@@ -1058,7 +1068,6 @@ export function BiggsRoom3DModal({
 
   // Populate 3D Glass Jewelry-Case Locker bays whenever live Shopify jersey catalog updates
   useEffect(() => {
-    if (lockerJerseySpecs.length === 0) return;
     controllerRef.current?.setShowroomCatalog?.(lockerJerseySpecs);
   }, [lockerJerseySpecs]);
 
@@ -1348,7 +1357,10 @@ export function BiggsRoom3DModal({
 
   const biggsChoices: BiggsMenuChoice[] = [
     ...(onOpenSocialApp
-      ? [{ id: 'phone', label: 'Phone', icon: Smartphone, onPick: onOpenSocialApp }]
+      ? [{ id: 'phone', label: 'iPhone VIP', icon: Smartphone, onPick: onOpenSocialApp }]
+      : []),
+    ...(onOpenStudioPc
+      ? [{ id: 'pc', label: 'Studio PC', icon: Monitor, onPick: onOpenStudioPc }]
       : []),
     ...(renderBooking
       ? [
@@ -2263,16 +2275,28 @@ export function BiggsRoom3DModal({
           fullscreen={dressUpFullscreen}
           onClose={closeDressUp}
         >
-          {renderDressUp({
-            ...dressUp,
-            isFullscreen: dressUpFullscreen,
-            onFullscreenChange: setDressUpFullscreen,
-          })}
+          <Suspense
+            fallback={
+              <div className="py-16 flex items-center justify-center">
+                <GlassStarLoader size="lg" tone="light" label="Loading Dress-Up" />
+              </div>
+            }
+          >
+            {renderDressUp({
+              ...dressUp,
+              isFullscreen: dressUpFullscreen,
+              onFullscreenChange: setDressUpFullscreen,
+            })}
+          </Suspense>
         </VillaPanel>
       )}
 
       {/* QUICK BOOKING — the real form, with Biggs taking notes above it */}
-      {quickBooking && renderBooking?.({ quick: quickBookingHandlers })}
+      {quickBooking && (
+        <Suspense fallback={null}>
+          {renderBooking?.({ quick: quickBookingHandlers })}
+        </Suspense>
+      )}
 
       {/* BOOK ME — the real booking pages, opened from the folder Biggs is holding */}
       {booking && renderBooking && (
@@ -2282,7 +2306,15 @@ export function BiggsRoom3DModal({
           bodyClassName="editorial-modal-surface text-white"
           onClose={closeBooking}
         >
-          {renderBooking(booking)}
+          <Suspense
+            fallback={
+              <div className="py-16 flex items-center justify-center">
+                <GlassStarLoader size="lg" tone="dark" label="Loading Book Me" />
+              </div>
+            }
+          >
+            {renderBooking(booking)}
+          </Suspense>
         </VillaPanel>
       )}
 
@@ -2298,17 +2330,26 @@ export function BiggsRoom3DModal({
         </VillaPanel>
       )}
 
-      {/* W CLUB SOCIAL — on Biggs's phone */}
-      {socialOpen && renderSocialApp && (
-        <VillaPanel
-          title="W Club Social"
-          label="W Club Social"
-          phone
-          bodyClassName="vip-lifeos-modal"
+      {/* WCLUBBIGGS VIP SOCIAL — inside Biggs's whole in-hand Phone or 2F Studio PC Monitor */}
+      {socialDevice && renderSocialApp && (
+        <BiggsSocialDeviceOverlay
+          device={socialDevice}
+          booting={socialBooting}
           onClose={closeSocial}
+          onSwitchDevice={(next) => {
+            setSocialBooting(true);
+            setSocialDevice(next);
+            if (next === 'pc') {
+              setCameraPreset('studio');
+              controllerRef.current?.openStudioPc();
+            } else {
+              controllerRef.current?.takeOutPhone();
+            }
+          }}
+          onTriggerHaptic={onTriggerHaptic}
         >
           {renderSocialApp()}
-        </VillaPanel>
+        </BiggsSocialDeviceOverlay>
       )}
 
       {/* CAREER SHEET OVERLAY — Sidequests, Quests, Glow Up Shop, Fame Ladder & Top 100 */}

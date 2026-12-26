@@ -2106,7 +2106,7 @@ export function SocialWallModal({
   return (
     <div
       ref={containerRef}
-      className="@container relative rounded-2xl sm:rounded-[26px] topographic-paper-bg border-2 border-[#1E1B18]/20 text-[#1B1815] animate-fadeIn overflow-x-clip"
+      className="wclub-social-root @container relative rounded-2xl sm:rounded-[26px] topographic-paper-bg border-2 border-[#1E1B18]/20 text-[#1B1815] animate-fadeIn overflow-x-clip"
     >
       <div className="flex items-start">
       {/* WIDE: left sidebar with every Social section */}
@@ -2259,27 +2259,27 @@ export function SocialWallModal({
       {/* PHONE: Twitter-style slide-out drawer with every Social section + analytics & marketplace */}
       {showAppMenu && (
         <div
-          className="@3xl:hidden fixed inset-0 z-50 flex animate-fadeIn"
+          className="wclub-social-drawer @3xl:hidden fixed inset-0 z-50 flex animate-fadeIn"
           role="dialog"
           aria-modal="true"
           aria-label="WClub Social menu"
         >
-          <div className="w-[86%] max-w-[340px] h-full topographic-paper-bg border-r-2 border-[#1E1B18] shadow-2xl overflow-y-auto p-3.5 pb-10 space-y-4">
+          <div className="wclub-social-drawer-panel w-[86%] max-w-[340px] h-full topographic-paper-bg border-r-2 border-[#1E1B18] shadow-2xl overflow-y-auto p-3.5 pb-10 space-y-4">
             <div className="flex items-center justify-between px-1 pt-1">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <img
                   src="/assets/aistudio/thewclubbiggs_logo.webp"
                   alt="WClub Social"
                   draggable={false}
                   className="w-8 h-8 object-contain shrink-0 select-none drop-shadow-[0_1px_1px_rgba(27,24,21,0.2)]"
                 />
-                <span className="text-base font-extrabold text-[#1B1815]">WClub Social</span>
+                <span className="text-base font-extrabold text-[#1B1815] truncate">WClub Social</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAppMenu(false)}
                 aria-label="Close menu"
-                className="w-11 h-11 rounded-[10px] border-2 border-[#1E1B18] bg-[#FAF3E1] hover:bg-[#FFD23F] flex items-center justify-center cursor-pointer shadow-[2px_2px_0_#1E1B18]"
+                className="w-10 h-10 rounded-[10px] border-2 border-[#1E1B18] bg-[#FAF3E1] hover:bg-[#FFD23F] flex items-center justify-center shrink-0 cursor-pointer shadow-[2px_2px_0_#1E1B18]"
               >
                 <X className="w-5 h-5 text-[#1B1815]" />
               </button>
@@ -2291,7 +2291,7 @@ export function SocialWallModal({
             type="button"
             aria-label="Close menu"
             onClick={() => setShowAppMenu(false)}
-            className="flex-1 bg-black/45 backdrop-blur-[2px] cursor-default"
+            className="wclub-social-drawer-backdrop flex-1 bg-black/45 backdrop-blur-[2px] cursor-default"
           />
         </div>
       )}
