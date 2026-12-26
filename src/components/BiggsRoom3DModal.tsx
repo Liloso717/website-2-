@@ -23,6 +23,7 @@ import {
   Shirt,
   ShoppingBag,
   Smartphone,
+  Music,
   Sparkles,
   Store,
   Trash2,
@@ -56,6 +57,7 @@ import {
 } from '../services/shopifyShop';
 import { LookbookCover } from './LookbookCover';
 import { VillaPanel } from './room/VillaPanel';
+import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import type { BookMeGroupId, TourModalProps } from './tour/types';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
@@ -221,7 +223,6 @@ const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
   { id: 'studio', label: 'Studio desk' },
   { id: 'bedroom', label: 'Bedroom' },
 ];
-const SHOP_ANGLES: CameraPreset[] = ['showroom', 'rack', 'lockers'];
 
 function formatSizeLabel(itemId: string, size: string): string {
   if (itemId === 'wcb-printful-bandana' && size === 'S') return 'S (pet)';
@@ -418,6 +419,15 @@ export function BiggsRoom3DModal({
   const [cutaway, setCutaway] = useState(false);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
   const [anglesOpen, setAnglesOpen] = useState(false);
+  /** Where on screen Biggs was tapped, while his ring of choices is open */
+  const [biggsMenu, setBiggsMenu] = useState<{ x: number; y: number } | null>(null);
+  /** Closed without choosing: the camera goes back to where it was */
+  const dismissBiggsMenu = () => {
+    setBiggsMenu(null);
+    if (snapshot.povMode === 'third-person') controllerRef.current?.setCameraPreset(cameraPreset);
+  };
+  const promptRef = useRef<HTMLDivElement | null>(null);
+  const [promptLabel, setPromptLabel] = useState<string | null>(null);
   const [now, setNow] = useState<Date>(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
@@ -842,6 +852,16 @@ export function BiggsRoom3DModal({
         setActiveAudioDevice(null);
         openDressUp(heldItemId);
       },
+      onBiggsTapped: (at) => {
+        onTriggerHaptic?.(10);
+        setAnglesOpen(false);
+        setBiggsMenu(at);
+      },
+      onPromptUpdate: (prompt) => {
+        const el = promptRef.current;
+        if (el && prompt) el.style.transform = `translate3d(${prompt.x.toFixed(1)}px, ${prompt.y.toFixed(1)}px, 0)`;
+        setPromptLabel(prompt?.label ?? null);
+      },
       onPhoneReady: () => {
         playIpodSound('select');
         setBagDrawerOpen(false);
@@ -1154,6 +1174,10 @@ export function BiggsRoom3DModal({
         handleSetPovMode('third-person');
         return;
       }
+      if (promptLabel && e.key.toLowerCase() === 'e') {
+        controllerRef.current?.usePrompt();
+        return;
+      }
       if (!isClothingHudVisible || !selectedProduct || !selectedSpec) return;
       const lower = e.key.toLowerCase();
       if (lower === 'e') {
@@ -1184,9 +1208,42 @@ export function BiggsRoom3DModal({
       }));
   }, [bagItems, shopProducts]);
 
-  const showShopChips =
-    snapshot.floor === 'downstairs' &&
-    (SHOP_ANGLES.includes(cameraPreset) || snapshot.povMode !== 'third-person');
+  const biggsChoices: BiggsMenuChoice[] = [
+    ...(onOpenSocialApp
+      ? [{ id: 'phone', label: 'Check phone', icon: Smartphone, onPick: onOpenSocialApp }]
+      : []),
+    ...(renderBooking
+      ? [
+          {
+            id: 'booking',
+            label: 'Take a booking',
+            icon: BookOpen,
+            onPick: () => controllerRef.current?.showBookingFolder(),
+          },
+        ]
+      : []),
+    {
+      id: 'job',
+      label: 'Do a job',
+      icon: Zap,
+      onPick: () => {
+        setBagDrawerOpen(false);
+        setLookbookOpen(false);
+        setCareerNotice(null);
+        setCareerTab('jobs');
+      },
+    },
+    {
+      id: 'floor',
+      label: snapshot.floor === 'upstairs' ? 'Go downstairs' : 'Go upstairs',
+      icon: ArrowDown,
+      onPick: handleFloorToggle,
+    },
+    { id: 'music', label: 'Play music', icon: Music, onPick: () => controllerRef.current?.playMusic() },
+    ...(renderDressUp
+      ? [{ id: 'dress', label: 'Dress up', icon: Shirt, onPick: () => controllerRef.current?.goToMirror() }]
+      : []),
+  ];
 
   const isDarkSky = snapshot.resolvedTimeSlot === 'night' || snapshot.resolvedTimeSlot === 'sunset';
   const glassSurface = isDarkSky
@@ -1264,14 +1321,8 @@ export function BiggsRoom3DModal({
       >
         <button
           type="button"
-          onClick={() => {
-            onTriggerHaptic?.(8);
-            setBagDrawerOpen(false);
-            setLookbookOpen(false);
-            setCareerNotice(null);
-            setCareerTab('jobs');
-          }}
-          title="Open Career & Sidequests"
+          onClick={() => controllerRef.current?.openChoices()}
+          title="What should Biggs do?"
           className={`-translate-x-1/2 -translate-y-full flex flex-col items-center gap-0.5 px-2 py-0.5 rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.18)] active:scale-95 transition-transform cursor-pointer ${
             isDarkSky
               ? 'bg-slate-950/85 text-white border-emerald-400/35 hover:bg-slate-900/95'
@@ -1338,6 +1389,32 @@ export function BiggsRoom3DModal({
             </span>
           )}
         </div>
+      )}
+
+      {/* WHAT HE CAN DO WHERE HE'S STANDING — sits right on the thing itself */}
+      <div
+        ref={promptRef}
+        className="fixed top-0 left-0 z-20 pointer-events-none"
+        style={{ willChange: 'transform', visibility: promptLabel && !biggsMenu && !isPanelOpen ? 'visible' : 'hidden' }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic?.(8);
+            controllerRef.current?.usePrompt();
+          }}
+          className="pointer-events-auto -translate-x-1/2 translate-y-[17px] px-2.5 py-1 rounded-lg bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 cursor-pointer"
+        >
+          <kbd className="hidden md:inline-flex w-4 h-4 items-center justify-center rounded bg-[#0C3A3D] text-white text-[10px] font-bold">
+            E
+          </kbd>
+          {promptLabel}
+        </button>
+      </div>
+
+      {/* BIGGS'S CHOICES — a ring around him when he's tapped */}
+      {biggsMenu && !isPanelOpen && (
+        <BiggsMenu x={biggsMenu.x} y={biggsMenu.y} choices={biggsChoices} onPicked={() => setBiggsMenu(null)} onClose={dismissBiggsMenu} />
       )}
 
       {/* TOP BAR — MINIMAL SIMS-STYLE HUD (Status · Level · Energy · Money · Wins · Sidequests | Weather · Close) */}
@@ -1535,7 +1612,7 @@ export function BiggsRoom3DModal({
               ? 'bottom-[200px] md:bottom-[142px]'
               : activeAudioDevice
               ? 'bottom-[152px] md:bottom-[104px]'
-              : 'bottom-[166px] md:bottom-32'
+              : 'bottom-[118px] md:bottom-20'
           }`}
         >
           <div
@@ -1545,10 +1622,10 @@ export function BiggsRoom3DModal({
               (isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
-                ? '1st-Person POV · Drag 360° to inspect · Tap lockers, Radio, or iPod'
+                ? 'Drag to look, tap the floor to walk, tap up high for choices'
                 : snapshot.povMode === 'second-person'
-                ? '2nd-Person POV · Drag to orbit · Tap lockers, Radio, or iPod'
-                : 'Tap Biggs for his phone, or the mirror, folder, lockers and Radio')}
+                ? 'Drag to look around, tap Biggs or a floating icon'
+                : 'Tap Biggs, tap the floor to walk, or tap a floating icon')}
           </div>
         </div>
       )}
@@ -1891,46 +1968,6 @@ export function BiggsRoom3DModal({
                   </button>
                 );
               })}
-            </div>
-          )}
-          {!anglesOpen && (
-            <div className="flex items-center justify-center gap-1.5 max-w-full">
-              {renderDressUp && showShopChips && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTriggerHaptic?.(8);
-                    controllerRef.current?.goToMirror();
-                  }}
-                  className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full active:scale-95 text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer bg-[#d8b15a] hover:bg-[#e5c372] text-[#071b1d]"
-                >
-                  <Shirt className="w-3.5 h-3.5" />
-                  <span>Dress up</span>
-                </button>
-              )}
-              {renderBooking && showShopChips && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTriggerHaptic?.(8);
-                    controllerRef.current?.showBookingFolder();
-                  }}
-                  className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full active:scale-95 text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer bg-[#187A3D] hover:bg-[#1f8f49] text-white"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Book Biggs</span>
-                </button>
-              )}
-              {onOpenSocialApp && (
-                <button
-                  type="button"
-                  onClick={onOpenSocialApp}
-                  className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full active:scale-95 text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer bg-[#17757A] hover:bg-[#1d8f95] text-white"
-                >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  <span>His phone</span>
-                </button>
-              )}
             </div>
           )}
           <div
