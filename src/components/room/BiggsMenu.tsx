@@ -23,8 +23,8 @@ interface BiggsMenuProps {
   onClose: () => void;
 }
 
-const RADIUS_X = 112;
-const RADIUS_Y = 118;
+const BASE_RADIUS_X = 112;
+const BASE_RADIUS_Y = 118;
 
 /** Tap Biggs and his choices pop up in a ring around him. */
 export const BiggsMenu: React.FC<BiggsMenuProps> = ({ x, y, choices, onPicked, onClose }) => {
@@ -43,11 +43,19 @@ export const BiggsMenu: React.FC<BiggsMenuProps> = ({ x, y, choices, onPicked, o
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
-  // Keep the whole ring on screen
+  // Keep the whole ring on screen, scaling radii down for narrow phones so pills never clip
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const cx = Math.min(Math.max(x, RADIUS_X + 66), w - RADIUS_X - 66);
-  const cy = Math.min(Math.max(y, RADIUS_Y + 84), h - RADIUS_Y - 40);
+  const padX = w < 420 ? 74 : 78;
+  const radiusX = Math.min(BASE_RADIUS_X, Math.max(64, (w - padX * 2) / 2));
+  const radiusY = Math.min(BASE_RADIUS_Y, Math.max(76, (h - 190) / 2));
+  const minCx = radiusX + padX;
+  const maxCx = w - radiusX - padX;
+  const cx = minCx > maxCx ? w / 2 : Math.min(Math.max(x, minCx), maxCx);
+  const minCy = radiusY + 86;
+  const maxCy = h - radiusY - 64;
+  const cy = minCy > maxCy ? h / 2 : Math.min(Math.max(y, minCy), maxCy);
+  const ringDiameter = w < 420 ? 76 : 92;
 
   return (
     <div className="fixed inset-0 z-30" onPointerDown={onClose}>
@@ -55,7 +63,12 @@ export const BiggsMenu: React.FC<BiggsMenuProps> = ({ x, y, choices, onPicked, o
         <span
           aria-hidden="true"
           className="biggs-menu-ring absolute rounded-full border-2 border-[#F4D482]/70 pointer-events-none"
-          style={{ width: 92, height: 92, left: -46, top: -46 }}
+          style={{
+            width: ringDiameter,
+            height: ringDiameter,
+            left: -ringDiameter / 2,
+            top: -ringDiameter / 2,
+          }}
         />
         {choices.map((choice, i) => {
           const angle = -Math.PI / 2 + (i / choices.length) * Math.PI * 2;
@@ -73,12 +86,12 @@ export const BiggsMenu: React.FC<BiggsMenuProps> = ({ x, y, choices, onPicked, o
               }}
               style={
                 {
-                  left: Math.cos(angle) * RADIUS_X,
-                  top: Math.sin(angle) * RADIUS_Y,
+                  left: Math.cos(angle) * radiusX,
+                  top: Math.sin(angle) * radiusY,
                   animationDelay: `${i * 28}ms`,
                 } as React.CSSProperties
               }
-              className="biggs-menu-choice absolute min-h-[42px] pl-3 pr-3.5 rounded-full bg-[#0C3A3D]/95 hover:bg-[#17757A] border border-[#F4D482]/60 text-white text-[13px] font-bold whitespace-nowrap flex items-center gap-2 shadow-[0_6px_18px_rgba(0,0,0,0.35)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F4D482]"
+              className="biggs-menu-choice absolute min-h-[44px] pl-3 pr-3.5 rounded-full bg-[#0C3A3D]/95 hover:bg-[#17757A] border border-[#F4D482]/60 text-white text-[13px] font-bold whitespace-nowrap flex items-center gap-2 shadow-[0_6px_18px_rgba(0,0,0,0.35)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F4D482]"
             >
               <Icon className="w-4 h-4 text-[#F4D482]" />
               {choice.label}

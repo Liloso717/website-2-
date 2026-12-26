@@ -22,6 +22,7 @@ export interface BookingPadHandle {
   grip: { left: THREE.Vector3; right: THREE.Vector3 };
   setNotes: (notes: BookingNote[], sent: boolean) => void;
   update: (dt: number, elapsed: number) => void;
+  dispose: () => void;
 }
 
 const PAGE_W = 0.34;
@@ -187,6 +188,20 @@ export function buildBookingPad(): BookingPadHandle {
       }
       // Fingers hold the pen from below, clear of the line being written
       grip.left.set(pen.position.x - 0.012, pen.position.y - 0.062, pen.position.z + 0.055);
+    },
+    dispose: () => {
+      group.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          m.geometry?.dispose?.();
+        }
+      });
+      gold.dispose();
+      board.dispose();
+      page.dispose();
+      tex.dispose();
+      canvas.width = 0;
+      canvas.height = 0;
     },
   };
 }

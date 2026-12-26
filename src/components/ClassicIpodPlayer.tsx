@@ -358,9 +358,13 @@ export interface ClassicIpodPlayerProps {
   onMusicTouchEnd?: (e: React.TouchEvent) => void;
   bringUpTrigger?: number;
   expandWidgetTrigger?: number;
+  collapseWidgetTrigger?: number;
   requestedWidgetMode?: { mode: 'ipod' | 'radio'; seq: number } | null;
   isModalOpen?: boolean;
   isMusicModalOpen?: boolean;
+  isRoomModalOpen?: boolean;
+  hideMiniBar?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
   savedTrackIds?: string[];
   copiedKey?: string | null;
   shuffleMode?: boolean;
@@ -404,9 +408,13 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
   onMusicTouchEnd,
   bringUpTrigger = 0,
   expandWidgetTrigger = 0,
+  collapseWidgetTrigger = 0,
   requestedWidgetMode = null,
   isModalOpen = false,
   isMusicModalOpen = false,
+  isRoomModalOpen = false,
+  hideMiniBar = false,
+  onExpandedChange,
   savedTrackIds = [],
   copiedKey = null,
   shuffleMode = false,
@@ -870,6 +878,14 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
     }
   }, [expandWidgetTrigger, dockInFooter]);
 
+  // External collapse request (e.g., tapping Biggs's 3D iPod in the Villa keeps him unobstructed!)
+  useEffect(() => {
+    if (collapseWidgetTrigger <= 0) return;
+    setMobileOpen(false);
+    setDesktopMinimized(true);
+    setPinnedOpen(false);
+  }, [collapseWidgetTrigger]);
+
   // External mode request (e.g., tapping the 3D Radio vs 3D iPod inside the 3D House)
   useEffect(() => {
     if (!requestedWidgetMode || requestedWidgetMode.seq <= 0) return;
@@ -930,6 +946,11 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
     : isModalOpen
     ? desktopMinimized || !pinnedOpen
     : desktopMinimized || (isScrolledDown && !pinnedOpen);
+  const isWidgetExpanded =
+    !hidden && !dockInFooter && (isDesktopViewport ? !isDesktopCollapsed : mobileOpen);
+  useEffect(() => {
+    onExpandedChange?.(isWidgetExpanded);
+  }, [isWidgetExpanded, onExpandedChange]);
   const currentTrackObj = tracks[currentTrackIndex] || tracks[0];
   const isCurrentSaved = currentTrackObj ? savedTrackIds.includes(currentTrackObj.id) : false;
   const currentRating = currentTrackObj ? songRatings[currentTrackObj.id] || 0 : 0;
@@ -3431,6 +3452,8 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
           className={`hidden md:flex fixed z-[60] flex-col items-end origin-bottom-right ${
             isDraggingDeck
               ? 'transition-none cursor-grabbing scale-[0.92] drop-shadow-[0_24px_48px_rgba(0,0,0,0.75)]'
+              : isRoomModalOpen
+              ? 'transition-[opacity,transform] duration-300 ease-out cursor-grab scale-[0.78]'
               : 'transition-[opacity,transform] duration-300 ease-out cursor-grab scale-[0.9]'
           } ${
             deckPos
@@ -3449,6 +3472,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
       )}
 
       {/* 2. FLOATING IPOD MINI-WIDGET BAR (Fixed to bottom of screen viewport, draggable on mobile & minimized desktop!) */}
+      {!(hideMiniBar && !isWidgetExpanded) && (
       <nav
         ref={miniBarRef}
         data-no-scrub
@@ -3577,41 +3601,81 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
           </button>
         </div>
       </nav>
+      )}
 
-      {/* 3. MOBILE EXPANDED FLOATING PLAYER POPOVER (Scrollable bottom-sheet ergonomics + safe area!) */}
+      {/* 3. MOBILE EXPANDED FLOATING PLAYER POPOVER (Non-blocking bottom dock in 3D Villa so Biggs stays in full view!) */}
       {!isDesktopViewport && mobileOpen && (
-        <div
-          data-no-scrub
-          role="dialog"
-          aria-modal="true"
-          aria-label="Player Widget"
-          onClick={() => setMobileOpen(false)}
-          className={`md:hidden fixed inset-0 z-[70] bg-black/82 overflow-y-auto overscroll-contain animate-fadeIn ${
-            deckPos
-              ? ''
-              : 'flex items-end sm:items-center justify-center pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-3'
-          }`}
-        >
+        isRoomModalOpen ? (
           <div
-            ref={mobileDeckRef}
-            onPointerDown={(e) => handleDeckPointerDown(e, mobileDeckRef.current, false)}
-            onPointerMove={handleDeckPointerMove}
-            onPointerUp={handleDeckPointerEnd}
-            onPointerCancel={handleDeckPointerEnd}
-            style={
-              deckPos
-                ? {
-                    position: 'fixed',
-                    left: `${deckPos.x}px`,
-                    top: `${deckPos.y}px`,
-                  }
-                : undefined
-            }
-            className={`my-auto ${isDraggingDeck ? 'scale-[1.015]' : ''}`}
+            data-no-scrub
+            role="region"
+            aria-label="Player Widget"
+            className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[70] flex flex-col items-center justify-end px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))]"
           >
-            {renderHardwarePlayerDeck(true)}
+            <div
+              ref={mobileDeckRef}
+              onPointerDown={(e) => handleDeckPointerDown(e, mobileDeckRef.current, false)}
+              onPointerMove={handleDeckPointerMove}
+              onPointerUp={handleDeckPointerEnd}
+              onPointerCancel={handleDeckPointerEnd}
+              style={
+                deckPos
+                  ? {
+                      position: 'fixed',
+                      left: `${deckPos.x}px`,
+                      top: `${deckPos.y}px`,
+                    }
+                  : undefined
+              }
+              className="pointer-events-auto flex flex-col items-center gap-1 origin-bottom scale-[0.76] sm:scale-[0.84]"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('click');
+                  setMobileOpen(false);
+                }}
+                className="min-h-[38px] px-4 rounded-full bg-[#09181A]/95 border border-white/25 text-white text-xs font-extrabold tracking-wide shadow-[0_8px_22px_rgba(0,0,0,0.45)] cursor-pointer active:scale-95 transition-transform"
+              >
+                Hide Widget · Watch Biggs
+              </button>
+              {renderHardwarePlayerDeck(true)}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            data-no-scrub
+            role="dialog"
+            aria-modal="true"
+            aria-label="Player Widget"
+            onClick={() => setMobileOpen(false)}
+            className={`md:hidden fixed inset-0 z-[70] bg-black/82 overflow-y-auto overscroll-contain animate-fadeIn ${
+              deckPos
+                ? ''
+                : 'flex items-end sm:items-center justify-center pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] px-3'
+            }`}
+          >
+            <div
+              ref={mobileDeckRef}
+              onPointerDown={(e) => handleDeckPointerDown(e, mobileDeckRef.current, false)}
+              onPointerMove={handleDeckPointerMove}
+              onPointerUp={handleDeckPointerEnd}
+              onPointerCancel={handleDeckPointerEnd}
+              style={
+                deckPos
+                  ? {
+                      position: 'fixed',
+                      left: `${deckPos.x}px`,
+                      top: `${deckPos.y}px`,
+                    }
+                  : undefined
+              }
+              className={`my-auto ${isDraggingDeck ? 'scale-[1.015]' : ''}`}
+            >
+              {renderHardwarePlayerDeck(true)}
+            </div>
+          </div>
+        )
       )}
 
       {/* 4. COMPACT RETURN-TO-TOP PILL WHEN SCROLLED DOWN ON HERO */}

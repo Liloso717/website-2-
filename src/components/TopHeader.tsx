@@ -253,7 +253,7 @@ export const TopHeader = React.memo(function TopHeader({
                   : 'Owner Bookings Inbox'
               }
               title="Owner Bookings Inbox"
-              className="relative h-8 px-2 sm:px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[13px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
+              className="relative h-9 min-w-[36px] px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[13px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
             >
               <Inbox className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
               <span className="hidden min-[460px]:inline">Inbox</span>
@@ -279,7 +279,7 @@ export const TopHeader = React.memo(function TopHeader({
               }}
               aria-label="Open Site Map"
               title="Site Map"
-              className="h-8 px-2 sm:px-2.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/20 text-white text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+              className="h-9 min-w-[36px] px-2.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/20 text-white text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
             >
               <MapIcon className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.3} />
               <span className="hidden min-[480px]:inline">Map</span>
@@ -298,7 +298,7 @@ export const TopHeader = React.memo(function TopHeader({
             }}
             aria-label={bagCount > 0 ? `Open Bag (${bagCount} item${bagCount === 1 ? '' : 's'})` : 'Open Bag'}
             title={bagCount > 0 ? `Bag (${bagCount})` : 'Bag'}
-            className="toy-btn toy-brown h-8 px-2 sm:px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-brown h-9 min-w-[36px] px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.4} />
             <span>Bag</span>
@@ -322,7 +322,7 @@ export const TopHeader = React.memo(function TopHeader({
                 ? `Profile · ${profileDisplayName}`
                 : 'Profile & optional Paid Member Sign Up'
             }
-            className="toy-btn toy-navy h-8 w-8 p-0 sm:w-auto sm:pl-1 sm:pr-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-navy h-9 w-9 p-0 sm:w-auto sm:pl-1.5 sm:pr-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             {profileAvatarUrl ? (
               <img
@@ -356,7 +356,7 @@ export const TopHeader = React.memo(function TopHeader({
             aria-controls="universal-navigation-drawer"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             title="Menu"
-            className="toy-btn toy-orange h-8 px-2 sm:px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            className="toy-btn toy-orange h-9 min-w-[36px] px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
           >
             <Menu className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={2.5} />
             <span className="hidden min-[390px]:inline">Menu</span>
@@ -384,7 +384,7 @@ export const TopHeader = React.memo(function TopHeader({
             id="universal-navigation-drawer"
             role="menu"
             aria-label="Site navigation"
-            className="fixed top-[48px] sm:top-[54px] right-2.5 sm:right-6 w-[min(90vw,288px)] max-h-[min(76dvh,540px)] origin-top-right rounded-2xl border border-white/15 bg-[#15110E]/96 text-[#FAF7F0] shadow-[0_16px_38px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden"
+            className="fixed top-[calc(max(0.45rem,env(safe-area-inset-top))+46px)] sm:top-[58px] right-2.5 sm:right-6 w-[min(90vw,288px)] max-h-[min(76dvh,540px)] origin-top-right rounded-2xl border border-white/15 bg-[#15110E]/96 text-[#FAF7F0] shadow-[0_16px_38px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden"
             style={{ zIndex: 40 }}
           >
         {/* Scrollable Dropdown Menu Links */}
@@ -399,7 +399,7 @@ export const TopHeader = React.memo(function TopHeader({
                   onOpenIndex();
                   onTriggerHaptic(8);
                 }}
-                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[42px] rounded-xl bg-white/10 hover:bg-white/16 border border-white/15 text-left cursor-pointer transition-colors"
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/16 border border-white/15 text-left cursor-pointer transition-colors"
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <span className="w-7 h-7 rounded-lg bg-white text-[#111111] flex items-center justify-center shrink-0">
@@ -426,7 +426,7 @@ export const TopHeader = React.memo(function TopHeader({
                   setMobileMenuOpen(false);
                   onOpenOwnerInbox();
                 }}
-                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[42px] rounded-xl bg-[#F7DF94]/14 hover:bg-[#F7DF94]/22 border border-[#F7DF94]/35 text-left cursor-pointer transition-colors"
+                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-[#F7DF94]/14 hover:bg-[#F7DF94]/22 border border-[#F7DF94]/35 text-left cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-7 h-7 rounded-lg bg-[#F7DF94] text-[#141008] flex items-center justify-center shrink-0">
@@ -467,7 +467,7 @@ export const TopHeader = React.memo(function TopHeader({
                         setMobileMenuOpen(false);
                         onNavigate(id);
                       }}
-                      className="group w-full flex items-center justify-between gap-2.5 px-2 py-1.5 min-h-[40px] rounded-xl bg-transparent hover:bg-white/[0.08] active:bg-white/[0.12] border-0 text-left cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158]"
+                      className="group w-full flex items-center justify-between gap-2.5 px-2 py-2 min-h-[44px] rounded-xl bg-transparent hover:bg-white/[0.08] active:bg-white/[0.12] border-0 text-left cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158]"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <ToyIconPlate tone={plateTone} size="xs">
@@ -515,7 +515,7 @@ export const TopHeader = React.memo(function TopHeader({
               onNavigate('Get in touch');
               onTriggerHaptic(8);
             }}
-            className="flex-1 h-9 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
+            className="flex-1 h-10 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
           >
             <Mail className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.2} />
             <span>Contact</span>
@@ -530,7 +530,7 @@ export const TopHeader = React.memo(function TopHeader({
                 onOpenFeedback();
                 onTriggerHaptic(8);
               }}
-              className="flex-1 h-9 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
+              className="flex-1 h-10 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
             >
               <MessageSquarePlus className="w-3.5 h-3.5 text-[#5D8DE0] shrink-0" strokeWidth={2.2} />
               <span>Feedback</span>
@@ -548,7 +548,7 @@ export const TopHeader = React.memo(function TopHeader({
               }}
               aria-label="Owner Bookings Inbox Sign In"
               title="Owner Bookings Inbox"
-              className="h-9 w-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] text-[#F3E4CD]/75 hover:text-[#F7DF94] cursor-pointer inline-flex items-center justify-center shrink-0 transition-colors border-0"
+              className="h-10 w-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] text-[#F3E4CD]/75 hover:text-[#F7DF94] cursor-pointer inline-flex items-center justify-center shrink-0 transition-colors border-0"
             >
               <Lock className="w-3.5 h-3.5" strokeWidth={2.2} />
             </button>

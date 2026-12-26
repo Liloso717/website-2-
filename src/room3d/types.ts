@@ -73,6 +73,7 @@ export interface RoomSceneStateSnapshot {
   holdingItemFlipped?: boolean;
   holdingBookingFolder?: boolean;
   usingPhone?: boolean;
+  phoneUnlocked?: boolean;
   writingBooking?: boolean;
   tryingOnItemId?: string | null;
   focusedPropLabel?: string | null;
@@ -83,5 +84,14 @@ export interface PlayerOverheadScreenAnchor {
   x: number;
   y: number;
   visible: boolean;
+}
+
+export interface PhoneScreenAnchor {
+  x: number;
+  y: number;
+  visible: boolean;
+  openAmount: number;
+  dragging: boolean;
+  unlocked: boolean;
 }
 

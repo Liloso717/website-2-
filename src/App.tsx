@@ -395,6 +395,9 @@ export default function App() {
   );
   const [ipodBringUpSeq, setIpodBringUpSeq] = useState(0);
   const [ipodExpandSeq, setIpodExpandSeq] = useState(0);
+  const [ipodCollapseSeq, setIpodCollapseSeq] = useState(0);
+  const [roomAudioActive, setRoomAudioActive] = useState(false);
+  const [ipodWidgetExpanded, setIpodWidgetExpanded] = useState(false);
   const [roomIpodModeRequest, setRoomIpodModeRequest] = useState<{
     mode: 'ipod' | 'radio';
     seq: number;
@@ -5148,6 +5151,13 @@ export default function App() {
                     setRoomIpodModeRequest((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }));
                     setIpodExpandSeq((s) => s + 1);
                   }}
+                  onSyncAudioMode={(mode) => {
+                    setIpodDeferredReady(true);
+                    setRoomIpodModeRequest((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }));
+                    setIpodCollapseSeq((s) => s + 1);
+                  }}
+                  onRoomAudioActiveChange={setRoomAudioActive}
+                  isIpodWidgetExpanded={ipodWidgetExpanded}
                   memberHandle={listenerProfile?.handle}
                   memberDisplayName={listenerProfile?.displayName || currentUser?.displayName || ''}
                   profileWinsCount={listenerProfile?.winsCount ?? 0}
@@ -5685,9 +5695,13 @@ export default function App() {
             )}
             isModalOpen={Boolean(activeModal)}
             isMusicModalOpen={activeModal === 'music'}
+            isRoomModalOpen={activeModal === 'room'}
+            hideMiniBar={activeModal === 'room' && roomAudioActive}
             bringUpTrigger={ipodBringUpSeq}
             expandWidgetTrigger={ipodExpandSeq}
+            collapseWidgetTrigger={ipodCollapseSeq}
             requestedWidgetMode={roomIpodModeRequest}
+            onExpandedChange={setIpodWidgetExpanded}
             savedTrackIds={savedTrackIds}
             copiedKey={copiedKey}
             shuffleMode={shuffleMode}

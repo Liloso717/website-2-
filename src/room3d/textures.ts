@@ -19,11 +19,14 @@ export interface VillaTextures {
   disposeAll: () => void;
 }
 
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function makeCanvas(w: number, h: number, scale = 1): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = Math.max(64, Math.round(w * scale));
+  canvas.height = Math.max(64, Math.round(h * scale));
   const ctx = canvas.getContext('2d')!;
+  if (scale !== 1) {
+    ctx.scale(scale, scale);
+  }
   return [canvas, ctx];
 }
 
@@ -47,16 +50,17 @@ function seededRand(seed: number) {
   };
 }
 
-export function createVillaTextures(): VillaTextures {
+export function createVillaTextures(isMobile = false): VillaTextures {
   const created: THREE.Texture[] = [];
+  const archScale = isMobile ? 0.5 : 1;
   const track = <T extends THREE.Texture>(t: T): T => {
     created.push(t);
     return t;
   };
 
   // 1. Cobblestone paver driveway (color + bump) matching IMG_4312
-  const [cobCanvas, cobCtx] = makeCanvas(512, 512);
-  const [cobBumpCanvas, cobBumpCtx] = makeCanvas(512, 512);
+  const [cobCanvas, cobCtx] = makeCanvas(512, 512, archScale);
+  const [cobBumpCanvas, cobBumpCtx] = makeCanvas(512, 512, archScale);
   cobCtx.fillStyle = '#5c554c';
   cobCtx.fillRect(0, 0, 512, 512);
   cobBumpCtx.fillStyle = '#202020';
@@ -87,7 +91,8 @@ export function createVillaTextures(): VillaTextures {
       cobCtx.fillRect(x + 2, y + 1, w - 4, 3);
 
       // Subtle speckles
-      for (let s = 0; s < 5; s++) {
+      const speckleCount = isMobile ? 2 : 5;
+      for (let s = 0; s < speckleCount; s++) {
         cobCtx.fillStyle = randCob() > 0.5 ? 'rgba(40,35,30,0.12)' : 'rgba(255,250,240,0.1)';
         cobCtx.fillRect(x + randCob() * w, y + randCob() * h, 2, 2);
       }
@@ -103,16 +108,18 @@ export function createVillaTextures(): VillaTextures {
   const cobblestoneBump = track(configureRepeat(new THREE.CanvasTexture(cobBumpCanvas), 4.5, 4.5, false));
 
   // 2. Crushed beige/white limestone gravel
-  const [gravCanvas, gravCtx] = makeCanvas(512, 512);
+  const [gravCanvas, gravCtx] = makeCanvas(512, 512, archScale);
   gravCtx.fillStyle = '#c5bdb2';
   gravCtx.fillRect(0, 0, 512, 512);
   const randGrav = seededRand(7170);
   const pebbleColors = ['#e4dfd7', '#d2cbc0', '#b8afa2', '#9c9285', '#ede9e2', '#c7bfb3'];
-  for (let i = 0; i < 4200; i++) {
+  const pebbleCount = isMobile ? 1500 : 4200;
+  const pebbleBoost = isMobile ? 1.35 : 1;
+  for (let i = 0; i < pebbleCount; i++) {
     const px = randGrav() * 512;
     const py = randGrav() * 512;
-    const rx = 2 + randGrav() * 4.5;
-    const ry = 1.5 + randGrav() * 3.5;
+    const rx = (2 + randGrav() * 4.5) * pebbleBoost;
+    const ry = (1.5 + randGrav() * 3.5) * pebbleBoost;
     gravCtx.save();
     gravCtx.translate(px, py);
     gravCtx.rotate(randGrav() * Math.PI);
@@ -125,11 +132,12 @@ export function createVillaTextures(): VillaTextures {
   const gravel = track(configureRepeat(new THREE.CanvasTexture(gravCanvas), 3.2, 1.4, true));
 
   // 3. Architectural smooth stucco / light warm concrete
-  const [concCanvas, concCtx] = makeCanvas(256, 256);
+  const [concCanvas, concCtx] = makeCanvas(256, 256, isMobile ? 0.5 : 1);
   concCtx.fillStyle = '#d7d3cb';
   concCtx.fillRect(0, 0, 256, 256);
   const randConc = seededRand(901);
-  for (let i = 0; i < 2400; i++) {
+  const concSpecks = isMobile ? 900 : 2400;
+  for (let i = 0; i < concSpecks; i++) {
     const x = randConc() * 256;
     const y = randConc() * 256;
     const a = 0.02 + randConc() * 0.04;
@@ -139,7 +147,7 @@ export function createVillaTextures(): VillaTextures {
   const concrete = track(configureRepeat(new THREE.CanvasTexture(concCanvas), 2, 2, true));
 
   // 4. Warm natural oak hardwood floor (upper studio & stairs)
-  const [oakCanvas, oakCtx] = makeCanvas(512, 512);
+  const [oakCanvas, oakCtx] = makeCanvas(512, 512, archScale);
   oakCtx.fillStyle = '#b98f63';
   oakCtx.fillRect(0, 0, 512, 512);
   const randOak = seededRand(2026);
@@ -169,7 +177,7 @@ export function createVillaTextures(): VillaTextures {
   const oakWood = track(configureRepeat(new THREE.CanvasTexture(oakCanvas), 2.5, 2.5, true));
 
   // 5. Polished warm architectural stone tile for ground showroom floor
-  const [sfCanvas, sfCtx] = makeCanvas(512, 512);
+  const [sfCanvas, sfCtx] = makeCanvas(512, 512, archScale);
   sfCtx.fillStyle = '#d3cdc2';
   sfCtx.fillRect(0, 0, 512, 512);
   const tileN = 4;
@@ -185,7 +193,7 @@ export function createVillaTextures(): VillaTextures {
   const showroomFloor = track(configureRepeat(new THREE.CanvasTexture(sfCanvas), 2.2, 2.2, true));
 
   // 6. Biggs Navy Monogram Showroom Feature Wall (matching IMG_4312!)
-  const [monoCanvas, monoCtx] = makeCanvas(512, 512);
+  const [monoCanvas, monoCtx] = makeCanvas(512, 512, archScale);
   const monoGrad = monoCtx.createLinearGradient(0, 0, 0, 512);
   monoGrad.addColorStop(0, '#182032');
   monoGrad.addColorStop(0.5, '#1e273c');

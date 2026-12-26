@@ -23,7 +23,10 @@ export type IpodSoundType =
   | 'radioTick'
   | 'radioLock'
   | 'radioSmack'
-  | 'radioPowerUp';
+  | 'radioPowerUp'
+  | 'phoneSlideTick'
+  | 'phoneSlideOpen'
+  | 'phoneSlideClose';
 
 interface IpodSoundOptions {
   dir?: 1 | -1;
@@ -629,6 +632,131 @@ export function playIpodSound(type: IpodSoundType, options: IpodSoundOptions = {
       gain.connect(ctx.destination);
       osc.start(t);
       osc.stop(t + 0.07);
+      return;
+    }
+
+    if (type === 'phoneSlideTick') {
+      // Micro metallic rail detent tick while dragging the slide phone open
+      const ratio = Math.max(0, Math.min(1, (options.level ?? 50) / 100));
+      const noise = ctx.createBufferSource();
+      noise.buffer = getNoiseBuffer(ctx);
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2400 + ratio * 1200, t);
+      bp.Q.setValueAtTime(3.6, t);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.11, t);
+      nGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.005);
+
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(t);
+      noise.stop(t + 0.007);
+      return;
+    }
+
+    if (type === 'phoneSlideOpen') {
+      // Authentic spring-loaded slide-phone glide + metallic detent snap + unlock chime
+      const glide = ctx.createBufferSource();
+      glide.buffer = getStaticNoiseBuffer(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400, t);
+      bp.frequency.exponentialRampToValueAtTime(3600, t + 0.065);
+      bp.Q.setValueAtTime(2.4, t);
+
+      const gGain = ctx.createGain();
+      gGain.gain.setValueAtTime(0.001, t);
+      gGain.gain.linearRampToValueAtTime(0.095, t + 0.015);
+      gGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.075);
+
+      glide.connect(bp);
+      bp.connect(gGain);
+      gGain.connect(ctx.destination);
+      glide.start(t, 0.1, 0.085);
+
+      // Solid spring-stop CLACK at full extension
+      const snap = ctx.createBufferSource();
+      snap.buffer = getNoiseBuffer(ctx);
+      const sBp = ctx.createBiquadFilter();
+      sBp.type = 'bandpass';
+      sBp.frequency.setValueAtTime(2600, t + 0.055);
+      sBp.Q.setValueAtTime(2.2, t + 0.055);
+
+      const sGain = ctx.createGain();
+      sGain.gain.setValueAtTime(0.26, t + 0.055);
+      sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.072);
+
+      snap.connect(sBp);
+      sBp.connect(sGain);
+      sGain.connect(ctx.destination);
+      snap.start(t + 0.055);
+      snap.stop(t + 0.078);
+
+      const thump = ctx.createOscillator();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(340, t + 0.055);
+      thump.frequency.exponentialRampToValueAtTime(120, t + 0.09);
+      const tGain = ctx.createGain();
+      tGain.gain.setValueAtTime(0.14, t + 0.055);
+      tGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.095);
+      thump.connect(tGain);
+      tGain.connect(ctx.destination);
+      thump.start(t + 0.055);
+      thump.stop(t + 0.1);
+
+      // Subtle W Club screen wake shimmer
+      const notes = [880, 1318.51];
+      notes.forEach((f, idx) => {
+        const start = t + 0.08 + idx * 0.032;
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, start);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0004, start);
+        gain.gain.linearRampToValueAtTime(0.055, start + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.085);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.095);
+      });
+      return;
+    }
+
+    if (type === 'phoneSlideClose') {
+      // Crisp downward rail slide-shut mechanical clack
+      const snap = ctx.createBufferSource();
+      snap.buffer = getNoiseBuffer(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1850, t);
+      bp.Q.setValueAtTime(2.0, t);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.2, t);
+      nGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.015);
+
+      snap.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      snap.start(t);
+      snap.stop(t + 0.02);
+
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(260, t);
+      osc.frequency.exponentialRampToValueAtTime(95, t + 0.038);
+      const oGain = ctx.createGain();
+      oGain.gain.setValueAtTime(0.11, t);
+      oGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.042);
+      osc.connect(oGain);
+      oGain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.048);
     }
   } catch {
     // Gracefully ignore any Web Audio scheduling restrictions

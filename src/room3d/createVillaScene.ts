@@ -14,6 +14,13 @@ import {
   type BiggsAudioHandGesture,
   type BiggsClipName,
 } from './buildCharacter';
+import {
+  detectSoftwareWebGL,
+  isMobileOrLowMemDevice,
+  releaseCanvas,
+} from '../dressup/utils/mobilePerf';
+import { getMerchCutout } from '../dressup/utils/merchCutouts';
+import { getProductArtUrl } from '../dressup/data/productArt';
 import type {
   BiggsActivityMode,
   BiggsOutfitId,
@@ -65,6 +72,7 @@ export interface VillaSceneController {
   setShoppingBagState: (bagCount: number, justBagged?: boolean) => void;
   setCareerEnergyRatio: (ratio: number) => void;
   setAudioInteraction: (device: 'radio' | 'ipod' | null) => void;
+  setAudioWidgetOpen: (open: boolean) => void;
   triggerAudioGesture: (kind: BiggsAudioHandGesture) => void;
   /** Biggs walks to the showroom mirror; onMirrorReached fires once he's facing it. */
   goToMirror: () => void;
@@ -410,29 +418,45 @@ function saveQuality(level: number) {
 
 export function createVillaScene(options: VillaSceneOptions): VillaSceneController {
   const { container } = options;
-  const isMobile = window.innerWidth < 768;
+  const isMobile = isMobileOrLowMemDevice() || window.innerWidth < 768;
+  const isSoftwareGpu = detectSoftwareWebGL();
 
   // =========================================================
   // RENDERER, SCENE, DUAL CAMERAS (ORTHO 3RD + PERSPECTIVE 1ST/2ND)
   // =========================================================
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: false,
-    powerPreference: 'high-performance',
-  });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGpu,
+      alpha: false,
+      powerPreference: isMobile ? 'default' : 'high-performance',
+    });
+  } catch {
+    renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      alpha: false,
+      powerPreference: 'default',
+    });
+  }
   // Draws lighter while the view moves, then sharpens once it settles (see updateSharpness)
   const screenRatio = window.devicePixelRatio || 1;
   // Each step is lighter than the last. Slow phones settle on the one they can keep up with
-  const RATIO_STEPS = (isMobile ? [1.5, 1.25, 1, 0.8] : [2, 1.5, 1.25, 1]).map((q) => Math.min(screenRatio, q));
+  const RATIO_STEPS = (
+    isSoftwareGpu
+      ? [1, 0.85, 0.75]
+      : isMobile
+      ? [1.5, 1.25, 1, 0.8]
+      : [2, 1.5, 1.25, 1]
+  ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
-  const stillRatio = Math.min(screenRatio, isMobile ? 2.5 : 2);
+  const stillRatio = Math.min(screenRatio, isSoftwareGpu ? 1 : isMobile ? 2 : 2);
   renderer.setPixelRatio(RATIO_STEPS[quality]);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isSoftwareGpu;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Redrawn only when something that casts one has moved (see updateShadows)
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = !isSoftwareGpu;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -441,9 +465,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdce5f0);
   // Something for glass, chrome, gold and car paint to reflect
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const reflections = pmrem.fromScene(new RoomEnvironment(), 0.03);
-  pmrem.dispose();
+  const buildReflections = () => {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const target = pmrem.fromScene(roomEnv, 0.03);
+    roomEnv.dispose();
+    pmrem.dispose();
+    return target;
+  };
+  let reflections = buildReflections();
   scene.environment = reflections.texture;
   scene.environmentIntensity = 0.2;
 
@@ -497,7 +527,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // =========================================================
   // BUILD SCENE MODULES (TEXTURES, ARCHITECTURE, CARS, BIGGS)
   // =========================================================
-  const textures = createVillaTextures();
+  const textures = createVillaTextures(isMobile);
   const villa = buildVillaArchitecture(textures);
   const cars = buildDrivewayCars();
   const biggs = buildBiggsCharacter(textures, options.initialOutfit ?? 'teal-tank');
@@ -653,6 +683,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Walking up to a mirror by hand opens it once, until you step away again. */
   let mirrorArmed = true;
   let paused = false;
+  let docHidden = typeof document !== 'undefined' ? document.hidden : false;
+  let contextLost = false;
+  const isLoopHalted = () => disposed || paused || docHidden || contextLost;
   /** Seconds left of the first-person view turning with him */
   let fpFollow = 0;
   let inspectedItemLabel: string | null = null;
@@ -724,6 +757,60 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     });
     merchTexturePending.set(url, promise);
     return promise;
+  };
+
+  /** Returns a transparent-background cutout texture for a garment (keying out white Shopify studio backdrops). */
+  const loadMerchCutoutTexture = (
+    itemId: string,
+    url?: string | null
+  ): Promise<THREE.Texture | null> => {
+    const builtInArt = getProductArtUrl(itemId);
+    if (builtInArt) return loadMerchTexture(builtInArt);
+    if (!url) return Promise.resolve(null);
+    const cacheKey = `cutout::${itemId}::${url}`;
+    const cached = merchTextureCache.get(cacheKey);
+    if (cached) return Promise.resolve(cached);
+    const pending = merchTexturePending.get(cacheKey);
+    if (pending) return pending;
+
+    const promise = (async (): Promise<THREE.Texture | null> => {
+      const cutoutUrl = await getMerchCutout(itemId, url).catch(() => null);
+      if (disposed) return null;
+      const finalSrc = cutoutUrl || url;
+      return new Promise<THREE.Texture | null>((resolve) => {
+        textureLoader.load(
+          finalSrc,
+          (tex: THREE.Texture) => {
+            if (disposed) {
+              tex.dispose();
+              resolve(null);
+              return;
+            }
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.needsUpdate = true;
+            merchTextureCache.set(cacheKey, tex);
+            resolve(tex);
+          },
+          undefined,
+          () => resolve(null)
+        );
+      });
+    })().finally(() => {
+      merchTexturePending.delete(cacheKey);
+    });
+    merchTexturePending.set(cacheKey, promise);
+    return promise;
+  };
+
+  let lockerCatalogGen = 0;
+
+  const isJerseyMerchSpec = (item: ShowroomMerchSpec): boolean => {
+    const hay = `${item.title} ${item.itemId}`.toLowerCase();
+    if (!/\bjerseys?\b/.test(hay)) return false;
+    if (/\b(pants?|shorts?|boxers?|briefs?|beanies?|hats?|caps?|bandanas?|socks?)\b/.test(hay)) {
+      return false;
+    }
+    return true;
   };
 
   function syncBiggsShoppingBag(pulse = false) {
@@ -966,6 +1053,33 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   let activeAudioInteraction: 'radio' | 'ipod' | null = null;
   let activeIpodDock: 'showroom' | 'studio' | null = null;
+  let audioWidgetOpen = false;
+
+  /** Frames Biggs and his hands clearly while using the 3D iPod or Radio, shifting cleanly away from any open widget. */
+  function frameAudioInteraction() {
+    if (!activeAudioInteraction) return;
+    const isPortrait = getAspect() < 0.8;
+    if (povMode === 'third-person') {
+      if (audioWidgetOpen) {
+        if (isPortrait) focusOnHands(1.08, 0.27);
+        else focusOnHands(2.15, 0.48, 0.52);
+      } else {
+        if (isPortrait) focusOnHands(1.22, 0.45);
+        else focusOnHands(2.15, 0.46, 0);
+      }
+    } else if (povMode === 'first-person') {
+      fpTargetYaw = arrivalFacingY;
+      fpTargetPitch =
+        audioWidgetOpen && isPortrait
+          ? -0.14
+          : activeAudioInteraction === 'ipod'
+          ? -0.26
+          : -0.22;
+    } else {
+      fpTargetYaw = 0;
+      fpTargetPitch = audioWidgetOpen && isPortrait ? 0.14 : 0.08;
+    }
+  }
 
   function applyAudioInteraction(
     device: 'radio' | 'ipod' | null,
@@ -975,11 +1089,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const wasAudio = activeAudioInteraction !== null;
       activeAudioInteraction = null;
       activeIpodDock = null;
+      audioWidgetOpen = false;
       villa.audioProps.setIpodPickedUp(null);
       biggs.setAudioInteractionMode(null);
       if (wasAudio && (biggs.getCurrentClip() === 'useIpod' || biggs.getCurrentClip() === 'useRadio')) {
         arrivalClip = currentFloor === 'upstairs' ? 'window' : 'showroom';
         biggs.playClip(arrivalClip, 0.32);
+        if (povMode === 'third-person') {
+          triggerCameraPreset(currentFloor === 'upstairs' ? 'upstairs' : 'showroom');
+        }
       }
       emitStateSnapshot(true);
       return;
@@ -1012,15 +1130,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         clip: 'useRadio',
         label: 'Tuning WCLUB 717 Radio',
       });
-      if (povMode === 'first-person') {
+      if (biggs.root.position.distanceTo(radioStand) < 0.35 && currentFloor === 'downstairs') {
+        waypoints = [];
+        biggs.playClip('useRadio', 0.28);
+        frameAudioInteraction();
+      } else if (povMode === 'first-person') {
         fpTargetYaw = radioFacing;
         fpTargetPitch = -0.22;
       } else if (povMode === 'third-person') {
         triggerCameraPreset('showroom');
-      }
-      if (biggs.root.position.distanceTo(radioStand) < 0.35 && currentFloor === 'downstairs') {
-        waypoints = [];
-        biggs.playClip('useRadio', 0.28);
       }
       emitStateSnapshot(true);
       return;
@@ -1047,16 +1165,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         clip: 'useIpod',
         label: 'Scrolling Biggs Classic iPod',
       });
-      if (povMode === 'first-person') {
-        fpTargetYaw = studioFacing;
-        fpTargetPitch = -0.26;
-      } else if (povMode === 'third-person') {
-        triggerCameraPreset('upstairs');
-      }
       if (biggs.root.position.distanceTo(studioStand) < 0.45 && currentFloor === 'upstairs') {
         waypoints = [];
         villa.audioProps.setIpodPickedUp('studio');
         biggs.playClip('useIpod', 0.28);
+        frameAudioInteraction();
+      } else if (povMode === 'first-person') {
+        fpTargetYaw = studioFacing;
+        fpTargetPitch = -0.26;
+      } else if (povMode === 'third-person') {
+        triggerCameraPreset('upstairs');
       }
     } else {
       activityMode = 'showroom';
@@ -1072,16 +1190,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         clip: 'useIpod',
         label: 'Scrolling Biggs Classic iPod',
       });
-      if (povMode === 'first-person') {
-        fpTargetYaw = ipodFacing;
-        fpTargetPitch = -0.26;
-      } else if (povMode === 'third-person') {
-        triggerCameraPreset('showroom');
-      }
       if (biggs.root.position.distanceTo(ipodStand) < 0.45 && currentFloor === 'downstairs') {
         waypoints = [];
         villa.audioProps.setIpodPickedUp('showroom');
         biggs.playClip('useIpod', 0.28);
+        frameAudioInteraction();
+      } else if (povMode === 'first-person') {
+        fpTargetYaw = ipodFacing;
+        fpTargetPitch = -0.26;
+      } else if (povMode === 'third-person') {
+        triggerCameraPreset('showroom');
       }
     }
     emitStateSnapshot(true);
@@ -1685,8 +1803,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         activityMode = 'showroom';
         if (typeof lockerBayIndex === 'number') {
           highlightedLockerBayIndex = lockerBayIndex;
-          options.onToast?.(`Picked up from ${label}`);
-          options.onOpenShowroomShop?.(label, lockerBayIndex);
+          const bayMerchId =
+            typeof obj.userData.merchItemId === 'string'
+              ? (obj.userData.merchItemId as string)
+              : undefined;
+          options.onToast?.(`Picked up ${label}`);
+          options.onOpenShowroomShop?.(label, lockerBayIndex, bayMerchId);
           return true;
         }
         if (/mirror/i.test(label)) {
@@ -1822,26 +1944,64 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (povMode === 'first-person') tapBiggs();
   };
 
+  const onPointerCancel = () => {
+    fpDragActive = false;
+  };
+
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('pointercancel', onPointerCancel);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
   const onContextLost = (ev: Event) => {
     ev.preventDefault();
+    contextLost = true;
+    fpDragActive = false;
+    cancelAnimationFrame(rafId);
   };
   const onContextRestored = () => {
-    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    if (disposed) return;
+    contextLost = false;
+    try {
+      reflections.dispose();
+      reflections = buildReflections();
+      scene.environment = reflections.texture;
+      for (const mat of shinyMaterials) mat.envMap = reflections.texture;
+      renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+      if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
+    } catch {
+      // Renderer will retry on next frame if still recovering
+    }
+    if (!isLoopHalted()) {
+      clock.getDelta();
+      animate();
+    }
   };
   renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
   renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
+
+  const onVisibilityChange = () => {
+    if (disposed) return;
+    docHidden = document.hidden;
+    if (docHidden) {
+      fpDragActive = false;
+      pressedKeys.clear();
+      cancelAnimationFrame(rafId);
+    } else if (!isLoopHalted()) {
+      clock.getDelta();
+      animate();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   // =========================================================
   // RESPONSIVE RESIZE OBSERVER
   // =========================================================
   const handleResize = () => {
+    if (disposed || contextLost) return;
     const w = container.clientWidth || window.innerWidth;
     const h = Math.max(1, container.clientHeight || window.innerHeight);
     const aspect = Math.max(0.35, w / h);
@@ -1855,16 +2015,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fpCamera.updateProjectionMatrix();
     renderer.setSize(w, h);
     // Resizing blanks the picture, and nothing redraws it while paused
-    if (paused) renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
+    if (paused && !docHidden && !renderer.getContext().isContextLost()) {
+      renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
+    }
   };
   const resizeObserver = new ResizeObserver(handleResize);
   resizeObserver.observe(container);
-  window.addEventListener('resize', handleResize);
+  window.addEventListener('resize', handleResize, { passive: true });
 
   // =========================================================
   // ENVIRONMENT & CUTAWAY STATE APPLICATION
   // =========================================================
   const targetBgColor = new THREE.Color(0xdce5f0);
+  const weatherTintColor = new THREE.Color();
   const targetHemiSky = new THREE.Color(0xeef5ff);
   const targetHemiGround = new THREE.Color(0x8f887d);
   const targetSunColor = new THREE.Color(0xfff8ec);
@@ -1880,9 +2043,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     targetBgColor.setHex(pal.bgTop);
     if (isRain) {
-      targetBgColor.lerp(new THREE.Color(slot === 'night' ? 0x09101d : 0x6f7f91), 0.55);
+      weatherTintColor.setHex(slot === 'night' ? 0x09101d : 0x6f7f91);
+      targetBgColor.lerp(weatherTintColor, 0.55);
     } else if (isCloudy) {
-      targetBgColor.lerp(new THREE.Color(slot === 'night' ? 0x151e30 : 0x9fb0c2), 0.35);
+      weatherTintColor.setHex(slot === 'night' ? 0x151e30 : 0x9fb0c2);
+      targetBgColor.lerp(weatherTintColor, 0.35);
     }
 
     const lerpRate = Math.min(1, dt * 3.5);
@@ -2135,9 +2300,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     stillFor = 0;
     if (paused) {
       cancelAnimationFrame(rafId);
-      renderer.setPixelRatio(0.75);
-      renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
-    } else {
+      if (!contextLost && !docHidden && !renderer.getContext().isContextLost()) {
+        renderer.setPixelRatio(0.75);
+        renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
+      }
+    } else if (!isLoopHalted()) {
       renderer.setPixelRatio(RATIO_STEPS[quality]);
       clock.getDelta(); // skip the time spent paused
       animate();
@@ -2145,11 +2312,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   const animate = () => {
-    if (disposed || paused) return;
+    if (isLoopHalted()) return;
     rafId = requestAnimationFrame(animate);
+    if (renderer.getContext().isContextLost()) return;
     watchSpeed(performance.now());
     // Nothing going on: half the frames look the same and save battery and heat on a phone
-    skipFrame = isMobile && stillFor > 1.2 && !fpDragActive && !isActive() && !skipFrame;
+    skipFrame = (isMobile || isSoftwareGpu) && stillFor > 1.2 && !fpDragActive && !isActive() && !skipFrame;
     if (skipFrame) return;
 
     const dt = Math.min(clock.getDelta(), 0.05);
@@ -2213,6 +2381,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             villa.audioProps.setIpodPickedUp(activeIpodDock);
           }
           biggs.playClip(arrivalClip, 0.34);
+          if (arrivalClip === 'useIpod' || arrivalClip === 'useRadio') {
+            frameAudioInteraction();
+          }
           syncBiggsShoppingBag(false);
           emitStateSnapshot();
         }
@@ -2482,9 +2653,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       fpYawOffset = THREE.MathUtils.damp(fpYawOffset, fpTargetYaw, 12, dt);
       fpPitchOffset = THREE.MathUtils.damp(fpPitchOffset, fpTargetPitch, 12, dt);
 
-      const besideForm = writing ? (getAspect() < 0.8 ? 'above' : 'left') : null;
+      const besideForm =
+        writing || (activeAudioInteraction && audioWidgetOpen)
+          ? getAspect() < 0.8
+            ? 'above'
+            : 'left'
+          : null;
       const lookY =
-        biggs.root.position.y + (besideForm === 'above' ? 0.86 : holdingItemSpec ? 1.16 : 1.06);
+        biggs.root.position.y +
+        (besideForm === 'above'
+          ? 0.86
+          : activeAudioInteraction
+          ? 1.18
+          : holdingItemSpec
+          ? 1.16
+          : 1.06);
       spLookTarget.set(biggs.root.position.x, lookY, biggs.root.position.z);
 
       const orbitAngle = biggs.root.rotation.y + fpYawOffset;
@@ -2494,6 +2677,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       const dist = writing
         ? Math.min(spOrbitDist, 1.65)
+        : activeAudioInteraction
+        ? Math.min(spOrbitDist, 1.55)
         : holdingItemSpec
         ? Math.min(spOrbitDist, 2.15)
         : spOrbitDist;
@@ -2586,14 +2771,38 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setCameraPreset: (preset) => triggerCameraPreset(preset),
     setPovMode: (mode) => applyPovMode(mode, true),
     setShowroomCatalog: (items) => {
+      const gen = ++lockerCatalogGen;
+      const jerseys = items.filter(isJerseyMerchSpec);
       villa.lockerBays.forEach((bay, idx) => {
-        const item = items[idx % Math.max(1, items.length)];
-        if (!item?.frontImageUrl) return;
-        void loadMerchTexture(item.frontImageUrl).then((tex) => {
-          if (disposed || !tex) return;
+        const item = jerseys[idx];
+        if (!item?.frontImageUrl) {
+          bay.garmentMesh.visible = false;
+          bay.bayGroup.userData.villaLabel = `Jersey Locker #${idx + 1}`;
+          delete bay.bayGroup.userData.merchItemId;
+          return;
+        }
+        bay.bayGroup.userData.villaLabel = item.title;
+        bay.bayGroup.userData.merchItemId = item.itemId;
+        void loadMerchCutoutTexture(item.itemId, item.frontImageUrl).then((tex) => {
+          if (disposed || gen !== lockerCatalogGen || !tex) return;
+          const img = tex.image as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | undefined;
+          const natW = img?.naturalWidth || img?.width || 420;
+          const natH = img?.naturalHeight || img?.height || 520;
+          const aspect = Math.max(0.45, Math.min(1.6, natW / Math.max(1, natH)));
+          const maxW = 0.44;
+          const maxH = 0.62;
+          let w = maxW;
+          let h = w / aspect;
+          if (h > maxH) {
+            h = maxH;
+            w = h * aspect;
+          }
+          bay.garmentMesh.scale.set(w, h, 1);
+          bay.garmentMesh.position.set(0, 1.56 - h * 0.5, -0.01);
           bay.garmentMat.map = tex;
           bay.garmentMat.color.setHex(0xffffff);
           bay.garmentMat.needsUpdate = true;
+          bay.garmentMesh.visible = true;
         });
       });
     },
@@ -2822,6 +3031,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setAudioInteraction: (device) => {
       applyAudioInteraction(device);
     },
+    setAudioWidgetOpen: (open) => {
+      if (audioWidgetOpen === open) return;
+      audioWidgetOpen = open;
+      if (activeAudioInteraction && waypoints.length === 0) {
+        frameAudioInteraction();
+      }
+    },
     triggerAudioGesture: (kind) => {
       biggs.triggerAudioHandGesture(kind);
       if (kind === 'tune' || activeAudioInteraction === 'radio') {
@@ -2834,10 +3050,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       controls.removeEventListener('start', onControlsStart);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onPointerCancel);
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
@@ -2846,11 +3064,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       controls.dispose();
       biggs.mixer.stopAllAction();
       biggs.dispose();
+      bookingPad.dispose();
       villa.merchRack.dispose();
       villa.audioProps.dispose();
       merchTextureCache.forEach((t) => t.dispose());
       merchTextureCache.clear();
       textures.disposeAll();
+      markers.forEach((m) => {
+        m.sprite.material.dispose();
+      });
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
@@ -2860,6 +3082,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           } else {
             m.material?.dispose?.();
           }
+        } else if ((obj as THREE.Sprite).isSprite) {
+          const sp = obj as THREE.Sprite;
+          sp.material?.dispose?.();
         }
       });
       starGeo.dispose();
@@ -2868,6 +3093,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       rainMat.dispose();
       reflections.dispose();
       renderer.dispose();
+      releaseCanvas(renderer.domElement);
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }

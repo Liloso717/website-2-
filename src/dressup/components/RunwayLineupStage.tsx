@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Heart,
   Pause,
   Play,
   RotateCw,
   ShoppingBag,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -309,12 +312,15 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
   const reducedMotion = useMemo(() => prefersReducedMotion(), []);
   const [isPlaying, setIsPlaying] = useState(!reducedMotion);
   const [manualAngleIdx, setManualAngleIdx] = useState<number | null>(null);
-  // "The Wears" outfit breakdown: a side column on wider screens. On phones it
-  // starts hidden so the catwalk (and the model on it) gets the full width,
-  // and opens over the catwalk when toggled.
+  // "The Wears" outfit breakdown: side column on wide desktop only; starts hidden below lg
+  // so the catwalk and walking model stay completely unobstructed until toggled.
   const [wearsOpen, setWearsOpen] = useState(
-    () => typeof window === 'undefined' || window.innerWidth >= 640
+    () => typeof window !== 'undefined' && window.innerWidth >= 1024
   );
+  // Collapsible bottom outfits selector: starts compact (1-line prev/next + Outfits button)
+  // so the outfits strip never stacks over or blocks the walking runway model.
+  const [outfitsOpen, setOutfitsOpen] = useState(false);
+  const activeLookBtnRef = useRef<HTMLButtonElement | null>(null);
   const [figure, setFigure] = useState(() => {
     const start = sampleWalk(
       reducedMotion ? MARK_REST_MS : 0,
@@ -482,6 +488,15 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
     paintWalk(cycleMsRef.current);
   }, [paintWalk, isPlaying, manualAngleIdx, activeIndex]);
 
+  useEffect(() => {
+    if (!outfitsOpen) return;
+    activeLookBtnRef.current?.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [activeIndex, outfitsOpen, reducedMotion]);
+
   // Itemized garments worn by the active walking model
   const wornPieces = useMemo(() => {
     const seen = new Set<string>();
@@ -538,6 +553,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
       onTickSound();
       setManualAngleIdx(null);
       manualIdxRef.current = null;
+      setOutfitsOpen(false);
       if (idx === activeIndex) {
         cycleMsRef.current = 0;
         playingRef.current = true;
@@ -643,18 +659,28 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
         >
           {/* Bold Condensed Headline + THE WEARS Toggle Subheader */}
           <div className="px-2 sm:px-3 pt-2 pb-1.5 sm:pt-2.5 sm:pb-2 shrink-0">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.h2
-                key={activeLook.id}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14 }}
-                className="font-display font-black text-[17px] min-[400px]:text-[19px] sm:text-[26px] md:text-[30px] leading-[0.88] uppercase tracking-[-0.04em] text-[#0E0E0E] break-words line-clamp-2"
+            <div className="flex items-start justify-between gap-1.5">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.h2
+                  key={activeLook.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.14 }}
+                  className="font-display font-black text-[17px] min-[400px]:text-[19px] sm:text-[26px] md:text-[30px] leading-[0.88] uppercase tracking-[-0.04em] text-[#0E0E0E] break-words line-clamp-2"
+                >
+                  {activeLook.isUserLive ? 'MRBIGGS717O' : activeLook.name}
+                </motion.h2>
+              </AnimatePresence>
+              <button
+                type="button"
+                onClick={() => setWearsOpen(false)}
+                aria-label="Hide outfit breakdown"
+                className="w-7 h-7 shrink-0 border border-[#0E0E0E]/25 bg-white hover:bg-[#0E0E0E] hover:text-white text-[#0E0E0E] flex items-center justify-center transition-colors cursor-pointer"
               >
-                {activeLook.isUserLive ? 'MRBIGGS717O' : activeLook.name}
-              </motion.h2>
-            </AnimatePresence>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
             <div className="mt-1 sm:mt-1.5 flex items-center justify-between gap-1">
               <div className="inline-flex items-center gap-1 sm:gap-1.5">
@@ -1030,7 +1056,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                 transformOrigin: 'center bottom',
                 willChange: 'transform, opacity',
               }}
-              className="relative h-[86%] sm:h-[90%] w-[96%] max-w-[560px] flex items-end justify-center pointer-events-auto cursor-pointer"
+              className="relative h-[92%] sm:h-[94%] w-[96%] max-w-[560px] flex items-end justify-center pointer-events-auto cursor-pointer"
             >
               {/* Dynamic Grounded Footstep Shadow */}
               <div
@@ -1099,39 +1125,31 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
             </div>
           </div>
 
-          {/* BOTTOM OF CATWALK: EDITORIAL PROGRESS RULE + CLICKABLE LOOK LINEUP STRIP */}
-          <div className="relative z-30 px-2 sm:px-3.5 pb-2 sm:pb-2.5 pt-1 bg-gradient-to-t from-[#090A0E] via-[#090A0E]/90 to-transparent">
-            <div className="w-full h-[2px] bg-white/15 overflow-hidden mb-2">
+          {/* BOTTOM OF CATWALK: SLIM PROGRESS RULE + COLLAPSIBLE SINGLE-ROW OUTFITS SELECTOR */}
+          <div className="relative z-30 shrink-0 px-2 sm:px-3.5 pb-1.5 sm:pb-2 pt-1 bg-gradient-to-t from-[#090A0E] via-[#090A0E]/88 to-transparent">
+            <div className="w-full h-[2px] bg-white/15 overflow-hidden mb-1.5">
               <div
                 ref={progressRef}
                 className="h-full bg-[#F5F4F0]"
               />
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-1.5">
-              <button
-                type="button"
-                onClick={() => onStepLook(-1)}
-                aria-label="Previous runway look"
-                className="w-7 h-8 sm:w-8 sm:h-9 border border-white/25 bg-black/40 hover:bg-[#F5F4F0] hover:text-[#0E0E0E] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-
-              <div className="flex-1 min-w-0 flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
+            {outfitsOpen && (
+              <div className="mb-1.5 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain no-scrollbar pb-0.5">
                 {looks.map((look, idx) => {
                   const isCurrent = idx === activeIndex;
                   return (
                     <button
                       key={look.id}
+                      ref={isCurrent ? activeLookBtnRef : null}
                       type="button"
                       onClick={() => handleJumpLook(idx)}
                       aria-current={isCurrent ? 'true' : undefined}
                       title={`Watch ${look.name} walk the runway`}
-                      className={`group shrink-0 h-8 sm:h-10 pl-1 pr-2 border inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                      className={`group shrink-0 h-9 sm:h-10 pl-1 pr-2 border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                         isCurrent
                           ? 'bg-[#F5F4F0] text-[#0E0E0E] border-[#F5F4F0]'
-                          : 'bg-black/45 hover:bg-white/15 text-white/85 hover:text-white border-white/20'
+                          : 'bg-black/60 hover:bg-white/15 text-white/85 hover:text-white border-white/25'
                       }`}
                     >
                       <div className="w-5 h-7 sm:w-6 sm:h-8 shrink-0 flex items-end justify-center overflow-hidden">
@@ -1148,7 +1166,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                         <div className="font-mono-tabular text-[9px] sm:text-[10px] font-black tracking-tight">
                           {String(idx + 1).padStart(2, '0')}
                         </div>
-                        <div className="text-[9px] sm:text-[10px] font-extrabold uppercase max-w-[54px] sm:max-w-[74px] truncate mt-0.5">
+                        <div className="text-[9px] sm:text-[10px] font-extrabold uppercase max-w-[68px] sm:max-w-[84px] truncate mt-0.5">
                           {look.name}
                         </div>
                       </div>
@@ -1156,14 +1174,53 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                   );
                 })}
               </div>
+            )}
+
+            <div className="flex items-center justify-between gap-1.5">
+              <button
+                type="button"
+                onClick={() => onStepLook(-1)}
+                aria-label="Previous runway look"
+                className="w-8 h-8 sm:w-9 sm:h-9 border border-white/25 bg-black/50 hover:bg-[#F5F4F0] hover:text-[#0E0E0E] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onTickSound();
+                  setOutfitsOpen((v) => !v);
+                }}
+                aria-expanded={outfitsOpen}
+                aria-label={outfitsOpen ? 'Hide outfits selector' : 'Browse runway outfits'}
+                className="flex-1 min-w-0 max-w-[320px] h-8 sm:h-9 px-2.5 border border-white/25 bg-black/55 hover:bg-white/15 text-white flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-mono-tabular text-[10px] font-black text-[#F5E4BC] shrink-0">
+                    {lookIndexPadded}/{lookCountPadded}
+                  </span>
+                  <span className="text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-wide truncate">
+                    {activeLook.name}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider text-[#F5E4BC] shrink-0">
+                  <span>{outfitsOpen ? 'Hide' : 'Outfits'}</span>
+                  {outfitsOpen ? (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  )}
+                </span>
+              </button>
 
               <button
                 type="button"
                 onClick={() => onStepLook(1)}
                 aria-label="Next runway look"
-                className="w-7 h-8 sm:w-8 sm:h-9 border border-white/25 bg-black/40 hover:bg-[#F5F4F0] hover:text-[#0E0E0E] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                className="w-8 h-8 sm:w-9 sm:h-9 border border-white/25 bg-black/50 hover:bg-[#F5F4F0] hover:text-[#0E0E0E] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>

@@ -18,10 +18,14 @@ import {
   Minus,
   Monitor,
   Music2,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
   Shirt,
   ShoppingBag,
+  SkipBack,
+  SkipForward,
   Smartphone,
   Music,
   Sparkles,
@@ -114,7 +118,8 @@ import {
   subscribeVirtualWallet,
   type VirtualWalletState,
 } from '../dressup/utils/virtualWallet';
-import { getItemById } from '../dressup/data/wardrobe';
+import { getItemById, WARDROBE_ITEMS } from '../dressup/data/wardrobe';
+import { getProductArtUrl } from '../dressup/data/productArt';
 import type { WardrobeItem } from '../dressup/types/wardrobe';
 import {
   CLOSET_LOOKS_UPDATED_EVENT,
@@ -173,6 +178,9 @@ export interface BiggsRoom3DModalProps {
   renderSocialApp?: () => React.ReactNode;
   onSocialOpenChange?: (open: boolean) => void;
   onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
+  onSyncAudioMode?: (mode: 'ipod' | 'radio') => void;
+  onRoomAudioActiveChange?: (active: boolean) => void;
+  isIpodWidgetExpanded?: boolean;
   memberHandle?: string;
   memberDisplayName?: string;
   profileWinsCount?: number;
@@ -270,6 +278,48 @@ function toShowroomMerchSpec(product: ShopProduct): ShowroomMerchSpec {
   };
 }
 
+const FALLBACK_LOCKER_JERSEY_IDS = [
+  'titan-615-jersey',
+  'titan-615-jersey-white',
+  'tiger-jersey-white-blue-red',
+  'tiger-jersey-blue-white-red',
+  'tiger-jersey-black-blue-red',
+] as const;
+
+function isJerseyShopProduct(product: ShopProduct): boolean {
+  const hay = `${product.title} ${product.productType ?? ''} ${product.itemId}`.toLowerCase();
+  if (!/\bjerseys?\b/.test(hay)) return false;
+  if (/\b(pants?|shorts?|boxers?|briefs?|beanies?|hats?|caps?|bandanas?|socks?)\b/.test(hay)) {
+    return false;
+  }
+  return true;
+}
+
+function buildLockerJerseySpecs(shopProducts: ShopProduct[]): ShowroomMerchSpec[] {
+  const specs: ShowroomMerchSpec[] = shopProducts
+    .filter(isJerseyShopProduct)
+    .map(toShowroomMerchSpec);
+  const seen = new Set(specs.map((s) => s.itemId));
+
+  for (const id of FALLBACK_LOCKER_JERSEY_IDS) {
+    if (specs.length >= 5) break;
+    if (seen.has(id)) continue;
+    const item = WARDROBE_ITEMS.find((w) => w.id === id);
+    const artUrl = getProductArtUrl(id);
+    if (!item || !artUrl) continue;
+    seen.add(id);
+    specs.push({
+      itemId: item.id,
+      title: item.name,
+      category: 'tops',
+      isLongSleeve: item.merchCategory === 'long-sleeve-shirts' || id.startsWith('tiger-jersey-'),
+      frontImageUrl: artUrl,
+      priceLabel: item.price > 0 ? `$${item.price}` : undefined,
+    });
+  }
+  return specs.slice(0, 5);
+}
+
 function SunIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -316,6 +366,9 @@ export function BiggsRoom3DModal({
   renderSocialApp,
   onSocialOpenChange,
   onOpenIpodWidget,
+  onSyncAudioMode,
+  onRoomAudioActiveChange,
+  isIpodWidgetExpanded = false,
   memberHandle,
   memberDisplayName,
   profileWinsCount = 0,
@@ -327,7 +380,20 @@ export function BiggsRoom3DModal({
   audioRef.current = audio;
   const onOpenIpodWidgetRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onOpenIpodWidget);
   onOpenIpodWidgetRef.current = onOpenIpodWidget;
+  const onSyncAudioModeRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onSyncAudioMode);
+  onSyncAudioModeRef.current = onSyncAudioMode;
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
+
+  useEffect(() => {
+    onRoomAudioActiveChange?.(activeAudioDevice !== null);
+    return () => {
+      onRoomAudioActiveChange?.(false);
+    };
+  }, [activeAudioDevice, onRoomAudioActiveChange]);
+
+  useEffect(() => {
+    controllerRef.current?.setAudioWidgetOpen?.(isIpodWidgetExpanded);
+  }, [isIpodWidgetExpanded]);
 
   // The Dress-Up Game opens right here at the mirror; the villa waits behind it
   const [dressUp, setDressUp] = useState<{ itemId: string | null; seq: number } | null>(null);
@@ -411,6 +477,9 @@ export function BiggsRoom3DModal({
   const shopProducts = useShopProducts();
   const shopProductsRef = useRef<ShopProduct[]>(shopProducts);
   shopProductsRef.current = shopProducts;
+  const lockerJerseySpecs = useMemo(() => buildLockerJerseySpecs(shopProducts), [shopProducts]);
+  const lockerJerseySpecsRef = useRef<ShowroomMerchSpec[]>(lockerJerseySpecs);
+  lockerJerseySpecsRef.current = lockerJerseySpecs;
 
   const [activityMode, setActivityMode] = useState<BiggsActivityMode>('showroom');
   const [outfit, setOutfit] = useState<BiggsOutfitId>('teal-tank');
@@ -427,8 +496,8 @@ export function BiggsRoom3DModal({
     if (snapshot.povMode === 'third-person') controllerRef.current?.setCameraPreset(cameraPreset);
   };
   const promptRef = useRef<HTMLDivElement | null>(null);
+  const lastPromptLabelRef = useRef<string | null>(null);
   const [promptLabel, setPromptLabel] = useState<string | null>(null);
-  const [now, setNow] = useState<Date>(() => new Date());
   const [toast, setToast] = useState<string | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [webglRetrySeq, setWebglRetrySeq] = useState(0);
@@ -510,15 +579,31 @@ export function BiggsRoom3DModal({
     window.addEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncCloset);
     window.addEventListener(LOCKER_UPDATED_EVENT, syncLocker);
     const unsubWallet = subscribeVirtualWallet(syncWallet);
-    const timer = window.setInterval(() => setCareerNow(Date.now()), 1000);
     return () => {
       window.removeEventListener(CAREER_UPDATED_EVENT, syncCareer);
       window.removeEventListener(CLOSET_LOOKS_UPDATED_EVENT, syncCloset);
       window.removeEventListener(LOCKER_UPDATED_EVENT, syncLocker);
       unsubWallet();
-      window.clearInterval(timer);
     };
   }, []);
+
+  // Only tick the 1s energy countdown while energy is regenerating or the Career sheet is open
+  const needsCareerTick = careerLive.energy < careerMaxEnergy || Boolean(careerTab);
+  useEffect(() => {
+    if (!needsCareerTick) return;
+    const tick = () => {
+      if (!document.hidden) setCareerNow(Date.now());
+    };
+    const timer = window.setInterval(tick, 1000);
+    const onVisibility = () => {
+      if (!document.hidden) setCareerNow(Date.now());
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [needsCareerTick]);
 
   // Sync career energy ratio into Biggs's 3D hovering emerald crystal (Plumbob)
   useEffect(() => {
@@ -769,12 +854,6 @@ export function BiggsRoom3DModal({
     };
   }, []);
 
-  // Live clock tick
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
   // Auto-fade subtle control hint
   useEffect(() => {
     const t = window.setTimeout(() => setShowHint(false), 6500);
@@ -816,10 +895,17 @@ export function BiggsRoom3DModal({
         setCareerTab(null);
         setActiveAudioDevice(null);
         const list = shopProductsRef.current;
+        const matchedIdx = merchItemId
+          ? list.findIndex((p) => p.itemId === merchItemId)
+          : -1;
+        // Built-in jersey cutouts (when not a live Shopify SKU) open directly on Biggs in Dress-Up
+        if (merchItemId && matchedIdx < 0 && lockerJerseySpecsRef.current.some((s) => s.itemId === merchItemId)) {
+          if (onOpenDressUpWithItem) {
+            onOpenDressUpWithItem(merchItemId);
+          }
+          return;
+        }
         if (list.length > 0) {
-          const matchedIdx = merchItemId
-            ? list.findIndex((p) => p.itemId === merchItemId)
-            : -1;
           const idx =
             matchedIdx >= 0
               ? matchedIdx
@@ -860,7 +946,11 @@ export function BiggsRoom3DModal({
       onPromptUpdate: (prompt) => {
         const el = promptRef.current;
         if (el && prompt) el.style.transform = `translate3d(${prompt.x.toFixed(1)}px, ${prompt.y.toFixed(1)}px, 0)`;
-        setPromptLabel(prompt?.label ?? null);
+        const nextLabel = prompt?.label ?? null;
+        if (nextLabel !== lastPromptLabelRef.current) {
+          lastPromptLabelRef.current = nextLabel;
+          setPromptLabel(nextLabel);
+        }
       },
       onPhoneReady: () => {
         playIpodSound('select');
@@ -879,15 +969,16 @@ export function BiggsRoom3DModal({
         setLookbookOpen(false);
         setClothingHudActive(false);
         setActiveAudioDevice(device);
-        onOpenIpodWidgetRef.current?.(device);
+        // Sync widget mode quietly & keep the full widget collapsed so Biggs interacting with the 3D iPod/Radio stays completely unobstructed
+        onSyncAudioModeRef.current?.(device);
         const liveAudio = audioRef.current;
         if (liveAudio && !liveAudio.isPlaying) {
           liveAudio.onTogglePlay();
         }
         pushToast(
           device === 'radio'
-            ? 'WCLUB 717 FM Radio · Opened iPod Audio Widget'
-            : 'Biggs Classic iPod · Opened iPod Audio Widget'
+            ? 'Biggs is tuning WCLUB 717 FM Radio'
+            : 'Biggs picked up his Classic iPod · Use controls below'
         );
       },
       onPlayerOverheadUpdate: (anchor: PlayerOverheadScreenAnchor) => {
@@ -910,9 +1001,9 @@ export function BiggsRoom3DModal({
     controllerRef.current = ctrl;
     ctrl.setCareerEnergyRatio?.(careerEnergyRatio);
 
-    // Immediately populate the 3D Glass Jewelry-Case Lockers (Biggs stays free-roaming until user taps a piece)
-    if (shopProductsRef.current.length > 0 && typeof ctrl.setShowroomCatalog === 'function') {
-      ctrl.setShowroomCatalog(shopProductsRef.current.map(toShowroomMerchSpec));
+    // Immediately populate the 3D Glass Jewelry-Case Lockers with transparent cutouts of jerseys only
+    if (lockerJerseySpecsRef.current.length > 0 && typeof ctrl.setShowroomCatalog === 'function') {
+      ctrl.setShowroomCatalog(lockerJerseySpecsRef.current);
     }
 
     return () => {
@@ -924,11 +1015,11 @@ export function BiggsRoom3DModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [webglRetrySeq]);
 
-  // Populate 3D Glass Jewelry-Case Locker bays whenever live Shopify catalog arrives
+  // Populate 3D Glass Jewelry-Case Locker bays whenever live Shopify jersey catalog updates
   useEffect(() => {
-    if (shopProducts.length === 0) return;
-    controllerRef.current?.setShowroomCatalog?.(shopProducts.map(toShowroomMerchSpec));
-  }, [shopProducts]);
+    if (lockerJerseySpecs.length === 0) return;
+    controllerRef.current?.setShowroomCatalog?.(lockerJerseySpecs);
+  }, [lockerJerseySpecs]);
 
   // Sync live site runtime status into the 3D scene
   useEffect(() => {
@@ -1118,85 +1209,88 @@ export function BiggsRoom3DModal({
   };
 
   // Game-style keyboard shortcuts (1/2/3 POV, E Try On, F Flip, Q Put Down & Roam, ←/→ Cycle Piece, Esc Close)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+      return;
+    }
+    if (quickBooking) return; // the form handles its own keys
+    if (isPanelOpen) {
+      // The page on top has its own shortcuts; Escape steps back into the villa
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        if (socialOpen) closeSocial();
+        else if (booking) closeBooking();
+        else closeDressUp();
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (anglesOpen) {
+        e.preventDefault();
+        setAnglesOpen(false);
         return;
       }
-      if (quickBooking) return; // the form handles its own keys
-      if (isPanelOpen) {
-        // The page on top has its own shortcuts; Escape steps back into the villa
-        if (e.key === 'Escape' && !e.defaultPrevented) {
-          e.preventDefault();
-          if (socialOpen) closeSocial();
-          else if (booking) closeBooking();
-          else closeDressUp();
-        }
+      if (activeAudioDevice) {
+        setActiveAudioDevice(null);
+        controllerRef.current?.setAudioInteraction?.(null);
         return;
       }
-      if (e.key === 'Escape') {
-        if (anglesOpen) {
-          e.preventDefault();
-          setAnglesOpen(false);
-          return;
-        }
-        if (activeAudioDevice) {
-          setActiveAudioDevice(null);
-          controllerRef.current?.setAudioInteraction?.(null);
-          return;
-        }
-        if (snapshot.holdingBookingFolder) {
-          e.preventDefault();
-          controllerRef.current?.putAwayBookingFolder();
-          return;
-        }
-        if (bagDrawerOpen) {
-          setBagDrawerOpen(false);
-          return;
-        }
-        if (isClothingHudVisible) {
-          handlePutDownAndRoam();
-          return;
-        }
-        onClose();
+      if (snapshot.holdingBookingFolder) {
+        e.preventDefault();
+        controllerRef.current?.putAwayBookingFolder();
         return;
       }
-      if (e.key === '1') {
-        handleSetPovMode('first-person');
+      if (bagDrawerOpen) {
+        setBagDrawerOpen(false);
         return;
       }
-      if (e.key === '2') {
-        handleSetPovMode('second-person');
-        return;
-      }
-      if (e.key === '3') {
-        handleSetPovMode('third-person');
-        return;
-      }
-      if (promptLabel && e.key.toLowerCase() === 'e') {
-        controllerRef.current?.usePrompt();
-        return;
-      }
-      if (!isClothingHudVisible || !selectedProduct || !selectedSpec) return;
-      const lower = e.key.toLowerCase();
-      if (lower === 'e') {
-        handleTryOnSelected();
-      } else if (lower === 'f' && selectedSpec.backImageUrl && snapshot.holdingItemId === selectedProduct.itemId) {
-        handleToggleFlip();
-      } else if (lower === 'q') {
+      if (isClothingHudVisible) {
         handlePutDownAndRoam();
-      } else if (lower === 'b') {
-        handleAddSelectedToBag();
-      } else if (e.key === 'ArrowLeft') {
-        handleCycleSinglePiece(-1);
-      } else if (e.key === 'ArrowRight') {
-        handleCycleSinglePiece(1);
+        return;
       }
-    };
+      onClose();
+      return;
+    }
+    if (e.key === '1') {
+      handleSetPovMode('first-person');
+      return;
+    }
+    if (e.key === '2') {
+      handleSetPovMode('second-person');
+      return;
+    }
+    if (e.key === '3') {
+      handleSetPovMode('third-person');
+      return;
+    }
+    if (promptLabel && e.key.toLowerCase() === 'e') {
+      controllerRef.current?.usePrompt();
+      return;
+    }
+    if (!isClothingHudVisible || !selectedProduct || !selectedSpec) return;
+    const lower = e.key.toLowerCase();
+    if (lower === 'e') {
+      handleTryOnSelected();
+    } else if (lower === 'f' && selectedSpec.backImageUrl && snapshot.holdingItemId === selectedProduct.itemId) {
+      handleToggleFlip();
+    } else if (lower === 'q') {
+      handlePutDownAndRoam();
+    } else if (lower === 'b') {
+      handleAddSelectedToBag();
+    } else if (e.key === 'ArrowLeft') {
+      handleCycleSinglePiece(-1);
+    } else if (e.key === 'ArrowRight') {
+      handleCycleSinglePiece(1);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyHandlerRef.current(e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   const checkoutLines = useMemo<ShopLine[]>(() => {
     return bagItems
@@ -1259,9 +1353,6 @@ export function BiggsRoom3DModal({
   const pillActive = isDarkSky
     ? 'bg-white text-slate-950 shadow-sm'
     : 'bg-slate-900 text-white shadow-sm';
-
-  const clockTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const clockDate = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 
   const statusDotColor =
     snapshot.resolvedPose === 'sleep'
@@ -1436,7 +1527,7 @@ export function BiggsRoom3DModal({
         };
 
         return (
-          <div className="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 p-2.5 sm:p-3.5">
+          <div className="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-3.5 sm:pb-3.5 sm:pt-[max(0.875rem,env(safe-area-inset-top))]">
             {/* Single Blended Status + Career Pill */}
             <div
               role="group"
@@ -1552,7 +1643,7 @@ export function BiggsRoom3DModal({
               <button
                 type="button"
                 onClick={handleCycleWeather}
-                className={`border rounded-full px-2.5 py-1.5 text-[11px] font-semibold flex items-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
+                className={`border rounded-full min-h-[36px] min-w-[36px] px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
                 title={`Weather: ${WEATHER_LABELS[weatherMode]}`}
               >
                 {weatherMode === 'rain' ? (
@@ -1569,7 +1660,7 @@ export function BiggsRoom3DModal({
                 <button
                   type="button"
                   onClick={() => handleOpenShowroomShop('bag')}
-                  className={`border rounded-full px-2 py-1.5 text-[11px] font-semibold flex items-center gap-1 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${
+                  className={`border rounded-full min-h-[36px] min-w-[36px] px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${
                     bagDrawerOpen
                       ? 'bg-emerald-600 text-white border-emerald-500'
                       : glassSurface
@@ -1589,11 +1680,11 @@ export function BiggsRoom3DModal({
                   onTriggerHaptic?.(8);
                   onClose();
                 }}
-                className={`border rounded-full p-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
+                className={`border rounded-full min-h-[36px] min-w-[36px] p-2 flex items-center justify-center shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
                 aria-label="Close 3D Room"
                 title="Close 3D Room"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -1631,24 +1722,84 @@ export function BiggsRoom3DModal({
       )}
 
       {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
-      <div className="pointer-events-none fixed bottom-[64px] md:bottom-5 left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]">
-        {activeAudioDevice && onOpenIpodWidget && (
+      <div
+        className={`pointer-events-none fixed ${
+          activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-[64px] md:bottom-5'
+        } left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
+      >
+        {activeAudioDevice && onOpenIpodWidget && !isIpodWidgetExpanded && (
           <div
-            className={`pointer-events-auto flex items-center gap-1.5 border rounded-full px-2.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] ${glassSurface}`}
+            className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2.5 pr-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-[96vw] ${glassSurface}`}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="text-[11px] font-semibold whitespace-nowrap">
-              {activeAudioDevice === 'radio' ? 'Biggs tuning Radio' : 'Biggs holding iPod'}
-            </span>
+            <Music2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <div className="min-w-0 max-w-[104px] sm:max-w-[155px] leading-tight pr-0.5">
+              <div className="text-[11px] font-bold truncate">
+                {audio?.trackTitle || (activeAudioDevice === 'radio' ? 'WCLUB 717 FM' : 'Classic iPod')}
+              </div>
+              <div className={`text-[9.5px] font-semibold truncate ${subText}`}>
+                {activeAudioDevice === 'radio' ? 'Tuning Radio' : 'Holding iPod'}
+              </div>
+            </div>
+            {audio && (
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(6);
+                    playIpodSound(activeAudioDevice === 'radio' ? 'radioStatic' : 'click', { enabled: true });
+                    audio.onPrevTrack();
+                    controllerRef.current?.triggerAudioGesture?.(
+                      activeAudioDevice === 'radio' ? 'tune' : 'scroll'
+                    );
+                  }}
+                  aria-label="Previous track"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                >
+                  <SkipBack className="w-3.5 h-3.5 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    playIpodSound('select', { enabled: true });
+                    audio.onTogglePlay();
+                    controllerRef.current?.triggerAudioGesture?.('press');
+                  }}
+                  aria-label={audio.isPlaying ? 'Pause music' : 'Play music'}
+                  className="w-9 h-9 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer active:scale-95 transition-transform shrink-0"
+                >
+                  {audio.isPlaying ? (
+                    <Pause className="w-3.5 h-3.5 fill-current" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(6);
+                    playIpodSound(activeAudioDevice === 'radio' ? 'radioStatic' : 'click', { enabled: true });
+                    audio.onNextTrack();
+                    controllerRef.current?.triggerAudioGesture?.(
+                      activeAudioDevice === 'radio' ? 'tune' : 'scroll'
+                    );
+                  }}
+                  aria-label="Next track"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                >
+                  <SkipForward className="w-3.5 h-3.5 fill-current" />
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => {
                 onTriggerHaptic?.(8);
                 onOpenIpodWidget(activeAudioDevice);
               }}
-              className="px-2 py-0.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-400 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+              className="min-h-[36px] px-2.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-400 text-[10.5px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
-              {activeAudioDevice === 'radio' ? 'Radio Widget' : 'iPod Widget'}
+              Widget
             </button>
             <button
               type="button"
@@ -1657,9 +1808,9 @@ export function BiggsRoom3DModal({
                 setActiveAudioDevice(null);
                 controllerRef.current?.setAudioInteraction?.(null);
               }}
-              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${pillIdle}`}
+              className={`min-h-[36px] px-2.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors whitespace-nowrap shrink-0 ${pillIdle}`}
             >
-              {activeAudioDevice === 'radio' ? 'Step Back' : 'Put Down'}
+              {activeAudioDevice === 'radio' ? 'Done' : 'Put Down'}
             </button>
           </div>
         )}
@@ -1739,10 +1890,10 @@ export function BiggsRoom3DModal({
                           <button
                             type="button"
                             onClick={() => setBagItems(updateStorefrontBagItemQty(entry.key, -1))}
-                            className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer ${pillIdle}`}
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer ${pillIdle}`}
                             aria-label="Decrease quantity"
                           >
-                            <Minus className="w-3 h-3" />
+                            <Minus className="w-3.5 h-3.5" />
                           </button>
                           <span className="text-xs font-bold w-5 text-center tabular-nums">
                             {entry.qty}
@@ -1750,18 +1901,18 @@ export function BiggsRoom3DModal({
                           <button
                             type="button"
                             onClick={() => setBagItems(updateStorefrontBagItemQty(entry.key, 1))}
-                            className={`w-6 h-6 rounded-md flex items-center justify-center cursor-pointer ${pillIdle}`}
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer ${pillIdle}`}
                             aria-label="Increase quantity"
                           >
-                            <Plus className="w-3 h-3" />
+                            <Plus className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setBagItems(removeStorefrontBagItem(entry.key))}
-                            className="w-6 h-6 rounded-md flex items-center justify-center cursor-pointer text-rose-500 hover:bg-rose-500/10"
+                            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer text-rose-500 hover:bg-rose-500/10"
                             aria-label="Remove item"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1800,6 +1951,8 @@ export function BiggsRoom3DModal({
                 <img
                   src={getShopThumbUrl(selectedProduct)}
                   alt={selectedProduct.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-contain p-0.5"
                 />
               </div>

@@ -2476,9 +2476,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         )}
         </div>
 
-        {/* Docked Side-by-Side Fits & Pieces Sidebar (Right Section on Mobile & Desktop) */}
+        {/* Docked Side-by-Side Fits & Pieces Sidebar (Right Section on Mobile & Desktop; hidden on live Runway) */}
         <AnimatePresence initial={false}>
-          {isWardrobeOpen && !isPhotoMode && (
+          {isWardrobeOpen && !isPhotoMode && formation !== 'rollcall' && (
             <motion.aside
               key="wardrobe-drawer"
               initial={{ opacity: 0, x: 24 }}

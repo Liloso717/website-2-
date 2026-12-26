@@ -173,8 +173,8 @@ export const StudioTooltip: React.FC<StudioTooltipProps> = ({
     const initialModalCount = getModalDialogs().length;
     const handleDismiss = () => closeImmediately();
 
-    window.addEventListener('scroll', handleDismiss, true);
-    window.addEventListener('resize', handleDismiss);
+    window.addEventListener('scroll', handleDismiss, { capture: true, passive: true });
+    window.addEventListener('resize', handleDismiss, { passive: true });
 
     let observer: MutationObserver | null = null;
     if (typeof MutationObserver !== 'undefined' && document.body) {

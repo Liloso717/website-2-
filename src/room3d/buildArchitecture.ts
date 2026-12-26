@@ -17,6 +17,7 @@ export interface InteractiveZoneHit {
 export interface LockerBayHandle {
   index: number;
   worldX: number;
+  bayGroup: THREE.Group;
   garmentMesh: THREE.Mesh;
   garmentMat: THREE.MeshStandardMaterial;
   accentMat: THREE.MeshStandardMaterial;
@@ -395,7 +396,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     color: 0xf4eee0,
     roughness: 0.85,
   });
-  const lockerFallbackColors = [0x1ea99f, 0xf2e7d0, 0xd92838, 0x24344d, 0xd8b15a];
   const lockerXPositions = [1.02, 1.66, 3.46, 4.10, 4.74];
 
   lockerXPositions.forEach((lx, bayIdx) => {
@@ -431,24 +431,36 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     ledBar.position.set(0, bayH - 0.14, 0.04);
     bayGroup.add(ledBar);
 
-    // Chrome hanging rod inside the glass locker
+    // Chrome hanging rod + miniature brushed-gold hanger inside the glass locker
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, bayW - 0.09, 10), chromeMat);
     rod.rotation.z = Math.PI / 2;
     rod.position.set(0, 1.66, -0.02);
     bayGroup.add(rod);
 
-    // Live-texturable hanging garment display panel inside each glass locker bay
+    const hangerHook = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.085, 8), brushedGoldMat);
+    hangerHook.position.set(0, 1.62, -0.015);
+    const hangerLeft = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.012), brushedGoldMat);
+    hangerLeft.position.set(-0.068, 1.565, -0.015);
+    hangerLeft.rotation.z = 0.24;
+    const hangerRight = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.012), brushedGoldMat);
+    hangerRight.position.set(0.068, 1.565, -0.015);
+    hangerRight.rotation.z = -0.24;
+    bayGroup.add(hangerHook, hangerLeft, hangerRight);
+
+    // Live-texturable transparent cutout hanging jersey display inside each glass locker bay
     const garmentMat = new THREE.MeshStandardMaterial({
-      color: lockerFallbackColors[bayIdx % lockerFallbackColors.length],
+      color: 0xffffff,
       roughness: 0.72,
       metalness: 0.02,
       transparent: true,
-      alphaTest: 0.15,
+      alphaTest: 0.25,
       side: THREE.DoubleSide,
     });
-    const garmentMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), garmentMat);
-    garmentMesh.position.set(0, 1.24, -0.01);
-    garmentMesh.castShadow = true;
+    const garmentMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), garmentMat);
+    garmentMesh.scale.set(0.42, 0.56, 1);
+    garmentMesh.position.set(0, 1.28, -0.01);
+    garmentMesh.castShadow = false;
+    garmentMesh.visible = false;
     bayGroup.add(garmentMesh);
 
     // Transparent glass vitrine door + brushed-gold vertical frame strips + gold pull handle
@@ -462,7 +474,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     );
 
     bayGroup.userData.villaAction = 'showroom';
-    bayGroup.userData.villaLabel = `Glass Locker #${bayIdx + 1}`;
+    bayGroup.userData.villaLabel = `Jersey Locker #${bayIdx + 1}`;
     bayGroup.userData.lockerBayIndex = bayIdx;
     interactables.push(bayGroup);
     group.add(bayGroup);
@@ -470,6 +482,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     lockerBays.push({
       index: bayIdx,
       worldX: lx,
+      bayGroup,
       garmentMesh,
       garmentMat,
       accentMat,

@@ -2722,12 +2722,14 @@ async function startServer() {
           return;
         }
         const cacheKey = `${encoding}:${resolved}`;
+        const etag = `W/"${stats.size.toString(16)}-${Math.floor(stats.mtimeMs).toString(16)}-${encoding}"`;
         const cached = compressedAssetCache.get(cacheKey);
-        const sendCompressed = (buf: Buffer) => {
+        const setStaticHeaders = () => {
           res.setHeader('Content-Type', contentType);
           res.setHeader('Content-Encoding', encoding);
           res.setHeader('Vary', 'Accept-Encoding');
-          res.setHeader('Content-Length', String(buf.length));
+          res.setHeader('ETag', etag);
+          res.setHeader('X-Content-Type-Options', 'nosniff');
           if (ext === '.html') {
             res.setHeader('Cache-Control', 'no-cache');
           } else if (resolved.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`) ||
@@ -2737,6 +2739,18 @@ async function startServer() {
           } else if (resolved.includes(`${path.sep}assets${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
+        };
+
+        const ifNoneMatch = req.headers['if-none-match'];
+        if (typeof ifNoneMatch === 'string' && ifNoneMatch.includes(etag)) {
+          setStaticHeaders();
+          res.status(304).end();
+          return;
+        }
+
+        const sendCompressed = (buf: Buffer) => {
+          setStaticHeaders();
+          res.setHeader('Content-Length', String(buf.length));
           res.status(200);
           if (req.method === 'HEAD') {
             res.end();
@@ -2787,6 +2801,7 @@ async function startServer() {
         etag: true,
         lastModified: true,
         setHeaders(res, filePath) {
+          res.setHeader('X-Content-Type-Options', 'nosniff');
           if (filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-cache');
           } else if (filePath.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`) ||
@@ -2830,6 +2845,20 @@ async function startServer() {
     app.use(
       '/assets/dressup-3d',
       express.static(path.resolve(__dirname, 'public', 'assets', 'dressup-3d'), {
+        etag: true,
+        lastModified: true,
+        maxAge: '1d',
+        setHeaders(res) {
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=86400, stale-while-revalidate=604800'
+          );
+        },
+      })
+    );
+    app.use(
+      '/assets/dressup-hd',
+      express.static(path.resolve(__dirname, 'public', 'assets', 'dressup-hd'), {
         etag: true,
         lastModified: true,
         maxAge: '1d',

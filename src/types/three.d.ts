@@ -237,6 +237,14 @@ declare module 'three' {
     [key: string]: any;
     constructor(...args: any[]);
   }
+  export class Matrix3 {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
+  export class Matrix4 {
+    [key: string]: any;
+    constructor(...args: any[]);
+  }
   export class Box3 {
     [key: string]: any;
     constructor(...args: any[]);

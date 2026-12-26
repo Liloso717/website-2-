@@ -1,8 +1,16 @@
 @import "tailwindcss";
 @source not "../src/data";
+@source not "../src/room3d";
+@source not "../src/services";
 @source not "../server.ts";
 @source not "../public";
 @source not "../scripts";
+@source not "../firestore.rules";
+@source not "../firebase-blueprint.json";
+@source not "../bun.lock";
+@source not "../metadata.json";
+@source not "../README.md";
+@source not "../.aistudio";
 
 :root {
   --font-heading: 'Syne', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -52,8 +60,10 @@
 
 html {
   overflow-x: clip;
+  overscroll-behavior-x: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -63,6 +73,7 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: clip;
+  overscroll-behavior-x: none;
   overscroll-behavior-y: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -431,9 +442,8 @@ html[data-scrolling="true"] .compass-scroll-spin {
 }
 
 /* Mobile & Touch-First Enhancements */
-html {
-  -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: transparent;
+.select-none {
+  -webkit-touch-callout: none;
 }
 
 button, a, [role="button"], input[type="range"] {
@@ -1928,6 +1938,10 @@ button, a, [role="button"], input[type="range"] {
     transition-duration: 0.01ms !important;
   }
   .animate-spin-vinyl,
+  .animate-cursor-blink,
+  .voice-eq-bar-1,
+  .voice-eq-bar-2,
+  .voice-eq-bar-3,
   .glass-star-spin,
   .glass-star-glint-a,
   .glass-star-glint-b,
