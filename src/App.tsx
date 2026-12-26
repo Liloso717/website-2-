@@ -394,6 +394,10 @@ export default function App() {
   );
   const [ipodBringUpSeq, setIpodBringUpSeq] = useState(0);
   const [ipodExpandSeq, setIpodExpandSeq] = useState(0);
+  const [roomIpodModeRequest, setRoomIpodModeRequest] = useState<{
+    mode: 'ipod' | 'radio';
+    seq: number;
+  } | null>(null);
   const [openBagDrawerOnShop, setOpenBagDrawerOnShop] = useState(() => {
     // ?view=bag and Shop Later cart links (?cart=...) open the shop straight on the bag
     if (typeof window === 'undefined') return false;
@@ -889,7 +893,13 @@ export default function App() {
   // Load the docked Classic iPod player lazily after the first screen appears (or immediately if opened/playing)
   useEffect(() => {
     if (ipodDeferredReady) return;
-    if (ipodExpandSeq > 0 || ipodBringUpSeq > 0 || isPlaying || activeModal === 'music') {
+    if (
+      ipodExpandSeq > 0 ||
+      ipodBringUpSeq > 0 ||
+      isPlaying ||
+      activeModal === 'music' ||
+      activeModal === 'room'
+    ) {
       setIpodDeferredReady(true);
       return;
     }
@@ -4895,6 +4905,11 @@ export default function App() {
                     setActiveModal('media');
                     triggerHaptic(8);
                   }}
+                  onOpenIpodWidget={(mode) => {
+                    setIpodDeferredReady(true);
+                    setRoomIpodModeRequest((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }));
+                    setIpodExpandSeq((s) => s + 1);
+                  }}
                   memberHandle={listenerProfile?.handle}
                   memberDisplayName={listenerProfile?.displayName || currentUser?.displayName || ''}
                   profileWinsCount={listenerProfile?.winsCount ?? 0}
@@ -4902,6 +4917,8 @@ export default function App() {
                   runtimeSync={{
                     isPlayingMusic: isPlaying,
                     currentTrackTitle: trackInfo?.title,
+                    currentTrackArtist: trackInfo?.artist,
+                    playbackPercent: playbackProgress.percent,
                     activeVisitorsCount: activePresenceRecords.length,
                     completedTasksCount: listenerProfile?.completedTaskIds?.length ?? 0,
                     userDisplayName: listenerProfile?.displayName || currentUser?.displayName || undefined,
@@ -5618,13 +5635,13 @@ export default function App() {
               pendingBooking ||
                 mobileMenuOpen ||
                 siteSearchOpen ||
-                activeModal === 'shop' ||
-                activeModal === 'room'
+                activeModal === 'shop'
             )}
             isModalOpen={Boolean(activeModal)}
             isMusicModalOpen={activeModal === 'music'}
             bringUpTrigger={ipodBringUpSeq}
             expandWidgetTrigger={ipodExpandSeq}
+            requestedWidgetMode={roomIpodModeRequest}
             savedTrackIds={savedTrackIds}
             copiedKey={copiedKey}
             shuffleMode={shuffleMode}
@@ -5632,7 +5649,12 @@ export default function App() {
             songRatings={songRatings}
             onToggleSaveTrack={toggleSaveTrack}
             onShareTrack={handleShareTrack}
-            onToggleShuffleMode={toggleShuffleMode}
+            onToggleShuffleMode={(e) => {
+              toggleShuffleMode(e);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'press' }));
+              }
+            }}
             onToggleAutoAdvanceQueue={toggleAutoAdvanceQueue}
             onRateSong={handleRateSong}
             onWheelDiscover={handleWheelDiscover}
@@ -5644,23 +5666,38 @@ export default function App() {
             onPrevTrack={() => {
               prevTrack();
               triggerHaptic(8);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'scroll' }));
+              }
             }}
             onNextTrack={() => {
               nextTrack();
               triggerHaptic(10);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'scroll' }));
+              }
             }}
             onTogglePlay={(e) => {
               togglePlayMusic(e);
               triggerHaptic(10);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'press' }));
+              }
             }}
             onSelectTrack={(idx) => {
               selectSoundCloudTrack(idx, true);
               triggerHaptic(10);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'tune' }));
+              }
             }}
             onSeekBarClick={handleSeekBarClick}
             onToggleMute={() => {
               toggleMuteVolume();
               triggerHaptic(8);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'press' }));
+              }
             }}
             onVolumeChange={handleVolumeChange}
             onTriggerHaptic={triggerHaptic}

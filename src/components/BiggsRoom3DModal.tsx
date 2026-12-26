@@ -146,6 +146,7 @@ export interface BiggsRoom3DModalProps {
   onTriggerHaptic?: (pattern?: number | number[]) => void;
   onOpenDressUpWithItem?: (itemId: string) => void;
   onOpenSocialApp?: () => void;
+  onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
   memberHandle?: string;
   memberDisplayName?: string;
   profileWinsCount?: number;
@@ -279,6 +280,7 @@ export function BiggsRoom3DModal({
   onTriggerHaptic,
   onOpenDressUpWithItem,
   onOpenSocialApp,
+  onOpenIpodWidget,
   memberHandle,
   memberDisplayName,
   profileWinsCount = 0,
@@ -288,6 +290,8 @@ export function BiggsRoom3DModal({
   const overheadBadgeRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<VillaAudioControllerProps | undefined>(audio);
   audioRef.current = audio;
+  const onOpenIpodWidgetRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onOpenIpodWidget);
+  onOpenIpodWidgetRef.current = onOpenIpodWidget;
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
 
   const shopProducts = useShopProducts();
@@ -711,14 +715,15 @@ export function BiggsRoom3DModal({
         setLookbookOpen(false);
         setClothingHudActive(false);
         setActiveAudioDevice(device);
+        onOpenIpodWidgetRef.current?.(device);
         const liveAudio = audioRef.current;
         if (liveAudio && !liveAudio.isPlaying) {
           liveAudio.onTogglePlay();
         }
         pushToast(
           device === 'radio'
-            ? 'WCLUB 717 FM Radio · Playing website tracks'
-            : 'Biggs Classic iPod · Browse website songs'
+            ? 'WCLUB 717 FM Radio · Opened iPod Audio Widget'
+            : 'Biggs Classic iPod · Opened iPod Audio Widget'
         );
       },
       onPlayerOverheadUpdate: (anchor: PlayerOverheadScreenAnchor) => {
@@ -761,6 +766,18 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setRuntimeSync(runtimeSync);
   }, [runtimeSync]);
+
+  // Forward website ClassicIpodPlayer button clicks into Biggs's 3D human hand & radio knob animations
+  useEffect(() => {
+    const onGesture = (event: Event) => {
+      const detail = (event as CustomEvent<'scroll' | 'press' | 'tune'>).detail;
+      if (detail === 'scroll' || detail === 'press' || detail === 'tune') {
+        controllerRef.current?.triggerAudioGesture?.(detail);
+      }
+    };
+    window.addEventListener('wclub-room-audio-gesture', onGesture);
+    return () => window.removeEventListener('wclub-room-audio-gesture', onGesture);
+  }, []);
 
   // Keep clothing HUD strictly tied to active clothing interaction
   const isClothingHudVisible =
@@ -1102,6 +1119,27 @@ export function BiggsRoom3DModal({
         </button>
       </div>
 
+      {/* 1ST-PERSON PRECISION FOCUS RETICLE — Subtle dot that highlights interactive props in view */}
+      {snapshot.povMode === 'first-person' && !bagDrawerOpen && !lookbookOpen && !careerTab && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[14] flex flex-col items-center gap-2"
+        >
+          <span
+            className={`rounded-full transition-all duration-150 ${
+              snapshot.focusedPropLabel
+                ? 'w-3.5 h-3.5 border-2 border-emerald-400 bg-emerald-400/25 shadow-[0_0_12px_rgba(16,185,129,0.7)] scale-110'
+                : 'w-1.5 h-1.5 bg-white/75 shadow-[0_0_6px_rgba(0,0,0,0.65)]'
+            }`}
+          />
+          {snapshot.focusedPropLabel && (
+            <span className="px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-white/15 text-white text-[10px] font-bold tracking-wide whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
+              {snapshot.focusedPropLabel}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* TOP BAR — MINIMAL SIMS-STYLE HUD (Status · Level · Energy · Money · Wins · Sidequests | Weather · Close) */}
       {(() => {
         const readyDrops = countReadyDrops(careerLive);
@@ -1290,12 +1328,14 @@ export function BiggsRoom3DModal({
         <div
           className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw] transition-all ${
             bagDrawerOpen
-              ? 'bottom-[260px]'
-              : activeAudioDevice
-              ? 'bottom-[230px]'
+              ? 'bottom-[280px] md:bottom-[260px]'
+              : activeAudioDevice && !onOpenIpodWidget
+              ? 'bottom-[250px] md:bottom-[230px]'
               : isClothingHudVisible
-              ? 'bottom-[154px] sm:bottom-[142px]'
-              : 'bottom-20 sm:bottom-20'
+              ? 'bottom-[200px] md:bottom-[142px]'
+              : activeAudioDevice
+              ? 'bottom-[152px] md:bottom-[104px]'
+              : 'bottom-[118px] md:bottom-20'
           }`}
         >
           <div
@@ -1305,7 +1345,7 @@ export function BiggsRoom3DModal({
               (isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
-                ? '1st-Person POV · Tap lockers, Radio, or iPod to interact'
+                ? '1st-Person POV · Drag 360° to inspect · Tap lockers, Radio, or iPod'
                 : snapshot.povMode === 'second-person'
                 ? '2nd-Person POV · Drag to orbit · Tap lockers, Radio, or iPod'
                 : 'Tap lockers, the 3D Radio, iPod, or Lookbook shelf to interact')}
@@ -1314,8 +1354,39 @@ export function BiggsRoom3DModal({
       )}
 
       {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
-      <div className="pointer-events-none fixed bottom-3 sm:bottom-5 left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]">
-        {activeAudioDevice && audio ? (
+      <div className="pointer-events-none fixed bottom-[64px] md:bottom-5 left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]">
+        {activeAudioDevice && onOpenIpodWidget && (
+          <div
+            className={`pointer-events-auto flex items-center gap-1.5 border rounded-full px-2.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] ${glassSurface}`}
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="text-[11px] font-semibold whitespace-nowrap">
+              {activeAudioDevice === 'radio' ? 'Biggs tuning Radio' : 'Biggs holding iPod'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(8);
+                onOpenIpodWidget(activeAudioDevice);
+              }}
+              className="px-2 py-0.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-400 text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors"
+            >
+              {activeAudioDevice === 'radio' ? 'Radio Widget' : 'iPod Widget'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(8);
+                setActiveAudioDevice(null);
+                controllerRef.current?.setAudioInteraction?.(null);
+              }}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider cursor-pointer transition-colors ${pillIdle}`}
+            >
+              {activeAudioDevice === 'radio' ? 'Step Back' : 'Put Down'}
+            </button>
+          </div>
+        )}
+        {activeAudioDevice && audio && !onOpenIpodWidget ? (
           <VillaAudioDeck
             {...audio}
             mode={activeAudioDevice}

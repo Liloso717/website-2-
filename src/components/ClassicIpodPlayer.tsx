@@ -358,6 +358,7 @@ export interface ClassicIpodPlayerProps {
   onMusicTouchEnd?: (e: React.TouchEvent) => void;
   bringUpTrigger?: number;
   expandWidgetTrigger?: number;
+  requestedWidgetMode?: { mode: 'ipod' | 'radio'; seq: number } | null;
   isModalOpen?: boolean;
   isMusicModalOpen?: boolean;
   savedTrackIds?: string[];
@@ -403,6 +404,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
   onMusicTouchEnd,
   bringUpTrigger = 0,
   expandWidgetTrigger = 0,
+  requestedWidgetMode = null,
   isModalOpen = false,
   isMusicModalOpen = false,
   savedTrackIds = [],
@@ -867,6 +869,18 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
       setMobileOpen(true);
     }
   }, [expandWidgetTrigger, dockInFooter]);
+
+  // External mode request (e.g., tapping the 3D Radio vs 3D iPod inside the 3D House)
+  useEffect(() => {
+    if (!requestedWidgetMode || requestedWidgetMode.seq <= 0) return;
+    setWidgetMode(requestedWidgetMode.mode);
+    setScreen('nowPlaying');
+    try {
+      localStorage.setItem(IPOD_WIDGET_MODE_STORAGE_KEY, requestedWidgetMode.mode);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [requestedWidgetMode]);
 
   const [showVolumeHud, setShowVolumeHud] = useState<boolean>(false);
   const volumeHudTimerRef = useRef<number | null>(null);

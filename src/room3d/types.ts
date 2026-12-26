@@ -42,6 +42,8 @@ export interface ShowroomMerchSpec {
 export interface RoomRuntimeSync {
   isPlayingMusic: boolean;
   currentTrackTitle?: string;
+  currentTrackArtist?: string;
+  playbackPercent?: number;
   activeVisitorsCount?: number;
   completedTasksCount?: number;
   userDisplayName?: string;
@@ -59,6 +61,8 @@ export interface RoomSceneStateSnapshot {
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
   tryingOnItemId?: string | null;
+  focusedPropLabel?: string | null;
+  isDancing?: boolean;
 }
 
 export interface PlayerOverheadScreenAnchor {

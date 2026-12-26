@@ -12,11 +12,19 @@ export type BiggsClipName =
   | 'fitCheck'
   | 'useIpod'
   | 'useRadio'
+  | 'dance'
   | 'walk'
   | 'climb'
   | 'sleep';
 
 export type BiggsAudioHandGesture = 'tune' | 'press' | 'scroll';
+
+export interface HeldIpodTrackDisplay {
+  title?: string;
+  artist?: string;
+  isPlaying: boolean;
+  percent?: number;
+}
 
 export interface HeldGarmentRenderSpec {
   frontTex: THREE.Texture | null;
@@ -34,6 +42,7 @@ export interface BiggsCharacterHandle {
   setHeldGarment: (spec: HeldGarmentRenderSpec | null) => void;
   setHeldGarmentFlipped: (flipped: boolean) => void;
   setAudioInteractionMode: (mode: 'radio' | 'ipod' | null) => void;
+  updateHeldIpodTrack: (info: HeldIpodTrackDisplay) => void;
   triggerAudioHandGesture: (kind: BiggsAudioHandGesture) => void;
   applyLiveTryOn: (
     slot: MerchTryOnSlot,
@@ -515,12 +524,25 @@ export function buildBiggsCharacter(
       watchFace.rotation.z = Math.PI / 2;
       watchFace.position.set(side * 0.036, 0.014, 0.006);
       const watchBezel = new THREE.Mesh(
-        new THREE.TorusGeometry(0.019, 0.004, 8, 16),
+        new THREE.TorusGeometry(0.019, 0.004, 8, 18),
         goldMat
       );
       watchBezel.rotation.y = Math.PI / 2;
       watchBezel.position.set(side * 0.04, 0.014, 0.006);
-      wrist.add(watchBand, watchFace, watchBezel);
+      // Close-up 1st-person micro-details: gold crown stem, dial hands & 12/6 indices
+      const watchCrown = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0038, 0.0038, 0.008, 8),
+        goldMat
+      );
+      watchCrown.position.set(side * 0.039, 0.014, 0.027);
+      watchCrown.rotation.x = Math.PI / 2;
+      const watchHandH = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.011, 0.0022), goldMat);
+      watchHandH.position.set(side * 0.042, 0.017, 0.006);
+      watchHandH.rotation.x = 0.45;
+      const watchHandM = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.014, 0.0018), goldMat);
+      watchHandM.position.set(side * 0.0425, 0.014, 0.011);
+      watchHandM.rotation.x = 1.45;
+      wrist.add(watchBand, watchFace, watchBezel, watchCrown, watchHandH, watchHandM);
     }
 
     const palm = new THREE.Group();
@@ -545,7 +567,13 @@ export function buildBiggsCharacter(
     knuckleBar.position.set(0, -0.066, 0);
     palm.add(knuckleBar);
 
-    // Helper to build a realistic 2-phalanx articulated finger
+    const nailMat = new THREE.MeshStandardMaterial({
+      color: 0xc99c80,
+      roughness: 0.24,
+      metalness: 0.06,
+    });
+
+    // Helper to build a realistic 2-phalanx articulated finger with close-up fingernail detail
     const buildFinger = (
       zOffset: number,
       proxLen: number,
@@ -576,6 +604,14 @@ export function buildBiggsCharacter(
       dist.castShadow = true;
       mid.add(dist);
 
+      // Subtle close-up fingernail plate on dorsal tip
+      const nail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.003, distLen * 0.42, radius * 1.18),
+        nailMat
+      );
+      nail.position.set(side * (radius * 0.78), -distLen * 0.74, 0);
+      mid.add(nail);
+
       return { base, mid };
     };
 
@@ -583,6 +619,19 @@ export function buildBiggsCharacter(
     const middleF = buildFinger(0.008, 0.04, 0.033, 0.0084);
     const ringF = buildFinger(-0.009, 0.037, 0.03, 0.008);
     const pinkyF = buildFinger(-0.025, 0.029, 0.024, 0.0072);
+
+    // 18K gold signet pinky ring on Biggs's right hand (visible up close in 1st-person!)
+    if (side === -1) {
+      const pinkyRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.0086, 0.0026, 8, 16),
+        goldMat
+      );
+      pinkyRing.rotation.x = Math.PI / 2;
+      pinkyRing.position.set(0, -0.013, 0);
+      const signetFace = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.008, 0.008), goldMat);
+      signetFace.position.set(-0.009, -0.013, 0);
+      pinkyF.base.add(pinkyRing, signetFace);
+    }
 
     // Opposable articulated Thumb (front-inner edge of palm!)
     const thumbBase = new THREE.Group();
@@ -605,6 +654,11 @@ export function buildBiggsCharacter(
     thumbDist.castShadow = true;
     thumbTip.add(thumbDist);
 
+    const thumbNail = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.011, 0.01), nailMat);
+    thumbNail.position.set(side * 0.0068, -0.018, 0.009);
+    thumbNail.rotation.x = 0.35;
+    thumbTip.add(thumbNail);
+
     return {
       wrist,
       palm,
@@ -625,88 +679,160 @@ export function buildBiggsCharacter(
   const handR = buildArticulatedHumanHand(forearmR, 1, true);
 
   // =========================================================
-  // SCULPTED 3D HANDHELD CLASSIC CLICK-WHEEL IPOD (Cradled in Biggs's left palm!)
+  // SCULPTED 3D HANDHELD CLASSIC CLICK-WHEEL IPOD (Live 512x400 LCD + Printed Click Wheel!)
   // =========================================================
-  const createHandheldIpodScreenTex = (): THREE.CanvasTexture => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 200;
-    const ctx = canvas.getContext('2d');
+  const ipodScreenCanvas = document.createElement('canvas');
+  ipodScreenCanvas.width = 512;
+  ipodScreenCanvas.height = 400;
+  const ipodScreenCtx = ipodScreenCanvas.getContext('2d');
+  const handheldIpodScreenTex = new THREE.CanvasTexture(ipodScreenCanvas);
+  handheldIpodScreenTex.colorSpace = THREE.SRGBColorSpace;
+  handheldIpodScreenTex.anisotropy = 4;
+
+  let lastIpodScreenKey = '';
+  const redrawHeldIpodScreen = (info: HeldIpodTrackDisplay) => {
+    if (!ipodScreenCtx) return;
+    const title = (info.title || 'WCLUB RADIO').trim().slice(0, 22);
+    const artist = (info.artist || 'mrbiggs717o').trim().slice(0, 24);
+    const pct = Math.max(0, Math.min(100, Math.round((info.percent ?? 42) / 2) * 2));
+    const key = `${title}|${artist}|${info.isPlaying ? 1 : 0}|${pct}`;
+    if (key === lastIpodScreenKey) return;
+    lastIpodScreenKey = key;
+
+    const ctx = ipodScreenCtx;
+    const bg = ctx.createLinearGradient(0, 0, 0, 400);
+    bg.addColorStop(0, '#f0f6fd');
+    bg.addColorStop(1, '#d3e3f4');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 400);
+
+    // Classic glossy dark status header
+    const bar = ctx.createLinearGradient(0, 0, 0, 66);
+    bar.addColorStop(0, '#243247');
+    bar.addColorStop(0.5, '#131d2e');
+    bar.addColorStop(1, '#0b1220');
+    ctx.fillStyle = bar;
+    ctx.fillRect(0, 0, 512, 66);
+
+    ctx.fillStyle = info.isPlaying ? '#34d399' : '#fbbf24';
+    ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(info.isPlaying ? '▶ Now Playing' : '❚❚ Paused', 24, 43);
+
+    // Detailed battery icon top-right
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(430, 22, 52, 24);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(482, 28, 6, 12);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(436, 28, 38, 12);
+
+    // Album cover tile (WCLUB emerald + gold emblem)
+    const art = ctx.createLinearGradient(28, 92, 198, 262);
+    art.addColorStop(0, '#092e31');
+    art.addColorStop(1, '#14646b');
+    ctx.fillStyle = art;
+    ctx.fillRect(28, 92, 170, 170);
+    ctx.strokeStyle = '#d8b15a';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(32, 96, 162, 162);
+
+    ctx.fillStyle = '#f4d482';
+    ctx.font = '900 62px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('W', 113, 194);
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.fillText('717 CLUB', 113, 236);
+
+    // Live track title & artist
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '800 30px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(title, 218, 146);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+    ctx.fillText(artist, 218, 186);
+
+    // Mini animated-style EQ bars on LCD
+    ctx.fillStyle = '#059669';
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.fillText(info.isPlaying ? 'LIVE · WCLUB AUDIO' : 'TAP WHEEL TO PLAY', 218, 234);
+
+    // Crisp classic blue/emerald progress scrubber
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(28, 304, 456, 22);
+    const fillW = Math.max(12, Math.round((456 * pct) / 100));
+    const prog = ctx.createLinearGradient(28, 304, 28 + fillW, 304);
+    prog.addColorStop(0, '#10b981');
+    prog.addColorStop(1, '#2563eb');
+    ctx.fillStyle = prog;
+    ctx.fillRect(28, 304, fillW, 22);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, 304, 456, 22);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 20px system-ui, sans-serif';
+    ctx.fillText(`${pct}%`, 28, 362);
+    ctx.textAlign = 'right';
+    ctx.fillText('CLICK WHEEL', 484, 362);
+
+    handheldIpodScreenTex.needsUpdate = true;
+  };
+  redrawHeldIpodScreen({ title: 'WCLUB RADIO', artist: 'mrbiggs717o', isPlaying: false, percent: 38 });
+
+  // Printed Click Wheel CanvasTexture (shows crisp MENU / ⏮ / ⏭ / ⏯ markings in 1st-person POV!)
+  const createClickWheelTexture = (): THREE.CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
     if (ctx) {
-      const bg = ctx.createLinearGradient(0, 0, 0, 200);
-      bg.addColorStop(0, '#eef5fc');
-      bg.addColorStop(1, '#d3e3f4');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 256, 200);
-
-      const bar = ctx.createLinearGradient(0, 0, 0, 34);
-      bar.addColorStop(0, '#1e293b');
-      bar.addColorStop(1, '#0f172a');
-      ctx.fillStyle = bar;
-      ctx.fillRect(0, 0, 256, 34);
-
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('▶ Now Playing', 12, 22);
+      ctx.fillRect(0, 0, 256, 256);
+      const rad = ctx.createRadialGradient(128, 128, 36, 128, 128, 126);
+      rad.addColorStop(0, '#e2e8f0');
+      rad.addColorStop(0.28, '#ffffff');
+      rad.addColorStop(0.95, '#eef2f6');
+      rad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(128, 128, 126, 0, Math.PI * 2);
+      ctx.fill();
 
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(216, 11, 26, 12);
-      ctx.fillStyle = '#10b981';
-      ctx.fillRect(219, 14, 19, 6);
-
-      const art = ctx.createLinearGradient(16, 48, 102, 134);
-      art.addColorStop(0, '#0c3a3d');
-      art.addColorStop(1, '#156268');
-      ctx.fillStyle = art;
-      ctx.fillRect(16, 48, 86, 86);
-      ctx.strokeStyle = '#d8b15a';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(18, 50, 82, 82);
-
-      ctx.fillStyle = '#f4d482';
-      ctx.font = '900 30px Georgia, serif';
+      ctx.fillStyle = '#64748b';
       ctx.textAlign = 'center';
-      ctx.fillText('W', 59, 98);
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      ctx.fillText('717 CLUB', 59, 120);
-
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 18px system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('WCLUB RADIO', 114, 78);
-      ctx.fillStyle = '#334155';
-      ctx.font = '600 14px system-ui, sans-serif';
-      ctx.fillText('mrbiggs717o', 114, 102);
-      ctx.fillStyle = '#059669';
-      ctx.font = 'bold 12px system-ui, sans-serif';
-      ctx.fillText('CLICK WHEEL', 114, 124);
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(16, 158, 224, 12);
-      const prog = ctx.createLinearGradient(16, 158, 162, 158);
-      prog.addColorStop(0, '#10b981');
-      prog.addColorStop(1, '#3b82f6');
-      ctx.fillStyle = prog;
-      ctx.fillRect(16, 158, 146, 12);
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 24px system-ui, -apple-system, sans-serif';
+      ctx.fillText('MENU', 128, 42);
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.fillText('⏮', 42, 128);
+      ctx.fillText('⏭', 214, 128);
+      ctx.fillText('▶❚❚', 128, 214);
     }
-    const tex = new THREE.CanvasTexture(canvas);
+    const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     tex.needsUpdate = true;
     return tex;
   };
+  const handheldWheelTex = createClickWheelTexture();
 
-  const handheldIpodScreenTex = createHandheldIpodScreenTex();
   const handheldIpodAlumMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
-    roughness: 0.2,
-    metalness: 0.88,
+    roughness: 0.18,
+    metalness: 0.9,
+  });
+  const handheldIpodChromeMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    roughness: 0.08,
+    metalness: 0.96,
   });
   const handheldIpodBezelMat = new THREE.MeshStandardMaterial({
     color: 0x161a21,
-    roughness: 0.42,
+    roughness: 0.4,
     metalness: 0.2,
   });
   const handheldIpodScreenMat = new THREE.MeshStandardMaterial({
@@ -714,62 +840,78 @@ export function buildBiggsCharacter(
     emissive: 0x93c5fd,
     emissiveMap: handheldIpodScreenTex,
     emissiveIntensity: 0.85,
-    roughness: 0.1,
-    metalness: 0.05,
+    roughness: 0.08,
+    metalness: 0.04,
   });
   const handheldWheelMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.46,
+    map: handheldWheelTex,
+    roughness: 0.44,
     metalness: 0.04,
   });
   const handheldCenterMat = new THREE.MeshStandardMaterial({
     color: 0xcbd5e1,
     emissive: 0x38bdf8,
     emissiveIntensity: 0,
-    roughness: 0.22,
-    metalness: 0.82,
+    roughness: 0.2,
+    metalness: 0.84,
   });
 
   // Seated snugly in Biggs's anatomical left palm (handR.palm, inward = -X!)
   const heldIpodPivot = new THREE.Group();
   heldIpodPivot.name = 'BiggsHeldIpod';
-  // Screen faces -X (into the open left palm / upward toward Biggs's face once wrist turns!)
   heldIpodPivot.position.set(-0.028, -0.045, 0.006);
   heldIpodPivot.rotation.set(0, -Math.PI / 2, 0);
   heldIpodPivot.visible = false;
 
   const heldIpodBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.115, 0.192, 0.022),
+    softBox(0.115, 0.192, 0.02),
     handheldIpodAlumMat
   );
   heldIpodBody.castShadow = true;
   heldIpodPivot.add(heldIpodBody);
 
+  // Polished chrome rear shell + top orange HOLD switch + 3.5mm jack detail
+  const heldIpodBack = new THREE.Mesh(
+    new THREE.BoxGeometry(0.111, 0.188, 0.005),
+    handheldIpodChromeMat
+  );
+  heldIpodBack.position.set(0, 0, -0.0095);
+  const holdSwitch = new THREE.Mesh(
+    new THREE.BoxGeometry(0.022, 0.004, 0.007),
+    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 })
+  );
+  holdSwitch.position.set(-0.028, 0.097, 0);
+  const jackRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.006, 0.006, 0.004, 12),
+    handheldIpodBezelMat
+  );
+  jackRing.position.set(0.026, 0.097, 0);
+  heldIpodPivot.add(heldIpodBack, holdSwitch, jackRing);
+
   const heldIpodScreenBezel = new THREE.Mesh(
     new THREE.BoxGeometry(0.098, 0.078, 0.005),
     handheldIpodBezelMat
   );
-  heldIpodScreenBezel.position.set(0, 0.042, 0.011);
+  heldIpodScreenBezel.position.set(0, 0.042, 0.01);
   const heldIpodScreenFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.09, 0.07),
+    new THREE.PlaneGeometry(0.092, 0.072),
     handheldIpodScreenMat
   );
-  heldIpodScreenFace.position.set(0, 0.042, 0.0145);
+  heldIpodScreenFace.position.set(0, 0.042, 0.0135);
   heldIpodPivot.add(heldIpodScreenBezel, heldIpodScreenFace);
 
   const heldIpodWheel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.04, 0.04, 0.005, 24),
+    new THREE.CircleGeometry(0.041, 28),
     handheldWheelMat
   );
-  heldIpodWheel.rotation.x = Math.PI / 2;
-  heldIpodWheel.position.set(0, -0.044, 0.0115);
+  heldIpodWheel.position.set(0, -0.044, 0.0118);
 
   const heldIpodCenterBtn = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.015, 0.007, 18),
+    new THREE.CylinderGeometry(0.015, 0.015, 0.006, 18),
     handheldCenterMat
   );
   heldIpodCenterBtn.rotation.x = Math.PI / 2;
-  heldIpodCenterBtn.position.set(0, -0.044, 0.0125);
+  heldIpodCenterBtn.position.set(0, -0.044, 0.0115);
   heldIpodPivot.add(heldIpodWheel, heldIpodCenterBtn);
 
   handR.palm.add(heldIpodPivot);
@@ -1505,6 +1647,61 @@ export function buildBiggsCharacter(
     numTrack('ShinR.rotation[x]', [0, 3.0], [0.04, 0.04]),
   ]);
 
+  // 4F. BEAT-SYNCED DANCE GROOVE (118 BPM 4-beat hip-hop bounce, shoulder pops, head nod & footwork!)
+  const clipDance = new THREE.AnimationClip('dance', 2.04, [
+    // Crisp 4-beat knee-dip bounce + alternating left-right hip sway
+    numTrack(
+      'Pelvis.position[y]',
+      [0, 0.255, 0.51, 0.765, 1.02, 1.275, 1.53, 1.785, 2.04],
+      [0.82, 0.755, 0.835, 0.76, 0.82, 0.755, 0.835, 0.76, 0.82]
+    ),
+    numTrack('Pelvis.position[x]', [0, 0.51, 1.02, 1.53, 2.04], [-0.042, 0.042, -0.042, 0.042, -0.042]),
+    numTrack('Pelvis.rotation[x]', [0, 2.04], [0, 0]),
+    // Rhythmic chest pop + shoulder groove sway
+    numTrack('Torso.rotation[x]', [0, 0.255, 0.51, 1.02, 1.275, 1.53, 2.04], [0.02, 0.14, 0.0, 0.02, 0.14, 0.0, 0.02]),
+    numTrack('Torso.rotation[y]', [0, 0.51, 1.02, 1.53, 2.04], [-0.22, 0.22, -0.2, 0.24, -0.22]),
+    numTrack('Torso.rotation[z]', [0, 0.51, 1.02, 1.53, 2.04], [0.09, -0.09, 0.09, -0.09, 0.09]),
+    // Confident on-beat head nod
+    numTrack(
+      'Head.rotation[x]',
+      [0, 0.255, 0.51, 0.765, 1.02, 1.275, 1.53, 1.785, 2.04],
+      [0.02, 0.22, -0.02, 0.2, 0.02, 0.23, -0.02, 0.19, 0.02]
+    ),
+    numTrack('Head.rotation[y]', [0, 0.51, 1.02, 1.53, 2.04], [0.16, -0.16, 0.14, -0.18, 0.16]),
+    // Expressive hip-hop alternating arm bounce & club groove
+    numTrack('ArmL.rotation[x]', [0, 0.255, 0.51, 1.02, 1.275, 1.53, 2.04], [-0.62, -0.96, -0.42, -0.78, -0.46, -0.98, -0.62]),
+    numTrack('ArmL.rotation[z]', [0, 0.51, 1.02, 1.53, 2.04], [0.24, 0.44, 0.18, 0.42, 0.24]),
+    numTrack('ForearmL.rotation[x]', [0, 0.255, 0.51, 1.02, 1.275, 1.53, 2.04], [-0.88, -1.24, -0.72, -1.16, -0.76, -1.22, -0.88]),
+    numTrack('ForearmL.rotation[z]', [0, 0.51, 1.02, 1.53, 2.04], [0.22, -0.12, 0.26, -0.1, 0.22]),
+    numTrack('ArmR.rotation[x]', [0, 0.255, 0.51, 1.02, 1.275, 1.53, 2.04], [-0.78, -0.46, -0.98, -0.62, -0.96, -0.42, -0.78]),
+    numTrack('ArmR.rotation[z]', [0, 0.51, 1.02, 1.53, 2.04], [-0.42, -0.22, -0.46, -0.24, -0.42]),
+    numTrack('ForearmR.rotation[x]', [0, 0.255, 0.51, 1.02, 1.275, 1.53, 2.04], [-1.14, -0.74, -1.24, -0.88, -1.22, -0.72, -1.14]),
+    numTrack('ForearmR.rotation[z]', [0, 0.51, 1.02, 1.53, 2.04], [0.1, -0.26, 0.12, -0.22, 0.1]),
+    // Grounded knee-bounce footwork synchronized to pelvis dips
+    numTrack(
+      'LegL.rotation[x]',
+      [0, 0.255, 0.51, 0.765, 1.02, 1.275, 1.53, 1.785, 2.04],
+      [-0.08, -0.34, -0.04, -0.28, -0.08, -0.36, -0.04, -0.28, -0.08]
+    ),
+    numTrack('LegL.rotation[z]', [0, 0.51, 1.02, 1.53, 2.04], [-0.08, -0.04, -0.09, -0.04, -0.08]),
+    numTrack(
+      'ShinL.rotation[x]',
+      [0, 0.255, 0.51, 0.765, 1.02, 1.275, 1.53, 1.785, 2.04],
+      [0.14, 0.58, 0.08, 0.48, 0.14, 0.62, 0.08, 0.48, 0.14]
+    ),
+    numTrack(
+      'LegR.rotation[x]',
+      [0, 0.255, 0.51, 0.765, 1.02, 1.275, 1.53, 1.785, 2.04],
+      [-0.08, -0.28, -0.04, -0.36, -0.08, -0.28, -0.04, -0.34, -0.08]
+    ),
+    numTrack('LegR.rotation[z]', [0, 0.51, 1.02, 1.53, 2.04], [0.04, 0.09, 0.04, 0.08, 0.04]),
+    numTrack(
+      'ShinR.rotation[x]',
+      [0, 0.255, 0.51, 0.765, 1.02, 1.275, 1.53, 1.785, 2.04],
+      [0.14, 0.48, 0.08, 0.62, 0.14, 0.48, 0.08, 0.58, 0.14]
+    ),
+  ]);
+
   const actions: Record<BiggsClipName, THREE.AnimationAction> = {
     window: mixer.clipAction(clipWindow),
     work: mixer.clipAction(clipWork),
@@ -1514,6 +1711,7 @@ export function buildBiggsCharacter(
     fitCheck: mixer.clipAction(clipFitCheck),
     useIpod: mixer.clipAction(clipUseIpod),
     useRadio: mixer.clipAction(clipUseRadio),
+    dance: mixer.clipAction(clipDance),
     walk: mixer.clipAction(clipWalk),
     climb: mixer.clipAction(clipClimb),
     sleep: mixer.clipAction(clipSleep),
@@ -1644,13 +1842,33 @@ export function buildBiggsCharacter(
     dt = 0.016,
     isPlayingMusic = false
   ) => {
-    // Subtle natural locs sway & chain bounce
+    // Subtle natural locs sway, chain bounce & live 118 BPM beat groove when music plays!
     const isMoving = currentClip === 'walk' || currentClip === 'climb';
-    const musicGroove = isPlayingMusic && (currentClip === 'useIpod' || currentClip === 'useRadio');
-    const swayAmp = isMoving ? 0.08 : musicGroove ? 0.045 : 0.025;
-    locsPivot.rotation.z = Math.sin(elapsed * (isMoving ? 7.0 : musicGroove ? 6.18 : 1.8)) * swayAmp;
-    locsPivot.rotation.x = Math.cos(elapsed * (isMoving ? 7.0 : musicGroove ? 3.09 : 1.4)) * (swayAmp * 0.6);
-    chainGroup.rotation.x = Math.sin(elapsed * (isMoving ? 8.0 : 2.0)) * (isMoving ? 0.07 : 0.015);
+    const isDancing = currentClip === 'dance';
+    const musicGroove = isPlayingMusic && !isSleeping && !isMoving;
+    const beatPhase = elapsed * 6.18; // ~118 BPM beat clock
+    const beatPulse = Math.pow(Math.abs(Math.sin(beatPhase)), 3);
+
+    const swayAmp = isDancing ? 0.11 : isMoving ? 0.08 : musicGroove ? 0.055 : 0.025;
+    locsPivot.rotation.z = Math.sin(elapsed * (isDancing || musicGroove ? 6.18 : isMoving ? 7.0 : 1.8)) * swayAmp;
+    locsPivot.rotation.x =
+      Math.cos(elapsed * (isDancing || musicGroove ? 6.18 : isMoving ? 7.0 : 1.4)) * (swayAmp * 0.65) +
+      (musicGroove ? beatPulse * 0.05 : 0);
+    chainGroup.rotation.x =
+      Math.sin(elapsed * (isDancing || musicGroove ? 6.18 : isMoving ? 8.0 : 2.0)) *
+      (isDancing ? 0.11 : isMoving ? 0.07 : musicGroove ? 0.055 : 0.015);
+
+    // Layer musical beat nod & torso vibe onto non-dance clips whenever music plays!
+    if (musicGroove && !isDancing) {
+      head.rotation.x += beatPulse * 0.095;
+      torso.rotation.z += Math.sin(beatPhase * 0.5) * 0.032;
+      if (currentClip !== 'lounge' && currentClip !== 'work') {
+        pelvis.position.y -= beatPulse * 0.016;
+      }
+    }
+    if (!isDancing) {
+      pelvis.position.x = THREE.MathUtils.lerp(pelvis.position.x, 0, Math.min(1, dt * 10));
+    }
 
     // Decay reactive hand interaction pulse timer
     if (audioGestureTimer > 0) {
@@ -1772,6 +1990,31 @@ export function buildBiggsCharacter(
         leftHandPose.ringCurl = 0.9;
         leftHandPose.pinkyCurl = 0.94;
       }
+    } else if (currentClip === 'dance') {
+      // Expressive rhythmic club-dance hand grooves & snare-beat finger snaps!
+      const snapL = Math.pow(Math.max(0, Math.sin(beatPhase)), 6);
+      const snapR = Math.pow(Math.max(0, Math.sin(beatPhase + Math.PI)), 6);
+      leftHandPose.wx = -0.12 + Math.sin(beatPhase) * 0.24;
+      leftHandPose.wy = 0.28 + Math.cos(beatPhase * 0.5) * 0.35;
+      leftHandPose.wz = Math.sin(beatPhase) * 0.22;
+      leftHandPose.thumbX = 0.14;
+      leftHandPose.thumbZ = 0.32 + snapL * 0.45;
+      leftHandPose.thumbTipZ = 0.25 + snapL * 0.35;
+      leftHandPose.indexCurl = 0.18 + (1 - snapL) * 0.22;
+      leftHandPose.middleCurl = 0.26 + snapL * 0.68;
+      leftHandPose.ringCurl = 0.48 + snapL * 0.32;
+      leftHandPose.pinkyCurl = 0.52 + snapL * 0.26;
+
+      rightHandPose.wx = -0.12 + Math.sin(beatPhase + Math.PI) * 0.24;
+      rightHandPose.wy = -0.28 - Math.cos(beatPhase * 0.5) * 0.35;
+      rightHandPose.wz = -Math.sin(beatPhase) * 0.22;
+      rightHandPose.thumbX = 0.14;
+      rightHandPose.thumbZ = 0.32 + snapR * 0.45;
+      rightHandPose.thumbTipZ = 0.25 + snapR * 0.35;
+      rightHandPose.indexCurl = 0.18 + (1 - snapR) * 0.22;
+      rightHandPose.middleCurl = 0.26 + snapR * 0.68;
+      rightHandPose.ringCurl = 0.48 + snapR * 0.32;
+      rightHandPose.pinkyCurl = 0.52 + snapR * 0.26;
     } else if (currentClip === 'holdUp') {
       // Gripping the wooden merch hanger shoulders cleanly
       leftHandPose.wx = 0.1;
@@ -1917,6 +2160,7 @@ export function buildBiggsCharacter(
 
   const dispose = () => {
     handheldIpodScreenTex.dispose();
+    handheldWheelTex.dispose();
   };
 
   return {
@@ -1928,6 +2172,7 @@ export function buildBiggsCharacter(
     setHeldGarment,
     setHeldGarmentFlipped,
     setAudioInteractionMode,
+    updateHeldIpodTrack: redrawHeldIpodScreen,
     triggerAudioHandGesture,
     applyLiveTryOn,
     clearLiveTryOn,

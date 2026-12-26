@@ -325,7 +325,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   camera.zoom = startPreset.zoom;
   camera.updateProjectionMatrix();
 
-  const fpCamera = new THREE.PerspectiveCamera(56, initAspect, 0.05, 85);
+  const fpCamera = new THREE.PerspectiveCamera(56, initAspect, 0.025, 85);
+  // Subtle near-field fill light active only in 1st-person POV so close-up hands, watch, iPod LCD & locker details gleam
+  const fpDetailLight = new THREE.PointLight(0xfff5e6, 0, 2.6, 2);
+  scene.add(fpDetailLight);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -360,6 +363,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const initialSpawn = startsInShowroom ? SHOWROOM_SHOP_STOPS[0] : POSE_TARGETS.window;
   biggs.root.position.copy(initialSpawn.pos);
   biggs.root.rotation.y = initialSpawn.facingY;
+  biggs.updateHeldIpodTrack({
+    title: options.runtimeSync.currentTrackTitle,
+    artist: options.runtimeSync.currentTrackArtist,
+    isPlaying: options.runtimeSync.isPlayingMusic,
+    percent: options.runtimeSync.playbackPercent,
+  });
 
   // =========================================================
   // LIGHTING, STARS, CLOUDS & 3D RAIN SYSTEM
@@ -842,6 +851,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       return 'Moving through Upstairs Loft';
     }
+    if (biggs.getCurrentClip() === 'dance' && runtimeSync.isPlayingMusic) {
+      return runtimeSync.currentTrackTitle
+        ? `Dancing · ♪ ${runtimeSync.currentTrackTitle}`
+        : 'Dancing to the beat';
+    }
     if (activePose === 'showroom') {
       if (povMode === 'first-person') {
         return holdingItemSpec
@@ -874,8 +888,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return POSE_TARGETS[targetPose].label;
   }
 
+  let focusedPropLabel: string | null = null;
+  let fpFocusProbeTimer = 0;
+  const centerNdc = new THREE.Vector2(0, 0);
+
   function emitStateSnapshot(force = false) {
     const resolvedTimeSlot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+    const isDancing = biggs.getCurrentClip() === 'dance' && runtimeSync.isPlayingMusic;
     const snap: RoomSceneStateSnapshot = {
       resolvedPose: activePose,
       floor: currentFloor,
@@ -888,8 +907,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       holdingItemId: holdingItemSpec?.itemId ?? null,
       holdingItemFlipped,
       tryingOnItemId,
+      focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
+      isDancing,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.tryingOnItemId}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -1555,6 +1576,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         currentFloor === 'downstairs' &&
         !holdingItemSpec &&
         !activeAudioInteraction &&
+        !runtimeSync.isPlayingMusic &&
         povMode !== 'first-person'
       ) {
         if (showroomFocusHoldTimer > 0) {
@@ -1584,6 +1606,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     villa.merchRack.update(elapsed);
     villa.audioProps.update(elapsed, runtimeSync.isPlayingMusic);
+
+    // 3c. Automatic beat-synced dancing whenever website music is playing!
+    const fpManualWalking =
+      povMode === 'first-person' &&
+      (pressedKeys.has('KeyW') ||
+        pressedKeys.has('ArrowUp') ||
+        pressedKeys.has('KeyS') ||
+        pressedKeys.has('ArrowDown'));
+    const canAutoDance =
+      runtimeSync.isPlayingMusic &&
+      waypoints.length === 0 &&
+      !fpManualWalking &&
+      !holdingItemSpec &&
+      !activeAudioInteraction &&
+      activePose !== 'sleep' &&
+      activePose !== 'lounge' &&
+      activePose !== 'work';
+
+    if (canAutoDance && biggs.getCurrentClip() !== 'dance') {
+      biggs.playClip('dance', 0.34);
+    } else if (!canAutoDance && biggs.getCurrentClip() === 'dance' && waypoints.length === 0 && !fpManualWalking) {
+      biggs.playClip(arrivalClip, 0.34);
+    }
 
     // 4. Advance AnimationMixer & secondary motion (with live music rhythm for hands!)
     biggs.mixer.update(dt);
@@ -1625,8 +1670,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.playClip('walk', 0.18);
       }
 
-      // Compute unrestricted 360° spherical look direction from world eye anchor
+      // Compute unrestricted 360° spherical look direction from world eye anchor + organic breath/beat micro-bob
       biggs.getEyeWorldAnchor(fpEyePos, fpEyeTarget);
+      const isFpDancing = biggs.getCurrentClip() === 'dance' && runtimeSync.isPlayingMusic;
+      const fpBobY =
+        moveFwd !== 0
+          ? Math.abs(Math.sin(elapsed * 7.2)) * 0.022
+          : isFpDancing
+          ? -Math.pow(Math.abs(Math.sin(elapsed * 6.18)), 3) * 0.028
+          : Math.sin(elapsed * 1.8) * 0.005;
+      fpEyePos.y += fpBobY;
+
       const cosPitch = Math.cos(fpPitchOffset);
       fpLookDir
         .set(
@@ -1640,11 +1694,47 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       fpEyeTarget.copy(fpCamera.position).addScaledVector(fpLookDir, 2.5);
       fpCamera.lookAt(fpEyeTarget);
 
+      // Warm near-field inspection light illuminates close-up hands, watch, iPod LCD & glass locker details!
+      fpDetailLight.position.set(
+        fpCamera.position.x + fpLookDir.x * 0.28,
+        fpCamera.position.y - 0.16,
+        fpCamera.position.z + fpLookDir.z * 0.28
+      );
+      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, 0.72, Math.min(1, dt * 8));
+
+      // Lightweight 8Hz center-reticle probe to surface tactile prop labels as you look around in 1st POV!
+      fpFocusProbeTimer += dt;
+      if (fpFocusProbeTimer >= 0.125) {
+        fpFocusProbeTimer = 0;
+        raycaster.setFromCamera(centerNdc, fpCamera);
+        const hits = raycaster.intersectObjects(villa.interactables, true);
+        let nextLabel: string | null = null;
+        if (hits.length > 0 && hits[0].distance < 4.8) {
+          let o: THREE.Object3D | null = hits[0].object;
+          let foundMerchLabel: string | undefined;
+          while (o && !o.userData.villaAction) {
+            foundMerchLabel ??= o.userData.merchLabel as string | undefined;
+            o = o.parent;
+          }
+          if (foundMerchLabel) {
+            nextLabel = foundMerchLabel;
+          } else if (o?.userData.villaLabel) {
+            nextLabel = String(o.userData.villaLabel);
+          }
+        }
+        focusedPropLabel = nextLabel;
+      }
+
       if (Math.abs(fpCamera.fov - fpTargetFov) > 0.05) {
         fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, fpTargetFov, 8, dt);
         fpCamera.updateProjectionMatrix();
       }
-    } else if (povMode === 'second-person') {
+    } else {
+      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, 0, Math.min(1, dt * 10));
+      focusedPropLabel = null;
+    }
+
+    if (povMode === 'second-person') {
       const turnSpeed = 2.05;
       if (pressedKeys.has('KeyA') || (!holdingItemSpec && pressedKeys.has('ArrowLeft'))) {
         fpTargetYaw -= turnSpeed * dt;
@@ -1901,12 +1991,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot(true);
     },
     setRuntimeSync: (sync) => {
-      const prevPlaying = runtimeSync.isPlayingMusic;
       runtimeSync = { ...sync };
-      if (activityMode === 'auto' && prevPlaying !== runtimeSync.isPlayingMusic) {
-        const desired = resolveAutoTarget();
-        if (desired !== targetPose) commandPose(desired);
-      }
+      biggs.updateHeldIpodTrack({
+        title: runtimeSync.currentTrackTitle,
+        artist: runtimeSync.currentTrackArtist,
+        isPlaying: runtimeSync.isPlayingMusic,
+        percent: runtimeSync.playbackPercent,
+      });
       emitStateSnapshot(true);
     },
     goToFloor: (floor) => {
