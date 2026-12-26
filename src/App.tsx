@@ -866,6 +866,11 @@ export default function App() {
   const initialTrackState = useRef(getInitialTrackIndexFromUrl());
 
   const [isPlaying, setIsPlaying] = useState(false);
+  /** W Club Social is open on Biggs's phone in the villa, so it needs the same live data as its own page */
+  const [villaSocialOpen, setVillaSocialOpen] = useState(false);
+  useEffect(() => {
+    if (activeModal !== 'room') setVillaSocialOpen(false);
+  }, [activeModal]);
   const isPlayingRef = useRef(false);
 
   // Lazy-load full music catalog on demand (and on desktop idle only; on mobile keep strictly on-demand to save ~230KB)
@@ -1315,6 +1320,7 @@ export default function App() {
   }, [activeModal]);
 
   const needsCommunityLiveSync =
+    villaSocialOpen ||
     activeModal === 'bio' ||
     activeModal === 'club' ||
     activeModal === 'profile' ||
@@ -1325,6 +1331,7 @@ export default function App() {
     siteSearchOpen;
 
   const needsTalentPortfolioSync =
+    villaSocialOpen ||
     activeModal === 'profile' ||
     activeModal === 'talent' ||
     activeModal === 'club' ||
@@ -1598,10 +1605,10 @@ export default function App() {
 
   // Track Club Explorer visit when user opens club / music / social wall
   useEffect(() => {
-    if (activeModal === 'club' || activeModal === 'music' || activeModal === 'media') {
+    if (villaSocialOpen || activeModal === 'club' || activeModal === 'music' || activeModal === 'media') {
       recordClubExplorerVisit().catch(() => {});
     }
-  }, [activeModal]);
+  }, [activeModal, villaSocialOpen]);
 
   // Subscribe @Mention notifications & Point Redemptions (deferred after initial hero paint)
   useEffect(() => {
@@ -3925,33 +3932,46 @@ export default function App() {
     }
   };
 
+  /** Points the social app at the right tab. False when the section isn't part of it. */
+  const pickSocialSection = useCallback((sectionName: Exclude<ModalType, null>): boolean => {
+    const wallTab =
+      sectionName === 'media' || sectionName === 'club'
+        ? 'chat'
+        : sectionName === 'profile'
+        ? 'profile'
+        : sectionName === 'talent'
+        ? 'deals'
+        : null;
+    if (!wallTab) return false;
+    setWallInitialTab(wallTab);
+    setWallTabNavNonce((n) => n + 1);
+    setClubInitialTab(sectionName === 'profile' ? 'profile' : 'socialWall');
+    return true;
+  }, []);
+
   const openModalView = useCallback(
     (sectionName: Exclude<ModalType, null>) => {
-      if (sectionName === 'media' || sectionName === 'club') {
-        setWallInitialTab('chat');
-        setWallTabNavNonce((n) => n + 1);
-        setClubInitialTab('socialWall');
-        setActiveModal('club');
-      } else if (sectionName === 'profile') {
-        setWallInitialTab('profile');
-        setWallTabNavNonce((n) => n + 1);
-        setClubInitialTab('profile');
+      if (pickSocialSection(sectionName)) {
         setActiveModal('club');
       } else if (sectionName === 'analytics') {
         // Site & music analytics live in the artist bio now
         setActiveModal('bio');
-      } else if (sectionName === 'talent') {
-        setWallInitialTab('deals');
-        setWallTabNavNonce((n) => n + 1);
-        setClubInitialTab('socialWall');
-        setActiveModal('club');
       } else {
         setActiveModal(sectionName);
       }
       setMobileMenuOpen(false);
       triggerHaptic(8);
     },
-    [triggerHaptic]
+    [triggerHaptic, pickSocialSection]
+  );
+
+  /** From Biggs's phone: moving around the social app stays on the phone, anything else opens as usual. */
+  const openFromVillaPhone = useCallback(
+    (sectionName: Exclude<ModalType, null>) => {
+      if (pickSocialSection(sectionName)) triggerHaptic(8);
+      else openModalView(sectionName);
+    },
+    [pickSocialSection, openModalView, triggerHaptic]
   );
 
   const handleNavClick = openModalView;
@@ -4169,9 +4189,158 @@ export default function App() {
     }
   };
 
+  // The WClub hub (profile, games, and W Club Social), as its own page or on Biggs's phone in the villa
+  const renderClubModal = (
+    view: 'profile' | 'games' | 'club',
+    onNavigate: (modal: Exclude<ModalType, null>) => void
+  ) => (
+    <ListenerClubModal
+      viewMode={
+        view === 'profile'
+          ? 'profile'
+          : view === 'games'
+          ? 'games'
+          : 'vip'
+      }
+      profile={listenerProfile}
+      leaderboard={leaderboard}
+      leaderboardLoading={leaderboardLoading}
+      liveListenSeconds={liveListenSeconds}
+      liveTracksPlayed={tracksPlayedCount}
+      savedTrackCount={savedTrackIds.length}
+      currentTrackTitle={trackInfo.title}
+      currentTrackArtist={trackInfo.artist}
+      copiedKey={copiedKey}
+      onSaveProfile={handleSaveListenerProfile}
+      onAddQuizPoints={handleAddQuizPoints}
+      onRecordReviewSubmitted={handleRecordReviewSubmitted}
+      onShareWrapped={(text) =>
+        handleNativeOrSocialShare(
+          'My Thewclubbiggs® Wrapped',
+          text,
+          window.location.origin,
+          'wrapped-share'
+        )
+      }
+      onNavigateModal={onNavigate}
+      onTriggerHaptic={triggerHaptic}
+      initialTab={clubInitialTab}
+      songRatings={songRatings}
+      recentTop10Lists={recentTop10Lists}
+      featuredSharedList={featuredSharedList}
+      likedTop10Ids={likedTop10Ids}
+      onRateSong={handleRateSong}
+      onPublishTop10={handlePublishTop10}
+      onLikeTop10={handleLikeTop10}
+      onPlayTrackIndex={(idx) => {
+        selectSoundCloudTrack(idx, true);
+        setActiveModal('music');
+      }}
+      onCopyTop10Share={handleCopyTop10Share}
+      dailyVisitHistory={dailyVisitHistory}
+      totalSiteVisits={totalSiteVisits}
+      activeHereNow={activeHereNow}
+      onClaimQuest={handleClaimQuest}
+      savedTrackIds={savedTrackIds}
+      catalogTracks={catalogTracks}
+      unreadMentionCount={unreadMentionCount}
+      trackListenMap={trackListenMapRef.current}
+      checkedInToday={checkedInToday}
+      onDailyCheckIn={handleDailyCheckIn}
+      isOfficialMember={Boolean(memberProfile)}
+      memberTier={memberProfile?.tier}
+      portfolioItems={talentPortfolioItems}
+      profileReviews={profileReviews}
+      ugcBookings={ugcBookings}
+      onClaimReferralCode={handleClaimReferralCode}
+      onShowToast={showMusicToast}
+      onPreviewPublicProfile={handlePreviewPublicProfile}
+      renderSocialWall={
+        view === 'club'
+          ? ({
+              leaderboardSlot,
+              analyticsSlot: innerAnalyticsSlot,
+              profileSlot,
+              leaderboardCount,
+            }) => (
+              <SocialWallModal
+                embeddedInVip
+                activePlatformFilter={socialWallFilter}
+                onSelectPlatformFilter={setSocialWallFilter}
+                reactions={wallReactions}
+                onToggleReaction={toggleWallReaction}
+                onNavigateModal={onNavigate}
+                onTriggerHaptic={triggerHaptic}
+                listenerProfile={listenerProfile}
+                liveListenSeconds={liveListenSeconds}
+                liveTracksPlayed={tracksPlayedCount}
+                currentTrackTitle={trackInfo.title}
+                onSaveProfile={handleSaveListenerProfile}
+                onRecordCommunityAction={unlockListenerTask}
+                onAwardEngagementPoints={handleAwardEngagementPoints}
+                onRecordSuggestionCreated={handleRecordSuggestionCreated}
+                leaderboardHandles={leaderboardHandles}
+                leaderboardProfiles={leaderboard}
+                profileReviews={profileReviews}
+                ugcBookings={ugcBookings}
+                onSelectProfile={handlePreviewPublicProfile}
+                mentionNotifications={mentionNotifications}
+                unreadMentionCount={unreadMentionCount}
+                musicBattles={musicBattles}
+                votedBattleIds={votedBattleIds}
+                onVoteBattle={handleVoteBattle}
+                onMarkMentionRead={markMentionNotificationRead}
+                onMarkAllMentionsRead={markAllMentionsRead}
+                onMentionDispatched={handleMentionDispatched}
+                initialSectionTab={wallInitialTab}
+                initialSectionTabKey={wallTabNavNonce}
+                leaderboardSlot={leaderboardSlot}
+                analyticsSlot={innerAnalyticsSlot}
+                profileSlot={profileSlot}
+                leaderboardCount={leaderboardCount}
+                totalSiteVisits={totalSiteVisits}
+                activeHereNow={activeHereNow}
+                renderTalentMarket={(dealsBoardSlot) => (
+                  <TalentMarketplaceModal
+                    currentProfile={listenerProfile}
+                    profiles={leaderboard}
+                    portfolioItems={talentPortfolioItems}
+                    profileReviews={profileReviews}
+                    ugcBookings={ugcBookings}
+                    isVipMember={Boolean(memberProfile)}
+                    dealsBoardSlot={dealsBoardSlot}
+                    onBookingCompleted={handleUgcBookingCompleted}
+                    onNavigateModal={onNavigate}
+                    onTriggerHaptic={triggerHaptic}
+                    onShowToast={showMusicToast}
+                  />
+                )}
+              />
+            )
+          : undefined
+      }
+      talentMarketSlot={
+        view === 'club' ? (
+          <TalentMarketplaceModal
+            currentProfile={listenerProfile}
+            profiles={leaderboard}
+            portfolioItems={talentPortfolioItems}
+            profileReviews={profileReviews}
+            ugcBookings={ugcBookings}
+            isVipMember={Boolean(memberProfile)}
+            onBookingCompleted={handleUgcBookingCompleted}
+            onNavigateModal={onNavigate}
+            onTriggerHaptic={triggerHaptic}
+            onShowToast={showMusicToast}
+          />
+        ) : undefined
+      }
+    />
+  );
+
   // Book Me, shown as its own page or opened by Biggs inside the villa
   const renderTourModal = (
-    start: Pick<TourModalProps, 'initialSubView' | 'initialFolderId' | 'startQuickBooking'>
+    start: Pick<TourModalProps, 'initialSubView' | 'initialFolderId' | 'quickBookingOnly'>
   ) => (
     <TourModal
       currentUser={currentUser}
@@ -4967,11 +5136,12 @@ export default function App() {
                     />
                   )}
                   renderBooking={({ folderId, quick }) =>
-                    renderTourModal({ initialFolderId: folderId, startQuickBooking: quick })
+                    renderTourModal({ initialFolderId: folderId, quickBookingOnly: quick })
                   }
-                  onOpenSocialApp={() => {
-                    setActiveModal('media');
-                    triggerHaptic(8);
+                  renderSocialApp={() => renderClubModal('club', openFromVillaPhone)}
+                  onSocialOpenChange={(open) => {
+                    if (open) pickSocialSection('media');
+                    setVillaSocialOpen(open);
                   }}
                   onOpenIpodWidget={(mode) => {
                     setIpodDeferredReady(true);
@@ -5032,148 +5202,7 @@ export default function App() {
               )}
 
               {(activeModal === 'profile' || activeModal === 'games' || activeModal === 'club') && (
-                <ListenerClubModal
-                  viewMode={
-                    activeModal === 'profile'
-                      ? 'profile'
-                      : activeModal === 'games'
-                      ? 'games'
-                      : 'vip'
-                  }
-                  profile={listenerProfile}
-                  leaderboard={leaderboard}
-                  leaderboardLoading={leaderboardLoading}
-                  liveListenSeconds={liveListenSeconds}
-                  liveTracksPlayed={tracksPlayedCount}
-                  savedTrackCount={savedTrackIds.length}
-                  currentTrackTitle={trackInfo.title}
-                  currentTrackArtist={trackInfo.artist}
-                  copiedKey={copiedKey}
-                  onSaveProfile={handleSaveListenerProfile}
-                  onAddQuizPoints={handleAddQuizPoints}
-                  onRecordReviewSubmitted={handleRecordReviewSubmitted}
-                  onShareWrapped={(text) =>
-                    handleNativeOrSocialShare(
-                      'My Thewclubbiggs® Wrapped',
-                      text,
-                      window.location.origin,
-                      'wrapped-share'
-                    )
-                  }
-                  onNavigateModal={openModalView}
-                  onTriggerHaptic={triggerHaptic}
-                  initialTab={clubInitialTab}
-                  songRatings={songRatings}
-                  recentTop10Lists={recentTop10Lists}
-                  featuredSharedList={featuredSharedList}
-                  likedTop10Ids={likedTop10Ids}
-                  onRateSong={handleRateSong}
-                  onPublishTop10={handlePublishTop10}
-                  onLikeTop10={handleLikeTop10}
-                  onPlayTrackIndex={(idx) => {
-                    selectSoundCloudTrack(idx, true);
-                    setActiveModal('music');
-                  }}
-                  onCopyTop10Share={handleCopyTop10Share}
-                  dailyVisitHistory={dailyVisitHistory}
-                  totalSiteVisits={totalSiteVisits}
-                  activeHereNow={activeHereNow}
-                  onClaimQuest={handleClaimQuest}
-                  savedTrackIds={savedTrackIds}
-                  catalogTracks={catalogTracks}
-                  unreadMentionCount={unreadMentionCount}
-                  trackListenMap={trackListenMapRef.current}
-                  checkedInToday={checkedInToday}
-                  onDailyCheckIn={handleDailyCheckIn}
-                  isOfficialMember={Boolean(memberProfile)}
-                  memberTier={memberProfile?.tier}
-                  portfolioItems={talentPortfolioItems}
-                  profileReviews={profileReviews}
-                  ugcBookings={ugcBookings}
-                  onClaimReferralCode={handleClaimReferralCode}
-                  onShowToast={showMusicToast}
-                  onPreviewPublicProfile={handlePreviewPublicProfile}
-                  renderSocialWall={
-                    activeModal === 'club'
-                      ? ({
-                          leaderboardSlot,
-                          analyticsSlot: innerAnalyticsSlot,
-                          profileSlot,
-                          leaderboardCount,
-                        }) => (
-                          <SocialWallModal
-                            embeddedInVip
-                            activePlatformFilter={socialWallFilter}
-                            onSelectPlatformFilter={setSocialWallFilter}
-                            reactions={wallReactions}
-                            onToggleReaction={toggleWallReaction}
-                            onNavigateModal={openModalView}
-                            onTriggerHaptic={triggerHaptic}
-                            listenerProfile={listenerProfile}
-                            liveListenSeconds={liveListenSeconds}
-                            liveTracksPlayed={tracksPlayedCount}
-                            currentTrackTitle={trackInfo.title}
-                            onSaveProfile={handleSaveListenerProfile}
-                            onRecordCommunityAction={unlockListenerTask}
-                            onAwardEngagementPoints={handleAwardEngagementPoints}
-                            onRecordSuggestionCreated={handleRecordSuggestionCreated}
-                            leaderboardHandles={leaderboardHandles}
-                            leaderboardProfiles={leaderboard}
-                            profileReviews={profileReviews}
-                            ugcBookings={ugcBookings}
-                            onSelectProfile={handlePreviewPublicProfile}
-                            mentionNotifications={mentionNotifications}
-                            unreadMentionCount={unreadMentionCount}
-                            musicBattles={musicBattles}
-                            votedBattleIds={votedBattleIds}
-                            onVoteBattle={handleVoteBattle}
-                            onMarkMentionRead={markMentionNotificationRead}
-                            onMarkAllMentionsRead={markAllMentionsRead}
-                            onMentionDispatched={handleMentionDispatched}
-                            initialSectionTab={wallInitialTab}
-                            initialSectionTabKey={wallTabNavNonce}
-                            leaderboardSlot={leaderboardSlot}
-                            analyticsSlot={innerAnalyticsSlot}
-                            profileSlot={profileSlot}
-                            leaderboardCount={leaderboardCount}
-                            totalSiteVisits={totalSiteVisits}
-                            activeHereNow={activeHereNow}
-                            renderTalentMarket={(dealsBoardSlot) => (
-                              <TalentMarketplaceModal
-                                currentProfile={listenerProfile}
-                                profiles={leaderboard}
-                                portfolioItems={talentPortfolioItems}
-                                profileReviews={profileReviews}
-                                ugcBookings={ugcBookings}
-                                isVipMember={Boolean(memberProfile)}
-                                dealsBoardSlot={dealsBoardSlot}
-                                onBookingCompleted={handleUgcBookingCompleted}
-                                onNavigateModal={openModalView}
-                                onTriggerHaptic={triggerHaptic}
-                                onShowToast={showMusicToast}
-                              />
-                            )}
-                          />
-                        )
-                      : undefined
-                  }
-                  talentMarketSlot={
-                    activeModal === 'club' ? (
-                      <TalentMarketplaceModal
-                        currentProfile={listenerProfile}
-                        profiles={leaderboard}
-                        portfolioItems={talentPortfolioItems}
-                        profileReviews={profileReviews}
-                        ugcBookings={ugcBookings}
-                        isVipMember={Boolean(memberProfile)}
-                        onBookingCompleted={handleUgcBookingCompleted}
-                        onNavigateModal={openModalView}
-                        onTriggerHaptic={triggerHaptic}
-                        onShowToast={showMusicToast}
-                      />
-                    ) : undefined
-                  }
-                />
+                renderClubModal(activeModal, openModalView)
               )}
 
               {activeModal === 'Lookbook' && (

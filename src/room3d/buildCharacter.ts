@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildSlidePhone } from './buildSlidePhone';
 import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
@@ -26,6 +27,13 @@ export interface HeldIpodTrackDisplay {
   percent?: number;
 }
 
+/** Where his hands take hold of a prop, in the prop's own space. Can change as he goes. */
+export interface HandGrip {
+  /** His right hand, on the left as you face him */
+  left: THREE.Vector3;
+  right: THREE.Vector3;
+}
+
 export interface HeldGarmentRenderSpec {
   frontTex: THREE.Texture | null;
   backTex?: THREE.Texture | null;
@@ -41,8 +49,10 @@ export interface BiggsCharacterHandle {
   setCarryingBag: (carrying: boolean, triggerPulse?: boolean) => void;
   setHeldGarment: (spec: HeldGarmentRenderSpec | null) => void;
   setHeldGarmentFlipped: (flipped: boolean) => void;
+  /** Takes his phone off his belt and slides it open, or puts it back. */
+  setPhoneOut: (out: boolean) => void;
   /** Puts any prop in his raised hands, in place of a garment. */
-  setHeldProp: (prop: THREE.Object3D | null) => void;
+  setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
   setAudioInteractionMode: (mode: 'radio' | 'ipod' | null) => void;
   updateHeldIpodTrack: (info: HeldIpodTrackDisplay) => void;
   triggerAudioHandGesture: (kind: BiggsAudioHandGesture) => void;
@@ -918,6 +928,27 @@ export function buildBiggsCharacter(
 
   handR.palm.add(heldIpodPivot);
 
+  // His W Club phone: clipped to his belt until he takes it out
+  const phone = buildSlidePhone();
+  const phoneGrip: HandGrip = {
+    left: new THREE.Vector3(-0.055, -0.06, -0.012),
+    right: new THREE.Vector3(0.055, -0.06, -0.012),
+  };
+  const beltPhone = buildSlidePhone().group;
+  beltPhone.position.set(0.215, 0.02, 0.05);
+  beltPhone.rotation.set(0, Math.PI / 2, 0);
+  beltPhone.scale.setScalar(0.78);
+  pelvis.add(beltPhone);
+  let phoneOut = false;
+  let phoneSlide = 0;
+  const setPhoneOut = (out: boolean) => {
+    phoneOut = out;
+    phoneSlide = 0;
+    phone.setOpen(0);
+    setHeldProp(out ? phone.group : null, phoneGrip);
+    beltPhone.visible = !out;
+  };
+
   let audioInteractionMode: 'radio' | 'ipod' | null = null;
   let audioGestureKind: BiggsAudioHandGesture = 'press';
   let audioGestureTimer = 0;
@@ -1107,9 +1138,11 @@ export function buildBiggsCharacter(
   };
 
   let heldProp: THREE.Object3D | null = null;
-  const setHeldProp = (prop: THREE.Object3D | null) => {
+  let heldGrip: HandGrip | null = null;
+  const setHeldProp = (prop: THREE.Object3D | null, grip: HandGrip | null = null) => {
     if (heldProp) heldGarmentPivot.remove(heldProp);
     heldProp = prop;
+    heldGrip = grip;
     if (prop) heldGarmentPivot.add(prop);
     heldSpinGroup.visible = !prop;
     heldGarmentPivot.visible = Boolean(prop);
@@ -1847,6 +1880,58 @@ export function buildBiggsCharacter(
     pinkyCurl: 0.48,
   };
 
+  // ---------- Reaching: bends each arm so the hand lands on whatever he's holding ----------
+  const UPPER_ARM = 0.24;
+  const LOWER_ARM = 0.25;
+  const DOWN = new THREE.Vector3();
+  const reachTarget = new THREE.Vector3();
+  const reachTurn = new THREE.Quaternion();
+  const reachBend = new THREE.Quaternion();
+  const X_AXIS = new THREE.Vector3(1, 0, 0);
+  const reachJoints = [armL, forearmL, armR, forearmR].map((joint) => ({
+    joint,
+    before: new THREE.Euler(),
+    after: new THREE.Euler(),
+  }));
+  let reach = 0;
+
+  const reachWith = (arm: THREE.Group, forearm: THREE.Group, point: THREE.Vector3) => {
+    if (!heldProp) return;
+    reachTarget.copy(point);
+    heldProp.localToWorld(reachTarget);
+    torso.worldToLocal(reachTarget).sub(arm.position);
+    const dist = THREE.MathUtils.clamp(reachTarget.length(), 0.12, UPPER_ARM + LOWER_ARM - 0.004);
+    const inner = (UPPER_ARM ** 2 + LOWER_ARM ** 2 - dist ** 2) / (2 * UPPER_ARM * LOWER_ARM);
+    const bend = Math.PI - Math.acos(THREE.MathUtils.clamp(inner, -1, 1));
+    // Where the hand is with the elbow bent but the shoulder untouched
+    DOWN.set(0, -UPPER_ARM - LOWER_ARM * Math.cos(bend), LOWER_ARM * Math.sin(bend)).normalize();
+    reachTurn.setFromUnitVectors(DOWN, reachTarget.normalize());
+    reachBend.setFromAxisAngle(X_AXIS, -bend);
+    arm.quaternion.slerp(reachTurn, reach);
+    forearm.quaternion.slerp(reachBend, reach);
+  };
+
+  /** The clips only touch angles that change, so put back what reaching overwrote last frame. */
+  const undoReach = () => {
+    if (reach <= 0) return;
+    reachJoints.forEach(({ joint, before, after }) => {
+      (['x', 'y', 'z'] as const).forEach((axis) => {
+        if (joint.rotation[axis] === after[axis]) joint.rotation[axis] = before[axis];
+      });
+    });
+  };
+
+  const applyReach = (dt: number) => {
+    const wanted = heldProp && heldGrip && currentClip === 'holdUp' ? 1 : 0;
+    reach = wanted ? Math.min(1, reach + dt * 3.5) : 0;
+    if (!reach || !heldGrip) return;
+    reachJoints.forEach(({ joint, before }) => before.copy(joint.rotation));
+    root.updateMatrixWorld(true);
+    reachWith(armL, forearmL, heldGrip.left);
+    reachWith(armR, forearmR, heldGrip.right);
+    reachJoints.forEach(({ joint, after }) => after.copy(joint.rotation));
+  };
+
   const updateSecondaryMotion = (
     elapsed: number,
     isSleeping: boolean,
@@ -1854,6 +1939,7 @@ export function buildBiggsCharacter(
     isPlayingMusic = false
   ) => {
     // Subtle natural locs sway, chain bounce & live 118 BPM beat groove when music plays!
+    undoReach();
     const isMoving = currentClip === 'walk' || currentClip === 'climb';
     const isDancing = currentClip === 'dance';
     const musicGroove = isPlayingMusic && !isSleeping && !isMoving;
@@ -1898,6 +1984,16 @@ export function buildBiggsCharacter(
     const handAlpha = Math.min(1, dt * 13);
     const showHeldIpod = audioInteractionMode === 'ipod' && currentClip === 'useIpod';
     heldIpodPivot.visible = showHeldIpod;
+    if (phoneOut && phoneSlide < 1) {
+      phoneSlide = Math.min(1, phoneSlide + dt * 1.6);
+      phone.setOpen(1 - (1 - phoneSlide) ** 3);
+    }
+    if (phoneOut) {
+      // Shows you the screen, or turns it to his own eyes in first person
+      phone.group.rotation.set(firstPersonMode ? 0.35 : -0.12, firstPersonMode ? Math.PI : 0, 0);
+      phone.group.position.set(0, firstPersonMode ? -0.02 : -0.1, firstPersonMode ? -0.06 : -0.02);
+      phone.group.scale.setScalar(firstPersonMode ? 1.25 : 1.8);
+    }
 
     if (currentClip === 'useIpod') {
       // Elevate arms gently in 1st-person POV so Biggs's hands & glowing iPod sit right in view!
@@ -2114,6 +2210,7 @@ export function buildBiggsCharacter(
       heldGarmentPivot.position.z = firstPersonMode ? 0.56 : 0.44;
       heldGarmentPivot.rotation.z = Math.sin(elapsed * 1.7) * 0.025;
     }
+    applyReach(dt);
 
     // Subtle pop-in scale confirmation when a live try-on piece is equipped onto 3D Biggs
     if (tryOnPulseTimer > 0 && activeTryOnSlot) {
@@ -2181,6 +2278,7 @@ export function buildBiggsCharacter(
     setOutfit,
     setCarryingBag,
     setHeldGarment,
+    setPhoneOut,
     setHeldProp,
     setHeldGarmentFlipped,
     setAudioInteractionMode,

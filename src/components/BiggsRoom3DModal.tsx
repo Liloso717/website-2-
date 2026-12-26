@@ -22,6 +22,7 @@ import {
   RotateCcw,
   Shirt,
   ShoppingBag,
+  Smartphone,
   Sparkles,
   Store,
   Trash2,
@@ -56,7 +57,7 @@ import {
 import { LookbookCover } from './LookbookCover';
 import { VillaPanel } from './room/VillaPanel';
 import { BookingFolderHud } from './room/BookingFolderHud';
-import type { BookMeGroupId } from './tour/types';
+import type { BookMeGroupId, TourModalProps } from './tour/types';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
 import {
   addWardrobeItemToStorefrontBag,
@@ -161,9 +162,14 @@ export interface BiggsRoom3DModalProps {
     isFullscreen: boolean;
     onFullscreenChange: (fullscreen: boolean) => void;
   }) => React.ReactNode;
-  /** Book Me, shown over the villa: at one of its tabs, or straight into Quick Booking */
-  renderBooking?: (start: { folderId?: BookMeGroupId; quick?: boolean }) => React.ReactNode;
-  onOpenSocialApp?: () => void;
+  /** Book Me, shown over the villa: at one of its tabs, or just the Quick Booking form */
+  renderBooking?: (start: {
+    folderId?: BookMeGroupId;
+    quick?: TourModalProps['quickBookingOnly'];
+  }) => React.ReactNode;
+  /** W Club Social, shown on Biggs's phone. `onSocialOpenChange` lets the app load its live data. */
+  renderSocialApp?: () => React.ReactNode;
+  onSocialOpenChange?: (open: boolean) => void;
   onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
   memberHandle?: string;
   memberDisplayName?: string;
@@ -306,7 +312,8 @@ export function BiggsRoom3DModal({
   onTriggerHaptic,
   renderDressUp,
   renderBooking,
-  onOpenSocialApp,
+  renderSocialApp,
+  onSocialOpenChange,
   onOpenIpodWidget,
   memberHandle,
   memberDisplayName,
@@ -335,17 +342,67 @@ export function BiggsRoom3DModal({
     // Looks saved in the game are ready to wear to a job
     setSavedLooks(loadSavedClosetLooks());
   };
-  const [booking, setBooking] = useState<{ folderId?: BookMeGroupId; quick?: boolean } | null>(null);
-  const openBooking = (start: { folderId?: BookMeGroupId; quick?: boolean }) => {
+  const [booking, setBooking] = useState<{ folderId: BookMeGroupId } | null>(null);
+  const openBooking = (folderId: BookMeGroupId) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
-    setBooking(start);
+    setBooking({ folderId });
   };
+  // Quick Booking keeps the villa in view: Biggs writes down each answer as it's typed
+  const [quickBooking, setQuickBooking] = useState(false);
+  const quickBookingSentRef = useRef(false);
+  const startQuickBooking = () => {
+    onTriggerHaptic?.(8);
+    playIpodSound('select');
+    quickBookingSentRef.current = false;
+    controllerRef.current?.setWriting(true);
+    setQuickBooking(true);
+  };
+  const quickBookingHandlers = useMemo<NonNullable<TourModalProps['quickBookingOnly']>>(
+    () => ({
+      onDraftChange: (draft) => {
+        quickBookingSentRef.current = draft.sent;
+        controllerRef.current?.setBookingNotes(
+          [
+            { label: 'What', text: draft.service },
+            { label: 'When', text: draft.when },
+            { label: 'Budget', text: draft.budget },
+            { label: 'Where', text: draft.where },
+            { label: 'Name', text: draft.name },
+            ...(draft.notes ? [{ label: 'Notes', text: draft.notes }] : []),
+          ],
+          draft.sent
+        );
+      },
+      onClose: () => {
+        setQuickBooking(false);
+        controllerRef.current?.setWriting(false);
+        if (quickBookingSentRef.current) pushToast('Booking sent. Find it in Book Me.');
+      },
+    }),
+    []
+  );
   const closeBooking = () => {
     onTriggerHaptic?.(8);
     setBooking(null);
   };
-  const isPanelOpen = isDressUpOpen || booking !== null;
+  // W Club Social opens on Biggs's phone, once he has it out
+  const [socialOpen, setSocialOpen] = useState(false);
+  const onSocialOpenChangeRef = useRef(onSocialOpenChange);
+  onSocialOpenChangeRef.current = onSocialOpenChange;
+  const onOpenSocialApp = renderSocialApp
+    ? () => {
+        onTriggerHaptic?.(8);
+        controllerRef.current?.takeOutPhone();
+      }
+    : undefined;
+  const closeSocial = () => {
+    onTriggerHaptic?.(8);
+    setSocialOpen(false);
+    onSocialOpenChange?.(false);
+    controllerRef.current?.putAwayPhone();
+  };
+  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen;
   useEffect(() => {
     controllerRef.current?.setPaused(isPanelOpen);
   }, [isPanelOpen]);
@@ -785,6 +842,15 @@ export function BiggsRoom3DModal({
         setActiveAudioDevice(null);
         openDressUp(heldItemId);
       },
+      onPhoneReady: () => {
+        playIpodSound('select');
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setActiveAudioDevice(null);
+        onSocialOpenChangeRef.current?.(true);
+        setSocialOpen(true);
+      },
       onOpenAudioDevice: (device) => {
         onTriggerHaptic?.(10);
         playIpodSound(device === 'radio' ? 'radioPowerUp' : 'select', { enabled: true });
@@ -1038,11 +1104,13 @@ export function BiggsRoom3DModal({
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
+      if (quickBooking) return; // the form handles its own keys
       if (isPanelOpen) {
         // The page on top has its own shortcuts; Escape steps back into the villa
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault();
-          if (booking) closeBooking();
+          if (socialOpen) closeSocial();
+          else if (booking) closeBooking();
           else closeDressUp();
         }
         return;
@@ -1115,6 +1183,10 @@ export function BiggsRoom3DModal({
         qty: entry.qty,
       }));
   }, [bagItems, shopProducts]);
+
+  const showShopChips =
+    snapshot.floor === 'downstairs' &&
+    (SHOP_ANGLES.includes(cameraPreset) || snapshot.povMode !== 'third-person');
 
   const isDarkSky = snapshot.resolvedTimeSlot === 'night' || snapshot.resolvedTimeSlot === 'sunset';
   const glassSurface = isDarkSky
@@ -1452,7 +1524,7 @@ export function BiggsRoom3DModal({
       })()}
 
       {/* SUBTLE CENTER FEEDBACK TOAST OR INTERACTION HINT */}
-      {(toast || showHint) && (
+      {(toast || showHint) && !quickBooking && (
         <div
           className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw] transition-all ${
             bagDrawerOpen
@@ -1476,7 +1548,7 @@ export function BiggsRoom3DModal({
                 ? '1st-Person POV · Drag 360° to inspect · Tap lockers, Radio, or iPod'
                 : snapshot.povMode === 'second-person'
                 ? '2nd-Person POV · Drag to orbit · Tap lockers, Radio, or iPod'
-                : 'Tap the mirror to dress up, or the lockers, Radio, iPod and Lookbook')}
+                : 'Tap Biggs for his phone, or the mirror, folder, lockers and Radio')}
           </div>
         </div>
       )}
@@ -1514,7 +1586,7 @@ export function BiggsRoom3DModal({
             </button>
           </div>
         )}
-        {activeAudioDevice && audio && !onOpenIpodWidget ? (
+        {quickBooking ? null : activeAudioDevice && audio && !onOpenIpodWidget ? (
           <VillaAudioDeck
             {...audio}
             mode={activeAudioDevice}
@@ -1781,8 +1853,8 @@ export function BiggsRoom3DModal({
           </div>
         ) : snapshot.holdingBookingFolder && renderBooking ? (
           <BookingFolderHud
-            onOpenTab={(folderId) => openBooking({ folderId })}
-            onQuickBooking={() => openBooking({ quick: true })}
+            onOpenTab={openBooking}
+            onQuickBooking={startQuickBooking}
             onPutAway={() => {
               onTriggerHaptic?.(6);
               controllerRef.current?.putAwayBookingFolder();
@@ -1821,38 +1893,46 @@ export function BiggsRoom3DModal({
               })}
             </div>
           )}
-          {!anglesOpen &&
-            snapshot.floor === 'downstairs' &&
-            (SHOP_ANGLES.includes(cameraPreset) || snapshot.povMode !== 'third-person') && (
-              <div className="flex items-center justify-center gap-2 max-w-full">
-                {renderDressUp && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onTriggerHaptic?.(8);
-                      controllerRef.current?.goToMirror();
-                    }}
-                    className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-4 rounded-full bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer"
-                  >
-                    <Shirt className="w-3.5 h-3.5" />
-                    <span>Dress up at the mirror</span>
-                  </button>
-                )}
-                {renderBooking && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onTriggerHaptic?.(8);
-                      controllerRef.current?.showBookingFolder();
-                    }}
-                    className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-4 rounded-full bg-[#187A3D] hover:bg-[#1f8f49] active:scale-95 text-white text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>Book Biggs</span>
-                  </button>
-                )}
-              </div>
-            )}
+          {!anglesOpen && (
+            <div className="flex items-center justify-center gap-1.5 max-w-full">
+              {renderDressUp && showShopChips && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    controllerRef.current?.goToMirror();
+                  }}
+                  className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full active:scale-95 text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer bg-[#d8b15a] hover:bg-[#e5c372] text-[#071b1d]"
+                >
+                  <Shirt className="w-3.5 h-3.5" />
+                  <span>Dress up</span>
+                </button>
+              )}
+              {renderBooking && showShopChips && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    controllerRef.current?.showBookingFolder();
+                  }}
+                  className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full active:scale-95 text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer bg-[#187A3D] hover:bg-[#1f8f49] text-white"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Book Biggs</span>
+                </button>
+              )}
+              {onOpenSocialApp && (
+                <button
+                  type="button"
+                  onClick={onOpenSocialApp}
+                  className="pointer-events-auto min-h-[40px] flex items-center gap-1.5 px-3.5 rounded-full active:scale-95 text-xs font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-all cursor-pointer bg-[#17757A] hover:bg-[#1d8f95] text-white"
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>His phone</span>
+                </button>
+              )}
+            </div>
+          )}
           <div
             className={`pointer-events-auto flex items-center gap-1 border rounded-full px-1.5 py-1 shadow-[0_10px_32px_rgba(0,0,0,0.18)] max-w-full overflow-x-auto no-scrollbar ${glassSurface}`}
           >
@@ -1946,6 +2026,9 @@ export function BiggsRoom3DModal({
         </VillaPanel>
       )}
 
+      {/* QUICK BOOKING — the real form, with Biggs taking notes above it */}
+      {quickBooking && renderBooking?.({ quick: quickBookingHandlers })}
+
       {/* BOOK ME — the real booking pages, opened from the folder Biggs is holding */}
       {booking && renderBooking && (
         <VillaPanel
@@ -1955,6 +2038,19 @@ export function BiggsRoom3DModal({
           onClose={closeBooking}
         >
           {renderBooking(booking)}
+        </VillaPanel>
+      )}
+
+      {/* W CLUB SOCIAL — on Biggs's phone */}
+      {socialOpen && renderSocialApp && (
+        <VillaPanel
+          title="W Club Social"
+          label="W Club Social"
+          phone
+          bodyClassName="vip-lifeos-modal"
+          onClose={closeSocial}
+        >
+          {renderSocialApp()}
         </VillaPanel>
       )}
 
@@ -2007,7 +2103,10 @@ export function BiggsRoom3DModal({
                 }
               }}
               hasSocialProfile={Boolean(memberHandle?.trim())}
-              onOpenSocialApp={onOpenSocialApp}
+              onOpenSocialApp={() => {
+                setCareerTab(null);
+                onOpenSocialApp?.();
+              }}
             />
           </div>
         </div>

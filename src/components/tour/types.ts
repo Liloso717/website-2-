@@ -3,6 +3,7 @@ import { User as FirebaseUser } from 'firebase/auth';
 import { GoogleCalendarEvent } from '../../services/calendar';
 import { PendingBooking, RadioAdSlot, SiteSponsor } from '../../types';
 import { StudioTab } from '../CollabsModal';
+import type { QuickBookingDraft } from './QuickBookingSheet';
 
 export type BookingSubView =
   | 'menu'
@@ -62,8 +63,11 @@ export interface TourModalProps {
   initialSubView?: BookingSubView;
   /** Start inside one of the coloured tabs instead of the folder cover */
   initialFolderId?: BookMeGroupId;
-  /** Start with the Quick Booking sheet open */
-  startQuickBooking?: boolean;
+  /** Shows only the Quick Booking form, over whatever is behind it */
+  quickBookingOnly?: {
+    onDraftChange: (draft: QuickBookingDraft) => void;
+    onClose: () => void;
+  };
   renderCollabsStudio?: (tab: StudioTab) => React.ReactNode;
   isOwnerAdmin?: boolean;
   hasProfile?: boolean;

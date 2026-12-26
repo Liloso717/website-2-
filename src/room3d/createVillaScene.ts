@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
 import { buildVillaArchitecture } from './buildArchitecture';
@@ -67,6 +68,12 @@ export interface VillaSceneController {
   /** Biggs walks to his Book Me folder, picks it up and holds it out. */
   showBookingFolder: () => void;
   putAwayBookingFolder: () => void;
+  /** Swaps the folder for a clipboard so he can take a booking down, and back again. */
+  setWriting: (writing: boolean) => void;
+  setBookingNotes: (notes: BookingNote[], sent: boolean) => void;
+  /** Biggs takes out his phone; onPhoneReady fires once it's open in his hand. */
+  takeOutPhone: () => void;
+  putAwayPhone: () => void;
   /** Stops drawing and frees most of the picture memory while something covers the villa. */
   setPaused: (paused: boolean) => void;
   resetCamera: () => void;
@@ -87,6 +94,7 @@ export interface VillaSceneOptions {
   onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
   onOpenLookbook?: () => void;
   onMirrorReached?: (heldItemId: string | null) => void;
+  onPhoneReady?: () => void;
   onOpenAudioDevice?: (device: 'radio' | 'ipod') => void;
   onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
 }
@@ -144,13 +152,32 @@ const MIRROR_STOPS: Record<'main' | 'corner', PoseTarget> = {
   },
 };
 
-// Behind the display case, holding the folder out to whoever is looking in
+// In the clear by the front glass, where nothing hides him or what he's holding
+const OPEN_SPOT = new THREE.Vector3(1.55, LOWER_Y, 1.12);
 const BOOKING_STOP: PoseTarget = {
   floor: 'downstairs',
-  pos: new THREE.Vector3(1.5, LOWER_Y, -0.62),
+  pos: OPEN_SPOT,
   facingY: 0.2,
   clip: 'holdUp',
   label: 'Booking folder',
+};
+
+// Open spots where nothing hides him while he's on his phone
+const PHONE_STOPS: Record<'upstairs' | 'downstairs', PoseTarget> = {
+  downstairs: {
+    floor: 'downstairs',
+    pos: OPEN_SPOT,
+    facingY: 0.2,
+    clip: 'holdUp',
+    label: 'On W Club Social',
+  },
+  upstairs: {
+    floor: 'upstairs',
+    pos: new THREE.Vector3(3.15, UPPER_Y, 0.75),
+    facingY: 0.1,
+    clip: 'holdUp',
+    label: 'On W Club Social',
+  },
 };
 
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
@@ -417,7 +444,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   controls.dampingFactor = 0.065;
   controls.target.copy(startPreset.target);
   controls.minZoom = 0.58;
-  controls.maxZoom = 7;
+  controls.maxZoom = 14;
   controls.minAzimuthAngle = -Infinity;
   controls.maxAzimuthAngle = Infinity;
   controls.minPolarAngle = 0.08;
@@ -608,6 +635,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let holdingFolder = false;
   /** Walking over to pick the folder up */
   let fetchingFolder = false;
+  /** Taking a Quick Booking down on his clipboard */
+  let writing = false;
+  const bookingPad = buildBookingPad();
+  let usingPhone = false;
+  /** Seconds since the phone came out, or null when there's nothing left to wait for */
+  let phoneWait: number | null = null;
   const heldFolder = villa.bookingFolder.clone();
   heldFolder.rotation.set(0, 0, 0);
   let holdingItemFlipped = false;
@@ -722,12 +755,104 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     options.onToast?.('Heading to the mirror');
   }
 
+  /** Close third-person view of Biggs: `width` metres across, his chest at `height` of the screen from the top, and `aside` metres left of centre. */
+  function focusOnHands(width: number, height: number, aside = 0) {
+    const bx = biggs.root.position.x;
+    const by = biggs.root.position.y;
+    const bz = biggs.root.position.z;
+    const zoom = (camera.right - camera.left) / width;
+    const tall = (camera.top - camera.bottom) / zoom;
+    const y = by + 1.3 - (0.5 - height) * tall;
+    setViewInside(false);
+    camTransition = {
+      startPos: camera.position.clone(),
+      endPos: new THREE.Vector3(bx + 1.7 + aside, y + 1.7, bz + 9.2),
+      startTarget: controls.target.clone(),
+      endTarget: new THREE.Vector3(bx + aside, y, bz),
+      startZoom: camera.zoom,
+      endZoom: zoom,
+      t: 0,
+      speed: 2.5,
+    };
+  }
+
+  function setWriting(next: boolean) {
+    if (next === writing || !holdingFolder) return;
+    writing = next;
+    if (writing) {
+      bookingPad.setNotes([], false);
+      biggs.setHeldProp(bookingPad.group, bookingPad.grip);
+      // The form takes the lower half of a phone, or the right side of a wide screen
+      if (povMode === 'third-person') {
+        if (getAspect() < 0.8) focusOnHands(0.98, 0.27);
+        else focusOnHands(2.5, 0.5, 0.5);
+      } else if (povMode === 'first-person') {
+        fpTargetPitch = getAspect() < 0.8 ? -0.72 : -0.42;
+      }
+    } else {
+      biggs.setHeldProp(heldFolder);
+      if (povMode === 'third-person') focusOnHands(getAspect() < 0.8 ? 1.5 : 3.4, getAspect() < 0.8 ? 0.35 : 0.42);
+      else if (povMode === 'first-person') fpTargetPitch = -0.2;
+    }
+    emitStateSnapshot(true);
+  }
+
   function releaseFolder() {
     fetchingFolder = false;
+    writing = false;
     if (!holdingFolder) return;
     holdingFolder = false;
     biggs.setHeldProp(null);
     villa.bookingFolder.visible = true;
+  }
+
+  function releasePhone() {
+    phoneWait = null;
+    if (!usingPhone) return;
+    usingPhone = false;
+    biggs.setPhoneOut(false);
+  }
+
+  function takeOutPhone() {
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    holdingItemSpec = null;
+    holdingItemFlipped = false;
+    inspectedItemLabel = null;
+    highlightedLockerBayIndex = -1;
+    biggs.setHeldGarment(null);
+    // Stays on the floor he's on, or finishes the stairs first
+    const floor = currentFloor === 'stairs' ? arrivalFloor : currentFloor;
+    activityMode = floor === 'downstairs' ? 'showroom' : 'window';
+    targetPose = activityMode;
+    activePose = activityMode;
+    buildPathTo(PHONE_STOPS[floor]);
+    phoneWait = 0;
+    if (povMode === 'third-person') triggerCameraPreset(floor === 'downstairs' ? 'showroom' : 'upstairs');
+  }
+
+  /** Runs once he's standing still: phone out, slide it open, then hand over to the app. */
+  function updatePhone(dt: number) {
+    if (phoneWait === null) return;
+    if (!usingPhone) {
+      usingPhone = true;
+      biggs.setPhoneOut(true);
+      biggs.playClip('holdUp', 0.28);
+      if (povMode === 'third-person') {
+        focusOnHands(getAspect() < 0.8 ? 1.25 : 2.6, 0.5);
+      } else if (povMode === 'first-person') {
+        fpTargetYaw = arrivalFacingY;
+        fpTargetPitch = -0.16;
+      } else {
+        fpTargetYaw = 0;
+        fpTargetPitch = 0.1;
+      }
+      emitStateSnapshot(true);
+    }
+    phoneWait += dt;
+    if (phoneWait > 1.7) {
+      phoneWait = null;
+      options.onPhoneReady?.();
+    }
   }
 
   function fetchFolder() {
@@ -754,7 +879,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     biggs.setHeldProp(heldFolder);
     biggs.playClip('holdUp', 0.28);
     if (povMode === 'third-person') {
-      triggerThirdPersonBiggsFocus(getAspect() < 0.8 ? 3.9 : 3, getAspect() < 0.8 ? 0.02 : 0.3);
+      focusOnHands(getAspect() < 0.8 ? 1.5 : 3.4, getAspect() < 0.8 ? 0.35 : 0.42);
     } else if (povMode === 'first-person') {
       fpTargetYaw = BOOKING_STOP.facingY;
       fpTargetPitch = -0.2;
@@ -767,6 +892,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   function buildPathTo(destination: PoseTarget) {
     releaseFolder(); // the folder stays at its stand
+    releasePhone();
     mirrorWait = null; // any new destination cancels a mirror visit
     const start = biggs.root.position.clone();
     const startFloor: 'upstairs' | 'downstairs' = start.y > 1.85 ? 'upstairs' : 'downstairs';
@@ -776,6 +902,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (startFloor === 'upstairs') {
         appendUpstairsRoute(path, start.x, start.z, destination.pos.x, destination.pos.z);
       } else {
+        // Between the front glass and the back of the shop, use the gap beside the clothes rack
+        const front = start.z > 0.8;
+        if (front !== destination.pos.z > 0.8) {
+          path.push({ x: 2.2, y: LOWER_Y, z: front ? start.z : -0.1 });
+          path.push({ x: 2.2, y: LOWER_Y, z: front ? -0.1 : destination.pos.z });
+        }
         path.push({ x: destination.pos.x, y: destination.pos.y, z: destination.pos.z });
       }
     } else if (startFloor === 'upstairs' && destination.floor === 'downstairs') {
@@ -990,7 +1122,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   function computeStatusText(): string {
+    if (writing) return 'Writing down your booking';
     if (holdingFolder) return 'Holding the booking folder';
+    if (usingPhone) return 'On W Club Social';
     const resolvedTime = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
     if (currentFloor === 'stairs') {
       return arrivalFloor === 'downstairs' ? 'Heading downstairs to 1F Glass Lockers' : 'Heading upstairs to Studio';
@@ -1059,11 +1193,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       holdingItemId: holdingItemSpec?.itemId ?? null,
       holdingItemFlipped,
       holdingBookingFolder: holdingFolder,
+      usingPhone,
+      writingBooking: writing,
       tryingOnItemId,
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -1434,6 +1570,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
+    // Tapping Biggs himself gets his phone out
+    if (povMode === 'third-person' && raycaster.intersectObject(biggs.root, true).length > 0) {
+      takeOutPhone();
+      return;
+    }
+
     const carHits = raycaster.intersectObjects(cars.carClickTargets, true);
     if (carHits.length > 0) {
       let obj: THREE.Object3D | null = carHits[0].object;
@@ -1768,11 +1910,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.root.rotation.y += diff * Math.min(1, dt * 7);
 
       if (fetchingFolder) pickUpFolder();
+      updatePhone(dt);
       if (holdingFolder) {
         // Smaller and higher in first person, or it would fill the screen right in front of your eyes
         const close = povMode === 'first-person';
         heldFolder.scale.setScalar(close ? 0.6 : 1.15);
         heldFolder.position.y = close ? 0.02 : -0.16;
+        if (writing) {
+          // Tipped back like a real clipboard, and turned to his own eyes in first person
+          bookingPad.group.position.set(-0.02, close ? -0.1 : -0.2, close ? -0.08 : -0.1);
+          bookingPad.group.rotation.set(close ? 0.5 : -0.42, close ? Math.PI : 0, 0);
+          bookingPad.group.scale.setScalar(close ? 0.56 : 1.05);
+          bookingPad.update(dt, elapsed);
+        }
       }
 
       // At the mirror: a beat to face the glass, then the Dress-Up Game opens
@@ -1804,6 +1954,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         currentFloor === 'downstairs' &&
         !holdingItemSpec &&
         !holdingFolder &&
+        !usingPhone &&
         !activeAudioInteraction &&
         !runtimeSync.isPlayingMusic &&
         povMode !== 'first-person'
@@ -1849,6 +2000,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !fpManualWalking &&
       !holdingItemSpec &&
       !holdingFolder &&
+      !usingPhone &&
       !activeAudioInteraction &&
       activePose !== 'sleep' &&
       activePose !== 'lounge' &&
@@ -1930,7 +2082,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         fpCamera.position.y - 0.16,
         fpCamera.position.z + fpLookDir.z * 0.28
       );
-      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, holdingFolder ? 0.06 : 0.72, Math.min(1, dt * 8));
+      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, holdingFolder || usingPhone ? 0.06 : 0.72, Math.min(1, dt * 8));
 
       // Lightweight 8Hz center-reticle probe to surface tactile prop labels as you look around in 1st POV!
       fpFocusProbeTimer += dt;
@@ -1995,11 +2147,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       fpYawOffset = THREE.MathUtils.damp(fpYawOffset, fpTargetYaw, 12, dt);
       fpPitchOffset = THREE.MathUtils.damp(fpPitchOffset, fpTargetPitch, 12, dt);
 
-      const lookY = biggs.root.position.y + (holdingItemSpec ? 1.16 : 1.06);
+      const besideForm = writing ? (getAspect() < 0.8 ? 'above' : 'left') : null;
+      const lookY =
+        biggs.root.position.y + (besideForm === 'above' ? 0.86 : holdingItemSpec ? 1.16 : 1.06);
       spLookTarget.set(biggs.root.position.x, lookY, biggs.root.position.z);
 
       const orbitAngle = biggs.root.rotation.y + fpYawOffset;
-      const dist = holdingItemSpec ? Math.min(spOrbitDist, 2.15) : spOrbitDist;
+      if (besideForm === 'left') {
+        spLookTarget.x += Math.cos(orbitAngle) * 0.45;
+        spLookTarget.z -= Math.sin(orbitAngle) * 0.45;
+      }
+      const dist = writing
+        ? Math.min(spOrbitDist, 1.65)
+        : holdingItemSpec
+        ? Math.min(spOrbitDist, 2.15)
+        : spOrbitDist;
       const cosPitch = Math.cos(fpPitchOffset);
       const desiredX = spLookTarget.x + Math.sin(orbitAngle) * dist * cosPitch;
       const desiredY = Math.max(
@@ -2274,6 +2436,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     goToMirror: () => walkToMirror('main'),
     showBookingFolder: fetchFolder,
+    setWriting,
+    setBookingNotes: (notes, sent) => bookingPad.setNotes(notes, sent),
+    takeOutPhone,
+    putAwayPhone: () => {
+      if (!usingPhone && phoneWait === null) return;
+      releasePhone();
+      if (currentFloor === 'downstairs') commandShowroomStop(0);
+      else commandPose('window');
+      showroomFocusHoldTimer = 10;
+      if (povMode === 'third-person') {
+        triggerCameraPreset(currentFloor === 'downstairs' ? 'showroom' : 'upstairs');
+      }
+      emitStateSnapshot(true);
+    },
     putAwayBookingFolder: () => {
       if (!holdingFolder && !fetchingFolder) return;
       releaseFolder();

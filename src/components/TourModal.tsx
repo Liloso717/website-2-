@@ -99,7 +99,7 @@ export function TourModal({
   onRadioAdPublished,
   initialSubView = 'menu',
   initialFolderId,
-  startQuickBooking = false,
+  quickBookingOnly,
   renderCollabsStudio,
   isOwnerAdmin = false,
   hasProfile = false,
@@ -135,7 +135,7 @@ export function TourModal({
   );
   const [quickBookingLaunch, setQuickBookingLaunch] =
     useState<QuickBookingLaunchPayload | null>(() =>
-      startQuickBooking ? { nonce: Date.now() } : null
+      quickBookingOnly ? { nonce: Date.now() } : null
     );
   const [quickBookingReceipt, setQuickBookingReceipt] =
     useState<CrumpleReceiptData | null>(null);
@@ -438,6 +438,29 @@ export function TourModal({
       scrollParent.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+
+  const quickBookingSheet = (
+    <QuickBookingSheet
+      launch={quickBookingLaunch}
+      onClose={() => {
+        setQuickBookingLaunch(null);
+        quickBookingOnly?.onClose();
+      }}
+      onDraftChange={quickBookingOnly?.onDraftChange}
+      seeThrough={Boolean(quickBookingOnly)}
+      availabilityByDate={availabilityByDate}
+      currentUser={currentUser}
+      navigateSubView={navigateSubView}
+      onOpenCalendar={onOpenCalendar}
+      setTourBookingForm={setTourBookingForm}
+      tourBookingForm={tourBookingForm}
+      onBookingCreated={(newCard, receipt) => {
+        setSavedBookings((prev) => [newCard, ...prev].slice(0, 12));
+        setQuickBookingReceipt(receipt);
+      }}
+    />
+  );
+  if (quickBookingOnly) return quickBookingSheet;
 
   return (
     <div ref={containerRef} className="space-y-2.5 sm:space-y-3 animate-fadeIn">
@@ -965,20 +988,7 @@ export function TourModal({
       </div>
 
       {/* Shared Quick Booking Sheet (Big Folder · Index Tabs · Full List · 3D Globe) */}
-      <QuickBookingSheet
-        launch={quickBookingLaunch}
-        onClose={() => setQuickBookingLaunch(null)}
-        availabilityByDate={availabilityByDate}
-        currentUser={currentUser}
-        navigateSubView={navigateSubView}
-        onOpenCalendar={onOpenCalendar}
-        setTourBookingForm={setTourBookingForm}
-        tourBookingForm={tourBookingForm}
-        onBookingCreated={(newCard, receipt) => {
-          setSavedBookings((prev) => [newCard, ...prev].slice(0, 12));
-          setQuickBookingReceipt(receipt);
-        }}
-      />
+      {quickBookingSheet}
     </div>
   );
 }
