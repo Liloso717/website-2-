@@ -396,13 +396,14 @@ const SHOWROOM_PHONE_VIEW = {
   zoom: 2.5,
 };
 
-const QUALITY_KEY = 'wcb-villa-quality';
+// Renamed when the steps changed, so nobody keeps a too-blurry level saved by the old ones
+const QUALITY_KEY = 'wcb-villa-sharpness';
 
-/** Starts at the level this device settled on last time, so it doesn't stutter first every visit. */
+/** Starts one step above where this device settled last time: close enough not to stutter, never stuck low. */
 function loadQuality(levels: number): number {
   try {
     const saved = Number(window.localStorage.getItem(QUALITY_KEY));
-    return Number.isInteger(saved) ? Math.min(Math.max(saved, 0), levels - 1) : 0;
+    return Number.isInteger(saved) ? Math.min(Math.max(saved - 1, 0), levels - 1) : 0;
   } catch {
     return 0;
   }
@@ -445,11 +446,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.5, 1.25, 1, 0.8]
+      ? [1.75, 1.5, 1.25]
       : [2, 1.5, 1.25, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
-  const stillRatio = Math.min(screenRatio, isSoftwareGpu ? 1 : isMobile ? 2 : 2);
+  // A resting view is always drawn sharper than a moving one, whatever level the device is on
+  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [2.5, 2, 1.75] : [2]).map((q) => Math.min(screenRatio, q));
+  let stillStep = Math.min(quality, STILL_STEPS.length - 1);
   renderer.setPixelRatio(RATIO_STEPS[quality]);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   renderer.shadowMap.enabled = !isSoftwareGpu;
@@ -2214,48 +2217,46 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   let sharp = false;
-  let canSharpen = quality === 0 && stillRatio > RATIO_STEPS[0];
   let stillFor = 0;
   let slowFor = 0;
   let smoothFor = 0;
-  let triedBetter = false;
+  let retries = 2;
   let lastTick = 0;
   let age = 0;
   const lastView = { x: 0, y: 0, z: 0, qx: 0, qy: 0, zoom: 0 };
 
-  const setQuality = (level: number) => {
-    quality = level;
-    sharp = false;
-    canSharpen = level === 0 && stillRatio > RATIO_STEPS[0];
+  const applyRatio = () => {
     slowFor = 0;
     smoothFor = 0;
-    renderer.setPixelRatio(RATIO_STEPS[level]);
+    renderer.setPixelRatio(sharp ? Math.max(STILL_STEPS[stillStep], RATIO_STEPS[quality]) : RATIO_STEPS[quality]);
+  };
+
+  const setQuality = (level: number) => {
+    quality = level;
+    applyRatio();
     saveQuality(level);
   };
 
-  /** Keeps an eye on the real frame rate and moves the sharpness down (or once back up) to suit. */
+  /** Keeps an eye on the real frame rate and moves the sharpness down (or back up) to suit. */
   const watchSpeed = (now: number) => {
     const gap = (now - lastTick) / 1000;
     lastTick = now;
-    // The first seconds are loading, and a long gap is a switched tab. A steady 30 a second is fine:
-    // Low Power Mode holds every phone there, and a blurrier picture wouldn't speed it up
-    if (gap > 0.25 || (age += gap) < 3) return;
-    slowFor = gap > (sharp ? 0.03 : 0.038) ? slowFor + gap : Math.max(0, slowFor - gap * 2);
-    smoothFor = gap < 0.02 ? smoothFor + gap : 0;
-    if (slowFor > (sharp ? 0.8 : 1.4)) {
-      if (sharp) {
-        // Too much for this phone: stay on the lighter picture from now on
-        sharp = false;
-        canSharpen = false;
-        slowFor = 0;
-        renderer.setPixelRatio(RATIO_STEPS[quality]);
-      } else if (quality < RATIO_STEPS.length - 1) {
+    // Pictures are still arriving for the first while, and a long gap is a switched tab. A steady 30 a
+    // second is fine: Low Power Mode holds every phone there, and a blurrier picture wouldn't speed it up
+    if (gap > 0.25 || (age += gap) < 9) return;
+    slowFor = gap > 0.042 ? slowFor + gap : Math.max(0, slowFor - gap * 2);
+    smoothFor = gap < 0.024 ? smoothFor + gap : Math.max(0, smoothFor - gap * 4);
+    if (slowFor > 2.5) {
+      if (sharp && stillStep < STILL_STEPS.length - 1) {
+        stillStep += 1;
+        applyRatio();
+      } else if (!sharp && quality < RATIO_STEPS.length - 1) {
         setQuality(quality + 1);
       } else {
         slowFor = 0;
       }
-    } else if (quality > 0 && !triedBetter && smoothFor > 10) {
-      triedBetter = true;
+    } else if (quality > 0 && retries > 0 && smoothFor > 6) {
+      retries -= 1;
       setQuality(quality - 1);
     }
   };
@@ -2270,11 +2271,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     Object.assign(lastView, { x: v.x, y: v.y, z: v.z, qx: q.x, qy: q.y, zoom });
     stillFor = moved ? 0 : stillFor + frameSeconds;
 
-    const want = canSharpen && stillFor > 0.4;
+    const want = stillFor > 0.4;
     if (want !== sharp) {
       sharp = want;
-      slowFor = 0;
-      renderer.setPixelRatio(sharp ? stillRatio : RATIO_STEPS[quality]);
+      applyRatio();
     }
   };
 
