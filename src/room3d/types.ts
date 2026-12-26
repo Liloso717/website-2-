@@ -21,7 +21,18 @@ export type TimeOfDayMode = 'live' | 'morning' | 'afternoon' | 'sunset' | 'night
 
 export type WeatherMode = 'clear' | 'cloudy' | 'rain';
 
-export type CameraPreset = 'hero' | 'upstairs' | 'showroom' | 'cars';
+export type CameraPreset =
+  | 'hero'
+  | 'front'
+  | 'side'
+  | 'above'
+  | 'cars'
+  | 'showroom'
+  | 'rack'
+  | 'lockers'
+  | 'upstairs'
+  | 'studio'
+  | 'bedroom';
 
 export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 
