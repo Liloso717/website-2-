@@ -28,6 +28,7 @@ import { getMerchCutout } from '../dressup/utils/merchCutouts';
 import { getProductArtUrl } from '../dressup/data/productArt';
 import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallSchedule } from '../services/liveSchedule';
+import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
 import { BOARD, BOWL, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
@@ -98,6 +99,8 @@ export interface VillaSceneController {
   setSocialStats: (metrics: BioSocialMetrics) => void;
   /** The newest videos, for the screens in the museum */
   setWallVideos: (videos: WallVideo[]) => void;
+  /** Syncs both 1F Shop TVs to Cable 99 live channels, standby, or W Club TV */
+  setShopTvState: (state: ShopTvVisualState) => void;
   /** What's on the wall calendar and tour map */
   setSchedule: (schedule: WallSchedule) => void;
   /** The sponsors' ads that are up now */
@@ -308,7 +311,7 @@ const SHOP_TV_STOP: PoseTarget = {
   pos: new THREE.Vector3(3.82, LOWER_Y, -1.58),
   facingY: 2.48,
   clip: 'showroom',
-  label: 'Watching W Club TV',
+  label: 'Watching Shop TV · Cable 99',
 };
 
 // ---------- The UGC studio under the museum ----------
@@ -3255,8 +3258,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         if (options.onOpenExhibit) {
           options.onOpenExhibit({
             kind: 'video',
-            videoId: 'reel',
-            title: 'W Club TV',
+            videoId: 'cable99',
+            title: 'Shop TVs · Cable 99',
             source: 'shop-tv',
           });
         } else {
@@ -3774,6 +3777,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.cutawayWallsGroup,
     villa.museum.walls,
     villa.studio.walls,
+    villa.cornerTv.group,
     villa.merchRack.group,
     villa.bookingFolder,
     ...villa.scheduleWall.moving,
@@ -4976,6 +4980,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         );
       }
     },
+    setShopTvState: villa.cornerTv.setTvState,
     setSchedule: villa.scheduleWall.setSchedule,
     setAds: villa.adSpaces.setAds,
     showScheduleDay: villa.scheduleWall.showDay,

@@ -1039,7 +1039,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(gallery, { action: 'exhibit', label: 'Museum', to: 'media' }, interactables);
   group.add(museum.group, gallery);
   const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel, 3.2);
-  tagInteractable(cornerTv.group, { action: 'tv', label: 'W Club TV', to: 'media' }, interactables);
+  tagInteractable(cornerTv.group, { action: 'tv', label: 'Shop TVs · Cable 99', to: 'media' }, interactables);
   group.add(cornerTv.group);
   const studio = buildUgcStudio(
     {

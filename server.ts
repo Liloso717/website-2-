@@ -2916,9 +2916,9 @@ async function startServer() {
         const devRouter = express.Router();
         const srcRoot = path.resolve(__dirname, 'src');
         const publicRoot = path.resolve(__dirname, 'public');
+        const devServerBootMs = Date.now();
         const fileMtimeCache = new Map<string, number>();
         let lastGraphSyncAt = 0;
-        let lastInvalidationAt = 0;
         let activeGraphSync: Promise<boolean> | null = null;
 
         const invalidateIfFileChanged = async (absPath: string): Promise<boolean> => {
@@ -2927,8 +2927,13 @@ async function startServer() {
             if (!stats.isFile()) return false;
             const prev = fileMtimeCache.get(absPath);
             fileMtimeCache.set(absPath, stats.mtimeMs);
-            if (prev !== undefined && prev !== stats.mtimeMs) {
-              const mods = vite.moduleGraph.getModulesByFile(absPath);
+            const mods = vite.moduleGraph.getModulesByFile(absPath);
+            // Invalidate if mtime changed since last check OR if the module is already in Vite's
+            // graph and was modified after server boot before its baseline mtime was recorded.
+            const changedSincePrev = prev !== undefined && prev !== stats.mtimeMs;
+            const changedBeforeFirstTrack =
+              prev === undefined && !!mods && mods.size > 0 && stats.mtimeMs >= devServerBootMs;
+            if (changedSincePrev || changedBeforeFirstTrack) {
               if (mods) {
                 const seen = new Set<any>();
                 const now = Date.now();
@@ -2936,7 +2941,6 @@ async function startServer() {
                   vite.moduleGraph.invalidateModule(mod, seen, now, true);
                 }
               }
-              lastInvalidationAt = Date.now();
               return true;
             }
           } catch {
@@ -2950,7 +2954,6 @@ async function startServer() {
                   vite.moduleGraph.invalidateModule(mod, seen, now, true);
                 }
               }
-              lastInvalidationAt = Date.now();
               return true;
             }
           }
@@ -2959,7 +2962,7 @@ async function startServer() {
 
         const syncLoadedGraphFiles = async (force = false): Promise<boolean> => {
           const now = Date.now();
-          if (!force && now - lastGraphSyncAt < 400) return false;
+          if (!force && now - lastGraphSyncAt < 150) return false;
           if (activeGraphSync) return activeGraphSync;
           lastGraphSyncAt = now;
           activeGraphSync = (async () => {
@@ -2981,7 +2984,8 @@ async function startServer() {
         };
 
         // When DISABLE_HMR=true disables Vite's file watcher (watch: null), check file mtimes across
-        // the loaded module graph on demand so edited modules and their importers are never served stale.
+        // the loaded module graph on demand and disable browser module caching on /src/* so Safari
+        // never serves stale transforms or caches a transient module script failure.
         devRouter.use(async (req, res, next) => {
           const reqPath = req.path || '';
           // Return clean 404 instead of HTML SPA fallback for stale production hashed JS/CSS chunks
@@ -2993,26 +2997,35 @@ async function startServer() {
             }
           }
 
+          const lockNoStore = () => {
+            delete req.headers['if-none-match'];
+            delete req.headers['if-modified-since'];
+            res.setHeader('Cache-Control', 'no-store');
+            const origSetHeader = res.setHeader.bind(res);
+            res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+              if (name.toLowerCase() === 'cache-control') {
+                return origSetHeader(name, 'no-store');
+              }
+              return origSetHeader(name, value);
+            }) as typeof res.setHeader;
+          };
+
           if (reqPath === '/' || reqPath === '/index.html') {
             await syncLoadedGraphFiles(true);
+            lockNoStore();
             next();
             return;
           }
 
           if (reqPath.startsWith('/src/')) {
             const absPath = path.resolve(__dirname, `.${reqPath}`);
-            const graphChanged = await syncLoadedGraphFiles(false);
-            let selfChanged = false;
+            await syncLoadedGraphFiles(false);
             if (absPath.startsWith(srcRoot + path.sep)) {
-              selfChanged = await invalidateIfFileChanged(absPath);
+              await invalidateIfFileChanged(absPath);
             }
-            // If this file or any dependency in the module graph was recently invalidated,
-            // bypass conditional 304 so importers receive updated ?t= cache-busted specifiers.
-            if (selfChanged || graphChanged || Date.now() - lastInvalidationAt < 30_000) {
-              delete req.headers['if-none-match'];
-              delete req.headers['if-modified-since'];
-              res.setHeader('Cache-Control', 'no-cache');
-            }
+            // Bypass conditional 304 and disable browser disk caching on dev /src/* modules
+            // so Safari/WebKit never reuses stale transforms or stale ?v= dep specifiers.
+            lockNoStore();
           }
 
           next();

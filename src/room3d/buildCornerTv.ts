@@ -4,21 +4,40 @@
  */
 
 import * as THREE from 'three';
+import {
+  DEFAULT_SHOP_TV_STATE,
+  formatChannelNumber,
+  getCable99ProgramProgress,
+  getCable99ThumbUrl,
+  type ShopTvVisualState,
+} from '../services/cable99';
 import { quads } from './quads';
 import { softBox } from './softBox';
 import type { VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
-import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
+import { BODY, drawCover, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
 export interface CornerTvHandle {
   group: THREE.Group;
   setNowPlaying: (label: string) => void;
+  setTvState: (next: ShopTvVisualState) => void;
   dispose: () => void;
 }
 
+interface TvPlacement {
+  pos: [number, number, number];
+  rotY: number;
+}
+
+/** Two synchronized ceiling-hung shop TVs flanking the 1F Showroom back corners. */
+const SHOP_TV_PLACEMENTS: TvPlacement[] = [
+  { pos: [4.92, 2.62, -2.62], rotY: -0.62 },
+  { pos: [1.38, 2.62, -2.58], rotY: 0.58 },
+];
+
 /**
- * The shop's TV, hung from the ceiling in the back corner and turned to the room. His videos are
- * tall, so three play side by side: the reel in the middle, the two newest on either side.
+ * The shop's twin ceiling-hung TVs, tuned live to CABLE 99 (cable99.live) with a toggleable
+ * W Club TV reel mode, remote power LED, live broadcast progress bar, and static-snow zap.
  */
 export function buildCornerTv(
   mats: { black: THREE.Material; metal: THREE.Material },
@@ -27,62 +46,282 @@ export function buildCornerTv(
   ceilingY: number
 ): CornerTvHandle {
   const root = new THREE.Group();
-  const tv = new THREE.Group();
-  tv.position.set(4.92, 2.62, -2.62);
-  tv.rotation.order = 'YXZ';
-  tv.rotation.set(0.16, -0.62, 0);
-  root.add(tv);
 
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D) => {
+  const add = (
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    parent: THREE.Object3D
+  ) => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     parent.add(mesh);
     return mesh;
   };
-  add(softBox(1.4, 0.81, 0.055, 0.016, 2), mats.black, 0, 0, 0, tv).castShadow = true;
-  add(new THREE.BoxGeometry(0.3, 0.2, 0.05), mats.metal, 0, 0.05, -0.05, tv);
+
+  let tvState: ShopTvVisualState = { ...DEFAULT_SHOP_TV_STATE };
+  let nowPlayingText = 'cable99.live · Remote Ready';
+  let loadedThumbYt: string | null = null;
+  let loadedThumbImg: HTMLImageElement | null = null;
+  let staticZapFrames = 0;
+  let zapTimer: number | null = null;
+  let disposed = false;
+
+  // Shared 16:9 broadcast canvas for Cable 99 / standby display on both Shop TVs
+  const screenSurface = drawnSurface(640, 360);
+  const bar = drawnSurface(1024, 56);
+  const ledMat = new THREE.MeshBasicMaterial({ color: 0x34d399, toneMapped: false });
+
+  const paintScreen = () => {
+    screenSurface.paint((ctx, width, height) => {
+      if (!tvState.powered) {
+        const grad = ctx.createLinearGradient(0, 0, width, height);
+        grad.addColorStop(0, '#0d1216');
+        grad.addColorStop(0.5, '#070a0d');
+        grad.addColorStop(1, '#10171d');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(10, 10, width - 20, height - 20);
+        ctx.fillStyle = 'rgba(244,212,130,0.45)';
+        ctx.font = `700 20px ${HEADING}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('STANDBY · TAP FOR REMOTE', width / 2, height / 2);
+        return;
+      }
+
+      if (staticZapFrames > 0) {
+        ctx.fillStyle = '#111619';
+        ctx.fillRect(0, 0, width, height);
+        for (let y = 0; y < height; y += 6) {
+          for (let x = 0; x < width; x += 10) {
+            const shade = 48 + Math.floor(Math.random() * 145);
+            ctx.fillStyle = `rgb(${shade},${shade + 4},${shade + 8})`;
+            ctx.fillRect(x, y, 10, 5);
+          }
+        }
+      } else if (loadedThumbImg && loadedThumbYt === tvState.ytId) {
+        drawCover(ctx, loadedThumbImg, 0, 0, width, height, 0.5);
+        ctx.fillStyle = 'rgba(5, 14, 16, 0.22)';
+        ctx.fillRect(0, 0, width, height);
+      } else {
+        const bars = ['#e9e4da', '#f2c96b', '#56c7be', '#66d98a', '#d86ea8', '#df5a4f', '#2e5eb8'];
+        const bw = width / bars.length;
+        bars.forEach((color, idx) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(idx * bw, 0, bw + 1, height * 0.72);
+        });
+        ctx.fillStyle = '#0c1218';
+        ctx.fillRect(0, height * 0.72, width, height * 0.28);
+      }
+
+      // Subtle CRT scanlines
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      for (let y = 0; y < height; y += 4) {
+        ctx.fillRect(0, y, width, 1.5);
+      }
+
+      // Top-left CABLE99 LIVE watermark
+      ctx.fillStyle = 'rgba(7, 25, 28, 0.84)';
+      ctx.fillRect(16, 14, 174, 34);
+      ctx.strokeStyle = 'rgba(244, 212, 130, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(16, 14, 174, 34);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(31, 31, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f4d482';
+      ctx.font = `800 17px ${HEADING}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CABLE', 44, 32);
+      ctx.fillStyle = '#78ff9b';
+      ctx.fillText('99.LIVE', 106, 32);
+
+      // Top-right retro phosphor-green OSD channel readout
+      const chText = `CH ${formatChannelNumber(tvState.channelNumber)} · ${tvState.callSign || 'LIVE'}`;
+      ctx.fillStyle = 'rgba(6, 18, 12, 0.84)';
+      ctx.fillRect(width - 210, 14, 194, 34);
+      ctx.fillStyle = '#78ff9b';
+      ctx.font = `700 19px monospace`;
+      ctx.textAlign = 'right';
+      ctx.fillText(chText, width - 24, 32);
+
+      // Bottom broadcast lower-third gradient & show title
+      const scrim = ctx.createLinearGradient(0, height - 118, 0, height);
+      scrim.addColorStop(0, 'rgba(4, 12, 14, 0)');
+      scrim.addColorStop(1, 'rgba(4, 12, 14, 0.94)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, height - 118, width, 118);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 25px ${HEADING}`;
+      ctx.fillText(tvState.title, 20, height - 52, width - 40);
+      ctx.fillStyle = '#b7d6d8';
+      ctx.font = `600 16px ${BODY}`;
+      const subLine = `${tvState.year ? `${tvState.year} Broadcast` : 'Cable 99 Live'} · Tap TV to Watch & Use Remote${tvState.muted ? ' · MUTED' : ''}`;
+      ctx.fillText(subLine, 20, height - 25, width - 40);
+
+      // Live broadcast progress bar along bottom edge
+      const progress = getCable99ProgramProgress({
+        ch: tvState.channelNumber || 1,
+        dur: tvState.dur || 600,
+      });
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(20, height - 10, width - 40, 4);
+      ctx.fillStyle = '#78ff9b';
+      ctx.fillRect(20, height - 10, Math.round((width - 40) * progress), 4);
+    });
+  };
+
+  const paintBar = () => {
+    bar.paint((ctx, width, height) => {
+      ctx.fillStyle = tvState.powered ? '#0c3a3d' : '#12171b';
+      ctx.fillRect(0, 0, width, height);
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = tvState.powered ? '#f4d482' : '#7f8c92';
+      ctx.font = `800 30px ${HEADING}`;
+      ctx.fillText(tvState.mode === 'wclub' ? 'W CLUB TV' : 'CABLE99.LIVE', 20, height / 2 + 1);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = tvState.powered ? '#ffffff' : '#6c777d';
+      ctx.font = `600 24px ${BODY}`;
+      const rightLabel = !tvState.powered
+        ? 'TV Off · Tap to power on'
+        : tvState.mode === 'wclub'
+        ? nowPlayingText
+        : `CH ${formatChannelNumber(tvState.channelNumber)} ${tvState.callSign} · ${tvState.title}`;
+      ctx.fillText(rightLabel, width - 20, height / 2 + 1, width - 310);
+    });
+  };
+
+  const triggerStaticZap = () => {
+    if (zapTimer !== null) window.clearTimeout(zapTimer);
+    staticZapFrames = 3;
+    const step = () => {
+      if (disposed) return;
+      paintScreen();
+      staticZapFrames -= 1;
+      if (staticZapFrames >= 0) {
+        zapTimer = window.setTimeout(step, 70);
+      } else {
+        zapTimer = null;
+      }
+    };
+    step();
+  };
+
+  const loadChannelThumb = (ytId?: string) => {
+    if (!ytId || ytId === loadedThumbYt) return;
+    const targetId = ytId;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      if (disposed || tvState.ytId !== targetId) return;
+      loadedThumbYt = targetId;
+      loadedThumbImg = img;
+      if (staticZapFrames <= 0) paintScreen();
+    };
+    img.src = getCable99ThumbUrl(targetId);
+  };
+
+  const cableScreenMeshes: THREE.Mesh[] = [];
+  const wclubPanels: THREE.Group[] = [];
 
   const w = 0.443;
   const h = 0.675;
   const place = (x: number) => new THREE.Matrix4().makeTranslation(x, 0.0375, 0.0295);
-  // The covers are taller than their slots here, so each loses a little off its top and bottom
   const trim = ([l, , r]: [number, number, number, number]): [number, number, number, number] => {
     const keep = (304 * h) / w / 540;
     return [l, 0.3 * (1 - keep), r, 0.3 * (1 - keep) + keep];
   };
-  tv.add(
-    quads(covers.material, [
-      { width: w, height: h, at: place(-0.45), crop: trim(covers.crop(0)) },
-      { width: w, height: h, at: place(0.45), crop: trim(covers.crop(1)) },
-    ])
-  );
-  tv.add(quads(reel.material, [{ width: w, height: h, at: place(0) }]));
 
-  const bar = drawnSurface(1024, 56);
-  let nowPlayingText = 'Now playing: 360° reveal';
-  const paint = () =>
-    bar.paint((ctx, width, height) => {
-      ctx.fillStyle = '#0c3a3d';
-      ctx.fillRect(0, 0, width, height);
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#f4d482';
-      ctx.font = `800 31px ${HEADING}`;
-      ctx.fillText('W Club TV', 20, height / 2 + 1);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `600 26px ${BODY}`;
-      ctx.fillText(nowPlayingText, width - 20, height / 2 + 1, width - 260);
+  SHOP_TV_PLACEMENTS.forEach(({ pos, rotY }) => {
+    const tv = new THREE.Group();
+    tv.position.set(...pos);
+    tv.rotation.order = 'YXZ';
+    tv.rotation.set(0.16, rotY, 0);
+    root.add(tv);
+
+    add(softBox(1.4, 0.81, 0.055, 0.016, 2), mats.black, 0, 0, 0, tv).castShadow = true;
+    add(new THREE.BoxGeometry(0.3, 0.2, 0.05), mats.metal, 0, 0.05, -0.05, tv);
+
+    // W Club TV triple-panel video wall mode (shown when remote switches to W Club TV)
+    const wclubGroup = new THREE.Group();
+    wclubGroup.add(
+      quads(covers.material, [
+        { width: w, height: h, at: place(-0.45), crop: trim(covers.crop(0)) },
+        { width: w, height: h, at: place(0.45), crop: trim(covers.crop(1)) },
+      ])
+    );
+    wclubGroup.add(quads(reel.material, [{ width: w, height: h, at: place(0) }]));
+    wclubGroup.visible = false;
+    tv.add(wclubGroup);
+    wclubPanels.push(wclubGroup);
+
+    // Cable 99 / Standby full widescreen display
+    const cableMesh = add(new THREE.PlaneGeometry(1.343, 0.675), screenSurface.material, 0, 0.0375, 0.0305, tv);
+    cableScreenMeshes.push(cableMesh);
+
+    // Bottom info chyron bar + tiny power status LED
+    add(new THREE.PlaneGeometry(1.343, 0.073), bar.material, 0, -0.3435, 0.0305, tv);
+    add(new THREE.BoxGeometry(0.032, 0.014, 0.012), ledMat, 0.62, -0.39, 0.028, tv);
+
+    // Ceiling mount pole & flange
+    tv.updateMatrixWorld(true);
+    const mount = new THREE.Vector3(0, 0.05, -0.1).applyMatrix4(tv.matrixWorld);
+    add(
+      new THREE.CylinderGeometry(0.022, 0.022, ceilingY - mount.y, 12),
+      mats.metal,
+      mount.x,
+      (ceilingY + mount.y) / 2,
+      mount.z,
+      root
+    );
+    add(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 20), mats.metal, mount.x, ceilingY - 0.014, mount.z, root);
+  });
+
+  const syncVisuals = (withZap: boolean) => {
+    const showWclub = tvState.powered && tvState.mode === 'wclub';
+    wclubPanels.forEach((panel) => {
+      panel.visible = showWclub;
     });
-  paint();
-  void siteFonts().then(paint);
-  add(new THREE.PlaneGeometry(1.343, 0.073), bar.material, 0, -0.3435, 0.0295, tv);
+    cableScreenMeshes.forEach((mesh) => {
+      mesh.visible = !showWclub;
+    });
+    ledMat.color.setHex(tvState.powered ? 0x34d399 : 0xef4444);
+    paintBar();
+    if (tvState.powered && !showWclub && withZap) {
+      triggerStaticZap();
+    } else {
+      paintScreen();
+    }
+    if (tvState.powered && tvState.mode !== 'wclub' && tvState.ytId) {
+      loadChannelThumb(tvState.ytId);
+    }
+  };
 
-  // Pole from the ceiling to the back of the set
-  tv.updateMatrixWorld(true);
-  const mount = new THREE.Vector3(0, 0.05, -0.1).applyMatrix4(tv.matrixWorld);
-  add(new THREE.CylinderGeometry(0.022, 0.022, ceilingY - mount.y, 12), mats.metal, mount.x, (ceilingY + mount.y) / 2, mount.z, root);
-  add(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 20), mats.metal, mount.x, ceilingY - 0.014, mount.z, root);
+  syncVisuals(false);
+  void siteFonts().then(() => {
+    if (!disposed) {
+      paintScreen();
+      paintBar();
+    }
+  });
+
+  // Gentle 15s progress tick to keep the live bar moving without GPU churn
+  const progressInterval = window.setInterval(() => {
+    if (!disposed && tvState.powered && tvState.mode !== 'wclub' && staticZapFrames <= 0) {
+      paintScreen();
+    }
+  }, 15_000);
 
   return {
     group: root,
@@ -90,11 +329,25 @@ export function buildCornerTv(
       const cleaned = label.trim() || 'Now playing: 360° reveal';
       if (cleaned === nowPlayingText) return;
       nowPlayingText = cleaned;
-      paint();
+      if (tvState.mode === 'wclub') paintBar();
+    },
+    setTvState: (next: ShopTvVisualState) => {
+      const channelChanged =
+        next.channelNumber !== tvState.channelNumber ||
+        next.mode !== tvState.mode ||
+        (next.powered && !tvState.powered);
+      tvState = { ...next };
+      syncVisuals(channelChanged);
     },
     dispose: () => {
+      disposed = true;
+      window.clearInterval(progressInterval);
+      if (zapTimer !== null) window.clearTimeout(zapTimer);
+      screenSurface.material.map?.dispose();
+      screenSurface.material.dispose();
       bar.material.map?.dispose();
       bar.material.dispose();
+      ledMat.dispose();
     },
   };
 }

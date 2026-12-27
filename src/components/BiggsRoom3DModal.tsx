@@ -26,6 +26,7 @@ import {
   Image as ImageIcon,
   Music,
   Trash2,
+  Tv,
   X,
   Zap,
 } from 'lucide-react';
@@ -72,6 +73,13 @@ import { VillaPanel } from './room/VillaPanel';
 import { VillaTopHud } from './room/VillaTopHud';
 import { VillaHudDock } from './room/VillaHudDock';
 import { VillaExhibitLightbox } from './room/VillaExhibitLightbox';
+import { ShopTvRemoteModal } from './room/ShopTvRemoteModal';
+import {
+  DEFAULT_SHOP_TV_STATE,
+  formatChannelNumber,
+  loadCable99Channels,
+  type ShopTvVisualState,
+} from '../services/cable99';
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
@@ -517,6 +525,7 @@ export function BiggsRoom3DModal({
   const [timeMode, setTimeMode] = useState<TimeOfDayMode>('afternoon');
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('clear');
   const [cutaway, setCutaway] = useState(false);
+  const [shopTvState, setShopTvState] = useState<ShopTvVisualState>(DEFAULT_SHOP_TV_STATE);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
   const [anglesOpen, setAnglesOpen] = useState(false);
   /** Where on screen Biggs was tapped, while his ring of choices is open */
@@ -639,6 +648,38 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setCareerEnergyRatio?.(careerEnergyRatio);
   }, [careerEnergyRatio]);
+
+  // Sync Cable 99 Shop TV state (power, channel, W Club TV mode) onto both 3D Showroom TVs
+  const handleShopTvStateChange = useCallback((next: ShopTvVisualState) => {
+    setShopTvState(next);
+    controllerRef.current?.setShopTvState(next);
+  }, []);
+
+  useEffect(() => {
+    controllerRef.current?.setShopTvState(shopTvState);
+  }, [shopTvState]);
+
+  // Preload full 100-channel Cable 99 lineup so remote zapping is instant
+  useEffect(() => {
+    void loadCable99Channels();
+  }, []);
+
+  const openShopTvRemote = useCallback(() => {
+    onTriggerHaptic?.(8);
+    setBagDrawerOpen(false);
+    setCareerTab(null);
+    setLookbookOpen(false);
+    setAnglesOpen(false);
+    setActiveAudioDevice(null);
+    setCameraPreset('tv');
+    controllerRef.current?.setCameraPreset('tv');
+    setActiveExhibit({
+      kind: 'video',
+      videoId: 'cable99',
+      title: 'Shop TVs · Cable 99',
+      source: 'shop-tv',
+    });
+  }, [onTriggerHaptic]);
 
   // Publish career progress to Top 100 when signed in with a social handle
   const lastBoardKeyRef = useRef('');
@@ -2237,6 +2278,22 @@ export function BiggsRoom3DModal({
                 onToast={pushToast}
               />
             )}
+            {!snapshot.studioSet && !anglesOpen && (cameraPreset === 'tv' || cameraPreset === 'showroom') && (
+              <div className="pointer-events-auto flex justify-center mb-1.5">
+                <button
+                  type="button"
+                  onClick={openShopTvRemote}
+                  className={`border rounded-full min-h-[40px] sm:min-h-[34px] px-3.5 text-xs font-bold flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.22)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap ${glassSurface}`}
+                >
+                  <Tv className="w-3.5 h-3.5 text-[#D8B15A] shrink-0" />
+                  <span>
+                    {shopTvState.powered
+                      ? `Watch TV · CH ${formatChannelNumber(shopTvState.channelNumber)} ${shopTvState.callSign}`
+                      : 'Shop TV Remote · Off'}
+                  </span>
+                </button>
+              </div>
+            )}
             <VillaHudDock
               povMode={snapshot.povMode ?? 'third-person'}
               cameraPreset={cameraPreset}
@@ -2317,8 +2374,16 @@ export function BiggsRoom3DModal({
         </VillaPanel>
       )}
 
-      {/* IN-ROOM MUSEUM PHOTO & W CLUB TV CINEMA VIEWER (Keeps 3D villa live behind it!) */}
-      {activeExhibit && (
+      {/* SHOP TV LIVE CABLE99.LIVE + TACTILE REMOTE CONTROL */}
+      {activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv' ? (
+        <ShopTvRemoteModal
+          tvState={shopTvState}
+          onTvStateChange={handleShopTvStateChange}
+          onClose={closeExhibit}
+          onTriggerHaptic={onTriggerHaptic}
+        />
+      ) : activeExhibit ? (
+        /* IN-ROOM MUSEUM PHOTO & VIDEO WALL VIEWER (Keeps 3D villa live behind it!) */
         <VillaExhibitLightbox
           selection={activeExhibit}
           wallVideos={wallVideos}
@@ -2333,7 +2398,7 @@ export function BiggsRoom3DModal({
           }
           onTriggerHaptic={onTriggerHaptic}
         />
-      )}
+      ) : null}
 
       {/* AD SPACES — who's on the billboard or sign, and how to rent it */}
       {adSpace && !booking && (

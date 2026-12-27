@@ -41,8 +41,16 @@ if (typeof window !== 'undefined') {
   }
 }
 
-// Recover cleanly if Vite or Safari reports a stale chunk / module script import error
+// Recover cleanly if Vite or Safari reports an unhandled stale chunk / module script import error
 if (typeof window !== 'undefined') {
+  let scheduledGlobalReload: number | null = null;
+  const scheduleGlobalChunkReload = () => {
+    if (scheduledGlobalReload !== null) return;
+    scheduledGlobalReload = window.setTimeout(() => {
+      scheduledGlobalReload = null;
+      triggerChunkRecoveryReload();
+    }, 180);
+  };
   window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault();
     triggerChunkRecoveryReload();
@@ -54,13 +62,13 @@ if (typeof window !== 'undefined') {
     }
     if (isModuleLoadError(event.reason)) {
       event.preventDefault();
-      triggerChunkRecoveryReload();
+      scheduleGlobalChunkReload();
     }
   });
   window.addEventListener('error', (event) => {
     if (isModuleLoadError(event.error ?? event.message)) {
       event.preventDefault();
-      triggerChunkRecoveryReload();
+      scheduleGlobalChunkReload();
     }
   });
 }
