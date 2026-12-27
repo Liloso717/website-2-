@@ -3,6 +3,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import blueMoneyUrl from '../assets/images/art/blue-money.webp';
+import carLiftUrl from '../assets/images/art/car-lift.webp';
+import cashRunUrl from '../assets/images/art/cash-run.webp';
+import diamondShadesUrl from '../assets/images/art/diamond-shades.webp';
+import diamondSmileUrl from '../assets/images/art/diamond-smile.webp';
+import figureSetUrl from '../assets/images/art/figure-set.webp';
+import greenLeatherUrl from '../assets/images/art/green-leather.webp';
+import moneyDanceUrl from '../assets/images/art/money-dance.webp';
+import onTheMicUrl from '../assets/images/art/on-the-mic.webp';
+import peaceSuitUrl from '../assets/images/art/peace-suit.webp';
+import pinkPointUrl from '../assets/images/art/pink-point.webp';
+import rockOnUrl from '../assets/images/art/rock-on.webp';
+import twinSuitsUrl from '../assets/images/art/twin-suits.webp';
+import jewelBustUrl from '../assets/images/art/jewel-bust.webp';
+import jewelCrownUrl from '../assets/images/art/jewel-crown.webp';
+import jewelPendantUrl from '../assets/images/art/jewel-pendant.webp';
+import jewelRingUrl from '../assets/images/art/jewel-ring.webp';
+import jewelWatchUrl from '../assets/images/art/jewel-watch.webp';
 import markUrl from '../assets/images/villa_photo_mark.webp';
 import monochromeUrl from '../assets/images/villa_photo_monochrome.webp';
 import onsetUrl from '../assets/images/villa_photo_onset.webp';
@@ -19,7 +37,12 @@ export interface MuseumPhotoSpec {
   size: [number, number];
   at: [number, number, number];
   turn: number;
+  /** Part of the art wall: where it is in ART_WALL_PICTURE (left, top, right, bottom, from 0 to 1) */
+  crop?: [number, number, number, number];
 }
+
+/** Everything on the art wall in one picture, so it's one thing to load and draw. In row order. */
+export const ART_WALL_PICTURE = '/assets/villa/art-wall.webp?v=1';
 
 const BACK_Z = -3.61;
 const LEFT_X = -6.665;
@@ -59,8 +82,9 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
     url: monochromeUrl,
     title: 'After-Hours Monochrome',
     note: 'Photo Frame',
-    size: [0.7, 1.05],
-    at: [LEFT_X, 5.05, -2.4],
+    size: [0.373, 0.56],
+    at: [LEFT_X, 5.854, -2.377],
+    crop: [0.7095, 0.0007, 0.8525, 0.3034],
     turn: FACING_RIGHT,
   },
   {
@@ -68,8 +92,9 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
     url: turntableUrl,
     title: '360° Turntable Hero Still',
     note: 'Interactive Visual',
-    size: [0.72, 1.07],
-    at: [LEFT_X, 5.05, -1.15],
+    size: [0.47, 0.699],
+    at: [LEFT_X, 4.263, -0.607],
+    crop: [0.1733, 0.6424, 0.3438, 0.9993],
     turn: FACING_RIGHT,
   },
   {
@@ -77,10 +102,150 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
     url: markUrl,
     title: 'Thewclubbiggs Signature Mark',
     note: 'Official Artwork',
-    size: [0.66, 0.985],
-    at: [LEFT_X, 5.05, 0.1],
+    size: [0.468, 0.699],
+    at: [LEFT_X, 4.263, -2.86],
+    crop: [0.8301, 0.6424, 0.9995, 0.9993],
     turn: FACING_RIGHT,
   },
+  {
+    item: 'art-peace-suit',
+    url: peaceSuitUrl,
+    title: 'Peace Sign in Houndstooth',
+    note: 'Biggs Art Gallery',
+    size: [0.373, 0.56],
+    at: [LEFT_X, 5.854, 0.067],
+    turn: FACING_RIGHT,
+    crop: [0.0005, 0.0007, 0.1436, 0.3034],
+  },
+  {
+    item: 'art-diamond-shades',
+    url: diamondShadesUrl,
+    title: 'Diamond Biggs Logo',
+    note: 'Biggs Art Gallery',
+    size: [0.605, 0.56],
+    at: [LEFT_X, 5.854, -0.579],
+    turn: FACING_RIGHT,
+    crop: [0.1465, 0.0007, 0.3794, 0.3034],
+  },
+  {
+    item: 'art-money-dance',
+    url: moneyDanceUrl,
+    title: 'Money Dance',
+    note: 'Biggs Art Gallery',
+    size: [0.373, 0.56],
+    at: [LEFT_X, 5.854, -1.225],
+    turn: FACING_RIGHT,
+    crop: [0.3823, 0.0007, 0.5254, 0.3034],
+  },
+  {
+    item: 'art-green-leather',
+    url: greenLeatherUrl,
+    title: 'Green Leather on the Stool',
+    note: 'Biggs Art Gallery',
+    size: [0.465, 0.56],
+    at: [LEFT_X, 5.854, -1.801],
+    turn: FACING_RIGHT,
+    crop: [0.5283, 0.0007, 0.7065, 0.3034],
+  },
+  {
+    item: 'art-pink-point',
+    url: pinkPointUrl,
+    title: 'Color Pop Pose',
+    note: 'Biggs Art Gallery',
+    size: [0.373, 0.56],
+    at: [LEFT_X, 5.854, -2.907],
+    turn: FACING_RIGHT,
+    crop: [0.8555, 0.0007, 0.9985, 0.3034],
+  },
+  {
+    item: 'art-on-the-mic',
+    url: onTheMicUrl,
+    title: 'On the Mic',
+    note: 'Biggs Art Gallery',
+    size: [0.485, 0.648],
+    at: [LEFT_X, 5.093, 0.012],
+    turn: FACING_RIGHT,
+    crop: [0.0005, 0.3075, 0.1763, 0.6383],
+  },
+  {
+    item: 'art-figure-set',
+    url: figureSetUrl,
+    title: 'Biggs Figure Set',
+    note: 'Biggs Art Gallery',
+    size: [0.648, 0.648],
+    at: [LEFT_X, 5.093, -0.712],
+    turn: FACING_RIGHT,
+    crop: [0.1792, 0.3075, 0.4146, 0.6383],
+  },
+  {
+    item: 'art-twin-suits',
+    url: twinSuitsUrl,
+    title: 'Two Biggs, Two Suits',
+    note: 'Biggs Art Gallery',
+    size: [0.43, 0.648],
+    at: [LEFT_X, 5.093, -1.408],
+    turn: FACING_RIGHT,
+    crop: [0.4175, 0.3075, 0.5732, 0.6383],
+  },
+  {
+    item: 'art-blue-money',
+    url: blueMoneyUrl,
+    title: 'Blue Money',
+    note: 'Biggs Art Gallery',
+    size: [0.725, 0.648],
+    at: [LEFT_X, 5.093, -2.143],
+    turn: FACING_RIGHT,
+    crop: [0.5762, 0.3075, 0.8394, 0.6383],
+  },
+  {
+    item: 'art-rock-on',
+    url: rockOnUrl,
+    title: 'Rock On in Houndstooth',
+    note: 'Biggs Art Gallery',
+    size: [0.432, 0.648],
+    at: [LEFT_X, 5.093, -2.878],
+    turn: FACING_RIGHT,
+    crop: [0.8423, 0.3075, 0.999, 0.6383],
+  },
+  {
+    item: 'art-cash-run',
+    url: cashRunUrl,
+    title: 'Cash Run',
+    note: 'Biggs Art Gallery',
+    size: [0.469, 0.699],
+    at: [LEFT_X, 4.263, 0.02],
+    turn: FACING_RIGHT,
+    crop: [0.0005, 0.6424, 0.1704, 0.9993],
+  },
+  {
+    item: 'art-car-lift',
+    url: carLiftUrl,
+    title: 'Lifting the Whip',
+    note: 'Biggs Art Gallery',
+    size: [0.559, 0.699],
+    at: [LEFT_X, 4.263, -1.278],
+    turn: FACING_RIGHT,
+    crop: [0.3467, 0.6424, 0.5498, 0.9993],
+  },
+  {
+    item: 'art-diamond-smile',
+    url: diamondSmileUrl,
+    title: 'Diamond Biggs Logo, Smiling',
+    note: 'Biggs Art Gallery',
+    size: [0.755, 0.699],
+    at: [LEFT_X, 4.263, -2.092],
+    turn: FACING_RIGHT,
+    crop: [0.5527, 0.6424, 0.8271, 0.9993],
+  },
+];
+
+/** What's in the glass jewelry case in the showroom */
+export const JEWELRY_PIECES: Pick<MuseumPhotoSpec, 'item' | 'url' | 'title' | 'note'>[] = [
+  { item: 'mrbiggs-bust-chain', url: jewelBustUrl, title: 'Mrbiggs Bust Cuban', note: 'Chain' },
+  { item: 'iced-gold-pendant', url: jewelPendantUrl, title: 'Custom Gold Pendant', note: 'Chain' },
+  { item: 'diamond-crown-chain', url: jewelCrownUrl, title: 'Diamond Crown Biggs Cuban', note: 'Chain' },
+  { item: 'gold-diamond-watch', url: jewelWatchUrl, title: 'Gold Diamond Watch', note: 'Watch' },
+  { item: 'signet-ring', url: jewelRingUrl, title: 'Platinum Signet Ring', note: 'Ring' },
 ];
 
 export type VillaExhibitSelection =
@@ -88,6 +253,8 @@ export type VillaExhibitSelection =
       kind: 'photo';
       itemId: string;
       title: string;
+      /** Which set to look through. The museum's pictures by default. */
+      from?: 'jewelry';
     }
   | {
       kind: 'video';
@@ -139,6 +306,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
       { id: 'shop-corner', label: 'Corner View', zone: 'shop' },
       { id: 'lockers', label: 'Lockers', zone: 'shop' },
       { id: 'rack', label: 'Merch Rack', zone: 'shop' },
+      { id: 'jewelry', label: 'Jewelry Case', zone: 'shop' },
       { id: 'tv', label: 'Shop TV', zone: 'shop' },
     ],
   },
@@ -181,6 +349,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
     defaultPreset: 'photos',
     spots: [
       { id: 'photos', label: 'Photo Wall', zone: 'museum' },
+      { id: 'art', label: 'Art Gallery', zone: 'museum' },
       { id: 'videos', label: 'Video Wall', zone: 'museum' },
       { id: 'museum-corner', label: 'Corner View', zone: 'museum' },
     ],

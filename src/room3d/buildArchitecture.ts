@@ -14,6 +14,7 @@ import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 import { standIn } from './detailedRooms';
+import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -36,6 +37,7 @@ export interface InteractiveZoneHit {
     | 'exhibit'
     | 'tv'
     | 'museumBench'
+    | 'jewelry'
     | 'studio';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
@@ -74,6 +76,7 @@ export interface VillaArchitectureHandle {
   videoReel: VideoReelHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
+  jewelry: JewelryHandle;
   /** The glass of the mirrors in the showroom and the gym */
   mirrors: MirrorSpec[];
   stairwayConfig: {
@@ -636,23 +639,21 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     roughness: 0.25,
     metalness: 0.2,
   });
+  // Clearer than the windows, so the pieces keep their colors
+  const caseGlassMat = glassMat.clone();
+  caseGlassMat.opacity = 0.07;
   jewelryCase.add(
     shadowBox(1.18, 0.66, 0.58, darkMarbleMat, 0, 0.33, 0),
     shadowBox(1.2, 0.04, 0.6, brushedGoldMat, 0, 0.67, 0),
-    shadowBox(1.14, 0.44, 0.54, glassMat, 0, 0.91, 0, false, false),
+    shadowBox(1.14, 0.44, 0.54, caseGlassMat, 0, 0.91, 0, false, false),
     shadowBox(1.16, 0.025, 0.56, mullionMat, 0, 1.13, 0, false, false)
   );
-  // Miniature velvet jewelry busts & gold chains inside the display case
-  [-0.34, 0, 0.34].forEach((jx) => {
-    const bust = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 8), darkMarbleMat);
-    bust.position.set(jx, 0.78, 0);
-    const chainRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 16), brushedGoldMat);
-    chainRing.position.set(jx, 0.81, 0.03);
-    chainRing.rotation.x = 0.6;
-    jewelryCase.add(bust, chainRing);
-  });
-  standIn('showroom', ...jewelryCase.children.filter((part) => part.material !== glassMat));
-  tagInteractable(jewelryCase, { action: 'showroom', label: 'Jewelry Display Case' }, interactables);
+  standIn('showroom', ...jewelryCase.children.filter((part) => part.material !== caseGlassMat));
+  // His real pieces, on the floor of the glass part
+  const jewelry = buildJewelry(brushedGoldMat);
+  jewelry.group.position.y = 0.692;
+  jewelryCase.add(jewelry.group);
+  tagInteractable(jewelryCase, { action: 'jewelry', label: 'Jewelry Display Case' }, interactables);
   group.add(jewelryCase);
 
   // Boutique shopping rack hung with real Shopify merch (center-front of showroom)
@@ -1420,6 +1421,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     videoReel,
     audioProps,
     lockerBays,
+    jewelry,
     mirrors: [
       { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
       { mesh: sideMirrorGlass, x0: -0.34, x1: 0.34, y0: -0.86, y1: 0.86, z: 0 },

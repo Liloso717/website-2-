@@ -29,7 +29,7 @@ import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallSchedule } from '../services/liveSchedule';
 import type { WallVideo } from '../services/villaMedia';
 import { BOARD, BOWL, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
+import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
   BiggsActivityMode,
   BiggsOutfitId,
@@ -203,6 +203,9 @@ const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
   },
 ];
 
+/** The jewelry case, in the list above */
+const JEWELRY_STOP = SHOWROOM_SHOP_STOPS.findIndex((stop) => stop.label === 'Jewelry Display Case');
+
 // Standing in front of each showroom mirror, facing the glass
 const MIRROR_STOPS: Record<'main' | 'corner', PoseTarget> = {
   main: {
@@ -259,6 +262,15 @@ const MUSEUM_STOP: PoseTarget = {
   facingY: 2.76,
   clip: 'showroom',
   label: 'In the photo museum',
+};
+
+// In front of the art wall, between the bench and the glass
+const ART_STOP: PoseTarget = {
+  floor: 'upstairs',
+  pos: new THREE.Vector3(-5.2, UPPER_Y, -0.75),
+  facingY: -1.95,
+  clip: 'showroom',
+  label: 'In the art gallery',
 };
 
 const MUSEUM_VIDEO_STOP: PoseTarget = {
@@ -639,6 +651,20 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(-5.1, 5.18, 0.2), // past the chain and the plant in the corners
     target: new THREE.Vector3(-5.1, 5.04, -3.6),
     fit: [3.2, 3.1],
+    inside: true,
+  },
+  // Past the bench, facing the wall of art
+  art: {
+    pos: new THREE.Vector3(-5.82, 5.05, -1.42),
+    target: new THREE.Vector3(-6.67, 5.05, -1.42),
+    fit: [3.55, 2.8],
+    inside: true,
+  },
+  // Right in front of the glass, past Biggs if he's standing there
+  jewelry: {
+    pos: new THREE.Vector3(1.55, 1.04, 0.86),
+    target: new THREE.Vector3(1.55, 0.94, 0.48),
+    fit: [1.22, 0.7],
     inside: true,
   },
   videos: {
@@ -2787,6 +2813,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(1.92, LOWER_Y, -0.82), [1.2, 2.05, -1.18]],
       ['music', 'WCLUB 717 Studio Radio', 'Play the radio', RADIO_SPOT, [3.98, 1.62, -1.14]],
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.52, UPPER_Y, -0.52), [3.62, 4.86, 0.14]],
+      ['gem', 'Jewelry Display Case', 'See the jewelry', new THREE.Vector3(1.55, LOWER_Y, -0.45), [1.98, 1.42, 0.5]],
       ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
       ['book', 'Booking folder', 'Book Me', new THREE.Vector3(4.95, UPPER_Y, -0.42), [4.76, 4.99, 0.1]],
@@ -3120,6 +3147,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'page'
         | 'link'
         | 'exhibit'
+        | 'jewelry'
         | 'tv'
         | 'museumBench'
         | 'studio';
@@ -3204,8 +3232,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             options.onOpenPage?.('media', exhibit.item || undefined);
           }
         } else {
-          buildPathTo(MUSEUM_STOP);
-          if (povMode === 'third-person') triggerCameraPreset('photos');
+          const isArt = MUSEUM_PHOTOS.some((photo) => photo.crop && photo.item === exhibit?.item);
+          buildPathTo(isArt ? ART_STOP : MUSEUM_STOP);
+          if (povMode === 'third-person') triggerCameraPreset(isArt ? 'art' : 'photos');
           const photoId = exhibit?.item || MUSEUM_PHOTOS[0].item;
           const photoTitle = exhibit?.label || MUSEUM_PHOTOS[0].title;
           if (options.onOpenExhibit) {
@@ -3218,6 +3247,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             options.onOpenPage?.('media', exhibit?.item || undefined);
           }
         }
+        emitStateSnapshot(true);
+        return true;
+      }
+      if (rawAction === 'jewelry') {
+        villa.jewelry.load();
+        activityMode = 'showroom';
+        commandShowroomStop(JEWELRY_STOP);
+        if (povMode === 'third-person') triggerCameraPreset('jewelry');
+        options.onOpenExhibit?.({
+          kind: 'photo',
+          itemId: JEWELRY_PIECES[0].item,
+          title: JEWELRY_PIECES[0].title,
+          from: 'jewelry',
+        });
         emitStateSnapshot(true);
         return true;
       }
@@ -3291,8 +3334,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const isChair = /chair/i.test(label);
         const spotIdx = /table|mannequin/i.test(label)
           ? 1
-          : /jewelry|vitrine/i.test(label)
-          ? 3
           : 0;
         if (isChair) {
           commandShowroomStop(spotIdx);
@@ -3779,7 +3820,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   // The museum's photos come once the rest of the house is up
   const photosTimer = window.setTimeout(() => {
-    if (!disposed) villa.museum.hangPhotos();
+    if (disposed) return;
+    villa.museum.hangPhotos();
+    villa.jewelry.load();
   }, 3500);
 
   // Fingers, laces and the like are too small for their shadows to be seen

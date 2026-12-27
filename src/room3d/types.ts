@@ -41,6 +41,8 @@ export type CameraPreset =
   | 'bedroom'
   | 'bio'
   | 'photos'
+  | 'art'
+  | 'jewelry'
   | 'videos'
   | 'museum-corner'
   | 'tv'

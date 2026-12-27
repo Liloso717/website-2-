@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import bedroomArtUrl from '../assets/images/villa_bedroom_art_900.webp';
+import bedroomPosterUrl from '../assets/images/villa_bedroom_poster_1000.webp';
 import sealRugUrl from '../assets/images/villa_seal_rug_900.webp';
 import sealStoneUrl from '../assets/images/villa_seal_stone_1024.webp';
 
@@ -28,32 +29,44 @@ function withPicture(url: string, material: THREE.Material, apply: (tex: THREE.T
   });
 }
 
-/** Large framed print for the wall above the loft bed. */
+/** The two framed prints side by side above the loft bed. Their left edge is at x 0. */
 function buildBedroomArt(): THREE.Group {
+  const wall = new THREE.Group();
+  const black = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.34, metalness: 0.45 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xdcb65e, roughness: 0.24, metalness: 0.88 });
+  const tall = 0.96;
+  let x = 0;
+  [
+    { url: bedroomArtUrl, wide: tall },
+    { url: bedroomPosterUrl, wide: tall * 0.782 },
+  ].forEach(({ url, wide }) => {
+    const print = framedPrint(url, wide, tall, black, gold);
+    print.position.x = x + wide / 2 + 0.05;
+    x += wide + 0.18;
+    wall.add(print);
+  });
+  return wall;
+}
+
+function framedPrint(url: string, wide: number, tall: number, black: THREE.Material, gold: THREE.Material): THREE.Group {
   const art = new THREE.Group();
-  const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.48, 1.48, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.34, metalness: 0.45 })
-  );
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(wide + 0.1, tall + 0.1, 0.06), black);
   frame.castShadow = true;
-  const goldFillet = new THREE.Mesh(
-    new THREE.BoxGeometry(1.4, 1.4, 0.064),
-    new THREE.MeshStandardMaterial({ color: 0xdcb65e, roughness: 0.24, metalness: 0.88 })
-  );
+  const goldFillet = new THREE.Mesh(new THREE.BoxGeometry(wide + 0.034, tall + 0.034, 0.064), gold);
   const print = new THREE.MeshPhysicalMaterial({
     color: 0xd8d4cc,
     roughness: 0.42,
     clearcoat: 0.65,
     clearcoatRoughness: 0.12,
   });
-  withPicture(bedroomArtUrl, print, (tex) => {
+  withPicture(url, print, (tex) => {
     print.color.set(0xffffff);
     print.map = tex;
     print.emissive.set(0xffffff);
     print.emissiveMap = tex;
     print.emissiveIntensity = 0.16;
   });
-  const canvas = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.36), print);
+  const canvas = new THREE.Mesh(new THREE.PlaneGeometry(wide, tall), print);
   canvas.position.z = 0.034;
   art.add(frame, goldFillet, canvas);
   return art;
@@ -103,7 +116,7 @@ export function buildBrandDecor(): THREE.Group {
   const decor = new THREE.Group();
 
   const art = buildBedroomArt();
-  art.position.set(4.35, 5.36, -3.58);
+  art.position.set(3.64, 5.22, -3.58);
 
   const mat = buildSealMat(2.5);
   mat.position.set(2.75, 0.067, -0.1);

@@ -51,6 +51,7 @@ import {
   CORNER_CAMERA_PRESETS,
   getLabelForCameraPreset,
   getZoneForCameraPreset,
+  MUSEUM_PHOTOS,
   ROOM_CORNER_FOR_ZONE,
   type VillaExhibitSelection,
 } from '../room3d/museumCatalog';
@@ -980,7 +981,13 @@ export function BiggsRoom3DModal({
         setAnglesOpen(false);
         setActiveAudioDevice(null);
         if (exhibit.kind === 'photo') {
-          setCameraPreset('photos');
+          setCameraPreset(
+            exhibit.from === 'jewelry'
+              ? 'jewelry'
+              : MUSEUM_PHOTOS.some((photo) => photo.crop && photo.item === exhibit.itemId)
+              ? 'art'
+              : 'photos'
+          );
         } else if (exhibit.source === 'shop-tv') {
           setCameraPreset('tv');
         } else {
