@@ -735,8 +735,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   truck: {
-    pos: new THREE.Vector3(-3.6, 2.6, 13.5),
-    target: new THREE.Vector3(-6.02, 1.0, 4.3),
+    pos: new THREE.Vector3(-2.10, 2.6, 12.36),
+    target: new THREE.Vector3(-4.52, 1.0, 3.16),
     fit: [3.5, 3],
   },
   hero: {
@@ -755,10 +755,11 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     target: new THREE.Vector3(2.55, 1.45, -1.1),
     zoom: 1.72,
   },
+  // From the left, so the sedan's side and the supercar's nose both show
   cars: {
-    pos: new THREE.Vector3(-10.5, 6.2, 13.5),
-    target: new THREE.Vector3(-2.5, 0.65, 3.65),
-    zoom: 1.62,
+    pos: new THREE.Vector3(-8.0, 3.2, 11.8),
+    target: new THREE.Vector3(-3.55, 0.6, 4.3),
+    fit: [8.1, 2.6],
   },
 };
 
