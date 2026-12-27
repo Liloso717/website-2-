@@ -32,8 +32,16 @@ import {
   type MapFilterMode,
   type StickyNotePin,
   buildStickyNotePins,
+  computeNoteLayout,
   formatBookingDateLong,
-  lonLatToWallXY,
+  lonLatToSvg,
+  NOTE_H,
+  NOTE_W,
+  polylineToPath,
+  ringToPath,
+  SVG_H,
+  SVG_W,
+  wallToSvg,
 } from './worldMapData';
 
 export { type GlobeScheduledStop } from './worldMapData';
@@ -49,100 +57,8 @@ export interface WorldBookingMapProps {
   onBookCity?: (city: string, country: string) => void;
   /** When true, removes outer rounded border/shadow to blend seamlessly into Live Calendar */
   blended?: boolean;
-}
-
-const SVG_W = 1040;
-const SVG_H = 650;
-const NOTE_W = 158;
-const NOTE_H = 68;
-
-/** Convert gallery-wall coordinates (X: -11.4..11.4, Y: -5.1..5.3) to tight flat 2D SVG coords */
-function wallToSvg(wx: number, wy: number): { x: number; y: number } {
-  return {
-    x: SVG_W / 2 + wx * 44.5,
-    y: SVG_H * 0.515 - wy * 56,
-  };
-}
-
-function lonLatToSvg(lon: number, lat: number): { x: number; y: number } {
-  const { x, y } = lonLatToWallXY(lon, lat);
-  return wallToSvg(x, y);
-}
-
-function ringToPath(ring: [number, number][]): string {
-  if (ring.length === 0) return '';
-  return (
-    ring
-      .map(([lon, lat], idx) => {
-        const { x, y } = lonLatToSvg(lon, lat);
-        return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ') + ' Z'
-  );
-}
-
-function polylineToPath(line: [number, number][]): string {
-  if (line.length < 2) return '';
-  return line
-    .map(([lon, lat], idx) => {
-      const { x, y } = lonLatToSvg(lon, lat);
-      return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-}
-
-/** Deterministic light relaxation so enlarged sticky notes stay crisp and never obscure each other */
-function computeNoteLayout(notes: StickyNotePin[]): Map<string, { x: number; y: number }> {
-  const boxes = notes.map((note) => {
-    const pt = wallToSvg(note.wallX, note.wallY);
-    return {
-      id: note.id,
-      x: Math.max(8, Math.min(SVG_W - NOTE_W - 8, pt.x - NOTE_W / 2)),
-      y: Math.max(8, Math.min(SVG_H - NOTE_H - 8, pt.y - NOTE_H / 2)),
-    };
-  });
-
-  const padX = 6;
-  const padY = 6;
-  for (let iter = 0; iter < 14; iter++) {
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i];
-        const b = boxes[j];
-        const overlapX = NOTE_W + padX - Math.abs(a.x - b.x);
-        const overlapY = NOTE_H + padY - Math.abs(a.y - b.y);
-        if (overlapX > 0 && overlapY > 0) {
-          if (overlapX < overlapY) {
-            const shift = overlapX * 0.52;
-            if (a.x <= b.x) {
-              a.x -= shift;
-              b.x += shift;
-            } else {
-              a.x += shift;
-              b.x -= shift;
-            }
-          } else {
-            const shift = overlapY * 0.52;
-            if (a.y <= b.y) {
-              a.y -= shift;
-              b.y += shift;
-            } else {
-              a.y += shift;
-              b.y -= shift;
-            }
-          }
-          a.x = Math.max(8, Math.min(SVG_W - NOTE_W - 8, a.x));
-          a.y = Math.max(8, Math.min(SVG_H - NOTE_H - 8, a.y));
-          b.x = Math.max(8, Math.min(SVG_W - NOTE_W - 8, b.x));
-          b.y = Math.max(8, Math.min(SVG_H - NOTE_H - 8, b.y));
-        }
-      }
-    }
-  }
-
-  const map = new Map<string, { x: number; y: number }>();
-  boxes.forEach((b) => map.set(b.id, { x: b.x, y: b.y }));
-  return map;
+  /** Starts with this sticky note open */
+  initialNoteId?: string;
 }
 
 type RegionPresetId = 'world' | 'americas' | 'europe' | 'africa-me' | 'apac';
@@ -171,6 +87,7 @@ export function WorldBookingMap({
   onRequestCityStop,
   onBookCity,
   blended = false,
+  initialNoteId,
 }: WorldBookingMapProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -179,7 +96,7 @@ export function WorldBookingMap({
   const [activeRegion, setActiveRegion] = useState<RegionPresetId | 'custom'>('world');
   const [filterMode, setFilterMode] = useState<MapFilterMode>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(initialNoteId ?? null);
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [showAllTourDates, setShowAllTourDates] = useState(false);

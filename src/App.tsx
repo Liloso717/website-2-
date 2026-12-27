@@ -5182,12 +5182,36 @@ export default function App() {
                   renderBooking={({ folderId, quick }) =>
                     renderTourModal({ initialFolderId: folderId, quickBookingOnly: quick })
                   }
-                  renderPage={(page, { item, onClose }) =>
+                  renderPage={(page, { item, onClose, onBookDate }) =>
                     page === 'media' ? (
                       renderLookbookModal(onClose, item)
+                    ) : page === 'calendar' ? (
+                      <LiveCalendarModal
+                        currentUser={currentUser}
+                        isOwnerAdmin={isOwnerAdmin}
+                        initialDateKey={item?.startsWith('date:') ? item.slice(5) : undefined}
+                        startAtBooking={item?.startsWith('date:')}
+                        initialMapNoteId={item?.startsWith('note:') ? item.slice(5) : undefined}
+                        setPendingBooking={setPendingBooking}
+                        onTriggerHaptic={triggerHaptic}
+                        onOpenBookMeWithDate={onBookDate}
+                      />
                     ) : (
                       <ArtistBioZine onNavigateModal={openModalView} />
                     )
+                  }
+                  renderDayNote={({ dateKey, onClose, onDayChange, onRequestDate, onBookDate }) => (
+                    <LiveCalendarModal
+                      currentUser={currentUser}
+                      isOwnerAdmin={isOwnerAdmin}
+                      setPendingBooking={setPendingBooking}
+                      onTriggerHaptic={triggerHaptic}
+                      onOpenBookMeWithDate={onBookDate}
+                      dayNoteOnly={{ dateKey, onClose, onDayChange, onRequestDate }}
+                    />
+                  )}
+                  onPrefillBooking={(date, city) =>
+                    setTourBookingForm((prev) => ({ ...prev, date, ...(city ? { city } : {}) }))
                   }
                   renderSocialApp={() => renderClubModal('club', openFromVillaPhone, true)}
                   onSocialOpenChange={(open) => {

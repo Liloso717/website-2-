@@ -9,6 +9,7 @@ import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
 import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
+import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall';
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 import { createVideoCovers } from './videoCovers';
@@ -26,6 +27,7 @@ export interface InteractiveZoneHit {
     | 'ipod'
     | 'booking'
     | 'pc'
+    | 'schedule'
     | 'page'
     | 'link'
     | 'exhibit'
@@ -59,9 +61,10 @@ export interface VillaArchitectureHandle {
   /** Furniture that isn't tappable but still has to be walked around */
   obstacles: THREE.Object3D[];
   merchRack: MerchRackHandle;
-  /** Biggs's Book Me folder, standing on the display case */
+  /** Biggs's Book Me folder, standing on his desk beside the PC */
   bookingFolder: THREE.Group;
   bioWall: BioWallHandle;
+  scheduleWall: ScheduleWallHandle;
   museum: MuseumHandle;
   cornerTv: CornerTvHandle;
   videoReel: VideoReelHandle;
@@ -569,21 +572,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(jewelryCase, { action: 'showroom', label: 'Jewelry Display Case' }, interactables);
   group.add(jewelryCase);
 
-  // Biggs's Book Me folder on a little gold stand on top of the case
-  const bookingStand = new THREE.Group();
-  bookingStand.position.set(1.9, 1.2, 0.46);
-  bookingStand.rotation.y = 0.1;
-  const bookingFolder = buildBookingFolder();
-  bookingFolder.position.set(0, 0.25, 0);
-  bookingFolder.rotation.x = -0.14;
-  bookingStand.add(
-    bookingFolder,
-    shadowBox(0.26, 0.014, 0.16, brushedGoldMat, 0, 0.007, 0),
-    shadowBox(0.26, 0.03, 0.014, brushedGoldMat, 0, 0.02, 0.066)
-  );
-  tagInteractable(bookingStand, { action: 'booking', label: 'Booking folder' }, interactables);
-  group.add(bookingStand);
-
   // Boutique shopping rack hung with real Shopify merch (center-front of showroom)
   const merchRack = buildMerchRack();
   const rackGroup = merchRack.group;
@@ -1013,6 +1001,22 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(deskGroup, { action: 'pc', label: 'Biggs Studio PC · WClubBiggs VIP' }, interactables);
   group.add(deskGroup);
 
+  // Biggs's Book Me folder on a little gold stand beside the PC, turned to his chair
+  const bookingStand = new THREE.Group();
+  bookingStand.position.set(4.73, 4.378, 0.14);
+  bookingStand.rotation.y = Math.PI + 0.42;
+  bookingStand.scale.setScalar(0.82);
+  const bookingFolder = buildBookingFolder();
+  bookingFolder.position.set(0, 0.25, 0);
+  bookingFolder.rotation.x = -0.14;
+  bookingStand.add(
+    bookingFolder,
+    shadowBox(0.26, 0.014, 0.16, brushedGoldMat, 0, 0.007, 0),
+    shadowBox(0.26, 0.03, 0.014, brushedGoldMat, 0, 0.02, 0.066)
+  );
+  tagInteractable(bookingStand, { action: 'booking', label: 'Booking folder' }, interactables);
+  group.add(bookingStand);
+
   // Plush Tufted Dark Espresso Leather Executive Swivel Chair (exact silhouette from IMG_4312!)
   const execChair = new THREE.Group();
   execChair.position.set(4.15, 3.6, -0.34);
@@ -1115,6 +1119,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     tagInteractable(object, { action: 'link', label: name, to: href }, interactables)
   );
   group.add(bioWall.group);
+
+  // His Live Calendar and tour map, on the big wall across the stairs
+  const scheduleWall = buildScheduleWall(mullionMat);
+  scheduleWall.group.position.set(-0.556, 5.25, -0.675);
+  scheduleWall.group.rotation.y = Math.PI / 2;
+  tagInteractable(scheduleWall.calendar, { action: 'schedule', label: 'Live Calendar', to: 'calendar' }, interactables);
+  tagInteractable(scheduleWall.map, { action: 'schedule', label: 'Tour Map', to: 'map' }, interactables);
+  group.add(scheduleWall.group);
 
   // Sheer floor-to-ceiling cream curtains framing left of upstairs window (IMG_4312!)
   const curtainMat = new THREE.MeshStandardMaterial({
@@ -1278,6 +1290,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     obstacles: [workTable, ficus, ...museum.obstacles],
     bookingFolder,
     bioWall,
+    scheduleWall,
     museum,
     cornerTv,
     videoReel,

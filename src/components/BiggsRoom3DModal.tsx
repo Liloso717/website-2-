@@ -7,6 +7,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import {
   ArrowDown,
   BookOpen,
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -46,6 +47,7 @@ import type {
 } from '../room3d/types';
 import type { VillaExhibitSelection } from '../room3d/museumCatalog';
 import { fetchSocialMetrics } from '../services/socialStats';
+import { watchLiveSchedule } from '../services/liveSchedule';
 import { fetchWallVideos, type WallVideo } from '../services/villaMedia';
 import { COVER_COUNT } from '../room3d/videoCovers';
 import {
@@ -158,6 +160,8 @@ const LookbookFigureThumb = lazyWithRetry(() =>
   }))
 );
 
+type BookDate = (dateKey: string, city?: string) => void;
+
 export interface BiggsRoom3DModalProps {
   onClose: () => void;
   runtimeSync: RoomRuntimeSync;
@@ -176,7 +180,17 @@ export interface BiggsRoom3DModalProps {
     quick?: TourModalProps['quickBookingOnly'];
   }) => React.ReactNode;
   /** Part of the site shown over the villa, opened from something on the wall */
-  renderPage?: (page: VillaPage, start: { item?: string; onClose: () => void }) => React.ReactNode;
+  renderPage?: (page: VillaPage, start: { item?: string; onClose: () => void; onBookDate: BookDate }) => React.ReactNode;
+  /** One day's sticky note from the Live Calendar, on its own over the villa */
+  renderDayNote?: (note: {
+    dateKey: string;
+    onClose: () => void;
+    onDayChange: (dateKey: string) => void;
+    onRequestDate: (dateKey: string) => void;
+    onBookDate: BookDate;
+  }) => React.ReactNode;
+  /** Fills in Book Me before Biggs pulls it out for a date */
+  onPrefillBooking?: BookDate;
   /** W Club Social, shown on Biggs's phone. `onSocialOpenChange` lets the app load its live data. */
   renderSocialApp?: () => React.ReactNode;
   onSocialOpenChange?: (open: boolean) => void;
@@ -225,6 +239,7 @@ const WEATHER_LABELS: Record<WeatherMode, string> = {
 const PAGES: Record<VillaPage, { title: string; className: string }> = {
   bio: { title: 'Artist Bio', className: 'chrome-bio-modal text-[#F4F7FC]' },
   media: { title: 'Photo & Visuals', className: 'visuals-3d-modal text-[#181A2C]' },
+  calendar: { title: 'Live Calendar', className: 'lg-calendar-modal text-[#11151E]' },
 };
 
 function formatSizeLabel(itemId: string, size: string): string {
@@ -307,6 +322,8 @@ export function BiggsRoom3DModal({
   renderDressUp,
   renderBooking,
   renderPage,
+  renderDayNote,
+  onPrefillBooking,
   renderSocialApp,
   onSocialOpenChange,
   onOpenIpodWidget,
@@ -443,11 +460,26 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(8);
     setPage(null);
   };
+  /** The day whose sticky note is open, from the calendar on his wall */
+  const [dayNote, setDayNote] = useState<string | null>(null);
+  const closeDayNote = () => {
+    onTriggerHaptic?.(8);
+    setDayNote(null);
+    controllerRef.current?.showScheduleDay(null);
+  };
+  /** Picking Book Me on a date: he pulls the folder out right there, with the date filled in */
+  const bookDate: BookDate = (dateKey, city) => {
+    onPrefillBooking?.(dateKey, city);
+    setPage(null);
+    setDayNote(null);
+    controllerRef.current?.showScheduleDay(null);
+    controllerRef.current?.showBookingFolder();
+  };
   const closeExhibit = useCallback(() => {
     onTriggerHaptic?.(6);
     setActiveExhibit(null);
   }, [onTriggerHaptic]);
-  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null;
+  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null;
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum/TV Viewer!
   const pauseVillaScene = isDressUpOpen || booking !== null || page !== null;
   useEffect(() => {
@@ -918,6 +950,18 @@ export function BiggsRoom3DModal({
         setActiveAudioDevice(null);
         setPage({ id, item });
       },
+      onOpenDay: (dateKey) => {
+        onTriggerHaptic?.(8);
+        playIpodSound('select');
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        controllerRef.current?.showScheduleDay(dateKey);
+        setDayNote(dateKey);
+      },
+      onPageTurn: () => {
+        onTriggerHaptic?.(6);
+        playIpodSound('click');
+      },
       onOpenExhibit: (exhibit) => {
         onTriggerHaptic?.(8);
         setBagDrawerOpen(false);
@@ -1034,7 +1078,12 @@ export function BiggsRoom3DModal({
       }
     });
 
+    const stopSchedule = watchLiveSchedule((schedule) => {
+      if (controllerRef.current === ctrl) ctrl.setSchedule(schedule);
+    });
+
     return () => {
+      stopSchedule();
       ctrl.dispose();
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1249,7 +1298,8 @@ export function BiggsRoom3DModal({
       if (document.querySelector('[data-villa-submodal="true"]')) return;
       if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
-        if (activeExhibit) closeExhibit();
+        if (dayNote) closeDayNote();
+        else if (activeExhibit) closeExhibit();
         else if (page) closePage();
         else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
@@ -1382,6 +1432,21 @@ export function BiggsRoom3DModal({
         controllerRef.current?.goToMuseum();
       },
     },
+    ...(renderDayNote
+      ? [
+          {
+            id: 'calendar',
+            label: 'Calendar',
+            icon: CalendarDays,
+            onPick: () => {
+              setClothingHudActive(false);
+              setActivityMode('window');
+              setCameraPreset('calendar');
+              controllerRef.current?.goToSchedule('calendar');
+            },
+          },
+        ]
+      : []),
     { id: 'music', label: 'Play music', icon: Music, onPick: () => controllerRef.current?.playMusic() },
     ...(renderDressUp
       ? [{ id: 'dress', label: 'Dress up', icon: Shirt, onPick: () => controllerRef.current?.goToMirror() }]
@@ -2133,8 +2198,27 @@ export function BiggsRoom3DModal({
           bodyClassName={PAGES[page.id].className}
           onClose={closePage}
         >
-          <Suspense fallback={null}>{renderPage(page.id, { item: page.item, onClose: closePage })}</Suspense>
+          <Suspense fallback={null}>
+            {renderPage(page.id, { item: page.item, onClose: closePage, onBookDate: bookDate })}
+          </Suspense>
         </VillaPanel>
+      )}
+
+      {/* A DAY'S STICKY NOTE — lifted off the calendar on his wall */}
+      {dayNote && renderDayNote && (
+        <Suspense fallback={null}>
+          {renderDayNote({
+            dateKey: dayNote,
+            onClose: closeDayNote,
+            onDayChange: (dateKey) => controllerRef.current?.showScheduleDay(dateKey),
+            onRequestDate: (dateKey) => {
+              setDayNote(null);
+              controllerRef.current?.showScheduleDay(null);
+              setPage({ id: 'calendar', item: `date:${dateKey}` });
+            },
+            onBookDate: bookDate,
+          })}
+        </Suspense>
       )}
 
       {/* WCLUBBIGGS VIP SOCIAL — inside Biggs's whole in-hand Phone or 2F Studio PC Monitor */}

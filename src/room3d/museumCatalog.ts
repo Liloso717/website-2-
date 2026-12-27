@@ -136,6 +136,8 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
       { id: 'studio', label: 'Studio Desk', zone: 'loft' },
       { id: 'bedroom', label: 'Bedroom', zone: 'loft' },
       { id: 'bio', label: 'Bio Wall', zone: 'loft' },
+      { id: 'calendar', label: 'Calendar', zone: 'loft' },
+      { id: 'map', label: 'Tour Map', zone: 'loft' },
     ],
   },
   {

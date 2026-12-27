@@ -1,0 +1,607 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+import {
+  computeNoteLayout,
+  CONTINENT_POLYGONS,
+  COUNTRY_BORDER_STENCILS,
+  lonLatToSvg,
+  polylineToPath,
+  ringToPath,
+  STATE_BORDER_STENCILS,
+  STICKY_PALETTES,
+  SVG_H,
+  SVG_W,
+  type StickyNotePin,
+} from '../components/worldMapData';
+import { EDITORIAL_MONTH_THEMES, toDateKey, type WallSchedule } from '../services/liveSchedule';
+import { gridCrop, quads, type Quad } from './quads';
+import { softBox } from './softBox';
+import { BODY, drawCover, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
+
+// Biggs's Live Calendar and tour map, hung side by side on a wall that faces +Z.
+// Same months, days, colours and sticky notes as the Live Calendar page.
+
+const MONO = "ui-monospace, 'SF Mono', Menlo, monospace";
+
+// ---------- Where things go, in metres from the middle of the wall display ----------
+const CAL = { x: -0.92, y: 0.1, w: 1.42, h: 1.84 };
+const MAP = { x: 1.015, y: 0.07, w: 2.28 };
+/** The map's own units to metres */
+const UNIT = MAP.w / SVG_W;
+const MAP_BAR = 0.2;
+const MAP_H = SVG_H * UNIT;
+const MAP_TOTAL = MAP_H + MAP_BAR;
+
+// ---------- The calendar page, in pixels ----------
+const PAGE_W = 1080;
+const PAGE_H = 1400;
+const PHOTO_H = 392;
+const HEAD_H = 168;
+const DAYS_TOP = PHOTO_H + HEAD_H + 66;
+const EDGE = 24;
+const DAY_W = (PAGE_W - EDGE * 2) / 7;
+const TURN = 150;
+/** How far down each month's photo to crop, to keep his face in the strip */
+const PHOTO_LEAN = [0.29, 0.34, 0.29, 0.5];
+const TODAY = { x: PAGE_W - 224, y: PHOTO_H - 92, w: 196, h: 68 };
+
+// ---------- Sticky notes on the map, in the map's units ----------
+const NOTE_W = 172;
+const NOTE_H = 84;
+const NOTE_COLS = 4;
+const NOTE_ROWS = 6;
+const NOTE_PX = 2;
+
+export type ScheduleTap =
+  | { kind: 'day'; dateKey: string }
+  | { kind: 'turned' }
+  | { kind: 'note'; id: string }
+  | { kind: 'map' }
+  | null;
+
+export interface ScheduleWallHandle {
+  group: THREE.Group;
+  calendar: THREE.Object3D;
+  map: THREE.Object3D;
+  /** The parts that change, which must not be joined with the rest of the house */
+  moving: THREE.Object3D[];
+  setSchedule: (schedule: WallSchedule) => void;
+  /** Circles a day, turning to its month first. Null clears it. */
+  showDay: (dateKey: string | null) => void;
+  /** What was tapped at this point in the world. Taps on the arrows turn the page. */
+  tap: (point: THREE.Vector3) => ScheduleTap;
+  update: (dt: number) => void;
+}
+
+interface Month {
+  year: number;
+  month: number;
+}
+
+const monthOf = (key: string): Month => ({ year: Number(key.slice(0, 4)), month: Number(key.slice(5, 7)) - 1 });
+const sameMonth = (a: Month, b: Month) => a.year === b.year && a.month === b.month;
+const shiftMonth = ({ year, month }: Month, by: number): Month => {
+  const d = new Date(year, month + by, 1);
+  return { year: d.getFullYear(), month: d.getMonth() };
+};
+const themeOf = ({ month }: Month) => EDITORIAL_MONTH_THEMES[month % EDITORIAL_MONTH_THEMES.length];
+/** Empty squares before the 1st, days, and rows needed */
+const layoutOf = ({ year, month }: Month) => {
+  const lead = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const rows = Math.ceil((lead + days) / 7);
+  return { lead, days, rows, rowH: (PAGE_H - DAYS_TOP - 18) / rows };
+};
+
+/** Cuts a line of text to fit, with an ellipsis */
+function fitText(ctx: CanvasRenderingContext2D, text: string, width: number): string {
+  if (ctx.measureText(text).width <= width) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
+
+export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
+  const group = new THREE.Group();
+  const calendar = new THREE.Group();
+  calendar.position.set(CAL.x, CAL.y, 0);
+  const map = new THREE.Group();
+  map.position.set(MAP.x, MAP.y, 0);
+  group.add(calendar, map);
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  const now = new Date();
+  let schedule: WallSchedule = {
+    todayKey: toDateKey(now.getFullYear(), now.getMonth(), now.getDate()),
+    noteFor: () => null,
+    countFor: () => 0,
+    pins: [],
+  };
+  let shown = monthOf(schedule.todayKey);
+  let circled: string | null = null;
+
+  // =========================================================
+  // CALENDAR
+  // =========================================================
+  const paper = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.95 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xc9d0d8, roughness: 0.2, metalness: 0.9 });
+  add(new THREE.BoxGeometry(CAL.w, CAL.h, 0.02), paper, 0, 0, 0.01, calendar).castShadow = true;
+  const page = drawnSurface(PAGE_W, PAGE_H);
+  const pageMesh = add(new THREE.PlaneGeometry(CAL.w, CAL.h), page.material, 0, 0, 0.022, calendar);
+  // The binder clip it hangs from
+  add(softBox(0.46, 0.13, 0.06, 0.014, 2), chrome, 0, CAL.h / 2 - 0.01, 0.034, calendar).castShadow = true;
+  add(new THREE.TorusGeometry(0.075, 0.012, 8, 20, Math.PI), chrome, 0, CAL.h / 2 + 0.05, 0.03, calendar);
+
+  // The page being turned: a sheet that bends at the clip
+  const ROWS = 18;
+  const turning = drawnSurface(PAGE_W, PAGE_H, true);
+  const sheetGeo = new THREE.PlaneGeometry(CAL.w, CAL.h, 1, ROWS);
+  const sheet = new THREE.Group();
+  sheet.position.z = 0.026;
+  sheet.visible = false;
+  calendar.add(sheet);
+  add(sheetGeo, turning.material, 0, 0, 0, sheet);
+  const backMat = new THREE.MeshBasicMaterial({ color: 0xf3efe6, side: THREE.BackSide, transparent: true, toneMapped: false });
+  add(sheetGeo, backMat, 0, 0, 0, sheet);
+  /** 0 lies flat on the wall, 1 is thrown up and over the clip */
+  const bendSheet = (t: number) => {
+    const pos = sheetGeo.getAttribute('position');
+    const step = CAL.h / ROWS;
+    let y = CAL.h / 2;
+    let z = 0;
+    for (let r = 0; r <= ROWS; r++) {
+      pos.setY(r * 2, y);
+      pos.setY(r * 2 + 1, y);
+      pos.setZ(r * 2, z);
+      pos.setZ(r * 2 + 1, z);
+      const down = r / ROWS;
+      const lift = t * 2.5 * Math.min(1, (r + 1) / 5) - Math.sin(t * Math.PI) * down * down * 0.9;
+      y -= Math.cos(lift) * step;
+      z += Math.sin(lift) * step;
+    }
+    pos.needsUpdate = true;
+    sheetGeo.computeBoundingSphere();
+    turning.material.opacity = backMat.opacity = 1 - THREE.MathUtils.smoothstep(t, 0.55, 0.95);
+  };
+
+  const photos = new Map<string, HTMLImageElement>();
+  const asked = new Set<string>();
+  const wantPhoto = (url: string) => {
+    if (asked.has(url)) return;
+    asked.add(url);
+    void loadPicture(url).then((img) => {
+      if (!img) return;
+      photos.set(url, img);
+      paintPage();
+    });
+  };
+
+  const drawMonth = (ctx: CanvasRenderingContext2D, at: Month) => {
+    const theme = themeOf(at);
+    const { lead, days, rows, rowH } = layoutOf(at);
+    const isThisMonth = sameMonth(at, monthOf(schedule.todayKey));
+
+    // Photo
+    ctx.fillStyle = theme.headerBg;
+    ctx.fillRect(0, 0, PAGE_W, PHOTO_H);
+    const photo = photos.get(theme.photo);
+    if (photo) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, PAGE_W, PHOTO_H);
+      ctx.clip();
+      drawCover(ctx, photo, 0, 0, PAGE_W, PHOTO_H, PHOTO_LEAN[at.month % PHOTO_LEAN.length]);
+      ctx.restore();
+    }
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    if (!isThisMonth) {
+      ctx.fillStyle = '#ee6b20';
+      ctx.beginPath();
+      ctx.roundRect(TODAY.x, TODAY.y, TODAY.w, TODAY.h, 34);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 36px ${BODY}`;
+      ctx.fillText('Today', TODAY.x + TODAY.w / 2, TODAY.y + TODAY.h / 2 + 2);
+    }
+
+    // Month, with an arrow at each end
+    ctx.fillStyle = theme.headerBg;
+    ctx.fillRect(0, PHOTO_H, PAGE_W, HEAD_H);
+    const mid = PHOTO_H + HEAD_H / 2;
+    [-1, 1].forEach((side) => {
+      const x = side < 0 ? 80 : PAGE_W - 80;
+      ctx.fillStyle = 'rgba(12,16,22,0.82)';
+      ctx.beginPath();
+      ctx.arc(x, mid, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 9;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - side * 8, mid - 18);
+      ctx.lineTo(x + side * 10, mid);
+      ctx.lineTo(x - side * 8, mid + 18);
+      ctx.stroke();
+    });
+    ctx.fillStyle = theme.headerText;
+    ctx.font = "700 50px 'Caveat', cursive";
+    ctx.fillText('★ Mrbiggs717o ★', PAGE_W / 2, mid - 42);
+    ctx.font = `800 68px ${HEADING}`;
+    ctx.fillText(
+      new Date(at.year, at.month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      PAGE_W / 2,
+      mid + 24,
+      PAGE_W - 300
+    );
+
+    // Days
+    ctx.fillStyle = theme.sheetBg;
+    ctx.fillRect(0, PHOTO_H + HEAD_H, PAGE_W, PAGE_H);
+    ctx.fillStyle = theme.sheetInk;
+    ctx.font = `700 31px ${MONO}`;
+    ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach((name, i) =>
+      ctx.fillText(name, EDGE + DAY_W * (i + 0.5), DAYS_TOP - 30)
+    );
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([3, 7]);
+    for (let r = 0; r < rows; r++) {
+      const y = DAYS_TOP + r * rowH - 2;
+      ctx.beginPath();
+      ctx.moveTo(EDGE, y);
+      ctx.lineTo(PAGE_W - EDGE, y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    for (let day = 1; day <= days; day++) {
+      const cell = lead + day - 1;
+      const x = EDGE + (cell % 7) * DAY_W + 4;
+      const y = DAYS_TOP + Math.floor(cell / 7) * rowH + 4;
+      const w = DAY_W - 8;
+      const h = rowH - 11;
+      const key = toDateKey(at.year, at.month, day);
+      const isToday = key === schedule.todayKey;
+      const isPast = key < schedule.todayKey;
+      ctx.fillStyle = isToday ? '#14181f' : `rgba(255,255,255,${isPast ? 0.18 : 0.38})`;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 14);
+      ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.globalAlpha = isPast ? 0.6 : 1;
+      ctx.fillStyle = isToday ? '#f7df94' : theme.sheetInk;
+      ctx.font = `800 34px ${BODY}`;
+      ctx.fillText(String(day), x + 11, y + 23);
+      ctx.globalAlpha = 1;
+      const count = schedule.countFor(key);
+      if (count > 1) {
+        ctx.textAlign = 'right';
+        ctx.font = `800 24px ${MONO}`;
+        ctx.fillText(`+${count - 1}`, x + w - 9, y + 23);
+      }
+
+      const note = schedule.noteFor(key);
+      if (note) {
+        const nw = w - 12;
+        const nh = h - 50;
+        ctx.save();
+        ctx.translate(x + w / 2, y + 43 + nh / 2);
+        ctx.rotate((((day * 5) % 5) - 2) * 0.012);
+        ctx.shadowColor = 'rgba(0,0,0,0.3)';
+        ctx.shadowBlur = 7;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = note.bg;
+        ctx.fillRect(-nw / 2, -nh / 2, nw, nh);
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = note.border;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(-nw / 2, -nh / 2, nw, nh);
+        ctx.fillStyle = note.fold;
+        ctx.beginPath();
+        ctx.moveTo(nw / 2 - 17, nh / 2);
+        ctx.lineTo(nw / 2, nh / 2 - 17);
+        ctx.lineTo(nw / 2, nh / 2);
+        ctx.fill();
+        ctx.fillStyle = note.ink;
+        ctx.textAlign = 'left';
+        ctx.font = `800 29px ${BODY}`;
+        const lines: string[] = [];
+        if (note.subText) {
+          // As many whole words as fit on two lines
+          ctx.font = `700 23px ${BODY}`;
+          const words = note.subText.replace(/^The W Club Live Tour — /, '').split(/\s+/);
+          let line = '';
+          words.forEach((word) => {
+            const next = line ? `${line} ${word}` : word;
+            if (line && ctx.measureText(next).width > nw - 14) {
+              lines.push(line);
+              line = word;
+            } else line = next;
+          });
+          lines.push(line);
+          const room = nh > 82 ? 2 : 1;
+          if (lines.length > room) lines[room - 1] = `${lines[room - 1]}…`;
+          lines.length = Math.min(lines.length, room);
+        }
+        const tall = 29 + lines.length * 25;
+        let ty = -tall / 2 + 15;
+        ctx.font = `800 29px ${BODY}`;
+        ctx.fillText(fitText(ctx, note.topTag, nw - 12), -nw / 2 + 8, ty);
+        ctx.font = `700 23px ${BODY}`;
+        lines.forEach((text) => {
+          ty += 25;
+          ctx.fillText(fitText(ctx, text, nw - 12), -nw / 2 + 8, ty);
+        });
+        ctx.restore();
+      }
+      if (key === circled) {
+        ctx.strokeStyle = '#d3202f';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, w * 0.56, h * 0.55, -0.06, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  };
+
+  let turn: { from: number; to: number; t: number; after?: () => void } | null = null;
+  function paintPage() {
+    if (turn) return; // it's painted once the page has landed
+    wantPhoto(themeOf(shown).photo);
+    page.paint((ctx) => drawMonth(ctx, shown));
+  }
+
+  const turnTo = (next: Month) => {
+    if (turn || sameMonth(next, shown)) return;
+    const forward = next.year * 12 + next.month > shown.year * 12 + shown.month;
+    wantPhoto(themeOf(next).photo);
+    const old = shown;
+    shown = next;
+    // Forward throws this month over the clip. Back brings the earlier one down on top of it.
+    turning.paint((ctx) => drawMonth(ctx, forward ? old : next));
+    if (forward) page.paint((ctx) => drawMonth(ctx, next));
+    turn = { from: forward ? 0 : 1, to: forward ? 1 : 0, t: 0 };
+    bendSheet(turn.from);
+    sheet.visible = true;
+  };
+
+  // =========================================================
+  // TOUR MAP
+  // =========================================================
+  add(softBox(MAP.w + 0.09, MAP_TOTAL + 0.09, 0.05, 0.012, 2), frame, 0, 0, 0.025, map).castShadow = true;
+  const PX = 1600 / SVG_W;
+  const BAR_PX = Math.round((MAP_BAR / UNIT) * PX);
+  const board = drawnSurface(1600, Math.round(SVG_H * PX) + BAR_PX);
+  add(new THREE.PlaneGeometry(MAP.w, MAP_TOTAL), board.material, 0, 0, 0.0515, map);
+
+  const notesPrint = drawnSurface(NOTE_COLS * NOTE_W * NOTE_PX, NOTE_ROWS * NOTE_H * NOTE_PX);
+  notesPrint.material.side = THREE.DoubleSide;
+  let notesMesh = quads(notesPrint.material, []);
+  const pinMat = new THREE.MeshStandardMaterial({ color: 0xc81e2e, roughness: 0.25, metalness: 0.05 });
+  const pinHeads = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), pinMat, NOTE_COLS * NOTE_ROWS * 2);
+  pinHeads.count = 0;
+  pinHeads.frustumCulled = false;
+  const mapNotes = new THREE.Group();
+  mapNotes.add(notesMesh, pinHeads);
+  map.add(mapNotes);
+
+  /** Map units to metres on the map */
+  const toMap = (x: number, y: number) => ({ x: (x - SVG_W / 2) * UNIT, y: MAP_TOTAL / 2 - MAP_BAR - y * UNIT });
+  const land = CONTINENT_POLYGONS.map((p) => new Path2D(ringToPath(p.ring)));
+  const borders = COUNTRY_BORDER_STENCILS.map((line) => new Path2D(polylineToPath(line)));
+  const states = STATE_BORDER_STENCILS.map((line) => new Path2D(polylineToPath(line)));
+  /** Notes as they hang now, the last one on top */
+  let hung: { id: string; x: number; y: number; pin: { x: number; y: number } }[] = [];
+
+  const paintMap = () => {
+    const pins: StickyNotePin[] = schedule.pins.slice(0, NOTE_COLS * NOTE_ROWS);
+    const spots = computeNoteLayout(pins, NOTE_W, NOTE_H);
+    hung = pins.map((pin) => {
+      const at = spots.get(pin.id)!;
+      return { id: pin.id, x: at.x, y: at.y, pin: lonLatToSvg(pin.lon, pin.lat) };
+    });
+
+    board.paint((ctx, width) => {
+      ctx.fillStyle = '#1a1815';
+      ctx.fillRect(0, 0, width, BAR_PX);
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 54px ${HEADING}`;
+      ctx.fillText('Tour Map · Book Me', 34, BAR_PX / 2 + 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#e2c59b';
+      ctx.font = `700 38px ${BODY}`;
+      const booked = pins.filter((p) => p.tone === 'confirmed' || p.tone === 'pending').length;
+      ctx.fillText(
+        pins.length ? `${pins.length} cities${booked ? `, ${booked} booked` : ''}` : 'Tap a city to book',
+        width - 34,
+        BAR_PX / 2 + 2
+      );
+      ctx.textAlign = 'left';
+
+      ctx.translate(0, BAR_PX);
+      ctx.scale(PX, PX);
+      const linen = ctx.createRadialGradient(SVG_W / 2, SVG_H * 0.48, 0, SVG_W / 2, SVG_H * 0.48, SVG_W * 0.6);
+      linen.addColorStop(0, '#efece4');
+      linen.addColorStop(1, '#dcd7cb');
+      ctx.fillStyle = linen;
+      ctx.fillRect(0, 0, SVG_W, SVG_H);
+      ctx.save();
+      ctx.shadowColor = 'rgba(28,30,34,0.35)';
+      ctx.shadowBlur = 9;
+      ctx.shadowOffsetX = 4;
+      ctx.shadowOffsetY = 7;
+      ctx.fillStyle = '#b9bec5';
+      land.forEach((path) => ctx.fill(path));
+      ctx.restore();
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.strokeStyle = '#242830';
+      ctx.lineWidth = 1.45;
+      land.forEach((path) => ctx.stroke(path));
+      ctx.globalAlpha = 0.4;
+      ctx.lineWidth = 0.78;
+      states.forEach((path) => ctx.stroke(path));
+      ctx.globalAlpha = 0.7;
+      ctx.lineWidth = 1.15;
+      borders.forEach((path) => ctx.stroke(path));
+      ctx.globalAlpha = 1;
+
+      // Threads from each city to its note, and the notes' shadows
+      ctx.strokeStyle = '#b91c2c';
+      ctx.lineWidth = 1.6;
+      hung.forEach(({ x, y, pin }) => {
+        ctx.beginPath();
+        ctx.moveTo(pin.x, pin.y);
+        ctx.quadraticCurveTo((pin.x + x + NOTE_W / 2) / 2, (pin.y + y + 7) / 2 + 12, x + NOTE_W / 2, y + 7);
+        ctx.stroke();
+      });
+      ctx.shadowColor = 'rgba(20,19,17,0.5)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 9;
+      ctx.fillStyle = 'rgba(20,19,17,0.25)';
+      hung.forEach(({ x, y }) => ctx.fillRect(x + 4, y + 4, NOTE_W - 8, NOTE_H - 6));
+    });
+
+    notesPrint.paint((ctx) => {
+      ctx.scale(NOTE_PX, NOTE_PX);
+      ctx.textBaseline = 'alphabetic';
+      pins.forEach((pin, i) => {
+        const ink = STICKY_PALETTES[pin.tone];
+        ctx.save();
+        ctx.translate((i % NOTE_COLS) * NOTE_W, Math.floor(i / NOTE_COLS) * NOTE_H);
+        ctx.fillStyle = ink.paperHex;
+        ctx.fillRect(0, 0, NOTE_W, NOTE_H);
+        ctx.fillStyle = 'rgba(255,255,255,0.36)';
+        ctx.fillRect(0, 0, NOTE_W, 17);
+        ctx.strokeStyle = ink.borderHex;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(1, 1, NOTE_W - 2, NOTE_H - 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.beginPath();
+        ctx.moveTo(NOTE_W - 15, NOTE_H);
+        ctx.lineTo(NOTE_W, NOTE_H - 15);
+        ctx.lineTo(NOTE_W, NOTE_H);
+        ctx.fill();
+        ctx.fillStyle = ink.inkHex;
+        ctx.font = `800 27px ${BODY}`;
+        // Long names get a little smaller before they get cut
+        const size = Math.max(21, Math.min(27, (27 * (NOTE_W - 20)) / ctx.measureText(pin.shortCity).width));
+        ctx.font = `800 ${size}px ${BODY}`;
+        ctx.fillText(fitText(ctx, pin.shortCity, NOTE_W - 18), 10, 45);
+        ctx.fillStyle = ink.mutedInkHex;
+        ctx.font = `700 18.5px ${BODY}`;
+        ctx.fillText(fitText(ctx, pin.dateLabel, NOTE_W - 18), 10, 70);
+        ctx.restore();
+      });
+    });
+
+    const place = new THREE.Matrix4();
+    const turnBy = new THREE.Matrix4();
+    const list: Quad[] = hung.map(({ x, y }, i) => {
+      const mid = toMap(x + NOTE_W / 2, y + NOTE_H / 2);
+      // Held at the top by its pin, so the bottom stands a little off the wall
+      place.makeTranslation(mid.x, mid.y, 0.066 + i * 0.0006);
+      place.multiply(turnBy.makeRotationZ(THREE.MathUtils.degToRad(-pins[i].tiltDeg * 0.7)));
+      place.multiply(turnBy.makeRotationX(-0.09));
+      return { width: NOTE_W * UNIT, height: NOTE_H * UNIT, at: place.clone(), crop: gridCrop(i, NOTE_COLS, NOTE_ROWS) };
+    });
+    mapNotes.remove(notesMesh);
+    notesMesh.geometry.dispose();
+    notesMesh = quads(notesPrint.material, list);
+    mapNotes.add(notesMesh);
+
+    const head = new THREE.Matrix4();
+    hung.forEach(({ x, y, pin }, i) => {
+      const a = toMap(pin.x, pin.y);
+      const b = toMap(x + NOTE_W / 2, y + 8);
+      pinHeads.setMatrixAt(i * 2, head.makeScale(0.013, 0.013, 0.013).setPosition(a.x, a.y, 0.058));
+      pinHeads.setMatrixAt(i * 2 + 1, head.makeScale(0.012, 0.012, 0.012).setPosition(b.x, b.y, 0.074 + i * 0.0006));
+    });
+    pinHeads.count = hung.length * 2;
+    pinHeads.instanceMatrix.needsUpdate = true;
+  };
+
+  paintPage();
+  paintMap();
+  void siteFonts()
+    .then(() => document.fonts?.load?.("700 50px 'Caveat'"))
+    .catch(() => undefined)
+    .then(() => {
+      paintPage();
+      paintMap();
+    });
+
+  const at = new THREE.Vector3();
+  return {
+    group,
+    calendar,
+    map,
+    moving: [pageMesh, sheet, mapNotes],
+    setSchedule: (next) => {
+      const newPins = JSON.stringify(next.pins) !== JSON.stringify(schedule.pins);
+      schedule = next;
+      paintPage();
+      if (newPins) paintMap();
+    },
+    showDay: (dateKey) => {
+      if (dateKey === circled) return;
+      circled = dateKey;
+      if (dateKey && !turn && !sameMonth(monthOf(dateKey), shown)) turnTo(monthOf(dateKey));
+      else paintPage();
+    },
+    tap: (point) => {
+      at.copy(point);
+      group.worldToLocal(at);
+      if (at.x < (CAL.x + CAL.w / 2 + MAP.x - MAP.w / 2) / 2) {
+        if (turn) return null;
+        const x = ((at.x - CAL.x) / CAL.w + 0.5) * PAGE_W;
+        const y = (0.5 - (at.y - CAL.y) / CAL.h) * PAGE_H;
+        if (y < PHOTO_H) {
+          const today = monthOf(schedule.todayKey);
+          if (sameMonth(shown, today)) return null;
+          turnTo(today);
+          return { kind: 'turned' };
+        }
+        if (y < PHOTO_H + HEAD_H) {
+          if (x > TURN && x < PAGE_W - TURN) return null;
+          turnTo(shiftMonth(shown, x <= TURN ? -1 : 1));
+          return { kind: 'turned' };
+        }
+        const { lead, days, rowH } = layoutOf(shown);
+        if (y < DAYS_TOP) return null;
+        const col = THREE.MathUtils.clamp(Math.floor((x - EDGE) / DAY_W), 0, 6);
+        const day = Math.floor((y - DAYS_TOP) / rowH) * 7 + col - lead + 1;
+        if (day < 1 || day > days) return null;
+        return { kind: 'day', dateKey: toDateKey(shown.year, shown.month, day) };
+      }
+      const mx = (at.x - MAP.x) / UNIT + SVG_W / 2;
+      const my = (MAP_TOTAL / 2 - MAP_BAR - (at.y - MAP.y)) / UNIT;
+      const note =
+        [...hung].reverse().find((n) => mx > n.x - 4 && mx < n.x + NOTE_W + 4 && my > n.y - 4 && my < n.y + NOTE_H + 4) ??
+        hung.find((n) => Math.hypot(mx - n.pin.x, my - n.pin.y) < 26);
+      return note ? { kind: 'note', id: note.id } : { kind: 'map' };
+    },
+    update: (dt) => {
+      if (!turn) return;
+      turn.t = Math.min(1, turn.t + dt / 0.75);
+      const ease = turn.t * turn.t * (3 - 2 * turn.t);
+      bendSheet(turn.from + (turn.to - turn.from) * ease);
+      if (turn.t < 1) return;
+      turn = null;
+      paintPage();
+      sheet.visible = false;
+      // Turned past the day that's open while the page was moving
+      if (circled && !sameMonth(monthOf(circled), shown)) turnTo(monthOf(circled));
+    },
+  };
+}
