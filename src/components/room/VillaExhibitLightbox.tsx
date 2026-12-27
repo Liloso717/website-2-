@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import posterUrl from '../../assets/images/villa_reel_poster.webp';
-import { MUSEUM_PHOTOS, type VillaExhibitSelection } from '../../room3d/museumCatalog';
+import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from '../../room3d/museumCatalog';
 import type { WallVideo } from '../../services/villaMedia';
 
 const REEL_VIDEO_URL = '/assets/aistudio/reveal_video.mp4';
@@ -47,10 +47,12 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
   onOpenFullVisuals,
   onTriggerHaptic,
 }: VillaExhibitLightboxProps) {
+  const isJewelry = selection.kind === 'photo' && selection.from === 'jewelry';
+  const photos = isJewelry ? JEWELRY_PIECES : MUSEUM_PHOTOS;
   const [mode, setMode] = useState<'photo' | 'video'>(selection.kind);
   const [photoIdx, setPhotoIdx] = useState<number>(() => {
     if (selection.kind !== 'photo') return 0;
-    const found = MUSEUM_PHOTOS.findIndex((p) => p.item === selection.itemId);
+    const found = photos.findIndex((p) => p.item === selection.itemId);
     return found >= 0 ? found : 0;
   });
 
@@ -86,7 +88,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
   useEffect(() => {
     setMode(selection.kind);
     if (selection.kind === 'photo') {
-      const idx = MUSEUM_PHOTOS.findIndex((p) => p.item === selection.itemId);
+      const idx = photos.findIndex((p) => p.item === selection.itemId);
       setPhotoIdx(idx >= 0 ? idx : 0);
     } else {
       const idx =
@@ -95,11 +97,11 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
           : channels.findIndex((c) => c.id === selection.videoId);
       setChannelIdx(idx >= 0 ? idx : 0);
     }
-  }, [selection, channels]);
+  }, [selection, photos, channels]);
 
   const stepPhoto = (delta: number) => {
     onTriggerHaptic?.(6);
-    setPhotoIdx((i) => (i + delta + MUSEUM_PHOTOS.length) % MUSEUM_PHOTOS.length);
+    setPhotoIdx((i) => (i + delta + photos.length) % photos.length);
   };
 
   const stepChannel = (delta: number) => {
@@ -115,19 +117,19 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
         onClose();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        if (mode === 'photo') setPhotoIdx((i) => (i - 1 + MUSEUM_PHOTOS.length) % MUSEUM_PHOTOS.length);
+        if (mode === 'photo') setPhotoIdx((i) => (i - 1 + photos.length) % photos.length);
         else setChannelIdx((i) => (i - 1 + channels.length) % channels.length);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        if (mode === 'photo') setPhotoIdx((i) => (i + 1) % MUSEUM_PHOTOS.length);
+        if (mode === 'photo') setPhotoIdx((i) => (i + 1) % photos.length);
         else setChannelIdx((i) => (i + 1) % channels.length);
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [mode, channels.length, onClose]);
+  }, [mode, photos.length, channels.length, onClose]);
 
-  const activePhoto = MUSEUM_PHOTOS[photoIdx] ?? MUSEUM_PHOTOS[0];
+  const activePhoto = photos[photoIdx] ?? photos[0];
   const activeChannel = channels[channelIdx] ?? channels[0];
   const isShopTv = selection.kind === 'video' && selection.source === 'shop-tv';
 
@@ -146,7 +148,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label={mode === 'photo' ? '2F Museum Photo Viewer' : isShopTv ? 'W Club TV Player' : '2F Museum Video Wall'}
+        aria-label={mode === 'photo' ? (isJewelry ? 'Jewelry Case Viewer' : '2F Museum Photo Viewer') : isShopTv ? 'W Club TV Player' : '2F Museum Video Wall'}
         onPointerDown={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
         className="relative z-10 w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl bg-[#07191C] border border-[#D8B15A]/45 text-white shadow-[0_24px_64px_rgba(0,0,0,0.65)] pb-[env(safe-area-inset-bottom,0px)]"
@@ -169,7 +171,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
               </h2>
               <p className="text-[11px] text-[#B7D6D8] truncate tabular-nums">
                 {mode === 'photo'
-                  ? `2F Museum · ${activePhoto.note} · ${photoIdx + 1} / ${MUSEUM_PHOTOS.length}`
+                  ? `${isJewelry ? '1F Jewelry Case' : '2F Museum'} · ${activePhoto.note} · ${photoIdx + 1} / ${photos.length}`
                   : `${isShopTv ? '1F W Club TV' : '2F Video Wall'} · ${activeChannel.note} · ${channelIdx + 1} / ${channels.length}`}
               </p>
             </div>
@@ -192,7 +194,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
                   mode === 'photo' ? 'bg-[#D8B15A] text-[#07191C]' : 'text-white/75 hover:text-white'
                 }`}
               >
-                Photos
+                {isJewelry ? 'Jewelry' : 'Photos'}
               </button>
               <button
                 type="button"
@@ -234,7 +236,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
               mode === 'photo' ? 'bg-[#D8B15A] text-[#07191C]' : 'bg-white/8 text-white/80'
             }`}
           >
-            Photos ({MUSEUM_PHOTOS.length})
+            {isJewelry ? 'Jewelry' : 'Photos'} ({photos.length})
           </button>
           <button
             type="button"
@@ -307,7 +309,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
         <div className="shrink-0 px-4 py-3 border-t border-white/10 bg-[#0A2226] flex flex-col gap-2.5">
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {mode === 'photo'
-              ? MUSEUM_PHOTOS.map((photo, idx) => {
+              ? photos.map((photo, idx) => {
                   const active = idx === photoIdx;
                   return (
                     <button
@@ -372,7 +374,9 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
                   onTriggerHaptic?.(8);
                   onOpenFullVisuals(
                     mode === 'photo'
-                      ? activePhoto.item
+                      ? activePhoto.item.startsWith('studio-photo') // the art and jewelry are only in the house
+                        ? activePhoto.item
+                        : undefined
                       : activeChannel.isReel
                       ? undefined
                       : activeChannel.id

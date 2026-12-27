@@ -56,10 +56,11 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
 
   // =========================================================
   // CAR 1: TWO-TONE ROSE-COPPER & CHAMPAGNE LUXURY SEDAN (MAYBACH)
-  // Parked left on cobblestone driveway with generous spacing (IMG_4312!)
+  // Parked front left on the cobblestone driveway, its side to the opening view. This simple one makes way for the
+  // detailed car from scripts/house/build_cars.py, as does the supercar below.
   // =========================================================
   const maybach = new THREE.Group();
-  maybach.position.set(-4.62, 0.02, 3.18);
+  maybach.position.set(-6.12, 0.02, 4.32);
   maybach.rotation.y = 0.52;
   maybach.userData.carName = 'Maybach Two-Tone';
 
@@ -308,10 +309,10 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   group.add(supercar);
 
   // =========================================================
-  // TRUCK: LIFTED DUALLY, parked outside the UGC studio to shoot with
+  // TRUCK: LIFTED DUALLY, parked by the UGC studio to shoot with, behind the lower cars so it hides neither
   // =========================================================
   const dually = buildDually({ glass: tintedGlassMat, chrome: chromeMat, head: mHeadMat, tail: mTailMat });
-  dually.position.set(-6.12, 0.02, 4.32);
+  dually.position.set(-4.62, 0.02, 3.18);
   dually.rotation.y = 0.52;
   carClickTargets.push(dually);
   group.add(dually);

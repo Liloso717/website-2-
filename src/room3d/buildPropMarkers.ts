@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 /** Small icons floating over the things you can use, always the same size on screen. */
-export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe' | 'camera' | 'waves' | 'balls' | 'dumbbell' | 'sofa';
+export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe' | 'camera' | 'waves' | 'balls' | 'dumbbell' | 'sofa' | 'gem';
 
 export interface PropMarker {
   sprite: THREE.Sprite;
@@ -19,6 +19,7 @@ export interface PropMarker {
 }
 
 const ICONS: Record<PropIcon, string[]> = {
+  gem: ['M6 3h12l4 6-10 13L2 9Z', 'M11 3 8 9l4 13 4-13-3-6', 'M2 9h20'],
   camera: [
     'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z',
     'M9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0',

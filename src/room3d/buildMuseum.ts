@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
-import { MUSEUM_PHOTOS } from './museumCatalog';
+import { ART_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
 import { standIn } from './detailedRooms';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
@@ -55,7 +55,9 @@ const FLOOR_Y = 3.6;
 const BACK_Z = -3.61;
 const RIGHT_X = -0.85;
 const FACING_LEFT = -Math.PI / 2;
-const PHOTOS = MUSEUM_PHOTOS;
+/** The big framed ones on the back wall, and the wall of art beside them */
+const PHOTOS = MUSEUM_PHOTOS.filter((photo) => !photo.crop);
+const ART = MUSEUM_PHOTOS.filter((photo) => photo.crop);
 
 /** The first screen plays the reel; the rest show the newest videos, in order */
 const SCREENS: { size: [number, number]; at: [number, number, number]; turn: number }[] = [
@@ -169,6 +171,25 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     exhibits.push({ object: frame, label: title, item, kind: 'photo' });
   });
 
+  // The art wall: slim gold frames, hung close together. All the pictures are one thing to draw.
+  const artPicture = new THREE.MeshBasicMaterial({ color: 0xd9d3c6, toneMapped: false });
+  hanging.push({ url: ART_WALL_PICTURE, material: artPicture });
+  group.add(
+    quads(
+      artPicture,
+      ART.map(({ size: [width, height], at, turn, crop }) => ({ width, height, at: onWall(at, turn, 0, 0, 0.034), crop }))
+    )
+  );
+  ART.forEach(({ item, title, size: [w, h], at, turn }) => {
+    const frame = new THREE.Group();
+    frame.position.set(...at);
+    frame.rotation.y = turn;
+    group.add(frame);
+    box(w + 0.05, h + 0.05, 0.026, mats.black, 0, 0, 0.014, frame);
+    add(new THREE.BoxGeometry(w + 0.022, h + 0.022, 0.03), mats.gold, 0, 0, 0.017, frame);
+    exhibits.push({ object: frame, label: title, item, kind: 'photo' });
+  });
+
   // Screens: tall, because his videos are
   const halos: Quad[] = [];
   const coverQuads: Quad[] = [];
@@ -267,7 +288,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   group.add(quads(screenCard.material, screenCards));
 
   // Names on the walls
-  const sign = drawnSurface(1024, 384, true);
+  const sign = drawnSurface(1024, 576, true);
   const paintSign = () =>
     sign.paint((ctx) => {
       ctx.textBaseline = 'middle';
@@ -276,11 +297,16 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       ctx.fillText('Photos', 12, 96, 1000);
       ctx.fillStyle = '#f4d482';
       ctx.fillText('Videos', 12, 288, 1000);
+      ctx.font = `800 104px ${HEADING}`;
+      ctx.fillStyle = '#17352f';
+      ctx.textAlign = 'center';
+      ctx.fillText('Biggs Art Gallery', 512, 480, 1000);
     });
   group.add(
     quads(sign.material, [
-      { width: 1.7, height: 0.319, at: onWall([-5.65, 6.15, BACK_Z], 0, 0, 0, 0.004), crop: [0, 0, 1, 0.5] },
-      { width: 1.7, height: 0.319, at: onWall([-2.47, 6.15, BACK_Z], 0, 0, 0, 0.004), crop: [0, 0.5, 1, 1] },
+      { width: 1.7, height: 0.319, at: onWall([-5.65, 6.15, BACK_Z], 0, 0, 0, 0.004), crop: [0, 0, 1, 1 / 3] },
+      { width: 1.7, height: 0.319, at: onWall([-2.47, 6.15, BACK_Z], 0, 0, 0, 0.004), crop: [0, 1 / 3, 1, 2 / 3] },
+      { width: 1.6, height: 0.3, at: onWall([-6.665, 6.37, -1.42], Math.PI / 2, 0, 0, 0.004), crop: [0, 2 / 3, 1, 1] },
     ])
   );
   const paintWords = () => {
@@ -419,7 +445,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       videos = next.slice(0, COVER_COUNT);
       covers.setVideos(videos);
       paintScreenCards();
-      exhibits.slice(PHOTOS.length + 1).forEach((exhibit, i) => {
+      exhibits.slice(PHOTOS.length + ART.length + 1).forEach((exhibit, i) => {
         const video = videos[i];
         exhibit.item = video?.id ?? '';
         exhibit.label = video?.title || 'Museum Video';

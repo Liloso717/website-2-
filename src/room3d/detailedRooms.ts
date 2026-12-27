@@ -11,10 +11,10 @@ import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 // Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
 const FILES = {
   loft: '/assets/villa/furniture.glb?v=1',
-  showroom: '/assets/villa/showroom.glb?v=1',
-  outside: '/assets/villa/outside.glb?v=1',
+  showroom: '/assets/villa/showroom.glb?v=2',
+  outside: '/assets/villa/outside.glb?v=2',
   studio: '/assets/villa/studio.glb?v=1',
-  museum: '/assets/villa/museum.glb?v=1',
+  museum: '/assets/villa/museum.glb?v=2',
 };
 export type DetailArea = keyof typeof FILES;
 export const DETAIL_AREAS = Object.keys(FILES) as DetailArea[];
@@ -85,11 +85,12 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
 
   const paint = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: 0.18,
-    metalness: 0.65,
+    // More metal than this and the sky washes the paint out
+    roughness: 0.3,
+    metalness: 0.4,
     clearcoat: 1.0,
     clearcoatRoughness: 0.05,
-    envMapIntensity: 1.4,
+    envMapIntensity: 1.1,
   });
   owned.add(paint);
 
