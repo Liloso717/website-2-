@@ -10,6 +10,7 @@ import { isFlatLayPiece } from './flatLayExtractor';
 import { getMerchCutout } from './merchCutouts';
 import { ANKLE_HEIGHT, getMerchViews, WAIST_HEIGHT, type MerchViewAngle, type MerchViews } from './merchViews';
 import { releaseCanvas } from './mobilePerf';
+import { fitBody, wholeModel, type BareModel } from './bareModel';
 import type { AvatarModelBaseId, ModelAngle } from './modelBaseExtractor';
 
 /**
@@ -35,6 +36,8 @@ interface Seat {
 }
 
 type View = 'front' | 'side' | 'back' | 'tpose';
+/** The cut-out pictures of him are 760 tall */
+const K = 480 / 760;
 
 const BASE1_SIDE_ARM: Point[] = [
   [30, 170], [36, 183], [40, 200], [45, 212], [50, 222], [51.5, 229], [50.5, 237], [50.5, 247], [52, 258], [53, 267], [55, 272.5],
@@ -93,11 +96,22 @@ SEATS['base-1-shades'] = SEATS['base-1'];
 SEATS['base-2-amber'] = { ...SEATS['base-2']!, front: amberFront, tpose: amberFront };
 SEATS['base-5-sky'] = SEATS['base-5'];
 
+/** Where a metre of shirt goes on the body of #1, on a picture 760 tall. The rest are fitted from it (see bareModel) */
+const TOP_SEATS: Record<View, { x: number; waist: number; across: number; down: number }> = {
+  front: { x: 138.5, waist: 315, across: 432, down: 432 },
+  side: { x: 80, waist: 313, across: 420, down: 432 },
+  back: { x: 140, waist: 313, across: 432, down: 432 },
+  tpose: { x: 340, waist: 315, across: 432, down: 432 },
+};
+
 /** The parts of a body picture this needs, for someone's own uploaded photo */
 interface BodyMarks {
   width: number;
   height: number;
   cx: number;
+  isTPose: boolean;
+  headTopY: number;
+  feetBottomY: number;
   waistY: number;
   crotchY: number;
   torsoHalfW: number;
@@ -111,11 +125,24 @@ export interface ModelPicture {
   angle: ModelAngle;
   /** The arms-out picture the poses are made from */
   tpose: boolean;
+  /** When his own top has been taken off for a shop shirt */
+  bare?: BareModel | null;
 }
 
 function isMerchBottom(itemId: string): boolean {
   const item = getItemById(itemId);
   return Boolean(item && isOfficialMerchItem(itemId) && item.category === 'bottoms');
+}
+
+function isMerchTop(itemId: string): boolean {
+  const item = getItemById(itemId);
+  return Boolean(item && isOfficialMerchItem(itemId) && item.category === 'tops' && (item.slot === 'shirt' || item.slot === 'outer'));
+}
+
+/** Shop shirts to paint on this model, the inner one first */
+export function pickMerchTops(itemIds: string[]): string[] {
+  const rank = (id: string) => (getItemById(id)?.slot === 'outer' ? 1 : 0);
+  return itemIds.filter(isMerchTop).sort((a, b) => rank(a) - rank(b));
 }
 
 /** Shop shorts, pants or boxers to paint on this model. Only one pair shows, and shorts go over boxers. */
@@ -130,16 +157,27 @@ export function pickMerchBottom(itemIds: string[], baseId: AvatarModelBaseId | n
 /** Pieces that are painted onto the model picture itself, so nothing should lay another picture of them on top */
 export function isPaintedOnModel(itemId: string, worn: Pick<EquippedItem, 'itemId'>[]): boolean {
   if (isFlatLayPiece(itemId)) return true;
+  if (isMerchTop(itemId)) return true;
   if (!isMerchBottom(itemId)) return false;
   // Boxers under pants keep their waistband showing on top
   return getItemById(itemId)?.merchCategory !== 'underwear' || !worn.some(({ itemId: id }) => getItemById(id)?.slot === 'bottoms');
 }
 
-function seatFor({ baseId, angle, tpose, marks }: ModelPicture): { seat: Seat; view: MerchViewAngle; mirrored: boolean } {
+function seatFor({ baseId, angle, tpose, marks, bare }: ModelPicture): { seat: Seat; view: MerchViewAngle; mirrored: boolean } {
   const view: MerchViewAngle =
     angle === 'back' ? 'back' : angle.endsWith('right') ? 'side-right' : angle.endsWith('left') ? 'side-left' : 'front';
   const side = view === 'side-right' || view === 'side-left';
   const seat = baseId ? SEATS[baseId]?.[tpose ? 'tpose' : side ? 'side' : (view as 'front' | 'back')] : undefined;
+  if (seat && bare) {
+    // His own top is off, so nothing hangs over the waistband, and his arms are the bare ones
+    const arms = SEATS['base-1']?.[tpose ? 'tpose' : side ? 'side' : (view as 'front' | 'back')].hands;
+    const place = (points: Point[]) => points.map(([x, y]) => fitBody(bare, x / K, y / K).map((v) => v * K) as Point);
+    return {
+      seat: { ...seat, x: seat.x - bare.dx * K, hem: undefined, hands: arms?.map(place) },
+      view: tpose ? 'front' : view,
+      mirrored: view === 'side-left',
+    };
+  }
   if (seat) return { seat, view: tpose ? 'front' : view, mirrored: view === 'side-left' };
   // Someone's own photo: go by where their waist and legs were found
   const k = 480 / marks.height;
@@ -156,7 +194,7 @@ function drawFrom3D(ctx: CanvasRenderingContext2D, views: MerchViews, seat: Seat
   const down = long ? (seat.ankle - seat.waist) / (WAIST_HEIGHT - ANKLE_HEIGHT) : seat.down;
   const w = views.half * 2 * seat.across;
   const top = seat.waist - (views.top - WAIST_HEIGHT) * down;
-  ctx.drawImage(views.pictures[view], (seat.x - w / 2) * k, top * k, w * k, (views.top - views.bottom) * down * k);
+  ctx.drawImage(views.pictures[view]!, (seat.x - w / 2) * k, top * k, w * k, (views.top - views.bottom) * down * k);
 }
 
 const loadPicture = (src: string) =>
@@ -234,4 +272,94 @@ export async function drawMerchBottom(ctx: CanvasRenderingContext2D, model: Mode
   ctx.drawImage(layer, 0, 0);
   releaseCanvas(layer);
   return views !== null;
+}
+
+/**
+ * Puts shop shirts on him: over his body, and with his near arm in the sleeve from the side.
+ * Resolves to false if one isn't the real thing yet.
+ */
+export async function drawMerchTops(ctx: CanvasRenderingContext2D, model: ModelPicture, itemIds: string[]): Promise<boolean> {
+  const { bare, marks, angle, tpose } = model;
+  const { width, height } = marks;
+  const k = height / 760;
+  const view: MerchViewAngle =
+    angle === 'back' ? 'back' : angle.endsWith('right') ? 'side-right' : angle.endsWith('left') ? 'side-left' : 'front';
+  const side = view === 'side-right' || view === 'side-left';
+  const mirrored = view === 'side-left';
+  // Where 1 metre on him goes, on a picture 760 tall
+  const armsOut = tpose || (!bare && marks.isTPose && view === 'front');
+  const seat = TOP_SEATS[armsOut ? 'tpose' : side ? 'side' : (view as 'front' | 'back')];
+  let place: { x: number; across: number; waist: number; down: number };
+  const fit = bare ?? (model.baseId && wholeModel(model.baseId, armsOut ? 'tpose' : side ? 'side-right' : (view as 'front' | 'back')));
+  if (fit) {
+    const [x, waist] = fitBody(fit, seat.x, seat.waist);
+    place = { x, waist, across: seat.across * fit.sx, down: seat.down * fit.sy };
+  } else {
+    // Someone's own photo: go by how tall they are, with the proportions of #1
+    const tall = (marks.feetBottomY - marks.headTopY) / k;
+    place = { x: marks.cx / k, waist: marks.headTopY / k + tall * 0.418, across: tall * 0.576, down: tall * 0.576 };
+  }
+  if (mirrored) place.x = width / k - place.x;
+
+  const layer = document.createElement('canvas');
+  layer.width = width;
+  layer.height = height;
+  const lctx = layer.getContext('2d');
+  if (!lctx) return false;
+  lctx.imageSmoothingQuality = 'high';
+  let complete = Boolean(bare) || model.baseId === null;
+  for (const itemId of itemIds) {
+    const views = await getMerchViews(itemId);
+    const picture = views?.pictures[armsOut ? 'tpose' : view];
+    if (views && picture) {
+      const half = armsOut ? views.tposeHalf : views.half;
+      const put = (img: HTMLCanvasElement) =>
+        lctx.drawImage(
+          img,
+          (place.x - half * place.across) * k,
+          (place.waist - (views.top - WAIST_HEIGHT) * place.down) * k,
+          half * 2 * place.across * k,
+          (views.top - views.bottom) * place.down * k
+        );
+      put(picture);
+      const sleeve = side ? views.sleeves[view as 'side-right' | 'side-left'] : undefined;
+      if (sleeve && bare?.arm) {
+        bare.drawArm(lctx, k, width, views.piece === 'basketball' ? 0 : 218);
+        put(sleeve);
+      }
+    } else {
+      complete = false;
+      const src = getMerchProxyPhotoUrl(itemId);
+      const cut = src ? await getMerchCutout(itemId, src).catch(() => null) : null;
+      const img = cut ? await loadPicture(cut) : null;
+      const w = place.across * (side ? 0.42 : 0.64);
+      if (img) lctx.drawImage(img, (place.x - w / 2) * k, (place.waist - 0.45 * place.down) * k, w * k, 0.52 * place.down * k);
+    }
+  }
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 12, 10, 0.34)';
+  ctx.shadowBlur = 6 * (height / 480);
+  ctx.shadowOffsetY = 3 * (height / 480);
+  // Only on him, never as a glow around him
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.drawImage(layer, 0, 0);
+  ctx.restore();
+  ctx.drawImage(layer, 0, 0);
+  releaseCanvas(layer);
+  return complete;
+}
+
+/** Puts his head back on: his dreads fall over the shirt, with a little shadow on it */
+export function drawHeadOver(ctx: CanvasRenderingContext2D, bare: BareModel) {
+  const { width, height } = ctx.canvas;
+  const k = height / 760;
+  ctx.save();
+  ctx.shadowColor = 'rgba(12, 8, 6, 0.42)';
+  ctx.shadowBlur = 4 * (height / 480);
+  ctx.shadowOffsetY = 1.5 * (height / 480);
+  ctx.globalCompositeOperation = 'source-atop';
+  bare.drawHead(ctx, k, width);
+  ctx.restore();
+  bare.drawHead(ctx, k, width);
 }
