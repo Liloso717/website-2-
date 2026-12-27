@@ -15,32 +15,32 @@ export interface NavPoint {
   z: number;
 }
 
-const CELL = 0.15;
-/** Half of Biggs's width, so he passes beside things and not through their edges */
-const BODY = 0.2;
+const CELL = 0.12;
+/** Half of Biggs's width, comfortable clearance without artificially sealing wide walkways */
+const BODY = 0.13;
 const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; y: number }> = {
   // The shop, plus the UGC studio on the left, reached by the strip of floor behind the stairs
-  downstairs: { x0: -6.45, x1: 5.2, z0: -3.4, z1: 1.35, y: 0.06 },
+  downstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4, y: 0.06 },
   // The loft, plus the museum on the left, reached by the strip of floor behind the stairs
-  upstairs: { x0: -6.45, x1: 5.2, z0: -3.4, z1: 1.35, y: 3.6 },
+  upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4, y: 3.6 },
 };
 /** Left of this is mostly wall and stairs, with the museum and the studio beyond */
 const LOFT_X = 0.9;
 /** Walls, glass and gaps in the floor: x0, x1, z0, z1 */
 const SOLID: Record<NavFloor, [number, number, number, number][]> = {
   downstairs: [
-    [-0.55, 0.62, -1.35, 1.6], // stairs, up to where he can walk under them
-    [-0.84, -0.5, -2.86, 1.6], // wall between shop and studio, short of the doorway
-    [-3.3, -0.5, -0.02, 1.6], // front door
-    [-6.9, -3.2, 1.12, 1.6], // studio front glass
+    [-0.52, 0.56, -1.25, 1.55], // stairs, up to where he can walk under them
+    [-0.80, -0.52, -2.72, 1.55], // wall between shop and studio, with wide rear doorway
+    [-3.3, -0.52, -0.04, 1.55], // front door recess
+    [-6.9, -3.2, 1.12, 1.55], // studio front glass
   ],
   upstairs: [
-    [-0.35, 0.82, -2.95, 1.6], // stairwell and the ledge in front of it
-    [-0.8, -0.56, -2.95, 1.6], // wall between loft and museum, short of the doorway
-    [-3.52, -0.56, -0.3, 1.6], // balcony
-    [-6.9, -3.5, 1.0, 1.6], // museum front glass
-    [-3.5, -3.4, -3.7, -2.92], // divider between photos and videos
-    [1.22, 2.88, -3.6, -3.16], // sideboard under the bio wall
+    [-0.35, 0.72, -2.82, 1.55], // stairwell, leaving a wide open aisle beside the loft sofa
+    [-0.78, -0.56, -2.78, 1.55], // wall between loft and museum, with wide rear doorway
+    [-3.52, -0.56, -0.32, 1.55], // balcony
+    [-6.9, -3.5, 1.0, 1.55], // museum front glass
+    [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
+    [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
   ],
 };
 
@@ -54,6 +54,15 @@ export interface VillaNav {
   path: (floor: NavFloor, from: NavPoint, to: NavPoint) => NavPoint[];
 }
 
+function isNavPassable(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    if (cur.userData?.navPassable) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
 export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
   const box = new THREE.Box3();
   const grids = {} as Record<NavFloor, { cols: number; rows: number; blocked: Uint8Array }>;
@@ -63,24 +72,29 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     const cols = Math.floor((a.x1 - a.x0) / CELL) + 1;
     const rows = Math.floor((a.z1 - a.z0) / CELL) + 1;
     const blocked = new Uint8Array(cols * rows);
-    const block = (x0: number, x1: number, z0: number, z1: number) => {
-      for (let r = 0; r < rows; r++) {
+    const block = (x0: number, x1: number, z0: number, z1: number, pad = BODY) => {
+      const r0 = Math.max(0, Math.floor((z0 - pad - a.z0) / CELL));
+      const r1 = Math.min(rows - 1, Math.ceil((z1 + pad - a.z0) / CELL));
+      const c0 = Math.max(0, Math.floor((x0 - pad - a.x0) / CELL));
+      const c1 = Math.min(cols - 1, Math.ceil((x1 + pad - a.x0) / CELL));
+      for (let r = r0; r <= r1; r++) {
         const z = a.z0 + r * CELL;
-        if (z < z0 - BODY || z > z1 + BODY) continue;
-        for (let c = 0; c < cols; c++) {
+        if (z < z0 - pad || z > z1 + pad) continue;
+        for (let c = c0; c <= c1; c++) {
           const x = a.x0 + c * CELL;
-          if (x >= x0 - BODY && x <= x1 + BODY) blocked[r * cols + c] = 1;
+          if (x >= x0 - pad && x <= x1 + pad) blocked[r * cols + c] = 1;
         }
       }
     };
     SOLID[floor].forEach((solid) => block(...solid));
     furniture.forEach((root) => {
+      if (root.userData?.navPassable) return;
       root.updateWorldMatrix(true, true);
       root.traverse((obj: any) => {
-        if (!obj.isMesh) return;
+        if (!obj.isMesh || !obj.visible || isNavPassable(obj)) return;
         box.setFromObject(obj);
-        // Only what stands at body height. Rugs and hanging things don't get in the way
-        if (box.max.y < a.y + 0.15 || box.min.y > a.y + 1.3) return;
+        // Only solid floor-standing furniture below shoulder height; ignore wall frames, tabletop items & high canopies
+        if (box.max.y < a.y + 0.14 || box.min.y > a.y + 0.88) return;
         block(box.min.x, box.max.x, box.min.z, box.max.z);
       });
     });
@@ -106,29 +120,32 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     if (!blocked[start]) return start;
     let best = start;
     let bestDist = Infinity;
-    blocked.forEach((b, i) => {
-      if (b) return;
+    for (let i = 0; i < blocked.length; i++) {
+      if (blocked[i]) continue;
       const p = toPoint(floor, i);
       const d = (p.x - x) ** 2 + (p.z - z) ** 2;
       if (d < bestDist) {
         bestDist = d;
         best = i;
       }
-    });
+    }
     return best;
   };
 
   const clear = (floor: NavFloor, a: NavPoint, b: NavPoint) => {
-    const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (CELL * 0.5));
+    const dist = Math.hypot(b.x - a.x, b.z - a.z);
+    const steps = Math.max(1, Math.ceil(dist / (CELL * 0.4)));
+    const { blocked } = grids[floor];
     for (let i = 0; i <= steps; i++) {
-      const t = steps ? i / steps : 0;
-      if (grids[floor].blocked[toCell(floor, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)]) return false;
+      const t = i / steps;
+      if (blocked[toCell(floor, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)]) return false;
     }
     return true;
   };
 
   /** Shortest way over the grid, or null when the two spots aren't connected */
   const search = (floor: NavFloor, start: number, goal: number): number[] | null => {
+    if (start === goal) return [start];
     const { cols, rows, blocked } = grids[floor];
     const cost = new Float32Array(cols * rows).fill(Infinity);
     const from = new Int32Array(cols * rows).fill(-1);
@@ -193,11 +210,12 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
       }
       const c = at % cols;
       const next = [c > 0 ? at - 1 : -1, c < cols - 1 ? at + 1 : -1, at - cols, at + cols];
-      next.forEach((i) => {
-        if (i < 0 || i >= cols * rows || seen[i] || blocked[i]) return;
+      for (let k = 0; k < 4; k++) {
+        const i = next[k];
+        if (i < 0 || i >= cols * rows || seen[i] || blocked[i]) continue;
         seen[i] = 1;
         queue.push(i);
-      });
+      }
     }
     return best;
   };
@@ -217,6 +235,9 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     nearest: (floor, x, z) =>
       grids[floor].blocked[toCell(floor, x, z)] ? toPoint(floor, nearestCell(floor, x, z)) : { x, z },
     path: (floor, from, to) => {
+      // Direct straight-line fast path whenever there is an unobstructed line of sight!
+      if (clear(floor, from, to)) return [to];
+
       const goal = nearestCell(floor, to.x, to.z);
       let cells = search(floor, nearestCell(floor, from.x, from.z), goal);
       if (!cells) {
@@ -236,8 +257,10 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
         out.push(points[far]);
         at = far;
       }
-      // Finish on the exact spot
-      if (out.length > 0 && Math.hypot(out[out.length - 1].x - to.x, out[out.length - 1].z - to.z) < CELL) out.pop();
+      // Trim redundant final point right next to exact destination
+      if (out.length > 0 && Math.hypot(out[out.length - 1].x - to.x, out[out.length - 1].z - to.z) < CELL * 1.4) {
+        out.pop();
+      }
       out.push(to);
       return out;
     },

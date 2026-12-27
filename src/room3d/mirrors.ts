@@ -84,7 +84,7 @@ void main() {
  * is redrawn at a time, and only while it's in view and big enough to see something in.
  */
 export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, tidy }: MirrorsOptions): MirrorsHandle {
-  const tall = isMobile ? 512 : 1024;
+  const tall = isMobile ? 384 : 640;
   const floats = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
   const view = new THREE.PerspectiveCamera();
   view.matrixAutoUpdate = false;
@@ -157,7 +157,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
   const draw = (mirror: Mirror, camera: any, [ax, ay, bx, by]: [number, number, number, number]) => {
     mirror.target ??= new THREE.WebGLRenderTarget(mirror.wide, tall, {
       type: floats ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      samples: isMobile ? 0 : 2,
+      samples: 0,
     });
     // The same camera, reflected in the glass. Flipped left to right as well, so shapes don't turn inside out
     plane.setFromNormalAndCoplanarPoint(normal, centre);
@@ -225,7 +225,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
           continue;
         }
         mirror.unseen = 0;
-        const every = !lively ? 0.3 : size > 0.35 ? (isMobile ? 0.045 : 0.03) : 0.12;
+        const every = !lively ? 0.45 : size > 0.35 ? (isMobile ? 0.08 : 0.055) : 0.16;
         const late = mirror.age / every;
         if (late >= 1 && (!due || late > due.late)) due = { mirror, box, late };
       }

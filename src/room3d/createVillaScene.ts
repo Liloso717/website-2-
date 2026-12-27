@@ -169,8 +169,8 @@ const LOWER_Y = 0.06;
 // In the clear by the front glass, where nothing hides him or what he's holding
 const OPEN_SPOT = new THREE.Vector3(1.55, LOWER_Y, 1.12);
 const RADIO_SPOT = new THREE.Vector3(4.2, LOWER_Y, -0.48);
-// Far enough back to see the whole rack in first person
-const RACK_SPOT = new THREE.Vector3(2.85, LOWER_Y, -1.35);
+// Open spot directly in front of the boutique rack with clear line of sight
+const RACK_SPOT = new THREE.Vector3(3.35, LOWER_Y, 0.05);
 
 const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
   {
@@ -785,22 +785,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       powerPreference: 'default',
     });
   }
-  // Draws lighter while the view moves, then sharpens once it settles (see updateSharpness)
+  // Steady crisp pixel ratio: never reallocates framebuffers on camera start/stop (watchSpeed adjusts only if sustained FPS drops)
   const screenRatio = window.devicePixelRatio || 1;
-  // Each step is lighter than the last. Slow phones settle on the one they can keep up with
   const RATIO_STEPS = (
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.4, 1.2, 1]
-      : [2, 1.5, 1.25, 1]
+      ? [1.35, 1.15, 1]
+      : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
-  // A resting view is always drawn sharper than a moving one, capped on mobile to avoid GPU OOM & hitches
-  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [1.75, 1.5, 1.25] : [2]).map((q) => Math.min(screenRatio, q));
+  const STILL_STEPS = RATIO_STEPS;
   let stillStep = Math.min(quality, STILL_STEPS.length - 1);
+  let viewW = container.clientWidth || window.innerWidth;
+  let viewH = Math.max(1, container.clientHeight || window.innerHeight);
   renderer.setPixelRatio(RATIO_STEPS[quality]);
-  renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+  renderer.setSize(viewW, viewH);
   renderer.shadowMap.enabled = !isSoftwareGpu;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Redrawn only when something that casts one has moved (see updateShadows)
@@ -824,6 +824,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   skyTexture.generateMipmaps = false;
   let lastSkyTopHex = -1;
   let lastSkyHorizonHex = -1;
+  const skyUpperScratch = new THREE.Color();
+  const skyMidScratch = new THREE.Color();
+  const skyGlowScratch = new THREE.Color();
+  const skyGroundScratch = new THREE.Color();
+  const skyWhiteScratch = new THREE.Color(0xffffff);
   const paintSkyBackdrop = (topColor: THREE.Color, horizonColor: THREE.Color) => {
     const topHex = topColor.getHex();
     const horizonHex = horizonColor.getHex();
@@ -832,15 +837,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     lastSkyHorizonHex = horizonHex;
     if (!skyCtx) return;
     const grad = skyCtx.createLinearGradient(0, 0, 0, skyCanvas.height);
-    const upper = topColor.clone().lerp(horizonColor, 0.22);
-    const mid = topColor.clone().lerp(horizonColor, 0.56);
-    const glow = horizonColor.clone().lerp(new THREE.Color(0xffffff), 0.14);
-    const groundBounce = horizonColor.clone().lerp(topColor, 0.14);
+    skyUpperScratch.copy(topColor).lerp(horizonColor, 0.22);
+    skyMidScratch.copy(topColor).lerp(horizonColor, 0.56);
+    skyGlowScratch.copy(horizonColor).lerp(skyWhiteScratch, 0.14);
+    skyGroundScratch.copy(horizonColor).lerp(topColor, 0.14);
     grad.addColorStop(0, `#${topColor.getHexString()}`);
-    grad.addColorStop(0.28, `#${upper.getHexString()}`);
-    grad.addColorStop(0.62, `#${mid.getHexString()}`);
-    grad.addColorStop(0.86, `#${glow.getHexString()}`);
-    grad.addColorStop(1, `#${groundBounce.getHexString()}`);
+    grad.addColorStop(0.28, `#${skyUpperScratch.getHexString()}`);
+    grad.addColorStop(0.62, `#${skyMidScratch.getHexString()}`);
+    grad.addColorStop(0.86, `#${skyGlowScratch.getHexString()}`);
+    grad.addColorStop(1, `#${skyGroundScratch.getHexString()}`);
     skyCtx.fillStyle = grad;
     skyCtx.fillRect(0, 0, skyCanvas.width, skyCanvas.height);
     skyTexture.needsUpdate = true;
@@ -864,8 +869,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   scene.environmentIntensity = 0.34;
 
   const baseFrustumSize = 13.8;
-  const getAspect = () =>
-    Math.max(0.35, (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight));
+  const getAspect = () => Math.max(0.35, viewW / viewH);
   const getFrustumForAspect = (aspect: number) =>
     aspect < 1 ? baseFrustumSize * Math.min(1.65, 1.02 / aspect) : baseFrustumSize;
 
@@ -1048,16 +1052,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   // Subtle ambient golden sun-motes drifting through the showroom & loft light beams
   const moteCount = isMobile ? 28 : 56;
-  const moteBase = new Float32Array(moteCount * 3);
   const motePos = new Float32Array(moteCount * 3);
   for (let i = 0; i < moteCount; i++) {
     const upstairs = i % 2 === 0;
     const mx = 0.2 + Math.random() * 5.2;
     const my = upstairs ? 4.0 + Math.random() * 2.2 : 0.45 + Math.random() * 2.4;
     const mz = -3.1 + Math.random() * 4.5;
-    moteBase[i * 3] = mx;
-    moteBase[i * 3 + 1] = my;
-    moteBase[i * 3 + 2] = mz;
     motePos[i * 3] = mx;
     motePos[i * 3 + 1] = my;
     motePos[i * 3 + 2] = mz;
@@ -1342,56 +1342,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   syncBiggsShoppingBag(false);
 
   const { xCenter: sx, bottomZ: sbz, topZ: stz, bottomY: sby, topY: sty } = villa.stairwayConfig;
-
-  function appendUpstairsRoute(
-    path: Waypoint[],
-    fromX: number,
-    fromZ: number,
-    toX: number,
-    toZ: number
-  ) {
-    const AISLE_X = 3.25;
-    const BACK_Z = -2.85;
-    const FRONT_Z = 1.02;
-
-    const fromBack = fromZ < -2.2;
-    const toBack = toZ < -2.2;
-    const fromFront = fromZ > 0.25;
-    const toFront = toZ > 0.25;
-
-    if (fromBack && toBack) {
-      path.push({ x: toX, y: UPPER_Y, z: toZ });
-      return;
-    }
-    if (fromFront && toFront) {
-      path.push({ x: toX, y: UPPER_Y, z: toZ });
-      return;
-    }
-
-    if (fromFront) {
-      path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
-    } else if (fromBack) {
-      path.push({ x: AISLE_X, y: UPPER_Y, z: BACK_Z });
-    } else if (fromX < 3.1) {
-      path.push({ x: fromX, y: UPPER_Y, z: FRONT_Z });
-      path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
-    } else {
-      path.push({ x: AISLE_X, y: UPPER_Y, z: fromZ });
-    }
-
-    if (toBack) {
-      path.push({ x: AISLE_X, y: UPPER_Y, z: BACK_Z });
-    } else if (toFront) {
-      path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
-    } else if (toX < 3.1) {
-      path.push({ x: AISLE_X, y: UPPER_Y, z: FRONT_Z });
-      path.push({ x: toX, y: UPPER_Y, z: FRONT_Z });
-    } else {
-      path.push({ x: AISLE_X, y: UPPER_Y, z: toZ });
-    }
-
-    path.push({ x: toX, y: UPPER_Y, z: toZ });
-  }
 
   function walkToMirror(which: 'main' | 'corner') {
     if (activeAudioInteraction) applyAudioInteraction(null);
@@ -1949,40 +1899,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         .path(startFloor, { x: start.x, z: start.z }, { x: destination.pos.x, z: destination.pos.z })
         .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     } else if (startFloor === 'upstairs' && destination.floor === 'downstairs') {
-      if (start.x < MUSEUM_EDGE_X) {
-        nav
-          .path('upstairs', { x: start.x, z: start.z }, LANDING)
-          .forEach(({ x, z }) => path.push({ x, y: UPPER_Y, z }));
-      } else {
-        appendUpstairsRoute(path, start.x, start.z, 1.15, -2.85);
-      }
+      const topEntry = start.x < MUSEUM_EDGE_X ? LANDING : { x: 1.06, z: -2.92 };
+      nav
+        .path('upstairs', { x: start.x, z: start.z }, topEntry)
+        .forEach(({ x, z }) => path.push({ x, y: UPPER_Y, z }));
       path.push({ x: sx, y: sty, z: stz - 0.35 });
       path.push({ x: sx, y: sby, z: sbz + 0.25, isStair: true });
-      path.push({ x: 1.15, y: LOWER_Y, z: 0.95 });
-      if (destination.pos.x < STUDIO_EDGE_X) {
-        nav
-          .path('downstairs', { x: 1.15, z: 0.95 }, { x: destination.pos.x, z: destination.pos.z })
-          .forEach(({ x, z }) => path.push({ x, y: LOWER_Y, z }));
-      } else {
-        path.push({ x: destination.pos.x, y: destination.pos.y, z: destination.pos.z });
-      }
+      const bottomExit = { x: 1.02, z: 0.96 };
+      path.push({ x: bottomExit.x, y: LOWER_Y, z: bottomExit.z });
+      nav
+        .path('downstairs', bottomExit, { x: destination.pos.x, z: destination.pos.z })
+        .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     } else {
-      if (start.x < STUDIO_EDGE_X) {
-        nav.path('downstairs', { x: start.x, z: start.z }, { x: 1.05, z: 0.95 }).forEach(({ x, z }) => path.push({ x, y: LOWER_Y, z }));
-      } else {
-        path.push({ x: 1.05, y: LOWER_Y, z: 0.95 });
-      }
+      const bottomEntry = { x: 1.02, z: 0.96 };
+      nav
+        .path('downstairs', { x: start.x, z: start.z }, bottomEntry)
+        .forEach(({ x, z }) => path.push({ x, y: LOWER_Y, z }));
       path.push({ x: sx, y: sby, z: sbz + 0.25 });
       path.push({ x: sx, y: sty, z: stz - 0.35, isStair: true });
-      if (destination.pos.x < MUSEUM_EDGE_X) {
-        path.push({ x: LANDING.x, y: UPPER_Y, z: LANDING.z });
-        nav
-          .path('upstairs', LANDING, { x: destination.pos.x, z: destination.pos.z })
-          .forEach(({ x, z }) => path.push({ x, y: UPPER_Y, z }));
-      } else {
-        path.push({ x: 1.15, y: UPPER_Y, z: -2.85 });
-        appendUpstairsRoute(path, 1.15, -2.85, destination.pos.x, destination.pos.z);
-      }
+      const topExit = destination.pos.x < MUSEUM_EDGE_X ? LANDING : { x: 1.06, z: -2.92 };
+      path.push({ x: topExit.x, y: UPPER_Y, z: topExit.z });
+      nav
+        .path('upstairs', topExit, { x: destination.pos.x, z: destination.pos.z })
+        .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     }
 
     waypoints = path;
@@ -2484,6 +2423,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         Math.hypot(biggs.root.position.x - p.target.x, biggs.root.position.z - p.target.z) > 4.2;
 
       if (needsRelocate) {
+        cancelPendingPickup();
+        releaseFolder();
+        releasePhone();
+        endAct();
+        atSchedule = null;
+        mirrorWait = null;
+        actComing = null;
         const floorY = targetFloor === 'upstairs' ? UPPER_Y : LOWER_Y;
         const aimX = THREE.MathUtils.clamp(
           THREE.MathUtils.lerp(p.target.x, p.pos.x, 0.45),
@@ -2508,6 +2454,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         activePose = activityMode;
         arrivalClip = targetFloor === 'downstairs' ? 'showroom' : 'window';
         biggs.playClip(arrivalClip, 0.2);
+        // Snap perspective camera smoothly onto the new floor/wing without swooping through walls
+        fpCamera.position.set(spot.x, floorY + 1.48, spot.z);
+        if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
       }
     }
 
@@ -2783,7 +2732,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const markers = (
     [
       ['shirt', 'Backlit Showroom Mirror', 'Dress up', MIRROR_STOPS.main.pos, [2.45, 1.9, -3.4]],
-      ['tag', 'the merch rack', 'Browse clothes', RACK_SPOT, [3.7, 2.3, 0.72]],
+      ['tag', 'the merch rack', 'Browse clothes', RACK_SPOT, [3.52, 2.22, 1.08]],
       ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(1.92, LOWER_Y, -0.82), [1.2, 2.05, -1.18]],
       ['music', 'WCLUB 717 Studio Radio', 'Play the radio', RADIO_SPOT, [3.98, 1.62, -1.14]],
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.52, UPPER_Y, -0.52), [3.62, 4.86, 0.14]],
@@ -2831,8 +2780,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let promptMarker: (typeof markers)[number] | null = null;
 
   const updateThingsToUse = (cam: any, dt: number, elapsed: number) => {
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
+    const w = viewW;
+    const h = viewH;
     const handsFree =
       !holdingFolder &&
       !fetchingFolder &&
@@ -3368,8 +3317,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.playClip(arrivalClip, 0.25);
     }
     showroomFocusHoldTimer = 20;
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
+    const w = viewW;
+    const h = viewH;
     if (povMode === 'first-person') {
       options.onBiggsTapped?.({ x: w / 2, y: h / 2 });
       return;
@@ -3514,8 +3463,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // =========================================================
   const handleResize = () => {
     if (disposed || contextLost) return;
-    const w = container.clientWidth || window.innerWidth;
-    const h = Math.max(1, container.clientHeight || window.innerHeight);
+    viewW = container.clientWidth || window.innerWidth;
+    viewH = Math.max(1, container.clientHeight || window.innerHeight);
+    const w = viewW;
+    const h = viewH;
     const aspect = Math.max(0.35, w / h);
     const frustum = getFrustumForAspect(aspect);
     camera.left = (-frustum * aspect) / 2;
@@ -3573,9 +3524,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const lerpRate = Math.min(1, dt * 3.5);
     // Crisp reflections for chrome, gold, car paint, glass, and polished stone while walls keep architectural contrast
     const reflect = slot === 'night' ? 0.14 : slot === 'sunset' ? 0.24 : 0.34;
-    scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, reflect, lerpRate);
-    for (const mat of shinyMaterials) mat.envMapIntensity = scene.environmentIntensity * 3.4;
-    for (const mat of glossMaterials) mat.envMapIntensity = scene.environmentIntensity * 2.4;
+    const prevEnvIntensity = scene.environmentIntensity;
+    scene.environmentIntensity = THREE.MathUtils.lerp(prevEnvIntensity, reflect, lerpRate);
+    if (Math.abs(scene.environmentIntensity - prevEnvIntensity) > 0.0005) {
+      for (const mat of shinyMaterials) mat.envMapIntensity = scene.environmentIntensity * 3.4;
+      for (const mat of glossMaterials) mat.envMapIntensity = scene.environmentIntensity * 2.4;
+    }
     currentBgTop.lerp(targetBgTopColor, lerpRate);
     currentBgHorizon.lerp(targetBgHorizonColor, lerpRate);
     paintSkyBackdrop(currentBgTop, currentBgHorizon);
@@ -3651,17 +3605,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     moteMat.opacity = THREE.MathUtils.lerp(moteMat.opacity, targetMoteOpacity, lerpRate);
     sunMotes.visible = moteMat.opacity > 0.02;
     if (sunMotes.visible) {
-      const mAttr = moteGeo.getAttribute('position') as THREE.BufferAttribute;
-      const mArr = mAttr.array as Float32Array;
-      for (let i = 0; i < moteCount; i++) {
-        const bx = moteBase[i * 3];
-        const by = moteBase[i * 3 + 1];
-        const bz = moteBase[i * 3 + 2];
-        mArr[i * 3] = bx + Math.sin(elapsed * 0.32 + i * 1.7) * 0.18;
-        mArr[i * 3 + 1] = by + Math.sin(elapsed * 0.48 + i * 2.3) * 0.14;
-        mArr[i * 3 + 2] = bz + Math.cos(elapsed * 0.28 + i * 1.1) * 0.16;
-      }
-      mAttr.needsUpdate = true;
+      // Smooth transform-only drift (zero per-frame GPU vertex buffer uploads!)
+      sunMotes.position.set(
+        Math.sin(elapsed * 0.26) * 0.14,
+        Math.sin(elapsed * 0.38) * 0.09,
+        Math.cos(elapsed * 0.22) * 0.12
+      );
     }
 
     starMat.opacity = THREE.MathUtils.lerp(
@@ -3843,38 +3792,47 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   };
 
-  /** Full sharpness while the camera is still; back to the lighter size as soon as it moves. */
+  /** Tracks camera stillness for mobile idle power saving without thrashing framebuffer pixelRatio. */
   const updateSharpness = (cam: THREE.Object3D, frameSeconds: number) => {
     const { position: v, quaternion: q, zoom } = cam;
     const moved =
       Math.abs(v.x - lastView.x) + Math.abs(v.y - lastView.y) + Math.abs(v.z - lastView.z) > 0.004 ||
       Math.abs(q.x - lastView.qx) + Math.abs(q.y - lastView.qy) > 0.0008 ||
       Math.abs(zoom - lastView.zoom) > 0.002;
-    Object.assign(lastView, { x: v.x, y: v.y, z: v.z, qx: q.x, qy: q.y, zoom });
+    lastView.x = v.x;
+    lastView.y = v.y;
+    lastView.z = v.z;
+    lastView.qx = q.x;
+    lastView.qy = q.y;
+    lastView.zoom = zoom;
     stillFor = moved ? 0 : stillFor + frameSeconds;
-
-    const want = stillFor > 0.4;
-    if (want !== sharp) {
-      sharp = want;
-      applyRatio();
-    }
   };
 
-  /** Biggs is walking, reaching, dancing or busy with his hands */
-  const isActive = () =>
+  /** Dynamic meshes that actually cast changing directional shadows (excludes camera-only orbit/transitions) */
+  const isShadowCasterMoving = () =>
     waypoints.length > 0 ||
     biggs.isReaching() ||
     pendingPickup !== null ||
     biggs.getCurrentClip() === 'dance' ||
     writing ||
     act !== null ||
-    pressedKeys.size > 0 ||
-    camTransition !== null;
+    pressedKeys.size > 0;
+
+  /** Biggs is walking, reaching, dancing, busy with his hands, or camera is gliding */
+  const isActive = () => isShadowCasterMoving() || camTransition !== null;
 
   let shadowAge = 0;
   const updateShadows = (dt: number) => {
     shadowAge += dt;
-    const every = isActive() ? (isMobile ? (quality > 1 ? 0.1 : 0.045) : 0) : age < 6 ? 0.1 : 0.5;
+    const every = isShadowCasterMoving()
+      ? isMobile
+        ? quality > 1
+          ? 0.1
+          : 0.066
+        : 0.033
+      : age < 6
+      ? 0.15
+      : 1.0;
     if (shadowAge < every) return;
     shadowAge = 0;
     renderer.shadowMap.needsUpdate = true;
@@ -4527,9 +4485,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
-    // 5. Update day-night lighting, weather, and HUD snapshot
+    // 5. Update day-night lighting, weather, and throttled HUD snapshot
     updateEnvironment(dt, elapsed);
-    emitStateSnapshot();
+    snapshotPollAge += dt;
+    if (snapshotPollAge >= 0.15) {
+      snapshotPollAge = 0;
+      emitStateSnapshot();
+    }
 
     const activeCam = isPerspectivePov() ? fpCamera : camera;
     updateThingsToUse(activeCam, dt, elapsed);
@@ -4544,16 +4506,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateMirrors(activeCam, dt);
     renderer.render(scene, activeCam);
 
-    // 6. Project world-anchored overhead player HUD coordinates (hidden in 1st POV or sleeping)
+    // 6. Project world-anchored overhead player HUD coordinates (cached viewport + diffed DOM writes!)
     if (options.onPlayerOverheadUpdate) {
       const isHidden = povMode === 'first-person' || (activePose === 'sleep' && waypoints.length === 0);
       if (isHidden) {
-        options.onPlayerOverheadUpdate({ x: -999, y: -999, visible: false });
+        if (lastOverheadVisible) {
+          lastOverheadVisible = false;
+          options.onPlayerOverheadUpdate({ x: -999, y: -999, visible: false });
+        }
       } else {
         biggs.getOverheadWorldAnchor(overheadProjVec);
         overheadProjVec.project(activeCam);
-        const w = container.clientWidth || window.innerWidth;
-        const h = container.clientHeight || window.innerHeight;
+        const w = viewW;
+        const h = viewH;
         const sx = (overheadProjVec.x * 0.5 + 0.5) * w;
         const sy = (-overheadProjVec.y * 0.5 + 0.5) * h;
         const inView =
@@ -4563,11 +4528,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           sx <= w + 40 &&
           sy >= 48 &&
           sy <= h - 40;
-        options.onPlayerOverheadUpdate({ x: sx, y: sy, visible: inView });
+        if (
+          inView !== lastOverheadVisible ||
+          (inView && (Math.abs(sx - lastOverheadX) >= 0.5 || Math.abs(sy - lastOverheadY) >= 0.5))
+        ) {
+          lastOverheadVisible = inView;
+          lastOverheadX = sx;
+          lastOverheadY = sy;
+          options.onPlayerOverheadUpdate({ x: sx, y: sy, visible: inView });
+        }
       }
     }
   };
 
+  let snapshotPollAge = 0;
+  let lastOverheadX = -999;
+  let lastOverheadY = -999;
+  let lastOverheadVisible = false;
   const overheadProjVec = new THREE.Vector3();
 
   applyActivityMode(activityMode);

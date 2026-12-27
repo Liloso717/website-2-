@@ -351,7 +351,9 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   plant.position.set(-6.34, FLOOR_Y, 0.6);
   add(new THREE.CylinderGeometry(0.185, 0.14, 0.31, 14), plaster, 0, 0.155, 0, plant);
   const leaves = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
-  add(new THREE.IcosahedronGeometry(0.26, 1), leaves, 0, 1.15, 0, plant).scale.y = 1.6;
+  const plantCanopy = add(new THREE.IcosahedronGeometry(0.26, 1), leaves, 0, 1.15, 0, plant);
+  plantCanopy.scale.y = 1.6;
+  plantCanopy.userData.navPassable = true;
   [plinth, plant].forEach((piece) => {
     standIn('museum', ...piece.children);
     group.add(piece);

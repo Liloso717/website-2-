@@ -465,6 +465,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   mirrorGlass.position.z = 0.055;
   standIn('showroom', mirrorFrame);
   mirrorGroup.add(mirrorBacklight, mirrorFrame, mirrorGlass);
+  mirrorGroup.userData.navPassable = true;
   tagInteractable(mirrorGroup, { action: 'showroom', label: 'Backlit Showroom Mirror' }, interactables);
   group.add(mirrorGroup);
 
@@ -615,6 +616,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   sideMirrorGlass.position.z = 0.052;
   sideMirrorGroup.add(sideMirrorGlass);
+  sideMirrorGroup.userData.navPassable = true;
   tagInteractable(sideMirrorGroup, { action: 'showroom', label: 'Corner Fit Mirror' }, interactables);
   group.add(sideMirrorGroup);
 
@@ -655,11 +657,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(jewelryCase, { action: 'showroom', label: 'Jewelry Display Case' }, interactables);
   group.add(jewelryCase);
 
-  // Boutique shopping rack hung with real Shopify merch (center-front of showroom)
+  // Boutique shopping rack hung with real Shopify merch (framed neatly along front-right glass to leave wide open center lanes)
   const merchRack = buildMerchRack();
   const rackGroup = merchRack.group;
-  rackGroup.position.set(3.25, 0.06, 0.72);
-  rackGroup.rotation.y = -0.14;
+  rackGroup.position.set(3.52, 0.06, 1.08);
+  rackGroup.rotation.y = -0.06;
   tagInteractable(rackGroup, { action: 'showroom', label: 'the merch rack' }, interactables);
   group.add(rackGroup);
 
@@ -742,6 +744,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   heroMagBody.castShadow = true;
   heroMagGroup.add(heroMagBody);
+  heroMagGroup.userData.navPassable = true;
   lookbookShelf.add(heroMagGroup);
 
   // Middle shelf: two upright archival Lookbook issues + gold binder box
@@ -798,18 +801,21 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 1F Showroom Worktable (left side): Hero WCLUB Boombox Radio (grounded flush on tabletop y = 0.88)
   audioProps.radioGroup.position.set(3.74, 0.88, -1.14);
   audioProps.radioGroup.rotation.y = -0.22;
+  audioProps.radioGroup.userData.navPassable = true;
   tagInteractable(audioProps.radioGroup, { action: 'radio', label: 'WCLUB 717 Studio Radio' }, interactables);
   group.add(audioProps.radioGroup);
 
   // 1F Showroom Worktable (right side): Classic Click-Wheel iPod on Brushed-Gold Speaker Dock
   audioProps.ipodShowroomGroup.position.set(4.56, 0.88, -1.10);
   audioProps.ipodShowroomGroup.rotation.y = -0.34;
+  audioProps.ipodShowroomGroup.userData.navPassable = true;
   tagInteractable(audioProps.ipodShowroomGroup, { action: 'ipod', label: 'Biggs Classic iPod' }, interactables);
   group.add(audioProps.ipodShowroomGroup);
 
   // 2F Executive Studio Desk (left front): Classic Click-Wheel iPod on Dock (grounded at desk y = 4.378)
   audioProps.ipodStudioGroup.position.set(3.62, 4.378, 0.14);
   audioProps.ipodStudioGroup.rotation.y = Math.PI - 0.32;
+  audioProps.ipodStudioGroup.userData.navPassable = true;
   tagInteractable(audioProps.ipodStudioGroup, { action: 'ipod', label: 'Studio Classic iPod' }, interactables);
   group.add(audioProps.ipodStudioGroup);
 
@@ -869,6 +875,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMat);
     crown.position.set(lx, ly, lz);
     crown.castShadow = true;
+    crown.userData.navPassable = true;
     ficus.add(crown);
   });
   ficus.add(ficusPot, ficusTrunk);
@@ -1131,6 +1138,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.26, 0.014, 0.16, brushedGoldMat, 0, 0.007, 0),
     shadowBox(0.26, 0.03, 0.014, brushedGoldMat, 0, 0.02, 0.066)
   );
+  bookingStand.userData.navPassable = true;
   tagInteractable(bookingStand, { action: 'booking', label: 'Booking folder' }, interactables);
   group.add(bookingStand);
 
@@ -1232,6 +1240,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(shadowBox(1.65, 0.68, 0.44, walnutMat, 2.05, 3.94, -3.38));
   const bioWall = buildBioWall(brushedGoldMat);
   bioWall.group.position.set(2.2, 5.36, -3.62);
+  bioWall.group.userData.navPassable = true;
   tagInteractable(bioWall.bioSign, { action: 'page', label: 'Artist Bio', to: 'bio' }, interactables);
   bioWall.plaques.forEach(({ object, name, href }) =>
     tagInteractable(object, { action: 'link', label: name, to: href }, interactables)
@@ -1242,6 +1251,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const scheduleWall = buildScheduleWall(mullionMat);
   scheduleWall.group.position.set(-0.556, 5.25, -0.675);
   scheduleWall.group.rotation.y = Math.PI / 2;
+  scheduleWall.group.userData.navPassable = true;
   tagInteractable(scheduleWall.calendar, { action: 'schedule', label: 'Live Calendar', to: 'calendar' }, interactables);
   tagInteractable(scheduleWall.map, { action: 'schedule', label: 'Tour Map', to: 'map' }, interactables);
   group.add(scheduleWall.group);

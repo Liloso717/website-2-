@@ -992,19 +992,19 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       if (!seen) return;
       shimmer.offset.set(Math.sin(elapsed * 0.21) * 0.3 + elapsed * 0.018, elapsed * 0.026);
       shimmer2.offset.set(-elapsed * 0.022 + Math.cos(elapsed * 0.17) * 0.22, -elapsed * 0.019);
-      for (let i = 0; i < wave.count; i++) {
-        wave.setY(i, Math.sin(wave.getX(i) * 5 + elapsed * 1.7) * 0.007 + Math.cos(wave.getZ(i) * 6 - elapsed * 1.3) * 0.006);
+      speckAge += dt;
+      if (speckAge >= 0.042) {
+        speckAge = 0;
+        for (let i = 0; i < wave.count; i++) {
+          wave.setY(i, Math.sin(wave.getX(i) * 5 + elapsed * 1.7) * 0.007 + Math.cos(wave.getZ(i) * 6 - elapsed * 1.3) * 0.006);
+        }
+        wave.needsUpdate = true;
+        throwLight(-elapsed * 0.35);
       }
-      wave.needsUpdate = true;
       float.position.y = POOL.water + 0.05 + Math.sin(elapsed * 1.4) * 0.018;
       float.rotation.x = Math.sin(elapsed * 1.1) * 0.03;
       float.rotation.z = Math.cos(elapsed * 0.9) * 0.03;
       disco.rotation.y = elapsed * 0.35;
-      speckAge += dt;
-      if (speckAge > 0.03) {
-        speckAge = 0;
-        throwLight(-elapsed * 0.35);
-      }
     },
   };
 }
