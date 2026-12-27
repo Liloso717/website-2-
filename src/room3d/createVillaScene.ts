@@ -7,6 +7,7 @@ import { createVillaNav, type NavFloor } from './villaNav';
 import { createMirrors } from './mirrors';
 import { makeHeldClothes, type HeldClothes } from './heldClothes';
 import { detailedRooms, findStandIns } from './detailedRooms';
+import { createScreenBlockers } from './screenBlockers';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
@@ -3952,6 +3953,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   villa.cobblestoneMat.envMap = reflections.texture;
   villa.cobblestoneMat.envMapIntensity = 0.16;
 
+  // Before things are joined together below, while each one still has its own box
+  const coverOverTv = createScreenBlockers(
+    villa.group,
+    villa.cornerTv.group,
+    [villa.cutawayRoofGroup, villa.cutawayWallsGroup, villa.museum.walls, villa.studio.walls],
+    villa.group.getObjectByName('storefront sign'),
+    villa.cornerTv.screenQuads
+  );
+
   // ---------- Lighter to draw ----------
   const audio = villa.audioProps;
   const villaStandIns = findStandIns(villa.group);
@@ -4882,6 +4892,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         : (controls.target.y < 3.25 || cutawayEnabled) && camera.position.z > -2.35;
 
       let bestArea = 0;
+      let bestCover = 0;
       let bx0 = 0;
       let by0 = 0;
       let bx1 = 0;
@@ -4896,6 +4907,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const isOrtho = !isPerspectivePov();
         const w = viewW;
         const h = viewH;
+        // A few times a second is enough to notice something in the way
+        const lookAgain = tvLookAge++ % 6 === 0;
 
         for (let i = 0; i < villa.cornerTv.screenQuads.length; i += 1) {
           const q = villa.cornerTv.screenQuads[i];
@@ -4952,8 +4965,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           const maxY = Math.max(y0, y1, y2, y3);
           if (maxX < 8 || minX > w - 8 || maxY < 8 || minY > h - 8) continue;
 
+          // Behind something: the TV's own still picture shows there instead
+          if (lookAgain) tvCover[i] = coverOverTv(activeCam, q, cutawayEnabled, biggs.root.position);
+          const cover = tvCover[i];
+          if (cover === null) continue;
+
           if (area > bestArea) {
             bestArea = area;
+            bestCover = cover;
             bx0 = x0; by0 = y0;
             bx1 = x1; by1 = y1;
             bx2 = x2; by2 = y2;
@@ -4965,6 +4984,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (bestArea > 0) {
         const moved =
           !lastTvProjVisible ||
+          Math.abs(bestCover - lastTvCover) >= 0.004 ||
           Math.abs(bx0 - lastTvPts[0]) >= 0.35 ||
           Math.abs(by0 - lastTvPts[1]) >= 0.35 ||
           Math.abs(bx1 - lastTvPts[2]) >= 0.35 ||
@@ -4993,12 +5013,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             const gp = g / 640;
             const hp = hCoef / 360;
             lastTvProjVisible = true;
+            lastTvCover = bestCover;
             lastTvPts[0] = bx0; lastTvPts[1] = by0;
             lastTvPts[2] = bx1; lastTvPts[3] = by1;
             lastTvPts[4] = bx2; lastTvPts[5] = by2;
             lastTvPts[6] = bx3; lastTvPts[7] = by3;
             options.onShopTvScreenUpdate({
               visible: true,
+              cover: bestCover,
               matrix3d: `matrix3d(${a.toFixed(6)},${d.toFixed(6)},0,${gp.toFixed(8)},${b.toFixed(6)},${e.toFixed(6)},0,${hp.toFixed(8)},0,0,1,0,${bx0.toFixed(2)},${by0.toFixed(2)},0,1)`,
             });
           }
@@ -5020,6 +5042,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let lastOverheadVisible = false;
   const overheadProjVec = new THREE.Vector3();
   let lastTvProjVisible = false;
+  let tvLookAge = 0;
+  const tvCover: (number | null)[] = villa.cornerTv.screenQuads.map(() => null);
+  let lastTvCover = 0;
   const lastTvPts = new Float32Array(8);
   const tvCamFwd = new THREE.Vector3();
   const tvToCam = new THREE.Vector3();

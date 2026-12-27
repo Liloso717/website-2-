@@ -241,6 +241,9 @@ const OUTFIT_ITEMS: { id: BiggsOutfitId; label: string; dot: string }[] = [
   { id: 'biggs-717', label: '717 Set', dot: '#d92838' },
 ];
 
+/** Trims the strip of the TV picture that's behind something, like the edge of the ceiling */
+const shopTvClip = ({ cover = 0 }: ShopTvScreenProjection) => (cover > 0 ? `inset(${(cover * 100).toFixed(1)}% 0 0 0)` : '');
+
 const TIME_ORDER: TimeOfDayMode[] = ['live', 'morning', 'afternoon', 'sunset', 'night'];
 const TIME_LABELS: Record<TimeOfDayMode, string> = {
   live: 'Live',
@@ -546,6 +549,7 @@ export function BiggsRoom3DModal({
       el.style.transform = 'translate3d(-9999px, 0, 0)';
     } else {
       el.style.transform = lastShopTvProjRef.current.matrix3d;
+      el.style.clipPath = shopTvClip(lastShopTvProjRef.current);
     }
   }, [canProjectShopTv, shopTvOpen]);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
@@ -1159,6 +1163,7 @@ export function BiggsRoom3DModal({
           el.style.transform = 'translate3d(-9999px, 0, 0)';
         } else {
           el.style.transform = projection.matrix3d;
+          el.style.clipPath = shopTvClip(projection);
         }
       },
     });
