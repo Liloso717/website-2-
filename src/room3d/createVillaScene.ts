@@ -32,6 +32,7 @@ import type { WallSchedule } from '../services/liveSchedule';
 import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
 import { BOARD, BOWL, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
+import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
   BiggsActivityMode,
@@ -4027,6 +4028,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.adSpaces.load();
   }, 3500);
 
+  // He goes into the dark of the museum too
+  lightAllForGallery(biggs.root, PERSON_IN_GALLERY);
+  lightAllForGallery(heldFolder, PERSON_IN_GALLERY);
+
   // Fingers, laces and the like are too small for their shadows to be seen
   biggs.root.traverse((obj: any) => {
     if (!obj.isMesh || !obj.castShadow) return;
@@ -4036,7 +4041,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   if (isMobile) {
     fpDetailLight.visible = false;
-    villa.museum.light.visible = false; // its walls glow enough on their own
     // The big window panes don't need a second glossy layer
     scene.traverse((obj: any) => {
       if (obj.material?.isMeshPhysicalMaterial && obj.material.transparent) obj.material.clearcoat = 0;
