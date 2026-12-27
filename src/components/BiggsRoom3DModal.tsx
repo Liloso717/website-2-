@@ -26,7 +26,6 @@ import {
   Image as ImageIcon,
   Music,
   Trash2,
-  Tv,
   X,
   Zap,
 } from 'lucide-react';
@@ -41,6 +40,7 @@ import type {
   PlayerOverheadScreenAnchor,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
+  ShopTvScreenProjection,
   ShowroomMerchSpec,
   ShowroomPovMode,
   TimeOfDayMode,
@@ -76,7 +76,6 @@ import { VillaExhibitLightbox } from './room/VillaExhibitLightbox';
 import { ShopTvRemoteModal } from './room/ShopTvRemoteModal';
 import {
   DEFAULT_SHOP_TV_STATE,
-  formatChannelNumber,
   loadCable99Channels,
   type ShopTvVisualState,
 } from '../services/cable99';
@@ -506,9 +505,12 @@ export function BiggsRoom3DModal({
     setActiveExhibit(null);
   }, [onTriggerHaptic]);
   const [studioPhotoOpen, setStudioPhotoOpen] = useState(false);
+  const [lookbookOpen, setLookbookOpen] = useState(false);
   const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null;
-  // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum/TV Viewer!
-  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null;
+  const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
+  // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
+  // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
+  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen;
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
   }, [pauseVillaScene]);
@@ -526,6 +528,26 @@ export function BiggsRoom3DModal({
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('clear');
   const [cutaway, setCutaway] = useState(false);
   const [shopTvState, setShopTvState] = useState<ShopTvVisualState>(DEFAULT_SHOP_TV_STATE);
+  const shopTvProjectedElRef = useRef<HTMLDivElement | null>(null);
+  const lastShopTvProjRef = useRef<ShopTvScreenProjection>({ visible: false, matrix3d: '' });
+  const canProjectShopTv =
+    shopTvState.powered &&
+    shopTvState.mode === 'cable99-channel' &&
+    !shopTvOpen &&
+    !pauseVillaScene &&
+    !(activeExhibit && !(activeExhibit.kind === 'video' && activeExhibit.source === 'shop-tv'));
+  const canProjectShopTvRef = useRef(canProjectShopTv);
+  canProjectShopTvRef.current = canProjectShopTv;
+
+  useEffect(() => {
+    const el = shopTvProjectedElRef.current;
+    if (!el || shopTvOpen) return;
+    if (!canProjectShopTv || !lastShopTvProjRef.current.visible || !lastShopTvProjRef.current.matrix3d) {
+      el.style.transform = 'translate3d(-9999px, 0, 0)';
+    } else {
+      el.style.transform = lastShopTvProjRef.current.matrix3d;
+    }
+  }, [canProjectShopTv, shopTvOpen]);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
   const [anglesOpen, setAnglesOpen] = useState(false);
   /** Where on screen Biggs was tapped, while his ring of choices is open */
@@ -564,7 +586,6 @@ export function BiggsRoom3DModal({
   const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() => loadVirtualWallet());
 
   // Interactive Storefront Lookbook Magazine drawer state (synced with Dress-Up closet & locker)
-  const [lookbookOpen, setLookbookOpen] = useState(false);
   /** The magazine shows its front cover first; tapping it opens the pages. */
   const [lookbookOnCover, setLookbookOnCover] = useState(true);
   const [savedLooks, setSavedLooks] = useState<SavedCustomLook[]>(() => loadSavedClosetLooks());
@@ -652,7 +673,6 @@ export function BiggsRoom3DModal({
   // Sync Cable 99 Shop TV state (power, channel, W Club TV mode) onto both 3D Showroom TVs
   const handleShopTvStateChange = useCallback((next: ShopTvVisualState) => {
     setShopTvState(next);
-    controllerRef.current?.setShopTvState(next);
   }, []);
 
   useEffect(() => {
@@ -671,8 +691,6 @@ export function BiggsRoom3DModal({
     setLookbookOpen(false);
     setAnglesOpen(false);
     setActiveAudioDevice(null);
-    setCameraPreset('tv');
-    controllerRef.current?.setCameraPreset('tv');
     setActiveExhibit({
       kind: 'video',
       videoId: 'cable99',
@@ -1131,6 +1149,17 @@ export function BiggsRoom3DModal({
         el.style.transform = `translate3d(${anchor.x.toFixed(1)}px, ${anchor.y.toFixed(1)}px, 0)`;
         el.style.opacity = '1';
         el.style.pointerEvents = 'auto';
+      },
+      onShopTvScreenUpdate: (projection: ShopTvScreenProjection) => {
+        lastShopTvProjRef.current = projection;
+        const el = shopTvProjectedElRef.current;
+        if (!el) return;
+        if (!canProjectShopTvRef.current) return;
+        if (!projection.visible || !projection.matrix3d) {
+          el.style.transform = 'translate3d(-9999px, 0, 0)';
+        } else {
+          el.style.transform = projection.matrix3d;
+        }
       },
     });
     } catch {
@@ -2278,22 +2307,6 @@ export function BiggsRoom3DModal({
                 onToast={pushToast}
               />
             )}
-            {!snapshot.studioSet && !anglesOpen && (cameraPreset === 'tv' || cameraPreset === 'showroom') && (
-              <div className="pointer-events-auto flex justify-center mb-1.5">
-                <button
-                  type="button"
-                  onClick={openShopTvRemote}
-                  className={`border rounded-full min-h-[40px] sm:min-h-[34px] px-3.5 text-xs font-bold flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.22)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap ${glassSurface}`}
-                >
-                  <Tv className="w-3.5 h-3.5 text-[#D8B15A] shrink-0" />
-                  <span>
-                    {shopTvState.powered
-                      ? `Watch TV · CH ${formatChannelNumber(shopTvState.channelNumber)} ${shopTvState.callSign}`
-                      : 'Shop TV Remote · Off'}
-                  </span>
-                </button>
-              </div>
-            )}
             <VillaHudDock
               povMode={snapshot.povMode ?? 'third-person'}
               cameraPreset={cameraPreset}
@@ -2374,15 +2387,33 @@ export function BiggsRoom3DModal({
         </VillaPanel>
       )}
 
-      {/* SHOP TV LIVE CABLE99.LIVE + TACTILE REMOTE CONTROL */}
-      {activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv' ? (
-        <ShopTvRemoteModal
-          tvState={shopTvState}
-          onTvStateChange={handleShopTvStateChange}
-          onClose={closeExhibit}
-          onTriggerHaptic={onTriggerHaptic}
-        />
-      ) : activeExhibit ? (
+      {/* PERSISTENT BACKGROUND SHOP TV + 3D-PROJECTED LIVE SCREEN + FULL REMOTE (Stays playing & synced across all POVs!) */}
+      <ShopTvRemoteModal
+        open={shopTvOpen}
+        projectedScreenRef={shopTvProjectedElRef}
+        suppressMiniVisual={Boolean(
+          hudHidden ||
+            dressUp ||
+            booking ||
+            quickBooking ||
+            lookbookOpen ||
+            careerTab ||
+            bagDrawerOpen ||
+            activeAudioDevice ||
+            studioPhotoOpen ||
+            Boolean(page) ||
+            (activeExhibit &&
+              !(activeExhibit.kind === 'video' && activeExhibit.source === 'shop-tv'))
+        )}
+        tvState={shopTvState}
+        onTvStateChange={handleShopTvStateChange}
+        onOpen={openShopTvRemote}
+        onClose={closeExhibit}
+        onTriggerHaptic={onTriggerHaptic}
+      />
+
+      {activeExhibit &&
+        !(activeExhibit.kind === 'video' && activeExhibit.source === 'shop-tv') && (
         /* IN-ROOM MUSEUM PHOTO & VIDEO WALL VIEWER (Keeps 3D villa live behind it!) */
         <VillaExhibitLightbox
           selection={activeExhibit}
@@ -2398,7 +2429,7 @@ export function BiggsRoom3DModal({
           }
           onTriggerHaptic={onTriggerHaptic}
         />
-      ) : null}
+      )}
 
       {/* AD SPACES — who's on the billboard or sign, and how to rent it */}
       {adSpace && !booking && (

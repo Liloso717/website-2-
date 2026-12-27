@@ -29,6 +29,7 @@ export interface ShopTvVisualState {
   year?: number;
   ytId?: string;
   dur?: number;
+  fallbackUrl?: string;
   muted?: boolean;
 }
 
@@ -38,6 +39,9 @@ function resolveFallbackUrl(raw?: unknown): string | undefined {
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   return `${CABLE99_URL}${trimmed.replace(/^\/+/, '')}`;
 }
+
+/** Featured house preset lineup from cable99.live in requested order. */
+export const FEATURED_CABLE99_CHANNEL_NUMBERS = [2, 1, 6, 7, 9, 11, 21, 24, 25, 67] as const;
 
 /** Curated instant lineup from cable99.live so the TV and remote respond immediately before the full 100-channel guide finishes loading. */
 export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
@@ -108,7 +112,7 @@ export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
     decade: '1990s',
     yt: 'p1GMnczOjjc',
     dur: 91,
-    srcTitle: 'Zoog Disney (1998) Bumpers',
+    srcTitle: 'Zoog Disney (1998) Bumpers - Disney Channel',
   },
   {
     ch: 7,
@@ -163,7 +167,7 @@ export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
     decade: '1990s',
     yt: 'wVu_udKTlNI',
     dur: 726,
-    srcTitle: 'Nick Menus 96-98',
+    srcTitle: 'Nick Menus 96-98 V6',
   },
   {
     ch: 12,
@@ -210,6 +214,50 @@ export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
     srcTitle: 'Cowboy Bebop - Opening Tank! (1998)',
     fallback: 'https://cable99.live/clips/bebop.mp4',
   },
+  {
+    ch: 21,
+    call: 'MTV4',
+    name: "MTV '94 Broadcast",
+    cat: 'Music',
+    year: 1994,
+    decade: '1990s',
+    yt: '7FuEdmkbeN4',
+    dur: 2995,
+    srcTitle: 'MTV Dreamtime - July 18, 1994 Music Videos with Commercials',
+  },
+  {
+    ch: 24,
+    call: 'VH1',
+    name: "VH1 Classics '98",
+    cat: 'Music',
+    year: 1998,
+    decade: '1990s',
+    yt: 'FR4q1pSIh2M',
+    dur: 1107,
+    srcTitle: 'VH1 POP UP VIDEO: METAL MANIA 1998 - UPCONVERT',
+  },
+  {
+    ch: 25,
+    call: 'YMTV',
+    name: '90s Hip-Hop TV',
+    cat: 'Music',
+    year: 1995,
+    decade: '1990s',
+    yt: 'ayTS0w1__FU',
+    dur: 1766,
+    srcTitle: 'YO! MTV RAPS 1990',
+  },
+  {
+    ch: 67,
+    call: 'STCM',
+    name: '90s Sitcom Network Promos',
+    cat: 'Movies',
+    year: 1997,
+    decade: '1990s',
+    yt: 'CSB13OraIfY',
+    dur: 3817,
+    srcTitle: 'Over One Hour of 1990s NBC Commercials!',
+  },
 ];
 
 export const DEFAULT_SHOP_TV_STATE: ShopTvVisualState = {
@@ -222,6 +270,7 @@ export const DEFAULT_SHOP_TV_STATE: ShopTvVisualState = {
   year: 1999,
   ytId: '8B8jplhrlso',
   dur: 13843,
+  fallbackUrl: 'https://cable99.live/clips/spongebob.mp4',
   muted: false,
 };
 
@@ -266,7 +315,14 @@ export async function loadCable99Channels(): Promise<Cable99Channel[]> {
     .then((res) => (res.ok ? res.text() : ''))
     .then((text) => {
       const list = text ? parseChannelsScript(text) : [];
-      cachedChannels = list.length >= 10 ? list : FALLBACK_CABLE99_CHANNELS;
+      if (list.length >= 10) {
+        const byCh = new Map<number, Cable99Channel>();
+        for (const fallbackCh of FALLBACK_CABLE99_CHANNELS) byCh.set(fallbackCh.ch, fallbackCh);
+        for (const remoteCh of list) byCh.set(remoteCh.ch, remoteCh);
+        cachedChannels = Array.from(byCh.values()).sort((a, b) => a.ch - b.ch);
+      } else {
+        cachedChannels = FALLBACK_CABLE99_CHANNELS;
+      }
       return cachedChannels;
     })
     .catch(() => {

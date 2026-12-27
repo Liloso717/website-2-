@@ -131,3 +131,9 @@ export interface PhoneScreenAnchor {
   unlocked: boolean;
 }
 
+export interface ShopTvScreenProjection {
+  visible: boolean;
+  matrix3d: string;
+}
+
+

@@ -17,10 +17,22 @@ import type { VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawCover, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
+export interface CornerTvScreenQuad {
+  tl: THREE.Vector3;
+  tr: THREE.Vector3;
+  bl: THREE.Vector3;
+  br: THREE.Vector3;
+  center: THREE.Vector3;
+  normal: THREE.Vector3;
+}
+
 export interface CornerTvHandle {
   group: THREE.Group;
+  screenQuads: CornerTvScreenQuad[];
   setNowPlaying: (label: string) => void;
   setTvState: (next: ShopTvVisualState) => void;
+  setPaused: (paused: boolean) => void;
+  setVisibleInView: (visible: boolean) => void;
   dispose: () => void;
 }
 
@@ -67,6 +79,8 @@ export function buildCornerTv(
   let loadedThumbImg: HTMLImageElement | null = null;
   let staticZapFrames = 0;
   let zapTimer: number | null = null;
+  let paused = false;
+  let visibleInView = true;
   let disposed = false;
 
   // Shared 16:9 broadcast canvas for Cable 99 / standby display on both Shop TVs
@@ -201,17 +215,33 @@ export function buildCornerTv(
     });
   };
 
+  const cableScreenMeshes: THREE.Mesh[] = [];
+  const wclubPanels: THREE.Group[] = [];
+  const screenQuads: CornerTvScreenQuad[] = [];
+
+  const refreshLayerVisibility = () => {
+    const showWclub = tvState.powered && tvState.mode === 'wclub';
+    wclubPanels.forEach((panel) => {
+      panel.visible = showWclub;
+    });
+    cableScreenMeshes.forEach((mesh) => {
+      mesh.visible = !showWclub;
+    });
+  };
+
   const triggerStaticZap = () => {
     if (zapTimer !== null) window.clearTimeout(zapTimer);
     staticZapFrames = 3;
     const step = () => {
       if (disposed) return;
+      refreshLayerVisibility();
       paintScreen();
       staticZapFrames -= 1;
       if (staticZapFrames >= 0) {
         zapTimer = window.setTimeout(step, 70);
       } else {
         zapTimer = null;
+        refreshLayerVisibility();
       }
     };
     step();
@@ -231,9 +261,6 @@ export function buildCornerTv(
     };
     img.src = getCable99ThumbUrl(targetId);
   };
-
-  const cableScreenMeshes: THREE.Mesh[] = [];
-  const wclubPanels: THREE.Group[] = [];
 
   const w = 0.443;
   const h = 0.675;
@@ -266,7 +293,7 @@ export function buildCornerTv(
     tv.add(wclubGroup);
     wclubPanels.push(wclubGroup);
 
-    // Cable 99 / Standby full widescreen display
+    // Cable 99 / Standby full widescreen canvas display
     const cableMesh = add(new THREE.PlaneGeometry(1.343, 0.675), screenSurface.material, 0, 0.0375, 0.0305, tv);
     cableScreenMeshes.push(cableMesh);
 
@@ -274,8 +301,20 @@ export function buildCornerTv(
     add(new THREE.PlaneGeometry(1.343, 0.073), bar.material, 0, -0.3435, 0.0305, tv);
     add(new THREE.BoxGeometry(0.032, 0.014, 0.012), ledMat, 0.62, -0.39, 0.028, tv);
 
-    // Ceiling mount pole & flange
+    // Ceiling mount pole & flange + precomputed world-space screen quad for synced 3D live TV video
     tv.updateMatrixWorld(true);
+    const halfW = 1.343 * 0.5;
+    const halfH = 0.675 * 0.5;
+    const screenCy = 0.0375;
+    const screenCz = 0.0315;
+    screenQuads.push({
+      tl: new THREE.Vector3(-halfW, screenCy + halfH, screenCz).applyMatrix4(tv.matrixWorld),
+      tr: new THREE.Vector3(halfW, screenCy + halfH, screenCz).applyMatrix4(tv.matrixWorld),
+      bl: new THREE.Vector3(-halfW, screenCy - halfH, screenCz).applyMatrix4(tv.matrixWorld),
+      br: new THREE.Vector3(halfW, screenCy - halfH, screenCz).applyMatrix4(tv.matrixWorld),
+      center: new THREE.Vector3(0, screenCy, screenCz).applyMatrix4(tv.matrixWorld),
+      normal: new THREE.Vector3(0, 0, 1).transformDirection(tv.matrixWorld).normalize(),
+    });
     const mount = new THREE.Vector3(0, 0.05, -0.1).applyMatrix4(tv.matrixWorld);
     add(
       new THREE.CylinderGeometry(0.022, 0.022, ceilingY - mount.y, 12),
@@ -289,18 +328,12 @@ export function buildCornerTv(
   });
 
   const syncVisuals = (withZap: boolean) => {
-    const showWclub = tvState.powered && tvState.mode === 'wclub';
-    wclubPanels.forEach((panel) => {
-      panel.visible = showWclub;
-    });
-    cableScreenMeshes.forEach((mesh) => {
-      mesh.visible = !showWclub;
-    });
     ledMat.color.setHex(tvState.powered ? 0x34d399 : 0xef4444);
     paintBar();
-    if (tvState.powered && !showWclub && withZap) {
+    if (tvState.powered && tvState.mode !== 'wclub' && withZap) {
       triggerStaticZap();
     } else {
+      refreshLayerVisibility();
       paintScreen();
     }
     if (tvState.powered && tvState.mode !== 'wclub' && tvState.ytId) {
@@ -318,13 +351,22 @@ export function buildCornerTv(
 
   // Gentle 15s progress tick to keep the live bar moving without GPU churn
   const progressInterval = window.setInterval(() => {
-    if (!disposed && tvState.powered && tvState.mode !== 'wclub' && staticZapFrames <= 0) {
+    if (
+      !disposed &&
+      !paused &&
+      visibleInView &&
+      !(typeof document !== 'undefined' && document.hidden) &&
+      tvState.powered &&
+      tvState.mode !== 'wclub' &&
+      staticZapFrames <= 0
+    ) {
       paintScreen();
     }
   }, 15_000);
 
   return {
     group: root,
+    screenQuads,
     setNowPlaying: (label: string) => {
       const cleaned = label.trim() || 'Now playing: 360° reveal';
       if (cleaned === nowPlayingText) return;
@@ -332,12 +374,30 @@ export function buildCornerTv(
       if (tvState.mode === 'wclub') paintBar();
     },
     setTvState: (next: ShopTvVisualState) => {
+      if (
+        next.powered === tvState.powered &&
+        next.mode === tvState.mode &&
+        next.channelNumber === tvState.channelNumber &&
+        next.callSign === tvState.callSign &&
+        next.title === tvState.title &&
+        next.ytId === tvState.ytId &&
+        next.fallbackUrl === tvState.fallbackUrl &&
+        next.muted === tvState.muted
+      ) {
+        return;
+      }
       const channelChanged =
         next.channelNumber !== tvState.channelNumber ||
         next.mode !== tvState.mode ||
         (next.powered && !tvState.powered);
       tvState = { ...next };
       syncVisuals(channelChanged);
+    },
+    setPaused: (nextPaused: boolean) => {
+      paused = nextPaused;
+    },
+    setVisibleInView: (inView: boolean) => {
+      visibleInView = inView;
     },
     dispose: () => {
       disposed = true;

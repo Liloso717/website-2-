@@ -6,6 +6,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   ExternalLink,
   Info,
@@ -24,6 +26,7 @@ import posterUrl from '../../assets/images/villa_reel_poster.webp';
 import {
   CABLE99_URL,
   FALLBACK_CABLE99_CHANNELS,
+  FEATURED_CABLE99_CHANNEL_NUMBERS,
   formatBroadcastDuration,
   formatChannelNumber,
   getCable99LiveOffset,
@@ -40,11 +43,13 @@ interface YTPlayerInstance {
   loadVideoById: (opts: { videoId: string; startSeconds?: number }) => void;
   playVideo: () => void;
   pauseVideo: () => void;
+  stopVideo?: () => void;
   mute: () => void;
   unMute: () => void;
   isMuted: () => boolean;
   setVolume: (vol: number) => void;
   seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
+  getCurrentTime?: () => number;
   getPlayerState: () => number;
   destroy: () => void;
 }
@@ -116,7 +121,6 @@ function loadYouTubeIframeApi(): Promise<YTNamespace | null> {
       document.head.appendChild(script);
     }
 
-    // Fallback poll in case onYouTubeIframeAPIReady already fired before we hooked it
     let checks = 0;
     const poll = window.setInterval(() => {
       checks += 1;
@@ -134,8 +138,15 @@ function loadYouTubeIframeApi(): Promise<YTNamespace | null> {
 }
 
 interface ShopTvRemoteModalProps {
+  /** When true, displays the full TV + Tactile Remote console; when false, keeps the episode playing continuously in the background and projected onto the 3D Shop TV screen. */
+  open: boolean;
+  /** Hide the corner quick-remote bar (while keeping episode audio playing live in the background!) when another fullscreen sub-panel or Zen Mode is active. */
+  suppressMiniVisual?: boolean;
+  /** Ref to the 640×360 persistent screen element so Three.js can project it onto the visible 3D Shop TV at 60fps without React re-renders. */
+  projectedScreenRef?: React.RefObject<HTMLDivElement | null>;
   tvState: ShopTvVisualState;
   onTvStateChange: (next: ShopTvVisualState) => void;
+  onOpen: () => void;
   onClose: () => void;
   onTriggerHaptic?: (ms?: number) => void;
 }
@@ -156,15 +167,18 @@ const PowerGlyph = ({ className = 'w-4 h-4' }: { className?: string }) => (
 );
 
 /**
- * Live 1F Shop Television + Tactile Remote Control.
- * Plays all 100 Cable 99 channels (plus CH 000 W Club TV) continuously on a shared live
- * broadcast clock with zero YouTube player chrome, animated analog CRT static snow during
- * channel zaps, tactile remote click/static audio, instant remote CH/VOL/MUTE/0-9/GUIDE
- * control, and automatic native MP4 / next-channel fallback.
+ * Persistent Live Television + Tactile Remote Control for the 3D House.
+ * Keeps a single uninterrupted 640×360 YT.Player / video node mounted at hardware-decodable
+ * dimensions across Full TV mode, 3D-projected ceiling Shop TV mode, and background mode so
+ * video frames never freeze and audio always matches the video showing across all POVs.
  */
 export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
+  open,
+  suppressMiniVisual = false,
+  projectedScreenRef,
   tvState,
   onTvStateChange,
+  onOpen,
   onClose,
   onTriggerHaptic,
 }: ShopTvRemoteModalProps) {
@@ -196,6 +210,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
   const tvStateRef = useRef(tvState);
   tvStateRef.current = tvState;
+  const openRef = useRef(open);
+  openRef.current = open;
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
   const channelsRef = useRef(channels);
@@ -203,6 +219,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const activeChannelRef = useRef<Cable99Channel | null>(null);
   const signalStateRef = useRef(signalState);
   signalStateRef.current = signalState;
+  const activeEngineRef = useRef<'none' | 'yt' | 'native' | 'wclub'>('none');
+  const pendingBootFnRef = useRef<(() => void) | null>(null);
   const errorSkipStreakRef = useRef(0);
 
   const digitTimerRef = useRef<number | null>(null);
@@ -224,14 +242,57 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     };
   }, []);
 
-  // 1Hz clock tick to keep live broadcast progress bar & time moving
+  // Handle opening/closing the full TV console without reloading the active broadcast:
+  // - If user opens the TV before the initial 900ms startup deferral finishes, boot immediately.
+  // - When expanding to full screen, clear any 3D matrix3d transform and gently kick stalled video decoding.
   useEffect(() => {
-    if (!tvState.powered) return;
+    if (!open) {
+      setGuideOpen(false);
+      return;
+    }
+    if (projectedScreenRef?.current) {
+      projectedScreenRef.current.style.transform = '';
+    }
+    if (pendingBootFnRef.current) {
+      const fn = pendingBootFnRef.current;
+      pendingBootFnRef.current = null;
+      fn();
+      return;
+    }
+    if (
+      activeEngineRef.current === 'yt' &&
+      ytPlayerRef.current &&
+      ytReadyRef.current &&
+      tvStateRef.current.powered &&
+      tvStateRef.current.mode === 'cable99-channel' &&
+      !paused
+    ) {
+      try {
+        const p = ytPlayerRef.current;
+        const st = p.getPlayerState();
+        if (st === 1) {
+          // Tiny same-timestamp keyframe kick guarantees hardware compositor paints fresh live frames immediately
+          const curT = p.getCurrentTime?.();
+          if (typeof curT === 'number' && Number.isFinite(curT) && curT > 0.25) {
+            p.seekTo(curT, true);
+          }
+        } else if (st !== 3) {
+          p.playVideo();
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [open, paused, projectedScreenRef]);
+
+  // 1Hz clock tick only when full TV info bar is visible to keep progress moving with minimal overhead
+  useEffect(() => {
+    if (!tvState.powered || !open) return;
     const id = window.setInterval(() => setClockTick((t) => t + 1), 1000);
     return () => window.clearInterval(id);
-  }, [tvState.powered]);
+  }, [open, tvState.powered]);
 
-  // Clean up timers & audio context on unmount
+  // Clean up timers, player, and audio context only when the entire 3D House modal unmounts
   useEffect(() => {
     return () => {
       if (digitTimerRef.current) window.clearTimeout(digitTimerRef.current);
@@ -353,7 +414,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       if (!ch.fallback) return false;
       const v = nativeVideoRef.current;
       if (!v) return false;
+      activeEngineRef.current = 'native';
       try {
+        ytPlayerRef.current?.mute();
+        ytPlayerRef.current?.stopVideo?.();
         ytPlayerRef.current?.pauseVideo();
       } catch {
         // ignore
@@ -366,7 +430,13 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       v.load();
 
       const onPlaying = () => {
-        if (tvStateRef.current.channelNumber !== ch.ch || !tvStateRef.current.powered) return;
+        if (
+          activeEngineRef.current !== 'native' ||
+          tvStateRef.current.channelNumber !== ch.ch ||
+          !tvStateRef.current.powered
+        ) {
+          return;
+        }
         setSignalState('native');
         errorSkipStreakRef.current = 0;
         flashChannelOsd('LIVE', true);
@@ -418,6 +488,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         year: ch.year,
         ytId: ch.yt,
         dur: ch.dur,
+        fallbackUrl: ch.fallback,
         muted: tvStateRef.current.muted,
       });
       flashChannelOsd('TUNING...', true);
@@ -434,8 +505,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     setPaused(false);
     setNeedsSoundTap(false);
     setPrevChannelNum(tvStateRef.current.channelNumber);
+    activeEngineRef.current = 'wclub';
     stopNativeClip();
     try {
+      ytPlayerRef.current?.mute();
+      ytPlayerRef.current?.stopVideo?.();
       ytPlayerRef.current?.pauseVideo();
     } catch {
       // ignore
@@ -490,12 +564,16 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     [flashChannelOsd, startNativeFallback, tuneCableChannel]
   );
 
-  // Persistent YouTube IFrame Player API engine (zero-reload channel zapping!)
+  // Persistent YouTube IFrame Player API engine (runs continuously in background across all POVs)
   useEffect(() => {
+    pendingBootFnRef.current = null;
     if (!tvState.powered || tvState.mode !== 'cable99-channel' || !activeChannel) {
+      activeEngineRef.current = tvState.powered && tvState.mode === 'wclub' ? 'wclub' : 'none';
       if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
       if (ytPlayerRef.current && ytReadyRef.current) {
         try {
+          ytPlayerRef.current.mute();
+          ytPlayerRef.current.stopVideo?.();
           ytPlayerRef.current.pauseVideo();
         } catch {
           // ignore
@@ -508,18 +586,41 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     const ch = activeChannel;
     const startSeconds = getCable99LiveOffset(ch);
     let cancelled = false;
+    let deferTimer: number | null = null;
 
+    activeEngineRef.current = 'yt';
     setSignalState('tuning');
     setOsdFlag('TUNING...');
     stopNativeClip();
 
     if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
-    fallbackTimerRef.current = window.setTimeout(() => {
-      if (cancelled) return;
-      if (signalStateRef.current === 'tuning') {
+    const armFallbackTimeout = () => {
+      if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = window.setTimeout(() => {
+        if (cancelled || activeEngineRef.current !== 'yt') return;
+        if (signalStateRef.current !== 'tuning') return;
+        // If YouTube is actively playing or still buffering cleanly, don't cut away to a mismatched clip
+        try {
+          const st = ytPlayerRef.current?.getPlayerState?.();
+          if (st === 1) {
+            setSignalState('live');
+            return;
+          }
+          if (st === 3) {
+            // Give buffering one extra grace window before declaring failure
+            fallbackTimerRef.current = window.setTimeout(() => {
+              if (!cancelled && activeEngineRef.current === 'yt' && signalStateRef.current === 'tuning') {
+                handleChannelFailure(ch);
+              }
+            }, 4500);
+            return;
+          }
+        } catch {
+          // ignore
+        }
         handleChannelFailure(ch);
-      }
-    }, ch.fallback ? 3200 : 5800);
+      }, 7500);
+    };
 
     const applyChannelToPlayer = (player: YTPlayerInstance) => {
       try {
@@ -537,8 +638,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     };
 
     const bootPlayer = async () => {
+      if (cancelled || activeEngineRef.current !== 'yt') return;
+      armFallbackTimeout();
       const YT = await loadYouTubeIframeApi();
-      if (cancelled) return;
+      if (cancelled || activeEngineRef.current !== 'yt') return;
       if (!YT || !ytHostRef.current) {
         handleChannelFailure(ch);
         return;
@@ -551,7 +654,6 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         return;
       }
 
-      // Mount a fresh inner host div inside ytHostRef for YT.Player
       ytHostRef.current.innerHTML = '';
       const mountDiv = document.createElement('div');
       mountDiv.className = 'w-full h-full';
@@ -583,8 +685,15 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         events: {
           onReady: (ev) => {
             ytReadyRef.current = true;
-            if (cancelled || !tvStateRef.current.powered || tvStateRef.current.mode !== 'cable99-channel') {
+            if (
+              cancelled ||
+              activeEngineRef.current !== 'yt' ||
+              !tvStateRef.current.powered ||
+              tvStateRef.current.mode !== 'cable99-channel'
+            ) {
               try {
+                ev.target.mute();
+                ev.target.stopVideo?.();
                 ev.target.pauseVideo();
               } catch {
                 // ignore
@@ -606,10 +715,15 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             }
             ev.target.playVideo();
 
-            // If browser autoplay policy blocked unmuted playback, fall back to muted live video + Sound pill
             window.setTimeout(() => {
               const p = ytPlayerRef.current;
-              if (!p || !ytReadyRef.current || !tvStateRef.current.powered || tvStateRef.current.mode !== 'cable99-channel') {
+              if (
+                !p ||
+                !ytReadyRef.current ||
+                activeEngineRef.current !== 'yt' ||
+                !tvStateRef.current.powered ||
+                tvStateRef.current.mode !== 'cable99-channel'
+              ) {
                 return;
               }
               try {
@@ -625,9 +739,15 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             }, 950);
           },
           onStateChange: (ev) => {
-            if (!tvStateRef.current.powered || tvStateRef.current.mode !== 'cable99-channel') {
-              if (ev.data === YT.PlayerState.PLAYING) {
+            if (
+              activeEngineRef.current !== 'yt' ||
+              !tvStateRef.current.powered ||
+              tvStateRef.current.mode !== 'cable99-channel'
+            ) {
+              if (ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.BUFFERING) {
                 try {
+                  ev.target.mute();
+                  ev.target.stopVideo?.();
                   ev.target.pauseVideo();
                 } catch {
                   // ignore
@@ -637,6 +757,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             }
             if (ev.data === YT.PlayerState.PLAYING) {
               if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
+              stopNativeClip();
               errorSkipStreakRef.current = 0;
               setSignalState('live');
               setPaused(false);
@@ -658,6 +779,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             }
           },
           onError: () => {
+            if (activeEngineRef.current !== 'yt') return;
             if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
             const cur = activeChannelRef.current;
             if (cur) handleChannelFailure(cur);
@@ -666,21 +788,39 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       });
     };
 
-    void bootPlayer();
+    if (!openRef.current && !ytPlayerRef.current) {
+      // Let the 3D House finish its initial GLB + texture + shader frame smoothly before booting the background TV iframe
+      const startNow = () => {
+        if (deferTimer !== null) {
+          window.clearTimeout(deferTimer);
+          deferTimer = null;
+        }
+        pendingBootFnRef.current = null;
+        if (!cancelled) void bootPlayer();
+      };
+      pendingBootFnRef.current = startNow;
+      deferTimer = window.setTimeout(startNow, 900);
+    } else {
+      void bootPlayer();
+    }
 
     return () => {
       cancelled = true;
+      pendingBootFnRef.current = null;
+      if (deferTimer !== null) window.clearTimeout(deferTimer);
       if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
     };
   }, [activeChannel, flashChannelOsd, handleChannelFailure, stopNativeClip, tvState.mode, tvState.powered]);
 
-  // Real animated CRT analog static snow canvas while tuning or on signal loss
+  // Real animated CRT analog static snow canvas while tuning (only when full TV screen is open)
+  const showStaticSnow =
+    open &&
+    tvState.powered &&
+    tvState.mode === 'cable99-channel' &&
+    (signalState === 'tuning' || signalState === 'error');
+
   useEffect(() => {
-    const showSnow =
-      tvState.powered &&
-      tvState.mode === 'cable99-channel' &&
-      (signalState === 'tuning' || signalState === 'error');
-    if (!showSnow) return;
+    if (!showStaticSnow) return;
 
     const canvas = staticCanvasRef.current;
     if (!canvas) return;
@@ -716,7 +856,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [signalState, tvState.mode, tvState.powered]);
+  }, [showStaticSnow]);
 
   // Sync W Club TV reel video volume & mute
   useEffect(() => {
@@ -726,16 +866,24 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     v.volume = Math.max(0, Math.min(1, volume / 100));
   }, [tvState.mode, tvState.muted, volume]);
 
+  const featuredChannels = useMemo(() => {
+    const byNum = new Map(channels.map((c) => [c.ch, c]));
+    return FEATURED_CABLE99_CHANNEL_NUMBERS.map((num) => byNum.get(num)).filter(
+      (c): c is Cable99Channel => Boolean(c)
+    );
+  }, [channels]);
+
   const categories = useMemo(() => {
     const seen = new Set<string>();
     channels.forEach((c) => seen.add(c.cat));
-    return ['All', ...Array.from(seen)];
+    return ['Featured', 'All', ...Array.from(seen)];
   }, [channels]);
 
   const filteredChannels = useMemo(() => {
     const q = guideSearch.trim().toLowerCase();
-    return channels.filter((c) => {
-      if (guideCat !== 'All' && c.cat !== guideCat) return false;
+    const base = guideCat === 'Featured' ? featuredChannels : channels;
+    return base.filter((c) => {
+      if (guideCat !== 'All' && guideCat !== 'Featured' && c.cat !== guideCat) return false;
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
@@ -745,7 +893,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         String(c.year).includes(q)
       );
     });
-  }, [channels, guideCat, guideSearch]);
+  }, [channels, featuredChannels, guideCat, guideSearch]);
 
   const handleTogglePower = useCallback(() => {
     onTriggerHaptic?.(10);
@@ -966,8 +1114,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     osdTimerRef.current = window.setTimeout(() => setOsdVisible(false), 3000);
   }, [blinkIr, onTriggerHaptic, playRemoteSound]);
 
-  // Remote keyboard shortcuts
+  // Remote keyboard shortcuts ONLY attach while the full TV Remote console is open
+  // so WASD / Arrow / Escape keys in the 3D House & other POVs stay 100% unobstructed.
   useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
@@ -1001,7 +1151,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         handleShuffle();
       } else if (e.key.toLowerCase() === 'g') {
         e.preventDefault();
-        setGuideOpen((open) => !open);
+        setGuideOpen((isOpen) => !isOpen);
       } else if (e.key.toLowerCase() === 'i') {
         e.preventDefault();
         handleToggleInfo();
@@ -1025,6 +1175,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     handleTogglePause,
     handleTogglePower,
     onClose,
+    open,
   ]);
 
   const volBars = Math.round((tvState.muted || needsSoundTap ? 0 : volume) / 10);
@@ -1039,124 +1190,165 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     return `${formatBroadcastDuration(getCable99LiveOffset(activeChannel))} / ${formatBroadcastDuration(activeChannel.dur)}`;
   }, [activeChannel, clockTick, tvState.mode]);
 
-  const showStaticSnow =
-    tvState.powered &&
-    tvState.mode === 'cable99-channel' &&
-    (signalState === 'tuning' || signalState === 'error');
+  const showQuickBar = !open && !suppressMiniVisual;
 
   return (
-    <div
-      data-villa-panel="true"
-      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4 lg:p-6"
-    >
+    <>
       <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="absolute inset-0 bg-[#040D0F]/80"
-      />
-
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label="Shop TV and Cable 99 Remote Control"
-        onPointerDown={(e) => e.stopPropagation()}
-        onWheel={(e) => e.stopPropagation()}
-        className="relative z-10 w-full max-w-5xl max-h-[94dvh] flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden rounded-t-3xl sm:rounded-2xl bg-[#071619] border border-[#D8B15A]/45 text-white shadow-[0_28px_72px_rgba(0,0,0,0.75)] pb-[env(safe-area-inset-bottom,0px)]"
+        data-villa-panel={open ? 'true' : undefined}
+        className={
+          open
+            ? 'fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4 lg:p-6'
+            : 'pointer-events-none fixed inset-0 z-[5] overflow-hidden'
+        }
       >
-        {/* LEFT: REAL TELEVISION SET CABINET & LIVE SCREEN */}
-        <div className="flex-1 min-w-0 flex flex-col bg-[#061316]">
-          {/* TV Top Header */}
-          <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-[#0A2024]">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-lg bg-[#113A3F] border border-[#D8B15A]/45 text-[#F4D482] flex items-center justify-center shrink-0">
-                <Tv className="w-4 h-4" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold tracking-tight text-white truncate">
-                  {tvState.powered
-                    ? tvState.mode === 'wclub'
-                      ? 'CH 000 · W Club TV'
-                      : `CH ${formatChannelNumber(tvState.channelNumber)} · ${tvState.title}`
-                    : 'Shop TV · Standby'}
-                </h2>
-                <p className="text-[11px] text-[#A8C9CC] truncate tabular-nums">
-                  {tvState.powered
-                    ? tvState.mode === 'wclub'
-                      ? 'WCLB · Biggs 360° Reveal Broadcast · Synced to 1F Shop TVs'
-                      : `${tvState.callSign} · ${activeChannel?.cat ?? 'Cable 99'} · ${tvState.year ?? 2000} · cable99.live Broadcast`
-                    : 'Press Power on the remote to turn on the TV'}
-                </p>
+        {/* Dim backdrop ONLY when Full TV Remote console is open */}
+        {open && (
+          <div
+            aria-hidden="true"
+            onClick={onClose}
+            className="absolute inset-0 bg-[#040D0F]/80"
+          />
+        )}
+
+        {/* UNIFIED PERSISTENT TV CONTAINER — keeps YT.Player & video nodes mounted at real 640×360 dimensions with ZERO freeze-frame */}
+        <section
+          role={open ? 'dialog' : 'region'}
+          aria-modal={open ? 'true' : undefined}
+          aria-label="Shop TV and Cable 99 Remote Control"
+          onPointerDown={(e) => {
+            if (open) e.stopPropagation();
+          }}
+          onWheel={(e) => {
+            if (open) e.stopPropagation();
+          }}
+          className={
+            open
+              ? 'relative z-10 w-full max-w-5xl max-h-[94dvh] flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden rounded-t-3xl sm:rounded-2xl bg-[#071619] border border-[#D8B15A]/45 text-white shadow-[0_28px_72px_rgba(0,0,0,0.75)] pb-[env(safe-area-inset-bottom,0px)]'
+              : 'pointer-events-none fixed inset-0'
+          }
+        >
+          {/* LEFT / PRIMARY TELEVISION COLUMN */}
+          <div className={open ? 'flex-1 min-w-0 flex flex-col bg-[#061316]' : 'pointer-events-none fixed inset-0'}>
+            {/* FULL MODAL HEADER */}
+            {open && (
+              <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-[#0A2024]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-lg bg-[#113A3F] border border-[#D8B15A]/45 text-[#F4D482] flex items-center justify-center shrink-0">
+                    <Tv className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold tracking-tight text-white truncate">
+                      {tvState.powered
+                        ? tvState.mode === 'wclub'
+                          ? 'CH 000 · W Club TV'
+                          : `CH ${formatChannelNumber(tvState.channelNumber)} · ${tvState.title}`
+                        : 'Shop TV · Standby'}
+                    </h2>
+                    <p className="text-[11px] text-[#A8C9CC] truncate tabular-nums">
+                      {tvState.powered
+                        ? tvState.mode === 'wclub'
+                          ? 'WCLB · Plays continuously in background across all POVs'
+                          : `${tvState.callSign} · ${activeChannel?.cat ?? 'Cable 99'} · ${tvState.year ?? 2000} · Keeps playing live on the 3D TVs & across all POVs`
+                        : 'Press Power on the remote to turn on the TV'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={CABLE99_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-semibold text-[#F4D482] whitespace-nowrap transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>cable99.live</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic?.(6);
+                      onClose();
+                    }}
+                    aria-label="Minimize TV to background and return to 3D House"
+                    title="Keep playing in background"
+                    className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-xl bg-white/10 hover:bg-white/18 active:scale-95 text-white flex items-center justify-center transition-transform cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <a
-                href={CABLE99_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-semibold text-[#F4D482] whitespace-nowrap transition-colors"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>cable99.live</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic?.(6);
-                  onClose();
-                }}
-                aria-label="Close Shop TV"
-                className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-xl bg-white/10 hover:bg-white/18 active:scale-95 text-white flex items-center justify-center transition-transform cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* 16:9 Live Television Viewport (Real TV Bezel + CRT Glass) */}
-          <div className="p-2.5 sm:p-3.5 bg-[#050C0E] flex-1 flex flex-col justify-center">
-            <div className="relative w-full aspect-video rounded-xl bg-black overflow-hidden border-[3px] border-[#1D282D] shadow-[inset_0_0_24px_rgba(0,0,0,0.9),0_12px_36px_rgba(0,0,0,0.6)]">
-              {/* Persistent YouTube Live TV Engine (hidden chrome, pointer-events-none like a real TV) */}
+            {/* PERSISTENT 16:9 LIVE TELEVISION SCREEN (NEVER UNMOUNTS — PROJECTS AT 640×360 ONTO 3D SHOP TV OR STAYS OFFSCREEN AT FULL SIZE SO VIDEO NEVER FREEZES) */}
+            <div
+              className={
+                open
+                  ? 'p-2.5 sm:p-3.5 bg-[#050C0E] flex-1 flex flex-col justify-center'
+                  : 'pointer-events-none fixed inset-0 overflow-hidden'
+              }
+            >
               <div
-                className={`absolute inset-0 transition-opacity duration-200 pointer-events-none ${
-                  tvState.powered && tvState.mode === 'cable99-channel' && signalState === 'live'
-                    ? 'opacity-100'
-                    : 'opacity-0'
-                }`}
+                ref={projectedScreenRef}
+                style={
+                  open
+                    ? undefined
+                    : {
+                        transformOrigin: '0 0',
+                        transform: 'translate3d(-9999px, 0, 0)',
+                      }
+                }
+                className={
+                  open
+                    ? 'relative w-full aspect-video rounded-xl bg-black overflow-hidden border-[3px] border-[#1D282D] shadow-[inset_0_0_24px_rgba(0,0,0,0.9),0_12px_36px_rgba(0,0,0,0.6)]'
+                    : 'fixed top-0 left-0 w-[640px] h-[360px] bg-black overflow-hidden pointer-events-none'
+                }
               >
+                {/* Persistent YouTube Live TV Engine (always opacity-100 while active/tuning so hardware video decoder never freezes!) */}
                 <div
-                  ref={ytHostRef}
-                  className="w-full h-full scale-[1.03]"
-                  aria-label="Live Cable 99 Broadcast"
-                />
-              </div>
+                  className={`absolute inset-0 pointer-events-none ${
+                    tvState.powered &&
+                    tvState.mode === 'cable99-channel' &&
+                    signalState !== 'native' &&
+                    signalState !== 'error'
+                      ? 'opacity-100'
+                      : 'opacity-0'
+                  }`}
+                >
+                  <div
+                    ref={ytHostRef}
+                    className="w-full h-full scale-[1.03]"
+                    aria-label="Live Cable 99 Broadcast"
+                  />
+                </div>
 
-              {/* Native MP4 Broadcast Fallback (for Cable 99 channels with clips/*.mp4 if YT is blocked) */}
-              <video
-                ref={nativeVideoRef}
-                playsInline
-                loop
-                className={`absolute inset-0 w-full h-full object-cover bg-black pointer-events-none transition-opacity duration-200 ${
-                  tvState.powered && tvState.mode === 'cable99-channel' && signalState === 'native'
-                    ? 'opacity-100'
-                    : 'opacity-0'
-                }`}
-              />
-
-              {/* CH 000 W Club TV Live Broadcast */}
-              {tvState.powered && tvState.mode === 'wclub' && (
+                {/* Native MP4 Broadcast Fallback (only when YouTube fails & native takes exclusive mutex) */}
                 <video
-                  ref={reelVideoRef}
-                  key="wclub-shop-tv-reel"
-                  src={REEL_VIDEO_URL}
-                  poster={posterUrl}
-                  autoPlay
-                  loop
+                  ref={nativeVideoRef}
                   playsInline
-                  muted={Boolean(tvState.muted)}
-                  className="absolute inset-0 w-full h-full object-cover bg-black pointer-events-none"
+                  loop
+                  className={`absolute inset-0 w-full h-full object-cover bg-black pointer-events-none ${
+                    tvState.powered && tvState.mode === 'cable99-channel' && signalState === 'native'
+                      ? 'opacity-100'
+                      : 'opacity-0'
+                  }`}
                 />
-              )}
+
+                {/* CH 000 W Club TV Live Broadcast */}
+                {tvState.powered && tvState.mode === 'wclub' && (
+                  <video
+                    ref={reelVideoRef}
+                    key="wclub-shop-tv-reel"
+                    src={REEL_VIDEO_URL}
+                    poster={posterUrl}
+                    autoPlay
+                    loop
+                    playsInline
+                    muted={Boolean(tvState.muted)}
+                    className="absolute inset-0 w-full h-full object-cover bg-black pointer-events-none"
+                  />
+                )}
 
               {/* Ghost channel frame behind analog static snow during tune-in */}
               {showStaticSnow && activeChannel && (
@@ -1181,7 +1373,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               )}
 
               {/* Powered-Off Dark CRT Tube Screen */}
-              {!tvState.powered && (
+              {open && !tvState.powered && (
                 <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-[#0E1418] via-[#05080A] to-[#0E1519] px-6 text-center">
                   <PowerGlyph className="w-9 h-9 text-white/25" />
                   <p className="text-sm font-semibold text-white/65">TV Powered Off</p>
@@ -1196,7 +1388,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               )}
 
               {/* CRT Power On/Off Horizontal Phosphor Collapse Flash */}
-              {powerFlash && (
+              {open && powerFlash && (
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-30 bg-black/90 flex items-center justify-center"
@@ -1205,20 +1397,20 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 </div>
               )}
 
-              {/* Subtle CRT Scanlines + Glass Sheen (authentic TV feel) */}
-              {tvState.powered && (
+              {/* Subtle CRT Scanlines + Glass Sheen */}
+              {open && tvState.powered && (
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 z-10"
                   style={{
                     backgroundImage:
-                      'repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, transparent 1px, transparent 3px), radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.42) 100%)',
+                      'repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, transparent 1px, transparent 3px), radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.38) 100%)',
                   }}
                 />
               )}
 
-              {/* Signal Error Recovery Action (only if both YT & fallback fail after auto-skips) */}
-              {tvState.powered && signalState === 'error' && activeChannel && !guideOpen && (
+              {/* Signal Error Recovery Action (Full TV View) */}
+              {open && tvState.powered && signalState === 'error' && activeChannel && !guideOpen && (
                 <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-black/55 px-6 text-center">
                   <p className="font-mono text-xs font-bold tracking-wider text-[#78FF9B]">
                     CH {formatChannelNumber(activeChannel.ch)} · SIGNAL BLOCKED
@@ -1247,8 +1439,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 </div>
               )}
 
-              {/* One-tap Sound Unlock Pill when Browser Autoplay Policy Mutes Initial Stream */}
-              {tvState.powered && needsSoundTap && !guideOpen && (
+              {/* One-tap Sound Unlock Pill (Full TV View) */}
+              {open && tvState.powered && needsSoundTap && !guideOpen && (
                 <button
                   type="button"
                   onClick={handleUnmuteTap}
@@ -1259,8 +1451,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 </button>
               )}
 
-              {/* Retro Phosphor-Green Top-Right TV Channel OSD */}
-              {tvState.powered && (osdVisible || digitBuffer || signalState === 'tuning') && !guideOpen && (
+              {/* Retro Phosphor-Green Top-Right TV Channel OSD (Full TV View) */}
+              {open && tvState.powered && (osdVisible || digitBuffer || signalState === 'tuning') && !guideOpen && (
                 <div className="pointer-events-none absolute top-3.5 right-3.5 z-20 px-3 py-1.5 rounded bg-black/82 border border-[#78FF9B]/45 font-mono text-right shadow-lg">
                   <div className="text-sm font-bold tracking-wider text-[#78FF9B] tabular-nums leading-tight">
                     {digitBuffer
@@ -1269,15 +1461,15 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   </div>
                   <div className="text-[10px] font-bold tracking-[0.16em] text-[#78FF9B]/80 flex items-center justify-end gap-1.5 mt-0.5">
                     {osdFlag === 'LIVE' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                     )}
                     <span>{osdFlag}</span>
                   </div>
                 </div>
               )}
 
-              {/* Lower-Third Cable TV Program Banner (fades out automatically like real TV, toggle with INFO) */}
-              {tvState.powered && infoBarVisible && !guideOpen && signalState !== 'error' && (
+              {/* Lower-Third Cable TV Program Banner (Full TV View) */}
+              {open && tvState.powered && infoBarVisible && !guideOpen && signalState !== 'error' && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/92 via-black/70 to-transparent px-4 pt-8 pb-3">
                   <div className="flex items-end justify-between gap-3">
                     <div className="min-w-0">
@@ -1315,8 +1507,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 </div>
               )}
 
-              {/* Retro Volume OSD */}
-              {tvState.powered && volOsdVisible && !guideOpen && (
+              {/* Retro Volume OSD (Full TV View) */}
+              {open && tvState.powered && volOsdVisible && !guideOpen && (
                 <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-30 px-3.5 py-2 rounded bg-black/88 border border-[#78FF9B]/45 font-mono text-xs text-[#78FF9B] flex items-center gap-2.5 tabular-nums shadow-lg">
                   <span>{tvState.muted || needsSoundTap ? 'MUTE' : `VOL ${volume}`}</span>
                   <div className="flex items-center gap-0.5">
@@ -1332,8 +1524,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 </div>
               )}
 
-              {/* In-TV 100-Channel Cable 99 Program Guide Overlay */}
-              {guideOpen && tvState.powered && (
+              {/* In-TV 100-Channel Cable 99 Program Guide Overlay (Full TV View) */}
+              {open && guideOpen && tvState.powered && (
                 <div className="absolute inset-0 z-30 bg-[#061417]/96 flex flex-col">
                   <div className="shrink-0 px-3.5 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -1437,263 +1629,389 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             </div>
           </div>
 
-          {/* TV Bezel Footer Strip */}
-          <div className="shrink-0 px-4 py-2.5 border-t border-white/10 bg-[#0A2024] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-[#B7D6D8] min-w-0">
-              <span
-                aria-hidden="true"
-                className={`w-2 h-2 rounded-full shrink-0 ${
-                  tvState.powered ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-rose-500'
+          {/* QUICK PRESET CHANNEL STRIP (Channels 2, 1, 6, 7, 9, 11, 21, 24, 25, 67) */}
+          {open && featuredChannels.length > 0 && (
+            <div className="shrink-0 px-3 py-2 border-t border-white/10 bg-[#07191C] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {featuredChannels.map((ch) => {
+                const isActive =
+                  tvState.powered &&
+                  tvState.mode === 'cable99-channel' &&
+                  tvState.channelNumber === ch.ch;
+                return (
+                  <button
+                    key={ch.ch}
+                    type="button"
+                    onClick={() => tuneCableChannel(ch)}
+                    title={`CH ${formatChannelNumber(ch.ch)} · ${ch.name}`}
+                    className={`shrink-0 h-8 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#123D42] border-[#78FF9B] text-white'
+                        : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/12 hover:text-white'
+                    }`}
+                  >
+                    <span className="font-mono font-bold text-[#78FF9B] tabular-nums">
+                      {ch.ch}
+                    </span>
+                    <span className="max-w-[116px] truncate">{ch.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* FULL MODAL FOOTER STRIP */}
+          {open && (
+            <div className="shrink-0 px-4 py-2.5 border-t border-white/10 bg-[#0A2024] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[#B7D6D8] min-w-0">
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    tvState.powered ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-rose-500'
+                  }`}
+                />
+                <span className="truncate font-mono text-[11px]">
+                  {tvState.powered
+                    ? tvState.mode === 'wclub'
+                      ? 'CH 000 · WCLB · LIVE'
+                      : `CH ${formatChannelNumber(tvState.channelNumber)} · ${tvState.callSign} · ${signalState === 'tuning' ? 'TUNING' : 'ON AIR'}`
+                    : 'STANDBY'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="hidden md:inline text-[11px] text-white/50">
+                  Keys: ↑↓ channel · 0–9 direct · R zap · G guide · I info · M mute
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(6);
+                    onClose();
+                  }}
+                  className="min-h-[38px] px-3.5 rounded-lg bg-[#D8B15A] hover:bg-[#E5C372] active:scale-95 text-[#07191C] text-xs font-bold whitespace-nowrap transition-transform cursor-pointer"
+                >
+                  Keep Playing in House
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT: TACTILE TELEVISION REMOTE CONTROL (Visible when Full TV Remote is open) */}
+        {open && (
+          <aside
+            aria-label="Shop TV Remote Control"
+            className="shrink-0 w-full lg:w-[258px] border-t lg:border-t-0 lg:border-l border-white/10 bg-gradient-to-b from-[#11181C] via-[#0D1316] to-[#0A0F12] p-4 flex flex-col justify-between gap-3.5 select-none"
+          >
+            {/* Remote Header: Power + IR Emitter LED + Mute */}
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleTogglePower}
+                aria-label={tvState.powered ? 'Turn TV off' : 'Turn TV on'}
+                title="Power (P)"
+                className={`min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center active:scale-95 transition-transform cursor-pointer ${
+                  tvState.powered
+                    ? 'bg-rose-600 hover:bg-rose-500 border-rose-400/60 text-white shadow-[0_0_16px_rgba(225,29,72,0.4)]'
+                    : 'bg-white/8 hover:bg-white/15 border-white/15 text-rose-400'
                 }`}
-              />
-              <span className="truncate font-mono text-[11px]">
-                {tvState.powered
-                  ? tvState.mode === 'wclub'
-                    ? 'CH 000 · WCLB · LIVE'
-                    : `CH ${formatChannelNumber(tvState.channelNumber)} · ${tvState.callSign} · ${signalState === 'tuning' ? 'TUNING' : 'ON AIR'}`
-                  : 'STANDBY'}
-              </span>
+              >
+                <PowerGlyph className="w-4 h-4" />
+              </button>
+
+              <div className="flex flex-col items-center gap-1">
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full transition-opacity duration-100 ${
+                    irFlash
+                      ? 'bg-rose-500 opacity-100 shadow-[0_0_10px_#f43f5e]'
+                      : 'bg-white/15 opacity-60'
+                  }`}
+                />
+                <span className="font-mono text-[10px] tracking-[0.18em] text-[#D8B15A] font-semibold">
+                  CABLE99 REMOTE
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleToggleMute}
+                aria-pressed={Boolean(tvState.muted || needsSoundTap)}
+                aria-label={tvState.muted || needsSoundTap ? 'Unmute TV' : 'Mute TV'}
+                title="Mute (M)"
+                className={`min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center active:scale-95 transition-transform cursor-pointer ${
+                  tvState.muted || needsSoundTap
+                    ? 'bg-[#D8B15A] border-[#F4D482] text-[#07191C]'
+                    : 'bg-white/8 hover:bg-white/15 border-white/15 text-white/85'
+                }`}
+              >
+                {tvState.muted || needsSoundTap ? (
+                  <VolumeX className="w-4 h-4" />
+                ) : (
+                  <Volume2 className="w-4 h-4" />
+                )}
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden md:inline text-[11px] text-white/50">
-                Keys: ↑↓ channel · 0–9 direct · R zap · G guide · I info · M mute
-              </span>
+            {/* Primary Twin Rockers: VOL +/- | Center Zap & Info | CH +/- */}
+            <div className="grid grid-cols-3 gap-2 items-stretch">
+              <div className="rounded-xl bg-[#151E24] border border-white/12 flex flex-col overflow-hidden shadow-inner">
+                <button
+                  type="button"
+                  onClick={() => handleVolumeStep(10)}
+                  aria-label="Volume up"
+                  className="flex-1 min-h-[44px] hover:bg-white/10 active:bg-white/18 flex items-center justify-center text-white cursor-pointer transition-colors"
+                >
+                  <ChevronUp className="w-4 h-4" />
+                </button>
+                <div className="py-0.5 text-center font-mono text-[10px] font-bold text-white/60 tracking-wider">
+                  VOL
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleVolumeStep(-10)}
+                  aria-label="Volume down"
+                  className="flex-1 min-h-[44px] hover:bg-white/10 active:bg-white/18 flex items-center justify-center text-white cursor-pointer transition-colors"
+                >
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleShuffle}
+                  title="Random channel (R)"
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#162026] hover:bg-[#202E36] active:translate-y-px border border-[#78FF9B]/25 text-[11px] font-bold text-[#78FF9B] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>Zap</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleInfo}
+                  title="Show / hide channel info (I)"
+                  className={`flex-1 min-h-[44px] rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 active:translate-y-px cursor-pointer transition-all ${
+                    infoBarVisible
+                      ? 'bg-[#123D42] border-[#D8B15A]/70 text-[#F4D482]'
+                      : 'bg-[#162026] hover:bg-[#202E36] border-white/10 text-white/85'
+                  }`}
+                >
+                  <Info className="w-3.5 h-3.5" />
+                  <span>Info</span>
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-[#151E24] border border-[#D8B15A]/45 flex flex-col overflow-hidden shadow-inner">
+                <button
+                  type="button"
+                  onClick={() => handleStepChannel(1)}
+                  aria-label="Channel up"
+                  title="Next channel (Up arrow)"
+                  className="flex-1 min-h-[44px] hover:bg-[#D8B15A]/15 active:bg-[#D8B15A]/28 flex items-center justify-center text-[#F4D482] cursor-pointer transition-colors"
+                >
+                  <ChevronUp className="w-4 h-4" />
+                </button>
+                <div className="py-0.5 text-center font-mono text-[10px] font-bold text-[#F4D482] tracking-wider">
+                  CH
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleStepChannel(-1)}
+                  aria-label="Channel down"
+                  title="Previous channel (Down arrow)"
+                  className="flex-1 min-h-[44px] hover:bg-[#D8B15A]/15 active:bg-[#D8B15A]/28 flex items-center justify-center text-[#F4D482] cursor-pointer transition-colors"
+                >
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Classic 0–9 Direct Channel Keypad */}
+            <div className="grid grid-cols-3 gap-1.5">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                <button
+                  key={digit}
+                  type="button"
+                  onClick={() => handleDigitPress(digit)}
+                  className="min-h-[40px] rounded-lg bg-[#161F24] hover:bg-[#223038] active:translate-y-px border border-white/10 font-mono text-sm font-bold text-white tabular-nums transition-all cursor-pointer"
+                >
+                  {digit}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={handleLastChannel}
+                title="Previous channel"
+                className="min-h-[40px] rounded-lg bg-[#161F24] hover:bg-[#223038] active:translate-y-px border border-white/10 text-[11px] font-bold text-white/80 flex items-center justify-center gap-1 transition-all cursor-pointer"
+              >
+                <Undo2 className="w-3 h-3" />
+                <span>Last</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDigitPress('0')}
+                className="min-h-[40px] rounded-lg bg-[#161F24] hover:bg-[#223038] active:translate-y-px border border-white/10 font-mono text-sm font-bold text-white tabular-nums transition-all cursor-pointer"
+              >
+                0
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   onTriggerHaptic?.(6);
-                  onClose();
+                  blinkIr();
+                  playRemoteSound(false);
+                  setGuideOpen((isOpen) => !isOpen);
                 }}
-                className="min-h-[38px] px-3.5 rounded-lg bg-[#D8B15A] hover:bg-[#E5C372] active:scale-95 text-[#07191C] text-xs font-bold whitespace-nowrap transition-transform cursor-pointer"
+                aria-pressed={guideOpen}
+                title="100-Channel Guide (G)"
+                className={`min-h-[40px] rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 active:translate-y-px transition-all cursor-pointer ${
+                  guideOpen
+                    ? 'bg-[#D8B15A] border-[#F4D482] text-[#07191C]'
+                    : 'bg-[#161F24] hover:bg-[#223038] border-white/10 text-[#F4D482]'
+                }`}
               >
-                Back to Villa
+                <List className="w-3.5 h-3.5" />
+                <span>Guide</span>
               </button>
             </div>
-          </div>
-        </div>
 
-        {/* RIGHT: TACTILE TELEVISION REMOTE CONTROL */}
-        <aside
-          aria-label="Shop TV Remote Control"
-          className="shrink-0 w-full lg:w-[258px] border-t lg:border-t-0 lg:border-l border-white/10 bg-gradient-to-b from-[#11181C] via-[#0D1316] to-[#0A0F12] p-4 flex flex-col justify-between gap-3.5 select-none"
-        >
-          {/* Remote Header: Power + IR Emitter LED + Mute */}
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={handleTogglePower}
-              aria-label={tvState.powered ? 'Turn TV off' : 'Turn TV on'}
-              title="Power (P)"
-              className={`min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center active:scale-95 transition-transform cursor-pointer ${
-                tvState.powered
-                  ? 'bg-rose-600 hover:bg-rose-500 border-rose-400/60 text-white shadow-[0_0_16px_rgba(225,29,72,0.4)]'
-                  : 'bg-white/8 hover:bg-white/15 border-white/15 text-rose-400'
-              }`}
-            >
-              <PowerGlyph className="w-4 h-4" />
-            </button>
-
-            <div className="flex flex-col items-center gap-1">
-              <span
-                aria-hidden="true"
-                className={`w-2 h-2 rounded-full transition-opacity duration-100 ${
-                  irFlash
-                    ? 'bg-rose-500 opacity-100 shadow-[0_0_10px_#f43f5e]'
-                    : 'bg-white/15 opacity-60'
+            {/* Utility Row: W Club TV (CH 000) + Pause/Play */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={tuneWClubTv}
+                className={`min-h-[40px] px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap active:translate-y-px transition-all cursor-pointer ${
+                  tvState.powered && tvState.mode === 'wclub'
+                    ? 'bg-[#123D42] border-[#D8B15A] text-[#F4D482]'
+                    : 'bg-[#161F24] border-white/10 text-white/80 hover:bg-[#1E2A30]'
                 }`}
-              />
-              <span className="font-mono text-[10px] tracking-[0.18em] text-[#D8B15A] font-semibold">
-                CABLE99 REMOTE
+              >
+                <Tv className="w-3.5 h-3.5 shrink-0" />
+                <span>W Club TV</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleTogglePause}
+                title={paused ? 'Resume broadcast (Space)' : 'Pause broadcast (Space)'}
+                className="min-h-[40px] px-2 rounded-lg bg-[#161F24] hover:bg-[#1E2A30] active:translate-y-px border border-white/10 text-[11px] font-bold text-white/85 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+              >
+                {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                <span>{paused ? 'Play' : 'Pause'}</span>
+              </button>
+            </div>
+
+            {/* Remote LCD Channel Readout */}
+            <div className="rounded-lg bg-[#080D0F] border border-white/10 px-3 py-2 flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+              <span className="text-[#78FF9B] font-bold">
+                {!tvState.powered
+                  ? 'OFF'
+                  : digitBuffer
+                  ? `CH ${digitBuffer.padEnd(3, '_')}`
+                  : `CH ${formatChannelNumber(tvState.channelNumber)}`}
+              </span>
+              <span className="text-white/65 truncate">
+                {tvState.powered ? tvState.callSign : 'Standby'}
               </span>
             </div>
+          </aside>
+        )}
+      </section>
+    </div>
 
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              aria-pressed={Boolean(tvState.muted || needsSoundTap)}
-              aria-label={tvState.muted || needsSoundTap ? 'Unmute TV' : 'Mute TV'}
-              title="Mute (M)"
-              className={`min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center active:scale-95 transition-transform cursor-pointer ${
-                tvState.muted || needsSoundTap
-                  ? 'bg-[#D8B15A] border-[#F4D482] text-[#07191C]'
-                  : 'bg-white/8 hover:bg-white/15 border-white/15 text-white/85'
+    {/* COMPACT BACKGROUND TV REMOTE BAR AT z-20 (No PiP video — live show plays directly on the 3D Shop TVs & in background across all POVs) */}
+    {showQuickBar && (
+      <div
+        onPointerDown={(e) => e.stopPropagation()}
+        className="pointer-events-auto fixed top-[max(4.15rem,calc(env(safe-area-inset-top)+3.45rem))] right-3 sm:right-4 z-20 rounded-full bg-[#071619]/96 border border-[#D8B15A]/50 text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+      >
+        <div className="flex items-center gap-1 pl-2.5 pr-1.5 py-1">
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic?.(6);
+              if (!tvState.powered) {
+                handleTogglePower();
+              } else {
+                onOpen();
+              }
+            }}
+            className="flex items-center gap-1.5 text-[11px] font-bold cursor-pointer pr-1"
+            title={tvState.powered ? 'Open Shop TV & Remote' : 'Turn TV On'}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                tvState.powered ? 'bg-emerald-400' : 'bg-rose-500'
               }`}
-            >
-              {tvState.muted || needsSoundTap ? (
-                <VolumeX className="w-4 h-4" />
-              ) : (
-                <Volume2 className="w-4 h-4" />
-              )}
-            </button>
-          </div>
+            />
+            <span className="font-mono text-[#78FF9B] tabular-nums">
+              {tvState.powered ? `CH ${formatChannelNumber(tvState.channelNumber)}` : 'TV OFF'}
+            </span>
+            {tvState.powered && (
+              <span className="hidden sm:inline text-white/80 max-w-[92px] truncate font-sans font-semibold">
+                {tvState.callSign}
+              </span>
+            )}
+          </button>
 
-          {/* Primary Twin Rockers: VOL +/- | Center Zap & Info | CH +/- */}
-          <div className="grid grid-cols-3 gap-2 items-stretch">
-            {/* VOL Rocker */}
-            <div className="rounded-xl bg-[#151E24] border border-white/12 flex flex-col overflow-hidden shadow-inner">
-              <button
-                type="button"
-                onClick={() => handleVolumeStep(10)}
-                aria-label="Volume up"
-                className="flex-1 min-h-[44px] hover:bg-white/10 active:bg-white/18 flex items-center justify-center text-white cursor-pointer transition-colors"
-              >
-                <ChevronUp className="w-4 h-4" />
-              </button>
-              <div className="py-0.5 text-center font-mono text-[10px] font-bold text-white/60 tracking-wider">
-                VOL
-              </div>
-              <button
-                type="button"
-                onClick={() => handleVolumeStep(-10)}
-                aria-label="Volume down"
-                className="flex-1 min-h-[44px] hover:bg-white/10 active:bg-white/18 flex items-center justify-center text-white cursor-pointer transition-colors"
-              >
-                <ChevronDown className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Center: Zap (Random) + Info */}
-            <div className="flex flex-col gap-1.5">
-              <button
-                type="button"
-                onClick={handleShuffle}
-                title="Random channel (R)"
-                className="flex-1 min-h-[44px] rounded-xl bg-[#162026] hover:bg-[#202E36] active:translate-y-px border border-[#78FF9B]/25 text-[11px] font-bold text-[#78FF9B] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all"
-              >
-                <Shuffle className="w-3.5 h-3.5" />
-                <span>Zap</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleInfo}
-                title="Show / hide channel info (I)"
-                className={`flex-1 min-h-[44px] rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 active:translate-y-px cursor-pointer transition-all ${
-                  infoBarVisible
-                    ? 'bg-[#123D42] border-[#D8B15A]/70 text-[#F4D482]'
-                    : 'bg-[#162026] hover:bg-[#202E36] border-white/10 text-white/85'
-                }`}
-              >
-                <Info className="w-3.5 h-3.5" />
-                <span>Info</span>
-              </button>
-            </div>
-
-            {/* CH Rocker */}
-            <div className="rounded-xl bg-[#151E24] border border-[#D8B15A]/45 flex flex-col overflow-hidden shadow-inner">
-              <button
-                type="button"
-                onClick={() => handleStepChannel(1)}
-                aria-label="Channel up"
-                title="Next channel (Up arrow)"
-                className="flex-1 min-h-[44px] hover:bg-[#D8B15A]/15 active:bg-[#D8B15A]/28 flex items-center justify-center text-[#F4D482] cursor-pointer transition-colors"
-              >
-                <ChevronUp className="w-4 h-4" />
-              </button>
-              <div className="py-0.5 text-center font-mono text-[10px] font-bold text-[#F4D482] tracking-wider">
-                CH
-              </div>
+          {tvState.powered && (
+            <>
               <button
                 type="button"
                 onClick={() => handleStepChannel(-1)}
-                aria-label="Channel down"
-                title="Previous channel (Down arrow)"
-                className="flex-1 min-h-[44px] hover:bg-[#D8B15A]/15 active:bg-[#D8B15A]/28 flex items-center justify-center text-[#F4D482] cursor-pointer transition-colors"
+                aria-label="Previous channel"
+                title="CH -"
+                className="w-7 h-7 rounded-full hover:bg-white/12 text-white/85 flex items-center justify-center cursor-pointer"
               >
-                <ChevronDown className="w-4 h-4" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-            </div>
-          </div>
-
-          {/* Classic 0–9 Direct Channel Keypad */}
-          <div className="grid grid-cols-3 gap-1.5">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
               <button
-                key={digit}
                 type="button"
-                onClick={() => handleDigitPress(digit)}
-                className="min-h-[40px] rounded-lg bg-[#161F24] hover:bg-[#223038] active:translate-y-px border border-white/10 font-mono text-sm font-bold text-white tabular-nums transition-all cursor-pointer"
+                onClick={() => handleStepChannel(1)}
+                aria-label="Next channel"
+                title="CH +"
+                className="w-7 h-7 rounded-full hover:bg-white/12 text-white/85 flex items-center justify-center cursor-pointer"
               >
-                {digit}
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={handleLastChannel}
-              title="Previous channel"
-              className="min-h-[40px] rounded-lg bg-[#161F24] hover:bg-[#223038] active:translate-y-px border border-white/10 text-[11px] font-bold text-white/80 flex items-center justify-center gap-1 transition-all cursor-pointer"
-            >
-              <Undo2 className="w-3 h-3" />
-              <span>Last</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDigitPress('0')}
-              className="min-h-[40px] rounded-lg bg-[#161F24] hover:bg-[#223038] active:translate-y-px border border-white/10 font-mono text-sm font-bold text-white tabular-nums transition-all cursor-pointer"
-            >
-              0
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onTriggerHaptic?.(6);
-                blinkIr();
-                playRemoteSound(false);
-                setGuideOpen((open) => !open);
-              }}
-              aria-pressed={guideOpen}
-              title="100-Channel Guide (G)"
-              className={`min-h-[40px] rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 active:translate-y-px transition-all cursor-pointer ${
-                guideOpen
-                  ? 'bg-[#D8B15A] border-[#F4D482] text-[#07191C]'
-                  : 'bg-[#161F24] hover:bg-[#223038] border-white/10 text-[#F4D482]'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>Guide</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={needsSoundTap ? handleUnmuteTap : handleToggleMute}
+                aria-label={tvState.muted || needsSoundTap ? 'Unmute TV' : 'Mute TV'}
+                title={needsSoundTap ? 'Tap for TV Sound' : tvState.muted ? 'Unmute' : 'Mute'}
+                className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${
+                  needsSoundTap
+                    ? 'bg-[#D8B15A] text-[#07191C]'
+                    : tvState.muted
+                    ? 'bg-white/15 text-[#F4D482]'
+                    : 'hover:bg-white/12 text-white/85'
+                }`}
+              >
+                {tvState.muted || needsSoundTap ? (
+                  <VolumeX className="w-3.5 h-3.5" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </>
+          )}
 
-          {/* Utility Row: W Club TV (CH 000) + Pause/Play */}
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={tuneWClubTv}
-              className={`min-h-[40px] px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap active:translate-y-px transition-all cursor-pointer ${
-                tvState.powered && tvState.mode === 'wclub'
-                  ? 'bg-[#123D42] border-[#D8B15A] text-[#F4D482]'
-                  : 'bg-[#161F24] border-white/10 text-white/80 hover:bg-[#1E2A30]'
-              }`}
-            >
-              <Tv className="w-3.5 h-3.5 shrink-0" />
-              <span>W Club TV</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleTogglePause}
-              title={paused ? 'Resume broadcast (Space)' : 'Pause broadcast (Space)'}
-              className="min-h-[40px] px-2 rounded-lg bg-[#161F24] hover:bg-[#1E2A30] active:translate-y-px border border-white/10 text-[11px] font-bold text-white/85 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
-            >
-              {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-              <span>{paused ? 'Play' : 'Pause'}</span>
-            </button>
-          </div>
-
-          {/* Remote LCD Channel Readout */}
-          <div className="rounded-lg bg-[#080D0F] border border-white/10 px-3 py-2 flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
-            <span className="text-[#78FF9B] font-bold">
-              {!tvState.powered
-                ? 'OFF'
-                : digitBuffer
-                ? `CH ${digitBuffer.padEnd(3, '_')}`
-                : `CH ${formatChannelNumber(tvState.channelNumber)}`}
-            </span>
-            <span className="text-white/65 truncate">
-              {tvState.powered ? tvState.callSign : 'Standby'}
-            </span>
-          </div>
-        </aside>
-      </section>
-    </div>
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic?.(6);
+              onOpen();
+            }}
+            aria-label="Open Shop TV Remote"
+            title="Open TV & Remote"
+            className="h-7 px-2.5 rounded-full bg-[#D8B15A] hover:bg-[#E5C372] text-[#07191C] text-[10px] font-extrabold flex items-center gap-1 cursor-pointer"
+          >
+            <Tv className="w-3 h-3" />
+            <span>Remote</span>
+          </button>
+        </div>
+      </div>
+    )}
+    </>
   );
 });
