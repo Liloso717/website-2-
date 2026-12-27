@@ -7,6 +7,7 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
+import crypto from 'crypto';
 import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
@@ -2212,6 +2213,96 @@ function classifyGeminiApiError(error: unknown): { status: number; message: stri
   };
 }
 
+// ---------- fal image generation (owner only) ----------
+// Every call spends fal credits, so the route checks the owner's Firebase login
+// on the server. FAL_KEY must never reach browser code.
+const FAL_IMAGE_MODEL = 'fal-ai/flux/schnell';
+const FAL_IMAGE_SIZES = [
+  'square_hd',
+  'square',
+  'portrait_4_3',
+  'portrait_16_9',
+  'landscape_4_3',
+  'landscape_16_9',
+] as const;
+type FalImageSize = (typeof FAL_IMAGE_SIZES)[number];
+
+// Keep in sync with OWNER_ADMIN_EMAILS in src/firebase.ts and firestore.rules.
+const FAL_OWNER_EMAILS = ['vtro6tv@gmail.com', 'biggs717o@gmail.com'];
+const FIREBASE_PROJECT_ID = 'argon-expanse-jz37z';
+const FIREBASE_JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
+const FAL_RATE_WINDOW_MS = 60 * 60 * 1000;
+const FAL_RATE_MAX = 40;
+let falRateBucket = { count: 0, resetAt: 0 };
+
+function checkFalRateLimit(): boolean {
+  const now = Date.now();
+  if (falRateBucket.resetAt <= now) falRateBucket = { count: 0, resetAt: now + FAL_RATE_WINDOW_MS };
+  if (falRateBucket.count >= FAL_RATE_MAX) return false;
+  falRateBucket.count += 1;
+  return true;
+}
+
+type FirebaseJwk = crypto.JsonWebKey & { kid?: string };
+let firebaseJwks: { keys: FirebaseJwk[]; expiresAt: number } = { keys: [], expiresAt: 0 };
+
+async function getFirebaseJwks(): Promise<FirebaseJwk[]> {
+  if (firebaseJwks.expiresAt > Date.now()) return firebaseJwks.keys;
+  const raw = await fetchTextWithTimeout(FIREBASE_JWKS_URL);
+  firebaseJwks = {
+    keys: (JSON.parse(raw) as { keys: FirebaseJwk[] }).keys,
+    expiresAt: Date.now() + 60 * 60 * 1000,
+  };
+  return firebaseJwks.keys;
+}
+
+/** True only for an unexpired Firebase ID token, signed by Google, with a verified owner email. */
+async function isOwnerRequest(authorization: string | undefined): Promise<boolean> {
+  const parts = authorization?.match(/^Bearer (\S+)$/)?.[1]?.split('.');
+  if (parts?.length !== 3) return false;
+  let header: { alg?: string; kid?: string };
+  let claims: Record<string, unknown>;
+  try {
+    header = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+    claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+  } catch {
+    return false;
+  }
+  if (!header || !claims || header.alg !== 'RS256' || !header.kid) return false;
+  const jwk = (await getFirebaseJwks()).find((key) => key.kid === header.kid);
+  if (!jwk) return false;
+  const signed = crypto.verify(
+    'RSA-SHA256',
+    Buffer.from(`${parts[0]}.${parts[1]}`),
+    crypto.createPublicKey({ key: jwk, format: 'jwk' }),
+    Buffer.from(parts[2], 'base64url')
+  );
+  return (
+    signed &&
+    claims.aud === FIREBASE_PROJECT_ID &&
+    claims.iss === `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` &&
+    typeof claims.exp === 'number' &&
+    claims.exp * 1000 > Date.now() &&
+    claims.email_verified === true &&
+    typeof claims.email === 'string' &&
+    FAL_OWNER_EMAILS.includes(claims.email.toLowerCase())
+  );
+}
+
+async function generateFalImage(key: string, prompt: string, imageSize: FalImageSize) {
+  const { createFalClient } = await import('@fal-ai/client');
+  // No automatic retries: a repeated submit could be billed twice.
+  const fal = createFalClient({ credentials: key, retry: { maxRetries: 0 } });
+  const result = await fal.subscribe(FAL_IMAGE_MODEL, {
+    input: { prompt, image_size: imageSize, num_images: 1, output_format: 'png' },
+    timeout: 90_000,
+  });
+  return { requestId: result.requestId, imageUrl: result.data.images[0]?.url ?? null };
+}
+// ---------- end fal image generation ----------
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
@@ -2684,6 +2775,43 @@ async function startServer() {
     } catch (error) {
       const classified = classifyGeminiApiError(error);
       res.status(classified.status).json({ error: classified.message });
+    }
+  });
+
+  app.post('/api/fal/image', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      if (!(await isOwnerRequest(req.headers.authorization))) {
+        res.status(403).json({ error: 'Only the site owner can generate images.' });
+        return;
+      }
+    } catch (error) {
+      console.warn('[fal] owner check:', error instanceof Error ? error.message : error);
+      res.status(503).json({ error: "Couldn't check your login. Please try again." });
+      return;
+    }
+    const key = process.env.FAL_KEY?.trim() || '';
+    if (!key) {
+      res.status(503).json({ error: 'Image generation is not set up yet. Add FAL_KEY in Settings > Secrets.' });
+      return;
+    }
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const imageSize: FalImageSize = req.body?.imageSize ?? 'square_hd';
+    if (!prompt || prompt.length > 1500 || !FAL_IMAGE_SIZES.includes(imageSize)) {
+      res.status(400).json({ error: 'Send a prompt of 1 to 1500 characters and a valid image size.' });
+      return;
+    }
+    if (!checkFalRateLimit()) {
+      res.status(429).json({ error: 'Hourly image limit reached. Please try again later.' });
+      return;
+    }
+    try {
+      const result = await generateFalImage(key, prompt, imageSize);
+      if (!result.imageUrl) throw new Error(`no image returned (request ${result.requestId})`);
+      res.json(result);
+    } catch (error) {
+      console.warn('[fal] image:', error instanceof Error ? error.message : error);
+      res.status(502).json({ error: "The image couldn't be made. Check your fal credits, then try again." });
     }
   });
 
