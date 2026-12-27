@@ -40,36 +40,33 @@ import {
   subscribeBookingAvailability,
   subscribeTourCityRequests,
 } from '../services/community';
+import { UPCOMING_TOUR_DATES } from '../data/tourSchedule';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { CalendarDayStickyPopup } from './CalendarDayStickyPopup';
 import { playIpodSound } from '../utils/ipodSounds';
-import { UPCOMING_TOUR_DATES } from '../data/tourSchedule';
 import type { GlobeScheduledStop } from './WorldBookingMap';
+import {
+  buildLocalIso,
+  dayStickyNote,
+  EDITORIAL_MONTH_THEMES,
+  loadDayNotes,
+  pad2,
+  pastStreamEvents,
+  saveDayNotes,
+  scheduleMapStops,
+  streamMapStops,
+  toDateKey,
+  upcomingScheduleEvents,
+  type CalendarEventCategory,
+  type LiveScheduleEvent,
+} from '../services/liveSchedule';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 const WorldBookingMap = lazyWithRetry(() =>
   import('./WorldBookingMap').then((m) => ({ default: m.WorldBookingMap }))
 );
 
-export type CalendarEventCategory = 'event' | 'experience' | 'tour' | 'livestream';
 
-export interface LiveScheduleEvent {
-  id: string;
-  dateKey: string; // Local YYYY-MM-DD
-  sortTimestamp: number;
-  title: string;
-  category: CalendarEventCategory;
-  categoryLabel: string;
-  timeLabel: string;
-  locationLabel: string;
-  description: string;
-  startISO: string;
-  endISO: string;
-  externalUrl?: string;
-  externalLabel?: string;
-  isPastLivestream?: boolean;
-  durationLabel?: string;
-  viewCount?: number;
-}
+export type { CalendarEventCategory, LiveScheduleEvent };
 
 interface LiveCalendarModalProps {
   currentUser: FirebaseUser | null;
@@ -78,6 +75,18 @@ interface LiveCalendarModalProps {
   setPendingBooking: React.Dispatch<React.SetStateAction<PendingBooking | null>>;
   onTriggerHaptic: (pattern?: number | number[]) => void;
   onOpenBookMeWithDate?: (dateKey: string, city?: string) => void;
+  /** Starts with this city's sticky note open on the map */
+  initialMapNoteId?: string;
+  /** Goes straight to the booking form for `initialDateKey` */
+  startAtBooking?: boolean;
+  /** Shows one day's sticky note by itself, over whatever is behind it */
+  dayNoteOnly?: {
+    dateKey: string;
+    onClose: () => void;
+    onDayChange?: (dateKey: string) => void;
+    /** Opens the whole calendar at that day, ready to book it */
+    onRequestDate: (dateKey: string) => void;
+  };
 }
 
 const BOOKING_SERVICE_OPTIONS = [
@@ -133,60 +142,6 @@ const CATEGORY_META: Record<
   },
 };
 
-/**
- * Editorial color-blocked month themes inspired by the hanging clip calendar strip.
- * Reuses the already-optimized Artist Bio photos so zero extra media weight is added.
- */
-const EDITORIAL_MONTH_THEMES = [
-  {
-    headerBg: '#B84B6E',
-    headerText: '#FFFFFF',
-    sheetBg: '#C4E4F0',
-    sheetInk: '#162834',
-    accentDot: '#26658C',
-    photo: '/assets/aistudio/CaptureOne1272_6faa460f.jpeg',
-    photoPos: 'object-[50%_20%]',
-    caption: 'Nashville Night Sessions · Mrbiggs717o',
-  },
-  {
-    headerBg: '#234C8E',
-    headerText: '#FFFFFF',
-    sheetBg: '#F4DF6D',
-    sheetInk: '#1E1A0E',
-    accentDot: '#C25A1A',
-    photo: '/assets/aistudio/Untitled-7_859a93b1.jpeg',
-    photoPos: 'object-[46%_22%]',
-    caption: 'Broadway Lights · The W Club Biggs LLC',
-  },
-  {
-    headerBg: '#198C88',
-    headerText: '#FFFFFF',
-    sheetBg: '#F4F1E4',
-    sheetInk: '#171C22',
-    accentDot: '#198C88',
-    photo: '/assets/aistudio/Untitled-8_3384b2df.jpeg',
-    photoPos: 'object-[36%_24%]',
-    caption: 'Downtown Music City · Live Schedule',
-  },
-  {
-    headerBg: '#1E2430',
-    headerText: '#F8FAFC',
-    sheetBg: '#E7EDF6',
-    sheetInk: '#141B26',
-    accentDot: '#EE6B20',
-    photo: '/assets/aistudio/IMG_3311_658d3675.jpeg',
-    photoPos: 'object-[50%_28%]',
-    caption: 'After Hours · Studio & Stream Log',
-  },
-];
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function toDateKey(year: number, monthIndex: number, day: number): string {
-  return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
-}
 
 function formatAgendaDateHeading(dateKey: string): string {
   const [y, m, d] = dateKey.split('-').map(Number);
@@ -228,14 +183,6 @@ function formatMonthShort(year: number, monthIndex: number): string {
   });
 }
 
-function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return 'Replay';
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  if (hrs > 0) return `${hrs}h ${mins}m`;
-  if (mins > 0) return `${mins}m`;
-  return `${seconds}s`;
-}
 
 function formatViews(views: number): string {
   if (!Number.isFinite(views) || views <= 0) return '';
@@ -243,18 +190,6 @@ function formatViews(views: number): string {
   return `${views} ${views === 1 ? 'view' : 'views'}`;
 }
 
-function buildLocalIso(dateKey: string, time24: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const [hh, mm] = (time24 || '19:00').split(':').map(Number);
-  const dt = new Date(
-    y,
-    (m || 1) - 1,
-    d || 1,
-    Number.isFinite(hh) ? hh : 19,
-    Number.isFinite(mm) ? mm : 0
-  );
-  return Number.isNaN(dt.getTime()) ? new Date().toISOString() : dt.toISOString();
-}
 
 function buildIcsDateUtc(iso: string): string {
   const dt = new Date(iso);
@@ -372,9 +307,13 @@ export function LiveCalendarModal({
   setPendingBooking,
   onTriggerHaptic,
   onOpenBookMeWithDate,
+  initialMapNoteId,
+  startAtBooking = false,
+  dayNoteOnly,
 }: LiveCalendarModalProps) {
   const calendarSectionRef = useRef<HTMLElement | null>(null);
   const tourRequestSectionRef = useRef<HTMLElement | null>(null);
+  const bookingSectionRef = useRef<HTMLElement | null>(null);
   const today = useMemo(() => new Date(), []);
   const todayKey = useMemo(
     () => toDateKey(today.getFullYear(), today.getMonth(), today.getDate()),
@@ -396,18 +335,11 @@ export function LiveCalendarModal({
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() =>
     initialDateKey && /^\d{4}-\d{2}-\d{2}$/.test(initialDateKey) ? initialDateKey : todayKey
   );
-  const [stickyPopupDateKey, setStickyPopupDateKey] = useState<string | null>(null);
+  const [stickyPopupDateKey, setStickyPopupDateKey] = useState<string | null>(
+    dayNoteOnly?.dateKey ?? null
+  );
   const [personalDayNotes, setPersonalDayNotes] = useState<Record<string, string>>(() => {
-    try {
-      const raw = window.localStorage.getItem('biggs_live_calendar_sticky_notes_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') return parsed as Record<string, string>;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return {};
+    return loadDayNotes();
   });
   const [pastLivestreams, setPastLivestreams] = useState<LiveScheduleEvent[]>([]);
 
@@ -456,6 +388,15 @@ export function LiveCalendarModal({
   }, [initialDateKey]);
 
   useEffect(() => {
+    if (!startAtBooking) return;
+    // The map above loads a moment later and pushes the form down, so check again once it has
+    const timers = [80, 700].map((wait) =>
+      window.setTimeout(() => bookingSectionRef.current?.scrollIntoView({ block: 'start' }), wait)
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [startAtBooking]);
+
+  useEffect(() => {
     const unsub = subscribeTourCityRequests(
       (list) => setCityRequests(list),
       () => {}
@@ -486,42 +427,7 @@ export function LiveCalendarModal({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active) return;
-        const rawStreams: any[] = Array.isArray(data?.twitch?.recentStreams)
-          ? data.twitch.recentStreams
-          : [];
-        const mapped: LiveScheduleEvent[] = rawStreams
-          .map((vod): LiveScheduleEvent | null => {
-            const dt = new Date(vod.createdAt);
-            if (Number.isNaN(dt.getTime())) return null;
-            const dateKey = toDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
-            const lengthSec = Number(vod.lengthSeconds || 0);
-            const endDt = new Date(dt.getTime() + Math.max(60, lengthSec) * 1000);
-            const durationLabel = formatDuration(lengthSec);
-            const categoryText = vod.game ? `Category: ${vod.game}` : 'Twitch Past Livestream';
-            return {
-              id: `twitch-vod-${vod.id}`,
-              dateKey,
-              sortTimestamp: dt.getTime(),
-              title: String(vod.title || 'Twitch Past Livestream').trim(),
-              category: 'livestream',
-              categoryLabel: 'Past Livestream',
-              timeLabel: `${dt.toLocaleTimeString('en-US', {
-                hour: 'numeric',
-                minute: '2-digit',
-              })} · ${durationLabel}`,
-              locationLabel: 'Twitch · twitch.tv/biggs717o',
-              description: categoryText,
-              startISO: dt.toISOString(),
-              endISO: endDt.toISOString(),
-              externalUrl: String(vod.url || 'https://www.twitch.tv/biggs717o/videos'),
-              externalLabel: 'Watch Replay',
-              isPastLivestream: true,
-              durationLabel,
-              viewCount: Number(vod.viewCount || 0),
-            };
-          })
-          .filter((item): item is LiveScheduleEvent => Boolean(item));
-        setPastLivestreams(mapped);
+        setPastLivestreams(pastStreamEvents(data));
       })
       .catch(() => {});
 
@@ -530,55 +436,10 @@ export function LiveCalendarModal({
     };
   }, []);
 
-  const upcomingEvents = useMemo<LiveScheduleEvent[]>(() => {
-    const tourStopEvents: LiveScheduleEvent[] = UPCOMING_TOUR_DATES.filter(
-      (stop) => stop.dateKey >= todayKey
-    ).map((stop) => {
-      const startISO = buildLocalIso(stop.dateKey, stop.startTime24);
-      const endISO = buildLocalIso(stop.dateKey, stop.endTime24);
-      return {
-        id: stop.id,
-        dateKey: stop.dateKey,
-        sortTimestamp: Date.parse(startISO) || 0,
-        title: stop.title,
-        category: 'tour',
-        categoryLabel: 'Tour Date',
-        timeLabel: stop.timeLabel,
-        locationLabel: `${stop.venue} · ${stop.city}`,
-        description: stop.description,
-        startISO,
-        endISO,
-        externalUrl: stop.ticketUrl,
-        externalLabel: stop.ticketLabel,
-      };
-    });
-
-    const tourDateKeys = new Set(tourStopEvents.map((evt) => evt.dateKey));
-
-    const bookedEvents: LiveScheduleEvent[] = Object.values(availabilityByDate)
-      .filter((slot) => slot.status === 'booked' && slot.dateKey >= todayKey && !tourDateKeys.has(slot.dateKey))
-      .map((slot) => {
-        const startISO = buildLocalIso(slot.dateKey, '19:00');
-        const endISO = buildLocalIso(slot.dateKey, '22:00');
-        return {
-          id: `live-booked-${slot.dateKey}`,
-          dateKey: slot.dateKey,
-          sortTimestamp: Date.parse(startISO) || 0,
-          title: slot.publicNote?.trim() || 'Confirmed Live Booking',
-          category: 'tour',
-          categoryLabel: 'Booked',
-          timeLabel: '7:00 PM – 10:00 PM',
-          locationLabel: slot.cityLabel?.trim() || 'Location Confirmed Upon Booking',
-          description:
-            slot.publicNote?.trim() ||
-            'Confirmed live booking synced in real time on the Live Calendar.',
-          startISO,
-          endISO,
-        };
-      });
-
-    return [...tourStopEvents, ...bookedEvents].sort((a, b) => a.sortTimestamp - b.sortTimestamp);
-  }, [availabilityByDate, todayKey]);
+  const upcomingEvents = useMemo<LiveScheduleEvent[]>(
+    () => upcomingScheduleEvents(availabilityByDate, todayKey),
+    [availabilityByDate, todayKey]
+  );
 
   const allCalendarItems = useMemo<LiveScheduleEvent[]>(() => {
     return [...pastLivestreams, ...upcomingEvents].sort(
@@ -780,11 +641,7 @@ export function LiveCalendarModal({
       const next = { ...prev };
       if (note.trim()) next[dateKey] = note.trim();
       else delete next[dateKey];
-      try {
-        window.localStorage.setItem('biggs_live_calendar_sticky_notes_v1', JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
+      saveDayNotes(next);
       return next;
     });
   };
@@ -798,6 +655,7 @@ export function LiveCalendarModal({
     setCurrentMonth(shifted.getMonth());
     setSelectedDateKey(nextKey);
     setStickyPopupDateKey(nextKey);
+    dayNoteOnly?.onDayChange?.(nextKey);
     onTriggerHaptic(5);
   };
 
@@ -816,83 +674,45 @@ export function LiveCalendarModal({
     });
   };
 
-  const combinedGlobeStops = useMemo<GlobeScheduledStop[]>(() => {
-    const fromOfficialTour: GlobeScheduledStop[] = UPCOMING_TOUR_DATES.filter(
-      (stop) => stop.dateKey >= todayKey
-    ).map((stop) => ({
-      id: stop.id,
-      title: stop.title,
-      locationLabel: `${stop.venue} · ${stop.city}`,
-      cityLabel: stop.city,
-      dateKey: stop.dateKey,
-      timeLabel: stop.timeLabel,
-      status: 'booked',
-      categoryLabel: 'Official Tour Date',
-      description: stop.description,
-      startISO: buildLocalIso(stop.dateKey, stop.startTime24),
-      endISO: buildLocalIso(stop.dateKey, stop.endTime24),
-      externalUrl: stop.ticketUrl,
-      externalLabel: stop.ticketLabel,
-    }));
+  const combinedGlobeStops = useMemo<GlobeScheduledStop[]>(
+    () => scheduleMapStops(availabilityByDate, todayKey),
+    [availabilityByDate, todayKey]
+  );
 
-    const officialKeys = new Set(fromOfficialTour.map((s) => s.dateKey));
+  const pastLivestreamsForMap = useMemo<GlobeScheduledStop[]>(
+    () => streamMapStops(pastLivestreams),
+    [pastLivestreams]
+  );
 
-    const fromBooked: GlobeScheduledStop[] = Object.values(availabilityByDate)
-      .filter((slot) => slot.status === 'booked' && !officialKeys.has(slot.dateKey))
-      .map((slot) => ({
-        id: `booked-${slot.dateKey}`,
-        title: slot.publicNote?.trim() || 'Confirmed Live Booking',
-        locationLabel: slot.cityLabel?.trim() || 'Location Confirmed Upon Booking',
-        cityLabel: slot.cityLabel?.trim() || undefined,
-        dateKey: slot.dateKey,
-        status: 'booked',
-        categoryLabel: 'Confirmed Booking',
-        description:
-          slot.publicNote?.trim() || 'Confirmed live appearance locked on the Live Calendar.',
-        requestCount: slot.requestCount,
-        startISO: buildLocalIso(slot.dateKey, '19:00'),
-        endISO: buildLocalIso(slot.dateKey, '22:00'),
-      }));
-    const fromPending: GlobeScheduledStop[] = Object.values(availabilityByDate)
-      .filter((slot) => slot.status === 'pending' && Boolean(slot.cityLabel?.trim()))
-      .map((slot) => ({
-        id: `pending-${slot.dateKey}`,
-        title: slot.publicNote?.trim() || 'Pending Booking Request',
-        locationLabel: slot.cityLabel!.trim(),
-        cityLabel: slot.cityLabel!.trim(),
-        dateKey: slot.dateKey,
-        status: 'pending',
-        categoryLabel: 'Pending Hold',
-        description:
-          slot.publicNote?.trim() ||
-          `${slot.requestCount || 1} live booking ${
-            (slot.requestCount || 1) === 1 ? 'request' : 'requests'
-          } logged for this date.`,
-        requestCount: slot.requestCount,
-        startISO: buildLocalIso(slot.dateKey, '20:00'),
-        endISO: buildLocalIso(slot.dateKey, '22:00'),
-      }));
-    return [...fromOfficialTour, ...fromBooked, ...fromPending];
-  }, [availabilityByDate, todayKey]);
-
-  const pastLivestreamsForMap = useMemo<GlobeScheduledStop[]>(() => {
-    return pastLivestreams.map((evt) => ({
-      id: evt.id,
-      title: evt.title,
-      locationLabel: evt.locationLabel,
-      cityLabel: 'Twitch · Nashville, TN',
-      dateKey: evt.dateKey,
-      timeLabel: evt.timeLabel,
-      status: 'livestream',
-      categoryLabel: 'Past Livestream',
-      description: evt.description,
-      startISO: evt.startISO,
-      endISO: evt.endISO,
-      externalUrl: evt.externalUrl,
-      externalLabel: evt.externalLabel,
-      viewCount: evt.viewCount,
-    }));
-  }, [pastLivestreams]);
+  const dayPopup = (
+    <CalendarDayStickyPopup
+      dateKey={stickyPopupDateKey}
+      todayKey={todayKey}
+      formattedHeading={
+        stickyPopupDateKey ? formatAgendaDateHeading(stickyPopupDateKey) : ''
+      }
+      availabilitySlot={stickyPopupDateKey ? availabilityByDate[stickyPopupDateKey] : undefined}
+      dayEvents={stickyPopupDateKey ? eventsByDate.get(stickyPopupDateKey) || [] : []}
+      personalNote={stickyPopupDateKey ? personalDayNotes[stickyPopupDateKey] || '' : ''}
+      onSavePersonalNote={handleSavePersonalDayNote}
+      onClose={dayNoteOnly?.onClose ?? (() => setStickyPopupDateKey(null))}
+      onShiftDay={handleShiftPopupDay}
+      onOpenBookingForm={(dateKey) => {
+        if (dayNoteOnly) {
+          dayNoteOnly.onRequestDate(dateKey);
+          return;
+        }
+        handleJumpToDate(dateKey);
+        setShowBookingForm(true);
+      }}
+      onOpenBookMeWithDate={onOpenBookMeWithDate}
+      onAddEventToCalendar={handleAddToGoogleCalendar}
+      isOwnerAdmin={isOwnerAdmin}
+      ownerSaving={ownerSaving}
+      onOwnerSetStatus={handleOwnerSetStatus}
+    />
+  );
+  if (dayNoteOnly) return dayPopup;
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-20 sm:pb-4 animate-fadeIn text-[#11151E]">
@@ -929,6 +749,7 @@ export function LiveCalendarModal({
           >
             <WorldBookingMap
               blended
+              initialNoteId={initialMapNoteId}
               scheduledStops={combinedGlobeStops}
               cityRequests={cityRequests}
               pastLivestreams={pastLivestreamsForMap}
@@ -1091,87 +912,13 @@ export function LiveCalendarModal({
                 const personalNoteText = personalDayNotes[cell.dateKey]?.trim() || '';
                 const hasPersonalNote = Boolean(personalNoteText);
 
-                const getCategoryStickyStyle = (cat: CalendarEventCategory) => {
-                  if (cat === 'livestream') {
-                    return { bg: '#DFC4FE', border: '#9333EA', fold: '#C084FC', ink: '#240C4B' };
-                  }
-                  if (cat === 'experience') {
-                    return { bg: '#CBE3BE', border: '#6C9E55', fold: '#B2D39F', ink: '#172812' };
-                  }
-                  if (cat === 'tour') {
-                    return { bg: '#F394A7', border: '#C94B67', fold: '#E57A90', ink: '#301018' };
-                  }
-                  return { bg: '#81B9E4', border: '#4A8BC0', fold: '#69A6D6', ink: '#0F2233' };
-                };
-
-                // Determine the single crisp, readable sticky note shown inside this day cell
-                let cellSticky: {
-                  bg: string;
-                  border: string;
-                  fold: string;
-                  ink: string;
-                  topTag: string;
-                  subText?: string;
-                } | null = null;
-
-                if (primaryEvent) {
-                  const st = getCategoryStickyStyle(primaryEvent.category);
-                  cellSticky = {
-                    ...st,
-                    topTag:
-                      primaryEvent.category === 'livestream'
-                        ? 'LIVE'
-                        : primaryEvent.category === 'tour'
-                        ? 'TOUR'
-                        : primaryEvent.category === 'experience'
-                        ? 'EXP'
-                        : 'EVENT',
-                    subText: primaryEvent.title,
-                  };
-                } else if (!isPast && availStatus === 'booked') {
-                  cellSticky = {
-                    bg: '#F394A7',
-                    border: '#C94B67',
-                    fold: '#DF748C',
-                    ink: '#330D16',
-                    topTag: 'BOOKED',
-                    subText: availSlot?.cityLabel?.trim() || availSlot?.publicNote?.trim() || 'Show',
-                  };
-                } else if (!isPast && availStatus === 'pending') {
-                  cellSticky = {
-                    bg: '#F9B478',
-                    border: '#D67F38',
-                    fold: '#EA9E5C',
-                    ink: '#331A06',
-                    topTag: `${availSlot?.requestCount || 1} REQ`,
-                    subText: availSlot?.cityLabel?.trim() || 'Hold',
-                  };
-                } else if (!isPast && availStatus === 'blocked') {
-                  cellSticky = {
-                    bg: '#D8DCE3',
-                    border: '#8E96A5',
-                    fold: '#BFC5D0',
-                    ink: '#242933',
-                    topTag: 'HOLD',
-                  };
-                } else if (hasPersonalNote) {
-                  cellSticky = {
-                    bg: '#CBE3BE',
-                    border: '#6C9E55',
-                    fold: '#B2D39F',
-                    ink: '#172812',
-                    topTag: 'NOTE',
-                    subText: personalNoteText,
-                  };
-                } else if (!isPast) {
-                  cellSticky = {
-                    bg: '#F3E99A',
-                    border: '#CBB94E',
-                    fold: '#E3D578',
-                    ink: '#292308',
-                    topTag: 'OPEN',
-                  };
-                }
+                // The single crisp, readable sticky note shown inside this day cell
+                const cellSticky = dayStickyNote({
+                  dayEvents,
+                  isPast,
+                  slot: availSlot,
+                  personalNote: personalNoteText,
+                });
 
                 const noteTiltDeg = ((cell.day * 5) % 5) - 2;
 
@@ -1453,7 +1200,7 @@ export function LiveCalendarModal({
 
       {/* On-demand Direct Booking Request Form / Receipt (only shown when triggered from a Day Sticky or Tour Map) */}
       {(bookReceipt || (canRequestBookingOnSelected && showBookingForm)) && (
-        <section className="lg-card p-4 sm:p-5 space-y-3 animate-fadeIn">
+        <section ref={bookingSectionRef as any} className="lg-card p-4 sm:p-5 space-y-3 animate-fadeIn">
           {bookReceipt && (
             <CrumpleReceipt
               receipt={bookReceipt}
@@ -1789,28 +1536,7 @@ export function LiveCalendarModal({
       </section>
 
       {/* Interactive Pop-Up Sticky Note when clicking any calendar day */}
-      <CalendarDayStickyPopup
-        dateKey={stickyPopupDateKey}
-        todayKey={todayKey}
-        formattedHeading={
-          stickyPopupDateKey ? formatAgendaDateHeading(stickyPopupDateKey) : ''
-        }
-        availabilitySlot={stickyPopupDateKey ? availabilityByDate[stickyPopupDateKey] : undefined}
-        dayEvents={stickyPopupDateKey ? eventsByDate.get(stickyPopupDateKey) || [] : []}
-        personalNote={stickyPopupDateKey ? personalDayNotes[stickyPopupDateKey] || '' : ''}
-        onSavePersonalNote={handleSavePersonalDayNote}
-        onClose={() => setStickyPopupDateKey(null)}
-        onShiftDay={handleShiftPopupDay}
-        onOpenBookingForm={(dateKey) => {
-          handleJumpToDate(dateKey);
-          setShowBookingForm(true);
-        }}
-        onOpenBookMeWithDate={onOpenBookMeWithDate}
-        onAddEventToCalendar={handleAddToGoogleCalendar}
-        isOwnerAdmin={isOwnerAdmin}
-        ownerSaving={ownerSaving}
-        onOwnerSetStatus={handleOwnerSetStatus}
-      />
+      {dayPopup}
     </div>
   );
 }

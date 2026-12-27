@@ -243,6 +243,7 @@ export function CalendarDayStickyPopup({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
           onClick={onClose}
+          data-villa-submodal="true"
           className="fixed inset-0 z-[1250] bg-black/65 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
