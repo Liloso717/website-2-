@@ -1050,6 +1050,43 @@
         "createdAt"
       ]
     },
+    "VillaAd": {
+      "title": "VillaAd",
+      "description": "Sponsor ad on the 3D villa's billboard or signs, put up by the owner (zero PII)",
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string",
+          "enum": ["billboard", "street-sign", "studio-banner"]
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 110
+        },
+        "websiteUrl": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "maxLength": 400000
+        },
+        "endsOn": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["spaceId", "brandName", "updatedAt"]
+    },
     "VoiceRoomParticipant": {
       "title": "VoiceRoomParticipant",
       "description": "Live participant currently inside the Clubhouse / Spaces voice room with their own profile picture and speaking/listening state",
@@ -2187,6 +2224,10 @@
     "/site_sponsors/{sponsorId}": {
       "schema": "SiteSponsor",
       "description": "Public brand sponsor cards featured in the main page top frame slot"
+    },
+    "/villa_ads/{spaceId}": {
+      "schema": "VillaAd",
+      "description": "Sponsor ads on the 3D villa's billboard and signs, written by the owner only"
     },
     "/voice_room_participants/{participantId}": {
       "schema": "VoiceRoomParticipant",

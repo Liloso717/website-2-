@@ -325,6 +325,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
       { id: 'cereal', label: 'Cereal Bowl', zone: 'studio' },
       { id: 'mancave', label: 'Man Cave', zone: 'studio' },
       { id: 'truck', label: 'Lifted Dually', zone: 'studio' },
+      { id: 'studio-banner', label: 'Studio Banner', zone: 'studio' },
     ],
   },
   {
@@ -368,6 +369,8 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
       { id: 'front', label: 'Front', zone: 'outside' },
       { id: 'above', label: 'Above', zone: 'outside' },
       { id: 'cars', label: 'Driveway', zone: 'outside' },
+      { id: 'billboard', label: 'Billboard', zone: 'outside' },
+      { id: 'street-sign', label: 'Street Sign', zone: 'outside' },
     ],
   },
 ];

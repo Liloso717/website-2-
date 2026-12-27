@@ -45,6 +45,7 @@ import {
   subscribeArtistTips,
 } from '../services/community';
 import { playIpodSound } from '../utils/ipodSounds';
+import { VillaAdSpacesAdmin } from './VillaAdSpacesAdmin';
 
 interface AdminInboxModalProps {
   currentUser: FirebaseUser | null;
@@ -1074,6 +1075,7 @@ export function AdminInboxModal({
       {/* ===================================================================== */}
       {activeTab === 'ads' && (
         <div className="space-y-4">
+          <VillaAdSpacesAdmin />
           <section className="space-y-2.5">
             <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-[#FF9E5E] font-semibold flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5" />

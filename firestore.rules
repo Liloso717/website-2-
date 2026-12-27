@@ -592,6 +592,21 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
 
+    // Entity Validation: VillaAd (Public ad on the 3D villa's billboard or signs — zero PII)
+    function isValidVillaAd(data) {
+      return data.keys().hasAll(['spaceId', 'brandName', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'spaceId', 'brandName', 'tagline', 'websiteUrl', 'imageDataUrl', 'endsOn', 'updatedAt'
+             ]) &&
+             data.spaceId in ['billboard', 'street-sign', 'studio-banner'] &&
+             data.brandName is string && data.brandName.size() > 0 && data.brandName.size() <= 60 &&
+             (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 110)) &&
+             (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 240 && data.websiteUrl.matches('^https?://.*'))) &&
+             (!('imageDataUrl' in data) || (data.imageDataUrl is string && data.imageDataUrl.size() <= 400000 && data.imageDataUrl.matches('^data:image/jpeg;base64,.*'))) &&
+             (!('endsOn' in data) || isValidDateKey(data.endsOn)) &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
     // Entity Validation: SiteSponsor (Public main-page frame showcase — zero PII)
     function isValidSiteSponsor(data) {
       return data.keys().hasAll([
@@ -1597,6 +1612,15 @@ service cloud.firestore {
                     incoming().sponsorId == existing().sponsorId &&
                     incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(sponsorId) && isAdmin();
+    }
+
+    // Ads on the 3D villa's billboard and signs. Everyone sees them, only the owner puts them up or takes them down.
+    match /villa_ads/{spaceId} {
+      allow read: if true;
+      allow create, update: if isAdmin() &&
+                    incoming().spaceId == spaceId &&
+                    isValidVillaAd(incoming());
+      allow delete: if isAdmin();
     }
 
     // Live Clubhouse / Spaces Voice Room Participants (Public live presence, zero PII)

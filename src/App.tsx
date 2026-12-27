@@ -4384,7 +4384,10 @@ export default function App() {
 
   // Book Me, shown as its own page or opened by Biggs inside the villa
   const renderTourModal = (
-    start: Pick<TourModalProps, 'initialSubView' | 'initialFolderId' | 'quickBookingOnly'>
+    start: Pick<
+      TourModalProps,
+      'initialSubView' | 'initialFolderId' | 'initialSponsorPlacement' | 'quickBookingOnly'
+    >
   ) => (
     <TourModal
       currentUser={currentUser}
@@ -5179,8 +5182,13 @@ export default function App() {
                       {...dressUpPlayerProps}
                     />
                   )}
-                  renderBooking={({ folderId, quick }) =>
-                    renderTourModal({ initialFolderId: folderId, quickBookingOnly: quick })
+                  renderBooking={({ folderId, sponsorPlacement, quick }) =>
+                    renderTourModal({
+                      initialFolderId: folderId,
+                      initialSubView: sponsorPlacement ? 'sponsor' : undefined,
+                      initialSponsorPlacement: sponsorPlacement,
+                      quickBookingOnly: quick,
+                    })
                   }
                   renderPage={(page, { item, onClose, onBookDate }) =>
                     page === 'media' ? (

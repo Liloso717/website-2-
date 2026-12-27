@@ -7,6 +7,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { VILLA_AD_PLACEMENTS, VILLA_AD_SPACES } from '../../room3d/adSpaces';
 import { BIZ_CONTACT, submitSiteSponsorBooking } from '../../services/community';
 import { type SiteSponsor, SiteSponsorAccent, type SiteSponsorTier } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
@@ -248,7 +249,11 @@ export function SponsorView({
                   },
                 ],
                 totalLabel: 'SLOT STATUS',
-                totalAmount: includesTopFrame ? 'LIVE ON SITE' : 'CONFIRMED',
+                totalAmount: includesTopFrame
+                  ? 'LIVE ON SITE'
+                  : sponsorPlacementZones.some((zone) => VILLA_AD_PLACEMENTS.includes(zone))
+                  ? 'REQUEST SENT'
+                  : 'CONFIRMED',
                 statusLabel: includesTopFrame
                   ? 'Published Live + Chosen Placements Logged'
                   : 'Custom Sponsor Placement Logged · Management Notified',
@@ -282,6 +287,7 @@ export function SponsorView({
                 'Live Calendar & Tour Map',
                 'WClub Community Hub',
                 'Avatar Digital Closet',
+                ...VILLA_AD_PLACEMENTS,
                 'Custom Placement',
               ].map((zone) => {
                 const selected = sponsorPlacementZones.includes(zone);
@@ -295,6 +301,18 @@ export function SponsorView({
                 );
               })}
             </div>
+            {VILLA_AD_SPACES.some((space) => sponsorPlacementZones.includes(space.placement)) && (
+              <div className="rounded-xl bg-[#F5F4F0] border border-black/8 px-3.5 py-2.5 text-[13px] text-[#2C2823] space-y-1">
+                {VILLA_AD_SPACES.filter((space) => sponsorPlacementZones.includes(space.placement)).map((space) => (
+                  <p key={space.id}>
+                    <strong>{space.label}:</strong> {space.where} Artwork size {space.width} × {space.height}.
+                  </p>
+                ))}
+                <p>
+                  Ads in the 3D villa go up once Biggs approves them. Email your artwork to {BIZ_CONTACT.email}.
+                </p>
+              </div>
+            )}
             {sponsorPlacementZones.includes('Custom Placement') && (
               <div className="pt-1">
                 <label className="block text-xs font-bold text-[#1E1B18] mb-1">
