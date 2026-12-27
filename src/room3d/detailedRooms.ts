@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 
 // Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
@@ -65,6 +66,8 @@ export interface DetailedRoomsHandle {
  * They always take the taps, which is far quicker to check.
  */
 export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoomsOptions): DetailedRoomsHandle {
+  const isMobile = isMobileOrLowMemDevice();
+  const anisotropy = isMobile ? 2 : 4;
   let disposed = false;
   const wind = { time: { value: 0 }, amount: { value: 0 } };
   const owned = new Set<THREE.Material>();
@@ -121,6 +124,7 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
   };
 
   const drop = (scene: THREE.Object3D) => {
+    scene.removeFromParent();
     const materials = new Set<THREE.Material>();
     scene.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
@@ -128,10 +132,16 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
       materials.add((o as THREE.Mesh).material as THREE.Material);
     });
     const kept = new Set(Object.values(shared));
+    const pictures = new Set<THREE.Texture>();
     materials.forEach((mat) => {
       if (kept.has(mat)) return;
-      [mat.map, mat.normalMap].forEach((tex) => tex?.dispose());
+      [mat.map, mat.normalMap].forEach((tex) => tex && pictures.add(tex));
       mat.dispose();
+    });
+    pictures.forEach((tex) => {
+      // Phones only give the memory back once the picture itself is closed
+      (tex.image as Partial<ImageBitmap> | undefined)?.close?.();
+      tex.dispose();
     });
   };
 
@@ -166,12 +176,12 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
             own.dispose();
             mesh.material = other;
           } else {
-            if (own.map) own.map.anisotropy = 4;
-            if (own.normalMap) own.normalMap.anisotropy = 4;
+            if (own.map) own.map.anisotropy = anisotropy;
+            if (own.normalMap) own.normalMap.anisotropy = anisotropy;
             dress(own, entry.area);
           }
           if (!shared[own.name]) materials.add(mesh.material as THREE.MeshStandardMaterial);
-          mesh.castShadow = own.name !== 'lamp';
+          mesh.castShadow = !isMobile && own.name !== 'lamp';
           mesh.receiveShadow = true;
           mesh.raycast = () => {};
         });

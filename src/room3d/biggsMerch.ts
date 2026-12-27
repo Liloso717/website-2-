@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getShopCatalog, type ShopProduct } from '../services/shopifyShop';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 import type { BiggsBody, BodyArea } from './biggsBody';
 
 /**
@@ -11,9 +12,12 @@ import type { BiggsBody, BodyArea } from './biggsBody';
 
 // Bump ?v= whenever merch.glb is rebuilt, so phones skip the cached copy.
 const CLOTHES_URL = '/assets/biggs-3d/merch.glb?v=2';
-const PHOTO_SIZE = 1024;
 const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
+
+function getPhotoSize(): number {
+  return isMobileOrLowMemDevice() ? 512 : 768;
+}
 
 export type MerchPart = 'top' | 'bottom' | 'under' | 'head';
 type Face = 'front' | 'back';
@@ -95,8 +99,9 @@ function readPhoto(url: string, src: string): (MerchPhoto & { piece: string }) |
 
 /** How this product is worn in 3D, or null if its blank has no 3D shape yet */
 export function getWearableMerch(product: ShopProduct): WearableMerch | null {
+  const photoSize = getPhotoSize();
   const photos = (product.images ?? [])
-    .map((img) => readPhoto(img.url, `${img.proxyUrl}${img.proxyUrl.includes('?') ? '&' : '?'}w=${PHOTO_SIZE}`))
+    .map((img) => readPhoto(img.url, `${img.proxyUrl}${img.proxyUrl.includes('?') ? '&' : '?'}w=${photoSize}`))
     .filter((p): p is MerchPhoto & { piece: string } => p !== null);
   if (!photos.length) return null;
   const { piece } = photos[0];
@@ -118,28 +123,150 @@ export function getWearableMerch(product: ShopProduct): WearableMerch | null {
 }
 
 // ---------------------------------------------------------------- shapes and photos
-let shapes: Promise<Map<string, THREE.SkinnedMesh>> | null = null;
+// Cache ONLY the raw compressed GLB bytes (~1.3 MB) — never share live Three.js
+// geometries/textures across separate WebGLRenderer contexts or hold all 48 maps in GPU RAM.
+let clothesBuffer: Promise<ArrayBuffer> | null = null;
 const plain = (name: string) => name.replace(/[^a-z0-9]/gi, '').toLowerCase();
 
-function loadShapes(): Promise<Map<string, THREE.SkinnedMesh>> {
-  shapes ??= new Promise<Map<string, THREE.SkinnedMesh>>((resolve, reject) => {
-    new GLTFLoader().load(
-      CLOTHES_URL,
+function loadClothesBuffer(): Promise<ArrayBuffer> {
+  clothesBuffer ??= fetch(CLOTHES_URL)
+    .then((res) => {
+      if (!res.ok) throw new Error(`Failed to fetch merch shapes (${res.status})`);
+      return res.arrayBuffer();
+    })
+    .catch((error) => {
+      clothesBuffer = null; // try again next time
+      throw error;
+    });
+  return clothesBuffer;
+}
+
+function disposeTextureAndBacking(tex: THREE.Texture | null | undefined): void {
+  if (!tex) return;
+  const img = tex.image as (HTMLCanvasElement | ImageBitmap | undefined);
+  if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+    releaseCanvas(img);
+  } else if (img && typeof (img as ImageBitmap).close === 'function') {
+    try {
+      (img as ImageBitmap).close();
+    } catch {
+      // Ignore already-closed ImageBitmap
+    }
+  }
+  tex.dispose();
+}
+
+function shrinkMap(tex: THREE.Texture | null | undefined, maxSize: number, anisotropy: number): void {
+  if (!tex) return;
+  tex.anisotropy = Math.min(tex.anisotropy || anisotropy, anisotropy);
+  const img = tex.image as (HTMLImageElement | ImageBitmap | HTMLCanvasElement | undefined);
+  if (!img) return;
+  const w = (img as HTMLImageElement).naturalWidth || img.width || 0;
+  const h = (img as HTMLImageElement).naturalHeight || img.height || 0;
+  const largest = Math.max(w, h);
+  if (!largest || largest <= maxSize) return;
+  const scale = maxSize / largest;
+  const nw = Math.max(1, Math.round(w * scale));
+  const nh = Math.max(1, Math.round(h * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = nw;
+  canvas.height = nh;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    releaseCanvas(canvas);
+    return;
+  }
+  ctx.drawImage(img as CanvasImageSource, 0, 0, nw, nh);
+  if (typeof (img as ImageBitmap).close === 'function') {
+    try {
+      (img as ImageBitmap).close();
+    } catch {
+      // Ignore already-closed ImageBitmap
+    }
+  }
+  tex.image = canvas;
+  tex.needsUpdate = true;
+}
+
+interface ExtractedShape {
+  geometry: THREE.BufferGeometry;
+  boneInverses: THREE.Matrix4[];
+  normalMap: THREE.Texture | null;
+  aoMap: THREE.Texture | null;
+}
+
+/**
+ * Parses merch.glb for ONLY the requested garment keys so each WebGL context owns
+ * its own isolated GPU resources and immediately disposes the ~44 unused textures.
+ */
+async function extractShapes(wantedKeys: Set<string>): Promise<Map<string, ExtractedShape>> {
+  const buf = await loadClothesBuffer();
+  const isMobile = isMobileOrLowMemDevice();
+  const maxMapSize = isMobile ? 256 : 512;
+  const anisotropy = isMobile ? 2 : 4;
+
+  return new Promise<Map<string, ExtractedShape>>((resolve, reject) => {
+    new GLTFLoader().parse(
+      buf.slice(0),
+      '',
       (gltf) => {
-        const found = new Map<string, THREE.SkinnedMesh>();
+        const picked = new Map<string, ExtractedShape>();
+        const keptGeos = new Set<THREE.BufferGeometry>();
+        const keptTex = new Set<THREE.Texture>();
+        const allMeshes: THREE.Mesh[] = [];
+
         gltf.scene.traverse((o) => {
-          if ((o as THREE.SkinnedMesh).isSkinnedMesh) found.set(plain(o.name), o as THREE.SkinnedMesh);
+          if ((o as THREE.Mesh).isMesh) allMeshes.push(o as THREE.Mesh);
         });
-        resolve(found);
+
+        for (const m of allMeshes) {
+          if ((m as THREE.SkinnedMesh).isSkinnedMesh) {
+            const sm = m as THREE.SkinnedMesh;
+            const key = plain(sm.name);
+            if (wantedKeys.has(key) && !picked.has(key)) {
+              const mat = sm.material as THREE.MeshStandardMaterial;
+              const normalMap = (mat?.normalMap as THREE.Texture | null) ?? null;
+              const aoMap = (mat?.aoMap as THREE.Texture | null) ?? null;
+              shrinkMap(normalMap, maxMapSize, anisotropy);
+              shrinkMap(aoMap, maxMapSize, anisotropy);
+              keptGeos.add(sm.geometry);
+              if (normalMap) keptTex.add(normalMap);
+              if (aoMap) keptTex.add(aoMap);
+              picked.set(key, {
+                geometry: sm.geometry,
+                boneInverses: sm.skeleton.boneInverses,
+                normalMap,
+                aoMap,
+              });
+            }
+          }
+        }
+
+        // Immediately dispose every unused geometry, material, skeleton, and texture
+        const seenMats = new Set<THREE.Material>();
+        for (const m of allMeshes) {
+          if (!keptGeos.has(m.geometry)) m.geometry?.dispose();
+          if ((m as THREE.SkinnedMesh).isSkinnedMesh) {
+            (m as THREE.SkinnedMesh).skeleton?.dispose();
+          }
+          if (Array.isArray(m.material)) m.material.forEach((mat) => seenMats.add(mat));
+          else if (m.material) seenMats.add(m.material as THREE.Material);
+        }
+        const unusedTex = new Set<THREE.Texture>();
+        seenMats.forEach((mat) => {
+          const sm = mat as THREE.MeshStandardMaterial;
+          [sm.map, sm.normalMap, sm.roughnessMap, sm.metalnessMap, sm.aoMap, sm.emissiveMap].forEach((tex) => {
+            if (tex && !keptTex.has(tex)) unusedTex.add(tex);
+          });
+          mat.dispose();
+        });
+        unusedTex.forEach((tex) => disposeTextureAndBacking(tex));
+
+        resolve(picked);
       },
-      undefined,
       reject
     );
-  }).catch((error) => {
-    shapes = null; // try again next time
-    throw error;
   });
-  return shapes;
 }
 
 interface Photo {
@@ -149,6 +276,7 @@ interface Photo {
 }
 
 async function loadPhoto(src: string): Promise<Photo> {
+  const size = getPhotoSize();
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.decoding = 'async';
@@ -157,30 +285,37 @@ async function loadPhoto(src: string): Promise<Photo> {
     el.src = src;
   });
   const canvas = document.createElement('canvas');
-  canvas.width = PHOTO_SIZE;
-  canvas.height = PHOTO_SIZE;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('No canvas');
+  if (!ctx) {
+    releaseCanvas(canvas);
+    throw new Error('No canvas');
+  }
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
-  ctx.drawImage(img, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(img, 0, 0, size, size);
 
   const small = document.createElement('canvas');
   small.width = small.height = 60;
   let top = 0;
-  const look = small.getContext('2d', { willReadFrequently: true });
-  if (look) {
-    look.drawImage(canvas, 0, 0, 60, 60);
-    const { data } = look.getImageData(0, 0, 60, 60);
-    const differs = (i: number) => Math.abs(data[i] - data[0]) + Math.abs(data[i + 1] - data[1]) + Math.abs(data[i + 2] - data[2]) > 40;
-    for (let y = 0; y < 60; y++) {
-      let n = 0;
-      for (let x = 0; x < 60; x++) if (differs((y * 60 + x) * 4)) n++;
-      if (n >= 3) {
-        top = y / 60;
-        break;
+  try {
+    const look = small.getContext('2d', { willReadFrequently: true });
+    if (look) {
+      look.drawImage(canvas, 0, 0, 60, 60);
+      const { data } = look.getImageData(0, 0, 60, 60);
+      const differs = (i: number) => Math.abs(data[i] - data[0]) + Math.abs(data[i + 1] - data[1]) + Math.abs(data[i + 2] - data[2]) > 40;
+      for (let y = 0; y < 60; y++) {
+        let n = 0;
+        for (let x = 0; x < 60; x++) if (differs((y * 60 + x) * 4)) n++;
+        if (n >= 3) {
+          top = y / 60;
+          break;
+        }
       }
     }
+  } finally {
+    releaseCanvas(small);
   }
   return { canvas, top };
 }
@@ -209,55 +344,26 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
   let turn = 0;
   let worn: THREE.SkinnedMesh[] = [];
   let count = 0;
+  const isMobile = isMobileOrLowMemDevice();
   const reach = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.7);
 
   const drop = (meshes: THREE.SkinnedMesh[]) => {
+    const seenGeo = new Set<THREE.BufferGeometry>();
+    const seenTex = new Set<THREE.Texture>();
     meshes.forEach((mesh) => {
       mesh.removeFromParent();
-      const mat = mesh.material as THREE.Material;
-      mat.map?.dispose();
-      mat.dispose();
-      mesh.skeleton.dispose();
+      if (mesh.geometry) seenGeo.add(mesh.geometry);
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      if (mat) {
+        [mat.map, mat.normalMap, mat.aoMap].forEach((tex) => {
+          if (tex) seenTex.add(tex);
+        });
+        mat.dispose();
+      }
+      mesh.skeleton?.dispose();
     });
-  };
-
-  const build = async (item: WearableMerch): Promise<THREE.SkinnedMesh[]> => {
-    const same = item.photos.front.src === item.photos.back.src;
-    const [found, front, back] = await Promise.all([
-      loadShapes(),
-      loadPhoto(item.photos.front.src),
-      same ? null : loadPhoto(item.photos.back.src),
-    ]);
-    return (['front', 'back'] as Face[]).map((face) => {
-      const { blank, view } = item.photos[face];
-      const photo = (face === 'back' && back) || front;
-      // This blank is photographed two ways: worn, or laid flat lower in the picture
-      const flat = item.piece === 'football' && photo.top > 0.1 ? '-flat' : '';
-      const shape = found.get(plain(`${item.piece}|${blank}${flat}:${same ? face : view}`));
-      if (!shape) throw new Error(`No shape for ${blank} ${view}`);
-      const map = new THREE.CanvasTexture(photo.canvas);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.flipY = false;
-      map.anisotropy = 4;
-      const mesh = new THREE.SkinnedMesh(
-        shape.geometry,
-        new THREE.MeshStandardMaterial({
-          map,
-          // The folds are baked with the shape, so every product cut the same way gets them
-          normalMap: (shape.material as THREE.Material).normalMap ?? null,
-          normalScale: new THREE.Vector2(1.15, -1.15),
-          aoMap: (shape.material as THREE.Material).aoMap ?? null,
-          roughness: 0.84,
-          side: THREE.DoubleSide,
-        })
-      );
-      mesh.name = `Merch ${item.itemId} ${face}`;
-      mesh.bind(new THREE.Skeleton(body.bones, shape.skeleton.boneInverses), new THREE.Matrix4());
-      mesh.boundingSphere = reach;
-      mesh.castShadow = true;
-      mesh.raycast = () => {};
-      return mesh;
-    });
+    seenGeo.forEach((geo) => geo.dispose());
+    seenTex.forEach((tex) => disposeTextureAndBacking(tex));
   };
 
   return {
@@ -268,14 +374,126 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
       items.forEach((item) => byPart.set(item.part, item));
       if (byPart.has('bottom')) byPart.delete('under');
       const chosen = [...byPart.values()];
-      const built = await Promise.all(
-        chosen.map((item) => build(item).then((meshes) => ({ item, meshes })).catch(() => null))
-      );
-      const ready = built.filter((b): b is { item: WearableMerch; meshes: THREE.SkinnedMesh[] } => b !== null);
-      if (mine !== turn) {
-        ready.forEach((b) => drop(b.meshes));
+
+      if (chosen.length === 0) {
+        drop(worn);
+        worn = [];
+        count = 0;
+        body.cover([]);
+        body.setShirtRoom(0);
         return [];
       }
+
+      // 1. Load photos first so we know exact flat/worn shape keys needed
+      const loadedItems = await Promise.all(
+        chosen.map(async (item) => {
+          const same = item.photos.front.src === item.photos.back.src;
+          try {
+            const [front, back] = await Promise.all([
+              loadPhoto(item.photos.front.src),
+              same ? Promise.resolve(null) : loadPhoto(item.photos.back.src),
+            ]);
+            const keys = (['front', 'back'] as Face[]).map((face) => {
+              const { blank, view } = item.photos[face];
+              const photo = (face === 'back' && back) || front;
+              const flat = item.piece === 'football' && photo.top > 0.1 ? '-flat' : '';
+              return { face, photo, key: plain(`${item.piece}|${blank}${flat}:${same ? face : view}`) };
+            });
+            return { item, front, back, keys };
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      const valid = loadedItems.filter((x): x is NonNullable<typeof x> => x !== null);
+      const releaseLoadedPhotos = (list: typeof valid) => {
+        list.forEach((entry) => {
+          releaseCanvas(entry.front.canvas);
+          if (entry.back) releaseCanvas(entry.back.canvas);
+        });
+      };
+
+      if (mine !== turn || valid.length === 0) {
+        releaseLoadedPhotos(valid);
+        if (mine === turn) {
+          drop(worn);
+          worn = [];
+          count = 0;
+          body.cover([]);
+          body.setShirtRoom(0);
+        }
+        return [];
+      }
+
+      // 2. Parse merch.glb once for ONLY the shapes needed by this outfit
+      const wantedKeys = new Set<string>();
+      valid.forEach((entry) => entry.keys.forEach((k) => wantedKeys.add(k.key)));
+
+      let extracted: Map<string, ExtractedShape>;
+      try {
+        extracted = await extractShapes(wantedKeys);
+      } catch {
+        releaseLoadedPhotos(valid);
+        return [];
+      }
+
+      const disposeExtracted = (usedKeys: Set<string>) => {
+        extracted.forEach((shape, key) => {
+          if (usedKeys.has(key)) return;
+          shape.geometry.dispose();
+          disposeTextureAndBacking(shape.normalMap);
+          disposeTextureAndBacking(shape.aoMap);
+        });
+      };
+
+      if (mine !== turn) {
+        releaseLoadedPhotos(valid);
+        disposeExtracted(new Set());
+        return [];
+      }
+
+      const usedShapeKeys = new Set<string>();
+      const ready: { item: WearableMerch; meshes: THREE.SkinnedMesh[] }[] = [];
+
+      for (const entry of valid) {
+        const missing = entry.keys.some((k) => !extracted.has(k.key));
+        if (missing) {
+          releaseCanvas(entry.front.canvas);
+          if (entry.back) releaseCanvas(entry.back.canvas);
+          continue;
+        }
+        const meshes = entry.keys.map(({ face, photo, key }) => {
+          const shape = extracted.get(key)!;
+          usedShapeKeys.add(key);
+          const map = new THREE.CanvasTexture(photo.canvas);
+          map.colorSpace = THREE.SRGBColorSpace;
+          map.flipY = false;
+          map.anisotropy = isMobile ? 2 : 4;
+          const mesh = new THREE.SkinnedMesh(
+            shape.geometry,
+            new THREE.MeshStandardMaterial({
+              map,
+              // The folds are baked with the shape, so every product cut the same way gets them
+              normalMap: shape.normalMap,
+              normalScale: new THREE.Vector2(1.15, -1.15),
+              aoMap: shape.aoMap,
+              roughness: 0.84,
+              side: THREE.DoubleSide,
+            })
+          );
+          mesh.name = `Merch ${entry.item.itemId} ${face}`;
+          mesh.bind(new THREE.Skeleton(body.bones, shape.boneInverses), new THREE.Matrix4());
+          mesh.boundingSphere = reach;
+          mesh.castShadow = !isMobile;
+          mesh.raycast = () => {};
+          return mesh;
+        });
+        ready.push({ item: entry.item, meshes });
+      }
+
+      disposeExtracted(usedShapeKeys);
+
       drop(worn);
       worn = ready.flatMap((b) => b.meshes);
       count = ready.length;
@@ -289,6 +507,7 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
       turn++;
       drop(worn);
       worn = [];
+      count = 0;
     },
   };
 }

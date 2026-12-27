@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 
 /**
  * Biggs's sculpted 3D body, made from his own picture and fitted to the joints in buildCharacter.ts by
@@ -10,6 +11,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const BODY_URL = '/assets/biggs-3d/body.glb?v=3';
 
 export type BodyArea = 'Belly' | 'Chest' | 'Deltoid' | 'Arm' | 'Shorts' | 'Leg' | 'Shoe';
+
+export interface LoadBiggsBodyOptions {
+  /** Cap texture width/height in px to keep GPU RAM low on mobile/tablet devices. */
+  maxTextureSize?: number;
+}
 
 export interface BiggsBody {
   /** Face, locs and shades */
@@ -30,21 +36,131 @@ export interface BiggsBody {
   dispose: () => void;
 }
 
+function disposeTextureBacking(tex: THREE.Texture | null | undefined): void {
+  if (!tex) return;
+  const img = tex.image as (HTMLCanvasElement | ImageBitmap | undefined);
+  if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+    releaseCanvas(img);
+  } else if (img && typeof (img as ImageBitmap).close === 'function') {
+    try {
+      (img as ImageBitmap).close();
+    } catch {
+      // Ignore already-closed ImageBitmap
+    }
+  }
+  tex.dispose();
+}
+
+function shrinkTextureIfNeeded(
+  tex: THREE.Texture | null | undefined,
+  maxSize: number,
+  anisotropy: number,
+  createdCanvases: HTMLCanvasElement[]
+): void {
+  if (!tex) return;
+  tex.anisotropy = Math.min(tex.anisotropy || anisotropy, anisotropy);
+  const img = tex.image as (HTMLImageElement | ImageBitmap | HTMLCanvasElement | undefined);
+  if (!img) return;
+  const w = (img as HTMLImageElement).naturalWidth || img.width || 0;
+  const h = (img as HTMLImageElement).naturalHeight || img.height || 0;
+  const largest = Math.max(w, h);
+  if (!largest || largest <= maxSize) return;
+  const scale = maxSize / largest;
+  const nw = Math.max(1, Math.round(w * scale));
+  const nh = Math.max(1, Math.round(h * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = nw;
+  canvas.height = nh;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    releaseCanvas(canvas);
+    return;
+  }
+  ctx.drawImage(img as CanvasImageSource, 0, 0, nw, nh);
+  if (typeof (img as ImageBitmap).close === 'function') {
+    try {
+      (img as ImageBitmap).close();
+    } catch {
+      // Ignore already-closed ImageBitmap
+    }
+  }
+  tex.image = canvas;
+  tex.needsUpdate = true;
+  createdCanvases.push(canvas);
+}
+
+function collectMaterialTextures(mat: THREE.Material): (THREE.Texture | null | undefined)[] {
+  const m = mat as THREE.MeshStandardMaterial;
+  return [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap];
+}
+
 /** Hangs the body on `joints` (by name) under `root`. Null if it can't be loaded, so the simple Biggs stays. */
 export function loadBiggsBody(
   root: THREE.Object3D,
-  joints: Record<string, THREE.Object3D>
+  joints: Record<string, THREE.Object3D>,
+  options?: LoadBiggsBodyOptions
 ): Promise<BiggsBody | null> {
+  const isMobile = isMobileOrLowMemDevice();
+  const maxTextureSize = options?.maxTextureSize ?? (isMobile ? 512 : 1024);
+  const anisotropy = isMobile ? 2 : 4;
+
   return new Promise((resolve) => {
     new GLTFLoader().load(
       BODY_URL,
       (gltf) => {
+        const createdCanvases: HTMLCanvasElement[] = [];
+        const found: THREE.SkinnedMesh[] = [];
+        const cleanupAll = () => {
+          found.forEach((mesh) => {
+            mesh.removeFromParent();
+            mesh.geometry?.dispose();
+            mesh.skeleton?.dispose();
+          });
+          const seenMats = new Set<THREE.Material>();
+          gltf.scene.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (m.isMesh) {
+              m.geometry?.dispose();
+              if (Array.isArray(m.material)) m.material.forEach((mat) => seenMats.add(mat));
+              else if (m.material) seenMats.add(m.material as THREE.Material);
+            }
+          });
+          found.forEach((mesh) => {
+            if (Array.isArray(mesh.material)) mesh.material.forEach((mat) => seenMats.add(mat));
+            else if (mesh.material) seenMats.add(mesh.material as THREE.Material);
+          });
+          const seenTex = new Set<THREE.Texture>();
+          seenMats.forEach((mat) => {
+            collectMaterialTextures(mat).forEach((tex) => {
+              if (tex) seenTex.add(tex);
+            });
+            mat.dispose();
+          });
+          seenTex.forEach((tex) => disposeTextureBacking(tex));
+          createdCanvases.forEach((c) => releaseCanvas(c));
+          createdCanvases.length = 0;
+        };
+
         try {
           const parts: Record<string, THREE.Object3D> = {};
-          const found: THREE.SkinnedMesh[] = [];
           gltf.scene.traverse((o) => {
             if ((o as THREE.SkinnedMesh).isSkinnedMesh) found.push(o as THREE.SkinnedMesh);
           });
+          // Downscale oversized embedded textures before first GPU upload (66.5 MB -> ~4-12 MB)
+          const resizedTextures = new Set<THREE.Texture>();
+          found.forEach((mesh) => {
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            mats.forEach((mat) => {
+              if (!mat) return;
+              collectMaterialTextures(mat as THREE.Material).forEach((tex) => {
+                if (tex && !resizedTextures.has(tex)) {
+                  resizedTextures.add(tex);
+                  shrinkTextureIfNeeded(tex, maxTextureSize, anisotropy, createdCanvases);
+                }
+              });
+            });
+          });
+
           // Big enough for any pose, so it never drops out of view
           const reach = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.7);
           found.forEach((mesh) => {
@@ -58,7 +174,7 @@ export function loadBiggsBody(
             mesh.position.set(0, 0, 0);
             mesh.bind(new THREE.Skeleton(mine, boneInverses), new THREE.Matrix4());
             mesh.boundingSphere = reach;
-            mesh.castShadow = true;
+            mesh.castShadow = !isMobile;
             // Taps land on the simple shapes underneath, which are far quicker to check
             mesh.raycast = () => {};
             parts[mesh.name] = mesh;
@@ -68,7 +184,7 @@ export function loadBiggsBody(
           chain.visible = false;
           root.add(head, hands, neck, outfit, chain);
           const skin = outfit as THREE.SkinnedMesh;
-          const all = skin.geometry.index.array.slice();
+          const all = skin.geometry.index ? skin.geometry.index.array.slice() : null;
           const areas = (skin.userData.areas ?? {}) as Record<BodyArea, [number, number]>;
           resolve({
             head,
@@ -77,10 +193,12 @@ export function loadBiggsBody(
             outfit,
             bones: skin.skeleton.bones,
             cover: (covered) => {
+              if (!all) return;
               const kept = (Object.keys(areas) as BodyArea[])
-                .filter((area) => !covered.includes(area))
+                .filter((area) => !covered.includes(area) && Array.isArray(areas[area]))
                 .map((area) => all.slice(areas[area][0], areas[area][0] + areas[area][1]));
-              const next = new all.constructor(kept.reduce((n, run) => n + run.length, 0));
+              const IndexArrayCtor = all.constructor as new (length: number) => Uint16Array | Uint32Array;
+              const next = new IndexArrayCtor(kept.reduce((n, run) => n + run.length, 0));
               let at = 0;
               kept.forEach((run) => {
                 next.set(run, at);
@@ -97,19 +215,10 @@ export function loadBiggsBody(
             setMouth: (closed) => {
               if (head.morphTargetInfluences) head.morphTargetInfluences[1] = closed;
             },
-            dispose: () => {
-              found.forEach((mesh) => {
-                mesh.removeFromParent();
-                mesh.geometry.dispose();
-                mesh.skeleton.dispose();
-              });
-              new Set(found.map((mesh) => mesh.material as THREE.Material)).forEach((mat) => {
-                [mat.map, mat.normalMap, mat.roughnessMap, mat.aoMap].forEach((tex) => tex?.dispose());
-                mat.dispose();
-              });
-            },
+            dispose: cleanupAll,
           });
         } catch {
+          cleanupAll();
           resolve(null);
         }
       },

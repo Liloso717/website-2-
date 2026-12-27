@@ -12,6 +12,7 @@ import { softBox } from './softBox';
 import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
+import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 interface MuseumMaterials {
   concrete: THREE.Material;
@@ -405,7 +406,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
             return;
           }
           tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = 8;
+          tex.anisotropy = isMobileOrLowMemDevice() ? 2 : 4;
           material.map = tex;
           material.color.set(0xffffff);
           material.needsUpdate = true;

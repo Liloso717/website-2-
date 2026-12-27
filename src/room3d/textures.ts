@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { releaseCanvas } from '../dressup/utils/mobilePerf';
 
 export interface VillaTextures {
   cobblestone: THREE.CanvasTexture;
@@ -218,7 +219,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const biggsMonogramWall = track(configureRepeat(new THREE.CanvasTexture(monoCanvas), 1.6, 1.1, true));
 
   // 7. Glowing "Biggs" Showroom Illuminated Sign
-  const [signCanvas, signCtx] = makeCanvas(512, 160);
+  const [signCanvas, signCtx] = makeCanvas(512, 160, archScale);
   signCtx.clearRect(0, 0, 512, 160);
   signCtx.shadowColor = '#ffffff';
   signCtx.shadowBlur = 24;
@@ -234,8 +235,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   biggsNeonSign.needsUpdate = true;
 
   // 9. Studio PC Monitor Screen Texture — High-Res Live WClubBiggs VIP Social Desktop App
-  const [monCanvas, monCtx] = makeCanvas(1024, 576);
-  monCtx.scale(2, 2); // Crisp 2x retina drawing in 512x288 logical coordinates
+  const [monCanvas, monCtx] = makeCanvas(1024, 576, archScale);
+  monCtx.scale(2, 2); // Crisp 2x retina drawing in 512x288 logical coordinates (1x on mobile)
   // Desktop warm cream app canvas
   monCtx.fillStyle = '#faf3e1';
   monCtx.fillRect(0, 0, 512, 288);
@@ -383,7 +384,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
 
   const monitorScreen = track(new THREE.CanvasTexture(monCanvas));
   monitorScreen.colorSpace = THREE.SRGBColorSpace;
-  monitorScreen.anisotropy = 4;
+  monitorScreen.anisotropy = isMobile ? 2 : 4;
   monitorScreen.needsUpdate = true;
 
   // 10. Outfit 1 (IMG_4644): Teal Zebra-Striped Shorts Texture
@@ -485,8 +486,13 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     sleepZzzSprite,
     disposeAll: () => {
       for (const tex of created) {
+        const img = tex.image as HTMLCanvasElement | undefined;
         tex.dispose();
+        if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+          releaseCanvas(img);
+        }
       }
+      created.length = 0;
     },
   };
 }
