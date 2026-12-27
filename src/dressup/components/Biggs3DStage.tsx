@@ -10,6 +10,7 @@ import { buildBiggsJoints, loadBiggsBody, mouthAt } from '../../room3d/biggsBody
 import { createMerchDresser, getWearableMerch, saveFit, type MerchDresser } from '../../room3d/biggsMerch';
 import { useShopCatalog } from '../../services/shopifyShop';
 import { BIGGS_3D_CANVAS } from '../utils/figureSnapshot';
+import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 import type { EquippedItem } from '../types/wardrobe';
 
 interface Biggs3DStageProps {
@@ -62,9 +63,16 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+    const isMobile = isMobileOrLowMemDevice();
+    const isSoftware = detectSoftwareWebGL();
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: !isMobile && !isSoftware,
+        preserveDrawingBuffer: true,
+        powerPreference: isMobile ? 'default' : 'high-performance',
+      });
     } catch {
       onUnavailable();
       return;
@@ -73,10 +81,12 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
-    // One figure on screen, so he can afford real shadows: under his chin, his locs and his hems
-    renderer.shadowMap.enabled = true;
+    // Shadows on desktop hardware GPUs; keep mobile/software GPUs lean to avoid OOM
+    renderer.shadowMap.enabled = !isMobile && !isSoftware;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(
+      isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.35 : 2)
+    );
     const canvas = renderer.domElement;
     canvas.dataset[BIGGS_3D_CANVAS] = '';
     canvas.style.cssText = 'width:100%;height:100%;display:block';
@@ -85,13 +95,15 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
 
     const scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    const room = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
     pmrem.dispose();
     scene.environment = room.texture;
     scene.environmentIntensity = 0.4;
     const key = new THREE.DirectionalLight(0xfff4e4, 2.1);
     key.position.set(2.2, 3.6, 4.4);
-    key.castShadow = true;
+    key.castShadow = !isMobile && !isSoftware;
     key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1.3, bottom: -1.3, near: 1, far: 11 });
     key.shadow.bias = -0.0006;
@@ -200,7 +212,14 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
         spinner.rotation.y = turn.now;
         aim(1 - Math.exp(-9 * dt));
         pose((now - start) / 1000);
-        renderer.render(scene, camera);
+        try {
+          if (!renderer.getContext().isContextLost()) {
+            renderer.render(scene, camera);
+          }
+        } catch {
+          onUnavailable();
+          return;
+        }
       }
       raf = requestAnimationFrame(frame);
     };
@@ -226,7 +245,9 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     };
     canvas.addEventListener('webglcontextlost', lost);
 
-    void loadBiggsBody(root, joints).then((loaded) => {
+    void loadBiggsBody(root, joints, {
+      maxTextureSize: isMobile || isSoftware ? 512 : 1024,
+    }).then((loaded) => {
       if (disposed) {
         loaded?.dispose();
         return;
@@ -256,11 +277,12 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
         (m.material as THREE.Material).dispose();
       });
       shadowMap.dispose();
+      releaseCanvas(shade);
       room.dispose();
       renderer.dispose();
-      renderer.forceContextLoss();
+      releaseCanvas(canvas);
       canvas.remove();
-      if (canvasRef?.current === canvas) canvasRef.current = null;
+      if (canvasRef && canvasRef.current === canvas) canvasRef.current = null;
       wakeRef.current = () => {};
     };
   }, [canvasRef, onUnavailable]);

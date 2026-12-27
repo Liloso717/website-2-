@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 // Modelled in Blender, packed by scripts/house/pack_furniture.py. Bump ?v= whenever it is rebuilt.
 const FURNITURE_URL = '/assets/villa/furniture.glb?v=1';
@@ -19,20 +20,45 @@ export function loadFurniture(
   standIns: THREE.Object3D[],
   onReady: (materials: THREE.MeshStandardMaterial[]) => void
 ): () => void {
+  const isMobile = isMobileOrLowMemDevice();
+  const anisotropy = isMobile ? 2 : 4;
   let disposed = false;
+  let loadedScene: THREE.Object3D | null = null;
   let pieces: THREE.Mesh[] = [];
   const drop = () => {
-    const materials = new Set(pieces.map((mesh) => mesh.material as THREE.Material));
-    pieces.forEach((mesh) => mesh.geometry.dispose());
+    loadedScene?.removeFromParent();
+    loadedScene = null;
+    const materials = new Set<THREE.Material>();
+    pieces.forEach((mesh) => {
+      mesh.geometry?.dispose();
+      if (Array.isArray(mesh.material)) mesh.material.forEach((m) => materials.add(m));
+      else if (mesh.material) materials.add(mesh.material as THREE.Material);
+    });
+    const textures = new Set<THREE.Texture>();
     materials.forEach((mat) => {
-      [mat.map, mat.normalMap].forEach((tex) => tex?.dispose());
+      const m = mat as THREE.MeshStandardMaterial;
+      [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap].forEach((tex) => {
+        if (tex) textures.add(tex);
+      });
       mat.dispose();
+    });
+    textures.forEach((tex) => {
+      const img = tex.image as ImageBitmap | undefined;
+      if (img && typeof img.close === 'function') {
+        try {
+          img.close();
+        } catch {
+          // Ignore already-closed ImageBitmap
+        }
+      }
+      tex.dispose();
     });
     pieces = [];
   };
   new GLTFLoader().load(
     FURNITURE_URL,
     (gltf) => {
+      loadedScene = gltf.scene;
       gltf.scene.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) pieces.push(o as THREE.Mesh);
       });
@@ -41,12 +67,12 @@ export function loadFurniture(
         return;
       }
       pieces.forEach((mesh) => {
-        mesh.castShadow = true;
+        mesh.castShadow = !isMobile;
         mesh.receiveShadow = true;
         mesh.raycast = () => {};
-        const { map, normalMap } = mesh.material as THREE.Material;
-        if (map) map.anisotropy = 4;
-        if (normalMap) normalMap.anisotropy = 4;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat.map) mat.map.anisotropy = anisotropy;
+        if (mat.normalMap) mat.normalMap.anisotropy = anisotropy;
       });
       parent.add(gltf.scene);
       gltf.scene.updateMatrixWorld(true);

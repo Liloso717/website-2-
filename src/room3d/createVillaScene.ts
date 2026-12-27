@@ -711,7 +711,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGpu,
+      antialias: !isSoftwareGpu && !isMobile,
       alpha: false,
       powerPreference: isMobile ? 'default' : 'high-performance',
     });
@@ -729,12 +729,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.75, 1.5, 1.25]
+      ? [1.35, 1.15, 1]
       : [2, 1.5, 1.25, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
-  // A resting view is always drawn sharper than a moving one, capped at 2x on mobile to avoid GPU heat & hitches
-  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [2, 1.75, 1.5] : [2]).map((q) => Math.min(screenRatio, q));
+  // A resting view is always drawn sharper than a moving one, capped on mobile to avoid GPU OOM & hitches
+  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [1.5, 1.25, 1] : [2]).map((q) => Math.min(screenRatio, q));
   let stillStep = Math.min(quality, STILL_STEPS.length - 1);
   renderer.setPixelRatio(RATIO_STEPS[quality]);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
@@ -3409,7 +3409,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     biggs.setPlumbobVisible(false);
     try {
       const cropW = Math.min(w, (h * 4) / 5);
-      renderer.setPixelRatio(Math.min(3, Math.max(usual, 1080 / cropW)));
+      const maxShotRatio = isSoftwareGpu ? 1 : isMobile ? 1.5 : 2;
+      renderer.setPixelRatio(Math.min(maxShotRatio, Math.max(usual, 1080 / Math.max(1, cropW))));
       renderer.render(scene, cam);
       // The middle of the screen, as tall as a post allows
       const scale = canvas.width / w;
@@ -3435,11 +3436,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ctx.fillStyle = '#f4d482';
     ctx.font = `700 34px ${BODY}`;
     ctx.fillText('@thewclubbiggs', 48, 1310);
-    return new Promise((resolve) => out.toBlob(resolve, 'image/jpeg', 0.92));
+    return new Promise((resolve) =>
+      out.toBlob(
+        (blob) => {
+          releaseCanvas(out);
+          resolve(blob);
+        },
+        'image/jpeg',
+        0.92
+      )
+    );
   };
 
   // The gym mirrors: the room drawn again, looking out of them, only while they're in view
-  const reflection = new THREE.WebGLRenderTarget(isMobile ? 512 : 768, isMobile ? 402 : 604, { samples: isMobile ? 2 : 4 });
+  // Keep samples: 0 on mobile/software WebGL to avoid WebGL2 MSAA renderbuffer OOM/context-loss crashes.
+  const mirrorW = isMobile ? 256 : 512;
+  const mirrorH = isMobile ? 200 : 402;
+  const reflection = new THREE.WebGLRenderTarget(mirrorW, mirrorH, {
+    samples: isMobile || isSoftwareGpu ? 0 : 2,
+  });
   const mirrorCam = new THREE.OrthographicCamera(
     -(MIRRORS.x1 - MIRRORS.x0) / 2,
     (MIRRORS.x1 - MIRRORS.x0) / 2,
@@ -3454,6 +3469,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let mirrorDrawn = false;
   const mirrorSpot = new THREE.Vector3();
   const updateMirrors = (cam: any, dt: number) => {
+    if (isSoftwareGpu || contextLost || paused) return;
     mirrorAge += dt;
     if (mirrorAge < (isActive() ? 0.066 : 0.3)) return;
     if (!studioInView()) return;
@@ -3465,13 +3481,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const headHidden = povMode === 'first-person';
     if (headHidden) biggs.setFirstPersonMode(false);
     biggs.setPlumbobVisible(false);
-    renderer.setRenderTarget(reflection);
-    renderer.clear();
-    renderer.render(scene, mirrorCam);
-    renderer.setRenderTarget(null);
-    if (headHidden) biggs.setFirstPersonMode(true);
-    biggs.setPlumbobVisible(true);
-    icons.forEach((o) => (o.visible = true));
+    try {
+      renderer.setRenderTarget(reflection);
+      renderer.clear();
+      renderer.render(scene, mirrorCam);
+    } catch {
+      // Keep main scene rendering even if mirror target fails on constrained GPUs
+    } finally {
+      renderer.setRenderTarget(null);
+      if (headHidden) biggs.setFirstPersonMode(true);
+      biggs.setPlumbobVisible(true);
+      icons.forEach((o) => (o.visible = true));
+    }
     if (!mirrorDrawn) {
       mirrorDrawn = true;
       villa.studio.setReflection(reflection.texture);
@@ -3489,11 +3510,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.videoReel.setPlaying(false);
       reelCheck = 0;
       cancelAnimationFrame(rafId);
+      // Free mirror render target memory while another full-screen view (e.g. Dress-Up) is on top
+      reflection.setSize(1, 1);
+      mirrorDrawn = false;
       if (!contextLost && !docHidden && !renderer.getContext().isContextLost()) {
-        renderer.setPixelRatio(0.75);
+        renderer.setPixelRatio(isMobile ? 0.5 : 0.75);
         renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
       }
     } else if (!isLoopHalted()) {
+      reflection.setSize(mirrorW, mirrorH);
+      mirrorAge = 1;
       renderer.setPixelRatio(RATIO_STEPS[quality]);
       clock.getDelta(); // skip the time spent paused
       animate();

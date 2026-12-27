@@ -410,6 +410,12 @@ declare module 'three/addons/loaders/GLTFLoader.js' {
       onProgress?: (event: ProgressEvent) => void,
       onError?: (event: unknown) => void
     ): void;
+    parse(
+      data: ArrayBuffer | string,
+      path: string,
+      onLoad: (gltf: { scene: Object3D }) => void,
+      onError?: (event: unknown) => void
+    ): void;
   }
 }
 

@@ -10,6 +10,7 @@ import { softBox } from './softBox';
 import type { StudioSet } from './types';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 
 interface StudioMaterials {
   concrete: THREE.Material;
@@ -69,14 +70,20 @@ const BALL_COLORS = [0x17a6a0, 0xf4d482, 0xffffff, 0xff7a59, 0x0f6b52, 0xf59bb4]
 
 /** A picture painted once for a lit surface */
 function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
+  const isMobile = isMobileOrLowMemDevice();
+  const scale = isMobile && Math.max(w, h) >= 256 ? 0.5 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
   const ctx = canvas.getContext('2d');
-  if (ctx) draw(ctx, w, h);
+  if (ctx) {
+    if (scale !== 1) ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    draw(ctx, w, h);
+  }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = isMobile ? 2 : 4;
+  map.addEventListener('dispose', () => releaseCanvas(canvas));
   return map;
 }
 const withMap = (map: THREE.Texture, settings: Record<string, unknown> = {}) => {
@@ -848,7 +855,13 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   group.add(signMesh);
   paintSign();
   paintReadout(0);
+  let sealDisposed = false;
+  poolSeal.addEventListener('dispose', () => {
+    sealDisposed = true;
+    poolSeal.map?.dispose();
+  });
   void Promise.all([loadPicture(sealUrl), siteFonts()]).then(([img]) => {
+    if (sealDisposed) return;
     seal = img;
     paintSign();
     if (!img) return;
@@ -858,7 +871,6 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     poolSeal.map = map;
     poolSeal.opacity = 0.62;
     poolSeal.needsUpdate = true;
-    poolSeal.addEventListener('dispose', () => map.dispose());
   });
 
   // =========================================================

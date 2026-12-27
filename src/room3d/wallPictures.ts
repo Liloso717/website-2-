@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 
 export const HEADING = "Syne, 'Plus Jakarta Sans', system-ui, sans-serif";
 export const BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
@@ -45,25 +46,27 @@ export interface DrawnSurface {
 
 /** A flat surface painted on a canvas: signs, screens and title cards. Reads the same in any light. */
 export function drawnSurface(width: number, height: number, transparent = false): DrawnSurface {
+  const isMobile = isMobileOrLowMemDevice();
+  const scale = isMobile && Math.max(width, height) >= 512 ? 0.5 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext('2d');
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
+  map.anisotropy = isMobile ? 2 : 4;
   const material = new THREE.MeshBasicMaterial({ map, transparent, toneMapped: false });
   let gone = false;
   material.addEventListener('dispose', () => {
     gone = true;
     map.dispose();
-    canvas.width = canvas.height = 0;
+    releaseCanvas(canvas);
   });
   return {
     material,
     paint: (draw) => {
       if (!ctx || gone) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       draw(ctx, width, height);
