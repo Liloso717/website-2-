@@ -13,6 +13,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
+import { standIn } from './detailedRooms';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
@@ -51,8 +52,6 @@ export interface LockerBayHandle {
 
 export interface VillaArchitectureHandle {
   group: THREE.Group;
-  /** Simple furniture shown until the detailed pieces have loaded (see furniture.ts) */
-  furnitureStandIns: THREE.Object3D[];
   cutawayRoofGroup: THREE.Group;
   frontGlassMeshes: THREE.Mesh[];
   interiorLights: THREE.PointLight[];
@@ -60,7 +59,6 @@ export interface VillaArchitectureHandle {
   emissiveWarmMaterials: THREE.MeshStandardMaterial[];
   cobblestoneMat: THREE.MeshStandardMaterial;
   monitorMat: THREE.MeshStandardMaterial;
-  grassBlades: THREE.Object3D[];
   interactables: THREE.Object3D[];
   /** Furniture that isn't tappable but still has to be walked around */
   obstacles: THREE.Object3D[];
@@ -126,7 +124,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const interiorLights: THREE.PointLight[] = [];
   const exteriorLights: THREE.PointLight[] = [];
   const emissiveWarmMaterials: THREE.MeshStandardMaterial[] = [];
-  const grassBlades: THREE.Object3D[] = [];
   const interactables: THREE.Object3D[] = [];
   const lockerBays: LockerBayHandle[] = [];
 
@@ -296,8 +293,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       blade.castShadow = true;
       tuft.add(blade);
     }
+    standIn('outside', tuft);
     group.add(tuft);
-    grassBlades.push(tuft);
   });
 
   // =========================================================
@@ -318,7 +315,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(2.3, 0.14, 1.7, concreteMidMat, -1.9, 0.07, 0.95, true, true), // Entry step
     shadowBox(2.15, 3.18, 0.22, darkMetalMat, -1.9, 1.61, 0.18), // Dark entry facade
     shadowBox(1.12, 2.48, 0.1, mullionMat, -1.9, 1.38, 0.3), // Front door leaf
-    shadowBox(0.04, 1.15, 0.08, chromeMat, -1.48, 1.35, 0.38, false, false), // Door pull handle
+    standIn('outside', shadowBox(0.04, 1.15, 0.08, chromeMat, -1.48, 1.35, 0.38, false, false)), // Door pull handle
     shadowBox(0.88, 0.025, 0.52, new THREE.MeshStandardMaterial({ color: 0x9c7651, roughness: 0.95 }), -1.9, 0.155, 0.98, false, true)
   );
   // Two tall matte-black cylindrical planters flanking the front door
@@ -345,8 +342,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       stalk.castShadow = true;
       planter.add(stalk);
     }
+    standIn('outside', planter);
     group.add(planter);
-    grassBlades.push(planter);
   });
 
   // Partition pillar between entrance & glass showroom
@@ -395,6 +392,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     })
   );
   mirrorGlass.position.z = 0.055;
+  standIn('showroom', mirrorFrame);
   mirrorGroup.add(mirrorBacklight, mirrorFrame, mirrorGlass);
   tagInteractable(mirrorGroup, { action: 'showroom', label: 'Backlit Showroom Mirror' }, interactables);
   group.add(mirrorGroup);
@@ -505,6 +503,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       shadowBox(0.018, 0.24, 0.032, brushedGoldMat, bayW / 2 - 0.085, 1.12, bayD / 2 + 0.022, false, false)
     );
 
+    // The light bar, glass door and what hangs inside are live, so those stay
+    const live: THREE.Object3D[] = [ledBar, garmentMesh, doorPane];
+    standIn('showroom', ...bayGroup.children.filter((part) => !live.includes(part)));
+
     bayGroup.userData.villaAction = 'showroom';
     bayGroup.userData.villaLabel = `Jersey Locker #${bayIdx + 1}`;
     bayGroup.userData.lockerBayIndex = bayIdx;
@@ -527,7 +529,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   sideMirrorGroup.rotation.y = -Math.PI * 0.44;
   sideMirrorGroup.add(
     new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.88, 0.04), warmGlowMat),
-    shadowBox(0.78, 1.82, 0.05, brushedGoldMat, 0, 0, 0.02, false, false)
+    standIn('showroom', shadowBox(0.78, 1.82, 0.05, brushedGoldMat, 0, 0, 0.02, false, false))
   );
   const sideMirrorGlass = new THREE.Mesh(
     new THREE.PlaneGeometry(0.68, 1.72),
@@ -571,6 +573,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     chainRing.rotation.x = 0.6;
     jewelryCase.add(bust, chainRing);
   });
+  standIn('showroom', ...jewelryCase.children.filter((part) => part.material !== glassMat));
   tagInteractable(jewelryCase, { action: 'showroom', label: 'Jewelry Display Case' }, interactables);
   group.add(jewelryCase);
 
@@ -686,6 +689,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.32, 0.1, 0.24, lockerMapleMat, 0.2, 0.29, 0)
   );
 
+  const magazines: THREE.Object3D[] = [heroMagGroup, midMag1, midMag2];
+  standIn(
+    'showroom',
+    ...lookbookShelf.children.filter((part) => !magazines.includes(part) && part.material !== warmGlowMat),
+    ...heroMagGroup.children.filter((part) => part !== heroMagBody)
+  );
   tagInteractable(lookbookShelf, { action: 'lookbook', label: 'WCLUB Lookbook Magazine' }, interactables);
   group.add(lookbookShelf);
 
@@ -702,6 +711,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.36, 0.06, 0.28, new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.8 }), 0.06, 0.85, -0.22),
     shadowBox(0.3, 0.055, 0.24, new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 }), 0.08, 0.905, -0.22)
   );
+  standIn('showroom', ...workTable.children);
   group.add(workTable);
 
   // Interactive 3D WCLUB 717 Boombox FM Radio & Classic Click-Wheel iPod Docks
@@ -758,6 +768,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   manTorso.position.y = 1.24;
   manTorso.castShadow = true;
   mannequin.add(manBase, manPole, manTorso);
+  standIn('showroom', ...mannequin.children);
   tagInteractable(mannequin, { action: 'showroom', label: 'Showroom Mannequin' }, interactables);
   group.add(mannequin);
 
@@ -783,6 +794,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     ficus.add(crown);
   });
   ficus.add(ficusPot, ficusTrunk);
+  standIn('showroom', ...ficus.children);
   group.add(ficus);
 
   // Ground Floor Wrap-Around Glass Windows + Dark Aluminum Mullions
@@ -851,6 +863,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   stringer.rotation.x = stairPitch;
   stringer.castShadow = true;
   stairGroup.add(stringer);
+
+  standIn('showroom', ...stairGroup.children);
 
   // Frameless glass stair rail on right side of stairs
   const stairRail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.78, stairLen), balconyGlassMat);
@@ -1296,9 +1310,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   contact.alongWall(3.3, -3.6, 4.9, FLOOR_2);
   group.add(contact.group);
 
+  standIn('loft', ...velvetChair.children, ...deskShapes, ...execChair.children, ...loungeGroup.children, ...bedShapes);
+
   return {
     group,
-    furnitureStandIns: [...velvetChair.children, ...deskShapes, ...execChair.children, ...loungeGroup.children, ...bedShapes],
     cutawayRoofGroup,
     frontGlassMeshes,
     interiorLights,
@@ -1306,7 +1321,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     emissiveWarmMaterials,
     cobblestoneMat,
     monitorMat,
-    grassBlades,
     interactables,
     merchRack,
     obstacles: [workTable, ficus, ...museum.obstacles, ...studio.obstacles],

@@ -1,0 +1,209 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
+
+// Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
+const FILES = {
+  loft: '/assets/villa/furniture.glb?v=1',
+  showroom: '/assets/villa/showroom.glb?v=1',
+  outside: '/assets/villa/outside.glb?v=1',
+  studio: '/assets/villa/studio.glb?v=1',
+  museum: '/assets/villa/museum.glb?v=1',
+};
+export type DetailArea = keyof typeof FILES;
+export const DETAIL_AREAS = Object.keys(FILES) as DetailArea[];
+
+/** How much of its own color a room's pieces give off, so they sit well with that room's glowing walls */
+const GLOW: Partial<Record<DetailArea, number>> = { showroom: 0.05, studio: 0.16, museum: 0.08 };
+
+/** Marks simple pieces that make way for the detailed ones of an area. Live parts (screens, glass) stay unmarked. */
+export function standIn<T extends THREE.Object3D>(area: DetailArea, ...pieces: T[]): T {
+  pieces.forEach((piece) => {
+    piece.userData.standInFor = area;
+  });
+  return pieces[0];
+}
+
+/** Everything marked under `root`, by area. A marked group counts as one. */
+export function findStandIns(root: THREE.Object3D): Map<DetailArea, THREE.Object3D[]> {
+  const found = new Map<DetailArea, THREE.Object3D[]>();
+  const look = (o: THREE.Object3D) => {
+    const area = o.userData.standInFor as DetailArea | undefined;
+    if (area) found.set(area, [...(found.get(area) ?? []), o]);
+    else o.children.forEach(look);
+  };
+  look(root);
+  return found;
+}
+
+export interface DetailedRoomsOptions {
+  parent: THREE.Object3D;
+  /** The simple pieces of each area, and what they hang from */
+  standIns: { root: THREE.Object3D; pieces: Map<DetailArea, THREE.Object3D[]> }[];
+  /** The scene's own materials for car lights, dark glass and lit lamps, by the name they have in the files */
+  shared: Record<string, THREE.Material>;
+  /** An area is up for the first time */
+  onReady: (materials: THREE.MeshStandardMaterial[]) => void;
+}
+
+export interface DetailedRoomsHandle {
+  /** Says which areas are being looked at. An area's file is only fetched the first time it's needed. */
+  show: (near: Record<DetailArea, boolean>) => void;
+  /** Moves the plants outside. `amount` is how strong the wind is. */
+  sway: (elapsed: number, amount: number) => void;
+  dispose: () => void;
+}
+
+/**
+ * Swaps the simple shapes the house is built from for the ones modelled in Blender. The simple ones are
+ * joined per area, and are what you see until the file is in, from far away, and if it can't be loaded.
+ * They always take the taps, which is far quicker to check.
+ */
+export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoomsOptions): DetailedRoomsHandle {
+  let disposed = false;
+  const wind = { time: { value: 0 }, amount: { value: 0 } };
+  const owned = new Set<THREE.Material>();
+
+  const areas = DETAIL_AREAS.map((area) => ({
+    area,
+    asked: false,
+    detailed: false,
+    scene: null as THREE.Object3D | null,
+    simple: standIns.flatMap(({ root, pieces }) => {
+      const mine = pieces.get(area);
+      return mine ? [joinPieces(root, mine)] : [];
+    }) as JoinedPieces[],
+  }));
+
+  const paint = new THREE.MeshPhysicalMaterial({
+    vertexColors: true,
+    roughness: 0.27,
+    metalness: 0.55,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.14,
+  });
+  owned.add(paint);
+
+  /** A little light of its own for a room's pieces, and wind for the plants outside */
+  const dress = (mat: THREE.Material, area: DetailArea) => {
+    const glow = GLOW[area] ?? 0;
+    const sways = area === 'outside' && mat.name === 'leaf';
+    if (!glow && !sways) return;
+    mat.customProgramCacheKey = () => `detail-${glow}-${sways}`;
+    mat.onBeforeCompile = (shader: any) => {
+      if (glow) {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(3)};`
+        );
+      }
+      if (sways) {
+        shader.uniforms.windTime = wind.time;
+        shader.uniforms.windAmount = wind.amount;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float windTime;\nuniform float windAmount;')
+          .replace(
+            '#include <begin_vertex>',
+            // Tufts bend from the ground, and the ones by the door from the top of their pots
+            `#include <begin_vertex>
+  vec3 leafAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  float leafUp = leafAt.y > 0.78 ? leafAt.y - 0.78 : max(0.0, leafAt.y - 0.06);
+  float bend = sin(windTime * 2.2 + leafAt.x * 1.9 + leafAt.z * 1.3) * windAmount * leafUp * 1.6;
+  transformed.x += bend / length(modelMatrix[0].xyz);`
+          );
+      }
+    };
+  };
+
+  const drop = (scene: THREE.Object3D) => {
+    const materials = new Set<THREE.Material>();
+    scene.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      (o as THREE.Mesh).geometry.dispose();
+      materials.add((o as THREE.Mesh).material as THREE.Material);
+    });
+    const kept = new Set(Object.values(shared));
+    materials.forEach((mat) => {
+      if (kept.has(mat)) return;
+      [mat.map, mat.normalMap].forEach((tex) => tex?.dispose());
+      mat.dispose();
+    });
+  };
+
+  const swap = (entry: (typeof areas)[number], detailed: boolean) => {
+    if (!entry.scene || entry.detailed === detailed) return;
+    entry.detailed = detailed;
+    entry.scene.visible = detailed;
+    entry.simple.forEach(({ joined, loose }) => {
+      joined.forEach((mesh) => {
+        mesh.visible = !detailed;
+      });
+      loose.forEach((mesh) => mesh.layers.set(detailed ? TAP_ONLY_LAYER : 0));
+    });
+  };
+
+  const fetchArea = (entry: (typeof areas)[number]) => {
+    entry.asked = true;
+    new GLTFLoader().load(
+      FILES[entry.area],
+      (gltf) => {
+        if (disposed) {
+          drop(gltf.scene);
+          return;
+        }
+        const materials = new Set<THREE.MeshStandardMaterial>();
+        gltf.scene.traverse((o) => {
+          if (!(o as THREE.Mesh).isMesh) return;
+          const mesh = o as THREE.Mesh;
+          const own = mesh.material as THREE.MeshStandardMaterial;
+          const other = own.name === 'paint' ? paint : shared[own.name];
+          if (other) {
+            own.dispose();
+            mesh.material = other;
+          } else {
+            if (own.map) own.map.anisotropy = 4;
+            if (own.normalMap) own.normalMap.anisotropy = 4;
+            dress(own, entry.area);
+          }
+          if (!shared[own.name]) materials.add(mesh.material as THREE.MeshStandardMaterial);
+          mesh.castShadow = own.name !== 'lamp';
+          mesh.receiveShadow = true;
+          mesh.raycast = () => {};
+        });
+        gltf.scene.visible = false;
+        parent.add(gltf.scene);
+        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.traverse((o) => {
+          o.matrixAutoUpdate = false;
+        });
+        entry.scene = gltf.scene;
+        swap(entry, true);
+        onReady([...materials]);
+      },
+      undefined,
+      () => {}
+    );
+  };
+
+  return {
+    show: (near) =>
+      areas.forEach((entry) => {
+        if (near[entry.area] && !entry.asked) fetchArea(entry);
+        swap(entry, near[entry.area]);
+      }),
+    sway: (elapsed, amount) => {
+      wind.time.value = elapsed;
+      wind.amount.value = amount;
+    },
+    dispose: () => {
+      disposed = true;
+      areas.forEach(({ scene }) => scene && drop(scene));
+      owned.forEach((mat) => mat.dispose());
+    },
+  };
+}

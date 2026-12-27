@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildDually } from './buildDually';
+import { standIn } from './detailedRooms';
 import { softBox } from './softBox';
 
 export interface DrivewayCarsHandle {
@@ -8,6 +9,8 @@ export interface DrivewayCarsHandle {
   taillightMaterials: THREE.MeshStandardMaterial[];
   headlightSpots: THREE.PointLight[];
   carClickTargets: THREE.Object3D[];
+  /** Dark window glass, shared by all of them */
+  glass: THREE.Material;
 }
 
 function makeWheel(radius: number, width: number, rimColor: number): THREE.Group {
@@ -169,6 +172,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
     maybach.add(w);
   });
 
+  standIn('outside', ...maybach.children);
   const mBeam = new THREE.PointLight(0xfff0cc, 0, 5.5, 1.7);
   mBeam.position.set(0, 0.5, 2.25);
   maybach.add(mBeam);
@@ -294,6 +298,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
     supercar.add(w);
   });
 
+  standIn('outside', ...supercar.children);
   const scBeam = new THREE.PointLight(0xdff8ff, 0, 5.5, 1.7);
   scBeam.position.set(0, 0.42, 2.15);
   supercar.add(scBeam);
@@ -317,5 +322,6 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
     taillightMaterials,
     headlightSpots,
     carClickTargets,
+    glass: tintedGlassMat,
   };
 }

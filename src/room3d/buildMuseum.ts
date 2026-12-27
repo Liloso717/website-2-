@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
 import { MUSEUM_PHOTOS } from './museumCatalog';
+import { standIn } from './detailedRooms';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
@@ -41,7 +42,7 @@ export interface MuseumHandle {
   exhibits: MuseumExhibitEntry[];
   /** Tappable benches so Biggs can walk over and sit to admire the gallery */
   benches: MuseumBenchEntry[];
-  /** Benches and rope posts, to walk around */
+  /** Benches, rope posts, the chain and the plant, to walk around */
   obstacles: THREE.Object3D[];
   light: THREE.PointLight;
   /** Loads the photos. Kept back so the rest of the house appears first. */
@@ -144,14 +145,17 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     frame.rotation.y = turn;
     group.add(frame);
     const border = 0.09;
-    box(w + border * 2 + 0.09, h + border * 2 + 0.09, 0.05, mats.black, 0, 0, 0.03, frame);
-    add(new THREE.BoxGeometry(w + border * 2 + 0.02, h + border * 2 + 0.02, 0.012), mats.gold, 0, 0, 0.056, frame);
+    const edge = box(w + border * 2 + 0.09, h + border * 2 + 0.09, 0.05, mats.black, 0, 0, 0.03, frame);
+    const lip = add(new THREE.BoxGeometry(w + border * 2 + 0.02, h + border * 2 + 0.02, 0.012), mats.gold, 0, 0, 0.056, frame);
     const material = new THREE.MeshBasicMaterial({ color: 0xd9d3c6, toneMapped: false });
     add(new THREE.PlaneGeometry(w, h), material, 0, 0, 0.067, frame);
     hanging.push({ url, material });
     const top = h / 2 + border + 0.045;
-    add(new THREE.CylinderGeometry(0.008, 0.008, 0.17, 6), mats.gold, 0, top + 0.05, 0.1, frame).rotation.x = 1.1;
-    add(new THREE.CylinderGeometry(0.022, 0.022, w * 0.5, 10), mats.gold, 0, top + 0.08, 0.18, frame).rotation.z = Math.PI / 2;
+    const arm = add(new THREE.CylinderGeometry(0.008, 0.008, 0.17, 6), mats.gold, 0, top + 0.05, 0.1, frame);
+    arm.rotation.x = 1.1;
+    const lamp = add(new THREE.CylinderGeometry(0.022, 0.022, w * 0.5, 10), mats.gold, 0, top + 0.08, 0.18, frame);
+    lamp.rotation.z = Math.PI / 2;
+    standIn('museum', edge, lip, arm, lamp);
 
     glows.push({ width: w + 1, height: h + 1, at: onWall(at, turn, 0, 0.12, 0.014) });
     mounts.push({ width: w + border * 2, height: h + border * 2, at: onWall(at, turn, 0, 0, 0.064) });
@@ -303,6 +307,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     top.castShadow = true;
     box(w - 0.08, 0.05, d - 0.06, mats.walnut, x, FLOOR_Y + 0.33, z, bench);
     [-1, 1].forEach((side) => box(0.05, 0.31, d - 0.08, mats.gold, x + side * (w / 2 - 0.14), FLOOR_Y + 0.155, z, bench));
+    standIn('museum', ...bench.children);
   });
 
   // Rope in front of the big photos
@@ -330,6 +335,28 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     barrier.add(new THREE.Mesh(new THREE.TubeGeometry(sag, 16, 0.017, 6), rope));
   });
 
+  standIn('museum', ...barrier.children);
+
+  // A chain fit for a giant, and a plant in the corner of the glass
+  const plinth = new THREE.Group();
+  plinth.position.set(-4.02, FLOOR_Y, 0.5);
+  box(0.42, 0.92, 0.42, mats.black, 0, 0.46, 0, plinth);
+  [0, 1, 2].forEach((i) => {
+    const link = add(new THREE.TorusGeometry(0.1, 0.032, 8, 20), mats.gold, 0, 1.075 + i * 0.19, 0, plinth);
+    link.rotation.y = i === 1 ? 1.92 : 0.35;
+    link.scale.y = 1.25;
+  });
+  const plant = new THREE.Group();
+  plant.position.set(-6.34, FLOOR_Y, 0.6);
+  add(new THREE.CylinderGeometry(0.185, 0.14, 0.31, 14), plaster, 0, 0.155, 0, plant);
+  const leaves = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
+  add(new THREE.IcosahedronGeometry(0.26, 1), leaves, 0, 1.15, 0, plant).scale.y = 1.6;
+  [plinth, plant].forEach((piece) => {
+    standIn('museum', ...piece.children);
+    group.add(piece);
+    obstacles.push(piece);
+  });
+
   // Ceiling track lights
   const can = new THREE.CylinderGeometry(0.038, 0.05, 0.16, 12);
   const bulbs: Quad[] = [];
@@ -339,10 +366,10 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       [-2.1, 2.2],
     ] as const
   ).forEach(([x, w]) => {
-    add(new THREE.BoxGeometry(w, 0.035, 0.04), mats.black, x, 6.5, -2.35);
+    standIn('museum', add(new THREE.BoxGeometry(w, 0.035, 0.04), mats.black, x, 6.5, -2.35));
     for (let i = 0; i < 4; i++) {
       const cx = x - w / 2 + (w * (i + 0.5)) / 4;
-      add(can, mats.black, cx, 6.39, -2.38).rotation.x = 0.55;
+      standIn('museum', add(can, mats.black, cx, 6.39, -2.38)).rotation.x = 0.55;
       bulbs.push({
         width: 0.07,
         height: 0.07,
