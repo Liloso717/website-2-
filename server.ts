@@ -2914,6 +2914,79 @@ async function startServer() {
           appType: 'spa',
         });
         const devRouter = express.Router();
+        const srcRoot = path.resolve(__dirname, 'src');
+        const publicRoot = path.resolve(__dirname, 'public');
+        const fileMtimeCache = new Map<string, number>();
+
+        const invalidateIfFileChanged = async (absPath: string): Promise<boolean> => {
+          try {
+            const stats = await fs.promises.stat(absPath);
+            if (!stats.isFile()) return false;
+            const prev = fileMtimeCache.get(absPath);
+            fileMtimeCache.set(absPath, stats.mtimeMs);
+            if (prev !== undefined && prev !== stats.mtimeMs) {
+              const mods = vite.moduleGraph.getModulesByFile(absPath);
+              if (mods) {
+                const seen = new Set<any>();
+                for (const mod of mods) {
+                  vite.moduleGraph.invalidateModule(mod, seen, Date.now(), true);
+                }
+              }
+              return true;
+            }
+          } catch {
+            // File may have been deleted or renamed; clear cached entry and any stale graph nodes
+            if (fileMtimeCache.delete(absPath)) {
+              const mods = vite.moduleGraph.getModulesByFile(absPath);
+              if (mods) {
+                const seen = new Set<any>();
+                for (const mod of mods) {
+                  vite.moduleGraph.invalidateModule(mod, seen, Date.now(), true);
+                }
+              }
+              return true;
+            }
+          }
+          return false;
+        };
+
+        // When DISABLE_HMR=true disables Vite's file watcher (watch: null), check file mtimes on
+        // demand so edited modules are never served stale from Vite's in-memory moduleGraph.
+        devRouter.use(async (req, res, next) => {
+          const reqPath = req.path || '';
+          // Return clean 404 instead of HTML SPA fallback for stale production hashed JS/CSS chunks
+          if (/^\/assets\/.+-[A-Za-z0-9_-]{6,}\.(?:js|mjs|css)$/i.test(reqPath)) {
+            const pubCandidate = path.resolve(publicRoot, `.${reqPath}`);
+            if (!pubCandidate.startsWith(publicRoot + path.sep) || !fs.existsSync(pubCandidate)) {
+              res.status(404).end();
+              return;
+            }
+          }
+
+          if (reqPath === '/' || reqPath === '/index.html') {
+            if (fileMtimeCache.size > 0) {
+              await Promise.all(
+                Array.from(fileMtimeCache.keys()).map((filePath) => invalidateIfFileChanged(filePath))
+              );
+            }
+            next();
+            return;
+          }
+
+          if (reqPath.startsWith('/src/')) {
+            const absPath = path.resolve(__dirname, `.${reqPath}`);
+            if (absPath.startsWith(srcRoot + path.sep)) {
+              const changed = await invalidateIfFileChanged(absPath);
+              if (changed) {
+                delete req.headers['if-none-match'];
+                delete req.headers['if-modified-since'];
+              }
+            }
+          }
+
+          next();
+        });
+
         let patchedViteClientCode: string | null = null;
         devRouter.get('/@vite/client', async (_req, res, next) => {
           try {

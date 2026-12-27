@@ -5,7 +5,6 @@
 
 import React from 'react';
 import {
-  clearStaleServiceWorkersAndCaches,
   isModuleLoadError,
   triggerChunkRecoveryReload,
 } from '../utils/lazyWithRetry';
@@ -51,11 +50,7 @@ export class AppErrorBoundary extends React.Component<
   }
 
   private handleForceRefresh = () => {
-    const cleanup = clearStaleServiceWorkersAndCaches();
-    const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 250));
-    void Promise.race([cleanup, timeout]).finally(() => {
-      window.location.reload();
-    });
+    triggerChunkRecoveryReload(true);
   };
 
   private handleRetry = () => {

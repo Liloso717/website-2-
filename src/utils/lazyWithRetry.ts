@@ -40,13 +40,26 @@ export async function clearStaleServiceWorkersAndCaches(): Promise<void> {
   }
 }
 
-export function triggerChunkRecoveryReload(): boolean {
+export function performCacheBustingReload(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('_r', String(Date.now()));
+    window.location.replace(url.toString());
+  } catch {
+    window.location.reload();
+  }
+}
+
+export function triggerChunkRecoveryReload(force = false): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    const lastTs = Number(window.sessionStorage.getItem(RELOAD_GUARD_KEY) || '0');
     const now = Date.now();
-    if (Number.isFinite(lastTs) && now - lastTs < RELOAD_COOLDOWN_MS) {
-      return false;
+    if (!force) {
+      const lastTs = Number(window.sessionStorage.getItem(RELOAD_GUARD_KEY) || '0');
+      if (Number.isFinite(lastTs) && now - lastTs < RELOAD_COOLDOWN_MS) {
+        return false;
+      }
     }
     window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(now));
   } catch {
@@ -56,7 +69,7 @@ export function triggerChunkRecoveryReload(): boolean {
   const cleanup = clearStaleServiceWorkersAndCaches();
   const timeout = new Promise<void>((resolve) => window.setTimeout(resolve, 250));
   void Promise.race([cleanup, timeout]).finally(() => {
-    window.location.reload();
+    performCacheBustingReload();
   });
   return true;
 }
