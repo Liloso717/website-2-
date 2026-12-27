@@ -26,15 +26,15 @@ export interface MerchRackHandle {
   dispose: () => void;
 }
 
-const RAIL_Y = 1.88;
-const HALF_WIDTH = 1.0;
-const TOP_SPOTS = 4;
-const BOTTOM_SPOTS = 3;
+const RAIL_Y = 1.84;
+const HALF_WIDTH = 0.64;
+const TOP_SPOTS = 3;
+const BOTTOM_SPOTS = 2;
 const SPOTS = TOP_SPOTS + BOTTOM_SPOTS;
 /** Clothes are turned towards the front so the prints can be seen, like a rack being browsed. */
-const BROWSE_ANGLE = -0.36;
-const COLS = 18;
-const ROWS = 22;
+const BROWSE_ANGLE = -0.32;
+const COLS = 12;
+const ROWS = 14;
 
 /** Largest width and height, in metres, for each kind of clothing. */
 const MAX_SIZE: Record<string, [number, number]> = {
@@ -271,8 +271,8 @@ export function buildMerchRack(): MerchRackHandle {
     });
     group.add(b);
   };
-  bag(0.5, -0.2, 0.25, 0.3, '#17757a', '#ffffff');
-  bag(0.79, 0.18, 0.2, 0.23, '#f4f1ea', '#17757a');
+  bag(0.28, -0.18, 0.22, 0.27, '#17757a', '#ffffff');
+  bag(0.50, 0.16, 0.18, 0.21, '#f4f1ea', '#17757a');
 
   // ---------- Sign on top ----------
   const sign = document.createElement('canvas');
