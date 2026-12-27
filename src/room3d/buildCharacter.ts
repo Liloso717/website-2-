@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadBiggsBody, type BiggsBody } from './biggsBody';
+import { loadBiggsBody, mouthAt, type BiggsBody } from './biggsBody';
 import { createMerchDresser, findWearable, getSavedFit, onFitChange, saveFit, type MerchDresser } from './biggsMerch';
 import { buildSlidePhone } from './buildSlidePhone';
 import { softBox } from './softBox';
@@ -2361,6 +2361,7 @@ export function buildBiggsCharacter(
     const isDancing = currentClip === 'dance';
     const musicGroove = isPlayingMusic && !isSleeping && !isMoving && !activeReach;
     const beatPhase = elapsed * 6.18; // ~118 BPM beat clock
+    body?.setMouth(mouthAt(elapsed, isSleeping ? 'asleep' : isPlayingMusic ? 'music' : 'calm'));
     const beatPulse = Math.pow(Math.abs(Math.sin(beatPhase)), 3);
 
     // Sync walk/climb animation cadence to actual smoothed ground speed (zero foot skating!)

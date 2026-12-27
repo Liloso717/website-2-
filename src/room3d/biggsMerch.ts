@@ -10,7 +10,7 @@ import type { BiggsBody, BodyArea } from './biggsBody';
  */
 
 // Bump ?v= whenever merch.glb is rebuilt, so phones skip the cached copy.
-const CLOTHES_URL = '/assets/biggs-3d/merch.glb?v=1';
+const CLOTHES_URL = '/assets/biggs-3d/merch.glb?v=2';
 const PHOTO_SIZE = 1024;
 const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
@@ -241,7 +241,15 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
       map.anisotropy = 4;
       const mesh = new THREE.SkinnedMesh(
         shape.geometry,
-        new THREE.MeshStandardMaterial({ map, roughness: 0.86, side: THREE.DoubleSide })
+        new THREE.MeshStandardMaterial({
+          map,
+          // The folds are baked with the shape, so every product cut the same way gets them
+          normalMap: (shape.material as THREE.Material).normalMap ?? null,
+          normalScale: new THREE.Vector2(1.15, -1.15),
+          aoMap: (shape.material as THREE.Material).aoMap ?? null,
+          roughness: 0.84,
+          side: THREE.DoubleSide,
+        })
       );
       mesh.name = `Merch ${item.itemId} ${face}`;
       mesh.bind(new THREE.Skeleton(body.bones, shape.skeleton.boneInverses), new THREE.Matrix4());

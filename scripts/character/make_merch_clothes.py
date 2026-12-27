@@ -9,14 +9,21 @@ site only has to put the product's own front and back photos on it. A new produc
 fits with no extra work: the photo's file name says which blank and which side it shows.
 
 Names in the file:  <piece>|<photo name>   e.g.  tee|unisex-classic-tee:front
-Units are the model's own: 1 = his height. Needs numpy and scipy.
+Units are the model's own: 1 = his height. Needs numpy, scipy, numba, opencv and Pillow.
 """
+import io
 import json
 import struct
 import sys
 
+import cv2
 import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
 from scipy.spatial import ConvexHull, cKDTree
+
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import paint_art
 
 fit = np.load(sys.argv[1])
 OUT = sys.argv[2]
@@ -435,6 +442,10 @@ for piece, cut in CUTS.items():
                 for _ in range(2):
                     sheet[1:-1] = (sheet[:-2] + 2 * sheet[1:-1] + sheet[2:]) / 4
                 ws = weigh(sheet, arm_m | (is_('Torso') & (np.abs(x) > 0.07) & (y > 0.70)), rounds=3)
+                # Cuffs follow his forearm, never his hand
+                hand = [i for i, n in enumerate(NAMES) if n.endswith(S) and n.startswith(('Palm', 'Thumb', 'Index', 'Middle', 'Ring', 'Pinky'))]
+                ws[..., ID[f'Forearm{S}']] += ws[..., hand].sum(-1)
+                ws[..., hand] = 0
                 emit(f'{piece}|{photo}', sheet, su, ws, (s_arm > 0) == (side > 0))
 
 # ---------------------------------------------------------------- bottoms
@@ -538,6 +549,108 @@ for piece, photo_base, lo, hi in (('beanie', 'all-over-print-beanie', 0.0, 1.0),
         ww[..., ID['Head']] = 1
         emit(f'{piece}|{photo_base}:{face}', g, uvh, ww, side < 0)
 
+# ---------------------------------------------------------------- folds in the cloth
+FOLD_SIZE = 512
+# How deep each cloth folds, and how wide its folds are
+DRAPE = {'tee': (1.0, 1.0), 'fitted-long': (0.7, 0.8), 'quarter-zip': (0.9, 1.25), 'football': (1.1, 1.2), 'basketball': (0.95, 1.0), 'hockey': (1.15, 1.3),
+         'athletic-shorts': (1.0, 1.0), 'mesh-shorts': (1.0, 1.05), 'wide-pants': (1.25, 1.35), 'boxers': (0.4, 0.7)}
+
+
+def crease(across, along, seed, width):
+    """Long soft ridges: they run along `along`, wander a little, and fade in and out"""
+    rng = np.random.default_rng(seed)
+    table = gaussian_filter(rng.normal(size=(256, 256)), 1.0, mode='wrap').astype(np.float32)
+    table /= table.std()
+
+    def look(u, v):
+        m = np.stack([np.mod(u, 255), np.mod(v, 255)], 1).astype(np.float32)
+        return paint_art.sample(table, m)[:, 0].astype(float)
+
+    wander = look(along / width * 0.9 + 31, across / width * 0.5 + 77) * width * 0.55
+    n = look((across + wander) / width * 2.1, along / width * 0.42 + 11)
+    n2 = look((across + wander) / width * 4.4 + 50, along / width * 0.8 + 90)
+    return np.tanh(n * 1.1) + 0.32 * np.tanh(n2)
+
+
+def fold_height(piece, p, front):
+    """How far the cloth stands out at each point, in body units"""
+    deep, wide = DRAPE[piece]
+    ax, h = np.abs(p[:, 0]), np.zeros(len(p))
+    turn = np.arctan2(p[:, 0], (p[:, 2] - ZC) * front) * 0.095
+    seed = 11 + (0 if front > 0 else 40)
+    if piece in CUTS:
+        cut = CUTS[piece]
+        on_arm = smooth(0.128, 0.150, ax + 0.30 * np.maximum(0.72 - p[:, 1], 0) * (ax > 0.13)) if 'sleeve' in cut else np.zeros(len(p))
+        body = 1 - on_arm
+        lean = p[:, 1] + 0.35 * p[:, 0]
+        h += body * smooth(0.72, 0.56, p[:, 1]) * crease(turn + 0.12 * lean, p[:, 1], seed, 0.026 * wide) * 0.0017
+        # Pulled from under each arm toward the middle
+        dx, dy = ax - 0.112, p[:, 1] - 0.728
+        far = np.hypot(dx, dy)
+        h += body * np.exp(-(far / 0.075) ** 2) * crease(np.arctan2(dy, -dx) * 0.055, far, seed + 5, 0.017 * wide) * 0.0022
+        # Bunches a little above the hem
+        low = np.exp(-((p[:, 1] - cut['hem'] - 0.045) / 0.035) ** 2)
+        h += body * low * crease(p[:, 1] + 0.25 * ax, turn, seed + 9, 0.015 * wide) * 0.0015
+        if on_arm.any():
+            a, b2, c = np.array(SHOULDER), np.array(ELBOW), np.array(WRIST)
+            q = np.stack([ax, p[:, 1], p[:, 2]], 1)
+            down = np.where(p[:, 1] > ELBOW[1], (q - a) @ (b2 - a) / np.linalg.norm(b2 - a), np.linalg.norm(b2 - a) + (q - b2) @ (c - b2) / np.linalg.norm(c - b2))
+            bend = np.linalg.norm(b2 - a)
+            near = 0.45 + 0.75 * np.exp(-((down - bend) / 0.040) ** 2) + 0.5 * smooth(cut['sleeve'] - 0.05, cut['sleeve'], down)
+            h += on_arm * near * crease(down + 0.45 * (q[:, 2] - ZC), q[:, 2] - ax * 0.3, seed + 21, 0.017 * wide) * 0.0019
+    else:
+        cut = LEGS[piece]
+        cx = np.where(p[:, 0] < 0, -1, 1) * np.interp(p[:, 1], [0, 0.45], [0.092, 0.060])
+        round_leg = np.arctan2(p[:, 0] - cx, (p[:, 2] - ZC) * front) * 0.07
+        side = np.where(p[:, 0] < 0, 13, 0)
+        for k in (0, 13):
+            on = side == k
+            fall = smooth(0.50, 0.36, p[on, 1])
+            h[on] += fall * crease(round_leg[on] + 0.10 * p[on, 1], p[on, 1], seed + 60 + k, 0.024 * wide) * 0.0019
+        far = np.hypot(p[:, 0], p[:, 1] - 0.462)
+        h += np.exp(-(far / 0.075) ** 2) * crease(np.arctan2(p[:, 1] - 0.462, ax) * 0.06, far, seed + 70, 0.017 * wide) * 0.0020
+        h += smooth(0.560, 0.592, p[:, 1]) * crease(turn, p[:, 1], seed + 75, 0.011) * 0.0011
+        if piece == 'wide-pants':
+            knee = np.exp(-((p[:, 1] - 0.29) / 0.05) ** 2) * 0.55 + smooth(0.20, 0.07, p[:, 1])
+            h += knee * crease(p[:, 1] + 0.4 * (p[:, 0] - cx), round_leg, seed + 80, 0.020 * wide) * 0.0026
+    return h * deep * 2.3
+
+
+def fold_picture(name, p, uv, t):
+    """Surface detail for one side of a garment, lined up with its shop photo"""
+    piece = name.split('|')[0]
+    if piece not in DRAPE:
+        return None
+    q = uv * FOLD_SIZE - 0.5
+    who, bary, _ = paint_art.raster(q, np.zeros(len(p)), t, FOLD_SIZE, FOLD_SIZE, 0.03)
+    have = who >= 0
+    spot = np.zeros((FOLD_SIZE, FOLD_SIZE, 3), np.float32)
+    spot[have] = (p[t[who[have]]] * bary[have][:, :, None]).sum(1)
+    spot = paint_art.fill(spot, have)
+    h = fold_height(piece, spot.reshape(-1, 3).astype(float), -1 if name.endswith('back') else 1).reshape(FOLD_SIZE, FOLD_SIZE).astype(np.float32)
+    step = lambda a, x1, y1: cv2.Sobel(a, cv2.CV_32F, x1, y1, ksize=3) / 8
+    sx = np.linalg.norm(np.stack([step(spot[:, :, k], 1, 0) for k in range(3)]), axis=0)
+    sy = np.linalg.norm(np.stack([step(spot[:, :, k], 0, 1) for k in range(3)]), axis=0)
+    usual = float(np.median(sx[have]))
+    gx, gy = step(h, 1, 0) / np.clip(sx, usual * 0.6, usual * 3), step(h, 0, 1) / np.clip(sy, usual * 0.6, usual * 3)
+    edge = cv2.erode(have.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    n = np.stack([np.clip(-gx, -1, 1), np.clip(gy, -1, 1), np.ones_like(gx)], 2)
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    n = cv2.GaussianBlur(paint_art.fill(n.astype(np.float32), edge), (0, 0), 0.8)
+    # The bottoms of the folds sit in shade
+    h = paint_art.fill(h, edge)
+    dip = np.clip((cv2.GaussianBlur(h, (0, 0), 14) - h) / 0.0042, -0.25, 1)
+    dark = cv2.resize((np.clip(0.94 - 0.62 * dip, 0, 1) * 255).astype(np.uint8), (FOLD_SIZE // 2, FOLD_SIZE // 2), interpolation=cv2.INTER_AREA)
+    return webp(((n + 1) * 127.5).clip(0, 255).astype(np.uint8), 80), webp(cv2.merge([dark] * 3), 74)
+
+
+def webp(a, quality):
+    f = io.BytesIO()
+    Image.fromarray(a).save(f, 'WEBP', quality=quality, method=6)
+    data = f.getvalue()
+    return data + b'\0' * (-len(data) % 4)
+
+
 # ---------------------------------------------------------------- write it out
 views, accs, chunks, size = [], [], [], 0
 
@@ -563,7 +676,7 @@ def add(a, comp, kind, target=None, norm=False, minmax=False, stride=None):
     return len(accs) - 1
 
 
-out_meshes = []
+out_meshes, materials, images = [], [], []
 for name, m in meshes.items():
     p, uv, w, t = np.concatenate(m['p']), np.concatenate(m['uv']), np.concatenate(m['w']), np.concatenate(m['t'])
     e1, e2 = p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]
@@ -592,6 +705,14 @@ for name, m in meshes.items():
         'WEIGHTS_0': add(q.astype(np.uint8), 5121, 'VEC4', 34962, True),
     }
     out_meshes.append({'name': name, 'primitives': [{'attributes': at, 'indices': add(t.astype(np.uint16).ravel(), 5123, 'SCALAR', 34963)}]})
+    for pic in fold_picture(name, p, uv, t) or ():
+        views.append({'buffer': 0, 'byteOffset': size, 'byteLength': len(pic)})
+        chunks.append(pic)
+        size += len(pic)
+        images.append({'bufferView': len(views) - 1, 'mimeType': 'image/webp'})
+    if name.split('|')[0] in DRAPE:
+        materials.append({'normalTexture': {'index': len(images) - 2}, 'occlusionTexture': {'index': len(images) - 1}})
+        out_meshes[-1]['primitives'][0]['material'] = len(materials) - 1
     print(f'{name:75s} {len(p)} points {len(t)} triangles')
 ib = add(BIND.reshape(-1, 16).astype('<f4'), 5126, 'MAT4')
 nj = len(NAMES)
@@ -599,7 +720,9 @@ nodes = [{'name': n} for n in NAMES] + [{'name': m['name'], 'mesh': i, 'skin': 0
 nodes.append({'name': 'MerchClothes', 'children': list(range(len(nodes)))})
 doc = {
     'asset': {'version': '2.0', 'generator': 'make_merch_clothes.py'},
-    'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'],
+    'extensionsUsed': ['KHR_mesh_quantization', 'EXT_texture_webp'], 'extensionsRequired': ['KHR_mesh_quantization', 'EXT_texture_webp'],
+    'materials': materials, 'images': images, 'samplers': [{'magFilter': 9729, 'minFilter': 9987}],
+    'textures': [{'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': i}}} for i in range(len(images))],
     'scene': 0, 'scenes': [{'nodes': [len(nodes) - 1]}], 'nodes': nodes, 'meshes': out_meshes,
     'skins': [{'joints': list(range(nj)), 'inverseBindMatrices': ib}],
     'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': size}],
