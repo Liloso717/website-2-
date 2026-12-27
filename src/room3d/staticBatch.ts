@@ -8,48 +8,48 @@ import * as THREE from 'three';
 /** Meshes on this layer aren't drawn, but can still be tapped. */
 export const TAP_ONLY_LAYER = 1;
 
-/**
- * Joins everything under `root` that never moves into one mesh per material, so the phone gets a
- * few big things to draw instead of hundreds of small ones. The originals stay for tapping and
- * measuring, on a layer the camera skips. Leave out anything that moves, hides or changes shape.
- */
-export function batchStatic(root: THREE.Object3D, moving: Iterable<THREE.Object3D | null | undefined> = []) {
-  const skip = new Set(moving);
-  const batches = new Map<string, any[]>();
-  root.updateWorldMatrix(true, true);
+type Batches = Map<string, any[]>;
 
-  const collect = (obj: any) => {
-    if (skip.has(obj) || !obj.visible) return;
-    const mat = obj.material;
-    const geo = obj.geometry;
-    if (
-      obj.isMesh &&
-      !obj.isInstancedMesh &&
-      !obj.isSkinnedMesh &&
-      !Array.isArray(mat) &&
-      !mat.transparent &&
-      obj.renderOrder === 0 &&
-      obj.matrixWorld.determinant() > 0 &&
-      geo.getAttribute('normal') &&
-      geo.getAttribute('uv')
-    ) {
-      const height = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld).y > 3.3 ? 'up' : 'down';
-      const key = `${mat.uuid}|${obj.castShadow}|${obj.receiveShadow}|${height}`;
-      const list = batches.get(key);
-      if (list) list.push(obj);
-      else batches.set(key, [obj]);
-    }
-    obj.children.forEach(collect);
-  };
-  collect(root);
+/** Sorts everything under `obj` that can be joined by material. The rest goes to `loose`. */
+function collect(obj: any, skip: Set<unknown>, batches: Batches, loose?: THREE.Mesh[]) {
+  if (skip.has(obj) || !obj.visible) return;
+  const mat = obj.material;
+  const geo = obj.geometry;
+  if (
+    obj.isMesh &&
+    !obj.isInstancedMesh &&
+    !obj.isSkinnedMesh &&
+    !Array.isArray(mat) &&
+    !mat.transparent &&
+    obj.renderOrder === 0 &&
+    obj.matrixWorld.determinant() > 0 &&
+    geo.getAttribute('normal') &&
+    geo.getAttribute('uv')
+  ) {
+    const height = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld).y > 3.3 ? 'up' : 'down';
+    const key = `${mat.uuid}|${obj.castShadow}|${obj.receiveShadow}|${height}`;
+    const list = batches.get(key);
+    if (list) list.push(obj);
+    else batches.set(key, [obj]);
+  } else if (obj.isMesh) {
+    loose?.push(obj);
+  }
+  obj.children.forEach((child: any) => collect(child, skip, batches, loose));
+}
 
+/** Makes one mesh of each batch, under `root` */
+function join(root: THREE.Object3D, batches: Batches, loose?: THREE.Mesh[]): THREE.Mesh[] {
+  const made: THREE.Mesh[] = [];
   const toRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const m = new THREE.Matrix4();
   const normalMatrix = new THREE.Matrix3();
   const v = new THREE.Vector3();
 
   batches.forEach((meshes) => {
-    if (meshes.length < 2) return;
+    if (meshes.length < 2) {
+      loose?.push(...meshes);
+      return;
+    }
     let vertices = 0;
     let corners = 0;
     meshes.forEach(({ geometry: g }) => {
@@ -93,5 +93,34 @@ export function batchStatic(root: THREE.Object3D, moving: Iterable<THREE.Object3
     // Never in the way of a tap: the originals answer for it
     joined.raycast = () => {};
     root.add(joined);
+    made.push(joined);
   });
+  return made;
+}
+
+/**
+ * Joins everything under `root` that never moves into one mesh per material, so the phone gets a
+ * few big things to draw instead of hundreds of small ones. The originals stay for tapping and
+ * measuring, on a layer the camera skips. Leave out anything that moves, hides or changes shape.
+ */
+export function batchStatic(root: THREE.Object3D, moving: Iterable<THREE.Object3D | null | undefined> = []) {
+  const batches: Batches = new Map();
+  root.updateWorldMatrix(true, true);
+  collect(root, new Set(moving), batches);
+  join(root, batches);
+}
+
+export interface JoinedPieces {
+  joined: THREE.Mesh[];
+  /** The ones there was nothing to join with */
+  loose: THREE.Mesh[];
+}
+
+/** Joins just these pieces, all somewhere under `root`, and hands back what's drawn so it can be hidden */
+export function joinPieces(root: THREE.Object3D, pieces: THREE.Object3D[]): JoinedPieces {
+  const batches: Batches = new Map();
+  const loose: THREE.Mesh[] = [];
+  root.updateWorldMatrix(true, true);
+  pieces.forEach((piece) => collect(piece, new Set(), batches, loose));
+  return { joined: join(root, batches, loose), loose };
 }

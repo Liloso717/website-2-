@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import { buildPropMarker, MARKER_PX, type PropIcon } from './buildPropMarkers';
 import { createVillaNav, type NavFloor } from './villaNav';
-import { loadFurniture } from './furniture';
+import { detailedRooms, findStandIns } from './detailedRooms';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
@@ -585,7 +585,7 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   photos: {
-    pos: new THREE.Vector3(-5.1, 5.2, 0.7),
+    pos: new THREE.Vector3(-5.1, 5.18, 0.2), // past the chain and the plant in the corners
     target: new THREE.Vector3(-5.1, 5.04, -3.6),
     fit: [3.2, 3.1],
     inside: true,
@@ -2657,6 +2657,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return x < STUDIO_EDGE_X - 0.2 && y < 2.4 && controls.target.z < 1.3 && camera.zoom > 1.4;
   };
 
+  /** The same for the museum upstairs */
+  const museumInView = () => {
+    if (isPerspectivePov()) return inMuseum();
+    const { x, y } = controls.target;
+    return x < MUSEUM_EDGE_X && y > 3.3 && camera.zoom > 1.4;
+  };
+
   /** Uses whatever was tapped, or anything on it. `at` is the exact point. False if it's just decoration. */
   const interactWith = (hit: THREE.Object3D, at?: THREE.Vector3): boolean => {
     let obj: THREE.Object3D | null = hit;
@@ -3209,9 +3216,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     const windAmp = isRain ? 0.08 : 0.028;
-    villa.grassBlades.forEach((tuft, idx) => {
-      tuft.rotation.z = Math.sin(elapsed * 2.2 + idx * 1.1) * windAmp;
-    });
+    rooms.sway(elapsed, windAmp);
 
     villa.cutawayRoofGroup.visible = !cutawayEnabled;
     const targetGlassOpacity = cutawayEnabled ? 0.06 : 0.24;
@@ -3240,6 +3245,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   // ---------- Lighter to draw ----------
   const audio = villa.audioProps;
+  const villaStandIns = findStandIns(villa.group);
+  const carStandIns = findStandIns(cars.group);
   batchStatic(villa.group, [
     villa.cutawayRoofGroup,
     villa.merchRack.group,
@@ -3251,20 +3258,31 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     audio.ipodStudioGroup,
     ...villa.lockerBays.map((bay) => bay.garmentMesh),
     ...villa.frontGlassMeshes,
-    ...villa.grassBlades,
-    ...villa.furnitureStandIns,
+    ...[...villaStandIns.values()].flat(),
   ]);
-  const dropFurniture = loadFurniture(villa.group, villa.furnitureStandIns, (materials) => {
-    materials.forEach((mat) => {
-      if (mat.metalness < 0.55) return;
-      mat.envMap = reflections.texture;
-      shinyMaterials.add(mat);
-    });
-    if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
-  });
   batchStatic(villa.cutawayRoofGroup);
-  villa.grassBlades.forEach((plant) => batchStatic(plant));
-  batchStatic(cars.group);
+  batchStatic(cars.group, [...carStandIns.values()].flat());
+  const rooms = detailedRooms({
+    parent: villa.group,
+    standIns: [
+      { root: villa.group, pieces: villaStandIns },
+      { root: cars.group, pieces: carStandIns },
+    ],
+    shared: {
+      head: cars.headlightMaterials[0],
+      tail: cars.taillightMaterials[0],
+      tint: cars.glass,
+      lamp: villa.emissiveWarmMaterials[0],
+    },
+    onReady: (materials) => {
+      materials.forEach((mat) => {
+        if (mat.metalness < 0.55) return;
+        mat.envMap = reflections.texture;
+        shinyMaterials.add(mat);
+      });
+      if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
+    },
+  });
   raycaster.layers.enable(TAP_ONLY_LAYER);
 
   // The museum's photos come once the rest of the house is up
@@ -4048,6 +4066,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     const activeCam = isPerspectivePov() ? fpCamera : camera;
     updateThingsToUse(activeCam, dt, elapsed);
+    rooms.show({ loft: true, showroom: true, outside: true, studio: studioInView(), museum: museumInView() });
     updateSharpness(activeCam, dt);
     updateReel(activeCam, dt);
     if (frameDeviceIn > 0) {
@@ -4502,7 +4521,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     resetCamera: () => triggerCameraPreset('hero'),
     dispose: () => {
       disposed = true;
-      dropFurniture();
+      rooms.dispose();
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);

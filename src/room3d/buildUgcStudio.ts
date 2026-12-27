@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
+import { standIn } from './detailedRooms';
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import type { StudioSet } from './types';
@@ -117,7 +118,11 @@ function drawStripes(ctx: CanvasRenderingContext2D, w: number, h: number, base: 
 function buildDumbbell(length: number, plates: number, mats: { chrome: THREE.Material; black: THREE.Material; teal: THREE.Material; gold: THREE.Material }) {
   const g = new THREE.Group();
   const disc = (r: number, w: number, x: number, mat: THREE.Material) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 28), mat);
+    // Beveled, with the corners doubled up so the flat sides stay flat
+    const b = Math.min(w, r) * 0.13;
+    const side = [[0.001, -w / 2], [r - b - 0.002, -w / 2], [r - b, -w / 2], [r, b - w / 2], [r, b - w / 2 + 0.002]];
+    const profile = [...side, ...side.map(([x, y]) => [x, -y]).reverse()].map(([x, y]) => new THREE.Vector2(x, y));
+    const m = new THREE.Mesh(new THREE.LatheGeometry(profile, 32), mat);
     m.rotation.z = Math.PI / 2;
     m.position.x = x;
     m.castShadow = true;
@@ -128,7 +133,9 @@ function buildDumbbell(length: number, plates: number, mats: { chrome: THREE.Mat
     const end = (s * length) / 2;
     disc(plates, plates * 0.42, end - s * plates * 0.62, mats.black);
     disc(plates * 0.86, plates * 0.34, end - s * plates * 0.22, mats.teal);
-    disc(plates * 0.46, plates * 0.4, end - s * plates * 0.16, mats.gold);
+    disc(plates * 0.6, plates * 0.36, end - s * plates * 0.21, mats.black);
+    disc(plates * 0.4, plates * 0.4, end - s * plates * 0.16, mats.gold);
+    disc(plates * 0.22, plates * 0.12, end - s * plates * 0.9, mats.gold); // collar
   });
   return g;
 }
@@ -328,10 +335,10 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const bz = (PIT.z0 + PIT.z1) / 2;
   const pad = 0.17;
   const pink = glowing(0xf7b3c4, 0.16, { roughness: 0.6 });
-  soft(bw, rimH, pad, 0.07, pink, bx, wallY, PIT.z1 - pad / 2, pit);
-  soft(bw, rimH, pad, 0.07, pink, bx, wallY, PIT.z0 + pad / 2, pit);
-  soft(pad, rimH, bd, 0.07, white, PIT.x0 + pad / 2, wallY, bz, pit);
-  soft(pad, rimH, bd, 0.07, white, PIT.x1 - pad / 2, wallY, bz, pit);
+  standIn('studio', soft(bw, rimH, pad, 0.07, pink, bx, wallY, PIT.z1 - pad / 2, pit));
+  standIn('studio', soft(bw, rimH, pad, 0.07, pink, bx, wallY, PIT.z0 + pad / 2, pit));
+  standIn('studio', soft(pad, rimH, bd, 0.07, white, PIT.x0 + pad / 2, wallY, bz, pit));
+  standIn('studio', soft(pad, rimH, bd, 0.07, white, PIT.x1 - pad / 2, wallY, bz, pit));
   add(new THREE.PlaneGeometry(bw - pad, bd - pad), teal, bx, PIT.balls - 0.1, bz, pit).rotation.x = -Math.PI / 2;
 
   interface Ball {
@@ -417,7 +424,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const panes: Quad[] = [];
   [-3.75, -2.75, -1.75].forEach((x) => {
     box(0.94, 2.34, 0.03, mats.glow, x, 1.5, BACK_Z + 0.03);
-    box(0.88, 2.28, 0.05, mats.gold, x, 1.5, BACK_Z + 0.04);
+    standIn('studio', box(0.88, 2.28, 0.05, mats.gold, x, 1.5, BACK_Z + 0.04));
     // The picture is taken looking out of the mirror, so it's the other way round
     panes.push({
       width: 0.8,
@@ -454,6 +461,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   });
   const dash = soft(0.76, 0.3, 0.06, 0.02, mats.black, tx, 1.2, tz + 0.79, mill);
   dash.rotation.x = -0.35;
+  standIn('studio', ...mill.children.filter((part) => part !== belt));
   const readout = drawnSurface(512, 192);
   const paintReadout = (seconds: number) =>
     readout.paint((ctx, w, h) => {
@@ -504,6 +512,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       rack.add(small);
     })
   );
+
+  standIn('studio', rack);
 
   // =========================================================
   // GIANT DONUT
@@ -556,6 +566,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     treat.add(mesh);
     details.push(mesh);
   });
+
+  standIn('studio', treat);
 
   // =========================================================
   // BIG BOWL OF CEREAL
@@ -616,6 +628,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const scoop = add(new THREE.SphereGeometry(0.12, 18, 12), mats.chrome, 0, -0.03, 0, spoon);
   scoop.scale.set(0.8, 1.2, 0.3);
 
+  standIn('studio', ...cereal.children.filter((part) => part.material !== milk));
+
   // Ring light with a phone in the middle, aimed at the ball pit
   const stand = new THREE.Group();
   stand.position.set(-4.0, FLOOR, 0.9);
@@ -631,6 +645,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   add(new THREE.TorusGeometry(0.33, 0.045, 10, 44), ringGlow, 0, 1.72, 0.02, stand);
   add(new THREE.TorusGeometry(0.33, 0.052, 10, 44), white, 0, 1.72, -0.03, stand);
   soft(0.1, 0.2, 0.014, 0.006, mats.black, 0, 1.72, 0, stand);
+
+  standIn('studio', ...stand.children.filter((part) => part.material !== ringGlow));
 
   // =========================================================
   // MAN CAVE: W Club colors, a big screen, a turf rug and dice to put your feet on
@@ -665,6 +681,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     soft(0.52, 0.5, 0.17, 0.07, leather, x, 0.6, -0.26, sofa);
   });
   [-0.62, 0.62].forEach((x) => soft(0.18, 0.44, 0.7, 0.06, leather, x, 0.3, 0.02, sofa));
+  standIn('studio', ...sofa.children);
   const pillow = withMap(printed(128, 128, (ctx, w, h) => drawStripes(ctx, w, h, '#17938e', '#0c3a3d', 4)), { roughness: 0.9 });
   const cushion = soft(0.3, 0.28, 0.1, 0.045, pillow, 0.4, 0.55, -0.1, sofa);
   cushion.rotation.set(-0.25, 0, 0.12);
@@ -700,6 +717,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   }), { roughness: 0.3, emissive: 0xffffff, emissiveIntensity: 0.05 });
   const throwDie = (size: number, x: number, y: number, z: number, turn: number, up: number) => {
     const body = new THREE.Group();
+    standIn('studio', body);
     body.position.set(x, y, z);
     body.rotation.y = turn;
     group.add(body);
