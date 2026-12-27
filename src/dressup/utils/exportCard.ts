@@ -1,3 +1,4 @@
+import { isPaintedOnModel } from './merchOnModel';
 import {
   BackdropOption,
   EquippedItem,
@@ -422,7 +423,7 @@ export async function renderSocialCard(
         .filter((eq) => {
           const meta = getItemById(eq.itemId);
           // Flat-lay clothing & jewelry pieces are tailored directly onto the Virtual Try-On hero canvas
-          return meta && meta.zLayer === layer && !isFlatLayPiece(eq.itemId);
+          return meta && meta.zLayer === layer && !isPaintedOnModel(eq.itemId, options.equippedItems);
         })
         .sort((a, b) => {
           const metaA = getItemById(a.itemId);

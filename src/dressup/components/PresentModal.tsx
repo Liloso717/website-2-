@@ -48,7 +48,7 @@ import {
   MODEL_TURNTABLE_ANGLES,
   ModelAngle,
 } from '../utils/modelBaseExtractor';
-import { isFlatLayPiece } from '../utils/flatLayExtractor';
+import { isPaintedOnModel } from '../utils/merchOnModel';
 import { motion } from 'motion/react';
 import { ItemArtwork } from './ItemArtwork';
 import { soundEngine } from '../utils/sound';
@@ -717,7 +717,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           cssFilter={colorway.cssFilter}
                           className="relative z-10 h-full w-full"
                         />
-                        {frontItems.some((eq) => !isFlatLayPiece(eq.itemId)) && (
+                        {frontItems.some((eq) => !isPaintedOnModel(eq.itemId, frontItems)) && (
                           <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
                             <Suspense fallback={null}>
                               <Stage3DItemsOverlay
@@ -764,7 +764,7 @@ export const PresentModal: React.FC<PresentModalProps> = ({
                           ) : undefined
                         }
                         overlayFront={
-                          frontItems.some((eq) => !isFlatLayPiece(eq.itemId)) ? (
+                          frontItems.some((eq) => !isPaintedOnModel(eq.itemId, frontItems)) ? (
                             <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
                               <Suspense fallback={null}>
                                 <Stage3DItemsOverlay

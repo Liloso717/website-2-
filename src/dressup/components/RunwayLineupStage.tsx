@@ -22,7 +22,7 @@ import {
   WardrobeItem,
 } from '../types/wardrobe';
 import { getColorwayById, getItemById } from '../data/wardrobe';
-import { isFlatLayPiece } from '../utils/flatLayExtractor';
+import { isPaintedOnModel } from '../utils/merchOnModel';
 import {
   AvatarModelBaseId,
   MODEL_TURNTABLE_ANGLES,
@@ -1089,7 +1089,7 @@ export const RunwayLineupStage: React.FC<RunwayLineupStageProps> = ({
                   className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 aspect-[3/5] z-20"
                 >
                   {activeLook.equippedItems
-                    .filter((eq) => !isFlatLayPiece(eq.itemId))
+                    .filter((eq) => !isPaintedOnModel(eq.itemId, activeLook.equippedItems))
                     .map((eq) => {
                       const meta = getItemById(eq.itemId);
                       if (!meta) return null;

@@ -10,7 +10,7 @@ import {
   ITEM_3D_ANATOMY,
 } from '../three/itemModels3D';
 import { preloadBlenderPieces } from '../three/blenderPieces';
-import { isFlatLayPiece } from '../utils/flatLayExtractor';
+import { isPaintedOnModel } from '../utils/merchOnModel';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
 import { ItemArtwork } from './ItemArtwork';
 import { getMerchFitBox } from '../utils/merchFit';
@@ -91,7 +91,7 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     isMobileOrLowMemDevice()
   );
 
-  const overlayItems = items.filter((i) => !isFlatLayPiece(i.itemId));
+  const overlayItems = items.filter((i) => !isPaintedOnModel(i.itemId, items));
   const items3D = use2DFallback
     ? []
     : overlayItems.filter((i) => has3DWardrobeModel(i.itemId));

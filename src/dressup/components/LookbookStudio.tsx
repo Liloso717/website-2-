@@ -33,7 +33,7 @@ import {
 import { SavedCustomLook } from '../data/lookbook';
 import { encodeFitToUrl } from '../utils/fitShareLink';
 import { calculateDripStats } from '../utils/dripMeter';
-import { isFlatLayPiece } from '../utils/flatLayExtractor';
+import { isPaintedOnModel } from '../utils/merchOnModel';
 import { AnimatePresence, motion } from 'motion/react';
 import { ItemArtwork } from './ItemArtwork';
 import { VirtualTryOnHeroCanvas } from './VirtualTryOnHeroCanvas';
@@ -405,7 +405,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   const bagModelBehindAccessories = useMemo(
     () =>
       bagModelEquippedItems.filter((eq) => {
-        if (isFlatLayPiece(eq.itemId)) return false;
+        if (isPaintedOnModel(eq.itemId, bagModelEquippedItems)) return false;
         const meta = resolveWardrobeMeta(eq.itemId);
         return meta?.zLayer === 'behind';
       }),
@@ -415,7 +415,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   const bagModelFrontAccessories = useMemo(
     () =>
       bagModelEquippedItems.filter((eq) => {
-        if (isFlatLayPiece(eq.itemId)) return false;
+        if (isPaintedOnModel(eq.itemId, bagModelEquippedItems)) return false;
         const meta = resolveWardrobeMeta(eq.itemId);
         return meta?.zLayer !== 'behind';
       }),
@@ -755,7 +755,7 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
 
   const selectedExtraAccessories = useMemo(() => {
     if (!selectedLook) return [];
-    return selectedLook.equippedItems.filter((eq) => !isFlatLayPiece(eq.itemId));
+    return selectedLook.equippedItems.filter((eq) => !isPaintedOnModel(eq.itemId, selectedLook.equippedItems));
   }, [selectedLook]);
 
   const allSelectedPiecesInLocker = useMemo(() => {

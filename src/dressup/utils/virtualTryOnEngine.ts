@@ -1,3 +1,4 @@
+import { drawMerchBottom, pickMerchBottom } from './merchOnModel';
 import { EquippedItem, ModelPoseId, SlotKey, SuitColorwayId } from '../types/wardrobe';
 import { getColorwayById, getItemById, MEDIA_ASSETS } from '../data/wardrobe';
 import { getPoseById } from '../data/poses';
@@ -1508,7 +1509,7 @@ async function synthesizeDressedTryOnCanvas(
   effectiveAngle: ModelAngle,
   useArticulatedTPose: boolean,
   modelBaseId: AvatarModelBaseId = 'base-1'
-): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy } | null> {
+): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy; complete: boolean } | null> {
   const itemIds = equippedItems.map((e) => e.itemId);
   const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
   const needsCrocSwatches = itemIds.some(
@@ -1850,6 +1851,17 @@ async function synthesizeDressedTryOnCanvas(
 
   // 1. Base Model / Digital Twin (natural skin tone preserved)
   ctx.drawImage(base.canvas, 0, 0);
+
+  // 1a. Shop shorts, pants and boxers, wrapped round him from this side
+  let complete = true;
+  const merchBottom = pickMerchBottom(itemIds, digitalTwin ? null : modelBaseId);
+  if (merchBottom) {
+    complete = await drawMerchBottom(
+      ctx,
+      { canvas: base.canvas, marks: a, baseId: digitalTwin ? null : modelBaseId, angle: effectiveAngle, tpose: useArticulatedTPose },
+      merchBottom
+    );
+  }
 
   const isSideProfile =
     effectiveAngle === 'side-left' ||
@@ -2418,7 +2430,7 @@ async function synthesizeDressedTryOnCanvas(
   drawFitLayersByPhase('over');
   drawFallbackProductArtByPhase('over', isSideProfile);
 
-  return { canvas: out, anatomy: a };
+  return { canvas: out, anatomy: a, complete };
 }
 
 function buildTryOnCacheKey(
@@ -2507,7 +2519,7 @@ export async function renderVirtualTryOnCanvas(
     );
     if (!synthesized) return null;
 
-    const { canvas: out, anatomy: a } = synthesized;
+    const { canvas: out, anatomy: a, complete } = synthesized;
     const finalCanvas =
       pose.id !== 'default' || (!digitalTwin && a.isTPose)
         ? composePosedTryOnCanvas(out, a, pose)
@@ -2515,6 +2527,9 @@ export async function renderVirtualTryOnCanvas(
     if (finalCanvas !== out) {
       releaseCanvas(out);
     }
+
+    // A piece that couldn't load gets another go next time
+    if (!complete) return finalCanvas;
 
     const maxCacheSize = isMobileOrLowMemDevice() ? 10 : 28;
     while (tryOnResultCache.size >= maxCacheSize) {

@@ -53,6 +53,25 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export class Vector4 {
+    constructor(x?: number, y?: number, z?: number, w?: number);
+    x: number;
+    y: number;
+    z: number;
+    w: number;
+    set(x: number, y: number, z: number, w: number): this;
+    dot(v: Vector4): number;
+    applyMatrix4(m: Matrix4): this;
+  }
+
+  export class Plane {
+    constructor(normal?: Vector3, constant?: number);
+    normal: Vector3;
+    constant: number;
+    setFromNormalAndCoplanarPoint(normal: Vector3, point: Vector3): this;
+    applyMatrix4(m: Matrix4): this;
+  }
+
   export class PerspectiveCamera extends Object3D {
     constructor(...args: any[]);
   }
@@ -384,6 +403,7 @@ declare module 'three' {
   export const ACESFilmicToneMapping: any;
   export const SRGBColorSpace: any;
   export const NoColorSpace: any;
+  export const HalfFloatType: number;
   export const DoubleSide: any;
   export const FrontSide: any;
   export const BackSide: any;

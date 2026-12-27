@@ -11,7 +11,8 @@ import { createMerchDresser, getWearableMerch, saveFit, type MerchDresser } from
 import { useShopCatalog } from '../../services/shopifyShop';
 import { BIGGS_3D_CANVAS } from '../utils/figureSnapshot';
 import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
-import type { EquippedItem } from '../types/wardrobe';
+import { createPoser, type Poser } from '../utils/poses3D';
+import type { EquippedItem, ModelPoseId } from '../types/wardrobe';
 
 interface Biggs3DStageProps {
   equippedItems: EquippedItem[];
@@ -20,6 +21,7 @@ interface Biggs3DStageProps {
   stepsPerTurn: number;
   /** Face and chest instead of head to toe */
   closeUp?: boolean;
+  poseId?: ModelPoseId;
   prefersReducedMotion?: boolean;
   canvasRef?: React.MutableRefObject<HTMLCanvasElement | null>;
   onUnavailable: () => void;
@@ -33,6 +35,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
   turntableStep,
   stepsPerTurn,
   closeUp = false,
+  poseId = 'default',
   prefersReducedMotion = false,
   canvasRef,
   onUnavailable,
@@ -41,6 +44,9 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
   const dresserRef = useRef<MerchDresser | null>(null);
   const turnRef = useRef({ goal: 0, now: 0, drag: null as null | { id: number; x: number; from: number }, touched: 0 });
   const wakeRef = useRef<() => void>(() => {});
+  const poserRef = useRef<Poser | null>(null);
+  const poseRef = useRef(poseId);
+  poseRef.current = poseId;
   const closeRef = useRef(closeUp);
   closeRef.current = closeUp;
   const reducedRef = useRef(prefersReducedMotion);
@@ -163,7 +169,12 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     let far = 5;
     let near = 2;
     let zoom = closeRef.current ? 1 : 0;
+    // Arms up and out need a little more room at the sides
+    let wide = 0;
     const aim = (share: number) => {
+      wide += ((poseRef.current === 'hype-throw' ? 1 : 0) - wide) * share;
+      const half = Math.tan((camera.fov * Math.PI) / 360);
+      far = Math.max(0.94 / half, (0.4 + wide * 0.13) / (half * camera.aspect)) + 0.2;
       zoom += ((closeRef.current ? 1 : 0) - zoom) * share;
       const lookY = THREE.MathUtils.lerp(0.85, 1.36, zoom);
       camera.position.set(0, lookY + THREE.MathUtils.lerp(0.1, 0.03, zoom), THREE.MathUtils.lerp(far, near, zoom));
@@ -176,7 +187,6 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
       camera.aspect = w / h;
       // Head to toe always fits, and so do his arms on a narrow screen
       const half = Math.tan((camera.fov * Math.PI) / 360);
-      far = Math.max(0.94 / half, 0.4 / (half * camera.aspect)) + 0.2;
       near = Math.max(0.36 / half, 0.3 / (half * camera.aspect)) + 0.2;
       camera.updateProjectionMatrix();
       aim(1);
@@ -184,24 +194,21 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     };
 
     let body: Awaited<ReturnType<typeof loadBiggsBody>> = null;
-    // A relaxed stand: weight settled, elbows soft, hands loose
-    const pose = (t: number) => {
+    const poser = createPoser(joints);
+    poser.strike(poseRef.current, true);
+    poserRef.current = poser;
+    let poseTurn = poser.turn();
+    let poseSpin = 0;
+    const pose = (t: number, dt: number) => {
       const calm = reducedRef.current ? 0 : 1;
-      const breath = Math.sin(t * 1.5) * calm;
-      joints.Pelvis.position.x = Math.sin(t * 0.55) * 0.004 * calm;
-      joints.Torso.rotation.set(breath * 0.008, Math.sin(t * 0.5) * 0.02 * calm, 0);
-      joints.Head.rotation.set(-0.02 + breath * 0.008, Math.sin(t * 0.42) * 0.07 * calm, 0);
+      poser.step(dt, t, calm);
       joints.Locs.rotation.z = Math.sin(t * 1.1) * 0.012 * calm;
       body?.setMouth(reducedRef.current ? 0 : mouthAt(t));
-      ([['L', -1], ['R', 1]] as [string, number][]).forEach(([S, side]) => {
-        joints[`Arm${S}`].rotation.set(0.04, 0, side * (0.17 + breath * 0.008));
-        joints[`Forearm${S}`].rotation.set(-0.2, 0, -side * 0.03);
-        ['Index', 'Middle', 'Ring', 'Pinky'].forEach((finger, i) => {
-          joints[`${finger}Base${S}`].rotation.z = -side * (0.22 + i * 0.05);
-          joints[`${finger}Mid${S}`].rotation.z = -side * 0.3;
-        });
-        joints[`Leg${S}`].rotation.z = side * 0.035;
-      });
+      // The whole of him turns into the pose on a spring too, the short way round
+      const left = THREE.MathUtils.euclideanModulo(poser.turn() - poseTurn + Math.PI, Math.PI * 2) - Math.PI;
+      poseSpin = (poseSpin + left * 42 * dt) / (1 + 12.4 * dt);
+      poseTurn += poseSpin * dt;
+      return Math.abs(left) + Math.abs(poseSpin) > 0.004;
     };
 
     let raf = 0;
@@ -218,9 +225,9 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
         const dt = Math.min(0.06, (now - last) / 1000);
         last = now;
         turn.now = THREE.MathUtils.damp(turn.now, turn.goal, 11, dt);
-        spinner.rotation.y = turn.now;
+        if (pose((now - start) / 1000, dt)) turn.touched = now;
+        spinner.rotation.y = turn.now + poseTurn;
         aim(1 - Math.exp(-9 * dt));
-        pose((now - start) / 1000);
         try {
           if (!renderer.getContext().isContextLost()) {
             renderer.render(scene, camera);
@@ -278,6 +285,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
       seen.disconnect();
       document.removeEventListener('visibilitychange', wake);
       canvas.removeEventListener('webglcontextlost', lost);
+      poserRef.current = null;
       dresserRef.current?.dispose();
       dresserRef.current = null;
       body?.dispose();
@@ -331,6 +339,11 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
   }, [turntableStep, stepsPerTurn]);
 
   useEffect(() => wakeRef.current(), [closeUp]);
+
+  useEffect(() => {
+    poserRef.current?.strike(poseId, prefersReducedMotion);
+    wakeRef.current();
+  }, [poseId, prefersReducedMotion]);
 
   const flatOnly = equippedItems.filter((eq) => !wanted.some((m) => m.itemId === eq.itemId)).length;
   const note =
