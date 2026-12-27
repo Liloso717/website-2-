@@ -69,6 +69,10 @@ const ThreeDressUpStage = lazyWithRetry(() =>
   }))
 );
 
+const Biggs3DStage = lazyWithRetry(() =>
+  import('./Biggs3DStage').then((m) => ({ default: m.Biggs3DStage }))
+);
+
 const RunwayLineupStage = lazyWithRetry(() =>
   import('./RunwayLineupStage').then((m) => ({ default: m.RunwayLineupStage }))
 );
@@ -86,6 +90,9 @@ import {
   PhotoModeSettings,
   StudioLightingState,
 } from '../utils/studioLighting';
+import { useShopCatalog } from '../../services/shopifyShop';
+import { getClashingMerch } from '../../room3d/biggsMerch';
+import { snapFigure } from '../utils/figureSnapshot';
 import {
   PhotoModeBottomDock,
   PhotoModeStageFrame,
@@ -132,7 +139,8 @@ interface FitQueueStageProps {
   onEquipItemOnLive: (
     item: WardrobeItem,
     overridePos?: { x: number; y: number },
-    basePreset?: PresetLook
+    basePreset?: PresetLook,
+    replacedIds?: string[]
   ) => void;
   onLoadPresetToStudio: (preset: PresetLook, openDressUp: boolean) => void;
   onTickSound: () => void;
@@ -237,7 +245,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onSelectBackdrop,
   favoriteIds,
   onToggleFavorite,
-  onEquipItemOnLive,
+  onEquipItemOnLive: equipOnLive,
   onLoadPresetToStudio,
   onTickSound,
   isWardrobeOpen,
@@ -293,6 +301,11 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   const [threeStageFailed, setThreeStageFailed] = useState<boolean>(() =>
     isMobileOrLowMemDevice()
   );
+  // Biggs in real 3D, wearing the shop's merch. The flat bases (#1 to #5) stay one tap away
+  const [biggs3DOn, setBiggs3DOn] = useState(true);
+  const [biggs3DFailed, setBiggs3DFailed] = useState(false);
+  const [biggsCloseUp, setBiggsCloseUp] = useState(false);
+  const handleBiggs3DUnavailable = useCallback(() => setBiggs3DFailed(true), []);
   const [cloudPieceVotes, setCloudPieceVotes] = useState<PieceVoteTotalsMap>({});
   const [optimisticPieceVoteDeltas, setOptimisticPieceVoteDeltas] =
     useState<PieceVoteTotalsMap>({});
@@ -391,7 +404,24 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   // would show a sparkle, so those fits use the photo stage instead.
   const usePhotoStage =
     threeStageFailed || liveEquippedItems.some((eq) => isOfficialMerchItem(eq.itemId));
+  const isBiggs3D =
+    biggs3DOn &&
+    !biggs3DFailed &&
+    formation === 'queue' &&
+    modelViewMode === 'avatar' &&
+    !isZoomSpecsOpen &&
+    !isBreakdownOpen;
+  const { products: shopProducts } = useShopCatalog();
+  const onEquipItemOnLive: typeof equipOnLive = (item, overridePos, basePreset) =>
+    equipOnLive(
+      item,
+      overridePos,
+      basePreset,
+      // In 3D he wears one top, one bottom and one hat, so nothing hides under another piece
+      isBiggs3D ? getClashingMerch(item.id, liveEquippedItems.map((eq) => eq.itemId), shopProducts) : undefined
+    );
   const useThreeStage =
+    !isBiggs3D &&
     formation === 'queue' &&
     modelViewMode === 'avatar' &&
     !isZoomSpecsOpen &&
@@ -1191,6 +1221,24 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             aria-label="Select dress-up avatar model base"
             className="p-0.5 rounded-full bg-white/95 border border-[#1B1815]/15 inline-flex flex-wrap items-center gap-0.5 max-w-full"
           >
+            {!biggs3DFailed && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!biggs3DOn) {
+                    onTickSound();
+                    setBiggs3DOn(true);
+                  }
+                }}
+                aria-pressed={biggs3DOn}
+                aria-label="Biggs in 3D"
+                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-full inline-flex items-center text-[11px] sm:text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  biggs3DOn ? 'bg-[#0F766E] text-white' : 'text-[#3F3A34] hover:text-[#111111]'
+                }`}
+              >
+                3D
+              </button>
+            )}
             {(
               [
                 {
@@ -1230,12 +1278,16 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                   full: 'Base #5',
                 },
               ]
-            ).map((opt) => (
+            ).map((base) => ({ ...base, active: base.active && (!biggs3DOn || biggs3DFailed), chosen: base.active })).map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => {
-                  if (!opt.active) {
+                  if (biggs3DOn) {
+                    setBiggs3DOn(false);
+                    if (opt.chosen) onTickSound();
+                  }
+                  if (!opt.chosen) {
                     onTickSound();
                     onChangeAvatarModelBaseId(
                       opt.id === 'base-1'
@@ -1267,6 +1319,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
       {/* Right Side of Horizontal Top Strip: Active Model Variant or IRL Look Switcher */}
       <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0 max-w-full">
         {modelViewMode === 'avatar' &&
+          (!biggs3DOn || biggs3DFailed) &&
           onChangeAvatarModelBaseId &&
           (avatarModelBaseId === 'base-1' ||
             avatarModelBaseId === 'base-1-shades') && (
@@ -1466,6 +1519,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
    * with Turn, Pieces, Zoom, Lights, and Photo cleanly aligned vertically.
    */
   const renderLeftStageToolRail = () => {
+    const isZoomed = isBiggs3D ? biggsCloseUp : isZoomSpecsOpen;
     if (formation === 'rollcall' || isPhotoMode) return null;
 
     const btnBase =
@@ -1507,6 +1561,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
               </button>
             </StudioTooltip>
 
+            {!isBiggs3D && (
             <StudioTooltip
               label={isBreakdownOpen ? 'Back to 360°' : 'Piece Breakdown'}
               hint="Inspect individual outfit pieces around the model"
@@ -1536,9 +1591,10 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 </span>
               </button>
             </StudioTooltip>
+            )}
 
             <StudioTooltip
-              label={isZoomSpecsOpen ? 'Back to Full Body' : 'Close-Up Zoom'}
+              label={isZoomed ? 'Back to Full Body' : 'Close-Up Zoom'}
               hint="Zoom in to inspect character detail specs"
               placement="right"
             >
@@ -1546,27 +1602,31 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 type="button"
                 onClick={() => {
                   onTickSound();
+                  if (isBiggs3D) {
+                    setBiggsCloseUp((prev) => !prev);
+                    return;
+                  }
                   setIsZoomSpecsOpen((prev) => {
                     const next = !prev;
                     if (next) setIsBreakdownOpen(false);
                     return next;
                   });
                 }}
-                aria-pressed={isZoomSpecsOpen}
+                aria-pressed={isZoomed}
                 aria-label={
-                  isZoomSpecsOpen
+                  isZoomed
                     ? 'Zoom out to full body model'
                     : 'Zoom in for close-up character detail specs'
                 }
-                className={`${btnBase} ${isZoomSpecsOpen ? btnActive : btnIdle}`}
+                className={`${btnBase} ${isZoomed ? btnActive : btnIdle}`}
               >
-                {isZoomSpecsOpen ? (
+                {isZoomed ? (
                   <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 ) : (
                   <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 )}
                 <span className="hidden sm:block text-[9px] font-extrabold leading-none tracking-tight">
-                  {isZoomSpecsOpen ? 'Full' : 'Zoom'}
+                  {isZoomed ? 'Full' : 'Zoom'}
                 </span>
               </button>
             </StudioTooltip>
@@ -1578,6 +1638,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
           </>
         )}
 
+        {!isBiggs3D && (
         <StudioTooltip
           label="Studio Lighting"
           hint="Drag key & rim lights around the model"
@@ -1611,6 +1672,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             </span>
           </button>
         </StudioTooltip>
+        )}
 
         <StudioTooltip
           label="Studio Photo Mode"
@@ -1853,7 +1915,9 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     try {
       const dataUrl = await captureStudioPhotoDataUrl({
         modelViewMode,
-        avatarCanvas: servedHeroCanvasRef.current,
+        avatarCanvas: isBiggs3D
+          ? snapFigure(servedHeroCanvasRef.current)
+          : servedHeroCanvasRef.current,
         webglStageCanvas: useThreeStage ? webglStageCanvasRef.current : null,
         irlPhotoSrc: activeIrlLook.photoSrc,
         isIrlProductShowcase: Boolean(activeIrlLook.isProductShowcase),
@@ -1874,6 +1938,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     isCapturingPhoto,
     onTickSound,
     modelViewMode,
+    isBiggs3D,
     useThreeStage,
     activeIrlLook,
     activeBackdropOption,
@@ -2092,7 +2157,21 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 )}
               </AnimatePresence>
 
-              {!usePhotoStage ? (
+              {isBiggs3D ? (
+                <div className="relative z-[15] w-full h-full">
+                  <Suspense fallback={null}>
+                    <Biggs3DStage
+                      equippedItems={activeLook.equippedItems}
+                      turntableStep={turntableStep}
+                      stepsPerTurn={MODEL_TURNTABLE_ANGLES.length}
+                      closeUp={biggsCloseUp}
+                      prefersReducedMotion={prefersReducedMotion}
+                      canvasRef={servedHeroCanvasRef}
+                      onUnavailable={handleBiggs3DUnavailable}
+                    />
+                  </Suspense>
+                </div>
+              ) : !usePhotoStage ? (
                 <div className="relative z-[15] w-full h-full">
                   <Suspense fallback={null}>
                     <ThreeDressUpStage
@@ -2495,7 +2574,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 onSelectPose={onSelectPose}
                 equippedItems={liveEquippedItems}
                 onEquipItem={handleRailEquip}
-                onOpenEditStyle={() => setIsEditStyleOpen(true)}
+                onOpenEditStyle={isBiggs3D ? undefined : () => setIsEditStyleOpen(true)}
                 favoriteIds={favoriteIds}
                 onToggleFavorite={onToggleFavorite}
                 activeColorway={liveColorwayId}
@@ -2520,6 +2599,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 avatarFitWCost={avatarFitWCost}
                 ownedAvatarItemIds={ownedAvatarItemIds}
                 pricingMode={modelViewMode === 'irl' ? 'usd' : 'ws'}
+                shopMerchOnly={isBiggs3D}
                 activeIrlLook={modelViewMode === 'irl' ? activeIrlLook : null}
                 lockerItemIds={lockerItemIds}
                 pieceVoteTotals={effectivePieceVoteTotals}

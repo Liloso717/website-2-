@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadBiggsBody, type BiggsBody } from './biggsBody';
+import { createMerchDresser, findWearable, getSavedFit, onFitChange, saveFit, type MerchDresser } from './biggsMerch';
 import { buildSlidePhone } from './buildSlidePhone';
 import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
@@ -1460,12 +1461,13 @@ export function buildBiggsCharacter(
   // =========================================================
   let body: BiggsBody | null = null;
   let wearing: BiggsOutfitId = initialOutfit;
+  let dresser: MerchDresser | null = null;
   let bodyDisposed = false;
 
   /** His other outfits, and clothes he's trying on, keep their own shapes, with his real head, chain and hands */
   const dress = () => {
     const tryingClothes = activeTryOnSlot === 'tops' || activeTryOnSlot === 'bottoms';
-    const sculpted = Boolean(body) && wearing === 'teal-tank' && !tryingClothes;
+    const sculpted = Boolean(body) && (wearing === 'teal-tank' || Boolean(dresser?.isWearing())) && !tryingClothes;
     (['teal-tank', 'cream-denim', 'biggs-717'] as BiggsOutfitId[]).forEach((id) => {
       const visible = id === wearing && !sculpted;
       outfitMeshes[id].forEach((m) => {
@@ -1521,11 +1523,24 @@ export function buildBiggsCharacter(
     ring?.scale.setScalar(1.3);
     body.head.visible = !firstPersonMode;
     dress();
+    // The fit picked in the dress-up game comes along
+    dresser = createMerchDresser(root, body);
+    void wearFit(getSavedFit());
   });
+
+  const wearFit = async (itemIds: string[]) => {
+    const items = await findWearable(itemIds);
+    if (!dresser || bodyDisposed) return;
+    await dresser.wear(items);
+    dress();
+  };
+  const stopFitChanges = onFitChange((itemIds) => void wearFit(itemIds));
 
   const setOutfit = (outfit: BiggsOutfitId) => {
     clearLiveTryOn();
     wearing = outfit;
+    // Picking one of his own outfits takes the merch off
+    if (dresser?.isWearing()) saveFit([]);
     dress();
   };
   setOutfit(initialOutfit);
@@ -2840,6 +2855,8 @@ export function buildBiggsCharacter(
 
   const dispose = () => {
     bodyDisposed = true;
+    stopFitChanges();
+    dresser?.dispose();
     body?.dispose();
     handheldIpodScreenTex.dispose();
     handheldWheelTex.dispose();

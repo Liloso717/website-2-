@@ -7,7 +7,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  */
 
 // Bump ?v= whenever body.glb is rebuilt, so phones skip the cached copy.
-const BODY_URL = '/assets/biggs-3d/body.glb?v=1';
+const BODY_URL = '/assets/biggs-3d/body.glb?v=2';
+
+export type BodyArea = 'Belly' | 'Chest' | 'Deltoid' | 'Arm' | 'Shorts' | 'Leg' | 'Shoe';
 
 export interface BiggsBody {
   /** Face, locs and shades */
@@ -15,8 +17,14 @@ export interface BiggsBody {
   hands: THREE.Object3D;
   /** With his chain and pendant */
   neck: THREE.Object3D;
-  /** Everything else, clothes included */
+  /** Everything else, his tank and shorts included */
   outfit: THREE.Object3D;
+  /** The joints, in the order his clothes expect them */
+  bones: THREE.Object3D[];
+  /** Leaves out the parts of him that clothes cover */
+  cover: (areas: BodyArea[]) => void;
+  /** Rests his locs, chain and pendant on top of a shirt. 0 = no shirt, 1 = a tee */
+  setShirtRoom: (room: number) => void;
   dispose: () => void;
 }
 
@@ -53,14 +61,37 @@ export function loadBiggsBody(
             mesh.raycast = () => {};
             parts[mesh.name] = mesh;
           });
-          const { BiggsHead: head, BiggsHands: hands, BiggsNeck: neck, BiggsBody: outfit } = parts;
-          if (!head || !hands || !neck || !outfit) throw new Error('Part missing');
-          root.add(head, hands, neck, outfit);
+          const { BiggsHead: head, BiggsHands: hands, BiggsNeck: neck, BiggsBody: outfit, BiggsChain: chain } = parts;
+          if (!head || !hands || !neck || !outfit || !chain) throw new Error('Part missing');
+          chain.visible = false;
+          root.add(head, hands, neck, outfit, chain);
+          const skin = outfit as THREE.SkinnedMesh;
+          const all = skin.geometry.index.array.slice();
+          const areas = (skin.userData.areas ?? {}) as Record<BodyArea, [number, number]>;
           resolve({
             head,
             hands,
             neck,
             outfit,
+            bones: skin.skeleton.bones,
+            cover: (covered) => {
+              const kept = (Object.keys(areas) as BodyArea[])
+                .filter((area) => !covered.includes(area))
+                .map((area) => all.slice(areas[area][0], areas[area][0] + areas[area][1]));
+              const next = new all.constructor(kept.reduce((n, run) => n + run.length, 0));
+              let at = 0;
+              kept.forEach((run) => {
+                next.set(run, at);
+                at += run.length;
+              });
+              skin.geometry.setIndex(new THREE.BufferAttribute(next, 1));
+            },
+            setShirtRoom: (room) => {
+              chain.visible = room > 0;
+              [head, neck, chain].forEach((o) => {
+                if (o.morphTargetInfluences) o.morphTargetInfluences[0] = room;
+              });
+            },
             dispose: () => {
               found.forEach((mesh) => {
                 mesh.removeFromParent();
@@ -80,4 +111,34 @@ export function loadBiggsBody(
       () => resolve(null)
     );
   });
+}
+
+/** Just his joints, in the same places as in the villa, for scenes that only need him standing */
+export function buildBiggsJoints(): { root: THREE.Group; joints: Record<string, THREE.Object3D> } {
+  const root = new THREE.Group();
+  const joints: Record<string, THREE.Object3D> = {};
+  const joint = (name: string, parent: THREE.Object3D, x: number, y: number, z: number) => {
+    const o = new THREE.Group();
+    o.position.set(x, y, z);
+    parent.add(o);
+    joints[name] = o;
+    return o;
+  };
+  const pelvis = joint('Pelvis', root, 0, 0.82, 0);
+  const torso = joint('Torso', pelvis, 0, 0.08, 0);
+  const head = joint('Head', torso, 0, 0.49, 0);
+  joint('Locs', head, 0, 0.18, 0);
+  ([['L', -1], ['R', 1]] as [string, number][]).forEach(([S, side]) => {
+    const arm = joint(`Arm${S}`, torso, side * 0.225, 0.39, 0);
+    const forearm = joint(`Forearm${S}`, arm, 0, -0.24, 0);
+    const palm = joint(`Palm${S}`, joint(`Wrist${S}`, forearm, 0, -0.215, 0), 0, -0.024, 0);
+    const thumb = joint(`ThumbBase${S}`, palm, -side * 0.014, -0.026, 0.034);
+    joint(`ThumbTip${S}`, thumb, 0, -0.03, 0.016);
+    ([['Index', 0.024, 0.036], ['Middle', 0.008, 0.04], ['Ring', -0.009, 0.037], ['Pinky', -0.025, 0.029]] as [string, number, number][]).forEach(
+      ([finger, z, length]) => joint(`${finger}Mid${S}`, joint(`${finger}Base${S}`, palm, 0, -0.068, z), 0, -length, 0)
+    );
+    const leg = joint(`Leg${S}`, pelvis, side * 0.105, -0.02, 0);
+    joints[`Foot${S}`] = joint(`Shin${S}`, leg, 0, -0.36, 0);
+  });
+  return { root, joints };
 }

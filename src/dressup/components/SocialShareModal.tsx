@@ -321,7 +321,7 @@ export const SocialShareModal: React.FC<SocialShareModalProps> = ({
         </div>
 
         {/* Body: Live Card Preview + Export Controls */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 grid auto-rows-max grid-cols-1 md:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
           {/* Left: Live Rendered Social Card Preview */}
           <div className="w-full rounded-2xl bg-[#FFFDF7] border-2 border-[#1E1B18]/18 p-3.5 flex flex-col items-center justify-center min-h-[280px] sm:min-h-[380px]">
             {card ? (

@@ -80,6 +80,7 @@ import {
   MODEL_TURNTABLE_ANGLES,
 } from './utils/modelBaseExtractor';
 import { isMobileOrLowMemDevice } from './utils/mobilePerf';
+import { getBiggs3DPicture } from './utils/figureSnapshot';
 import {
   computeAvailableWs,
   formatAdFreeRemaining,
@@ -849,6 +850,11 @@ export function DressUpStudio({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const mediaRef = useRef<HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null>(null);
+  // 3D Biggs as he stands right now, so the share card shows him and not the flat figure
+  const sharedFigure = useMemo(
+    () => (isSocialShareOpen ? getBiggs3DPicture(stageRef.current) : null),
+    [isSocialShareOpen]
+  );
 
   const colorway = useMemo(() => getColorwayById(colorwayId), [colorwayId]);
   const backdrop = useMemo(() => getBackdropById(backdropId), [backdropId]);
@@ -1071,7 +1077,9 @@ export function DressUpStudio({
   const handleEquipItem = (
     item: WardrobeItem,
     overridePos?: { x: number; y: number },
-    basePreset?: PresetLook
+    basePreset?: PresetLook,
+    /** Given when he wears one piece per spot (3D): what comes off for this one */
+    replacedIds?: string[]
   ) => {
     // In IRL Dress-Up mode, clicking "Some Smooth" puts it straight into the checkout bag like normal
     if (modelViewMode === 'irl' && item.id === 'wcb-some-smooth') {
@@ -1097,7 +1105,7 @@ export function DressUpStudio({
 
     const maxZ = workingItems.reduce((m, i) => Math.max(m, i.zIndex), 0);
 
-    if (item.slot !== 'free' && !overridePos) {
+    if ((item.slot !== 'free' || replacedIds) && !overridePos) {
       const existingExact = workingItems.find((eq) => eq.itemId === item.id);
       if (existingExact) {
         setEquippedItems(
@@ -1110,7 +1118,8 @@ export function DressUpStudio({
 
       const filtered = workingItems.filter((eq) => {
         const meta = getItemById(eq.itemId);
-        return meta?.slot !== item.slot;
+        if (replacedIds?.includes(eq.itemId)) return false;
+        return item.slot === 'free' || meta?.slot !== item.slot;
       });
       const added = buildEquippedItem(item, viewMode, maxZ + 1);
       setEquippedItems([...filtered, added]);
@@ -1854,6 +1863,7 @@ export function DressUpStudio({
             onClose={() => setIsSocialShareOpen(false)}
             initialPiece={socialSharePiece}
             characterMedia={mediaRef.current}
+            figurineOverrideDataUrl={sharedFigure}
             colorway={colorway}
             backdrop={backdrop}
             equippedItems={equippedItems}
@@ -2542,8 +2552,8 @@ export function DressUpStudio({
                   }}
                   favoriteIds={favoriteIds}
                   onToggleFavorite={handleToggleFavorite}
-                  onEquipItemOnLive={(item, overridePos, basePreset) =>
-                    handleEquipItem(item, overridePos, basePreset)
+                  onEquipItemOnLive={(item, overridePos, basePreset, replacedIds) =>
+                    handleEquipItem(item, overridePos, basePreset, replacedIds)
                   }
                   onLoadPresetToStudio={(preset, openDressUp) => {
                     handleApplyPreset(preset);
