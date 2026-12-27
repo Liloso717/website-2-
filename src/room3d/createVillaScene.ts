@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import { buildPropMarker, MARKER_PX, type PropIcon } from './buildPropMarkers';
 import { createVillaNav, type NavFloor } from './villaNav';
+import { loadFurniture } from './furniture';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
@@ -548,7 +549,7 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   studio: {
-    pos: new THREE.Vector3(2.0, 5.7, -1.9),
+    pos: new THREE.Vector3(1.7, 5.87, -2.22),
     target: new THREE.Vector3(4.1, 4.5, 0.35),
     fit: [2.6, 2.6],
     inside: true,
@@ -3251,7 +3252,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ...villa.lockerBays.map((bay) => bay.garmentMesh),
     ...villa.frontGlassMeshes,
     ...villa.grassBlades,
+    ...villa.furnitureStandIns,
   ]);
+  const dropFurniture = loadFurniture(villa.group, villa.furnitureStandIns, (materials) => {
+    materials.forEach((mat) => {
+      if (mat.metalness < 0.55) return;
+      mat.envMap = reflections.texture;
+      shinyMaterials.add(mat);
+    });
+    if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
+  });
   batchStatic(villa.cutawayRoofGroup);
   villa.grassBlades.forEach((plant) => batchStatic(plant));
   batchStatic(cars.group);
@@ -4466,6 +4476,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     resetCamera: () => triggerCameraPreset('hero'),
     dispose: () => {
       disposed = true;
+      dropFurniture();
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);

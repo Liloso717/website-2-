@@ -1,15 +1,19 @@
 """
 Fits the 3D Biggs model (one solid mesh, arms held out) to the joints the villa's Biggs already moves with.
 
-    python3 scripts/character/fit_biggs_body.py model.glb public/assets/biggs-3d/body.glb
+    python3 scripts/character/fit_biggs_body.py model.glb public/assets/biggs-3d/body.glb fit.npz art.png face.jpg
 
-Needs numpy, scipy, opencv and Pillow. The original model is about 17 MB, so it isn't kept in the repo.
+fit.npz gets his measurements, art.png is the front picture he was made from, and face.jpg is a sharp close-up
+for the fine skin detail (src/assets/images/model_base1_zoom_detail_1796830263122.jpg).
+Needs numpy, scipy, numba, opencv and Pillow. The original model is about 17 MB, so it isn't kept in the repo.
 
 What it does:
   1. Marks which part of the body every point belongs to, and blends the marks around each joint.
   2. Works out, for every joint, how to bring the model's limb onto the game's limb (same place, same length).
   3. Takes the painted-in glare off his skin, and gives skin, cloth, hair and gold their own shine.
   4. Splits him into head, hands, neck and body, so his other outfits can keep his real head, hands and chain.
+  5. Paints his artwork back on at full quality (paint_art.py). His head and chain get a picture of their own.
+  6. Adds a relaxed mouth he can move to from his grin.
 
 Joint names match the groups in src/room3d/buildCharacter.ts.
 """
@@ -24,9 +28,13 @@ import scipy.sparse as sp
 from PIL import Image
 from scipy.sparse.linalg import splu
 
-SRC, OUT = sys.argv[1], sys.argv[2]
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+import paint_art
+
+SRC, OUT, MEASURES, ART, CLOSE = sys.argv[1:6]
+DEBUG = sys.argv[6] if len(sys.argv) > 6 else None  # a folder to look at the pictures in
 H = 1.68  # His height in the villa, in metres
-COLOR_SIZE, DETAIL_SIZE, SHINE_SIZE = 2048, 1024, 512
+COLOR_SIZE, DETAIL_SIZE, SHINE_SIZE, HEAD_SIZE = 2048, 1024, 512, 2048
 
 # ---------------------------------------------------------------- read the model
 raw = open(SRC, 'rb').read()
@@ -63,6 +71,37 @@ bumps = image(mat['normalTexture']['index'])
 P = np.stack([-P0[:, 2], P0[:, 1] + 0.5, P0[:, 0]], 1).astype(np.float64)
 N = np.stack([-N0[:, 2], N0[:, 1], N0[:, 0]], 1).astype(np.float64)
 
+
+def finer(near):
+    """Splits every edge whose middle is `near`, so that area can bend smoothly. The surface stays where it is"""
+    global P, N, UV, tri
+    e = np.stack([tri, np.roll(tri, -1, 1)], 2)
+    mid = near((P[e[:, :, 0]] + P[e[:, :, 1]]) / 2)
+    pairs, inv = np.unique(np.sort(e[mid], 1), axis=0, return_inverse=True)
+    new = np.full(tri.shape, -1)
+    new[mid] = len(P) + inv.ravel()
+    halves = lambda a: np.concatenate([a, (a[pairs[:, 0]] + a[pairs[:, 1]]) / 2])
+    P, N, UV = halves(P), halves(N), halves(UV)
+    out = []
+    for (a, b, c), (ab, bc, ca) in zip(tri, new):
+        k = int(ab >= 0) + int(bc >= 0) + int(ca >= 0)
+        if k == 0:
+            out.append((a, b, c))
+        elif k == 3:
+            out += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        else:
+            # Turn it until the split edges come first
+            while not (ab >= 0 and (k == 1 or bc >= 0)):
+                a, b, c, ab, bc, ca = b, c, a, bc, ca, ab
+            out += [(a, ab, c), (ab, b, c)] if k == 1 else [(ab, b, bc), (a, ab, bc), (a, bc, c)]
+    tri = np.array(out)
+
+
+# His mouth: where the lips meet the teeth, and how it closes
+MOUTH_X, LIP_TOP, LIP_LOW, CORNER = 0.0236, 0.8884, 0.8757, 0.8908
+for size_m in (0.011, 0.007):
+    finer(lambda m: (np.abs(m[..., 0]) < 0.034) & (np.abs(m[..., 1] - 0.8815) < size_m + 0.008) & (m[..., 2] > 0.035))
+
 px = (UV[:, 0] % 1 * (color.shape[1] - 1)).astype(int)
 py = (UV[:, 1] % 1 * (color.shape[0] - 1)).astype(int)
 soft = cv2.blur(color, (9, 9))
@@ -76,6 +115,7 @@ nw = weld.max() + 1
 count = np.bincount(weld, minlength=nw)
 
 
+# ---
 def to_weld(v):
     return np.stack([np.bincount(weld, v[:, k], nw) for k in range(v.shape[1])], 1) / count[:, None]
 
@@ -123,10 +163,17 @@ is_hair &= ~((x > -0.0455) & (x < 0.026) & (y < 0.872) & (z > 0.0))  # throat, c
 is_hair |= (y > 0.965)
 adj = sp.coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), (nw, nw))
 adj = (adj + adj.T).tocsr()
-deg = np.asarray(adj.sum(1)).ravel()
+deg = np.maximum(np.asarray(adj.sum(1)).ravel(), 1)
 for _ in range(4):  # drop stray specks
     share = adj @ is_hair.astype(float) / deg
     is_hair = np.where(share > 0.62, True, np.where(share < 0.38, False, is_hair)) & (y > 0.70)
+# The sides of each loc on his chest: dark next to his white tank, or darker than his skin
+throat = (x > -0.0455) & (x < 0.026) & (y < 0.872) & (z > 0.0)
+shade_of = WC @ [0.299, 0.587, 0.114]
+on_tank = (y < 0.765) & (np.abs(x) < 0.105)
+for _ in range(2):
+    touch = adj @ is_hair.astype(float) > 0
+    is_hair |= touch & (y < 0.86) & (y > 0.70) & ~throat & (np.abs(x) < 0.155) & (shade_of < np.where(on_tank, 165, 62))
 
 names = ['Pelvis', 'Torso', 'Head', 'Locs']
 for S in 'LR':
@@ -298,7 +345,14 @@ is_hand = np.isin(label, hand_ids)
 hand_tri = is_hand[wt].all(1)
 head_tri = hair_tri | (WP[wt][:, :, 1].min(1) > 0.856) & (np.abs(WP[wt][:, :, 0]).max(1) < 0.12)
 mid_t = WP[wt].mean(1)
-pendant_tri = (np.abs(mid_t[:, 0]) < 0.060) & (mid_t[:, 1] > 0.685) & (mid_t[:, 2] > 0.084)
+# His pendant is whatever stands off his chest there
+levels = np.linspace(0.655, 0.80, 30)
+flat_z = [np.quantile(z[(np.abs(y - v) < 0.008) & (np.abs(x) > 0.064) & (np.abs(x) < 0.082) & (z > 0.03) & ~is_hair], 0.6) for v in levels]
+off_chest = z - np.interp(y, levels, flat_z)
+pendant = ~is_hair & (np.abs(x) < 0.066) & (y > 0.660) & (y < 0.80) & (off_chest > np.interp(np.abs(x), [0, 0.066], [0.020, 0.010]))
+share_p = adj @ pendant.astype(float) / deg
+pendant = np.where(share_p > 0.6, True, np.where(share_p < 0.25, False, pendant))
+pendant_tri = pendant[wt].all(1)
 neck_tri = pendant_tri | (mid_t[:, 1] > 0.782) & (np.abs(mid_t[:, 0]) < 0.082)
 part = np.where(head_tri, 0, np.where(hand_tri, 1, np.where(neck_tri, 3, 2)))
 part_names = ['Head', 'Hands', 'Body', 'Neck']
@@ -322,7 +376,7 @@ WN /= np.maximum(np.linalg.norm(WN, axis=1, keepdims=True), 1e-12)
 gold = ~is_hair & (y > 0.772) & (y < 0.866) & (np.abs(x) < 0.082) & (z > 0.01) & (WC[:, 0] - WC[:, 2] > 40) & (WC[:, 0] > 105) & (WC[:, 1] > WC[:, 0] * 0.64)
 for grow in (0.12, 0.2, 0.45, 0.5):  # links and the shadows between them
     gold = (adj @ gold.astype(float) / deg > grow) & ~is_hair & (y > 0.772) & (y < 0.866)
-jewel = ~is_hair & (((np.abs(x) < 0.062) & (z > 0.084) & (y > 0.685)) | gold)
+jewel = ~is_hair & (pendant | gold)
 skin_pts = ~is_hair & ~jewel & np.isin(label, [ID[n] for n in ('Torso', 'ArmL', 'ArmR')]) & (y > 0.66)
 _, nb = cKDTree(WP[skin_pts]).query(WP, k=24)
 out = WN[skin_pts][nb].mean(1)
@@ -363,7 +417,7 @@ flat_dir = np.stack([x, np.zeros(nw), z - AXIS_Z], 1)
 flat_dir /= np.maximum(np.linalg.norm(flat_dir, axis=1, keepdims=True), 1e-9)
 fade = np.clip((0.83 - y[over]) / 0.03, 0, 1)[:, None]
 lift[over] = lift[over] * (1 - fade) + flat_dir[over] * need[:, None]
-pend = jewel & ((np.abs(x) < 0.062) & (z > 0.084) & (y > 0.685) & (y < 0.772))
+pend = jewel & pendant & (y < 0.785)
 gold &= ~pend
 pend_lift = float(np.median(np.linalg.norm(lift[pend], axis=1)))
 lift[pend] = np.array([0, 0, pend_lift])
@@ -372,91 +426,196 @@ for _ in range(6):
     near_lift = (adj @ lift) / deg[:, None]
     lift = np.where(is_hair[:, None], 0.5 * lift + 0.5 * np.where(np.linalg.norm(near_lift, axis=1, keepdims=True) > np.linalg.norm(lift, axis=1, keepdims=True), near_lift, lift), lift)
 
+# Lips together: the teeth fold away, his jaw comes up a little and the corners relax
+bend = np.clip(np.abs(x) / MOUTH_X, 0, 1) ** 2
+lip_hi, lip_lo = LIP_TOP + (CORNER - LIP_TOP) * bend, LIP_LOW + (CORNER - LIP_LOW) * bend
+meet = lip_hi - 0.42 * (lip_hi - lip_lo)
+soft_end = lambda v: ease(np.clip(1 - v, 0, 1))
+dy = np.where(y > lip_hi, (meet - lip_hi) * soft_end((y - lip_hi) / 0.013),
+              np.where(y < lip_lo, (meet - lip_lo) * soft_end((lip_lo - y) / 0.0185), (meet - y) * 0.96))
+inside = np.clip(np.minimum(lip_hi - y, y - lip_lo) / 0.003, 0, 1)
+around = soft_end(np.maximum(np.abs(x) - 0.020, 0) / 0.014) * (z > 0.03) * ~is_hair * (y < 0.905) * (y > 0.855)
+at_corner = np.exp(-((np.abs(x) - MOUTH_X) / 0.007) ** 2 - ((y - CORNER) / 0.008) ** 2)
+hush = np.stack([-x * 0.13 * soft_end(np.abs(y - 0.883) / 0.016), dy - 0.0022 * at_corner, 0.0008 - 0.0035 * inside], 1) * around[:, None]
+
 # ---------------------------------------------------------------- 3. his colours
-def paint(values, size):
-    """Spreads a value per point over the picture"""
-    out = np.zeros((size, size, values.shape[1]), np.float32)
-    seen = np.zeros((size, size), np.uint8)
-    uv = np.stack([UV[:, 0] * size - 0.5, UV[:, 1] * size - 0.5], 1)
-    for t in tri:
-        q = uv[t]
-        lo = np.maximum(np.floor(q.min(0)).astype(int) - 1, 0)
-        hi = np.minimum(np.ceil(q.max(0)).astype(int) + 2, size)
-        if (hi <= lo).any():
-            continue
-        gx, gy = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]))
-        d = (q[1, 1] - q[2, 1]) * (q[0, 0] - q[2, 0]) + (q[2, 0] - q[1, 0]) * (q[0, 1] - q[2, 1])
-        if abs(d) < 1e-9:
-            continue
-        a = ((q[1, 1] - q[2, 1]) * (gx - q[2, 0]) + (q[2, 0] - q[1, 0]) * (gy - q[2, 1])) / d
-        bb = ((q[2, 1] - q[0, 1]) * (gx - q[2, 0]) + (q[0, 0] - q[2, 0]) * (gy - q[2, 1])) / d
-        c = 1 - a - bb
-        m = (a > -0.05) & (bb > -0.05) & (c > -0.05)
-        out[gy[m], gx[m]] = a[m, None] * values[t[0]] + bb[m, None] * values[t[1]] + c[m, None] * values[t[2]]
-        seen[gy[m], gx[m]] = 1
-    # Fill the gaps from the nearest painted spot
-    _, idx = cv2.distanceTransformWithLabels(1 - seen, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-    ys, xs = np.nonzero(seen)
-    order = np.zeros(idx.max() + 1, int)
-    order[idx[ys, xs]] = np.arange(len(ys))
-    near_px = order[idx]
-    return out[ys[near_px], xs[near_px]]
+def sheet(tris, uv_px, size):
+    """Everything the painter needs to know about each pixel of a picture: where it sits on him"""
+    who, bary, _ = paint_art.raster(uv_px, np.zeros(len(P)), tris, size, size, 0.02)
+    have = who >= 0
+    t, b3 = tris[who[have]], bary[have].astype(np.float64)
+    mix = lambda a: (a[t] * b3.reshape(-1, 3, *[1] * (a.ndim - 1))).sum(1)
+    n = mix(N)
+    return have, mix, mix(P), n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
 
+# Gaps between his locs: where the surface folds in
+fold = np.asarray(((adj @ WP) / deg[:, None] - WP) * WN).sum(1) * H / np.maximum(np.sqrt(np.bincount(edges.ravel(), np.repeat(gap, 2) ** 2, nw) / deg), 1e-4)
+for _ in range(1):
+    fold = 0.5 * fold + 0.5 * (adj @ fold) / deg
 arm_ids = [ID[f'{n}{S}'] for S in 'LR' for n in ('Arm', 'Forearm')] + hand_ids
+smooth = lambda a, lo, hi: ease(np.clip((a - lo) / (hi - lo), 0, 1))
+art = cv2.cvtColor(cv2.imread(ART), cv2.COLOR_BGR2RGB)
+close = cv2.cvtColor(cv2.imread(CLOSE), cv2.COLOR_BGR2RGB)
+
+# His front view, as the model has it now
+who, bary, near_z = paint_art.raster(paint_art.front_px(P), P[:, 2], tri, paint_art.VIEW, paint_art.VIEW, 0.0)
+look = np.full((paint_art.VIEW, paint_art.VIEW, 3), 197, np.uint8)
+hit = who >= 0
+look[hit] = paint_art.sample(color, (UV[tri[who[hit]]] * bary[hit][:, :, None]).sum(1) * color.shape[0] - 0.5)
+art_front = paint_art.line_up(art, look)
+solid = cv2.erode(hit.astype(np.uint8), np.ones((7, 7), np.uint8))  # keeps the grey backdrop out
+solid = cv2.GaussianBlur(solid.astype(np.float32), (0, 0), 2)
+solid = np.clip(solid * 2 - 1, 0, 1)
+near_z = cv2.dilate(near_z, np.ones((3, 3), np.uint8))
+
+# The red glass of his shades, without the locs in front
+f3 = cv2.GaussianBlur(art_front, (0, 0), 2).astype(float)
+glass = ((f3[:, :, 0] > f3[:, :, 1] * 3.0) & (f3[:, :, 0] > 55)).astype(np.uint8)
+glass = cv2.morphologyEx(glass, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+band_y = (0.5 + paint_art.SPAN / 2 - np.array([0.955, 0.912])) / paint_art.SPAN * paint_art.VIEW
+glass[:int(band_y[0])] = glass[int(band_y[1]):] = 0
+glass = glass.astype(np.float32)
+
+# Pores, beard hairs and tooth edges from his close-up, as light and dark only
+spots = np.array([[550, 455, 525, 235], [432, 485, 370, 270], [660, 480, 622, 265], [543, 520, 500, 322], [540, 565, 500, 378], [385, 630, 318, 435],
+                  [712, 632, 682, 432], [545, 612, 497, 432], [545, 705, 497, 545], [545, 770, 500, 610], [550, 875, 500, 805], [305, 745, 225, 650],
+                  [805, 740, 785, 640], [300, 500, 200, 330], [830, 500, 830, 330], [400, 445, 330, 175], [710, 450, 680, 175], [440, 590, 390, 395],
+                  [650, 585, 620, 395], [545, 790, 500, 640]], float)
+face_fit = paint_art.RBFInterpolator(spots[:, :2], spots[:, 2:] / 2 + [200, 330], kernel='thin_plate_spline', smoothing=2)
+close_l = close.astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32) + 8
+pores = np.clip(close_l / cv2.GaussianBlur(close_l, (0, 0), 5), 0.8, 1.2)
+
+
+# The colour of his face and neck in the artwork, so his arms and legs match them
+cheek = (P[:, 1] > 0.835) & (P[:, 1] < 0.908) & (np.abs(P[:, 0]) < 0.034) & (N[:, 2] > 0.45) & ~is_hair[weld]
+cheek &= (np.abs(P[:, 1] - 0.881) > 0.018) | (np.abs(P[:, 0]) > 0.028)
+face_px = np.round(paint_art.front_px(P[cheek])).astype(int)
+face_c = cv2.blur(art_front, (5, 5))[face_px[:, 1], face_px[:, 0]].astype(float)
+SKIN = np.median(face_c[(face_c[:, 0] - face_c[:, 2] > 35) & (face_c[:, 0] > 90)], 0) * [0.97, 1.10, 1.10]  # his arms catch less of the warm light
+
+
+def coat(have, mix, p3, n3, uv0, head):
+    """Colour for each pixel: his artwork where the front view sees it, his own texture and twisted locs elsewhere"""
+    base = paint_art.sample(color, uv0 * color.shape[0] - 0.5).astype(np.float64)
+    q = paint_art.front_px(p3)
+    seen = smooth(n3[:, 2], 0.10, 0.45) * paint_art.sample(solid, q)[:, 0]
+    seen *= smooth(p3[:, 2] - paint_art.sample(near_z, q)[:, 0], -0.010, -0.004)
+    if not head:  # his skin is evened out below, so only cloth and belt come from the picture
+        seen *= ~((base[:, 0] - base[:, 2] > 26) & (base[:, 0] > base[:, 1] * 1.12))
+        seen *= 1 - smooth(mix(skin_v[weld].astype(float)), 0.0, 0.3)
+    seen *= smooth(p3[:, 1], 0.150, 0.175)  # his shoes and socks are already sharp, and stand differently in the picture
+    paint3 = paint_art.sample(art_front, q).astype(np.float64)
+    hair = mix(is_hair[weld].astype(float))
+    hair = np.where((p3[:, 1] > 0.915) & (p3[:, 1] < 0.953) & (np.abs(p3[:, 0]) < 0.045) & (p3[:, 2] > 0.05), 0, hair)
+    hair = smooth(hair, 0.35, 0.65)
+    tone, twist, hairs = np.zeros(len(p3)), np.zeros(len(p3)), np.zeros(len(p3))
+    on = hair > 0
+    tone[on], twist[on], hairs[on] = paint_art.locs(p3[on], n3[on])
+    dark, red, lit = np.array([44, 27, 25.0]), np.array([128, 48, 39.0]), np.array([190, 96, 78.0])
+    rope = dark + (red - dark) * tone[:, None]
+    gap3 = smooth(mix(fold[weld]), 0.03, 0.20)
+    twist *= 1 - gap3
+    rope = rope * (0.42 + 0.66 * twist[:, None]) * (1 + 0.42 * hairs[:, None]) * (1 - 0.72 * gap3)[:, None]
+    rope += (lit - rope) * (np.clip(twist - 0.8, 0, 1) * 1.3 * np.clip(hairs + 0.35, 0, 1) * (0.25 + tone))[:, None]
+    base += (rope - base) * hair[:, None]
+    out = base + (paint3 - base) * seen[:, None]
+    return out, seen, hair, twist, hairs
+
+
+def even_skin(col, skin, have):
+    """Skin that is washed out toward white gets his own colour back, and only a hint of the glare"""
+    hsv = cv2.cvtColor(col.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV)
+    lum = col @ np.array([0.299, 0.587, 0.114], np.float32)
+    pure = have & (skin > 0.9) & (hsv[:, :, 1] > 105) & (lum > 60)
+    tone = np.median(col[pure], 0)
+    ratio = lum / float(tone @ [0.299, 0.587, 0.114])
+    eased = np.where(ratio > 1.0, 1.0 + (ratio - 1.0) * 0.32, ratio ** 1.15)
+    even = tone[None, None] * eased[:, :, None]
+    sat_tone = float(np.median(hsv[:, :, 1][pure]))
+    washed = np.clip((sat_tone - hsv[:, :, 1]) / sat_tone * 2.2, 0, 1)
+    w = np.clip(np.maximum(washed, np.clip((ratio - 0.95) * 4, 0, 1)), 0, 1) * np.clip((skin - 0.35) * 2.5, 0, 1)
+    w = cv2.GaussianBlur(w.astype(np.float32), (0, 0), 3)[:, :, None]
+    print('skin tone', tone.round(), 'in the artwork', SKIN.round())
+    out = col * (1 - w) + even * w
+    return out * (1 + (SKIN / tone - 1) * np.clip((skin - 0.35) * 2.5, 0, 1)[:, :, None])
+
+
 skin_v = np.isin(label, arm_ids) & ~is_hair
-leg_v = np.isin(label, [ID[f'{n}{S}'] for S in 'LR' for n in ('Leg', 'Shin')]) & (y > 0.175) & (y < 0.372)
-skin_v = skin_v | leg_v
-values = np.concatenate([P, skin_v[weld][:, None].astype(float), is_hair[weld][:, None].astype(float)], 1)
-MAP = 1024
-where = paint(values, MAP)
-up = lambda a, n: cv2.resize(a, (n, n), interpolation=cv2.INTER_LINEAR)
-col = cv2.resize(color, (COLOR_SIZE, COLOR_SIZE), interpolation=cv2.INTER_AREA).astype(np.float32)
-skin = up(where[:, :, 3], COLOR_SIZE)
-hsv = cv2.cvtColor(col.astype(np.uint8), cv2.COLOR_RGB2HSV)
-lum = col @ np.array([0.299, 0.587, 0.114], np.float32)
-pure = (skin > 0.9) & (hsv[:, :, 1] > 105) & (lum > 60)
-tone = np.median(col[pure], 0)
-tone_l = float(tone @ [0.299, 0.587, 0.114])
-# Skin that is washed out toward white gets his own colour back, and only a hint of the glare
-ratio = lum / tone_l
-eased = np.where(ratio > 1.0, 1.0 + (ratio - 1.0) * 0.22, ratio)
-even = tone[None, None] * eased[:, :, None]
-sat_tone = float(np.median(hsv[:, :, 1][pure]))
-washed = np.clip((sat_tone - hsv[:, :, 1]) / sat_tone * 2.2, 0, 1)
-bright = np.clip((ratio - 0.95) * 4, 0, 1)
-w = np.clip(np.maximum(washed, bright), 0, 1) * np.clip((skin - 0.35) * 2.5, 0, 1)
-w = cv2.GaussianBlur(w.astype(np.float32), (0, 0), 3)[:, :, None]
-col = col * (1 - w) + even * w
-print('skin tone', tone.round(), 'share evened', float((w > 0.5).mean()))
+skin_v |= np.isin(label, [ID[f'{n}{S}'] for S in 'LR' for n in ('Leg', 'Shin')]) & (y > 0.175) & (y < 0.372)
 
-# The picture was lit for a studio. The villa's rooms are dimmer, so lift him a little
-col = 255 * (np.clip(col, 0, 255) / 255) ** 0.82
 
-small = cv2.resize(col, (MAP, MAP), interpolation=cv2.INTER_AREA)
-hs2 = cv2.cvtColor(small.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(float)
-X, Y, Z = where[:, :, 0], where[:, :, 1], where[:, :, 2]
-front = Z > 0.02
-rough = np.full((MAP, MAP), 0.88, np.float32)
-metal = np.zeros((MAP, MAP), np.float32)
-rough[where[:, :, 3] > 0.5] = 0.60
-face = (Y > 0.85) & (where[:, :, 4] < 0.5)
-rough[face] = 0.56
-rough[where[:, :, 4] > 0.5] = 0.72
-chain = front & (np.abs(X) < 0.085) & (Y > 0.695) & (Y < 0.862) & (where[:, :, 4] < 0.5)
-gold = chain & (hs2[:, :, 0] > 14) & (hs2[:, :, 0] < 32) & (hs2[:, :, 1] > 105) & (hs2[:, :, 2] > 90)
-rough[gold], metal[gold] = 0.30, 0.62
-pend = chain & (np.abs(X) < 0.055) & (Y < 0.80) & (Z > 0.085)
-rough[pend & ~gold], metal[pend & ~gold] = 0.36, 0.45
-buckle = (Z > 0.082) & (np.abs(X) < 0.045) & (Y > 0.52) & (Y < 0.60)
-rough[buckle], metal[buckle] = 0.38, 0.40
-lens = face & (Y > 0.915) & (Y < 0.952) & (Z > 0.045) & (small[:, :, 0] > small[:, :, 1] * 2.1)
-rough[lens] = 0.16
-rough[(Y < 0.06)] = 0.62
-rough, metal = cv2.GaussianBlur(rough, (0, 0), 1.6), cv2.GaussianBlur(metal, (0, 0), 1.2)
-orm = np.stack([np.full_like(rough, 255), rough * 255, metal * 255], 2)
-orm = cv2.resize(orm, (SHINE_SIZE, SHINE_SIZE), interpolation=cv2.INTER_AREA)
-nrm = cv2.resize(bumps, (DETAIL_SIZE, DETAIL_SIZE), interpolation=cv2.INTER_AREA)
+def picture(tris, uv_px, size, orm_size, bump_size, head):
+    have, mix, p3, n3 = sheet(tris, uv_px, size)
+    col, seen, hair, twist, hairs = coat(have, mix, p3, n3, mix(UV), head)
+    X, Y, Z = p3.T
+    flat = lambda v, fill_v=0.0: _spread(v, have, size, fill_v)
+    ao = paint_art.shade(p3, n3, P, tri)
+    is_face = (Y > 0.846) & (hair < 0.5) & (Z > 0.0) if head else np.zeros(len(Y), bool)
+    if head:
+        px = np.stack([(X + 0.008 + 0.07) / 0.14 * 1000, (0.975 - Y) / 0.14 * 1000], 1)
+        near_face = is_face & (np.abs(X) < 0.05) & (Y < 0.925)
+        detail = np.ones(len(Y))
+        detail[near_face] = paint_art.sample(pores, face_fit(px[near_face]))[:, 0]
+        detail = 1 + (detail - 1) * 0.55 * seen * smooth(Y, 0.846, 0.858) * (1 - smooth(Y, 0.905, 0.915)) * (1 - smooth(np.abs(X), 0.032, 0.040))
+        col = col * detail[:, None]
+    # Shade the parts the artwork didn't already shade
+    deep = (0.42 if head else 0.25) * (1 - 0.75 * seen)
+    col = col * (1 - deep * (1 - np.clip(ao * 1.25, 0, 1)))[:, None]
+    c3 = flat(col)
+    bare = (Y > 0.70) & (col[:, 0] - col[:, 2] > 26) & (col[:, 0] > col[:, 1] * 1.12)  # his shoulders and chest
+    skin = flat(np.maximum(mix(skin_v[weld].astype(float)), bare))
+    if not head:
+        # Filled first, so the edges of each piece are judged by his skin and not by the gaps
+        c3 = even_skin(paint_art.fill(c3, have), paint_art.fill(skin, have), have)
+    # The picture was lit for a studio. The villa's rooms are dimmer, so lift him a little
+    c3 = 255 * (np.clip(c3, 0, 255) / 255) ** (0.86 if head else 0.93)
+
+    vals = c3[have]
+    hs2 = cv2.cvtColor(vals.clip(0, 255).astype(np.uint8)[:, None], cv2.COLOR_RGB2HSV)[:, 0].astype(float)
+    rough, metal = np.full(len(Y), 0.88), np.zeros(len(Y))
+    rough[mix(skin_v[weld].astype(float)) > 0.5] = 0.52
+    rough[is_face] = 0.50
+    rough = np.where(hair > 0.5, 0.72 - 0.14 * twist + 0.10 * hairs, rough)
+    chain = (Z > 0.02) & (np.abs(X) < 0.085) & (Y > 0.695) & (Y < 0.862) & (hair < 0.5)
+    gold = chain & (hs2[:, 0] > 14) & (hs2[:, 0] < 32) & (hs2[:, 1] > 105) & (hs2[:, 2] > 60)
+    rough[gold], metal[gold] = 0.24, 0.85
+    pend = chain & (np.abs(X) < 0.055) & (Y < 0.80) & (Z > 0.085)
+    rough[pend & ~gold], metal[pend & ~gold] = 0.30, 0.55
+    buckle = (Z > 0.082) & (np.abs(X) < 0.045) & (Y > 0.52) & (Y < 0.60)
+    rough[buckle], metal[buckle] = 0.34, 0.45
+    lens = is_face & (seen > 0.4) & (paint_art.sample(glass, paint_art.front_px(p3))[:, 0] > 0.6)
+    rough[lens] = 0.07
+    teeth = is_face & (np.abs(X) < 0.024) & (Y > 0.872) & (Y < 0.892) & (vals.min(1) > 135)
+    rough[teeth] = 0.22
+    rough[Y < 0.06] = 0.62
+    k = size / 1024
+    soft2 = lambda a, r: cv2.GaussianBlur(paint_art.fill(flat(a), have).astype(np.float32), (0, 0), r * k)
+    orm = np.stack([soft2(np.clip(ao * 1.2, 0, 1), 0.8), soft2(rough, 0.7), soft2(metal, 0.6)], 2) * 255
+    orm = cv2.resize(orm, (orm_size, orm_size), interpolation=cv2.INTER_AREA)
+
+    # Surface detail: his own, plus the twist in his locs and the relief the artwork shows
+    n0 = paint_art.sample(bumps, mix(UV) * bumps.shape[0] - 0.5).astype(np.float32) / 127.5 - 1
+    lum = cv2.GaussianBlur(paint_art.fill(c3, have).astype(np.float32) @ np.array([0.299, 0.587, 0.114], np.float32), (0, 0), 1.2)
+    band = (lum - cv2.GaussianBlur(lum, (0, 0), 9)) / 255
+    rope = np.where(hair > 0.5, (twist * 2.6 + hairs * 0.55) * (1 - seen), 0)
+    relief = np.where(hair > 0.5, 5.0, np.where(chain, 7.0, np.where(is_face & ~lens & ~teeth, 2.2, 1.2))) * seen
+    h = paint_art.fill(flat(rope), have).astype(np.float32) + band * flat(relief)
+    h = cv2.GaussianBlur(h.astype(np.float32), (0, 0), 0.8)
+    gx, gy = cv2.Sobel(h, cv2.CV_32F, 1, 0, ksize=3) / 8, cv2.Sobel(h, cv2.CV_32F, 0, 1, ksize=3) / 8
+    calm = np.where(hair > 0.5, 0.55, np.where(lens | teeth, 0.1, 0.9))
+    nn = np.stack([n0[:, 0] * calm - gx[have], n0[:, 1] * calm + gy[have], np.maximum(n0[:, 2], 0.3)], 1)
+    nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+    bump = paint_art.fill(flat(nn), have)
+    bump = cv2.resize(bump.astype(np.float32), (bump_size, bump_size), interpolation=cv2.INTER_AREA)
+    print('art covers', round(float((seen > 0.5).mean()), 2), 'of a picture', round(float(have.mean()), 2), 'full')
+    return paint_art.fill(c3, have), orm, (bump + 1) * 127.5
+
+
+def _spread(v, have, size, fill_v):
+    out = np.full((size, size) + v.shape[1:], fill_v, np.float32)
+    out[have] = v
+    return out
 
 
 def webp(a, q):
@@ -465,8 +624,21 @@ def webp(a, q):
     return f.getvalue()
 
 
-pics = [webp(col, 84), webp(orm, 80), webp(nrm, 86)]
+# His head, locs and chain get their own picture, with the most room for his face
+on_top = np.isin(part, [0, 3])
+want = np.where(is_hair, 1.0, np.where(y > 0.845, 2.6, 1.7))[weld]
+HEAD_UV, _ = paint_art.pack(UV * color.shape[0], tri[on_top], want, HEAD_SIZE)
+pics = []
+for col3, orm3, bump3 in (
+    picture(tri[~on_top], UV * COLOR_SIZE - 0.5, COLOR_SIZE, SHINE_SIZE, DETAIL_SIZE, False),
+    picture(tri[on_top], HEAD_UV, HEAD_SIZE, 1024, 1536, True),
+):
+    pics += [webp(col3, 86), webp(orm3, 82), webp(bump3, 84)]
 print('pictures KB', [len(p) // 1024 for p in pics])
+if DEBUG:
+    for i, p in enumerate(pics):
+        open(f'{DEBUG}/pic{i}.webp', 'wb').write(p)
+HEAD_UV = (HEAD_UV + 0.5) / HEAD_SIZE
 
 # ---------------------------------------------------------------- write it out
 views, accs, chunks, size = [], [], [], 0
@@ -495,9 +667,38 @@ def add_acc(a, comp, kind, target=None, norm=False, minmax=False):
     return len(accs) - 1
 
 
+# A hidden skirt under the edge of his locs and pendant. Bare-chested it lies just under his skin. Over a shirt, where
+# they rest on the cloth, it reaches down through it, so the edge never looks torn
+lift_v, hush_v = lift[weld], hush[weld]
+raised = np.linalg.norm(lift_v, axis=1) > 0.002
+skirts = {}
+in_picture = np.unique(tri[on_top])
+for mine in (is_hair[weld], pend[weld]):  # every raised point gets a colour, borrowed from the nearest one if need be
+    there = in_picture[mine[in_picture]]
+    lost = np.setdiff1d(np.where(mine)[0], in_picture)
+    HEAD_UV[lost] = HEAD_UV[there[cKDTree(P[there]).query(P[lost])[1]]]
+for name4, mine in (('Head', is_hair[weld]), ('Neck', pend[weld])):
+    up4 = raised & mine
+    t4 = tri[(part == 2) & up4[tri].any(1) & ~up4[tri].all(1)]
+    own = up4[t4]
+    rows4 = np.arange(len(t4))
+    lead = t4[rows4, own.argmax(1)]  # the loc's own point lends its colour
+    fresh = np.where(own, t4, 0)
+    r4, c4 = np.nonzero(~own)
+    fresh[r4, c4] = len(P) + np.arange(len(r4))
+    src = t4[r4, c4]
+    # Raised points of a neighbour that isn't part of his head picture keep the lead's colour too
+    P, N = np.concatenate([P, P[src] - N[src] * 0.003]), np.concatenate([N, N[src]])
+    UV, HEAD_UV = np.concatenate([UV, UV[src]]), np.concatenate([HEAD_UV, HEAD_UV[lead[r4]]])
+    weld = np.concatenate([weld, weld[src]])
+    lift_v, hush_v = np.concatenate([lift_v, np.zeros((len(src), 3))]), np.concatenate([hush_v, np.zeros((len(src), 3))])
+    skirts[name4] = fresh
+
 meshes = []
 for pi, pn in enumerate(part_names):
     t = tri[part == pi]
+    if pn in skirts:
+        t = np.concatenate([t, skirts[pn]])
     extras = {}
     if pn == 'Body':
         order_a = np.argsort(area[part == pi], kind='stable')
@@ -514,7 +715,8 @@ for pi, pn in enumerate(part_names):
     q = np.floor(top4 * 255).astype(int)
     q[:, 0] += 255 - q.sum(1)
     order[q == 0] = 0
-    pos, nor, uv = P[v], N[v], UV[v]
+    on_head = pn in ('Head', 'Neck')
+    pos, nor, uv = P[v], N[v], (HEAD_UV if on_head else UV)[v]
     nq = np.zeros((len(nor), 4), np.int8)
     nq[:, :3] = np.round(nor / np.linalg.norm(nor, axis=1, keepdims=True) * 127)
     uvq = np.round(np.clip(uv, 0, 1) * 65535).astype(np.uint16)
@@ -528,13 +730,15 @@ for pi, pn in enumerate(part_names):
     # Each normal is padded to 4 bytes
     views[accs[attrs['NORMAL']]['bufferView']]['byteStride'] = 4
     ia = add_acc(idx.astype(np.uint16).ravel(), 5123, 'SCALAR', 34963)
-    prim_out = {'attributes': attrs, 'indices': ia, 'material': 0}
+    prim_out = {'attributes': attrs, 'indices': ia, 'material': int(on_head)}
     mesh_out = {'name': pn, 'primitives': [prim_out]}
     if extras:
         mesh_out['extras'] = {'areas': extras}
     if pn in ('Head', 'Neck'):
-        prim_out['targets'] = [{'POSITION': add_acc(lift[weld[v]].astype('<f4'), 5126, 'VEC3', 34962, minmax=True)}]
-        mesh_out['weights'] = [0]
+        prim_out['targets'] = [{'POSITION': add_acc(lift_v[v].astype('<f4'), 5126, 'VEC3', 34962, minmax=True)}]
+        if pn == 'Head':
+            prim_out['targets'].append({'POSITION': add_acc(hush_v[v].astype('<f4'), 5126, 'VEC3', 34962, minmax=True)})
+        mesh_out['weights'] = [0] * len(prim_out['targets'])
     meshes.append(mesh_out)
     print(pn, len(pos), 'points', len(idx), 'triangles')
 
@@ -552,8 +756,6 @@ ok4 = np.isfinite(front_z)
 front_z = np.interp(ts, ts[ok4], front_z[ok4])
 front_z = np.convolve(np.pad(front_z, 3, 'edge'), np.ones(7) / 7, 'valid') + 0.006 + 0.010 * (1 - np.abs(ts)) ** 2
 path3 = np.stack([cx3, cy3, front_z], 1)
-gpx = np.argmax((WC[:, 0] - WC[:, 2]) * (jewel & (np.abs(x) < 0.05)) * (WC[:, 0] < 225))
-gold_uv = UV[np.where(weld == gpx)[0][0]]
 cp, cn, ct = [], [], []
 RI, RO = 10, 6
 for k4 in range(1, len(path3) - 1):
@@ -566,12 +768,12 @@ for k4 in range(1, len(path3) - 1):
     base4 = len(cp)
     for i4 in range(RI):
         u4 = i4 / RI * 2 * np.pi
-        ring = along4 * np.cos(u4) * 0.0066 + a4 * np.sin(u4) * 0.0052
-        rn = unit(along4 * np.cos(u4) / 0.0066 + a4 * np.sin(u4) / 0.0052)
+        ring = along4 * np.cos(u4) * 0.0071 + a4 * np.sin(u4) * 0.0060
+        rn = unit(along4 * np.cos(u4) / 0.0071 + a4 * np.sin(u4) / 0.0060)
         for j4 in range(RO):
             v4 = j4 / RO * 2 * np.pi
             nn = rn * np.cos(v4) + f4 * np.sin(v4)
-            cp.append(path3[k4] + ring + nn * 0.0024)
+            cp.append(path3[k4] + ring + nn * 0.0033)
             cn.append(nn)
             p4 = lambda i, j: base4 + (i % RI) * RO + j % RO
             ct += [[p4(i4, j4), p4(i4 + 1, j4), p4(i4 + 1, j4 + 1)], [p4(i4, j4), p4(i4 + 1, j4 + 1), p4(i4, j4 + 1)]]
@@ -594,13 +796,12 @@ cl = np.stack([cp[:, 0] * 0.12, np.full(len(cp), 0.004), per_link], 1)
 c_at = {
     'POSITION': add_acc(cp.astype('<f4'), 5126, 'VEC3', 34962, minmax=True),
     'NORMAL': add_acc(cn4, 5120, 'VEC3', 34962, True),
-    'TEXCOORD_0': add_acc(np.round(np.tile(np.clip(gold_uv, 0, 1), (len(cp), 1)) * 65535).astype(np.uint16), 5123, 'VEC2', 34962, True),
     'JOINTS_0': add_acc(cj, 5121, 'VEC4', 34962),
     'WEIGHTS_0': add_acc(cw, 5121, 'VEC4', 34962, True),
 }
 views[accs[c_at['NORMAL']]['bufferView']]['byteStride'] = 4
 meshes.append({'name': 'Chain', 'weights': [0], 'primitives': [{
-    'attributes': c_at, 'indices': add_acc(ct.astype(np.uint16).ravel(), 5123, 'SCALAR', 34963), 'material': 0,
+    'attributes': c_at, 'indices': add_acc(ct.astype(np.uint16).ravel(), 5123, 'SCALAR', 34963), 'material': 2,
     'targets': [{'POSITION': add_acc(cl.astype('<f4'), 5126, 'VEC3', 34962, minmax=True)}]}]})
 print('Chain', len(cp), 'points', len(ct), 'triangles')
 
@@ -621,12 +822,16 @@ out = {
     'meshes': meshes,
     'skins': [{'joints': list(range(nj)), 'inverseBindMatrices': ib}],
     'materials': [{
-        'name': 'Biggs',
-        'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicRoughnessTexture': {'index': 1}},
-        'normalTexture': {'index': 2, 'scale': 0.8},
+        'name': n,
+        'pbrMetallicRoughness': {'baseColorTexture': {'index': i}, 'metallicRoughnessTexture': {'index': i + 1}},
+        'occlusionTexture': {'index': i + 1},
+        'normalTexture': {'index': i + 2, 'scale': 0.9},
+    } for n, i in (('Biggs', 0), ('BiggsHead', 3))] + [{
+        'name': 'BiggsGold',
+        'pbrMetallicRoughness': {'baseColorFactor': [0.83, 0.55, 0.17, 1], 'metallicFactor': 1, 'roughnessFactor': 0.22},
     }],
     'samplers': [{'magFilter': 9729, 'minFilter': 9987}],
-    'textures': [{'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': i}}} for i in range(3)],
+    'textures': [{'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': i}}} for i in range(len(pics))],
     'images': imgs,
     'accessors': accs,
     'bufferViews': views,
@@ -641,5 +846,5 @@ with open(OUT, 'wb') as f:
     f.write(struct.pack('<I4s', len(binary), b'BIN\0') + binary)
 print('wrote', OUT, round((28 + len(js) + len(binary)) / 1024), 'KB')
 
-if len(sys.argv) > 3:  # his measurements, for make_merch_clothes.py
-    np.savez(sys.argv[3], P=WP, label=np.where(is_hair, ID['Locs'], label), W=W, names=np.array(names), bind=ibm, tri=wt)
+# His measurements, for make_merch_clothes.py
+np.savez(MEASURES, P=WP, label=np.where(is_hair, ID['Locs'], label), W=W, names=np.array(names), bind=ibm, tri=wt)

@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  */
 
 // Bump ?v= whenever body.glb is rebuilt, so phones skip the cached copy.
-const BODY_URL = '/assets/biggs-3d/body.glb?v=2';
+const BODY_URL = '/assets/biggs-3d/body.glb?v=3';
 
 export type BodyArea = 'Belly' | 'Chest' | 'Deltoid' | 'Arm' | 'Shorts' | 'Leg' | 'Shoe';
 
@@ -25,6 +25,8 @@ export interface BiggsBody {
   cover: (areas: BodyArea[]) => void;
   /** Rests his locs, chain and pendant on top of a shirt. 0 = no shirt, 1 = a tee */
   setShirtRoom: (room: number) => void;
+  /** 0 = his big grin, 1 = lips together */
+  setMouth: (closed: number) => void;
   dispose: () => void;
 }
 
@@ -92,15 +94,19 @@ export function loadBiggsBody(
                 if (o.morphTargetInfluences) o.morphTargetInfluences[0] = room;
               });
             },
+            setMouth: (closed) => {
+              if (head.morphTargetInfluences) head.morphTargetInfluences[1] = closed;
+            },
             dispose: () => {
               found.forEach((mesh) => {
                 mesh.removeFromParent();
                 mesh.geometry.dispose();
                 mesh.skeleton.dispose();
               });
-              const mat = found[0].material as THREE.Material;
-              [mat.map, mat.normalMap, mat.roughnessMap].forEach((tex) => tex?.dispose());
-              mat.dispose();
+              new Set(found.map((mesh) => mesh.material as THREE.Material)).forEach((mat) => {
+                [mat.map, mat.normalMap, mat.roughnessMap, mat.aoMap].forEach((tex) => tex?.dispose());
+                mat.dispose();
+              });
             },
           });
         } catch {
@@ -111,6 +117,22 @@ export function loadBiggsBody(
       () => resolve(null)
     );
   });
+}
+
+/**
+ * What his mouth is doing: he grins, eases off, and grins again. With music on he mouths along,
+ * and asleep his lips stay together.
+ */
+export function mouthAt(seconds: number, mood: 'calm' | 'music' | 'asleep' = 'calm'): number {
+  if (mood === 'asleep') return 1;
+  if (mood === 'music') {
+    const beat = Math.sin(seconds * 9.2) * Math.sin(seconds * 3.1 + 0.6);
+    return 0.42 + beat * 0.38 + Math.sin(seconds * 14.7) * 0.08;
+  }
+  // Two slow waves that never line up, so it doesn't look like a loop
+  const wave = Math.sin(seconds * 0.55 - 1.4) + 0.55 * Math.sin(seconds * 0.23 + 0.9);
+  const eased = Math.min(1, Math.max(0, wave * 0.9 + 0.35));
+  return eased * eased * (3 - 2 * eased) * 0.94;
 }
 
 /** Just his joints, in the same places as in the villa, for scenes that only need him standing */

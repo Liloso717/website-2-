@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildBiggsJoints, loadBiggsBody } from '../../room3d/biggsBody';
+import { buildBiggsJoints, loadBiggsBody, mouthAt } from '../../room3d/biggsBody';
 import { createMerchDresser, getWearableMerch, saveFit, type MerchDresser } from '../../room3d/biggsMerch';
 import { useShopCatalog } from '../../services/shopifyShop';
 import { BIGGS_3D_CANVAS } from '../utils/figureSnapshot';
@@ -73,6 +73,9 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
+    // One figure on screen, so he can afford real shadows: under his chin, his locs and his hems
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const canvas = renderer.domElement;
     canvas.dataset[BIGGS_3D_CANVAS] = '';
@@ -88,9 +91,16 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     scene.environmentIntensity = 0.4;
     const key = new THREE.DirectionalLight(0xfff4e4, 2.1);
     key.position.set(2.2, 3.6, 4.4);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1.3, bottom: -1.3, near: 1, far: 11 });
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.012;
+    key.shadow.radius = 3;
+    key.target.position.set(0, 0.88, 0);
     const rim = new THREE.DirectionalLight(0xcfe8ff, 1.2);
     rim.position.set(-2.6, 2.6, -2.8);
-    scene.add(key, rim, new THREE.HemisphereLight(0xffffff, 0xa89c8a, 1.5));
+    scene.add(key, key.target, rim, new THREE.HemisphereLight(0xffffff, 0x9a8c7a, 1.0));
 
     // The turntable he stands on
     const deck = new THREE.Mesh(
@@ -152,6 +162,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
       wakeRef.current();
     };
 
+    let body: Awaited<ReturnType<typeof loadBiggsBody>> = null;
     // A relaxed stand: weight settled, elbows soft, hands loose
     const pose = (t: number) => {
       const calm = reducedRef.current ? 0 : 1;
@@ -160,6 +171,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
       joints.Torso.rotation.set(breath * 0.008, Math.sin(t * 0.5) * 0.02 * calm, 0);
       joints.Head.rotation.set(-0.02 + breath * 0.008, Math.sin(t * 0.42) * 0.07 * calm, 0);
       joints.Locs.rotation.z = Math.sin(t * 1.1) * 0.012 * calm;
+      body?.setMouth(reducedRef.current ? 0 : mouthAt(t));
       ([['L', -1], ['R', 1]] as [string, number][]).forEach(([S, side]) => {
         joints[`Arm${S}`].rotation.set(0.04, 0, side * (0.17 + breath * 0.008));
         joints[`Forearm${S}`].rotation.set(-0.2, 0, -side * 0.03);
@@ -214,7 +226,6 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     };
     canvas.addEventListener('webglcontextlost', lost);
 
-    let body: Awaited<ReturnType<typeof loadBiggsBody>> = null;
     void loadBiggsBody(root, joints).then((loaded) => {
       if (disposed) {
         loaded?.dispose();

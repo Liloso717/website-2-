@@ -51,6 +51,8 @@ export interface LockerBayHandle {
 
 export interface VillaArchitectureHandle {
   group: THREE.Group;
+  /** Simple furniture shown until the detailed pieces have loaded (see furniture.ts) */
+  furnitureStandIns: THREE.Object3D[];
   cutawayRoofGroup: THREE.Group;
   frontGlassMeshes: THREE.Mesh[];
   interiorLights: THREE.PointLight[];
@@ -1014,6 +1016,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     woofer.position.set(sx, 0.87, 0.028);
     woofer.rotation.y = Math.PI;
   });
+  const deskShapes = [...deskGroup.children, keyboard, mouse];
   deskGroup.add(monitorHousing, monitorTrim, monitorPlane, monitorStand, monitorBase, keyboard, mouse);
   tagInteractable(deskGroup, { action: 'pc', label: 'Biggs Studio PC · WClubBiggs VIP' }, interactables);
   group.add(deskGroup);
@@ -1119,6 +1122,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     // Bedside floating nightstand + warm glowing globe lamp
     shadowBox(0.4, 0.16, 0.38, walnutMat, -1.12, 0.32, -0.72)
   );
+  const bedShapes = [...bedGroup.children];
   const bedLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.12, 12), brushedGoldMat);
   bedLampBase.position.set(-1.12, 0.46, -0.72);
   const bedLampGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), warmGlowMat);
@@ -1294,6 +1298,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   return {
     group,
+    furnitureStandIns: [...velvetChair.children, ...deskShapes, ...execChair.children, ...loungeGroup.children, ...bedShapes],
     cutawayRoofGroup,
     frontGlassMeshes,
     interiorLights,
