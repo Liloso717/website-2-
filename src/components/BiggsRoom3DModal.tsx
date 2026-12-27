@@ -71,6 +71,7 @@ import {
 import { LookbookCover } from './LookbookCover';
 import { VillaPanel } from './room/VillaPanel';
 import { VillaTopHud } from './room/VillaTopHud';
+import { VillaJoystick } from './room/VillaJoystick';
 import { VillaHudDock } from './room/VillaHudDock';
 import { VillaExhibitLightbox } from './room/VillaExhibitLightbox';
 import { ShopTvRemoteModal } from './room/ShopTvRemoteModal';
@@ -1233,6 +1234,14 @@ export function BiggsRoom3DModal({
   }, []);
 
   // Keep clothing HUD strictly tied to active clothing interaction
+  const joystickShown =
+    !hudHidden && !isPanelOpen && !quickBooking && !biggsMenu && !anglesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
+  const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
+  const grabJoystick = useCallback(() => {
+    setShowHint(false);
+    onTriggerHaptic?.(8);
+  }, [onTriggerHaptic]);
+
   const isClothingHudVisible =
     clothingHudActive &&
     !bagDrawerOpen &&
@@ -1911,6 +1920,8 @@ export function BiggsRoom3DModal({
               ? 'bottom-[200px] md:bottom-[142px]'
               : activeAudioDevice
               ? 'bottom-[152px] md:bottom-[104px]'
+              : joystickShown
+              ? 'bottom-[252px] md:bottom-20'
               : 'bottom-[118px] md:bottom-20'
           }`}
         >
@@ -1921,10 +1932,10 @@ export function BiggsRoom3DModal({
               (isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
-                ? 'Drag to look, tap the floor to walk, tap up high for choices'
+                ? 'Stick walks, drag to look around, tap up high for choices'
                 : snapshot.povMode === 'second-person'
-                ? 'Drag to look around, tap Biggs or a floating icon'
-                : 'Tap Biggs, tap any exhibit or floor, or jump rooms below')}
+                ? 'Stick walks, drag to look around, tap Biggs or a floating icon'
+                : 'Stick walks Biggs. Tap him or anything in the house')}
           </div>
         </div>
       )}
@@ -1935,6 +1946,13 @@ export function BiggsRoom3DModal({
           activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-[64px] md:bottom-5'
         } left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
+        {joystickShown && (
+          <VillaJoystick
+            isDarkSky={isDarkSky}
+            onMove={moveBiggs}
+            onGrab={grabJoystick}
+          />
+        )}
         {activeAudioDevice && onOpenIpodWidget && !isIpodWidgetExpanded && (
           <div
             className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2.5 pr-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-[96vw] ${glassSurface}`}

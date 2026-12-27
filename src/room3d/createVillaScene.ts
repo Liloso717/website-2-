@@ -131,6 +131,8 @@ export interface VillaSceneController {
   closeStudioPc: () => void;
   /** Stops drawing and frees most of the picture memory while something covers the villa. */
   setPaused: (paused: boolean) => void;
+  /** Walks Biggs by hand. x is right and y is up the screen, each -1 to 1. (0, 0) lets go. */
+  setJoystick: (x: number, y: number) => void;
   /** Smoothly zoom/pan in or out in any active POV (1st, 2nd, or 3rd person). */
   zoomCamera: (direction: 'in' | 'out', factor?: number) => void;
   resetCamera: () => void;
@@ -1225,6 +1227,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let fpLastPointerX = 0;
   let fpLastPointerY = 0;
   const pressedKeys = new Set<string>();
+  /** Where the on-screen joystick is pushed */
+  const joystick = { x: 0, y: 0 };
+  /** The joystick is moving him, so the view follows along */
+  let steering = false;
+  /** The view has already come in close enough to see him since the last camera pick */
+  let steerFramed = false;
   const markUserCameraNav = (holdMs = 420) => {
     const until = performance.now() + holdMs;
     if (until > userCamNavUntil) userCamNavUntil = until;
@@ -2419,6 +2427,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       applyPovMode('third-person', false);
     }
     thirdPersonZoomTarget = null;
+    steerFramed = false;
     const p: CameraView =
       preset === 'showroom' && getAspect() < 0.8 ? SHOWROOM_PHONE_VIEW : CAMERA_PRESETS[preset];
     const zoom = p.fit
@@ -3631,6 +3640,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ev.preventDefault();
     contextLost = true;
     resetPointerState();
+    letGoOfJoystick();
     stopLoop();
     villa.cornerTv.setPaused(true);
     if (lastTvProjVisible) {
@@ -3668,6 +3678,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (docHidden) {
       resetPointerState();
       pressedKeys.clear();
+      letGoOfJoystick();
       villa.videoReel.setPlaying(false);
       villa.cornerTv.setPaused(true);
       if (lastTvProjVisible) {
@@ -4101,10 +4112,237 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     biggs.getCurrentClip() === 'dance' ||
     writing ||
     act !== null ||
+    steering ||
     pressedKeys.size > 0;
 
   /** Biggs is walking, reaching, dancing, busy with his hands, or camera is gliding */
   const isActive = () => isShadowCasterMoving() || camTransition !== null;
+
+  // =========================================================
+  // JOYSTICK: walks him by hand, whichever way the screen is facing
+  // =========================================================
+  /** Foot of the stairs on the shop side, and the top of them */
+  const STAIR_FOOT = { x: 1.02, z: 0.96 };
+  const STAIR_TOP = { x: 1.06, z: -2.92 };
+  const steerForward = new THREE.Vector3();
+  const steerFrom = new THREE.Vector3();
+  /** Which way "up" on the stick is. It holds still while the view swings round under his thumb. */
+  let steerYaw = 0;
+  let steerStickAngle = 0;
+  let steerYawHeld = false;
+  /** Getting up, or on the stairs: he finishes that first */
+  let steerWaiting = false;
+  let steerBlockedFor = 0;
+
+  function letGoOfJoystick() {
+    joystick.x = 0;
+    joystick.y = 0;
+  }
+
+  /** Slides him along whatever is in the way. If he's up against something already, lets him step off it. */
+  function slideTo(nextX: number, nextZ: number) {
+    const { position: at } = biggs.root;
+    const floor: NavFloor = currentFloor === 'downstairs' ? 'downstairs' : 'upstairs';
+    const stuck = !nav.isOpen(floor, at.x, at.z);
+    const x = THREE.MathUtils.clamp(nextX, -6.45, 5.2);
+    const z = THREE.MathUtils.clamp(nextZ, -3.4, 1.35);
+    if (stuck ? x > 0.9 || nav.isOpen(floor, x, z) : nav.isOpen(floor, x, z)) {
+      at.x = x;
+      at.z = z;
+    } else if (nav.isOpen(floor, x, at.z)) {
+      at.x = x;
+    } else if (nav.isOpen(floor, at.x, z)) {
+      at.z = z;
+    }
+  }
+
+  /** One step of the joystick. Goes round corners he only just catches, instead of stopping dead. */
+  function steerStep(yaw: number, step: number) {
+    const { position: at } = biggs.root;
+    const floor: NavFloor = currentFloor === 'downstairs' ? 'downstairs' : 'upstairs';
+    if (!nav.isOpen(floor, at.x, at.z)) {
+      // Left leaning on something: ease him to the nearest clear floor
+      const spot = nav.nearest(floor, at.x, at.z);
+      const gap = Math.hypot(spot.x - at.x, spot.z - at.z);
+      const t = gap > 0.001 ? Math.min(1, step / gap) : 1;
+      at.x += (spot.x - at.x) * t;
+      at.z += (spot.z - at.z) * t;
+      return;
+    }
+    for (const bend of [0, 0.45, -0.45, 0.85, -0.85]) {
+      const reach = step * Math.cos(bend);
+      const x = THREE.MathUtils.clamp(at.x + Math.sin(yaw + bend) * reach, -6.45, 5.2);
+      const z = THREE.MathUtils.clamp(at.z + Math.cos(yaw + bend) * reach, -3.4, 1.35);
+      // Through his own eyes he stops a step short, or the wall fills the screen
+      const ahead = povMode === 'first-person' ? 0.3 : 0;
+      const clear = !ahead || nav.isOpen(floor, x + Math.sin(yaw + bend) * ahead, z + Math.cos(yaw + bend) * ahead);
+      if (clear && nav.isOpen(floor, x, z)) {
+        at.x = x;
+        at.z = z;
+        return;
+      }
+    }
+    if (povMode !== 'first-person') slideTo(at.x + Math.sin(yaw) * step, at.z + Math.cos(yaw) * step);
+  }
+
+  /** Walked into the stairs from their open end */
+  function stairsAhead(yaw: number): NavFloor | null {
+    const { x, z } = biggs.root.position;
+    if (currentFloor === 'downstairs') {
+      return x < 1.15 && Math.hypot(x - STAIR_FOOT.x, z - STAIR_FOOT.z) < 0.6 && Math.sin(yaw) < -0.6 ? 'upstairs' : null;
+    }
+    return Math.abs(x - sx) < 0.5 && z < stz && Math.cos(yaw) > 0.6 ? 'downstairs' : null;
+  }
+
+  /** He stops what he's doing and the joystick has him. */
+  function startSteering() {
+    const { position: at } = biggs.root;
+    const floor: NavFloor = at.y > 1.85 ? 'upstairs' : 'downstairs';
+    const settled = act !== null || activePose === 'sleep' || activePose === 'lounge' || activePose === 'work';
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    releasePc();
+    if (!holdingItemSpec) restoreTakenLockerBay();
+    activityMode = floor === 'downstairs' ? 'showroom' : 'window';
+    targetPose = activityMode;
+    activePose = activityMode;
+    const spot = act ? { x: STUDIO_SETS[act.set].stand[0], z: STUDIO_SETS[act.set].stand[1] } : nav.nearest(floor, at.x, at.z);
+    buildPathTo({
+      floor,
+      pos: new THREE.Vector3(spot.x, floor === 'upstairs' ? UPPER_Y : LOWER_Y, spot.z),
+      facingY: biggs.root.rotation.y,
+      clip: holdingItemSpec ? 'holdUp' : activityMode === 'window' ? 'window' : 'showroom',
+      label: 'Walking around',
+    });
+    if (settled) {
+      steerWaiting = true; // up off the bed, chair or prop first
+    } else {
+      waypoints = [];
+    }
+    tapRingAge = 9;
+    steering = true;
+    steerYawHeld = false;
+    steerBlockedFor = 0;
+    watchDevice = false;
+    if (povMode === 'third-person') {
+      camTransition = null;
+      frameDeviceIn = 0;
+      if (!steerFramed) {
+        steerFramed = true;
+        if (camera.zoom < 1.9) thirdPersonZoomTarget = getAspect() < 0.8 ? 2.3 : 1.9;
+      }
+    }
+    emitStateSnapshot(true);
+  }
+
+  function stopSteering() {
+    steering = false;
+    steerYawHeld = false;
+    showroomFocusHoldTimer = 30; // stays where he was put for a while
+    showroomWanderTimer = 0;
+    if (waypoints.length > 0) return;
+    arrivalFacingY = biggs.root.rotation.y;
+    arrivalClip = holdingItemSpec ? 'holdUp' : currentFloor === 'upstairs' ? 'window' : 'showroom';
+    biggs.playClip(arrivalClip, 0.28);
+    emitStateSnapshot();
+  }
+
+  /** Moves him for this frame. False when he should carry on by himself. */
+  function updateSteering(dt: number): boolean {
+    const push = Math.hypot(joystick.x, joystick.y);
+    if (steerWaiting) {
+      if (waypoints.length > 0) return false;
+      steerWaiting = false;
+    }
+    if (push < 0.16) {
+      if (steering) stopSteering();
+      return false;
+    }
+    // Sent somewhere else by a tap: the stick still has him
+    if (steering && waypoints.length > 0) steering = false;
+    if (!steering) {
+      // Already climbing: he gets to the end of the stairs first
+      const { x, y, z } = biggs.root.position;
+      const midClimb = y > LOWER_Y + 0.05 && y < UPPER_Y - 0.05;
+      const inStairwell = Math.abs(x - sx) < 0.6 && !nav.isOpen(y > 1.85 ? 'upstairs' : 'downstairs', x, z);
+      if (waypoints.length > 0 && (currentFloor === 'stairs' || midClimb || inStairwell)) return false;
+      if (fpPendingEnter || biggs.isReaching()) return false;
+      startSteering();
+      if (steerWaiting) return false;
+    }
+
+    // Second person: the view stays where it is and he turns in it
+    if (povMode === 'second-person' && spOrbitFreeYaw === null && spWorldYawInitialized) spOrbitFreeYaw = spCurrentWorldYaw;
+
+    // Up on the stick is away from you, whatever the view
+    const stickAngle = Math.atan2(joystick.x, joystick.y);
+    const turnedStick = Math.abs(shortestAngleDelta(steerStickAngle, stickAngle)) > 0.4;
+    if (!steerYawHeld || turnedStick || !camTransition) {
+      const cam = isPerspectivePov() ? fpCamera : camera;
+      steerForward.set(0, 0, -1).applyQuaternion(cam.quaternion);
+      if (Math.hypot(steerForward.x, steerForward.z) < 0.25) steerForward.set(0, 1, 0).applyQuaternion(cam.quaternion);
+      steerYaw = povMode === 'first-person' ? fpYawOffset : Math.atan2(steerForward.x, steerForward.z);
+      steerStickAngle = stickAngle;
+      steerYawHeld = true;
+    }
+    const yaw = steerYaw - stickAngle;
+
+    const stairs = stairsAhead(yaw);
+    if (stairs) {
+      const end = stairs === 'upstairs' ? STAIR_TOP : STAIR_FOOT;
+      activityMode = stairs === 'upstairs' ? 'window' : 'showroom';
+      targetPose = activityMode;
+      activePose = activityMode;
+      buildPathTo({
+        floor: stairs,
+        pos: new THREE.Vector3(end.x, stairs === 'upstairs' ? UPPER_Y : LOWER_Y, end.z),
+        facingY: Math.PI / 2,
+        clip: holdingItemSpec ? 'holdUp' : activityMode,
+        label: stairs === 'upstairs' ? 'Heading upstairs' : 'Heading downstairs',
+      });
+      steerWaiting = true;
+      return false;
+    }
+
+    // Second person: the view drifts round behind him, where there's always room, unless you're turning it yourself
+    if (povMode === 'second-person' && spOrbitFreeYaw !== null && !fpDragActive && performance.now() > userCamNavUntil) {
+      spOrbitFreeYaw += Math.sin(shortestAngleDelta(spOrbitFreeYaw, yaw + Math.PI)) * push * 1.3 * dt;
+    }
+
+    const { root } = biggs;
+    // A light push strolls, a full one is his normal walk
+    const wanted = 2.15 * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85));
+    walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, 9, dt);
+    steerFrom.copy(root.position);
+    steerStep(yaw, walkSpeedCurrent * dt);
+    root.position.y = currentFloor === 'upstairs' ? UPPER_Y : LOWER_Y;
+    const went = Math.hypot(root.position.x - steerFrom.x, root.position.z - steerFrom.z) / Math.max(dt, 0.001);
+
+    const facing = povMode === 'first-person' ? fpYawOffset : yaw;
+    const turn = shortestAngleDelta(root.rotation.y, facing) * Math.min(1, dt * 11);
+    root.rotation.y += turn;
+    arrivalFacingY = root.rotation.y;
+
+    // Up against a wall he stands rather than walking on the spot
+    steerBlockedFor = went < 0.25 ? steerBlockedFor + dt : 0;
+    if (steerBlockedFor > 0.15) {
+      walkSpeedCurrent = 0.3;
+      biggs.playClip(holdingItemSpec ? 'holdUp' : currentFloor === 'upstairs' ? 'window' : 'showroom', 0.25);
+      biggs.setMotionHints(0, turn / Math.max(dt, 0.001));
+    } else {
+      biggs.playClip('walk', 0.18);
+      biggs.setMotionHints(walkSpeedCurrent / 2.15, turn / Math.max(dt, 0.001));
+    }
+    return true;
+  }
+
+  /** Third person: keeps him in the middle of the screen while he's being walked, without turning the view. */
+  function followSteering(dt: number) {
+    if (!steering || povMode !== 'third-person' || camTransition || fpPendingEnter) return;
+    const { x, y, z } = biggs.root.position;
+    steerFrom.set(x, y + 0.95, z).sub(controls.target).multiplyScalar(1 - Math.exp(-5 * dt));
+    controls.target.add(steerFrom);
+    camera.position.add(steerFrom);
+  }
 
   let shadowAge = 0;
   const updateShadows = (dt: number) => {
@@ -4237,6 +4475,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     paused = next;
     pressedKeys.clear();
     resetPointerState();
+    letGoOfJoystick();
     sharp = false;
     stillFor = 0;
     if (paused) {
@@ -4329,7 +4568,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     // 3. Multi-floor waypoint navigation with smooth acceleration, ease-out braking & stride sync
     let frameTurnRate = 0;
-    if (waypoints.length > 0) {
+    const steered = updateSteering(dt);
+    if (steered) {
+      showroomWanderTimer = 0;
+    } else if (waypoints.length > 0) {
       const wp = waypoints[0];
       const pos = biggs.root.position;
       const dx = wp.x - pos.x;
@@ -4481,6 +4723,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
+    followSteering(dt);
+
     // 3b. Gentle motion on illuminated Glass Locker bays & padded rolling Merch Rack
     if (villa.lockerBays.length > 0) {
       villa.lockerBays.forEach((bay) => {
@@ -4512,6 +4756,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !act &&
       !actComing &&
       !fpManualWalking &&
+      !steering &&
       !holdingItemSpec &&
       !holdingFolder &&
       !pendingPickup &&
@@ -4524,7 +4769,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     if (canAutoDance && biggs.getCurrentClip() !== 'dance') {
       biggs.playClip('dance', 0.34);
-    } else if (!canAutoDance && biggs.getCurrentClip() === 'dance' && waypoints.length === 0 && !fpManualWalking && !act) {
+    } else if (!canAutoDance && biggs.getCurrentClip() === 'dance' && waypoints.length === 0 && !fpManualWalking && !steering && !act) {
       biggs.playClip(arrivalClip, 0.34);
     }
 
@@ -4577,7 +4822,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) -
         (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0);
       if (moveFwd !== 0 && act) leaveStudioSet();
-      if (moveFwd !== 0 && waypoints.length === 0) {
+      if (moveFwd !== 0 && waypoints.length === 0 && !steering) {
         const walkStep = moveFwd * 2.15 * dt;
         const nextX = biggs.root.position.x + Math.sin(fpYawOffset) * walkStep;
         const nextZ = biggs.root.position.z + Math.cos(fpYawOffset) * walkStep;
@@ -4587,24 +4832,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           biggs.root.position.x = THREE.MathUtils.clamp(nextX, 0.75, 5.25);
           biggs.root.position.z = THREE.MathUtils.clamp(nextZ, nextX < 1.1 ? -3.4 : -2.75, 1.35);
         } else {
-          // Slides along whatever is in the way. If he's up against something already, let him step off it
-          const { position: at } = biggs.root;
-          const floor: NavFloor = currentFloor === 'downstairs' ? 'downstairs' : 'upstairs';
-          const stuck = !nav.isOpen(floor, at.x, at.z);
-          const x = THREE.MathUtils.clamp(nextX, -6.45, 5.2);
-          const z = THREE.MathUtils.clamp(nextZ, -3.4, 1.35);
-          if (stuck ? x > 0.9 || nav.isOpen(floor, x, z) : nav.isOpen(floor, x, z)) {
-            at.x = x;
-            at.z = z;
-          } else if (nav.isOpen(floor, x, at.z)) {
-            at.x = x;
-          } else if (nav.isOpen(floor, at.x, z)) {
-            at.z = z;
-          }
+          slideTo(nextX, nextZ);
         }
         biggs.playClip('walk', 0.18);
         biggs.setMotionHints(1, 0);
-      } else if (waypoints.length === 0 && !act && biggs.getCurrentClip() === 'walk') {
+      } else if (waypoints.length === 0 && !act && !steering && biggs.getCurrentClip() === 'walk') {
         biggs.playClip(currentFloor === 'upstairs' ? 'window' : 'showroom', 0.25);
       }
 
@@ -4634,7 +4866,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         fpTargetFov = holdingItemSpec ? 56 : 66;
         if (watchDevice) fpTargetPitch = -0.04;
       }
-      const fpBobY = moveFwd !== 0 ? Math.abs(Math.sin(elapsed * 6.4)) * 0.014 : 0;
+      const fpBobY = moveFwd !== 0 || (steering && walkSpeedCurrent > 0.4) ? Math.abs(Math.sin(elapsed * 6.4)) * 0.014 : 0;
       fpEyePos.y += fpBobY;
 
       const cosPitch = Math.cos(fpPitchOffset);
@@ -5442,6 +5674,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot(true);
     },
     setPaused,
+    setJoystick: (x, y) => {
+      if (paused || disposed) return letGoOfJoystick();
+      const push = Math.hypot(x, y);
+      const fit = push > 1 ? 1 / push : 1;
+      joystick.x = x * fit;
+      joystick.y = y * fit;
+    },
     zoomCamera,
     inspectShowroomItem: (slotIndex, itemTitle) => {
       activityMode = 'showroom';
