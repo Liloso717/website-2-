@@ -2776,6 +2776,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ...villa.interactables.filter((o) => o.userData.villaAction !== 'window'),
     ...villa.obstacles,
   ]);
+  /** The billboard goes with the roof, and can't be tapped while that's hidden */
+  const tappable = () =>
+    cutawayEnabled ? villa.interactables.filter((o) => o !== villa.adSpaces.billboard) : villa.interactables;
   const prop = (label: string) => villa.interactables.find((o) => o.userData.villaLabel === label);
   const studioStand = (set: StudioSet) => new THREE.Vector3(STUDIO_SETS[set].stand[0], LOWER_Y, STUDIO_SETS[set].stand[1]);
   const markers = (
@@ -3437,7 +3440,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const inRoom = studioInView();
     const shopSide = isPerspectivePov() || controls.target.x > 0;
     const furnHit = raycaster
-      .intersectObjects(villa.interactables, true)
+      .intersectObjects(tappable(), true)
       .find(({ point }: { point: THREE.Vector3 }) =>
         point.y > 3.3 || (point.x < STUDIO_EDGE_X ? inRoom || !shopSide : !inRoom)
       );
@@ -4440,7 +4443,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (fpFocusProbeTimer >= 0.125) {
         fpFocusProbeTimer = 0;
         raycaster.setFromCamera(centerNdc, fpCamera);
-        const hits = raycaster.intersectObjects(villa.interactables, true);
+        const hits = raycaster.intersectObjects(tappable(), true);
         let nextLabel: string | null = null;
         if (hits.length > 0 && hits[0].distance < 4.8) {
           let o: THREE.Object3D | null = hits[0].object;

@@ -1231,10 +1231,19 @@ export function BiggsRoom3DModal({
     pushToast(next ? 'Walls & roof hidden · Open house view' : 'Walls & roof restored');
   };
 
-  const handleCameraPreset = (preset: CameraPreset) => {
-    onTriggerHaptic?.(6);
+  const showCamera = (preset: CameraPreset) => {
+    // The billboard stands on the roof, so bring the roof back to see it
+    if (preset === 'billboard' && cutaway) {
+      setCutaway(false);
+      controllerRef.current?.setCutaway(false);
+    }
     setCameraPreset(preset);
     controllerRef.current?.setCameraPreset(preset);
+  };
+
+  const handleCameraPreset = (preset: CameraPreset) => {
+    onTriggerHaptic?.(6);
+    showCamera(preset);
   };
 
   const handleStepCameraAngle = (delta: -1 | 1) => {
@@ -1246,8 +1255,7 @@ export function BiggsRoom3DModal({
         (baseIdx + delta + ALL_VILLA_CAMERA_SPOTS.length) % ALL_VILLA_CAMERA_SPOTS.length
       ];
     if (!nextSpot) return;
-    setCameraPreset(nextSpot.id);
-    controllerRef.current?.setCameraPreset(nextSpot.id);
+    showCamera(nextSpot.id);
     pushToast(`Camera · ${nextSpot.label}`);
   };
 

@@ -243,7 +243,10 @@ export const VillaTopHud = React.memo(function VillaTopHud({
           }`}
         >
           <WallsGlyph open={cutaway} className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
-          <span className="whitespace-nowrap">{cutaway ? 'No Walls' : 'Walls'}</span>
+          {/* The longer label would run into Quests on a phone; the dark button already says it's on */}
+          <span className="whitespace-nowrap">
+            {cutaway && <span className="hidden sm:inline">No </span>}Walls
+          </span>
         </button>
 
         <button
