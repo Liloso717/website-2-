@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadBiggsBody, type BiggsBody } from './biggsBody';
 import { buildSlidePhone } from './buildSlidePhone';
 import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
@@ -355,6 +356,10 @@ export function buildBiggsCharacter(
   chainGroup.add(pendantBail, pendantBody, pendantCrown);
   torso.add(chainGroup);
 
+  // The simple head, chain and hands stand in until his sculpted body has loaded
+  const simpleHead: THREE.Object3D[] = [...head.children];
+  const simpleHands: THREE.Object3D[] = [];
+
   // =========================================================
   // OUTFIT LAYER GROUPS (Clean live-swappable meshes!)
   // =========================================================
@@ -556,6 +561,8 @@ export function buildBiggsCharacter(
     wristJoint.castShadow = true;
     wrist.add(wristJoint);
 
+    simpleHands.push(wristJoint);
+
     // Sleek brushed-gold luxury wristwatch on Biggs's left wrist
     if (hasWatch) {
       const watchBand = new THREE.Mesh(
@@ -676,7 +683,10 @@ export function buildBiggsCharacter(
       pinkyRing.position.set(0, -0.013, 0);
       const signetFace = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.008, 0.008), goldMat);
       signetFace.position.set(-0.009, -0.013, 0);
-      pinkyF.base.add(pinkyRing, signetFace);
+      const ring = new THREE.Group();
+      ring.name = 'PinkyRing';
+      ring.add(pinkyRing, signetFace);
+      pinkyF.base.add(ring);
     }
 
     // Opposable articulated Thumb (front-inner edge of palm!)
@@ -704,6 +714,10 @@ export function buildBiggsCharacter(
     thumbNail.position.set(side * 0.0068, -0.018, 0.009);
     thumbNail.rotation.x = 0.35;
     thumbTip.add(thumbNail);
+
+    palm.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material !== goldMat) simpleHands.push(o);
+    });
 
     return {
       wrist,
@@ -1312,6 +1326,7 @@ export function buildBiggsCharacter(
     clearLiveTryOn();
     activeTryOnSlot = slot;
     tryOnPulseTimer = 0.7;
+    dress();
 
     if (slot === 'tops') {
       tryOnFrontMat.map = frontTex;
@@ -1343,6 +1358,7 @@ export function buildBiggsCharacter(
   const setFirstPersonMode = (enabled: boolean) => {
     firstPersonMode = enabled;
     head.visible = !enabled;
+    if (body) body.head.visible = !enabled;
     plumbobPivot.visible = !enabled;
   };
 
@@ -1439,14 +1455,78 @@ export function buildBiggsCharacter(
   sleepZzzGroup.add(zSprite);
   root.add(sleepZzzGroup);
 
-  const setOutfit = (outfit: BiggsOutfitId) => {
-    clearLiveTryOn();
+  // =========================================================
+  // SCULPTED BODY (his real face, locs, hands and tank-and-shorts outfit)
+  // =========================================================
+  let body: BiggsBody | null = null;
+  let wearing: BiggsOutfitId = initialOutfit;
+  let bodyDisposed = false;
+
+  /** His other outfits, and clothes he's trying on, keep their own shapes, with his real head, chain and hands */
+  const dress = () => {
+    const tryingClothes = activeTryOnSlot === 'tops' || activeTryOnSlot === 'bottoms';
+    const sculpted = Boolean(body) && wearing === 'teal-tank' && !tryingClothes;
     (['teal-tank', 'cream-denim', 'biggs-717'] as BiggsOutfitId[]).forEach((id) => {
-      const visible = id === outfit;
+      const visible = id === wearing && !sculpted;
       outfitMeshes[id].forEach((m) => {
         m.visible = visible;
       });
     });
+    if (body) body.outfit.visible = sculpted;
+  };
+
+  const fingerJoints = (S: 'L' | 'R', hand: ArticulatedHandRig) => ({
+    [`Palm${S}`]: hand.palm,
+    [`ThumbBase${S}`]: hand.thumbBase,
+    [`ThumbTip${S}`]: hand.thumbTip,
+    [`IndexBase${S}`]: hand.indexBase,
+    [`IndexMid${S}`]: hand.indexMid,
+    [`MiddleBase${S}`]: hand.middleBase,
+    [`MiddleMid${S}`]: hand.middleMid,
+    [`RingBase${S}`]: hand.ringBase,
+    [`RingMid${S}`]: hand.ringMid,
+    [`PinkyBase${S}`]: hand.pinkyBase,
+    [`PinkyMid${S}`]: hand.pinkyMid,
+  });
+  void loadBiggsBody(root, {
+    Pelvis: pelvis,
+    Torso: torso,
+    Head: head,
+    Locs: locsPivot,
+    ArmL: armL,
+    ForearmL: forearmL,
+    LegL: legL,
+    ShinL: shinL,
+    FootL: shinL,
+    ArmR: armR,
+    ForearmR: forearmR,
+    LegR: legR,
+    ShinR: shinR,
+    FootR: shinR,
+    ...fingerJoints('L', handL),
+    ...fingerJoints('R', handR),
+  }).then((loaded) => {
+    if (!loaded) return;
+    if (bodyDisposed) {
+      loaded.dispose();
+      return;
+    }
+    body = loaded;
+    [...simpleHead, neck, chainGroup, ...simpleHands].forEach((o) => {
+      o.visible = false;
+    });
+    // His own fingers are a touch thicker and wider apart
+    const ring = handL.pinkyBase.getObjectByName('PinkyRing');
+    ring?.position.set(0, 0, -0.011);
+    ring?.scale.setScalar(1.3);
+    body.head.visible = !firstPersonMode;
+    dress();
+  });
+
+  const setOutfit = (outfit: BiggsOutfitId) => {
+    clearLiveTryOn();
+    wearing = outfit;
+    dress();
   };
   setOutfit(initialOutfit);
 
@@ -2759,6 +2839,8 @@ export function buildBiggsCharacter(
   };
 
   const dispose = () => {
+    bodyDisposed = true;
+    body?.dispose();
     handheldIpodScreenTex.dispose();
     handheldWheelTex.dispose();
   };
@@ -2789,7 +2871,10 @@ export function buildBiggsCharacter(
     },
     triggerAudioHandGesture,
     applyLiveTryOn,
-    clearLiveTryOn,
+    clearLiveTryOn: () => {
+      clearLiveTryOn();
+      dress();
+    },
     setFirstPersonMode,
     getEyeWorldAnchor,
     getOverheadWorldAnchor,

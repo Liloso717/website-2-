@@ -35,6 +35,20 @@ declare module 'three' {
     isMesh: boolean;
   }
 
+  export class Skeleton {
+    constructor(bones: Object3D[], boneInverses?: Matrix4[]);
+    bones: Object3D[];
+    boneInverses: Matrix4[];
+    dispose(): void;
+  }
+
+  export class SkinnedMesh<TGeometry = any, TMaterial = Material | Material[]> extends Mesh<TGeometry, TMaterial> {
+    isSkinnedMesh: boolean;
+    skeleton: Skeleton;
+    boundingSphere: Sphere | null;
+    bind(skeleton: Skeleton, bindMatrix?: Matrix4): void;
+  }
+
   export class InstancedMesh<TGeometry = any, TMaterial = Material | Material[]> extends Mesh<TGeometry, TMaterial> {
     constructor(...args: any[]);
   }
