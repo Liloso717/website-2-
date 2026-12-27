@@ -4,13 +4,8 @@
  */
 
 import * as THREE from 'three';
-import markUrl from '../assets/images/villa_photo_mark.webp';
-import monochromeUrl from '../assets/images/villa_photo_monochrome.webp';
-import onsetUrl from '../assets/images/villa_photo_onset.webp';
-import portraitUrl from '../assets/images/villa_photo_portrait.webp';
-import sessionUrl from '../assets/images/villa_photo_session.webp';
-import turntableUrl from '../assets/images/villa_photo_turntable.webp';
 import type { WallVideo } from '../services/villaMedia';
+import { MUSEUM_PHOTOS } from './museumCatalog';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
@@ -26,10 +21,26 @@ interface MuseumMaterials {
   glass: THREE.Material;
 }
 
+export interface MuseumExhibitEntry {
+  object: THREE.Object3D;
+  label: string;
+  item: string;
+  kind: 'photo' | 'video';
+  screenIndex?: number;
+}
+
+export interface MuseumBenchEntry {
+  object: THREE.Object3D;
+  zone: 'photos' | 'videos';
+  label: string;
+}
+
 export interface MuseumHandle {
   group: THREE.Group;
   /** Every photo and screen, for tapping, with which one it is on the Photo & Visuals page */
-  exhibits: { object: THREE.Object3D; label: string; item: string }[];
+  exhibits: MuseumExhibitEntry[];
+  /** Tappable benches so Biggs can walk over and sit to admire the gallery */
+  benches: MuseumBenchEntry[];
   /** Benches and rope posts, to walk around */
   obstacles: THREE.Object3D[];
   light: THREE.PointLight;
@@ -40,28 +51,9 @@ export interface MuseumHandle {
 
 const FLOOR_Y = 3.6;
 const BACK_Z = -3.61;
-const LEFT_X = -6.665;
 const RIGHT_X = -0.85;
-const FACING_RIGHT = Math.PI / 2;
 const FACING_LEFT = -Math.PI / 2;
-
-/** `item` matches the photo's id on the Photo & Visuals page */
-const PHOTOS: {
-  item: string;
-  url: string;
-  title: string;
-  note: string;
-  size: [number, number];
-  at: [number, number, number];
-  turn: number;
-}[] = [
-  { item: 'studio-photo-1', url: sessionUrl, title: 'Nashville Studio Session', note: 'Official Lookbook', size: [0.62, 0.93], at: [-6.14, 5.02, BACK_Z], turn: 0 },
-  { item: 'studio-photo-2', url: portraitUrl, title: 'Cultural Imprint Portrait', note: 'Editorial Visual', size: [0.9, 1.35], at: [-5.08, 5.1, BACK_Z], turn: 0 },
-  { item: 'studio-photo-4', url: onsetUrl, title: 'On-Set Studio Capture', note: 'Nashville', size: [0.66, 0.88], at: [-4.02, 5.02, BACK_Z], turn: 0 },
-  { item: 'studio-photo-3', url: monochromeUrl, title: 'After-Hours Monochrome', note: 'Photo Frame', size: [0.7, 1.05], at: [LEFT_X, 5.05, -2.4], turn: FACING_RIGHT },
-  { item: 'studio-photo-6', url: turntableUrl, title: '360° Turntable Hero Still', note: 'Interactive Visual', size: [0.72, 1.07], at: [LEFT_X, 5.05, -1.15], turn: FACING_RIGHT },
-  { item: 'studio-photo-5', url: markUrl, title: 'Thewclubbiggs Signature Mark', note: 'Official Artwork', size: [0.66, 0.985], at: [LEFT_X, 5.05, 0.1], turn: FACING_RIGHT },
-];
+const PHOTOS = MUSEUM_PHOTOS;
 
 /** The first screen plays the reel; the rest show the newest videos, in order */
 const SCREENS: { size: [number, number]; at: [number, number, number]; turn: number }[] = [
@@ -169,7 +161,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       at: onWall(at, turn, w / 2 + border - CARD_W / 2, -h / 2 - border - 0.19, 0.016),
       crop: gridCrop(i, 2, 3),
     });
-    exhibits.push({ object: frame, label: title, item });
+    exhibits.push({ object: frame, label: title, item, kind: 'photo' });
   });
 
   // Screens: tall, because his videos are
@@ -191,7 +183,13 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       at: onWall(at, turn, 0, -h / 2 - 0.18, 0.016),
       crop: gridCrop(i, 2, 3),
     });
-    exhibits.push({ object: screen, label: 'Videos', item: '' });
+    exhibits.push({
+      object: screen,
+      label: i === 0 ? '360° Reveal Reel' : 'Museum Video',
+      item: i === 0 ? 'reel' : '',
+      kind: 'video',
+      screenIndex: i,
+    });
   });
   group.add(quads(covers.material, coverQuads));
   group.add(quads(new THREE.MeshBasicMaterial({ color: 0xf4f0e6 }), mounts));
@@ -288,17 +286,19 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   paintWords();
   void siteFonts().then(paintWords);
 
-  // Benches
+  // Benches (also tappable so Biggs can sit and admire the photo or video gallery)
   const obstacles: THREE.Object3D[] = [];
+  const benches: MuseumBenchEntry[] = [];
   (
     [
-      [-5.08, -1.35, 1.35, 0.44],
-      [-2.12, -1.75, 1.05, 0.4],
+      [-5.08, -1.35, 1.35, 0.44, 'photos', 'Photo gallery bench'],
+      [-2.12, -1.75, 1.05, 0.4, 'videos', 'Video gallery bench'],
     ] as const
-  ).forEach(([x, z, w, d]) => {
+  ).forEach(([x, z, w, d, zone, label]) => {
     const bench = new THREE.Group();
     group.add(bench);
     obstacles.push(bench);
+    benches.push({ object: bench, zone, label });
     const top = add(softBox(w, 0.1, d, 0.028, 2), seat, x, FLOOR_Y + 0.4, z, bench);
     top.castShadow = true;
     box(w - 0.08, 0.05, d - 0.06, mats.walnut, x, FLOOR_Y + 0.33, z, bench);
@@ -360,6 +360,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   return {
     group,
     exhibits,
+    benches,
     obstacles,
     light,
     hangPhotos: () => {
@@ -389,7 +390,9 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       covers.setVideos(videos);
       paintScreenCards();
       exhibits.slice(PHOTOS.length + 1).forEach((exhibit, i) => {
-        exhibit.item = videos[i]?.id ?? '';
+        const video = videos[i];
+        exhibit.item = video?.id ?? '';
+        exhibit.label = video?.title || 'Museum Video';
       });
     },
   };

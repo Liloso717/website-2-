@@ -6,23 +6,17 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
-  ArrowUp,
   BookOpen,
   CalendarDays,
-  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
-  Cloud,
-  Eye,
-  Layers,
   Minus,
   Monitor,
   Music2,
   Pause,
   Play,
   Plus,
-  RotateCcw,
   Shirt,
   ShoppingBag,
   SkipBack,
@@ -30,10 +24,7 @@ import {
   Smartphone,
   Image as ImageIcon,
   Music,
-  Sparkles,
-  Store,
   Trash2,
-  User,
   X,
   Zap,
 } from 'lucide-react';
@@ -54,9 +45,10 @@ import type {
   VillaPage,
   WeatherMode,
 } from '../room3d/types';
+import type { VillaExhibitSelection } from '../room3d/museumCatalog';
 import { fetchSocialMetrics } from '../services/socialStats';
 import { watchLiveSchedule } from '../services/liveSchedule';
-import { fetchWallVideos } from '../services/villaMedia';
+import { fetchWallVideos, type WallVideo } from '../services/villaMedia';
 import { COVER_COUNT } from '../room3d/videoCovers';
 import {
   findShopVariant,
@@ -68,6 +60,9 @@ import {
 } from '../services/shopifyShop';
 import { LookbookCover } from './LookbookCover';
 import { VillaPanel } from './room/VillaPanel';
+import { VillaTopHud } from './room/VillaTopHud';
+import { VillaHudDock } from './room/VillaHudDock';
+import { VillaExhibitLightbox } from './room/VillaExhibitLightbox';
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import { BiggsSocialDeviceOverlay, type VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
@@ -240,26 +235,6 @@ const WEATHER_LABELS: Record<WeatherMode, string> = {
   rain: 'Rain',
 };
 
-const CAMERA_ITEMS: { id: CameraPreset; label: string }[] = [
-  { id: 'hero', label: 'Villa' },
-  { id: 'front', label: 'Front' },
-  { id: 'side', label: 'Side' },
-  { id: 'above', label: 'Above' },
-  { id: 'cars', label: 'Cars' },
-  { id: 'showroom', label: '1F Shop' },
-  { id: 'rack', label: 'Clothes rack' },
-  { id: 'lockers', label: 'Lockers' },
-  { id: 'tv', label: 'Shop TV' },
-  { id: 'upstairs', label: '2F Loft' },
-  { id: 'studio', label: 'Studio desk' },
-  { id: 'bedroom', label: 'Bedroom' },
-  { id: 'bio', label: 'Bio wall' },
-  { id: 'calendar', label: 'Calendar' },
-  { id: 'map', label: 'Tour map' },
-  { id: 'photos', label: 'Museum' },
-  { id: 'videos', label: 'Video wall' },
-];
-
 /** Each page keeps the look it has elsewhere on the site */
 const PAGES: Record<VillaPage, { title: string; className: string }> = {
   bio: { title: 'Artist Bio', className: 'chrome-bio-modal text-[#F4F7FC]' },
@@ -327,32 +302,6 @@ function buildLockerJerseySpecs(shopProducts: ShopProduct[]): ShowroomMerchSpec[
     .filter(isJerseyShopProduct)
     .map(toShowroomMerchSpec)
     .slice(0, 5);
-}
-
-function SunIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-    </svg>
-  );
-}
-
-function MoonIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-    </svg>
-  );
-}
-
-function RainIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
-      <path d="M8 19v2M12 17v4M16 19v2" />
-    </svg>
-  );
 }
 
 function FlipIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
@@ -504,6 +453,9 @@ export function BiggsRoom3DModal({
     }
   };
   const [page, setPage] = useState<{ id: VillaPage; item?: string } | null>(null);
+  const [activeExhibit, setActiveExhibit] = useState<VillaExhibitSelection | null>(null);
+  const [wallVideos, setWallVideos] = useState<WallVideo[]>([]);
+  const [hudHidden, setHudHidden] = useState(false);
   const closePage = () => {
     onTriggerHaptic?.(8);
     setPage(null);
@@ -523,8 +475,12 @@ export function BiggsRoom3DModal({
     controllerRef.current?.showScheduleDay(null);
     controllerRef.current?.showBookingFolder();
   };
-  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen || page !== null || dayNote !== null;
-  // Keep the 3D Villa LIVE behind Biggs's in-hand Phone & 2F Studio PC so it feels like a real simulation!
+  const closeExhibit = useCallback(() => {
+    onTriggerHaptic?.(6);
+    setActiveExhibit(null);
+  }, [onTriggerHaptic]);
+  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null;
+  // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum/TV Viewer!
   const pauseVillaScene = isDressUpOpen || booking !== null || page !== null;
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
@@ -558,7 +514,6 @@ export function BiggsRoom3DModal({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [webglRetrySeq, setWebglRetrySeq] = useState(0);
   const [showHint, setShowHint] = useState(true);
-  const [drawerTab, setDrawerTab] = useState<'actions' | 'style' | 'camera'>('actions');
 
   // Contextual single-piece clothing interaction & on-demand Bag drawer state
   const [clothingHudActive, setClothingHudActive] = useState(false);
@@ -991,6 +946,7 @@ export function BiggsRoom3DModal({
         setBagDrawerOpen(false);
         setCareerTab(null);
         setLookbookOpen(false);
+        setActiveExhibit(null);
         setActiveAudioDevice(null);
         setPage({ id, item });
       },
@@ -1005,6 +961,22 @@ export function BiggsRoom3DModal({
       onPageTurn: () => {
         onTriggerHaptic?.(6);
         playIpodSound('click');
+      },
+      onOpenExhibit: (exhibit) => {
+        onTriggerHaptic?.(8);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setAnglesOpen(false);
+        setActiveAudioDevice(null);
+        if (exhibit.kind === 'photo') {
+          setCameraPreset('photos');
+        } else if (exhibit.source === 'shop-tv') {
+          setCameraPreset('tv');
+        } else {
+          setCameraPreset('videos');
+        }
+        setActiveExhibit(exhibit);
       },
       onOpenLink: (href) => {
         onTriggerHaptic?.(10);
@@ -1100,7 +1072,10 @@ export function BiggsRoom3DModal({
       if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
     });
     void fetchWallVideos(COVER_COUNT).then((videos) => {
-      if (videos.length > 0 && controllerRef.current === ctrl) ctrl.setWallVideos(videos);
+      if (videos.length > 0 && controllerRef.current === ctrl) {
+        setWallVideos(videos);
+        ctrl.setWallVideos(videos);
+      }
     });
 
     const stopSchedule = watchLiveSchedule((schedule) => {
@@ -1324,6 +1299,7 @@ export function BiggsRoom3DModal({
       if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
         if (dayNote) closeDayNote();
+        else if (activeExhibit) closeExhibit();
         else if (page) closePage();
         else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
@@ -1368,6 +1344,10 @@ export function BiggsRoom3DModal({
     }
     if (e.key === '3') {
       handleSetPovMode('third-person');
+      return;
+    }
+    if (e.key.toLowerCase() === 'h') {
+      setHudHidden((prev) => !prev);
       return;
     }
     if (promptLabel && e.key.toLowerCase() === 'e') {
@@ -1541,7 +1521,12 @@ export function BiggsRoom3DModal({
       {/* FLOATING WORLD-ANCHORED SIMS-STYLE OVERHEAD BADGE ABOVE 3D BIGGS */}
       <div
         ref={overheadBadgeRef}
-        style={{ opacity: 0, pointerEvents: 'none', willChange: 'transform, opacity' }}
+        style={{
+          opacity: 0,
+          pointerEvents: 'none',
+          willChange: 'transform, opacity',
+          visibility: hudHidden || isPanelOpen ? 'hidden' : 'visible',
+        }}
         className="fixed top-0 left-0 z-20 transition-opacity duration-150"
       >
         <button
@@ -1596,7 +1581,7 @@ export function BiggsRoom3DModal({
       </div>
 
       {/* 1ST-PERSON PRECISION FOCUS RETICLE — Subtle dot that highlights interactive props in view */}
-      {snapshot.povMode === 'first-person' && !bagDrawerOpen && !lookbookOpen && !careerTab && (
+      {snapshot.povMode === 'first-person' && !hudHidden && !bagDrawerOpen && !lookbookOpen && !careerTab && !isPanelOpen && (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[14] flex flex-col items-center gap-2"
@@ -1620,7 +1605,10 @@ export function BiggsRoom3DModal({
       <div
         ref={promptRef}
         className="fixed top-0 left-0 z-20 pointer-events-none"
-        style={{ willChange: 'transform', visibility: promptLabel && !biggsMenu && !isPanelOpen ? 'visible' : 'hidden' }}
+        style={{
+          willChange: 'transform',
+          visibility: promptLabel && !hudHidden && !biggsMenu && !isPanelOpen ? 'visible' : 'hidden',
+        }}
       >
         <button
           type="button"
@@ -1628,7 +1616,7 @@ export function BiggsRoom3DModal({
             onTriggerHaptic?.(8);
             controllerRef.current?.usePrompt();
           }}
-          className="pointer-events-auto -translate-x-1/2 translate-y-[17px] px-2.5 py-1 rounded-lg bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 cursor-pointer"
+          className="pointer-events-auto -translate-x-1/2 translate-y-[17px] min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-xl bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
         >
           <kbd className="hidden md:inline-flex w-4 h-4 items-center justify-center rounded bg-[#0C3A3D] text-white text-[10px] font-bold">
             E
@@ -1642,7 +1630,7 @@ export function BiggsRoom3DModal({
         <BiggsMenu x={biggsMenu.x} y={biggsMenu.y} choices={biggsChoices} onPicked={() => setBiggsMenu(null)} onClose={dismissBiggsMenu} />
       )}
 
-      {/* TOP BAR — MINIMAL SIMS-STYLE HUD (Status · Level · Energy · Money · Wins · Sidequests | Weather · Close) */}
+      {/* TOP BAR — DECLUTTERED MOBILE-FIRST HUD WITH ZEN MODE */}
       {(() => {
         const readyDrops = countReadyDrops(careerLive);
         const isEnergyFull = careerLive.energy >= careerMaxEnergy;
@@ -1651,7 +1639,6 @@ export function BiggsRoom3DModal({
           availableWs >= 10000
             ? `${(availableWs / 1000).toFixed(1).replace(/\.0$/, '')}K`
             : availableWs.toLocaleString();
-        const dividerCls = isDarkSky ? 'bg-white/15' : 'bg-slate-900/12';
         const openCareer = (tab: CareerTab) => {
           onTriggerHaptic?.(8);
           setBagDrawerOpen(false);
@@ -1661,174 +1648,51 @@ export function BiggsRoom3DModal({
         };
 
         return (
-          <div className="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-3.5 sm:pb-3.5 sm:pt-[max(0.875rem,env(safe-area-inset-top))]">
-            {/* Single Blended Status + Career Pill */}
-            <div
-              role="group"
-              aria-label="Status, stats, and sidequests"
-              className={`pointer-events-auto min-w-0 border rounded-full px-1.5 py-1 shadow-[0_6px_22px_rgba(0,0,0,0.14)] flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar ${glassSurface}`}
-            >
-              {/* Status */}
-              <div
-                className="flex items-center gap-1.5 pl-2 pr-1.5 py-0.5 shrink-0"
-                title={snapshot.statusText}
-              >
-                <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotColor}`} />
-                <span className="text-[11px] font-semibold truncate max-w-[92px] sm:max-w-[155px] leading-none">
-                  {snapshot.statusText}
-                </span>
-              </div>
-
-              <span className={`w-px h-3.5 shrink-0 ${dividerCls}`} />
-
-              {/* Level + Plumbob XP */}
-              <button
-                type="button"
-                onClick={() => openCareer('ladder')}
-                title={`${careerTier.id}-List · Level ${careerProgress.level} (${careerXpPct}% XP)`}
-                className={`relative flex items-center gap-1.5 px-2 py-1 rounded-full transition-colors cursor-pointer shrink-0 ${pillIdle}`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`w-2 h-2 rotate-45 shrink-0 ${
-                    careerEnergyRatio >= 0.5
-                      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]'
-                      : careerEnergyRatio > 0
-                      ? 'bg-amber-400'
-                      : 'bg-orange-500'
-                  }`}
-                />
-                <div className="flex flex-col items-start leading-none gap-0.5">
-                  <span className="text-[10.5px] font-extrabold whitespace-nowrap tabular-nums">
-                    Lv{careerProgress.level}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`w-9 h-[2.5px] rounded-full overflow-hidden ${
-                      isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'
-                    }`}
-                  >
-                    <span
-                      className="block h-full rounded-full bg-emerald-500 transition-[width] duration-500"
-                      style={{ width: `${Math.max(8, careerXpPct)}%` }}
-                    />
-                  </span>
-                </div>
-                {readyDrops > 0 && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" title="Free fit ready!" />
-                )}
-              </button>
-
-              {/* Energy */}
-              <button
-                type="button"
-                onClick={() => openCareer('jobs')}
-                title={
-                  isEnergyFull
-                    ? `Energy ${careerLive.energy}/${careerMaxEnergy}`
-                    : `Energy ${careerLive.energy}/${careerMaxEnergy} · +1 in ${formatCountdown(boltMs)}`
-                }
-                className={`px-2 py-1 rounded-full flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors cursor-pointer shrink-0 ${pillIdle}`}
-              >
-                <Zap
-                  className={`w-3 h-3 fill-current shrink-0 ${
-                    careerLive.energy === 0 ? 'text-orange-500' : 'text-emerald-500'
-                  }`}
-                />
-                <span>
-                  {careerLive.energy}/{careerMaxEnergy}
-                </span>
-              </button>
-
-              {/* Money */}
-              <button
-                type="button"
-                onClick={() => openCareer('shop')}
-                title="Money · Open Glow Up Shop"
-                className={`px-2 py-1 rounded-full flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors cursor-pointer shrink-0 ${pillIdle}`}
-              >
-                <span className="text-emerald-500 font-extrabold">$</span>
-                <span>{formatMoney(careerLive.money, true).replace(/^\$/, '')}</span>
-              </button>
-
-              {/* Wins (W's) */}
-              <button
-                type="button"
-                onClick={() => openCareer('jobs')}
-                title="Wins"
-                className={`px-2 py-1 rounded-full flex items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors cursor-pointer shrink-0 ${pillIdle}`}
-              >
-                <span className="text-amber-500 font-extrabold">W</span>
-                <span>{formattedWs}</span>
-              </button>
-
-              {/* Sidequests */}
-              <button
-                type="button"
-                onClick={() => openCareer('jobs')}
-                className="ml-0.5 px-2.5 py-1 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-[10.5px] font-extrabold tracking-tight whitespace-nowrap transition-all cursor-pointer shrink-0 shadow-[0_2px_10px_rgba(16,185,129,0.35)]"
-              >
-                Sidequests
-              </button>
-            </div>
-
-            {/* Top-Right: Weather Toggle (+ Bag only if items inside) + Close */}
-            <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleCycleWeather}
-                className={`border rounded-full min-h-[36px] min-w-[36px] px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
-                title={`Weather: ${WEATHER_LABELS[weatherMode]}`}
-              >
-                {weatherMode === 'rain' ? (
-                  <RainIcon className="w-3.5 h-3.5 text-sky-400" />
-                ) : weatherMode === 'cloudy' ? (
-                  <Cloud className="w-3.5 h-3.5 text-slate-400" />
-                ) : (
-                  <SunIcon className="w-3.5 h-3.5 text-amber-400" />
-                )}
-                <span className="hidden sm:inline">{WEATHER_LABELS[weatherMode]}</span>
-              </button>
-
-              {bagCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handleOpenShowroomShop('bag')}
-                  className={`border rounded-full min-h-[36px] min-w-[36px] px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-center gap-1 shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${
-                    bagDrawerOpen
-                      ? 'bg-emerald-600 text-white border-emerald-500'
-                      : glassSurface
-                  }`}
-                  title="Open Shopping Bag"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-extrabold leading-none">
-                    {bagCount}
-                  </span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic?.(8);
-                  onClose();
-                }}
-                className={`border rounded-full min-h-[36px] min-w-[36px] p-2 flex items-center justify-center shadow-[0_6px_20px_rgba(0,0,0,0.12)] transition-all cursor-pointer ${glassSurface}`}
-                aria-label="Close 3D Room"
-                title="Close 3D Room"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          <VillaTopHud
+            statusText={snapshot.statusText}
+            statusSwatchClass={statusDotColor}
+            isDarkSky={isDarkSky}
+            glassSurface={glassSurface}
+            pillIdle={pillIdle}
+            weatherMode={weatherMode}
+            weatherLabel={WEATHER_LABELS[weatherMode]}
+            bagCount={bagCount}
+            bagDrawerOpen={bagDrawerOpen}
+            hudHidden={hudHidden}
+            careerLevel={careerProgress.level}
+            careerTierId={careerTier.id}
+            careerXpPct={careerXpPct}
+            careerEnergy={careerLive.energy}
+            careerMaxEnergy={careerMaxEnergy}
+            careerEnergyRatio={careerEnergyRatio}
+            careerMoneyText={formatMoney(careerLive.money, true).replace(/^\$/, '')}
+            formattedWs={formattedWs}
+            readyDrops={readyDrops}
+            energyTooltip={
+              isEnergyFull
+                ? `Energy ${careerLive.energy}/${careerMaxEnergy}`
+                : `Energy ${careerLive.energy}/${careerMaxEnergy} · +1 in ${formatCountdown(boltMs)}`
+            }
+            onOpenCareer={openCareer}
+            onCycleWeather={handleCycleWeather}
+            onOpenBag={() => handleOpenShowroomShop('bag')}
+            onToggleHudHidden={() => {
+              onTriggerHaptic?.(6);
+              setAnglesOpen(false);
+              setHudHidden((prev) => !prev);
+            }}
+            onClose={() => {
+              onTriggerHaptic?.(8);
+              onClose();
+            }}
+          />
         );
       })()}
 
       {/* SUBTLE CENTER FEEDBACK TOAST OR INTERACTION HINT */}
-      {(toast || showHint) && !quickBooking && (
+      {!hudHidden && (toast || showHint) && !quickBooking && !isPanelOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw] transition-all ${
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw] transition-transform ${
             bagDrawerOpen
               ? 'bottom-[280px] md:bottom-[260px]'
               : activeAudioDevice && !onOpenIpodWidget
@@ -1850,7 +1714,7 @@ export function BiggsRoom3DModal({
                 ? 'Drag to look, tap the floor to walk, tap up high for choices'
                 : snapshot.povMode === 'second-person'
                 ? 'Drag to look around, tap Biggs or a floating icon'
-                : 'Tap Biggs, tap the floor to walk, or tap a floating icon')}
+                : 'Tap Biggs, tap any exhibit or floor, or jump rooms below')}
           </div>
         </div>
       )}
@@ -2224,114 +2088,37 @@ export function BiggsRoom3DModal({
               controllerRef.current?.putAwayBookingFolder();
             }}
           />
-        ) : (
-          /* Minimal Single-Row Bottom Dock: POV Toggle + Camera Angles */
-          <>
-          {anglesOpen && (
-            <div
-              role="group"
-              aria-label="Camera angles"
-              className={`pointer-events-auto w-full max-w-[360px] grid grid-cols-3 gap-1 p-1.5 rounded-2xl border shadow-[0_10px_32px_rgba(0,0,0,0.18)] ${glassSurface}`}
-            >
-              {CAMERA_ITEMS.map((c) => {
-                const active = cameraPreset === c.id && snapshot.povMode === 'third-person';
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      if (snapshot.povMode !== 'third-person') {
-                        controllerRef.current?.setPovMode('third-person');
-                      }
-                      handleCameraPreset(c.id);
-                      setAnglesOpen(false);
-                    }}
-                    className={`min-h-[40px] px-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap ${
-                      active ? pillActive : pillIdle
-                    }`}
-                  >
-                    {c.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <div
-            className={`pointer-events-auto flex items-center gap-1 border rounded-full px-1.5 py-1 shadow-[0_10px_32px_rgba(0,0,0,0.18)] max-w-full overflow-x-auto no-scrollbar ${glassSurface}`}
-          >
-            {/* POV Toggle */}
-            <div
-              className="flex items-center gap-0.5 shrink-0"
-              role="group"
-              aria-label="Camera Point of View"
-            >
-              <button
-                type="button"
-                onClick={() => handleSetPovMode('third-person')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                  snapshot.povMode === 'third-person'
-                    ? 'bg-emerald-600 text-white'
-                    : pillIdle
-                }`}
-                title="Third-Person View"
-              >
-                <User className="w-3 h-3" />
-                <span>3rd</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetPovMode('second-person')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                  snapshot.povMode === 'second-person'
-                    ? 'bg-emerald-600 text-white'
-                    : pillIdle
-                }`}
-                title="Second-Person Mirror View"
-              >
-                <Camera className="w-3 h-3" />
-                <span>2nd</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetPovMode('first-person')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-                  snapshot.povMode === 'first-person'
-                    ? 'bg-emerald-600 text-white'
-                    : pillIdle
-                }`}
-                title="First-Person POV"
-              >
-                <Eye className="w-3 h-3" />
-                <span>1st</span>
-              </button>
-            </div>
-
-            <span className={`w-px h-4 mx-0.5 shrink-0 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
-
-            {/* Camera Angles */}
-            <button
-              type="button"
-              aria-expanded={anglesOpen}
-              onClick={() => {
-                onTriggerHaptic?.(6);
-                setAnglesOpen((open) => !open);
-              }}
-              className={`min-h-[32px] px-3 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                anglesOpen ? pillActive : pillIdle
-              }`}
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span>
-                {snapshot.povMode === 'third-person'
-                  ? CAMERA_ITEMS.find((c) => c.id === cameraPreset)?.label
-                  : 'Angles'}
-              </span>
-              <ChevronRight className={`w-3.5 h-3.5 transition-transform ${anglesOpen ? 'rotate-90' : '-rotate-90'}`} />
-            </button>
-          </div>
-          </>
-        )}
+        ) : !hudHidden ? (
+          /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
+          <VillaHudDock
+            povMode={snapshot.povMode ?? 'third-person'}
+            cameraPreset={cameraPreset}
+            anglesOpen={anglesOpen}
+            isDarkSky={isDarkSky}
+            glassSurface={glassSurface}
+            pillIdle={pillIdle}
+            pillActive={pillActive}
+            onToggleAngles={() => setAnglesOpen((open) => !open)}
+            onCloseAngles={() => setAnglesOpen(false)}
+            onSelectCameraPreset={(preset) => {
+              if (snapshot.povMode !== 'third-person') {
+                controllerRef.current?.setPovMode('third-person');
+              }
+              handleCameraPreset(preset);
+            }}
+            onSelectPovMode={handleSetPovMode}
+            onWalkToMuseum={() => {
+              setClothingHudActive(false);
+              setActivityMode('window');
+              setCameraPreset('photos');
+              if (snapshot.povMode !== 'third-person') {
+                controllerRef.current?.setPovMode('third-person');
+              }
+              controllerRef.current?.goToMuseum();
+            }}
+            onTriggerHaptic={onTriggerHaptic}
+          />
+        ) : null}
       </div>
 
       {/* DRESS-UP GAME — opens on the spot at the showroom mirror, or from Try On at the rack */}
@@ -2383,6 +2170,24 @@ export function BiggsRoom3DModal({
             {renderBooking(booking)}
           </Suspense>
         </VillaPanel>
+      )}
+
+      {/* IN-ROOM MUSEUM PHOTO & W CLUB TV CINEMA VIEWER (Keeps 3D villa live behind it!) */}
+      {activeExhibit && (
+        <VillaExhibitLightbox
+          selection={activeExhibit}
+          wallVideos={wallVideos}
+          onClose={closeExhibit}
+          onOpenFullVisuals={
+            renderPage
+              ? (itemId) => {
+                  setActiveExhibit(null);
+                  setPage({ id: 'media', item: itemId });
+                }
+              : undefined
+          }
+          onTriggerHaptic={onTriggerHaptic}
+        />
       )}
 
       {/* PART OF THE SITE — opened from the wall it hangs on */}

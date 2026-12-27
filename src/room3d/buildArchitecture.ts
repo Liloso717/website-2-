@@ -7,7 +7,7 @@ import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
-import { buildCornerTv } from './buildCornerTv';
+import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall';
 import { buildStorefrontSign } from './buildStorefrontSign';
@@ -16,7 +16,23 @@ import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
 export interface InteractiveZoneHit {
-  action: 'work' | 'window' | 'lounge' | 'sleep' | 'showroom' | 'lookbook' | 'radio' | 'ipod' | 'booking' | 'pc' | 'schedule' | 'page' | 'link';
+  action:
+    | 'work'
+    | 'window'
+    | 'lounge'
+    | 'sleep'
+    | 'showroom'
+    | 'lookbook'
+    | 'radio'
+    | 'ipod'
+    | 'booking'
+    | 'pc'
+    | 'schedule'
+    | 'page'
+    | 'link'
+    | 'exhibit'
+    | 'tv'
+    | 'museumBench';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
   to?: string;
@@ -50,6 +66,7 @@ export interface VillaArchitectureHandle {
   bioWall: BioWallHandle;
   scheduleWall: ScheduleWallHandle;
   museum: MuseumHandle;
+  cornerTv: CornerTvHandle;
   videoReel: VideoReelHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
@@ -888,15 +905,18 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     videoReel
   );
   museum.exhibits.forEach(({ object, label }) =>
-    tagInteractable(object, { action: 'page', label, to: 'media' }, interactables)
+    tagInteractable(object, { action: 'exhibit', label, to: 'media' }, interactables)
   );
-  // Nothing to see: it's what the museum's floating icon opens, the whole page and not one picture
+  museum.benches.forEach(({ object, label, zone }) =>
+    tagInteractable(object, { action: 'museumBench', label, to: zone }, interactables)
+  );
+  // Nothing to see: it's what the museum's floating icon opens, bringing Biggs into the museum
   const gallery = new THREE.Object3D();
-  tagInteractable(gallery, { action: 'page', label: 'Museum', to: 'media' }, interactables);
+  tagInteractable(gallery, { action: 'exhibit', label: 'Museum', to: 'media' }, interactables);
   group.add(museum.group, gallery);
   const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel, 3.2);
-  tagInteractable(cornerTv, { action: 'page', label: 'W Club TV', to: 'media' }, interactables);
-  group.add(cornerTv);
+  tagInteractable(cornerTv.group, { action: 'tv', label: 'W Club TV', to: 'media' }, interactables);
+  group.add(cornerTv.group);
   // Concrete side cheek wall framing balcony & upstairs glass
   group.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
   // Frameless glass balcony balustrade (matching IMG_4312!)
@@ -1272,6 +1292,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     bioWall,
     scheduleWall,
     museum,
+    cornerTv,
     videoReel,
     audioProps,
     lockerBays,

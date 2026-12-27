@@ -496,7 +496,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
                     setPhoneScreenMode((prev) => (prev === 'social' ? 'home' : 'social'));
                   }}
                   title={phoneScreenMode === 'social' ? 'Phone Home Screen' : 'Open WClubBiggs VIP'}
-                  className="min-h-[30px] px-2 rounded-full bg-white/12 hover:bg-white/20 active:scale-95 text-[10px] font-bold text-white flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] sm:min-h-[32px] px-2.5 rounded-full bg-white/12 hover:bg-white/20 active:scale-95 text-[10.5px] font-bold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <Smartphone className="w-3 h-3 text-[#F4D482]" />
                   <span>{phoneScreenMode === 'social' ? 'Home' : 'WClub'}</span>
@@ -510,7 +510,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
                       onSwitchDevice('pc');
                     }}
                     title="Switch to Biggs 2F Studio PC"
-                    className="min-h-[30px] px-2 rounded-full bg-[#17757A] hover:bg-[#1E8F95] active:scale-95 text-[10px] font-bold text-white flex items-center gap-1 cursor-pointer"
+                    className="min-h-[36px] sm:min-h-[32px] px-2.5 rounded-full bg-[#17757A] hover:bg-[#1E8F95] active:scale-95 text-[10.5px] font-bold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
                     <Monitor className="w-3 h-3" />
                     <span>PC</span>
@@ -521,7 +521,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
                   onClick={onClose}
                   aria-label="Put phone back in pocket"
                   title="Put phone back in pocket"
-                  className="min-h-[30px] min-w-[30px] px-1.5 rounded-full bg-white/12 hover:bg-white/22 active:scale-95 text-white flex items-center justify-center cursor-pointer"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-[32px] sm:min-w-[32px] px-1.5 rounded-full bg-white/12 hover:bg-white/22 active:scale-95 text-white flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
