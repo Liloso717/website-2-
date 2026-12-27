@@ -101,8 +101,9 @@ export function loadBiggsBody(
   options?: LoadBiggsBodyOptions
 ): Promise<BiggsBody | null> {
   const isMobile = isMobileOrLowMemDevice();
-  const maxTextureSize = options?.maxTextureSize ?? (isMobile ? 512 : 1024);
-  const anisotropy = isMobile ? 2 : 4;
+  const maxColorSize = options?.maxTextureSize ?? (isMobile ? 1024 : 2048);
+  const maxDataSize = Math.min(maxColorSize, isMobile ? 512 : 1024);
+  const anisotropy = isMobile ? 4 : 8;
 
   return new Promise((resolve) => {
     new GLTFLoader().load(
@@ -146,16 +147,26 @@ export function loadBiggsBody(
           gltf.scene.traverse((o) => {
             if ((o as THREE.SkinnedMesh).isSkinnedMesh) found.push(o as THREE.SkinnedMesh);
           });
-          // Downscale oversized embedded textures before first GPU upload (66.5 MB -> ~4-12 MB)
+          // Keep color albedo sharp while capping secondary normal/AO/roughness maps so GPU RAM stays lean
           const resizedTextures = new Set<THREE.Texture>();
           found.forEach((mesh) => {
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             mats.forEach((mat) => {
               if (!mat) return;
-              collectMaterialTextures(mat as THREE.Material).forEach((tex) => {
+              const sm = mat as THREE.MeshStandardMaterial;
+              if (sm.name === 'BiggsGold') {
+                sm.envMapIntensity = 1.85;
+              } else if (sm.name === 'BiggsHead') {
+                sm.envMapIntensity = 1.0;
+              }
+              if (sm.map && !resizedTextures.has(sm.map)) {
+                resizedTextures.add(sm.map);
+                shrinkTextureIfNeeded(sm.map, maxColorSize, anisotropy, createdCanvases);
+              }
+              [sm.normalMap, sm.roughnessMap, sm.metalnessMap, sm.aoMap, sm.emissiveMap].forEach((tex) => {
                 if (tex && !resizedTextures.has(tex)) {
                   resizedTextures.add(tex);
-                  shrinkTextureIfNeeded(tex, maxTextureSize, anisotropy, createdCanvases);
+                  shrinkTextureIfNeeded(tex, maxDataSize, anisotropy, createdCanvases);
                 }
               });
             });
@@ -174,7 +185,8 @@ export function loadBiggsBody(
             mesh.position.set(0, 0, 0);
             mesh.bind(new THREE.Skeleton(mine, boneInverses), new THREE.Matrix4());
             mesh.boundingSphere = reach;
-            mesh.castShadow = !isMobile;
+            mesh.castShadow = !isMobile || mesh.name === 'BiggsBody' || mesh.name === 'BiggsHead';
+            mesh.receiveShadow = true;
             // Taps land on the simple shapes underneath, which are far quicker to check
             mesh.raycast = () => {};
             parts[mesh.name] = mesh;

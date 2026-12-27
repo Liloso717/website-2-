@@ -112,7 +112,22 @@ export interface VillaZoneGroup {
   spots: VillaCameraSpot[];
 }
 
-/** Organized floor/zone grouping replacing the flat 15-button camera grid */
+export const CORNER_CAMERA_PRESETS: { id: CameraPreset; shortLabel: string; label: string }[] = [
+  { id: 'corner-fl', shortLabel: 'FL', label: 'Front-Left Corner' },
+  { id: 'corner-fr', shortLabel: 'FR', label: 'Front-Right Corner' },
+  { id: 'corner-br', shortLabel: 'BR', label: 'Back-Right Corner' },
+  { id: 'corner-bl', shortLabel: 'BL', label: 'Back-Left Corner' },
+];
+
+export const ROOM_CORNER_FOR_ZONE: Record<VillaZoneId, CameraPreset> = {
+  shop: 'shop-corner',
+  studio: 'studio-corner',
+  loft: 'loft-corner',
+  museum: 'museum-corner',
+  outside: 'corner-fr',
+};
+
+/** Organized floor/zone grouping with dedicated wide corner angles for every room and all 4 exterior corners */
 export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
   {
     id: 'shop',
@@ -121,6 +136,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
     defaultPreset: 'showroom',
     spots: [
       { id: 'showroom', label: 'Showroom', zone: 'shop' },
+      { id: 'shop-corner', label: 'Corner View', zone: 'shop' },
       { id: 'lockers', label: 'Lockers', zone: 'shop' },
       { id: 'rack', label: 'Merch Rack', zone: 'shop' },
       { id: 'tv', label: 'Shop TV', zone: 'shop' },
@@ -132,14 +148,15 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
     shortLabel: 'Studio',
     defaultPreset: 'ugc',
     spots: [
-      { id: 'ugc', label: 'Whole studio', zone: 'studio' },
+      { id: 'ugc', label: 'Whole Studio', zone: 'studio' },
+      { id: 'studio-corner', label: 'Corner View', zone: 'studio' },
       { id: 'pool', label: 'Pool', zone: 'studio' },
-      { id: 'ballpit', label: 'Ball pit', zone: 'studio' },
+      { id: 'ballpit', label: 'Ball Pit', zone: 'studio' },
       { id: 'gym', label: 'Gym', zone: 'studio' },
-      { id: 'selfie', label: 'Giant donut', zone: 'studio' },
-      { id: 'cereal', label: 'Cereal bowl', zone: 'studio' },
-      { id: 'mancave', label: 'Man cave', zone: 'studio' },
-      { id: 'truck', label: 'Lifted dually', zone: 'studio' },
+      { id: 'selfie', label: 'Giant Donut', zone: 'studio' },
+      { id: 'cereal', label: 'Cereal Bowl', zone: 'studio' },
+      { id: 'mancave', label: 'Man Cave', zone: 'studio' },
+      { id: 'truck', label: 'Lifted Dually', zone: 'studio' },
     ],
   },
   {
@@ -149,6 +166,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
     defaultPreset: 'upstairs',
     spots: [
       { id: 'upstairs', label: 'Loft View', zone: 'loft' },
+      { id: 'loft-corner', label: 'Corner View', zone: 'loft' },
       { id: 'studio', label: 'Studio Desk', zone: 'loft' },
       { id: 'bedroom', label: 'Bedroom', zone: 'loft' },
       { id: 'bio', label: 'Bio Wall', zone: 'loft' },
@@ -164,6 +182,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
     spots: [
       { id: 'photos', label: 'Photo Wall', zone: 'museum' },
       { id: 'videos', label: 'Video Wall', zone: 'museum' },
+      { id: 'museum-corner', label: 'Corner View', zone: 'museum' },
     ],
   },
   {
@@ -173,8 +192,11 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
     defaultPreset: 'hero',
     spots: [
       { id: 'hero', label: 'Full Villa', zone: 'outside' },
+      { id: 'corner-fl', label: 'Front-Left', zone: 'outside' },
+      { id: 'corner-fr', label: 'Front-Right', zone: 'outside' },
+      { id: 'corner-br', label: 'Back-Right', zone: 'outside' },
+      { id: 'corner-bl', label: 'Back-Left', zone: 'outside' },
       { id: 'front', label: 'Front', zone: 'outside' },
-      { id: 'side', label: 'Side', zone: 'outside' },
       { id: 'above', label: 'Above', zone: 'outside' },
       { id: 'cars', label: 'Driveway', zone: 'outside' },
     ],
@@ -184,9 +206,12 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
 export const ALL_VILLA_CAMERA_SPOTS: VillaCameraSpot[] = VILLA_CAMERA_ZONES.flatMap((z) => z.spots);
 
 export function getZoneForCameraPreset(preset: CameraPreset): VillaZoneId {
-  return ALL_VILLA_CAMERA_SPOTS.find((s) => s.id === preset)?.zone ?? 'shop';
+  return ALL_VILLA_CAMERA_SPOTS.find((s) => s.id === preset)?.zone ?? 'outside';
 }
 
 export function getLabelForCameraPreset(preset: CameraPreset): string {
-  return ALL_VILLA_CAMERA_SPOTS.find((s) => s.id === preset)?.label ?? 'Showroom';
+  return (
+    ALL_VILLA_CAMERA_SPOTS.find((s) => s.id === preset)?.label ??
+    (preset === 'side' ? 'Side' : 'Showroom')
+  );
 }

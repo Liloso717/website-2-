@@ -67,7 +67,7 @@ export interface DetailedRoomsHandle {
  */
 export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoomsOptions): DetailedRoomsHandle {
   const isMobile = isMobileOrLowMemDevice();
-  const anisotropy = isMobile ? 2 : 4;
+  const anisotropy = isMobile ? 4 : 8;
   let disposed = false;
   const wind = { time: { value: 0 }, amount: { value: 0 } };
   const owned = new Set<THREE.Material>();
@@ -85,10 +85,10 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
 
   const paint = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: 0.27,
-    metalness: 0.55,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
+    roughness: 0.2,
+    metalness: 0.62,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
   });
   owned.add(paint);
 
@@ -135,7 +135,10 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
     const pictures = new Set<THREE.Texture>();
     materials.forEach((mat) => {
       if (kept.has(mat)) return;
-      [mat.map, mat.normalMap].forEach((tex) => tex && pictures.add(tex));
+      const sm = mat as THREE.MeshStandardMaterial;
+      [sm.map, sm.normalMap, sm.roughnessMap, sm.metalnessMap, sm.aoMap, sm.emissiveMap].forEach(
+        (tex) => tex && pictures.add(tex)
+      );
       mat.dispose();
     });
     pictures.forEach((tex) => {
@@ -178,6 +181,14 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
           } else {
             if (own.map) own.map.anisotropy = anisotropy;
             if (own.normalMap) own.normalMap.anisotropy = anisotropy;
+            if (own.roughnessMap) own.roughnessMap.anisotropy = anisotropy;
+            if (own.metalnessMap) own.metalnessMap.anisotropy = anisotropy;
+            if (own.aoMap) own.aoMap.anisotropy = anisotropy;
+            if (own.name === 'gloss') {
+              own.roughness = Math.min(own.roughness ?? 0.2, 0.14);
+            } else if (own.name === 'metal' || own.name === 'gold' || own.name === 'chrome') {
+              own.roughness = Math.min(own.roughness ?? 0.3, 0.24);
+            }
             dress(own, entry.area);
           }
           if (!shared[own.name]) materials.add(mesh.material as THREE.MeshStandardMaterial);
