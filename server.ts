@@ -2473,11 +2473,12 @@ async function startServer() {
         res.status(404).send('Image unavailable');
         return;
       }
-      // ?w=720 asks Shopify for a phone-sized copy instead of the full mockup
+      // ?w=720 or ?w=1024 asks Shopify for a phone-sized copy instead of the full mockup
       let fetchUrl = targetUrl;
-      if (req.query.w === '720' && new URL(targetUrl).hostname === 'cdn.shopify.com') {
+      const width = ['720', '1024'].find((w) => w === req.query.w);
+      if (width && new URL(targetUrl).hostname === 'cdn.shopify.com') {
         const sized = new URL(targetUrl);
-        sized.searchParams.set('width', '720');
+        sized.searchParams.set('width', width);
         fetchUrl = sized.toString();
       }
       const upstream = await fetch(fetchUrl, { signal: AbortSignal.timeout(8000) });

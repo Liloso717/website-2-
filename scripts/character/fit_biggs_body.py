@@ -116,7 +116,10 @@ def hand_frame(s):
 x, y, z = WP.T
 r, g, b = WC.T
 is_hair = (WR > 105) & (WC.max(1) < 165) & (g < 88) & (r > b * 0.95) & (y > 0.70) & (np.abs(x) < 0.155)
-is_hair &= ~((np.abs(x) < 0.055) & (z > 0.03) & (y < 0.872))  # chain and pendant
+# On his chest: his locs are the dullest thing there, and redder than the silver
+on_chest = (y < 0.872) & (z > 0.02) & (np.abs(x) < 0.125)
+is_hair = np.where(on_chest, (WR > 165) & (r > g * 1.18) & (y > 0.72), is_hair)
+is_hair &= ~((x > -0.0455) & (x < 0.026) & (y < 0.872) & (z > 0.0))  # throat, chain and pendant
 is_hair |= (y > 0.965)
 adj = sp.coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), (nw, nw))
 adj = (adj + adj.T).tocsr()
@@ -300,6 +303,75 @@ neck_tri = pendant_tri | (mid_t[:, 1] > 0.782) & (np.abs(mid_t[:, 0]) < 0.082)
 part = np.where(head_tri, 0, np.where(hand_tri, 1, np.where(neck_tri, 3, 2)))
 part_names = ['Head', 'Hands', 'Body', 'Neck']
 
+# Areas of the body that clothes can cover. Each is one run of triangles, so covered skin is simply not drawn
+AREAS = ['Belly', 'Chest', 'Deltoid', 'Arm', 'Shorts', 'Leg', 'Shoe']
+arm_set = [ID[f'{n}{S}'] for S in 'LR' for n in ('Arm', 'Forearm', 'Palm')]
+on_arm = np.isin(label, arm_set)[wt].sum(1) >= 2
+along = np.max([(mid_t - side(s, SHOULDER)) @ unit(side(s, ELBOW) - side(s, SHOULDER)) * (mid_t[:, 0] * s > 0) for s in (-1, 1)], 0)
+area = np.select(
+    [on_arm & (along < 0.075), on_arm, mid_t[:, 1] > 0.715, mid_t[:, 1] > 0.582, mid_t[:, 1] > 0.376, mid_t[:, 1] > 0.105],
+    [2, 3, 1, 0, 4, 5], 6)
+
+# With a shirt on, his locs, chain and pendant sit on top of the cloth instead of sinking into it
+from scipy.spatial import cKDTree
+WN = np.zeros((nw, 3))
+fnorm = np.cross(WP[wt[:, 1]] - WP[wt[:, 0]], WP[wt[:, 2]] - WP[wt[:, 0]])
+for k3 in range(3):
+    np.add.at(WN, wt[:, k3], fnorm)
+WN /= np.maximum(np.linalg.norm(WN, axis=1, keepdims=True), 1e-12)
+gold = ~is_hair & (y > 0.772) & (y < 0.866) & (np.abs(x) < 0.082) & (z > 0.01) & (WC[:, 0] - WC[:, 2] > 40) & (WC[:, 0] > 105) & (WC[:, 1] > WC[:, 0] * 0.64)
+for grow in (0.12, 0.2, 0.45, 0.5):  # links and the shadows between them
+    gold = (adj @ gold.astype(float) / deg > grow) & ~is_hair & (y > 0.772) & (y < 0.866)
+jewel = ~is_hair & (((np.abs(x) < 0.062) & (z > 0.084) & (y > 0.685)) | gold)
+skin_pts = ~is_hair & ~jewel & np.isin(label, [ID[n] for n in ('Torso', 'ArmL', 'ArmR')]) & (y > 0.66)
+_, nb = cKDTree(WP[skin_pts]).query(WP, k=24)
+out = WN[skin_pts][nb].mean(1)
+out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+from scipy.spatial import ConvexHull
+ROOM, AXIS_Z = 0.013, 0.008  # a tee's thickness and room, and the middle of his chest
+torso_pts = skin_pts & (np.abs(x) < 0.125)
+
+
+def shirt_reach(px3, pz3, py3):
+    """How far out a shirt sits in the direction of each point, at its height"""
+    out_r = np.zeros(len(px3))
+    a3 = np.arctan2(pz3 - AXIS_Z, px3)
+    level = np.round(np.clip(py3, 0.69, 0.80) / 0.006).astype(int)
+    for q in np.unique(level):
+        ring_m = torso_pts & (np.abs(y - q * 0.006) < 0.012)
+        pts = np.c_[x[ring_m], z[ring_m] - AXIS_Z]
+        h = pts[ConvexHull(pts).vertices]
+        e3 = np.roll(h, -1, 0) - h
+        n3 = np.stack([e3[:, 1], -e3[:, 0]], 1)
+        on = level == q
+        dn = np.c_[np.cos(a3[on]), np.sin(a3[on])] @ n3.T
+        with np.errstate(divide='ignore', invalid='ignore'):
+            out_r[on] = np.where(dn > 1e-9, (n3 * h).sum(1) / dn, np.inf).min(1)
+    return out_r
+
+
+lift = np.zeros((nw, 3))
+top = is_hair & (y < 0.872)
+lift[top] = (out * ROOM * np.clip((0.865 - y) / 0.05, 0, 1)[:, None])[top]
+over = (is_hair | (jewel & ~gold)) & (y < 0.83) & (np.abs(x) < 0.12)
+rad = np.hypot(x, z - AXIS_Z)
+under = np.array([np.hypot(WP[skin_pts][k, 0], WP[skin_pts][k, 2] - AXIS_Z).mean() for k in nb[over][:, :8]])
+need = shirt_reach(x[over], z[over], y[over]) + ROOM - under  # cloth, minus the chest right below the loc
+thick = np.maximum(rad[over] - under, 0.0)
+need = np.clip(need + np.maximum(0.004 - thick, 0), ROOM, 0.045) * np.clip((0.83 - y[over]) / 0.03, 0, 1)
+flat_dir = np.stack([x, np.zeros(nw), z - AXIS_Z], 1)
+flat_dir /= np.maximum(np.linalg.norm(flat_dir, axis=1, keepdims=True), 1e-9)
+fade = np.clip((0.83 - y[over]) / 0.03, 0, 1)[:, None]
+lift[over] = lift[over] * (1 - fade) + flat_dir[over] * need[:, None]
+pend = jewel & ((np.abs(x) < 0.062) & (z > 0.084) & (y > 0.685) & (y < 0.772))
+gold &= ~pend
+pend_lift = float(np.median(np.linalg.norm(lift[pend], axis=1)))
+lift[pend] = np.array([0, 0, pend_lift])
+lift[gold] = 0  # stays under the cloth. A clean chain is worn over it, below
+for _ in range(6):
+    near_lift = (adj @ lift) / deg[:, None]
+    lift = np.where(is_hair[:, None], 0.5 * lift + 0.5 * np.where(np.linalg.norm(near_lift, axis=1, keepdims=True) > np.linalg.norm(lift, axis=1, keepdims=True), near_lift, lift), lift)
+
 # ---------------------------------------------------------------- 3. his colours
 def paint(values, size):
     """Spreads a value per point over the picture"""
@@ -426,6 +498,12 @@ def add_acc(a, comp, kind, target=None, norm=False, minmax=False):
 meshes = []
 for pi, pn in enumerate(part_names):
     t = tri[part == pi]
+    extras = {}
+    if pn == 'Body':
+        order_a = np.argsort(area[part == pi], kind='stable')
+        t = t[order_a]
+        ends = np.cumsum(np.bincount(area[part == pi], minlength=len(AREAS))) * 3
+        extras = {n: [int(e - c * 3), int(c * 3)] for n, e, c in zip(AREAS, ends, np.bincount(area[part == pi], minlength=len(AREAS)))}
     v, idx = np.unique(t, return_inverse=True)
     idx = idx.reshape(-1, 3)
     ww = W[weld[v]]
@@ -450,8 +528,81 @@ for pi, pn in enumerate(part_names):
     # Each normal is padded to 4 bytes
     views[accs[attrs['NORMAL']]['bufferView']]['byteStride'] = 4
     ia = add_acc(idx.astype(np.uint16).ravel(), 5123, 'SCALAR', 34963)
-    meshes.append({'name': pn, 'primitives': [{'attributes': attrs, 'indices': ia, 'material': 0}]})
+    prim_out = {'attributes': attrs, 'indices': ia, 'material': 0}
+    mesh_out = {'name': pn, 'primitives': [prim_out]}
+    if extras:
+        mesh_out['extras'] = {'areas': extras}
+    if pn in ('Head', 'Neck'):
+        prim_out['targets'] = [{'POSITION': add_acc(lift[weld[v]].astype('<f4'), 5126, 'VEC3', 34962, minmax=True)}]
+        mesh_out['weights'] = [0]
+    meshes.append(mesh_out)
     print(pn, len(pos), 'points', len(idx), 'triangles')
+
+# The Cuban link he wears over a shirt: from the sides of his neck down to the pendant
+skin_tree = cKDTree(WP[~is_hair & ~jewel & (y > 0.70) & (y < 0.88) & (np.abs(x) < 0.12)])
+skin_src = np.where(~is_hair & ~jewel & (y > 0.70) & (y < 0.88) & (np.abs(x) < 0.12))[0]
+ts = np.linspace(-1, 1, 33)
+cx3, cy3 = 0.0475 * np.sign(ts) * np.abs(ts) ** 0.8, 0.779 + 0.060 * np.abs(ts) ** 1.25
+front_z = []
+for a4, b4 in zip(cx3, cy3):
+    m4 = ~is_hair & ~jewel & (np.hypot(x - a4, y - b4) < 0.022) & (WN[:, 2] > 0.0)
+    front_z.append(np.quantile(z[m4], 0.8) if m4.any() else np.nan)
+front_z = np.array(front_z)
+ok4 = np.isfinite(front_z)
+front_z = np.interp(ts, ts[ok4], front_z[ok4])
+front_z = np.convolve(np.pad(front_z, 3, 'edge'), np.ones(7) / 7, 'valid') + 0.006 + 0.010 * (1 - np.abs(ts)) ** 2
+path3 = np.stack([cx3, cy3, front_z], 1)
+gpx = np.argmax((WC[:, 0] - WC[:, 2]) * (jewel & (np.abs(x) < 0.05)) * (WC[:, 0] < 225))
+gold_uv = UV[np.where(weld == gpx)[0][0]]
+cp, cn, ct = [], [], []
+RI, RO = 10, 6
+for k4 in range(1, len(path3) - 1):
+    along4 = unit(path3[k4 + 1] - path3[k4 - 1])
+    face = unit(np.array([path3[k4][0] * 6, 0.15, 1.0]))
+    face = unit(face - along4 * (face @ along4))
+    acr = np.cross(face, along4)
+    twist = 0.55 if k4 % 2 else -0.25
+    f4, a4 = face * np.cos(twist) + acr * np.sin(twist), acr * np.cos(twist) - face * np.sin(twist)
+    base4 = len(cp)
+    for i4 in range(RI):
+        u4 = i4 / RI * 2 * np.pi
+        ring = along4 * np.cos(u4) * 0.0066 + a4 * np.sin(u4) * 0.0052
+        rn = unit(along4 * np.cos(u4) / 0.0066 + a4 * np.sin(u4) / 0.0052)
+        for j4 in range(RO):
+            v4 = j4 / RO * 2 * np.pi
+            nn = rn * np.cos(v4) + f4 * np.sin(v4)
+            cp.append(path3[k4] + ring + nn * 0.0024)
+            cn.append(nn)
+            p4 = lambda i, j: base4 + (i % RI) * RO + j % RO
+            ct += [[p4(i4, j4), p4(i4 + 1, j4), p4(i4 + 1, j4 + 1)], [p4(i4, j4), p4(i4 + 1, j4 + 1), p4(i4, j4 + 1)]]
+cp, cn, ct = np.array(cp), np.array(cn), np.array(ct)
+flip4 = (np.cross(cp[ct[0][1]] - cp[ct[0][0]], cp[ct[0][2]] - cp[ct[0][0]]) @ cn[ct[0][0]]) < 0
+ct = ct[:, ::-1] if flip4 else ct
+cw = np.zeros((len(cp), 4), np.uint8)
+cw[:, 0] = 255
+cj = np.zeros((len(cp), 4), np.uint8)
+cj[:, 0] = ID['Torso']
+cn4 = np.zeros((len(cp), 4), np.int8)
+cn4[:, :3] = np.round(cn * 127)
+reach4 = shirt_reach(path3[:, 0], path3[:, 2], path3[:, 1]) + ROOM + 0.0035
+out_z = np.sqrt(np.maximum(reach4 ** 2 - path3[:, 0] ** 2, 0)) + AXIS_Z - path3[:, 2]
+out_z = np.where(path3[:, 1] < 0.812, np.clip(out_z, 0.012, 0.034), 0.012)
+out_z = np.convolve(np.pad(out_z, 2, 'edge'), np.ones(5) / 5, 'valid')
+out_z = np.maximum(out_z, pend_lift * (1 - np.abs(ts)) ** 3)
+per_link = np.repeat(out_z[1:-1], RI * RO)
+cl = np.stack([cp[:, 0] * 0.12, np.full(len(cp), 0.004), per_link], 1)
+c_at = {
+    'POSITION': add_acc(cp.astype('<f4'), 5126, 'VEC3', 34962, minmax=True),
+    'NORMAL': add_acc(cn4, 5120, 'VEC3', 34962, True),
+    'TEXCOORD_0': add_acc(np.round(np.tile(np.clip(gold_uv, 0, 1), (len(cp), 1)) * 65535).astype(np.uint16), 5123, 'VEC2', 34962, True),
+    'JOINTS_0': add_acc(cj, 5121, 'VEC4', 34962),
+    'WEIGHTS_0': add_acc(cw, 5121, 'VEC4', 34962, True),
+}
+views[accs[c_at['NORMAL']]['bufferView']]['byteStride'] = 4
+meshes.append({'name': 'Chain', 'weights': [0], 'primitives': [{
+    'attributes': c_at, 'indices': add_acc(ct.astype(np.uint16).ravel(), 5123, 'SCALAR', 34963), 'material': 0,
+    'targets': [{'POSITION': add_acc(cl.astype('<f4'), 5126, 'VEC3', 34962, minmax=True)}]}]})
+print('Chain', len(cp), 'points', len(ct), 'triangles')
 
 ibm = np.stack([bind[n].T for n in names]).astype('<f4')
 ib = add_acc(ibm.reshape(-1, 16), 5126, 'MAT4')
@@ -490,5 +641,5 @@ with open(OUT, 'wb') as f:
     f.write(struct.pack('<I4s', len(binary), b'BIN\0') + binary)
 print('wrote', OUT, round((28 + len(js) + len(binary)) / 1024), 'KB')
 
-if len(sys.argv) > 3:  # a picture of the marks, for checking by eye
-    np.savez(sys.argv[3], P=P, tri=tri, label=np.where(is_hair, ID['Locs'], label)[weld], part=part, names=np.array(names))
+if len(sys.argv) > 3:  # his measurements, for make_merch_clothes.py
+    np.savez(sys.argv[3], P=WP, label=np.where(is_hair, ID['Locs'], label), W=W, names=np.array(names), bind=ibm, tri=wt)

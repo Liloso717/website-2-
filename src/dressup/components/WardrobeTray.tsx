@@ -43,6 +43,8 @@ import {
 } from '../utils/pieceDrag';
 import { collapseVariants, getVariantSiblings, hasColorOptions, swatchBackground } from '../utils/variants';
 import { isOfficialMerchItem, isRealIrlProduct } from '../data/productArt';
+import { getWearableMerch } from '../../room3d/biggsMerch';
+import { shopProductToWardrobeItem, useShopCatalog } from '../../services/shopifyShop';
 import { ColorwayPicker } from './ColorwayPicker';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import {
@@ -182,6 +184,9 @@ function matchesPriceRange(
   }
 }
 
+/** What the shop sells for Biggs in 3D */
+const SHOP_CATEGORIES: CategoryId[] = ['tops', 'bottoms', 'headwear'];
+
 interface WardrobeTrayProps {
   activeCategory: CategoryId;
   onSelectCategory: (cat: CategoryId) => void;
@@ -212,6 +217,8 @@ interface WardrobeTrayProps {
   votedPieceIds?: string[];
   pendingPieceVoteId?: string | null;
   onTogglePieceVote?: (itemId: string) => void;
+  /** Biggs in 3D: only the live Shopify pieces that have a 3D shape */
+  shopMerchOnly?: boolean;
 }
 
 const CategoryIcon: React.FC<{ id: CategoryId; active?: boolean }> = ({ id, active }) => {
@@ -467,6 +474,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   votedPieceIds = [],
   pendingPieceVoteId = null,
   onTogglePieceVote,
+  shopMerchOnly: wantsShopMerch = false,
 }) => {
   const isUsdMode = pricingMode === 'usd';
   const priceRangeOptions = isUsdMode ? USD_PRICE_RANGE_OPTIONS : WS_PRICE_RANGE_OPTIONS;
@@ -490,6 +498,24 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
       scrollAreaRef.current.scrollTop = 0;
     }
   }, [activeCategory]);
+
+  const { products: shopProducts } = useShopCatalog();
+  const shopMerch = useMemo(
+    () =>
+      shopProducts
+        .filter((p) => getWearableMerch(p) !== null)
+        .map((p) => {
+          const item = getItemById(p.itemId) ?? shopProductToWardrobeItem(p);
+          // The bandana is worn as a headband in 3D
+          return getWearableMerch(p)?.part === 'head' ? { ...item, category: 'headwear' as const, slot: 'hat' as const } : item;
+        }),
+    [shopProducts]
+  );
+  // If the shop can't be reached, the usual closet is better than an empty one
+  const shopMerchOnly = wantsShopMerch && shopMerch.length > 0;
+  useEffect(() => {
+    if (shopMerchOnly && !SHOP_CATEGORIES.includes(activeCategory)) onSelectCategory('tops');
+  }, [shopMerchOnly, activeCategory, onSelectCategory]);
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const votedPieceSet = useMemo(() => new Set(votedPieceIds), [votedPieceIds]);
@@ -547,6 +573,10 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
       list = WARDROBE_ITEMS.filter((item) => favoriteSet.has(item.id));
     } else {
       list = WARDROBE_ITEMS.filter((item) => item.category === activeCategory);
+    }
+
+    if (shopMerchOnly) {
+      list = isCatalogFilteredView ? [...shopMerch] : shopMerch.filter((item) => item.category === activeCategory);
     }
 
     // IRL model: only real products (official Printful merch + Some Smooth)
@@ -657,6 +687,8 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
     pricingMode,
     activeIrlLook,
     pieceVoteTotals,
+    shopMerchOnly,
+    shopMerch,
   ]);
 
   const activeIrlLookItems = useMemo(() => {
@@ -831,7 +863,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
 
         {/* 12 Rounded Category Icon Buttons (4x3 touch-friendly on mobile right panel, 6x2 on sm+) */}
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1">
-          {CATEGORIES.map((cat) => {
+          {CATEGORIES.filter((cat) => !shopMerchOnly || SHOP_CATEGORIES.includes(cat.id)).map((cat) => {
             const isActive = !isCatalogFilteredView && cat.id === activeCategory;
             const isFavTab = cat.id === 'favorites';
             const isPoseTab = cat.id === 'poses';
