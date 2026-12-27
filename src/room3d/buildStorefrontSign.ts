@@ -17,6 +17,7 @@ const LAYERS = 7;
  */
 export function buildStorefrontSign(): THREE.Group {
   const sign = new THREE.Group();
+  sign.name = 'storefront sign';
   // Hidden until the logo arrives, so no blank panel shows on the building
   sign.visible = false;
 

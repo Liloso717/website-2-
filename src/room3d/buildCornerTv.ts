@@ -8,7 +8,6 @@ import {
   DEFAULT_SHOP_TV_STATE,
   formatChannelNumber,
   getCable99ProgramProgress,
-  getCable99ThumbUrl,
   type ShopTvVisualState,
 } from '../services/cable99';
 import { quads } from './quads';
@@ -251,15 +250,14 @@ export function buildCornerTv(
     if (!ytId || ytId === loadedThumbYt) return;
     const targetId = ytId;
     const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.referrerPolicy = 'no-referrer';
     img.onload = () => {
       if (disposed || tvState.ytId !== targetId) return;
       loadedThumbYt = targetId;
       loadedThumbImg = img;
       if (staticZapFrames <= 0) paintScreen();
     };
-    img.src = getCable99ThumbUrl(targetId);
+    // Through our own server, because a 3D screen can't show a picture from another site
+    img.src = `/api/youtube-cover/${encodeURIComponent(targetId)}`;
   };
 
   const w = 0.443;

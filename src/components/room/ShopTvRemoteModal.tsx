@@ -252,6 +252,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     }
     if (projectedScreenRef?.current) {
       projectedScreenRef.current.style.transform = '';
+      projectedScreenRef.current.style.clipPath = '';
     }
     if (pendingBootFnRef.current) {
       const fn = pendingBootFnRef.current;
@@ -1302,7 +1303,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 className={
                   open
                     ? 'relative w-full aspect-video rounded-xl bg-black overflow-hidden border-[3px] border-[#1D282D] shadow-[inset_0_0_24px_rgba(0,0,0,0.9),0_12px_36px_rgba(0,0,0,0.6)]'
-                    : 'fixed top-0 left-0 w-[640px] h-[360px] bg-black overflow-hidden pointer-events-none'
+                    : // On the shop TV, stays see-through until a channel is really playing, so its still picture shows
+                      // instead of a black box. Not quite 0, so phones keep loading the video.
+                      `fixed top-0 left-0 w-[640px] h-[360px] overflow-hidden pointer-events-none ${
+                        signalState === 'live' || signalState === 'native' ? 'bg-black' : 'opacity-[0.01]'
+                      }`
                 }
               >
                 {/* Persistent YouTube Live TV Engine (always opacity-100 while active/tuning so hardware video decoder never freezes!) */}

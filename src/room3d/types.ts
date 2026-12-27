@@ -133,6 +133,8 @@ export interface PhoneScreenAnchor {
 
 export interface ShopTvScreenProjection {
   visible: boolean;
+  /** How much of the top is behind something, from 0 to 1 */
+  cover?: number;
   matrix3d: string;
 }
 
