@@ -145,6 +145,9 @@ import {
   loadLockerItemIds,
 } from '../utils/shopLater';
 import { publishCareerToBoard } from '../services/careerLeaderboard';
+import { isVillaAdOver, watchVillaAds } from '../services/villaAds';
+import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
+import { VillaAdSheet } from './room/VillaAdSheet';
 import { playIpodSound } from '../utils/ipodSounds';
 import {
   VillaAudioDeck,
@@ -187,6 +190,8 @@ export interface BiggsRoom3DModalProps {
   /** Book Me, shown over the villa: at one of its tabs, or just the Quick Booking form */
   renderBooking?: (start: {
     folderId?: BookMeGroupId;
+    /** Goes straight to the sponsor form with this spot picked */
+    sponsorPlacement?: string;
     quick?: TourModalProps['quickBookingOnly'];
   }) => React.ReactNode;
   /** Part of the site shown over the villa, opened from something on the wall */
@@ -380,11 +385,14 @@ export function BiggsRoom3DModal({
     // Looks saved in the game are ready to wear to a job
     setSavedLooks(loadSavedClosetLooks());
   };
-  const [booking, setBooking] = useState<{ folderId: BookMeGroupId } | null>(null);
-  const openBooking = (folderId: BookMeGroupId) => {
+  const [booking, setBooking] = useState<{ folderId: BookMeGroupId; sponsorPlacement?: string } | null>(null);
+  /** The billboard or sign that was tapped, and the sponsors' ads that are up */
+  const [adSpace, setAdSpace] = useState<VillaAdSpaceId | null>(null);
+  const [villaAds, setVillaAds] = useState<VillaAd[]>([]);
+  const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
-    setBooking({ folderId });
+    setBooking({ folderId, sponsorPlacement });
   };
   // Quick Booking keeps the villa in view: Biggs writes down each answer as it's typed
   const [quickBooking, setQuickBooking] = useState(false);
@@ -490,7 +498,7 @@ export function BiggsRoom3DModal({
     setActiveExhibit(null);
   }, [onTriggerHaptic]);
   const [studioPhotoOpen, setStudioPhotoOpen] = useState(false);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null;
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum/TV Viewer!
   const pauseVillaScene = isDressUpOpen || booking !== null || page !== null;
   useEffect(() => {
@@ -995,6 +1003,16 @@ export function BiggsRoom3DModal({
         }
         setActiveExhibit(exhibit);
       },
+      onOpenAd: (spaceId) => {
+        onTriggerHaptic?.(10);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setAnglesOpen(false);
+        setActiveAudioDevice(null);
+        setCameraPreset(spaceId);
+        setAdSpace(spaceId);
+      },
       onOpenLink: (href) => {
         onTriggerHaptic?.(10);
         window.open(href, '_blank', 'noopener,noreferrer');
@@ -1099,8 +1117,16 @@ export function BiggsRoom3DModal({
       if (controllerRef.current === ctrl) ctrl.setSchedule(schedule);
     });
 
+    // An ad past its last day comes down by itself
+    const stopAds = watchVillaAds((all) => {
+      const up = all.filter((ad) => !isVillaAdOver(ad));
+      setVillaAds(up);
+      if (controllerRef.current === ctrl) ctrl.setAds(up);
+    });
+
     return () => {
       stopSchedule();
+      stopAds();
       ctrl.dispose();
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1205,10 +1231,19 @@ export function BiggsRoom3DModal({
     pushToast(next ? 'Walls & roof hidden · Open house view' : 'Walls & roof restored');
   };
 
-  const handleCameraPreset = (preset: CameraPreset) => {
-    onTriggerHaptic?.(6);
+  const showCamera = (preset: CameraPreset) => {
+    // The billboard stands on the roof, so bring the roof back to see it
+    if (preset === 'billboard' && cutaway) {
+      setCutaway(false);
+      controllerRef.current?.setCutaway(false);
+    }
     setCameraPreset(preset);
     controllerRef.current?.setCameraPreset(preset);
+  };
+
+  const handleCameraPreset = (preset: CameraPreset) => {
+    onTriggerHaptic?.(6);
+    showCamera(preset);
   };
 
   const handleStepCameraAngle = (delta: -1 | 1) => {
@@ -1220,8 +1255,7 @@ export function BiggsRoom3DModal({
         (baseIdx + delta + ALL_VILLA_CAMERA_SPOTS.length) % ALL_VILLA_CAMERA_SPOTS.length
       ];
     if (!nextSpot) return;
-    setCameraPreset(nextSpot.id);
-    controllerRef.current?.setCameraPreset(nextSpot.id);
+    showCamera(nextSpot.id);
     pushToast(`Camera · ${nextSpot.label}`);
   };
 
@@ -1360,6 +1394,7 @@ export function BiggsRoom3DModal({
         else if (page) closePage();
         else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
+        else if (adSpace) setAdSpace(null);
         else closeDressUp();
       }
       return;
@@ -2181,7 +2216,7 @@ export function BiggsRoom3DModal({
           </div>
         ) : snapshot.holdingBookingFolder && renderBooking ? (
           <BookingFolderHud
-            onOpenTab={openBooking}
+            onOpenTab={(folderId) => openBooking(folderId)}
             onQuickBooking={startQuickBooking}
             onPutAway={() => {
               onTriggerHaptic?.(6);
@@ -2297,6 +2332,28 @@ export function BiggsRoom3DModal({
               : undefined
           }
           onTriggerHaptic={onTriggerHaptic}
+        />
+      )}
+
+      {/* AD SPACES — who's on the billboard or sign, and how to rent it */}
+      {adSpace && !booking && (
+        <VillaAdSheet
+          spaceId={adSpace}
+          ads={villaAds}
+          onSelect={(spaceId) => {
+            onTriggerHaptic?.(6);
+            setAdSpace(spaceId);
+            handleCameraPreset(spaceId);
+          }}
+          onVisit={(href) => {
+            onTriggerHaptic?.(10);
+            window.open(href, '_blank', 'noopener,noreferrer');
+          }}
+          onBook={renderBooking ? (placement) => openBooking('sponsorships', placement) : undefined}
+          onClose={() => {
+            onTriggerHaptic?.(6);
+            setAdSpace(null);
+          }}
         />
       )}
 

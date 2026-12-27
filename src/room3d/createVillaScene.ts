@@ -11,6 +11,7 @@ import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
 import { BODY, HEADING, siteFonts } from './wallPictures';
+import type { VillaAd, VillaAdSpaceId } from './adSpaces';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
 import {
@@ -99,6 +100,8 @@ export interface VillaSceneController {
   setWallVideos: (videos: WallVideo[]) => void;
   /** What's on the wall calendar and tour map */
   setSchedule: (schedule: WallSchedule) => void;
+  /** The sponsors' ads that are up now */
+  setAds: (ads: VillaAd[]) => void;
   /** Circles a day on the wall calendar, or clears it */
   showScheduleDay: (dateKey: string | null) => void;
   goToSchedule: (part: 'calendar' | 'map') => void;
@@ -146,6 +149,8 @@ export interface VillaSceneOptions {
   onOpenPage?: (page: VillaPage, item?: string) => void;
   /** Opens the sleek in-room Museum / W Club TV viewer right over the live 3D villa */
   onOpenExhibit?: (exhibit: VillaExhibitSelection) => void;
+  /** Someone tapped a billboard or sign */
+  onOpenAd?: (spaceId: VillaAdSpaceId) => void;
   /** Opens one of his socials */
   onOpenLink?: (href: string) => void;
   /** A day was tapped on his wall calendar */
@@ -754,6 +759,23 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(4.5, 4.6, 13.8),
     target: new THREE.Vector3(2.55, 1.45, -1.1),
     zoom: 1.72,
+  },
+  // The places brands can rent
+  billboard: {
+    pos: new THREE.Vector3(-3.6, 9.4, 11),
+    target: new THREE.Vector3(0.75, 8.55, 0.35),
+    fit: [4.5, 3.4],
+  },
+  'street-sign': {
+    pos: new THREE.Vector3(3.9, 1.9, 10.4),
+    target: new THREE.Vector3(5.5, 1.05, 3.3),
+    fit: [2.2, 2.7],
+  },
+  'studio-banner': {
+    pos: new THREE.Vector3(-4.6, 2.3, -1.2),
+    target: new THREE.Vector3(-6.56, 2.15, -1.2),
+    fit: [3.1, 1.9],
+    inside: true,
   },
   // From the left, so the sedan's side and the supercar's nose both show
   cars: {
@@ -2754,6 +2776,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ...villa.interactables.filter((o) => o.userData.villaAction !== 'window'),
     ...villa.obstacles,
   ]);
+  /** The billboard goes with the roof, and can't be tapped while that's hidden */
+  const tappable = () =>
+    cutawayEnabled ? villa.interactables.filter((o) => o !== villa.adSpaces.billboard) : villa.interactables;
   const prop = (label: string) => villa.interactables.find((o) => o.userData.villaLabel === label);
   const studioStand = (set: StudioSet) => new THREE.Vector3(STUDIO_SETS[set].stand[0], LOWER_Y, STUDIO_SETS[set].stand[1]);
   const markers = (
@@ -3098,6 +3123,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'link'
         | 'exhibit'
         | 'jewelry'
+        | 'ad'
         | 'tv'
         | 'museumBench'
         | 'studio';
@@ -3198,6 +3224,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           }
         }
         emitStateSnapshot(true);
+        return true;
+      }
+      if (rawAction === 'ad') {
+        const spaceId = obj.userData.villaTo as VillaAdSpaceId;
+        if (povMode === 'third-person') triggerCameraPreset(spaceId);
+        options.onOpenAd?.(spaceId);
         return true;
       }
       if (rawAction === 'jewelry') {
@@ -3408,7 +3440,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const inRoom = studioInView();
     const shopSide = isPerspectivePov() || controls.target.x > 0;
     const furnHit = raycaster
-      .intersectObjects(villa.interactables, true)
+      .intersectObjects(tappable(), true)
       .find(({ point }: { point: THREE.Vector3 }) =>
         point.y > 3.3 || (point.x < STUDIO_EDGE_X ? inRoom || !shopSide : !inRoom)
       );
@@ -3783,6 +3815,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (disposed) return;
     villa.museum.hangPhotos();
     villa.jewelry.load();
+    villa.adSpaces.load();
   }, 3500);
 
   // Fingers, laces and the like are too small for their shadows to be seen
@@ -4410,7 +4443,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (fpFocusProbeTimer >= 0.125) {
         fpFocusProbeTimer = 0;
         raycaster.setFromCamera(centerNdc, fpCamera);
-        const hits = raycaster.intersectObjects(villa.interactables, true);
+        const hits = raycaster.intersectObjects(tappable(), true);
         let nextLabel: string | null = null;
         if (hits.length > 0 && hits[0].distance < 4.8) {
           let o: THREE.Object3D | null = hits[0].object;
@@ -4944,6 +4977,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     },
     setSchedule: villa.scheduleWall.setSchedule,
+    setAds: villa.adSpaces.setAds,
     showScheduleDay: villa.scheduleWall.showDay,
     goToSchedule,
     goToStudio,

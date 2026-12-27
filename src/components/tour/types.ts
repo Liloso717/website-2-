@@ -63,6 +63,8 @@ export interface TourModalProps {
   initialSubView?: BookingSubView;
   /** Start inside one of the coloured tabs instead of the folder cover */
   initialFolderId?: BookMeGroupId;
+  /** Picks this spot on the sponsor form to begin with */
+  initialSponsorPlacement?: string;
   /** Shows only the Quick Booking form, over whatever is behind it */
   quickBookingOnly?: {
     onDraftChange: (draft: QuickBookingDraft) => void;

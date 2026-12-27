@@ -99,6 +99,7 @@ export function TourModal({
   onRadioAdPublished,
   initialSubView = 'menu',
   initialFolderId,
+  initialSponsorPlacement,
   quickBookingOnly,
   renderCollabsStudio,
   isOwnerAdmin = false,
@@ -152,7 +153,7 @@ export function TourModal({
   // Flexible Site & Brand Sponsorship state
   const [activeSponsors, setActiveSponsors] = useState<SiteSponsor[]>([]);
   const [sponsorPlacementZones, setSponsorPlacementZones] = useState<string[]>([
-    'Main Page Top Frame',
+    initialSponsorPlacement ?? 'Main Page Top Frame',
   ]);
   const [sponsorCustomPlacement, setSponsorCustomPlacement] = useState('');
   const [sponsorStartDate, setSponsorStartDate] = useState(() => toLocalDateKey(new Date()));
