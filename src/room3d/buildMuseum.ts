@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
 import { ART_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
 import { standIn } from './detailedRooms';
+import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
@@ -47,7 +48,6 @@ export interface MuseumHandle {
   benches: MuseumBenchEntry[];
   /** Benches, rope posts, the chain and the plant, to walk around */
   obstacles: THREE.Object3D[];
-  light: THREE.PointLight;
   /** Loads the photos. Kept back so the rest of the house appears first. */
   hangPhotos: () => void;
   setVideos: (videos: WallVideo[]) => void;
@@ -83,11 +83,13 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   const group = new THREE.Group();
   const walls = new THREE.Group();
   group.add(walls);
-  // A little glow of their own, so the walls read as lit without a lamp for each picture
   const plaster = new THREE.MeshStandardMaterial({ color: 0xf3efe7, roughness: 0.94, emissive: 0xf3e6d2, emissiveIntensity: 0.16 });
   const green = new THREE.MeshStandardMaterial({ color: 0x0f3732, roughness: 0.92, emissive: 0x0f3732, emissiveIntensity: 0.25 });
   const seat = new THREE.MeshStandardMaterial({ color: 0x23201e, roughness: 0.5 });
   const rope = new THREE.MeshStandardMaterial({ color: 0x138a86, roughness: 0.7 });
+  const leaves = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
+  // Dark in here, so the pictures and screens stand out under their spotlights
+  [plaster, green, seat, rope, leaves, mats.black, mats.gold, mats.oak, mats.walnut].forEach((mat) => lightForGallery(mat));
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = group) => {
     const mesh = new THREE.Mesh(geo, mat);
@@ -140,7 +142,6 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   });
 
   const exhibits: MuseumHandle['exhibits'] = [];
-  const glows: Quad[] = [];
   const mounts: Quad[] = [];
   const photoCards: Quad[] = [];
   const hanging: { url: string; material: THREE.MeshBasicMaterial }[] = [];
@@ -164,7 +165,6 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     lamp.rotation.z = Math.PI / 2;
     standIn('museum', edge, lip, arm, lamp);
 
-    glows.push({ width: w + 1, height: h + 1, at: onWall(at, turn, 0, 0.12, 0.014) });
     mounts.push({ width: w + border * 2, height: h + border * 2, at: onWall(at, turn, 0, 0, 0.064) });
     photoCards.push({
       width: CARD_W,
@@ -222,9 +222,9 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     });
   });
   group.add(quads(covers.material, coverQuads));
-  group.add(quads(new THREE.MeshBasicMaterial({ color: 0xf4f0e6 }), mounts));
+  group.add(quads(new THREE.MeshBasicMaterial({ color: 0xd8cfbe }), mounts));
 
-  // Pools of light on the walls behind everything
+  // The screens' own glow on the wall behind them
   const pool = drawnSurface(128, 128, true);
   pool.paint((ctx) => {
     const g = ctx.createRadialGradient(64, 46, 2, 64, 63, 61);
@@ -247,8 +247,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     mesh.renderOrder = 1;
     group.add(mesh);
   };
-  lightPool(glows, 0xffdc9c, 0.7);
-  lightPool(halos, 0x6fe0d6, 0.32);
+  lightPool(halos, 0x6fe0d6, 0.26);
 
   // Title cards
   const card = (
@@ -277,6 +276,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     photoCard.paint((ctx) =>
       PHOTOS.forEach(({ title, note }, i) => card(ctx, i, CARD_H / CARD_W, title, note, ['#ffffff', '#1a1c22', '#5b5e68']))
     );
+  photoCard.material.color.set(0xbdb29d); // white paper in a dim room
   group.add(quads(photoCard.material, photoCards));
 
   let videos: WallVideo[] = [];
@@ -296,13 +296,14 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   const paintSign = () =>
     sign.paint((ctx) => {
       ctx.textBaseline = 'middle';
+      // Keeps the gold readable when the walls are down and it's against the sky
+      ctx.shadowColor = 'rgba(6, 22, 20, 0.7)';
+      ctx.shadowBlur = 12;
       ctx.font = `800 150px ${HEADING}`;
-      ctx.fillStyle = '#17352f';
-      ctx.fillText('Photos', 12, 96, 1000);
       ctx.fillStyle = '#f4d482';
+      ctx.fillText('Photos', 12, 96, 1000);
       ctx.fillText('Videos', 12, 288, 1000);
       ctx.font = `800 104px ${HEADING}`;
-      ctx.fillStyle = '#17352f';
       ctx.textAlign = 'center';
       ctx.fillText('Biggs Art Gallery', 512, 480, 1000);
     });
@@ -380,7 +381,6 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   const plant = new THREE.Group();
   plant.position.set(-6.34, FLOOR_Y, 0.6);
   add(new THREE.CylinderGeometry(0.185, 0.14, 0.31, 14), plaster, 0, 0.155, 0, plant);
-  const leaves = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
   const plantCanopy = add(new THREE.IcosahedronGeometry(0.26, 1), leaves, 0, 1.15, 0, plant);
   plantCanopy.scale.y = 1.6;
   plantCanopy.userData.navPassable = true;
@@ -410,11 +410,65 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       });
     }
   });
+  // The other two walls have their own
+  box(0.04, 0.035, 3.1, mats.black, -5.28, 6.5, -1.42).castShadow = false;
+  box(0.04, 0.035, 1.75, mats.black, -1.97, 6.5, -1.43).castShadow = false;
+  const down = new THREE.Vector3(0, -1, 0);
+  const beams: Quad[] = [];
+  GALLERY_LAMPS.forEach(({ from, to, spread, wall }) => {
+    const at = new THREE.Vector3(...from);
+    const aim = new THREE.Vector3(...to).sub(at).normalize();
+    if (wall !== 'back') {
+      const lamp = add(can, mats.black, at.x, at.y + 0.03, at.z);
+      lamp.quaternion.setFromUnitVectors(down, aim);
+      bulbs.push({
+        width: 0.075,
+        height: 0.075,
+        at: new THREE.Matrix4()
+          .makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), aim))
+          .setPosition(lamp.position.clone().addScaledVector(aim, 0.085)),
+      });
+    }
+    // A faint shaft of light from the lamp, flat to the back wall, which is mostly seen straight on
+    if (wall !== 'back') return;
+    const long = 1.25;
+    const across = new THREE.Vector3(1, 0, 0);
+    across.addScaledVector(aim, -across.dot(aim)).normalize();
+    const up = aim.clone().negate();
+    beams.push({
+      width: Math.tan(spread) * long * 2,
+      height: long,
+      at: new THREE.Matrix4()
+        .makeBasis(across, up, across.clone().cross(up))
+        .setPosition(at.clone().addScaledVector(aim, 0.1 + long / 2)),
+    });
+  });
   group.add(quads(new THREE.MeshBasicMaterial({ color: 0xffe9c4 }), bulbs));
 
-  const light = new THREE.PointLight(0xffe3bd, 4.2, 9, 1.5);
-  light.position.set(-4.2, 6.0, -1.3);
-  group.add(light);
+  const beam = drawnSurface(64, 128, true);
+  beam.paint((ctx) => {
+    const px = ctx.createImageData(64, 128);
+    for (let y = 0; y < 128; y++) {
+      const down = y / 127;
+      const half = 0.06 + down * 0.94;
+      for (let x = 0; x < 64; x++) {
+        const side = Math.abs((x + 0.5) / 32 - 1) / half;
+        const i = (y * 64 + x) * 4;
+        px.data[i] = px.data[i + 1] = px.data[i + 2] = 255;
+        px.data[i + 3] = 255 * Math.max(0, 1 - side * side) ** 1.5 * (1 - down) ** 1.4;
+      }
+    }
+    ctx.putImageData(px, 0, 0);
+  });
+  beam.material.color.set(0xffdca6);
+  beam.material.opacity = 0.34;
+  beam.material.blending = THREE.AdditiveBlending;
+  beam.material.side = THREE.DoubleSide;
+  beam.material.depthWrite = false;
+  const shafts = quads(beam.material, beams);
+  shafts.renderOrder = 3;
+  shafts.raycast = () => {};
+  walls.add(shafts); // they go with the walls and ceiling
 
   let hung = false;
   return {
@@ -423,7 +477,6 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     exhibits,
     benches,
     obstacles,
-    light,
     hangPhotos: () => {
       if (hung) return;
       hung = true;

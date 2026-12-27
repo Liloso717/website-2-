@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
+import { lightForGallery } from './galleryLight';
 import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 
 // Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
@@ -194,6 +195,7 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
               own.envMapIntensity = 1.45;
             }
             dress(own, entry.area);
+            if (entry.area === 'museum') lightForGallery(own);
           }
           if (!shared[own.name]) materials.add(mesh.material as THREE.MeshStandardMaterial);
           mesh.castShadow = !isMobile && own.name !== 'lamp';
