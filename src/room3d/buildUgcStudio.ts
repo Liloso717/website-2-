@@ -276,12 +276,17 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   });
   shimmer.wrapS = shimmer.wrapT = THREE.RepeatWrapping;
   shimmer.repeat.set(2.2, 1.6);
-  const water = new THREE.MeshStandardMaterial({
-    color: 0x53d6dc,
+  const shimmer2 = shimmer.clone();
+  shimmer2.needsUpdate = true;
+  shimmer2.repeat.set(1.65, 2.35);
+  const water = new THREE.MeshPhysicalMaterial({
+    color: 0x38cdd6,
     transparent: true,
-    opacity: 0.42,
-    roughness: 0.08,
-    metalness: 0.1,
+    opacity: 0.44,
+    roughness: 0.05,
+    metalness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
     depthWrite: false,
   });
   const waterGeo = new THREE.PlaneGeometry(pw - T * 2, pd - T * 2, 14, 10);
@@ -291,9 +296,18 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   pool.add(surface);
   moving.push(surface);
   add(waterGeo, water, 0, 0, 0, surface).renderOrder = 1;
-  const glint = new THREE.MeshBasicMaterial({ map: shimmer, transparent: true, opacity: 0.4, depthWrite: false });
+  const glint = new THREE.MeshBasicMaterial({ map: shimmer, transparent: true, opacity: 0.38, depthWrite: false });
   glint.addEventListener('dispose', () => shimmer.dispose());
   add(waterGeo, glint, 0, 0.004, 0, surface).renderOrder = 2;
+  const glint2 = new THREE.MeshBasicMaterial({
+    map: shimmer2,
+    transparent: true,
+    opacity: 0.24,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  glint2.addEventListener('dispose', () => shimmer2.dispose());
+  add(waterGeo, glint2, 0, 0.008, 0, surface).renderOrder = 3;
 
   // Handrails to climb in by
   [-4.95, -4.55].forEach((x) => {
@@ -977,6 +991,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       }
       if (!seen) return;
       shimmer.offset.set(Math.sin(elapsed * 0.21) * 0.3 + elapsed * 0.018, elapsed * 0.026);
+      shimmer2.offset.set(-elapsed * 0.022 + Math.cos(elapsed * 0.17) * 0.22, -elapsed * 0.019);
       for (let i = 0; i < wave.count; i++) {
         wave.setY(i, Math.sin(wave.getX(i) * 5 + elapsed * 1.7) * 0.007 + Math.cos(wave.getZ(i) * 6 - elapsed * 1.3) * 0.006);
       }

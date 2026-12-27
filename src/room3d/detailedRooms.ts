@@ -85,10 +85,11 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
 
   const paint = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: 0.2,
-    metalness: 0.62,
+    roughness: 0.18,
+    metalness: 0.65,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.4,
   });
   owned.add(paint);
 
@@ -185,9 +186,11 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
             if (own.metalnessMap) own.metalnessMap.anisotropy = anisotropy;
             if (own.aoMap) own.aoMap.anisotropy = anisotropy;
             if (own.name === 'gloss') {
-              own.roughness = Math.min(own.roughness ?? 0.2, 0.14);
+              own.roughness = Math.min(own.roughness ?? 0.2, 0.12);
+              own.envMapIntensity = 1.25;
             } else if (own.name === 'metal' || own.name === 'gold' || own.name === 'chrome') {
-              own.roughness = Math.min(own.roughness ?? 0.3, 0.24);
+              own.roughness = Math.min(own.roughness ?? 0.26, 0.18);
+              own.envMapIntensity = 1.45;
             }
             dress(own, entry.area);
           }

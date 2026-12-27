@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import bedroomArtUrl from '../assets/images/villa_bedroom_art_900.webp';
 import sealRugUrl from '../assets/images/villa_seal_rug_900.webp';
 import sealStoneUrl from '../assets/images/villa_seal_stone_1024.webp';
@@ -20,7 +21,7 @@ function withPicture(url: string, material: THREE.Material, apply: (tex: THREE.T
       return;
     }
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = isMobileOrLowMemDevice() ? 4 : 8;
     apply(tex);
     material.needsUpdate = true;
     material.addEventListener('dispose', () => tex.dispose());
@@ -31,11 +32,20 @@ function withPicture(url: string, material: THREE.Material, apply: (tex: THREE.T
 function buildBedroomArt(): THREE.Group {
   const art = new THREE.Group();
   const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.46, 1.46, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.4, metalness: 0.3 })
+    new THREE.BoxGeometry(1.48, 1.48, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.34, metalness: 0.45 })
   );
   frame.castShadow = true;
-  const print = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.6 });
+  const goldFillet = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 1.4, 0.064),
+    new THREE.MeshStandardMaterial({ color: 0xdcb65e, roughness: 0.24, metalness: 0.88 })
+  );
+  const print = new THREE.MeshPhysicalMaterial({
+    color: 0xd8d4cc,
+    roughness: 0.42,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.12,
+  });
   withPicture(bedroomArtUrl, print, (tex) => {
     print.color.set(0xffffff);
     print.map = tex;
@@ -44,8 +54,8 @@ function buildBedroomArt(): THREE.Group {
     print.emissiveIntensity = 0.16;
   });
   const canvas = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.36), print);
-  canvas.position.z = 0.032;
-  art.add(frame, canvas);
+  canvas.position.z = 0.034;
+  art.add(frame, goldFillet, canvas);
   return art;
 }
 

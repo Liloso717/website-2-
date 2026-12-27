@@ -106,41 +106,60 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     roomEnv.dispose();
     pmrem.dispose();
     scene.environment = room.texture;
-    scene.environmentIntensity = 0.65;
-    const key = new THREE.DirectionalLight(0xfff4e4, 2.15);
+    scene.environmentIntensity = 0.72;
+    const key = new THREE.DirectionalLight(0xfff2df, 2.25);
     key.position.set(2.2, 3.6, 4.4);
     key.castShadow = !isMobile && !isSoftware;
     key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1.3, bottom: -1.3, near: 1, far: 11 });
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.012;
-    key.shadow.radius = 3;
+    key.shadow.radius = 3.2;
     key.target.position.set(0, 0.88, 0);
-    const fill = new THREE.DirectionalLight(0xeef4ff, 0.55);
+    const fill = new THREE.DirectionalLight(0xdcebff, 0.62);
     fill.position.set(-2.4, 1.8, 3.2);
-    const rim = new THREE.DirectionalLight(0xcfe8ff, 1.35);
+    const rim = new THREE.DirectionalLight(0xcbe7ff, 1.55);
     rim.position.set(-2.6, 2.6, -2.8);
-    scene.add(key, key.target, fill, rim, new THREE.HemisphereLight(0xffffff, 0x9a8c7a, 0.9));
+    scene.add(key, key.target, fill, rim, new THREE.HemisphereLight(0xfcfdff, 0xa8947a, 0.88));
 
-    // The turntable he stands on
+    // The turntable he stands on (satin travertine deck + teal inlay + brushed-gold trim)
     const deck = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.435, 0.035, 56),
-      new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.72 })
+      new THREE.CylinderGeometry(0.42, 0.435, 0.035, 64),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xf4efe6,
+        roughness: 0.52,
+        metalness: 0.04,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.28,
+      })
     );
     deck.position.y = -0.0185;
     deck.receiveShadow = true;
     const band = new THREE.Mesh(
-      new THREE.TorusGeometry(0.424, 0.006, 8, 72),
-      new THREE.MeshStandardMaterial({ color: 0x17938e, roughness: 0.36, metalness: 0.15 })
+      new THREE.TorusGeometry(0.424, 0.006, 10, 72),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x149690,
+        roughness: 0.28,
+        metalness: 0.22,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.18,
+      })
     );
     band.rotation.x = Math.PI / 2;
     band.position.y = -0.004;
-    const goldRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.436, 0.0045, 8, 72),
-      new THREE.MeshStandardMaterial({ color: 0xd8b15a, roughness: 0.22, metalness: 0.9 })
-    );
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xdfb85f,
+      roughness: 0.18,
+      metalness: 0.94,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.14,
+    });
+    const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.436, 0.0048, 10, 72), goldMat);
     goldRim.rotation.x = Math.PI / 2;
     goldRim.position.y = -0.032;
+    const innerGoldRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.332, 64), goldMat);
+    innerGoldRing.rotation.x = -Math.PI / 2;
+    innerGoldRing.position.y = 0.0005;
     const shade = document.createElement('canvas');
     shade.width = shade.height = 128;
     const sctx = shade.getContext('2d');
@@ -157,9 +176,9 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
       new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false })
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(0, 0.001, 0.02);
+    shadow.position.set(0, 0.0012, 0.02);
     const spinner = new THREE.Group();
-    spinner.add(deck, band, goldRim, shadow);
+    spinner.add(deck, band, goldRim, innerGoldRing, shadow);
     scene.add(spinner);
 
     const { root, joints } = buildBiggsJoints();
@@ -289,7 +308,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
       dresserRef.current?.dispose();
       dresserRef.current = null;
       body?.dispose();
-      [deck, band, goldRim, shadow].forEach((m) => {
+      [deck, band, goldRim, innerGoldRing, shadow].forEach((m) => {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
       });

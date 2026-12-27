@@ -134,61 +134,71 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const concreteLightMat = new THREE.MeshStandardMaterial({
     color: 0xe3dfd7,
     map: textures.concrete,
-    roughness: 0.86,
+    bumpMap: textures.concreteBump,
+    bumpScale: 0.012,
+    roughness: 0.85,
     metalness: 0.02,
   });
   const concreteMidMat = new THREE.MeshStandardMaterial({
     color: 0xc2beb6,
     map: textures.concrete,
-    roughness: 0.88,
+    bumpMap: textures.concreteBump,
+    bumpScale: 0.014,
+    roughness: 0.87,
     metalness: 0.03,
   });
   const concreteDarkPlinthMat = new THREE.MeshStandardMaterial({
-    color: 0x3b3e45,
-    roughness: 0.85,
+    color: 0x363940,
+    bumpMap: textures.concreteBump,
+    bumpScale: 0.01,
+    roughness: 0.82,
     metalness: 0.08,
   });
   const mullionMat = new THREE.MeshStandardMaterial({
     color: 0x1b1f26,
-    roughness: 0.36,
-    metalness: 0.72,
+    roughness: 0.32,
+    metalness: 0.78,
   });
   const darkMetalMat = new THREE.MeshStandardMaterial({
     color: 0x22262d,
-    roughness: 0.42,
-    metalness: 0.65,
+    roughness: 0.38,
+    metalness: 0.68,
   });
-  const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xdce3ec,
-    roughness: 0.16,
+  const chromeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.12,
+    metalness: 0.96,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.08,
+  });
+  const brushedGoldMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdcb65e,
+    roughness: 0.22,
     metalness: 0.92,
-  });
-  const brushedGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xd8b15a,
-    roughness: 0.25,
-    metalness: 0.88,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.16,
   });
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xbdd4df,
-    roughness: 0.06,
+    roughness: 0.05,
     metalness: 0.05,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.15,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.2,
     transparent: true,
     opacity: 0.24,
     transmission: 0.0,
-    reflectivity: 0.9,
+    reflectivity: 0.92,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const balconyGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0x8fb4b8,
-    roughness: 0.08,
+    roughness: 0.07,
     metalness: 0.06,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 1.0,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.07,
+    envMapIntensity: 1.05,
     transparent: true,
     opacity: 0.36,
     depthWrite: false,
@@ -202,44 +212,54 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const oakFloorMat = new THREE.MeshStandardMaterial({
     map: textures.oakWood,
     bumpMap: textures.oakBump,
-    bumpScale: 0.014,
-    roughness: 0.56,
+    bumpScale: 0.015,
+    roughness: 0.54,
     metalness: 0.04,
   });
   const walnutMat = new THREE.MeshStandardMaterial({
-    color: 0x5c3c24,
-    roughness: 0.48,
+    color: 0xffffff,
+    map: textures.walnutWood,
+    bumpMap: textures.walnutBump,
+    bumpScale: 0.009,
+    roughness: 0.42,
     metalness: 0.06,
   });
   const showroomFloorMat = new THREE.MeshPhysicalMaterial({
     map: textures.showroomFloor,
     bumpMap: textures.showroomFloorBump,
     bumpScale: 0.012,
-    roughness: 0.28,
+    roughness: 0.26,
     metalness: 0.06,
-    clearcoat: 0.32,
-    clearcoatRoughness: 0.24,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.2,
   });
   const monogramWallMat = new THREE.MeshStandardMaterial({
     map: textures.biggsMonogramWall,
-    roughness: 0.68,
-    metalness: 0.08,
+    bumpMap: textures.biggsMonogramBump,
+    bumpScale: 0.015,
+    roughness: 0.58,
+    metalness: 0.14,
   });
   const cobblestoneMat = new THREE.MeshStandardMaterial({
     map: textures.cobblestone,
     bumpMap: textures.cobblestoneBump,
-    bumpScale: 0.035,
+    bumpScale: 0.036,
     roughness: 0.86,
     metalness: 0.04,
   });
   const gravelMat = new THREE.MeshStandardMaterial({
     map: textures.gravel,
-    roughness: 0.95,
+    bumpMap: textures.gravelBump,
+    bumpScale: 0.022,
+    roughness: 0.94,
     metalness: 0.0,
   });
   const lawnMat = new THREE.MeshStandardMaterial({
-    color: 0x537342,
-    roughness: 0.94,
+    color: 0xffffff,
+    map: textures.lawn,
+    bumpMap: textures.lawnBump,
+    bumpScale: 0.014,
+    roughness: 0.92,
     metalness: 0.0,
   });
   const warmGlowMat = new THREE.MeshStandardMaterial({
@@ -257,6 +277,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(plinth);
   const plinthLip = shadowBox(14.92, 0.08, 11.52, concreteMidMat, -0.3, -0.04, 0.95, false, true);
   group.add(plinthLip);
+  // Subtle brushed-gold gallery reveal accent tucked cleanly beneath the plinth overhang
+  const plinthReveal = shadowBox(14.85, 0.022, 11.45, brushedGoldMat, -0.3, -0.091, 0.95, false, false);
+  group.add(plinthReveal);
 
   // Main cobblestone driveway (left + foreground)
   const driveway = shadowBox(11.4, 0.04, 11.1, cobblestoneMat, -1.9, 0.01, 0.95, false, true);
@@ -282,6 +305,36 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const step2 = shadowBox(1.55, 0.06, 0.62, concreteLightMat, 4.55, 0.032, 5.65, true, true);
   step2.rotation.y = 0.08;
   group.add(step1, step2);
+
+  // Sleek low architectural pathway bollard lamps along the gravel curb & stepping stones
+  const bollardCoords: [number, number, number][] = [
+    [-0.95, 0.045, 3.92],
+    [1.35, 0.045, 3.92],
+    [3.65, 0.045, 3.92],
+    [5.88, 0.035, 4.95],
+  ];
+  bollardCoords.forEach(([bx, by, bz]) => {
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.025, 14), mullionMat);
+    flange.position.set(bx, by + 0.012, bz);
+    flange.receiveShadow = true;
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.32, 14), darkMetalMat);
+    post.position.set(bx, by + 0.18, bz);
+    post.castShadow = true;
+    post.receiveShadow = true;
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.022, 14), brushedGoldMat);
+    collar.position.set(bx, by + 0.345, bz);
+
+    const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.085, 14), warmGlowMat);
+    diffuser.position.set(bx, by + 0.398, bz);
+
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.024, 14), mullionMat);
+    cap.position.set(bx, by + 0.452, bz);
+    cap.castShadow = true;
+
+    group.add(flange, post, collar, diffuser, cap);
+  });
 
   // Ornamental grass tufts in the gravel bed (exact detail from IMG_4312)
   const tuftCoords: [number, number][] = [
@@ -925,7 +978,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Crisp cantilevered concrete eyebrow trim along front & right edges (IMG_4312!)
   group.add(
     shadowBox(10.0, 0.14, 0.28, concreteLightMat, 1.15, 3.34, 2.02),
-    shadowBox(0.28, 0.14, 6.0, concreteLightMat, 6.08, 3.34, -0.88)
+    shadowBox(0.28, 0.14, 6.0, concreteLightMat, 6.08, 3.34, -0.88),
+    // Recessed warm LED architectural under-slab cove strips tucked beneath the eyebrow
+    shadowBox(9.6, 0.022, 0.05, mullionMat, 1.15, 3.268, 2.01, false, false),
+    shadowBox(9.5, 0.016, 0.032, warmGlowMat, 1.15, 3.258, 2.01, false, false),
+    shadowBox(0.05, 0.022, 5.7, mullionMat, 6.05, 3.268, -0.88, false, false),
+    shadowBox(0.032, 0.016, 5.6, warmGlowMat, 6.05, 3.258, -0.88, false, false)
   );
 
   // =========================================================
@@ -1243,6 +1301,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const roofMembraneMat = new THREE.MeshStandardMaterial({
     color: 0xc8c5be,
     map: textures.concrete,
+    bumpMap: textures.concreteBump,
+    bumpScale: 0.012,
     roughness: 0.92,
     metalness: 0.02,
   });
@@ -1257,7 +1317,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.14, 0.08, 6.4, mullionMat, -3.92, 7.12, -0.82, false, false)
   );
 
-  // Warm recessed ceiling downlight discs (upper & ground ceilings)
+  // Warm recessed ceiling downlight discs with machined dark trim bezels (upper & ground ceilings)
   const recessedCoords: [number, number, number][] = [
     [1.6, 6.58, 0.6],
     [3.8, 6.58, 0.6],
@@ -1268,12 +1328,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     [2.6, 3.18, -2.2],
   ];
   recessedCoords.forEach(([lx, ly, lz]) => {
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 14), warmGlowMat);
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.018, 16), mullionMat);
+    bezel.position.set(lx, ly + 0.006, lz);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.026, 16), warmGlowMat);
     disc.position.set(lx, ly, lz);
     if (ly > 5) {
-      cutawayRoofGroup.add(disc);
+      cutawayRoofGroup.add(bezel, disc);
     } else {
-      group.add(disc);
+      group.add(bezel, disc);
     }
   });
   group.add(cutawayRoofGroup);

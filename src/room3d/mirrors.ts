@@ -35,9 +35,15 @@ const VERTEX = /* glsl */ `
 uniform mat4 seenFrom;
 varying vec4 vSeen;
 varying vec2 vPlace;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
 void main() {
   vPlace = position.xy;
+  vUv = uv;
   vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorldPos = world.xyz;
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
   vSeen = seenFrom * world;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
@@ -47,12 +53,28 @@ uniform sampler2D picture;
 uniform float ready;
 varying vec4 vSeen;
 varying vec2 vPlace;
+varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
 void main() {
   // Plain silver glass with a soft streak, until there's something to show or from far away
   float streak = smoothstep(0.25, 0.0, abs(fract((vPlace.x + vPlace.y * 0.6) * 0.8) - 0.5));
-  vec3 plain = vec3(0.50, 0.55, 0.59) + streak * 0.05;
-  vec3 seen = texture2DProj(picture, vSeen).rgb * vec3(0.95, 0.975, 0.97);
-  gl_FragColor = vec4(mix(plain, seen, ready), 1.0);
+  vec3 plain = vec3(0.50, 0.56, 0.60) + streak * 0.055;
+  vec3 seen = texture2DProj(picture, vSeen).rgb * vec3(0.955, 0.98, 0.975);
+  vec3 col = mix(plain, seen, ready);
+
+  // Subtle Fresnel glass grazing sheen + crisp architectural bevel edge
+  vec3 viewDir = normalize(cameraPosition - vWorldPos);
+  float fresnel = pow(1.0 - clamp(abs(dot(normalize(vWorldNormal), viewDir)), 0.0, 1.0), 3.0);
+  col += vec3(0.11, 0.14, 0.16) * fresnel;
+
+  float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+  float bevel = smoothstep(0.024, 0.011, edgeDist) * smoothstep(0.0, 0.008, edgeDist);
+  float innerSeam = smoothstep(0.011, 0.004, edgeDist);
+  col = mix(col, col * 1.14 + vec3(0.06, 0.07, 0.08), bevel * 0.65);
+  col *= (1.0 - innerSeam * 0.22);
+
+  gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

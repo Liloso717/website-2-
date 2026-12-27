@@ -5,12 +5,19 @@ export interface VillaTextures {
   cobblestone: THREE.CanvasTexture;
   cobblestoneBump: THREE.CanvasTexture;
   gravel: THREE.CanvasTexture;
+  gravelBump: THREE.CanvasTexture;
+  lawn: THREE.CanvasTexture;
+  lawnBump: THREE.CanvasTexture;
   concrete: THREE.CanvasTexture;
+  concreteBump: THREE.CanvasTexture;
   oakWood: THREE.CanvasTexture;
   oakBump: THREE.CanvasTexture;
+  walnutWood: THREE.CanvasTexture;
+  walnutBump: THREE.CanvasTexture;
   showroomFloor: THREE.CanvasTexture;
   showroomFloorBump: THREE.CanvasTexture;
   biggsMonogramWall: THREE.CanvasTexture;
+  biggsMonogramBump: THREE.CanvasTexture;
   biggsNeonSign: THREE.CanvasTexture;
   monitorScreen: THREE.CanvasTexture;
   tealZebraFabric: THREE.CanvasTexture;
@@ -61,8 +68,9 @@ function seededRand(seed: number) {
 
 export function createVillaTextures(isMobile = false): VillaTextures {
   const created: THREE.Texture[] = [];
-  // Keep 512px architectural maps full-res (~1 MB each) for crisp floors & walls; scale only 1024px+ UI textures slightly on mobile
+  // Keep 512px architectural maps full-res (~1 MB each) for crisp floors & walls; scale secondary bump maps slightly on mobile
   const archScale = 1;
+  const bumpScale = isMobile ? 0.5 : 1;
   const hiResScale = isMobile ? 0.75 : 1;
   const aniso = isMobile ? 4 : 8;
   const track = <T extends THREE.Texture>(t: T): T => {
@@ -73,9 +81,9 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   // 1. Cobblestone paver driveway (color + bump) matching IMG_4312
   const [cobCanvas, cobCtx] = makeCanvas(512, 512, archScale);
   const [cobBumpCanvas, cobBumpCtx] = makeCanvas(512, 512, archScale);
-  cobCtx.fillStyle = '#5c554c';
+  cobCtx.fillStyle = '#554e46';
   cobCtx.fillRect(0, 0, 512, 512);
-  cobBumpCtx.fillStyle = '#202020';
+  cobBumpCtx.fillStyle = '#181818';
   cobBumpCtx.fillRect(0, 0, 512, 512);
 
   const randCob = seededRand(4312);
@@ -83,7 +91,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const cols = 8;
   const rowH = 512 / rows;
   const colW = 512 / cols;
-  const tones = ['#a49888', '#968a7b', '#8d8274', '#afa393', '#7f7568', '#a09383'];
+  const tones = ['#a89b8b', '#988c7d', '#8e8374', '#b2a695', '#827769', '#a29584', '#9c8f7f'];
 
   for (let r = 0; r < rows; r++) {
     const offset = (r % 2) * (colW * 0.5);
@@ -98,18 +106,20 @@ export function createVillaTextures(isMobile = false): VillaTextures {
       cobCtx.roundRect(x, y, w, h, 3);
       cobCtx.fill();
 
-      // Subtle bevel highlight
-      cobCtx.fillStyle = `rgba(255,250,242,${0.08 + randCob() * 0.08})`;
-      cobCtx.fillRect(x + 2, y + 1, w - 4, 3);
+      // Top chamfer highlight & bottom recessed shadow per stone
+      cobCtx.fillStyle = `rgba(255,250,242,${0.1 + randCob() * 0.08})`;
+      cobCtx.fillRect(x + 2, y + 1, w - 4, 2.5);
+      cobCtx.fillStyle = `rgba(38,32,26,${0.12 + randCob() * 0.06})`;
+      cobCtx.fillRect(x + 2, y + h - 3, w - 4, 2.5);
 
-      // Subtle speckles
-      const speckleCount = isMobile ? 3 : 5;
+      // Mineral grain speckles
+      const speckleCount = isMobile ? 4 : 7;
       for (let s = 0; s < speckleCount; s++) {
-        cobCtx.fillStyle = randCob() > 0.5 ? 'rgba(40,35,30,0.12)' : 'rgba(255,250,240,0.1)';
+        cobCtx.fillStyle = randCob() > 0.5 ? 'rgba(40,35,30,0.13)' : 'rgba(255,250,240,0.11)';
         cobCtx.fillRect(x + randCob() * w, y + randCob() * h, 2, 2);
       }
 
-      const bumpShade = 160 + Math.floor(randCob() * 65);
+      const bumpShade = 168 + Math.floor(randCob() * 68);
       cobBumpCtx.fillStyle = `rgb(${bumpShade},${bumpShade},${bumpShade})`;
       cobBumpCtx.beginPath();
       cobBumpCtx.roundRect(x, y, w, h, 3);
@@ -119,12 +129,15 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const cobblestone = track(configureRepeat(new THREE.CanvasTexture(cobCanvas), 4.5, 4.5, true, aniso));
   const cobblestoneBump = track(configureRepeat(new THREE.CanvasTexture(cobBumpCanvas), 4.5, 4.5, false, aniso));
 
-  // 2. Crushed beige/white limestone gravel
+  // 2. Crushed beige/white limestone gravel (color + 3D pebble relief bump)
   const [gravCanvas, gravCtx] = makeCanvas(512, 512, archScale);
-  gravCtx.fillStyle = '#c5bdb2';
+  const [gravBumpCanvas, gravBumpCtx] = makeCanvas(512, 512, bumpScale);
+  gravCtx.fillStyle = '#bfb6aa';
   gravCtx.fillRect(0, 0, 512, 512);
+  gravBumpCtx.fillStyle = '#525252';
+  gravBumpCtx.fillRect(0, 0, 512, 512);
   const randGrav = seededRand(7170);
-  const pebbleColors = ['#e4dfd7', '#d2cbc0', '#b8afa2', '#9c9285', '#ede9e2', '#c7bfb3'];
+  const pebbleColors = ['#e7e2da', '#d4cdc2', '#bab1a4', '#9e9487', '#f0ece5', '#cac2b6'];
   const pebbleCount = isMobile ? 2200 : 4200;
   const pebbleBoost = isMobile ? 1.15 : 1;
   for (let i = 0; i < pebbleCount; i++) {
@@ -132,43 +145,142 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     const py = randGrav() * 512;
     const rx = (2 + randGrav() * 4.5) * pebbleBoost;
     const ry = (1.5 + randGrav() * 3.5) * pebbleBoost;
+    const rot = randGrav() * Math.PI;
     gravCtx.save();
     gravCtx.translate(px, py);
-    gravCtx.rotate(randGrav() * Math.PI);
+    gravCtx.rotate(rot);
     gravCtx.fillStyle = pebbleColors[Math.floor(randGrav() * pebbleColors.length)];
     gravCtx.beginPath();
     gravCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     gravCtx.fill();
     gravCtx.restore();
+
+    const pb = 145 + Math.floor(randGrav() * 95);
+    gravBumpCtx.save();
+    gravBumpCtx.translate(px, py);
+    gravBumpCtx.rotate(rot);
+    gravBumpCtx.fillStyle = `rgb(${pb},${pb},${pb})`;
+    gravBumpCtx.beginPath();
+    gravBumpCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    gravBumpCtx.fill();
+    gravBumpCtx.restore();
   }
   const gravel = track(configureRepeat(new THREE.CanvasTexture(gravCanvas), 3.2, 1.4, true, aniso));
+  const gravelBump = track(configureRepeat(new THREE.CanvasTexture(gravBumpCanvas), 3.2, 1.4, false, aniso));
 
-  // 3. Architectural smooth stucco / light warm concrete
-  const [concCanvas, concCtx] = makeCanvas(256, 256, 1);
-  concCtx.fillStyle = '#d7d3cb';
-  concCtx.fillRect(0, 0, 256, 256);
-  const randConc = seededRand(901);
-  const concSpecks = isMobile ? 1400 : 2400;
-  for (let i = 0; i < concSpecks; i++) {
-    const x = randConc() * 256;
-    const y = randConc() * 256;
-    const a = 0.02 + randConc() * 0.04;
-    concCtx.fillStyle = randConc() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(80,75,68,${a})`;
-    concCtx.fillRect(x, y, 2 + randConc() * 3, 2 + randConc() * 3);
+  // 2b. Manicured architectural villa lawn (mower-stripe variation + grass blade stipple & bump)
+  const [lawnCanvas, lawnCtx] = makeCanvas(512, 512, bumpScale);
+  const [lawnBumpCanvas, lawnBumpCtx] = makeCanvas(512, 512, bumpScale);
+  lawnCtx.fillStyle = '#4e6f3d';
+  lawnCtx.fillRect(0, 0, 512, 512);
+  // Soft alternating estate mower bands
+  for (let b = 0; b < 4; b++) {
+    lawnCtx.fillStyle = b % 2 === 0 ? 'rgba(114, 152, 78, 0.22)' : 'rgba(42, 66, 32, 0.14)';
+    lawnCtx.fillRect(0, b * 128, 512, 128);
   }
+  lawnBumpCtx.fillStyle = '#808080';
+  lawnBumpCtx.fillRect(0, 0, 512, 512);
+  const randLawn = seededRand(8821);
+  const bladeCount = isMobile ? 2200 : 4800;
+  const grassPalette = ['#5e8247', '#4b6c39', '#6b9150', '#3f5d31', '#779957'];
+  for (let i = 0; i < bladeCount; i++) {
+    const gx = randLawn() * 512;
+    const gy = randLawn() * 512;
+    const len = 3 + randLawn() * 6;
+    lawnCtx.strokeStyle = grassPalette[Math.floor(randLawn() * grassPalette.length)];
+    lawnCtx.lineWidth = 1.2;
+    lawnCtx.beginPath();
+    lawnCtx.moveTo(gx, gy);
+    lawnCtx.lineTo(gx + (randLawn() - 0.5) * 3, gy - len);
+    lawnCtx.stroke();
+
+    const gb = 96 + Math.floor(randLawn() * 120);
+    lawnBumpCtx.fillStyle = `rgb(${gb},${gb},${gb})`;
+    lawnBumpCtx.fillRect(gx, gy, 2, 3);
+  }
+  const lawn = track(configureRepeat(new THREE.CanvasTexture(lawnCanvas), 2.4, 3.2, true, aniso));
+  const lawnBump = track(configureRepeat(new THREE.CanvasTexture(lawnBumpCanvas), 2.4, 3.2, false, aniso));
+
+  // 3. Architectural cast-in-place smooth stucco / panel concrete (albedo + formwork seam bump)
+  const [concCanvas, concCtx] = makeCanvas(512, 512, archScale);
+  const [concBumpCanvas, concBumpCtx] = makeCanvas(512, 512, bumpScale);
+  concCtx.fillStyle = '#dad6ce';
+  concCtx.fillRect(0, 0, 512, 512);
+  concBumpCtx.fillStyle = '#b8b8b8';
+  concBumpCtx.fillRect(0, 0, 512, 512);
+  const randConc = seededRand(901);
+  // Subtle architectural clouding/mottling across concrete panels
+  for (let m = 0; m < 45; m++) {
+    const mx = randConc() * 512;
+    const my = randConc() * 512;
+    const mr = 28 + randConc() * 64;
+    const mg = concCtx.createRadialGradient(mx, my, 2, mx, my, mr);
+    const bright = randConc() > 0.5;
+    mg.addColorStop(0, bright ? 'rgba(255,252,246,0.06)' : 'rgba(92,86,78,0.055)');
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    concCtx.fillStyle = mg;
+    concCtx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+  }
+  // Fine mineral aggregate texture
+  const concSpecks = isMobile ? 2200 : 4200;
+  for (let i = 0; i < concSpecks; i++) {
+    const x = randConc() * 512;
+    const y = randConc() * 512;
+    const a = 0.022 + randConc() * 0.042;
+    concCtx.fillStyle = randConc() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(74,69,62,${a})`;
+    concCtx.fillRect(x, y, 2 + randConc() * 3, 2 + randConc() * 3);
+    const cb = 165 + Math.floor((randConc() - 0.5) * 44);
+    concBumpCtx.fillStyle = `rgb(${cb},${cb},${cb})`;
+    concBumpCtx.fillRect(x, y, 2.5, 2.5);
+  }
+  // Architectural cast concrete formwork panel seams & subtle tie-rod dimples
+  concCtx.strokeStyle = 'rgba(72,68,62,0.13)';
+  concCtx.lineWidth = 1.5;
+  concBumpCtx.strokeStyle = '#525252';
+  concBumpCtx.lineWidth = 2;
+  [256].forEach((pos) => {
+    concCtx.beginPath();
+    concCtx.moveTo(0, pos);
+    concCtx.lineTo(512, pos);
+    concCtx.moveTo(pos, 0);
+    concCtx.lineTo(pos, 512);
+    concCtx.stroke();
+    concBumpCtx.beginPath();
+    concBumpCtx.moveTo(0, pos);
+    concBumpCtx.lineTo(512, pos);
+    concBumpCtx.moveTo(pos, 0);
+    concBumpCtx.lineTo(pos, 512);
+    concBumpCtx.stroke();
+  });
+  [
+    [64, 64], [192, 64], [320, 64], [448, 64],
+    [64, 192], [192, 192], [320, 192], [448, 192],
+    [64, 320], [192, 320], [320, 320], [448, 320],
+    [64, 448], [192, 448], [320, 448], [448, 448],
+  ].forEach(([tx, ty]) => {
+    concCtx.fillStyle = 'rgba(68,64,58,0.16)';
+    concCtx.beginPath();
+    concCtx.arc(tx, ty, 3, 0, Math.PI * 2);
+    concCtx.fill();
+    concBumpCtx.fillStyle = '#3c3c3c';
+    concBumpCtx.beginPath();
+    concBumpCtx.arc(tx, ty, 3.2, 0, Math.PI * 2);
+    concBumpCtx.fill();
+  });
   const concrete = track(configureRepeat(new THREE.CanvasTexture(concCanvas), 2, 2, true, aniso));
+  const concreteBump = track(configureRepeat(new THREE.CanvasTexture(concBumpCanvas), 2, 2, false, aniso));
 
   // 4. Warm natural oak hardwood floor (color + subtle plank-seam & grain bump)
   const [oakCanvas, oakCtx] = makeCanvas(512, 512, archScale);
-  const [oakBumpCanvas, oakBumpCtx] = makeCanvas(512, 512, isMobile ? 0.5 : 1);
-  oakCtx.fillStyle = '#b98f63';
+  const [oakBumpCanvas, oakBumpCtx] = makeCanvas(512, 512, bumpScale);
+  oakCtx.fillStyle = '#bc9266';
   oakCtx.fillRect(0, 0, 512, 512);
   oakBumpCtx.fillStyle = '#cfcfcf';
   oakBumpCtx.fillRect(0, 0, 512, 512);
   const randOak = seededRand(2026);
   const plankCount = 12;
   const plankH = 512 / plankCount;
-  const oakTones = ['#c49b6e', '#b68c60', '#cca478', '#ad8256', '#be9568'];
+  const oakTones = ['#c79e71', '#b88e62', '#cfa77b', '#af8458', '#c0976a', '#c39a6d'];
   for (let p = 0; p < plankCount; p++) {
     const y = p * plankH;
     oakCtx.fillStyle = oakTones[Math.floor(randOak() * oakTones.length)];
@@ -176,14 +288,17 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     const bumpBase = 185 + Math.floor(randOak() * 30);
     oakBumpCtx.fillStyle = `rgb(${bumpBase},${bumpBase},${bumpBase})`;
     oakBumpCtx.fillRect(0, y, 512, plankH - 2);
-    // Subtle wood grain lines
-    for (let g = 0; g < 16; g++) {
-      oakCtx.strokeStyle = randOak() > 0.5 ? 'rgba(92,58,30,0.12)' : 'rgba(255,232,200,0.1)';
-      oakCtx.lineWidth = 1;
+    // Warm top bevel highlight per plank
+    oakCtx.fillStyle = 'rgba(255,240,215,0.1)';
+    oakCtx.fillRect(0, y + 1, 512, 2);
+    // Natural cathedral wood grain fibers
+    for (let g = 0; g < 18; g++) {
+      oakCtx.strokeStyle = randOak() > 0.45 ? 'rgba(92,58,30,0.13)' : 'rgba(255,232,200,0.11)';
+      oakCtx.lineWidth = 0.9 + randOak() * 0.7;
       oakCtx.beginPath();
       const gy = y + 3 + randOak() * (plankH - 6);
       oakCtx.moveTo(0, gy);
-      oakCtx.bezierCurveTo(170, gy + (randOak() - 0.5) * 4, 340, gy + (randOak() - 0.5) * 4, 512, gy);
+      oakCtx.bezierCurveTo(170, gy + (randOak() - 0.5) * 5, 340, gy + (randOak() - 0.5) * 5, 512, gy);
       oakCtx.stroke();
       if (g % 3 === 0) {
         oakBumpCtx.strokeStyle = 'rgba(110,110,110,0.22)';
@@ -194,10 +309,10 @@ export function createVillaTextures(isMobile = false): VillaTextures {
         oakBumpCtx.stroke();
       }
     }
-    // Seam line
-    oakCtx.fillStyle = 'rgba(72,46,24,0.32)';
+    // Plank seam line
+    oakCtx.fillStyle = 'rgba(66,40,20,0.34)';
     oakCtx.fillRect(0, y + plankH - 1.5, 512, 1.5);
-    oakBumpCtx.fillStyle = '#383838';
+    oakBumpCtx.fillStyle = '#363636';
     oakBumpCtx.fillRect(0, y + plankH - 2, 512, 2);
     const jointX = Math.floor(randOak() * 400) + 40;
     oakCtx.fillRect(jointX, y, 1.5, plankH);
@@ -206,31 +321,72 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const oakWood = track(configureRepeat(new THREE.CanvasTexture(oakCanvas), 2.5, 2.5, true, aniso));
   const oakBump = track(configureRepeat(new THREE.CanvasTexture(oakBumpCanvas), 2.5, 2.5, false, aniso));
 
+  // 4b. Rich satin American walnut millwork (for desk, credenza, magazine shelves, stairs & bed)
+  const [walCanvas, walCtx] = makeCanvas(512, 512, bumpScale);
+  const [walBumpCanvas, walBumpCtx] = makeCanvas(512, 512, bumpScale);
+  const walGrad = walCtx.createLinearGradient(0, 0, 0, 512);
+  walGrad.addColorStop(0, '#5a3a22');
+  walGrad.addColorStop(0.5, '#644228');
+  walGrad.addColorStop(1, '#54351f');
+  walCtx.fillStyle = walGrad;
+  walCtx.fillRect(0, 0, 512, 512);
+  walBumpCtx.fillStyle = '#b4b4b4';
+  walBumpCtx.fillRect(0, 0, 512, 512);
+  const randWal = seededRand(3341);
+  for (let i = 0; i < 90; i++) {
+    const wy = randWal() * 512;
+    const amp = 6 + randWal() * 14;
+    const dark = randWal() > 0.35;
+    walCtx.strokeStyle = dark ? `rgba(34,18,9,${0.16 + randWal() * 0.2})` : `rgba(148,100,60,${0.12 + randWal() * 0.14})`;
+    walCtx.lineWidth = 1.2 + randWal() * 3.2;
+    walCtx.beginPath();
+    walCtx.moveTo(0, wy);
+    walCtx.bezierCurveTo(170, wy + (randWal() - 0.5) * amp, 340, wy + (randWal() - 0.5) * amp, 512, wy + (randWal() - 0.5) * 4);
+    walCtx.stroke();
+
+    if (i % 2 === 0) {
+      walBumpCtx.strokeStyle = dark ? 'rgba(72,72,72,0.3)' : 'rgba(220,220,220,0.22)';
+      walBumpCtx.lineWidth = 1.5;
+      walBumpCtx.beginPath();
+      walBumpCtx.moveTo(0, wy);
+      walBumpCtx.lineTo(512, wy);
+      walBumpCtx.stroke();
+    }
+  }
+  const walnutWood = track(configureRepeat(new THREE.CanvasTexture(walCanvas), 1.6, 1.6, true, aniso));
+  const walnutBump = track(configureRepeat(new THREE.CanvasTexture(walBumpCanvas), 1.6, 1.6, false, aniso));
+
   // 5. Polished warm architectural stone tile for ground showroom floor (color + recessed grout bump)
   const [sfCanvas, sfCtx] = makeCanvas(512, 512, archScale);
-  const [sfBumpCanvas, sfBumpCtx] = makeCanvas(512, 512, isMobile ? 0.5 : 1);
-  sfCtx.fillStyle = '#c8c1b5';
+  const [sfBumpCanvas, sfBumpCtx] = makeCanvas(512, 512, bumpScale);
+  sfCtx.fillStyle = '#c4bdb0';
   sfCtx.fillRect(0, 0, 512, 512);
-  sfBumpCtx.fillStyle = '#404040';
+  sfBumpCtx.fillStyle = '#3a3a3a';
   sfBumpCtx.fillRect(0, 0, 512, 512);
   const tileN = 4;
   const tileS = 512 / tileN;
   const randSf = seededRand(515);
   for (let r = 0; r < tileN; r++) {
     for (let c = 0; c < tileN; c++) {
-      const shade = 208 + Math.floor((randSf() - 0.5) * 10);
+      const shade = 210 + Math.floor((randSf() - 0.5) * 11);
       const tx = c * tileS + 2;
       const ty = r * tileS + 2;
       const ts = tileS - 4;
-      sfCtx.fillStyle = `rgb(${shade + 5},${shade},${shade - 7})`;
+      sfCtx.fillStyle = `rgb(${shade + 6},${shade + 1},${shade - 6})`;
       sfCtx.fillRect(tx, ty, ts, ts);
-      // Soft limestone vein highlight inside each tile
-      sfCtx.strokeStyle = 'rgba(255,252,245,0.22)';
-      sfCtx.lineWidth = 2;
-      sfCtx.beginPath();
-      sfCtx.moveTo(tx + randSf() * ts * 0.4, ty + randSf() * ts);
-      sfCtx.quadraticCurveTo(tx + ts * 0.5, ty + ts * 0.5, tx + ts * (0.6 + randSf() * 0.35), ty + randSf() * ts);
-      sfCtx.stroke();
+      // Warm champagne bevel catchlight on tile edges
+      sfCtx.strokeStyle = 'rgba(255,252,244,0.25)';
+      sfCtx.lineWidth = 1.5;
+      sfCtx.strokeRect(tx + 1, ty + 1, ts - 2, ts - 2);
+      // Dual layered travertine mineral veins
+      for (let v = 0; v < 2; v++) {
+        sfCtx.strokeStyle = v === 0 ? 'rgba(255,252,245,0.24)' : 'rgba(155,144,128,0.14)';
+        sfCtx.lineWidth = v === 0 ? 2 : 1.4;
+        sfCtx.beginPath();
+        sfCtx.moveTo(tx + randSf() * ts * 0.4, ty + randSf() * ts);
+        sfCtx.quadraticCurveTo(tx + ts * 0.5, ty + ts * 0.5, tx + ts * (0.6 + randSf() * 0.35), ty + randSf() * ts);
+        sfCtx.stroke();
+      }
       sfBumpCtx.fillStyle = '#e8e8e8';
       sfBumpCtx.fillRect(tx, ty, ts, ts);
     }
@@ -238,37 +394,61 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const showroomFloor = track(configureRepeat(new THREE.CanvasTexture(sfCanvas), 2.2, 2.2, true, aniso));
   const showroomFloorBump = track(configureRepeat(new THREE.CanvasTexture(sfBumpCanvas), 2.2, 2.2, false, aniso));
 
-  // 6. Biggs Navy Monogram Showroom Feature Wall (matching IMG_4312!)
+  // 6. Biggs Navy Monogram Showroom Feature Wall (silk-jacquard sheen + embossed bump map!)
   const [monoCanvas, monoCtx] = makeCanvas(512, 512, archScale);
+  const [monoBumpCanvas, monoBumpCtx] = makeCanvas(512, 512, bumpScale);
   const monoGrad = monoCtx.createLinearGradient(0, 0, 0, 512);
-  monoGrad.addColorStop(0, '#182032');
-  monoGrad.addColorStop(0.5, '#1e273c');
-  monoGrad.addColorStop(1, '#141b2a');
+  monoGrad.addColorStop(0, '#161e30');
+  monoGrad.addColorStop(0.5, '#1d273d');
+  monoGrad.addColorStop(1, '#121928');
   monoCtx.fillStyle = monoGrad;
   monoCtx.fillRect(0, 0, 512, 512);
+  monoBumpCtx.fillStyle = '#585858';
+  monoBumpCtx.fillRect(0, 0, 512, 512);
+
+  // Subtle woven silk-jacquard diagonal sheen lines
+  monoCtx.strokeStyle = 'rgba(255,255,255,0.025)';
+  monoCtx.lineWidth = 1;
+  for (let d = -512; d < 1024; d += 8) {
+    monoCtx.beginPath();
+    monoCtx.moveTo(d, 0);
+    monoCtx.lineTo(d + 512, 512);
+    monoCtx.stroke();
+  }
 
   monoCtx.textAlign = 'center';
   monoCtx.textBaseline = 'middle';
+  monoBumpCtx.textAlign = 'center';
+  monoBumpCtx.textBaseline = 'middle';
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 6; col++) {
       const cx = col * 92 + (row % 2) * 46 + 22;
       const cy = row * 68 + 32;
-      monoCtx.fillStyle = 'rgba(218, 226, 240, 0.28)';
+      monoCtx.fillStyle = 'rgba(226, 232, 244, 0.30)';
       monoCtx.font = 'italic 700 20px Georgia, serif';
       monoCtx.fillText('Biggs', cx, cy);
-      // Tiny diamond star emblem between logos
-      monoCtx.fillStyle = 'rgba(180, 210, 230, 0.22)';
+      // Warm champagne-gold diamond emblem between logos
+      monoCtx.fillStyle = 'rgba(218, 184, 110, 0.34)';
       monoCtx.font = '12px sans-serif';
       monoCtx.fillText('✦', cx + 44, cy + 2);
+
+      // Embossed bump relief matching the monogram
+      monoBumpCtx.fillStyle = '#e0e0e0';
+      monoBumpCtx.font = 'italic 700 20px Georgia, serif';
+      monoBumpCtx.fillText('Biggs', cx, cy);
+      monoBumpCtx.fillStyle = '#f0f0f0';
+      monoBumpCtx.font = '12px sans-serif';
+      monoBumpCtx.fillText('✦', cx + 44, cy + 2);
     }
   }
   const biggsMonogramWall = track(configureRepeat(new THREE.CanvasTexture(monoCanvas), 1.6, 1.1, true, aniso));
+  const biggsMonogramBump = track(configureRepeat(new THREE.CanvasTexture(monoBumpCanvas), 1.6, 1.1, false, aniso));
 
   // 7. Glowing "Biggs" Showroom Illuminated Sign
   const [signCanvas, signCtx] = makeCanvas(512, 160, archScale);
   signCtx.clearRect(0, 0, 512, 160);
-  signCtx.shadowColor = '#ffffff';
-  signCtx.shadowBlur = 24;
+  signCtx.shadowColor = '#fff4db';
+  signCtx.shadowBlur = 26;
   signCtx.fillStyle = '#ffffff';
   signCtx.textAlign = 'center';
   signCtx.textBaseline = 'middle';
@@ -520,12 +700,19 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     cobblestone,
     cobblestoneBump,
     gravel,
+    gravelBump,
+    lawn,
+    lawnBump,
     concrete,
+    concreteBump,
     oakWood,
     oakBump,
+    walnutWood,
+    walnutBump,
     showroomFloor,
     showroomFloorBump,
     biggsMonogramWall,
+    biggsMonogramBump,
     biggsNeonSign,
     monitorScreen,
     tealZebraFabric,

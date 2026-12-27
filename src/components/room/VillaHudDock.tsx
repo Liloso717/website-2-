@@ -15,6 +15,8 @@ import {
   Image as ImageIcon,
   RotateCw,
   User,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import type { CameraPreset, ShowroomPovMode } from '../../room3d/types';
 import {
@@ -39,6 +41,7 @@ interface VillaHudDockProps {
   onSelectCameraPreset: (preset: CameraPreset) => void;
   onStepCameraAngle: (delta: -1 | 1) => void;
   onCycleCornerAngle: () => void;
+  onZoomCamera: (direction: 'in' | 'out') => void;
   onSelectPovMode: (mode: ShowroomPovMode) => void;
   onWalkToMuseum: () => void;
   onTriggerHaptic?: (ms?: number) => void;
@@ -63,6 +66,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
   onSelectCameraPreset,
   onStepCameraAngle,
   onCycleCornerAngle,
+  onZoomCamera,
   onSelectPovMode,
   onWalkToMuseum,
   onTriggerHaptic,
@@ -126,7 +130,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
                     onCloseAngles();
                   }}
                   className={`text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    cameraPreset === ROOM_CORNER_FOR_ZONE[selectedZone] && povMode === 'third-person'
+                    cameraPreset === ROOM_CORNER_FOR_ZONE[selectedZone]
                       ? 'text-emerald-500'
                       : isDarkSky
                       ? 'text-[#F4D482] hover:text-white'
@@ -143,7 +147,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
               className="grid grid-cols-4 gap-1"
             >
               {CORNER_CAMERA_PRESETS.map((corner) => {
-                const isCurrent = cameraPreset === corner.id && povMode === 'third-person';
+                const isCurrent = cameraPreset === corner.id;
                 return (
                   <button
                     key={corner.id}
@@ -203,7 +207,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
           {/* Spots inside Selected Zone */}
           <div className="grid grid-cols-2 gap-1.5">
             {currentZoneGroup.spots.map((spot) => {
-              const isCurrent = cameraPreset === spot.id && povMode === 'third-person';
+              const isCurrent = cameraPreset === spot.id;
               return (
                 <button
                   key={spot.id}
@@ -335,10 +339,8 @@ export const VillaHudDock = React.memo(function VillaHudDock({
             }`}
           >
             <Compass className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate max-w-[104px] sm:max-w-[170px]">
-              {povMode === 'third-person'
-                ? `${activeZoneLabel} · ${activeSpotLabel}`
-                : 'Cameras'}
+            <span className="truncate max-w-[92px] sm:max-w-[160px]">
+              {`${activeZoneLabel} · ${activeSpotLabel}`}
             </span>
             {anglesOpen ? (
               <ChevronDown className="w-3.5 h-3.5 shrink-0" />
@@ -363,7 +365,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
 
         <span className={`w-px h-4 mx-0.5 shrink-0 ${dividerCls}`} />
 
-        {/* One-Tap Corner Angle Switch (Room Corner -> FL -> FR -> BR -> BL) */}
+        {/* One-Tap Corner Angle Switch (works in every POV) */}
         <button
           type="button"
           onClick={() => {
@@ -373,7 +375,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
           title="Switch corner angle (C)"
           aria-label="Switch corner angle"
           className={`min-h-[40px] sm:min-h-[34px] px-2.5 sm:px-3 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors shrink-0 ${
-            isAnyCorner && povMode === 'third-person'
+            isAnyCorner
               ? 'bg-[#0C3A3D] text-[#F4D482]'
               : pillIdle
           }`}
@@ -381,6 +383,36 @@ export const VillaHudDock = React.memo(function VillaHudDock({
           <RotateCw className="w-3.5 h-3.5 shrink-0" />
           <span>{activeCorner ? activeCorner.shortLabel : 'Corner'}</span>
         </button>
+
+        <span className={`w-px h-4 mx-0.5 shrink-0 ${dividerCls}`} />
+
+        {/* Smooth Pan / Zoom In & Out (works in 1st, 2nd, and 3rd POV) */}
+        <div className="flex items-center gap-0.5 shrink-0" role="group" aria-label="Zoom camera in or out">
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic?.(5);
+              onZoomCamera('out');
+            }}
+            title="Pan / Zoom out (-)"
+            aria-label="Zoom out"
+            className={`min-h-[40px] sm:min-h-[34px] w-8 sm:w-7 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+          >
+            <ZoomOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic?.(5);
+              onZoomCamera('in');
+            }}
+            title="Pan / Zoom in (+)"
+            aria-label="Zoom in"
+            className={`min-h-[40px] sm:min-h-[34px] w-8 sm:w-7 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+          >
+            <ZoomIn className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+          </button>
+        </div>
 
         {/* One-Tap 2F Museum Jump (desktop) */}
         <button
@@ -391,7 +423,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
           }}
           title="Walk Biggs to the 2F Museum"
           className={`hidden md:flex min-h-[34px] px-3 rounded-full text-xs font-bold items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors shrink-0 ${
-            activePresetZone === 'museum' && povMode === 'third-person'
+            activePresetZone === 'museum'
               ? 'bg-[#0C3A3D] text-[#F4D482]'
               : pillIdle
           }`}

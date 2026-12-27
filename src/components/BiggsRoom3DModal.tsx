@@ -1206,9 +1206,6 @@ export function BiggsRoom3DModal({
 
   const handleStepCameraAngle = (delta: -1 | 1) => {
     onTriggerHaptic?.(6);
-    if (snapshot.povMode !== 'third-person') {
-      controllerRef.current?.setPovMode('third-person');
-    }
     const idx = ALL_VILLA_CAMERA_SPOTS.findIndex((s) => s.id === cameraPreset);
     const baseIdx = idx >= 0 ? idx : 0;
     const nextSpot =
@@ -1223,9 +1220,6 @@ export function BiggsRoom3DModal({
 
   const handleCycleCornerAngle = () => {
     onTriggerHaptic?.(6);
-    if (snapshot.povMode !== 'third-person') {
-      controllerRef.current?.setPovMode('third-person');
-    }
     const cornerIdx = CORNER_CAMERA_PRESETS.findIndex((c) => c.id === cameraPreset);
     let nextPreset: CameraPreset;
     if (cornerIdx >= 0) {
@@ -1243,6 +1237,11 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setCameraPreset(nextPreset);
     const cornerMeta = CORNER_CAMERA_PRESETS.find((c) => c.id === nextPreset);
     pushToast(cornerMeta ? cornerMeta.label : `${getLabelForCameraPreset(nextPreset)}`);
+  };
+
+  const handleZoomCamera = (direction: 'in' | 'out') => {
+    onTriggerHaptic?.(5);
+    controllerRef.current?.zoomCamera(direction);
   };
 
   const handleFloorToggle = () => {
@@ -1413,6 +1412,14 @@ export function BiggsRoom3DModal({
     }
     if (e.key === ']') {
       handleStepCameraAngle(1);
+      return;
+    }
+    if (e.key === '+' || e.key === '=') {
+      handleZoomCamera('in');
+      return;
+    }
+    if (e.key === '-' || e.key === '_') {
+      handleZoomCamera('out');
       return;
     }
     if (e.key.toLowerCase() === 'h') {
@@ -2193,21 +2200,16 @@ export function BiggsRoom3DModal({
               onToggleAngles={() => setAnglesOpen((open) => !open)}
               onCloseAngles={() => setAnglesOpen(false)}
               onSelectCameraPreset={(preset) => {
-                if (snapshot.povMode !== 'third-person') {
-                  controllerRef.current?.setPovMode('third-person');
-                }
                 handleCameraPreset(preset);
               }}
               onStepCameraAngle={handleStepCameraAngle}
               onCycleCornerAngle={handleCycleCornerAngle}
+              onZoomCamera={handleZoomCamera}
               onSelectPovMode={handleSetPovMode}
               onWalkToMuseum={() => {
                 setClothingHudActive(false);
                 setActivityMode('window');
                 setCameraPreset('photos');
-                if (snapshot.povMode !== 'third-person') {
-                  controllerRef.current?.setPovMode('third-person');
-                }
                 controllerRef.current?.goToMuseum();
               }}
               onTriggerHaptic={onTriggerHaptic}
