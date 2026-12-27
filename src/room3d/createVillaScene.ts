@@ -3722,8 +3722,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const windAmp = isRain ? 0.08 : 0.028;
     rooms.sway(elapsed, windAmp);
 
-    villa.cutawayRoofGroup.visible = !cutawayEnabled;
-    const targetGlassOpacity = cutawayEnabled ? 0.06 : 0.24;
+    const showShell = !cutawayEnabled;
+    villa.cutawayRoofGroup.visible = showShell;
+    villa.cutawayWallsGroup.visible = showShell;
+    villa.museum.walls.visible = showShell;
+    villa.studio.walls.visible = showShell;
+    const targetGlassOpacity = cutawayEnabled ? 0.04 : 0.24;
     villa.frontGlassMeshes.forEach((mesh) => {
       const mat = mesh.material as THREE.MeshPhysicalMaterial;
       mat.opacity = THREE.MathUtils.lerp(mat.opacity, targetGlassOpacity, lerpRate);
@@ -3764,6 +3768,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const carStandIns = findStandIns(cars.group);
   batchStatic(villa.group, [
     villa.cutawayRoofGroup,
+    villa.cutawayWallsGroup,
+    villa.museum.walls,
+    villa.studio.walls,
     villa.merchRack.group,
     villa.bookingFolder,
     ...villa.scheduleWall.moving,
@@ -3777,6 +3784,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ...[...villaStandIns.values()].flat(),
   ]);
   batchStatic(villa.cutawayRoofGroup);
+  batchStatic(villa.cutawayWallsGroup);
+  batchStatic(villa.museum.walls);
+  batchStatic(villa.studio.walls);
   batchStatic(cars.group, [...carStandIns.values()].flat());
   const rooms = detailedRooms({
     parent: villa.group,
@@ -4255,7 +4265,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     villa.merchRack.update(elapsed);
     villa.scheduleWall.update(dt);
-    villa.studio.update(dt, elapsed, studioInView());
+    villa.studio.update(dt, elapsed, cutawayEnabled || studioInView());
     villa.audioProps.update(elapsed, runtimeSync.isPlayingMusic);
 
     // 3c. Automatic beat-synced dancing whenever website music is playing!
@@ -4569,7 +4579,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     const activeCam = isPerspectivePov() ? fpCamera : camera;
     updateThingsToUse(activeCam, dt, elapsed);
-    rooms.show({ loft: true, showroom: true, outside: true, studio: studioInView(), museum: museumInView() });
+    rooms.show({
+      loft: true,
+      showroom: true,
+      outside: true,
+      studio: cutawayEnabled || studioInView(),
+      museum: cutawayEnabled || museumInView(),
+    });
     updateSharpness(activeCam, dt);
     updateReel(activeCam, dt);
     if (frameDeviceIn > 0) {
@@ -4644,6 +4660,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     setCutaway: (enabled) => {
       cutawayEnabled = enabled;
+      const showShell = !cutawayEnabled;
+      villa.cutawayRoofGroup.visible = showShell;
+      villa.cutawayWallsGroup.visible = showShell;
+      villa.museum.walls.visible = showShell;
+      villa.studio.walls.visible = showShell;
+      if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
     },
     setCameraPreset: (preset) => {
       // Already at that wall, so he turns to the other half of it too (keeping active POV!)

@@ -1228,7 +1228,7 @@ export function BiggsRoom3DModal({
     const next = !cutaway;
     setCutaway(next);
     controllerRef.current?.setCutaway(next);
-    pushToast(next ? 'Roof Cutaway On · Open Interior View' : 'Full Architectural Glass Villa');
+    pushToast(next ? 'Walls & roof hidden · Open house view' : 'Walls & roof restored');
   };
 
   const handleCameraPreset = (preset: CameraPreset) => {
@@ -1458,6 +1458,10 @@ export function BiggsRoom3DModal({
     }
     if (e.key.toLowerCase() === 'h') {
       setHudHidden((prev) => !prev);
+      return;
+    }
+    if (e.key.toLowerCase() === 'x') {
+      handleToggleCutaway();
       return;
     }
     if (promptLabel && e.key.toLowerCase() === 'e') {
@@ -1777,6 +1781,7 @@ export function BiggsRoom3DModal({
             pillIdle={pillIdle}
             weatherMode={weatherMode}
             weatherLabel={WEATHER_LABELS[weatherMode]}
+            cutaway={cutaway}
             bagCount={bagCount}
             bagDrawerOpen={bagDrawerOpen}
             hudHidden={hudHidden}
@@ -1795,6 +1800,7 @@ export function BiggsRoom3DModal({
                 : `Energy ${careerLive.energy}/${careerMaxEnergy} · +1 in ${formatCountdown(boltMs)}`
             }
             onOpenCareer={openCareer}
+            onToggleCutaway={handleToggleCutaway}
             onCycleWeather={handleCycleWeather}
             onOpenBag={() => handleOpenShowroomShop('bag')}
             onToggleHudHidden={() => {

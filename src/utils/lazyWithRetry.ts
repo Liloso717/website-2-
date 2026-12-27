@@ -6,7 +6,10 @@
 import React from 'react';
 
 const RELOAD_GUARD_KEY = 'wclub_chunk_recovery_ts';
-const RELOAD_COOLDOWN_MS = 15_000;
+const RELOAD_COUNT_KEY = 'wclub_chunk_recovery_count';
+const RELOAD_COOLDOWN_MS = 4_000;
+const RELOAD_WINDOW_MS = 45_000;
+const MAX_AUTO_RELOADS = 2;
 
 export function isModuleLoadError(error: unknown): boolean {
   const msg =
@@ -15,7 +18,7 @@ export function isModuleLoadError(error: unknown): boolean {
       : typeof error === 'string'
       ? error
       : '';
-  return /importing a module script failed|failed to fetch dynamically imported module|error loading dynamically imported module|loading chunk|loading css chunk|unable to preload css|invalid hook call|reading '(?:useId|useState|useEffect|useContext|useRef|useMemo|useCallback)'/i.test(
+  return /importing a module script failed|failed to fetch dynamically imported module|error loading dynamically imported module|loading chunk|loading css chunk|unable to preload css|does not provide an export named|invalid hook call|reading '(?:useId|useState|useEffect|useContext|useRef|useMemo|useCallback)'/i.test(
     msg
   );
 }
@@ -57,9 +60,15 @@ export function triggerChunkRecoveryReload(force = false): boolean {
     const now = Date.now();
     if (!force) {
       const lastTs = Number(window.sessionStorage.getItem(RELOAD_GUARD_KEY) || '0');
-      if (Number.isFinite(lastTs) && now - lastTs < RELOAD_COOLDOWN_MS) {
+      const prevCount = Number(window.sessionStorage.getItem(RELOAD_COUNT_KEY) || '0');
+      const withinWindow = Number.isFinite(lastTs) && now - lastTs < RELOAD_WINDOW_MS;
+      const count = withinWindow && Number.isFinite(prevCount) ? prevCount : 0;
+      if ((withinWindow && now - lastTs < RELOAD_COOLDOWN_MS) || count >= MAX_AUTO_RELOADS) {
         return false;
       }
+      window.sessionStorage.setItem(RELOAD_COUNT_KEY, String(count + 1));
+    } else {
+      window.sessionStorage.setItem(RELOAD_COUNT_KEY, '0');
     }
     window.sessionStorage.setItem(RELOAD_GUARD_KEY, String(now));
   } catch {
@@ -81,7 +90,7 @@ function waitMs(ms: number): Promise<void> {
 /**
  * Resilient React.lazy wrapper that retries transient dynamic import failures
  * (common on iOS Safari / WebKit after builds or stale PWA caches) and performs
- * a single guarded cache-busting reload if a stale module hash is encountered.
+ * a guarded cache-busting reload if a stale module hash or cached module map is hit.
  */
 export function lazyWithRetry<T extends React.ComponentType<any>>(
   importer: () => Promise<{ default: T }>
@@ -95,7 +104,13 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
         await waitMs(delays[attempt]);
       }
       try {
-        return await importer();
+        const mod = await importer();
+        try {
+          window.sessionStorage.removeItem(RELOAD_COUNT_KEY);
+        } catch {
+          // Ignore storage restrictions
+        }
+        return mod;
       } catch (err) {
         lastError = err;
         if (!isModuleLoadError(err)) {

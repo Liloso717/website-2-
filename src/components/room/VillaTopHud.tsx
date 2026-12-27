@@ -23,6 +23,7 @@ interface VillaTopHudProps {
   pillIdle: string;
   weatherMode: WeatherMode;
   weatherLabel: string;
+  cutaway: boolean;
   bagCount: number;
   bagDrawerOpen: boolean;
   hudHidden: boolean;
@@ -37,6 +38,7 @@ interface VillaTopHudProps {
   readyDrops: number;
   energyTooltip: string;
   onOpenCareer: (tab: CareerTab) => void;
+  onToggleCutaway: () => void;
   onCycleWeather: () => void;
   onOpenBag: () => void;
   onToggleHudHidden: () => void;
@@ -57,6 +59,21 @@ const RainGlyph = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
   </svg>
 );
 
+const WallsGlyph = ({ open, className = 'w-3.5 h-3.5' }: { open: boolean; className?: string }) =>
+  open ? (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M3 16.5L12 21l9-4.5" />
+      <path d="M3 12l9 4.5 9-4.5" />
+      <path d="M5 7.5L12 4l7 3.5" strokeDasharray="2.5 2.5" opacity="0.65" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M3 10.5L12 4l9 6.5" />
+      <path d="M5 9.5V19h14V9.5" />
+      <path d="M10 19v-5h4v5" />
+    </svg>
+  );
+
 /**
  * Decluttered, mobile-first top bar for the 3D Villa.
  * Collapses cleanly into Zen Mode (`hudHidden`) so fans can view the full 3D house unobstructed.
@@ -69,6 +86,7 @@ export const VillaTopHud = React.memo(function VillaTopHud({
   pillIdle,
   weatherMode,
   weatherLabel,
+  cutaway,
   bagCount,
   bagDrawerOpen,
   hudHidden,
@@ -83,16 +101,30 @@ export const VillaTopHud = React.memo(function VillaTopHud({
   readyDrops,
   energyTooltip,
   onOpenCareer,
+  onToggleCutaway,
   onCycleWeather,
   onOpenBag,
   onToggleHudHidden,
   onClose,
 }: VillaTopHudProps) {
   const dividerCls = isDarkSky ? 'bg-white/15' : 'bg-slate-900/12';
+  const wallsActiveCls = 'bg-[#0C3A3D] text-[#F4D482] border-[#D8B15A]/70';
 
   if (hudHidden) {
     return (
       <div className="pointer-events-none fixed top-0 right-0 z-20 flex items-center gap-1.5 px-3 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4 sm:pt-[max(0.875rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          onClick={onToggleCutaway}
+          aria-pressed={cutaway}
+          title={cutaway ? 'Restore walls & roof (X)' : 'Remove walls & roof to see inside (X)'}
+          className={`pointer-events-auto border rounded-full min-h-[44px] sm:min-h-[36px] px-3 text-xs font-bold flex items-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.16)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap ${
+            cutaway ? wallsActiveCls : glassSurface
+          }`}
+        >
+          <WallsGlyph open={cutaway} className="w-3.5 h-3.5 shrink-0" />
+          <span>{cutaway ? 'No Walls' : 'Walls'}</span>
+        </button>
         <button
           type="button"
           onClick={onToggleHudHidden}
@@ -198,8 +230,22 @@ export const VillaTopHud = React.memo(function VillaTopHud({
         </button>
       </div>
 
-      {/* Right Utility Cluster: Weather · Bag (conditional) · Zen Toggle · Close */}
+      {/* Right Utility Cluster: Walls Cutaway · Weather · Bag (conditional) · Zen Toggle · Close */}
       <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={onToggleCutaway}
+          aria-pressed={cutaway}
+          aria-label={cutaway ? 'Walls hidden — tap to restore walls' : 'Remove walls to see inside house'}
+          title={cutaway ? 'Restore walls & roof (X)' : 'Remove walls & roof to see inside (X)'}
+          className={`border rounded-full min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.14)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap ${
+            cutaway ? wallsActiveCls : glassSurface
+          }`}
+        >
+          <WallsGlyph open={cutaway} className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+          <span className="whitespace-nowrap">{cutaway ? 'No Walls' : 'Walls'}</span>
+        </button>
+
         <button
           type="button"
           onClick={onCycleWeather}
