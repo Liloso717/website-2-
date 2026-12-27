@@ -183,7 +183,17 @@ interface ExtractedSegment {
   offsetY: number;
 }
 
+/** For a picture where his dreads hang over his shoulders, so they don't turn with his arms */
+export interface PoseParts {
+  /** Everything but his head and dreads */
+  body: HTMLCanvasElement;
+  /** Just his head and dreads */
+  head: HTMLCanvasElement;
+}
+
 export interface ArticulatedTPoseRig {
+  /** His head and dreads, to go over his shoulders */
+  hair: HTMLCanvasElement | null;
   sourceWidth: number;
   sourceHeight: number;
   cx: number;
@@ -223,9 +233,11 @@ export interface ArticulatedTPoseRig {
  * cleanly with zero per-frame pixel masking overhead.
  */
 export function createArticulatedTPoseRig(
-  dressed: HTMLCanvasElement,
-  a: BodyAnatomy
+  whole: HTMLCanvasElement,
+  a: BodyAnatomy,
+  parts?: PoseParts | null
 ): ArticulatedTPoseRig {
+  const dressed = parts?.body ?? whole;
   const w = dressed.width;
   const h = dressed.height;
   const cx = a.cx;
@@ -259,7 +271,12 @@ export function createArticulatedTPoseRig(
     0,
     a.headWidth * 2.3,
     neckSplitY + 16,
-    (_x, y) => 1 - smoothstep(neckSplitY - 5, neckSplitY + 10, y)
+    (x, y) => {
+      const above = 1 - smoothstep(neckSplitY - 5, neckSplitY + 10, y);
+      // With his dreads on a picture of their own this is only his neck, not the tops of his shoulders
+      if (!parts || y < a.mouthY) return above;
+      return above * (1 - smoothstep(a.headWidth * 0.3, a.headWidth * 0.36, Math.abs(x - cx)));
+    }
   );
 
   const buildTorsoSeg = (splitLegs: boolean) => {
@@ -275,7 +292,8 @@ export function createArticulatedTPoseRig(
         if (splitLegs) {
           weight *= 1 - smoothstep(legSplitY - 10, legSplitY + 8, y);
         }
-        if (y >= a.armTopY - 22 && y <= a.armBottomY + 22) {
+        // From the shoulders up too, or puffy sleeves leave a corner behind when the arm comes down
+        if (y <= a.armBottomY + 22) {
           if (x < leftShoulderX + armR * 0.2) {
             weight *= smoothstep(leftShoulderX - armR * 0.35, leftShoulderX + armR * 0.18, x);
           }
@@ -414,6 +432,7 @@ export function createArticulatedTPoseRig(
   const oy = 70;
 
   return {
+    hair: parts?.head ?? null,
     sourceWidth: w,
     sourceHeight: h,
     cx,
@@ -496,6 +515,7 @@ function compositeRigToContext(
     rightHipX,
     kneeY,
     legSplitY,
+    hair,
     headSeg,
     torsoSeg,
     torsoFullLegsSeg,
@@ -651,6 +671,17 @@ function compositeRigToContext(
     rsy + oy,
     rUpperRad
   );
+  if (hair) {
+    drawPivotedSegment(
+      ctx,
+      { canvas: hair, offsetX: 0, offsetY: 0 },
+      cx,
+      neckSplitY,
+      neckWorldX + ox,
+      neckWorldY + oy,
+      headRad
+    );
+  }
 
   const leftShadow =
     Math.abs(rig.leftElbowDeg) > 40
@@ -702,9 +733,10 @@ function compositeRigToContext(
 function renderArticulatedTPose(
   dressed: HTMLCanvasElement,
   a: BodyAnatomy,
-  rig: PoseRigSpec
+  rig: PoseRigSpec,
+  parts?: PoseParts | null
 ): HTMLCanvasElement {
-  const rigData = createArticulatedTPoseRig(dressed, a);
+  const rigData = createArticulatedTPoseRig(dressed, a, parts);
   const stage = document.createElement('canvas');
   stage.width = rigData.stageW;
   stage.height = rigData.stageH;
@@ -773,20 +805,21 @@ export const RELAXED_STANDING_RIG: PoseRigSpec = {
 export function composePosedTryOnCanvas(
   dressed: HTMLCanvasElement,
   anatomy: BodyAnatomy,
-  pose: ModelPoseOption
+  pose: ModelPoseOption,
+  parts?: PoseParts | null
 ): HTMLCanvasElement {
   if (pose.id === 'default') {
     return anatomy.isTPose
-      ? renderArticulatedTPose(dressed, anatomy, RELAXED_STANDING_RIG)
+      ? renderArticulatedTPose(dressed, anatomy, RELAXED_STANDING_RIG, parts)
       : dressed;
   }
 
   if (anatomy.isTPose && pose.rig) {
-    return renderArticulatedTPose(dressed, anatomy, pose.rig);
+    return renderArticulatedTPose(dressed, anatomy, pose.rig, parts);
   }
 
   const base = anatomy.isTPose
-    ? renderArticulatedTPose(dressed, anatomy, RELAXED_STANDING_RIG)
+    ? renderArticulatedTPose(dressed, anatomy, RELAXED_STANDING_RIG, parts)
     : dressed;
   const tilted = renderEditorialTilt(base, pose.editorialTiltDeg ?? 0);
   if (base !== dressed && tilted !== base) {

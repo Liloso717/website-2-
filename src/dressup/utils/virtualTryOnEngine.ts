@@ -1,4 +1,5 @@
-import { drawMerchBottom, pickMerchBottom } from './merchOnModel';
+import { releaseBareModel, takeTopOff, type BareModel } from './bareModel';
+import { drawHeadOver, drawMerchBottom, drawMerchTops, pickMerchBottom, pickMerchTops } from './merchOnModel';
 import { EquippedItem, ModelPoseId, SlotKey, SuitColorwayId } from '../types/wardrobe';
 import { getColorwayById, getItemById, MEDIA_ASSETS } from '../data/wardrobe';
 import { getPoseById } from '../data/poses';
@@ -15,7 +16,7 @@ import {
   getModelBaseTPoseFrontCanvas,
   ModelAngle,
 } from './modelBaseExtractor';
-import { composePosedTryOnCanvas } from './poseComposer';
+import { composePosedTryOnCanvas, type PoseParts } from './poseComposer';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
 
 export type TwinFitProfile = 'slim' | 'athletic' | 'relaxed';
@@ -565,6 +566,49 @@ function detectBodyAnatomy(
   };
 }
 
+/** Finds his head, arms, waist and legs in a picture of him */
+function readModel(
+  canvas: HTMLCanvasElement,
+  hasAlphaCutout: boolean,
+  twin: DigitalTwinConfig | null | undefined,
+  modelBaseId: AvatarModelBaseId
+): BaseModelAssets | null {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const w = canvas.width;
+  const h = canvas.height;
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+  const total = w * h;
+  const alpha = new Uint8Array(total);
+  const luma = new Uint8Array(total);
+  for (let i = 0; i < total; i++) {
+    const o = i * 4;
+    alpha[i] = d[o + 3];
+    luma[i] = (d[o] * 77 + d[o + 1] * 150 + d[o + 2] * 29) >> 8;
+  }
+
+  const waistOverride =
+    twin?.waistRatio ??
+    (modelBaseId === 'base-2' ||
+    modelBaseId === 'base-2-amber' ||
+    modelBaseId === 'base-3' ||
+    modelBaseId === 'base-4' ||
+    modelBaseId === 'base-5' ||
+    modelBaseId === 'base-5-sky'
+      ? 0.5
+      : undefined);
+  const anatomy = detectBodyAnatomy(
+    alpha,
+    luma,
+    w,
+    h,
+    hasAlphaCutout,
+    waistOverride
+  );
+  return { canvas, alpha, luma, anatomy };
+}
+
 async function getBaseModelAssets(
   twin?: DigitalTwinConfig | null,
   angle: ModelAngle = 'front',
@@ -652,38 +696,7 @@ async function getBaseModelAssets(
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return null;
 
-    const w = canvas.width;
-    const h = canvas.height;
-    const imgData = ctx.getImageData(0, 0, w, h);
-    const d = imgData.data;
-    const total = w * h;
-    const alpha = new Uint8Array(total);
-    const luma = new Uint8Array(total);
-    for (let i = 0; i < total; i++) {
-      const o = i * 4;
-      alpha[i] = d[o + 3];
-      luma[i] = (d[o] * 77 + d[o + 1] * 150 + d[o + 2] * 29) >> 8;
-    }
-
-    const waistOverride =
-      twin?.waistRatio ??
-      (modelBaseId === 'base-2' ||
-      modelBaseId === 'base-2-amber' ||
-      modelBaseId === 'base-3' ||
-      modelBaseId === 'base-4' ||
-      modelBaseId === 'base-5' ||
-      modelBaseId === 'base-5-sky'
-        ? 0.5
-        : undefined);
-    const anatomy = detectBodyAnatomy(
-      alpha,
-      luma,
-      w,
-      h,
-      hasAlphaCutout,
-      waistOverride
-    );
-    return { canvas, alpha, luma, anatomy };
+    return readModel(canvas, hasAlphaCutout, twin, modelBaseId);
   })();
 
   if (baseAssetsCache.size > 12) {
@@ -1502,6 +1515,44 @@ function renderLoafersLayer(
   });
 }
 
+function copyCanvas(from: HTMLCanvasElement): HTMLCanvasElement {
+  const copy = document.createElement('canvas');
+  copy.width = from.width;
+  copy.height = from.height;
+  copy.getContext('2d', { willReadFrequently: true })?.drawImage(from, 0, 0);
+  return copy;
+}
+
+function withHead(bare: BareModel): HTMLCanvasElement {
+  const whole = copyCanvas(bare.canvas);
+  const ctx = whole.getContext('2d');
+  if (ctx) bare.drawHead(ctx, whole.height / 760, whole.width);
+  return whole;
+}
+
+/** The finished picture as his head and dreads, and everything else with nothing missing behind them */
+function splitHead(whole: HTMLCanvasElement, headless: HTMLCanvasElement, bare: BareModel): PoseParts | null {
+  const { width, height } = whole;
+  const head = document.createElement('canvas');
+  const body = copyCanvas(headless);
+  const patch = copyCanvas(whole);
+  head.width = width;
+  head.height = height;
+  const hctx = head.getContext('2d');
+  const bctx = body.getContext('2d');
+  const pctx = patch.getContext('2d');
+  if (!hctx || !bctx || !pctx) return null;
+  bare.drawHead(hctx, height / 760, width);
+  // Whatever went on after his head did, like a jacket or a watch, everywhere but behind it
+  pctx.globalCompositeOperation = 'destination-out';
+  pctx.drawImage(head, 0, 0);
+  bctx.drawImage(patch, 0, 0);
+  releaseCanvas(patch);
+  hctx.globalCompositeOperation = 'source-in';
+  hctx.drawImage(whole, 0, 0);
+  return { head, body };
+}
+
 async function synthesizeDressedTryOnCanvas(
   equippedItems: EquippedItem[],
   colorwayId: SuitColorwayId,
@@ -1509,7 +1560,7 @@ async function synthesizeDressedTryOnCanvas(
   effectiveAngle: ModelAngle,
   useArticulatedTPose: boolean,
   modelBaseId: AvatarModelBaseId = 'base-1'
-): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy; complete: boolean } | null> {
+): Promise<{ canvas: HTMLCanvasElement; anatomy: BodyAnatomy; complete: boolean; parts: PoseParts | null } | null> {
   const itemIds = equippedItems.map((e) => e.itemId);
   const fitProfile: TwinFitProfile = digitalTwin?.fitProfile ?? 'athletic';
   const needsCrocSwatches = itemIds.some(
@@ -1519,19 +1570,26 @@ async function synthesizeDressedTryOnCanvas(
       id === 'tan-silk-shirt' ||
       id === 'croc-blazer'
   );
-  const [base, swatches] = await Promise.all([
+  const [ownBase, swatches] = await Promise.all([
     getBaseModelAssets(digitalTwin, effectiveAngle, useArticulatedTPose, modelBaseId),
     needsCrocSwatches ? getFabricSwatches() : Promise.resolve(null),
   ]);
-  if (!base) return null;
+  if (!ownBase) return null;
 
+  // Shop shirts go on his body, so his own top comes off first
+  const merchTops = pickMerchTops(itemIds);
+  const bare =
+    merchTops.length && !digitalTwin
+      ? await takeTopOff(ownBase.canvas, modelBaseId, effectiveAngle, useArticulatedTPose)
+      : null;
+  const base = (bare && readModel(withHead(bare), true, null, modelBaseId)) || ownBase;
   const a = base.anatomy;
   const { width: w, height: h, cx } = a;
   const cw = getColorwayById(colorwayId);
   const colorwayFilter = cw.cssFilter;
 
   // Fitted layers: full-canvas PNGs/WebPs authored on this base's front image.
-  const frame = getSourceFrame(base.canvas);
+  const frame = getSourceFrame(ownBase.canvas);
   const canUseFitLayers =
     !digitalTwin && !useArticulatedTPose && effectiveAngle === 'front' && !!frame;
   const fitLayerItems = canUseFitLayers
@@ -1546,7 +1604,7 @@ async function synthesizeDressedTryOnCanvas(
     const img = fitLayerImgs[i];
     if (img && img.naturalWidth > 0) fitIds.add(l.id);
   });
-  const activeSet = new Set(itemIds.filter((id) => !fitIds.has(id)));
+  const activeSet = new Set(itemIds.filter((id) => !fitIds.has(id) && !merchTops.includes(id)));
 
   // Fallback product-art items (e.g. Tiger Jersey, Titan 615 Jersey, Biggs Shorts across all bases & angles)
   const fallbackArtItems = itemIds
@@ -1850,18 +1908,20 @@ async function synthesizeDressedTryOnCanvas(
   };
 
   // 1. Base Model / Digital Twin (natural skin tone preserved)
-  ctx.drawImage(base.canvas, 0, 0);
+  ctx.drawImage(bare?.canvas ?? base.canvas, 0, 0);
 
   // 1a. Shop shorts, pants and boxers, wrapped round him from this side
   let complete = true;
   const merchBottom = pickMerchBottom(itemIds, digitalTwin ? null : modelBaseId);
-  if (merchBottom) {
-    complete = await drawMerchBottom(
-      ctx,
-      { canvas: base.canvas, marks: a, baseId: digitalTwin ? null : modelBaseId, angle: effectiveAngle, tpose: useArticulatedTPose },
-      merchBottom
-    );
-  }
+  const modelPicture = {
+    canvas: base.canvas,
+    marks: a,
+    baseId: digitalTwin ? null : modelBaseId,
+    angle: effectiveAngle,
+    tpose: useArticulatedTPose,
+    bare,
+  };
+  if (merchBottom) complete = await drawMerchBottom(ctx, modelPicture, merchBottom);
 
   const isSideProfile =
     effectiveAngle === 'side-left' ||
@@ -2081,6 +2141,15 @@ async function synthesizeDressedTryOnCanvas(
   // 4b. Fitted shirt/jersey layers (draped over bottoms & under jackets/chains)
   drawFitLayersByPhase('shirt');
   drawFallbackProductArtByPhase('shirt', isSideProfile);
+  if (merchTops.length) {
+    complete = (await drawMerchTops(ctx, modelPicture, merchTops)) && complete;
+  }
+  // For a pose his arms are cut out of the picture, so they need one without his dreads across them
+  let headless: HTMLCanvasElement | null = null;
+  if (bare) {
+    if (useArticulatedTPose) headless = copyCanvas(out);
+    drawHeadOver(ctx, bare);
+  }
 
   // 5. Fitted Espresso Croc Blazer
   if (swatches && activeSet.has('croc-blazer')) {
@@ -2430,7 +2499,13 @@ async function synthesizeDressedTryOnCanvas(
   drawFitLayersByPhase('over');
   drawFallbackProductArtByPhase('over', isSideProfile);
 
-  return { canvas: out, anatomy: a, complete };
+  const parts = headless && bare ? splitHead(out, headless, bare) : null;
+  releaseCanvas(headless);
+  if (bare) {
+    releaseBareModel(bare);
+    if (base !== ownBase) releaseCanvas(base.canvas);
+  }
+  return { canvas: out, anatomy: a, complete, parts };
 }
 
 function buildTryOnCacheKey(
@@ -2519,11 +2594,13 @@ export async function renderVirtualTryOnCanvas(
     );
     if (!synthesized) return null;
 
-    const { canvas: out, anatomy: a, complete } = synthesized;
+    const { canvas: out, anatomy: a, complete, parts } = synthesized;
     const finalCanvas =
       pose.id !== 'default' || (!digitalTwin && a.isTPose)
-        ? composePosedTryOnCanvas(out, a, pose)
+        ? composePosedTryOnCanvas(out, a, pose, parts)
         : out;
+    releaseCanvas(parts?.body);
+    releaseCanvas(parts?.head);
     if (finalCanvas !== out) {
       releaseCanvas(out);
     }
