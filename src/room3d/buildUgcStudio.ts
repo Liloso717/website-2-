@@ -26,6 +26,8 @@ interface StudioMaterials {
 
 export interface UgcStudioHandle {
   group: THREE.Group;
+  /** Exterior/interior shell walls, garage glass, mullions, and ceiling — hidden in walls-down cutaway mode */
+  walls: THREE.Group;
   /** Every set he can use, for tapping */
   sets: { object: THREE.Object3D; set: StudioSet; label: string }[];
   /** Everything to walk around */
@@ -148,6 +150,8 @@ function buildDumbbell(length: number, plates: number, mats: { chrome: THREE.Mat
  */
 export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): UgcStudioHandle {
   const group = new THREE.Group();
+  const walls = new THREE.Group();
+  group.add(walls);
   const glowing = (color: number, amount: number, settings: Record<string, unknown> = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.9, emissive: color, emissiveIntensity: amount, ...settings });
   const plaster = glowing(0xf4efe6, 0.2);
@@ -204,21 +208,21 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   box(0.62, 0.03, 0.75, mats.walnut, -0.6, FLOOR - 0.013, -3.27); // threshold
-  add(new THREE.BoxGeometry(5.9, 0.04, 4.95), plaster, -3.7, CEILING, -1.15);
+  add(new THREE.BoxGeometry(5.9, 0.04, 4.95), plaster, -3.7, CEILING, -1.15, walls);
 
-  box(3.7, 3.1, 0.04, teal, -4.76, 1.6, BACK_Z - 0.0);
-  box(2.1, 3.1, 0.04, plaster, -1.87, 1.6, BACK_Z - 0.0);
-  box(0.04, 3.1, 4.8, plaster, -6.6, 1.6, -1.2);
-  box(0.04, 3.1, 2.95, green, RIGHT_X + 0.0, 1.6, -1.4);
-  box(0.04, 0.82, 0.75, green, RIGHT_X + 0.0, 2.74, -3.25);
-  box(2.45, 3.1, 0.06, plaster, -2.03, 1.6, 0.04); // back of the front door's wall
-  box(0.1, 3.1, 1.16, mats.concrete, -3.24, 1.6, 0.62);
+  box(3.7, 3.1, 0.04, teal, -4.76, 1.6, BACK_Z - 0.0, walls);
+  box(2.1, 3.1, 0.04, plaster, -1.87, 1.6, BACK_Z - 0.0, walls);
+  box(0.04, 3.1, 4.8, plaster, -6.6, 1.6, -1.2, walls);
+  box(0.04, 3.1, 2.95, green, RIGHT_X + 0.0, 1.6, -1.4, walls);
+  box(0.04, 0.82, 0.75, green, RIGHT_X + 0.0, 2.74, -3.25, walls);
+  box(2.45, 3.1, 0.06, plaster, -2.03, 1.6, 0.04, walls); // back of the front door's wall
+  box(0.1, 3.1, 1.16, mats.concrete, -3.24, 1.6, 0.62, walls);
 
   // Glass front where the garage door was, split into panels like one
-  const front = add(new THREE.PlaneGeometry(3.3, 3.04), mats.glass, -4.93, 1.6, 1.2);
+  const front = add(new THREE.PlaneGeometry(3.3, 3.04), mats.glass, -4.93, 1.6, 1.2, walls);
   front.renderOrder = 2;
-  [-6.6, -5.48, -4.38, -3.27].forEach((x) => box(0.08, 3.08, 0.09, mats.black, x, 1.6, 1.2));
-  [0.08, 0.82, 1.56, 2.3, 3.1].forEach((y) => box(3.36, 0.06, 0.09, mats.black, -4.93, y, 1.2));
+  [-6.6, -5.48, -4.38, -3.27].forEach((x) => box(0.08, 3.08, 0.09, mats.black, x, 1.6, 1.2, walls));
+  [0.08, 0.82, 1.56, 2.3, 3.1].forEach((y) => box(3.36, 0.06, 0.09, mats.black, -4.93, y, 1.2, walls));
 
   // =========================================================
   // POOL
@@ -916,6 +920,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const wave = waterGeo.getAttribute('position');
   return {
     group,
+    walls,
     sets,
     obstacles,
     moving,

@@ -56,6 +56,7 @@ export interface LockerBayHandle {
 export interface VillaArchitectureHandle {
   group: THREE.Group;
   cutawayRoofGroup: THREE.Group;
+  cutawayWallsGroup: THREE.Group;
   frontGlassMeshes: THREE.Mesh[];
   interiorLights: THREE.PointLight[];
   exteriorLights: THREE.PointLight[];
@@ -126,6 +127,8 @@ function shadowBox(
 export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectureHandle {
   const group = new THREE.Group();
   const cutawayRoofGroup = new THREE.Group();
+  const cutawayWallsGroup = new THREE.Group();
+  group.add(cutawayWallsGroup);
   const frontGlassMeshes: THREE.Mesh[] = [];
   const interiorLights: THREE.PointLight[] = [];
   const exteriorLights: THREE.PointLight[] = [];
@@ -372,7 +375,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 2. GROUND FLOOR STRUCTURE (y = 0.02 .. 3.20)
   // =========================================================
   // Left wing concrete back & side enclosure (Garage + Entry)
-  group.add(
+  cutawayWallsGroup.add(
     shadowBox(6.4, 3.18, 0.32, concreteMidMat, -3.7, 1.61, -3.76),
     shadowBox(0.32, 3.18, 5.2, concreteMidMat, -6.76, 1.61, -1.2)
   );
@@ -384,10 +387,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Entry vestibule + dark front door + welcome mat + 2 tall dark planters
   group.add(
     shadowBox(2.3, 0.14, 1.7, concreteMidMat, -1.9, 0.07, 0.95, true, true), // Entry step
-    shadowBox(2.15, 3.18, 0.22, darkMetalMat, -1.9, 1.61, 0.18), // Dark entry facade
-    shadowBox(1.12, 2.48, 0.1, mullionMat, -1.9, 1.38, 0.3), // Front door leaf
     standIn('outside', shadowBox(0.04, 1.15, 0.08, chromeMat, -1.48, 1.35, 0.38, false, false)), // Door pull handle
     shadowBox(0.88, 0.025, 0.52, new THREE.MeshStandardMaterial({ color: 0x9c7651, roughness: 0.95 }), -1.9, 0.155, 0.98, false, true)
+  );
+  cutawayWallsGroup.add(
+    shadowBox(2.15, 3.18, 0.22, darkMetalMat, -1.9, 1.61, 0.18), // Dark entry facade
+    shadowBox(1.12, 2.48, 0.1, mullionMat, -1.9, 1.38, 0.3) // Front door leaf
   );
   // Two tall matte-black cylindrical planters flanking the front door
   [-2.82, -0.96].forEach((px, idx) => {
@@ -418,9 +423,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
 
   // Partition pillar between entrance & glass showroom
-  group.add(shadowBox(0.45, 3.18, 0.52, concreteMidMat, -0.62, 1.61, 1.62));
+  cutawayWallsGroup.add(shadowBox(0.45, 3.18, 0.52, concreteMidMat, -0.62, 1.61, 1.62));
   // With a doorway behind the stairs to the UGC studio, right under the museum's
-  group.add(
+  cutawayWallsGroup.add(
     shadowBox(0.26, 3.18, 4.4, interiorWallMat, -0.68, 1.61, -0.7),
     shadowBox(0.26, 0.85, 0.85, interiorWallMat, -0.68, 2.775, -3.3)
   );
@@ -434,9 +439,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Back wall: Iconic Navy "Biggs" Monogram Feature Wall!
   const backShowroomWall = shadowBox(6.4, 3.18, 0.24, monogramWallMat, 2.6, 1.61, -3.76, true, true);
-  group.add(backShowroomWall);
+  cutawayWallsGroup.add(backShowroomWall);
   // Right-back partial concrete corner wall (matches right pillar in IMG_4312)
-  group.add(shadowBox(0.32, 3.18, 1.25, concreteMidMat, 5.76, 1.61, -3.15));
+  cutawayWallsGroup.add(shadowBox(0.32, 3.18, 1.25, concreteMidMat, 5.76, 1.61, -3.15));
 
   // Glowing Illuminated White "Biggs" Sign high on the monogram wall
   const neonSignMat = new THREE.MeshBasicMaterial({
@@ -631,7 +636,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   gfCornerCol.position.set(5.36, 1.61, 1.42);
   gfCornerCol.castShadow = true;
   gfCornerCol.receiveShadow = true;
-  group.add(gfCornerCol);
+  cutawayWallsGroup.add(gfCornerCol);
 
   // Glass Jewelry Display Vitrine Case (front-left of showroom, matching IMG_4312)
   const jewelryCase = new THREE.Group();
@@ -887,28 +892,28 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Front glass wall (z = 1.78, x from -0.4 to +5.72)
   const gfFrontGlass = new THREE.Mesh(new THREE.PlaneGeometry(6.12, 3.04), glassMat);
   gfFrontGlass.position.set(2.66, 1.62, 1.78);
-  group.add(gfFrontGlass);
+  cutawayWallsGroup.add(gfFrontGlass);
   frontGlassMeshes.push(gfFrontGlass);
 
   // Right glass wall (x = 5.74, z from -2.55 to +1.78)
   const gfRightGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.33, 3.04), glassMat);
   gfRightGlass.rotation.y = Math.PI / 2;
   gfRightGlass.position.set(5.74, 1.62, -0.38);
-  group.add(gfRightGlass);
+  cutawayWallsGroup.add(gfRightGlass);
   frontGlassMeshes.push(gfRightGlass);
 
   // Mullions for ground floor windows
-  group.add(
+  cutawayWallsGroup.add(
     shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 0.08, 1.78, false, false),
     shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 3.16, 1.78, false, false),
     shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 0.08, -0.38, false, false),
     shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 3.16, -0.38, false, false)
   );
   [-0.4, 1.15, 2.68, 4.2, 5.74].forEach((mx) => {
-    group.add(shadowBox(0.085, 3.16, 0.1, mullionMat, mx, 1.62, 1.78));
+    cutawayWallsGroup.add(shadowBox(0.085, 3.16, 0.1, mullionMat, mx, 1.62, 1.78));
   });
   [-2.52, -0.38, 1.78].forEach((mz) => {
-    group.add(shadowBox(0.1, 3.16, 0.085, mullionMat, 5.74, 1.62, mz));
+    cutawayWallsGroup.add(shadowBox(0.1, 3.16, 0.085, mullionMat, 5.74, 1.62, mz));
   });
 
   // =========================================================
@@ -980,7 +985,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // The W Club Biggs logo sign over the shopfront glass, fixed to the ledge between floors
   const storefrontSign = buildStorefrontSign();
   storefrontSign.position.set(2.95, 3.5, 2.32);
-  group.add(storefrontSign);
+  cutawayWallsGroup.add(storefrontSign);
   group.add(buildBrandDecor());
 
   // Crisp cantilevered concrete eyebrow trim along front & right edges (IMG_4312!)
@@ -1042,15 +1047,15 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   group.add(studio.group);
   // Concrete side cheek wall framing balcony & upstairs glass
-  group.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
+  cutawayWallsGroup.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
   // Frameless glass balcony balustrade (matching IMG_4312!)
   const balconyRail = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.98, 0.05), balconyGlassMat);
   balconyRail.position.set(-2.35, 4.06, 1.72);
-  group.add(balconyRail);
+  cutawayWallsGroup.add(balconyRail);
   group.add(shadowBox(2.86, 0.05, 0.08, chromeMat, -2.35, 3.58, 1.72, false, false));
 
   // Upper Floor Interior Walls (Back wall + left divider wall + right-back pillar)
-  group.add(
+  cutawayWallsGroup.add(
     shadowBox(6.48, 3.05, 0.26, interiorWallMat, 2.6, 5.08, -3.76),
     // Left divider wall, with a doorway to the museum at the back
     shadowBox(0.24, 3.05, 4.55, interiorWallMat, -0.68, 5.08, -0.675),
@@ -1075,7 +1080,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   ufCornerCol.position.set(5.36, 5.08, 1.42);
   ufCornerCol.castShadow = true;
-  group.add(ufCornerCol);
+  cutawayWallsGroup.add(ufCornerCol);
 
   // =========================================================
   // 7. UPPER FLOOR FURNITURE — STUDIO DESK, CHAIR, SOFA, BED, ART
@@ -1268,7 +1273,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   for (let f = 0; f < 4; f++) {
     const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.94, 8), curtainMat);
     fold.position.set(-0.24 + f * 0.13, 5.08, 1.62);
-    group.add(fold);
+    cutawayWallsGroup.add(fold);
   }
 
   // Clickable Window Overlook Hot-Spot Plate (invisible subtle floor pad)
@@ -1283,27 +1288,27 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Upper Floor Wrap-Around Glass Windows + Dark Aluminum Mullions
   const ufFrontGlass = new THREE.Mesh(new THREE.PlaneGeometry(6.12, 2.92), glassMat);
   ufFrontGlass.position.set(2.66, 5.08, 1.78);
-  group.add(ufFrontGlass);
+  cutawayWallsGroup.add(ufFrontGlass);
   frontGlassMeshes.push(ufFrontGlass);
 
   const ufRightGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.33, 2.92), glassMat);
   ufRightGlass.rotation.y = Math.PI / 2;
   ufRightGlass.position.set(5.74, 5.08, -0.38);
-  group.add(ufRightGlass);
+  cutawayWallsGroup.add(ufRightGlass);
   frontGlassMeshes.push(ufRightGlass);
 
   // Upper Floor Mullions (exact 3-bay front rhythm from IMG_4312!)
-  group.add(
+  cutawayWallsGroup.add(
     shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 3.6, 1.78, false, false),
     shadowBox(6.18, 0.09, 0.1, mullionMat, 2.66, 6.56, 1.78, false, false),
     shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 3.6, -0.38, false, false),
     shadowBox(0.1, 0.09, 4.4, mullionMat, 5.74, 6.56, -0.38, false, false)
   );
   [-0.4, 1.15, 2.68, 4.2, 5.74].forEach((mx) => {
-    group.add(shadowBox(0.085, 3.04, 0.1, mullionMat, mx, 5.08, 1.78));
+    cutawayWallsGroup.add(shadowBox(0.085, 3.04, 0.1, mullionMat, mx, 5.08, 1.78));
   });
   [-2.52, -0.38, 1.78].forEach((mz) => {
-    group.add(shadowBox(0.1, 3.04, 0.085, mullionMat, 5.74, 5.08, mz));
+    cutawayWallsGroup.add(shadowBox(0.1, 3.04, 0.085, mullionMat, 5.74, 5.08, mz));
   });
 
   // =========================================================
@@ -1413,6 +1418,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   return {
     group,
     cutawayRoofGroup,
+    cutawayWallsGroup,
     frontGlassMeshes,
     interiorLights,
     exteriorLights,

@@ -39,6 +39,8 @@ export interface MuseumBenchEntry {
 
 export interface MuseumHandle {
   group: THREE.Group;
+  /** Exterior/interior shell walls, front glass, mullions, and ceiling — hidden in walls-down cutaway mode */
+  walls: THREE.Group;
   /** Every photo and screen, for tapping, with which one it is on the Photo & Visuals page */
   exhibits: MuseumExhibitEntry[];
   /** Tappable benches so Biggs can walk over and sit to admire the gallery */
@@ -79,6 +81,8 @@ const CARD_PX = 480;
  */
 export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, reel: VideoReelHandle): MuseumHandle {
   const group = new THREE.Group();
+  const walls = new THREE.Group();
+  group.add(walls);
   // A little glow of their own, so the walls read as lit without a lamp for each picture
   const plaster = new THREE.MeshStandardMaterial({ color: 0xf3efe7, roughness: 0.94, emissive: 0xf3e6d2, emissiveIntensity: 0.16 });
   const green = new THREE.MeshStandardMaterial({ color: 0x0f3732, roughness: 0.92, emissive: 0x0f3732, emissiveIntensity: 0.25 });
@@ -106,33 +110,33 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     );
 
   // Shell. The doorway to the loft is the gap at the back of the right-hand wall
-  box(6.15, 3.05, 0.2, mats.concrete, -3.82, 5.08, -3.76);
-  box(0.2, 3.05, 4.75, mats.concrete, -6.8, 5.08, -1.35);
-  box(3.36, 2.98, 0.04, plaster, -5.12, 5.08, -3.63);
-  box(2.66, 2.98, 0.04, green, -2.12, 5.08, -3.63);
-  box(0.03, 2.98, 4.6, plaster, -6.685, 5.08, -1.35);
-  box(0.05, 2.98, 2.62, green, -0.825, 5.08, -1.59);
-  box(0.05, 0.84, 0.72, green, -0.825, 6.15, -3.26);
-  box(0.1, 2.98, 0.75, plaster, -3.45, 5.08, -3.3);
+  box(6.15, 3.05, 0.2, mats.concrete, -3.82, 5.08, -3.76, walls);
+  box(0.2, 3.05, 4.75, mats.concrete, -6.8, 5.08, -1.35, walls);
+  box(3.36, 2.98, 0.04, plaster, -5.12, 5.08, -3.63, walls);
+  box(2.66, 2.98, 0.04, green, -2.12, 5.08, -3.63, walls);
+  box(0.03, 2.98, 4.6, plaster, -6.685, 5.08, -1.35, walls);
+  box(0.05, 2.98, 2.62, green, -0.825, 5.08, -1.59, walls);
+  box(0.05, 0.84, 0.72, green, -0.825, 6.15, -3.26, walls);
+  box(0.1, 2.98, 0.75, plaster, -3.45, 5.08, -3.3, walls);
   box(3.3, 0.05, 4.65, mats.oak, -5.12, 3.575, -1.35);
   box(2.75, 0.05, 3.35, mats.oak, -2.14, 3.575, -2.0);
   box(0.42, 0.05, 0.82, mats.oak, -0.58, 3.575, -3.35);
-  add(new THREE.BoxGeometry(6.1, 0.05, 4.7), plaster, -3.8, 6.57, -1.35);
+  add(new THREE.BoxGeometry(6.1, 0.05, 4.7), plaster, -3.8, 6.57, -1.35, walls);
 
   // Front glass, in step with the loft's
   const pane = (w: number, x: number, z: number, turn = 0) => {
-    const mesh = add(new THREE.PlaneGeometry(w, 2.92), mats.glass, x, 5.08, z);
+    const mesh = add(new THREE.PlaneGeometry(w, 2.92), mats.glass, x, 5.08, z, walls);
     mesh.rotation.y = turn;
   };
   pane(3.3, -5.2, 1.0);
   pane(1.25, -3.52, 0.36, Math.PI / 2);
   pane(2.75, -2.1, -0.3);
-  [-6.86, -5.85, -4.33, -3.52].forEach((x) => box(0.09, 3.04, 0.1, mats.black, x, 5.08, 1.0));
-  [-3.44, -2.1, -0.86].forEach((x) => box(0.085, 3.04, 0.09, mats.black, x, 5.08, -0.3));
+  [-6.86, -5.85, -4.33, -3.52].forEach((x) => box(0.09, 3.04, 0.1, mats.black, x, 5.08, 1.0, walls));
+  [-3.44, -2.1, -0.86].forEach((x) => box(0.085, 3.04, 0.09, mats.black, x, 5.08, -0.3, walls));
   [3.6, 6.56].forEach((y) => {
-    box(3.4, 0.09, 0.1, mats.black, -5.2, y, 1.0);
-    box(0.1, 0.09, 1.3, mats.black, -3.52, y, 0.36);
-    box(2.65, 0.09, 0.09, mats.black, -2.15, y, -0.3);
+    box(3.4, 0.09, 0.1, mats.black, -5.2, y, 1.0, walls);
+    box(0.1, 0.09, 1.3, mats.black, -3.52, y, 0.36, walls);
+    box(2.65, 0.09, 0.09, mats.black, -2.15, y, -0.3, walls);
   });
 
   const exhibits: MuseumHandle['exhibits'] = [];
@@ -415,6 +419,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   let hung = false;
   return {
     group,
+    walls,
     exhibits,
     benches,
     obstacles,
