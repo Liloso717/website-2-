@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import { buildPropMarker, MARKER_PX, type PropIcon } from './buildPropMarkers';
 import { createVillaNav, type NavFloor } from './villaNav';
+import { createMirrors } from './mirrors';
+import { makeHeldClothes, type HeldClothes } from './heldClothes';
 import { detailedRooms, findStandIns } from './detailedRooms';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
@@ -26,7 +28,7 @@ import { getProductArtUrl } from '../dressup/data/productArt';
 import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallSchedule } from '../services/liveSchedule';
 import type { WallVideo } from '../services/villaMedia';
-import { BOARD, BOWL, MIRRORS, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
+import { BOARD, BOWL, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
   BiggsActivityMode,
@@ -1139,6 +1141,34 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return promise;
   };
 
+  // The piece he's holding, in 3D
+  let heldPiece: { itemId: string; ready: Promise<HeldClothes | null>; clothes?: HeldClothes | null } | null = null;
+  const dropHeldPiece = () => {
+    const old = heldPiece;
+    heldPiece = null;
+    void old?.ready.then((clothes) => clothes?.dispose());
+  };
+  /** Starts on the piece as he walks over, so it's there when he picks it up */
+  const fetchHeldPiece = (itemId: string) => {
+    dropHeldPiece();
+    const piece: NonNullable<typeof heldPiece> = { itemId, ready: makeHeldClothes(itemId, !isMobile) };
+    heldPiece = piece;
+    void piece.ready.then((clothes) => {
+      piece.clothes = clothes;
+      if (!disposed && heldPiece === piece && holdingItemSpec?.itemId === itemId) showHeldPiece(holdingItemSpec);
+    });
+  };
+  const showHeldPiece = (spec: ShowroomMerchSpec) => {
+    biggs.setHeldGarment({
+      frontTex: merchTextureCache.get(spec.frontImageUrl) ?? null,
+      backTex: spec.backImageUrl ? merchTextureCache.get(spec.backImageUrl) ?? null : null,
+      flipped: holdingItemFlipped,
+      category: spec.category,
+      clothes: heldPiece?.itemId === spec.itemId ? heldPiece.clothes : null,
+    });
+    if (heldPiece?.clothes && !isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
+  };
+
   let lockerCatalogGen = 0;
 
   const isJerseyMerchSpec = (item: ShowroomMerchSpec): boolean => {
@@ -1660,12 +1690,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           holdingItemSpec = spec;
           holdingItemFlipped = false;
           arrivalClip = 'holdUp';
-          biggs.setHeldGarment({
-            frontTex: merchTextureCache.get(spec.frontImageUrl) ?? null,
-            backTex: spec.backImageUrl ? merchTextureCache.get(spec.backImageUrl) ?? null : null,
-            flipped: false,
-            category: spec.category,
-          });
+          showHeldPiece(spec);
           biggs.playClip('holdUp', 0.22);
           emitStateSnapshot(true);
         },
@@ -1673,6 +1698,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           if (pendingPickup !== pickup) return;
           pendingPickup = null;
           arrivalFacingY = pickup.faceAfterYaw;
+          if (typeof pickup.bayIdx !== 'number') {
+            // Out from behind the rack, into the open, to hold it up
+            const open = nav.nearest('downstairs', 2.08, -0.36);
+            buildPathTo({
+              floor: 'downstairs',
+              pos: new THREE.Vector3(open.x, LOWER_Y, open.z),
+              facingY: pickup.faceAfterYaw,
+              clip: 'holdUp',
+              label: `Holding up ${spec.title}`,
+            });
+          }
           if (povMode === 'third-person') {
             triggerThirdPersonBiggsFocus(2.22);
           } else if (povMode === 'first-person') {
@@ -3253,6 +3289,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.bookingFolder,
     ...villa.scheduleWall.moving,
     ...villa.studio.moving,
+    ...villa.mirrors.map((mirror) => mirror.mesh),
     audio.radioGroup,
     audio.ipodShowroomGroup,
     audio.ipodStudioGroup,
@@ -3466,55 +3503,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     );
   };
 
-  // The gym mirrors: the room drawn again, looking out of them, only while they're in view
-  // Keep samples: 0 on mobile/software WebGL to avoid WebGL2 MSAA renderbuffer OOM/context-loss crashes.
-  const mirrorW = isMobile ? 256 : 512;
-  const mirrorH = isMobile ? 200 : 402;
-  const reflection = new THREE.WebGLRenderTarget(mirrorW, mirrorH, {
-    samples: isMobile || isSoftwareGpu ? 0 : 2,
+  const mirrors = createMirrors(villa.mirrors, {
+    renderer,
+    scene,
+    isMobile,
+    tidy: () => {
+      const icons = [...markers.map((m) => m.sprite), biggsRing, tapRing].filter((o) => o.visible);
+      icons.forEach((o) => (o.visible = false));
+      const headHidden = povMode === 'first-person';
+      if (headHidden) biggs.setFirstPersonMode(false);
+      biggs.setPlumbobVisible(false);
+      return () => {
+        if (headHidden) biggs.setFirstPersonMode(true);
+        biggs.setPlumbobVisible(true);
+        icons.forEach((o) => (o.visible = true));
+      };
+    },
   });
-  const mirrorCam = new THREE.OrthographicCamera(
-    -(MIRRORS.x1 - MIRRORS.x0) / 2,
-    (MIRRORS.x1 - MIRRORS.x0) / 2,
-    (MIRRORS.y1 - MIRRORS.y0) / 2,
-    -(MIRRORS.y1 - MIRRORS.y0) / 2,
-    0,
-    5.2
-  );
-  mirrorCam.position.set((MIRRORS.x0 + MIRRORS.x1) / 2, (MIRRORS.y0 + MIRRORS.y1) / 2, MIRRORS.z);
-  mirrorCam.lookAt(mirrorCam.position.x, mirrorCam.position.y, 10);
-  let mirrorAge = 1;
-  let mirrorDrawn = false;
-  const mirrorSpot = new THREE.Vector3();
   const updateMirrors = (cam: any, dt: number) => {
-    if (isSoftwareGpu || contextLost || paused) return;
-    mirrorAge += dt;
-    if (mirrorAge < (isActive() ? 0.066 : 0.3)) return;
-    if (!studioInView()) return;
-    mirrorSpot.set(-2.75, 1.5, MIRRORS.z).project(cam);
-    if (mirrorDrawn && (Math.abs(mirrorSpot.x) > 1.9 || Math.abs(mirrorSpot.y) > 1.6 || mirrorSpot.z > 1)) return;
-    mirrorAge = 0;
-    const icons = [...markers.map((m) => m.sprite), biggsRing, tapRing].filter((o) => o.visible);
-    icons.forEach((o) => (o.visible = false));
-    const headHidden = povMode === 'first-person';
-    if (headHidden) biggs.setFirstPersonMode(false);
-    biggs.setPlumbobVisible(false);
-    try {
-      renderer.setRenderTarget(reflection);
-      renderer.clear();
-      renderer.render(scene, mirrorCam);
-    } catch {
-      // Keep main scene rendering even if mirror target fails on constrained GPUs
-    } finally {
-      renderer.setRenderTarget(null);
-      if (headHidden) biggs.setFirstPersonMode(true);
-      biggs.setPlumbobVisible(true);
-      icons.forEach((o) => (o.visible = true));
-    }
-    if (!mirrorDrawn) {
-      mirrorDrawn = true;
-      villa.studio.setReflection(reflection.texture);
-    }
+    if (!isSoftwareGpu && !contextLost && !paused) mirrors.update(cam, dt, isActive());
   };
 
   let skipFrame = false;
@@ -3528,16 +3535,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.videoReel.setPlaying(false);
       reelCheck = 0;
       cancelAnimationFrame(rafId);
-      // Free mirror render target memory while another full-screen view (e.g. Dress-Up) is on top
-      reflection.setSize(1, 1);
-      mirrorDrawn = false;
+      // Free the mirrors' memory while another full-screen view (e.g. Dress-Up) is on top
+      mirrors.release();
       if (!contextLost && !docHidden && !renderer.getContext().isContextLost()) {
         renderer.setPixelRatio(isMobile ? 0.5 : 0.75);
         renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
       }
     } else if (!isLoopHalted()) {
-      reflection.setSize(mirrorW, mirrorH);
-      mirrorAge = 1;
       renderer.setPixelRatio(RATIO_STEPS[quality]);
       clock.getDelta(); // skip the time spent paused
       animate();
@@ -4233,11 +4237,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         faceAfterYaw = 0.14;
       } else {
         highlightedLockerBayIndex = -1;
-        const spot = nav.nearest('downstairs', 3.12, 0.08);
+        // Far enough back that what he takes doesn't end up among the rest of the clothes
+        const spot = nav.nearest('downstairs', 3.12, -0.24);
         standPos = new THREE.Vector3(spot.x, LOWER_Y, spot.z);
-        reachTarget = new THREE.Vector3(3.25, 1.34, 0.66);
+        reachTarget = new THREE.Vector3(3.25, 1.34, 0.56);
         faceBeforeYaw = Math.atan2(reachTarget.x - standPos.x, reachTarget.z - standPos.z);
-        faceAfterYaw = 0.16;
+        faceAfterYaw = -0.85;
       }
 
       targetPose = 'showroom';
@@ -4271,15 +4276,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       void Promise.all([
         loadMerchTexture(spec.frontImageUrl),
         spec.backImageUrl ? loadMerchTexture(spec.backImageUrl) : Promise.resolve(null),
-      ]).then(([frontTex, backTex]) => {
-        if (disposed || holdingItemSpec?.itemId !== targetId) return;
-        biggs.setHeldGarment({
-          frontTex,
-          backTex,
-          flipped: holdingItemFlipped,
-          category: spec.category,
-        });
+      ]).then(() => {
+        if (!disposed && holdingItemSpec?.itemId === targetId) showHeldPiece(holdingItemSpec);
       });
+      fetchHeldPiece(targetId);
 
       if (povMode === 'third-person') {
         triggerCameraPreset('showroom');
@@ -4302,6 +4302,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       showroomFocusHoldTimer = 0;
       showroomWanderTimer = 0;
       biggs.setHeldGarment(null);
+      dropHeldPiece();
 
       activityMode = 'showroom';
       targetPose = 'showroom';
@@ -4522,6 +4523,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     dispose: () => {
       disposed = true;
       rooms.dispose();
+      dropHeldPiece();
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
@@ -4544,7 +4546,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.audioProps.dispose();
       villa.cornerTv.dispose();
       window.clearTimeout(photosTimer);
-      reflection.dispose();
+      mirrors.dispose();
       villa.videoReel.dispose();
       merchTextureCache.forEach((t) => t.dispose());
       merchTextureCache.clear();

@@ -190,6 +190,8 @@ function shrinkMap(tex: THREE.Texture | null | undefined, maxSize: number, aniso
 
 interface ExtractedShape {
   geometry: THREE.BufferGeometry;
+  /** Names of the joints it hangs from, in the order its points refer to them */
+  bones: string[];
   boneInverses: THREE.Matrix4[];
   normalMap: THREE.Texture | null;
   aoMap: THREE.Texture | null;
@@ -234,6 +236,7 @@ async function extractShapes(wantedKeys: Set<string>): Promise<Map<string, Extra
               if (aoMap) keptTex.add(aoMap);
               picked.set(key, {
                 geometry: sm.geometry,
+                bones: sm.skeleton.bones.map((bone) => bone.name),
                 boneInverses: sm.skeleton.boneInverses,
                 normalMap,
                 aoMap,
@@ -332,6 +335,110 @@ export function getClashingMerch(itemId: string, wornIds: string[], products: Sh
   return area ? wornIds.filter((id) => id !== itemId && areaOf(id) === area) : [];
 }
 
+interface PhotographedMerch {
+  item: WearableMerch;
+  front: Photo;
+  back: Photo | null;
+  keys: { face: Face; photo: Photo; key: string }[];
+}
+
+/** Loads a product's photos and works out which shapes they go on. Null if a photo is missing */
+async function photographMerch(item: WearableMerch): Promise<PhotographedMerch | null> {
+  const same = item.photos.front.src === item.photos.back.src;
+  try {
+    const [front, back] = await Promise.all([
+      loadPhoto(item.photos.front.src),
+      same ? Promise.resolve(null) : loadPhoto(item.photos.back.src),
+    ]);
+    const keys = (['front', 'back'] as Face[]).map((face) => {
+      const { blank, view } = item.photos[face];
+      const photo = (face === 'back' && back) || front;
+      const flat = item.piece === 'football' && photo.top > 0.1 ? '-flat' : '';
+      return { face, photo, key: plain(`${item.piece}|${blank}${flat}:${same ? face : view}`) };
+    });
+    return { item, front, back, keys };
+  } catch {
+    return null;
+  }
+}
+
+/** One side of a piece, with the product photo on it */
+function sewMerch(itemId: string, face: Face, photo: Photo, shape: ExtractedShape, bones: THREE.Object3D[]): THREE.SkinnedMesh {
+  const map = new THREE.CanvasTexture(photo.canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.flipY = false;
+  map.anisotropy = isMobileOrLowMemDevice() ? 2 : 4;
+  const mesh = new THREE.SkinnedMesh(
+    shape.geometry,
+    new THREE.MeshStandardMaterial({
+      map,
+      // The folds are baked with the shape, so every product cut the same way gets them
+      normalMap: shape.normalMap,
+      normalScale: new THREE.Vector2(1.15, -1.15),
+      aoMap: shape.aoMap,
+      roughness: 0.84,
+      side: THREE.DoubleSide,
+    })
+  );
+  mesh.name = `Merch ${itemId} ${face}`;
+  mesh.bind(new THREE.Skeleton(bones, shape.boneInverses), new THREE.Matrix4());
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+function dropMerch(meshes: THREE.SkinnedMesh[]) {
+  const seenGeo = new Set<THREE.BufferGeometry>();
+  const seenTex = new Set<THREE.Texture>();
+  meshes.forEach((mesh) => {
+    mesh.removeFromParent();
+    if (mesh.geometry) seenGeo.add(mesh.geometry);
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    if (mat) {
+      [mat.map, mat.normalMap, mat.aoMap].forEach((tex) => {
+        if (tex) seenTex.add(tex);
+      });
+      mat.dispose();
+    }
+    mesh.skeleton?.dispose();
+  });
+  seenGeo.forEach((geo) => geo.dispose());
+  seenTex.forEach((tex) => disposeTextureAndBacking(tex));
+}
+
+export interface LooseMerch {
+  meshes: THREE.SkinnedMesh[];
+  dispose: () => void;
+}
+
+/** One piece on its own, hung from `joints` (by name), for a picture of it without him in it. Null if it can't be made */
+export async function makeLooseMerch(item: WearableMerch, joints: Record<string, THREE.Object3D>): Promise<LooseMerch | null> {
+  const entry = await photographMerch(item);
+  if (!entry) return null;
+  const giveUp = () => {
+    releaseCanvas(entry.front.canvas);
+    if (entry.back) releaseCanvas(entry.back.canvas);
+    return null;
+  };
+  let shapes: Map<string, ExtractedShape>;
+  try {
+    shapes = await extractShapes(new Set(entry.keys.map((k) => k.key)));
+  } catch {
+    return giveUp();
+  }
+  const meshes: THREE.SkinnedMesh[] = [];
+  for (const { face, photo, key } of entry.keys) {
+    const shape = shapes.get(key);
+    const bones = shape?.bones.map((name) => joints[name]);
+    if (!shape || !bones || bones.some((bone) => !bone)) {
+      dropMerch(meshes);
+      shapes.forEach((s) => s.geometry.dispose());
+      return giveUp();
+    }
+    meshes.push(sewMerch(item.itemId, face, photo, shape, bones));
+  }
+  return { meshes, dispose: () => dropMerch(meshes) };
+}
+
 export interface MerchDresser {
   /** Puts on exactly these pieces. Resolves to the item ids he ended up in */
   wear: (items: WearableMerch[]) => Promise<string[]>;
@@ -347,25 +454,6 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
   const isMobile = isMobileOrLowMemDevice();
   const reach = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.7);
 
-  const drop = (meshes: THREE.SkinnedMesh[]) => {
-    const seenGeo = new Set<THREE.BufferGeometry>();
-    const seenTex = new Set<THREE.Texture>();
-    meshes.forEach((mesh) => {
-      mesh.removeFromParent();
-      if (mesh.geometry) seenGeo.add(mesh.geometry);
-      const mat = mesh.material as THREE.MeshStandardMaterial;
-      if (mat) {
-        [mat.map, mat.normalMap, mat.aoMap].forEach((tex) => {
-          if (tex) seenTex.add(tex);
-        });
-        mat.dispose();
-      }
-      mesh.skeleton?.dispose();
-    });
-    seenGeo.forEach((geo) => geo.dispose());
-    seenTex.forEach((tex) => disposeTextureAndBacking(tex));
-  };
-
   return {
     wear: async (items) => {
       const mine = ++turn;
@@ -376,7 +464,7 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
       const chosen = [...byPart.values()];
 
       if (chosen.length === 0) {
-        drop(worn);
+        dropMerch(worn);
         worn = [];
         count = 0;
         body.cover([]);
@@ -385,26 +473,7 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
       }
 
       // 1. Load photos first so we know exact flat/worn shape keys needed
-      const loadedItems = await Promise.all(
-        chosen.map(async (item) => {
-          const same = item.photos.front.src === item.photos.back.src;
-          try {
-            const [front, back] = await Promise.all([
-              loadPhoto(item.photos.front.src),
-              same ? Promise.resolve(null) : loadPhoto(item.photos.back.src),
-            ]);
-            const keys = (['front', 'back'] as Face[]).map((face) => {
-              const { blank, view } = item.photos[face];
-              const photo = (face === 'back' && back) || front;
-              const flat = item.piece === 'football' && photo.top > 0.1 ? '-flat' : '';
-              return { face, photo, key: plain(`${item.piece}|${blank}${flat}:${same ? face : view}`) };
-            });
-            return { item, front, back, keys };
-          } catch {
-            return null;
-          }
-        })
-      );
+      const loadedItems = await Promise.all(chosen.map(photographMerch));
 
       const valid = loadedItems.filter((x): x is NonNullable<typeof x> => x !== null);
       const releaseLoadedPhotos = (list: typeof valid) => {
@@ -417,7 +486,7 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
       if (mine !== turn || valid.length === 0) {
         releaseLoadedPhotos(valid);
         if (mine === turn) {
-          drop(worn);
+          dropMerch(worn);
           worn = [];
           count = 0;
           body.cover([]);
@@ -466,27 +535,9 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
         const meshes = entry.keys.map(({ face, photo, key }) => {
           const shape = extracted.get(key)!;
           usedShapeKeys.add(key);
-          const map = new THREE.CanvasTexture(photo.canvas);
-          map.colorSpace = THREE.SRGBColorSpace;
-          map.flipY = false;
-          map.anisotropy = isMobile ? 2 : 4;
-          const mesh = new THREE.SkinnedMesh(
-            shape.geometry,
-            new THREE.MeshStandardMaterial({
-              map,
-              // The folds are baked with the shape, so every product cut the same way gets them
-              normalMap: shape.normalMap,
-              normalScale: new THREE.Vector2(1.15, -1.15),
-              aoMap: shape.aoMap,
-              roughness: 0.84,
-              side: THREE.DoubleSide,
-            })
-          );
-          mesh.name = `Merch ${entry.item.itemId} ${face}`;
-          mesh.bind(new THREE.Skeleton(body.bones, shape.boneInverses), new THREE.Matrix4());
+          const mesh = sewMerch(entry.item.itemId, face, photo, shape, body.bones);
           mesh.boundingSphere = reach;
           mesh.castShadow = !isMobile;
-          mesh.raycast = () => {};
           return mesh;
         });
         ready.push({ item: entry.item, meshes });
@@ -494,7 +545,7 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
 
       disposeExtracted(usedShapeKeys);
 
-      drop(worn);
+      dropMerch(worn);
       worn = ready.flatMap((b) => b.meshes);
       count = ready.length;
       if (worn.length) root.add(...worn);
@@ -505,7 +556,7 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
     isWearing: () => count > 0,
     dispose: () => {
       turn++;
-      drop(worn);
+      dropMerch(worn);
       worn = [];
       count = 0;
     },

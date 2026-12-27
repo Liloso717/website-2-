@@ -1,3 +1,4 @@
+import type { HeldClothes } from './heldClothes';
 import * as THREE from 'three';
 import { loadBiggsBody, mouthAt, type BiggsBody } from './biggsBody';
 import { createMerchDresser, findWearable, getSavedFit, onFitChange, saveFit, type MerchDresser } from './biggsMerch';
@@ -42,6 +43,8 @@ export interface HeldGarmentRenderSpec {
   backTex?: THREE.Texture | null;
   flipped?: boolean;
   category?: MerchTryOnSlot;
+  /** The piece itself in 3D, instead of a picture of it. Undefined while it's still being made */
+  clothes?: HeldClothes | null;
 }
 
 export interface BiggsReachPickupSpec {
@@ -1116,14 +1119,27 @@ export function buildBiggsCharacter(
 
   const heldSpinGroup = new THREE.Group();
   heldGarmentPivot.add(heldSpinGroup);
+  /** Whatever he holds in place of the picture */
+  let heldClothes: HeldClothes | null = null;
 
   const hangerWoodMat = new THREE.MeshStandardMaterial({
     color: 0xd39a5a,
     roughness: 0.48,
     metalness: 0.08,
   });
-  const hangerHook = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8), goldMat);
-  hangerHook.position.set(0, 0.09, 0);
+  const hangerHook = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(
+        [[0, 0.045], [0, 0.068], [0.012, 0.08], [0.021, 0.096], [0.012, 0.115], [-0.008, 0.117], [-0.019, 0.103]].map(
+          ([x, y]) => new THREE.Vector3(x, y, 0)
+        )
+      ),
+      24,
+      0.0036,
+      8
+    ),
+    goldMat
+  );
   const hangerShoulderL = new THREE.Mesh(softBox(0.18, 0.022, 0.018), hangerWoodMat);
   hangerShoulderL.position.set(-0.085, 0.035, 0);
   hangerShoulderL.rotation.z = 0.22;
@@ -1155,15 +1171,9 @@ export function buildBiggsCharacter(
   heldFaceIn.position.set(0, -0.23, -0.008);
   heldFaceIn.rotation.y = Math.PI;
 
-  heldSpinGroup.add(
-    hangerHook,
-    hangerShoulderL,
-    hangerShoulderR,
-    hangerCrossBar,
-    heldBacking,
-    heldFaceOut,
-    heldFaceIn
-  );
+  const hanger = [hangerHook, hangerShoulderL, hangerShoulderR];
+  const heldPicture = [hangerCrossBar, heldBacking, heldFaceOut, heldFaceIn];
+  heldSpinGroup.add(...hanger, ...heldPicture);
   torso.add(heldGarmentPivot);
 
   let heldFrontTex: THREE.Texture | null = null;
@@ -1177,8 +1187,14 @@ export function buildBiggsCharacter(
     heldDisplayMat.needsUpdate = true;
   };
 
+  let heldProp: THREE.Object3D | null = null;
+  let heldGrip: HandGrip | null = null;
   const setHeldGarment = (spec: HeldGarmentRenderSpec | null) => {
+    if (heldClothes && heldClothes !== spec?.clothes) heldSpinGroup.remove(heldClothes.object);
+    heldClothes = spec?.clothes ?? null;
+    if (heldClothes) heldSpinGroup.add(heldClothes.object);
     if (!spec) {
+      if (!heldProp) heldGrip = null;
       heldGarmentPivot.visible = false;
       heldFrontTex = null;
       heldBackTex = null;
@@ -1195,11 +1211,18 @@ export function buildBiggsCharacter(
     heldFaceOut.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
     heldFaceIn.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
     syncHeldTexture();
+    // Never the picture first: an empty hanger until the piece itself is ready
+    const picture = spec.clothes === null;
+    heldPicture.forEach((part) => {
+      part.visible = picture;
+    });
+    hanger.forEach((part) => {
+      part.visible = !heldClothes || heldClothes.onHanger;
+    });
+    if (!heldProp) heldGrip = heldClothes?.grip ?? null;
     heldGarmentPivot.visible = true;
   };
 
-  let heldProp: THREE.Object3D | null = null;
-  let heldGrip: HandGrip | null = null;
   const setHeldProp = (prop: THREE.Object3D | null, grip: HandGrip | null = null) => {
     if (heldProp) heldGarmentPivot.remove(heldProp);
     heldProp = prop;
@@ -2134,9 +2157,8 @@ export function buildBiggsCharacter(
     weight: number,
     side: -1 | 1
   ) => {
-    if (!heldProp) return;
     reachTarget.copy(point);
-    heldProp.localToWorld(reachTarget);
+    (heldProp ?? heldGarmentPivot).localToWorld(reachTarget);
     torso.worldToLocal(reachTarget).sub(arm.position);
     solveTwoBoneArm(arm, forearm, reachTarget, weight, side);
   };
@@ -2192,7 +2214,7 @@ export function buildBiggsCharacter(
     const isMoving = currentClip === 'walk' || currentClip === 'climb';
     const isPhoneActive = phoneOut || phoneStowing;
     const wantedPropReach =
-      heldProp && heldGrip && (currentClip === 'holdUp' || phoneStowing) ? 1 : 0;
+      (heldProp || heldClothes) && heldGrip && (currentClip === 'holdUp' || phoneStowing || (isMoving && heldClothes)) ? 1 : 0;
 
     // Smooth ease-in AND ease-out (eliminates hard arm snap when releasing props!)
     if (wantedPropReach) {
@@ -2325,7 +2347,7 @@ export function buildBiggsCharacter(
       if (useLeft) {
         reachArmToWorld(armR, forearmR, r.targetWorld, spreadX, pickupWeight, 1);
       }
-    } else if (reach > 0.001 && heldProp && heldGrip) {
+    } else if (reach > 0.001 && (heldProp || heldClothes) && heldGrip) {
       // Held-prop 2-bone IK (phone in right hand, booking clipboard, etc.)
       root.updateMatrixWorld(true);
       const propWeight = isPhoneActive ? reach * Math.max(0.35, 1 - Math.pow(1 - phoneSlide, 2) * 0.4) : reach;
@@ -2780,7 +2802,8 @@ export function buildBiggsCharacter(
     if (heldGarmentPivot.visible) {
       heldSpinGroup.rotation.y = THREE.MathUtils.lerp(
         heldSpinGroup.rotation.y,
-        heldFlipTargetY,
+        // Through his own eyes the front of a shirt faces him
+        heldFlipTargetY + (firstPersonMode && heldClothes ? Math.PI : 0),
         Math.min(1, dt * 8.5)
       );
       desiredHoldPos.set(

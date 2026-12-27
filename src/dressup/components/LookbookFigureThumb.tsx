@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { EquippedItem, ModelPoseId, SuitColorwayId } from '../types/wardrobe';
 import { getItemById } from '../data/wardrobe';
-import { isFlatLayPiece } from '../utils/flatLayExtractor';
+import { isPaintedOnModel } from '../utils/merchOnModel';
 import {
   DigitalTwinConfig,
   renderVirtualTryOnCanvas,
@@ -139,7 +139,7 @@ export const LookbookFigureThumb: React.FC<LookbookFigureThumbProps> = ({
   }, [cacheKey, equippedItems, colorwayId, digitalTwin, angle, poseId, modelBaseId, renderHeight]);
 
   const extraAccessories = equippedItems.filter(
-    (eq) => !isFlatLayPiece(eq.itemId)
+    (eq) => !isPaintedOnModel(eq.itemId, equippedItems)
   );
 
   return (

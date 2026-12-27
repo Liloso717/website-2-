@@ -1,0 +1,217 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+
+export interface MirrorSpec {
+  /** Flat glass whose front faces its own +z. Its material is replaced */
+  mesh: THREE.Mesh;
+  /** The glass in the mesh's own space */
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z: number;
+}
+
+interface MirrorsOptions {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  isMobile: boolean;
+  /** Puts away what shouldn't be seen in a mirror, like floating icons, and returns how to put it all back */
+  tidy: () => () => void;
+}
+
+export interface MirrorsHandle {
+  update: (camera: any, dt: number, lively: boolean) => void;
+  /** Gives back the memory, for when the room isn't on screen */
+  release: () => void;
+  dispose: () => void;
+}
+
+const VERTEX = /* glsl */ `
+uniform mat4 seenFrom;
+varying vec4 vSeen;
+varying vec2 vPlace;
+void main() {
+  vPlace = position.xy;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vSeen = seenFrom * world;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`;
+
+const FRAGMENT = /* glsl */ `
+uniform sampler2D picture;
+uniform float ready;
+varying vec4 vSeen;
+varying vec2 vPlace;
+void main() {
+  // Plain silver glass with a soft streak, until there's something to show or from far away
+  float streak = smoothstep(0.25, 0.0, abs(fract((vPlace.x + vPlace.y * 0.6) * 0.8) - 0.5));
+  vec3 plain = vec3(0.50, 0.55, 0.59) + streak * 0.05;
+  vec3 seen = texture2DProj(picture, vSeen).rgb * vec3(0.95, 0.975, 0.97);
+  gl_FragColor = vec4(mix(plain, seen, ready), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/**
+ * Real mirrors: the room is drawn again from behind the glass, and only the part that's in it. One mirror
+ * is redrawn at a time, and only while it's in view and big enough to see something in.
+ */
+export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, tidy }: MirrorsOptions): MirrorsHandle {
+  const tall = isMobile ? 512 : 1024;
+  const floats = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
+  const view = new THREE.PerspectiveCamera();
+  view.matrixAutoUpdate = false;
+  const plane = new THREE.Plane();
+  const normal = new THREE.Vector3();
+  const centre = new THREE.Vector3();
+  const from = new THREE.Vector3();
+  const flip = new THREE.Matrix4();
+  const mirrorX = new THREE.Matrix4().makeScale(-1, 1, 1);
+  const crop = new THREE.Matrix4();
+  const clip = new THREE.Vector4();
+  const corner = new THREE.Vector4();
+  const m4 = new THREE.Matrix4();
+  // From the -1..1 of the screen to the 0..1 of a picture
+  const toPicture = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+
+  const mirrors = specs.map(({ mesh, x0, x1, y0, y1, z }) => {
+    const uniforms = { picture: { value: null as THREE.Texture | null }, ready: { value: 0 }, seenFrom: { value: new THREE.Matrix4() } };
+    const old = mesh.material as THREE.Material;
+    mesh.material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT });
+    old.dispose();
+    mesh.updateWorldMatrix(true, false);
+    const wide = Math.min(tall, Math.round((tall * (x1 - x0)) / (y1 - y0) / 16) * 16);
+    return {
+      mesh,
+      uniforms,
+      wide: Math.max(192, wide),
+      middle: new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, z),
+      corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld)),
+      target: null as THREE.WebGLRenderTarget | null,
+      age: 9,
+      unseen: 0,
+    };
+  });
+  type Mirror = (typeof mirrors)[number];
+
+  const forget = (mirror: Mirror) => {
+    mirror.target?.dispose();
+    mirror.target = null;
+    mirror.uniforms.picture.value = null;
+    mirror.uniforms.ready.value = 0;
+    mirror.age = 9;
+  };
+
+  /** The part of the screen this glass covers, in -1..1. Null if it's out of view or seen from behind */
+  const covers = (mirror: Mirror, camera: any): [number, number, number, number] | null => {
+    normal.set(0, 0, 1).transformDirection(mirror.mesh.matrixWorld);
+    centre.copy(mirror.middle).applyMatrix4(mirror.mesh.matrixWorld);
+    if (camera.isOrthographicCamera) camera.getWorldDirection(from).negate();
+    else from.setFromMatrixPosition(camera.matrixWorld).sub(centre);
+    if (from.dot(normal) < 0.02) return null;
+    m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    let [ax, ay, bx, by] = [9, 9, -9, -9];
+    for (const point of mirror.corners) {
+      corner.set(point.x, point.y, point.z, 1).applyMatrix4(m4);
+      // Right up against the glass, or part of it behind him: use the whole screen
+      if (corner.w < 0.05) return [-1, -1, 1, 1];
+      ax = Math.min(ax, corner.x / corner.w);
+      bx = Math.max(bx, corner.x / corner.w);
+      ay = Math.min(ay, corner.y / corner.w);
+      by = Math.max(by, corner.y / corner.w);
+    }
+    ax = Math.max(-1, ax);
+    ay = Math.max(-1, ay);
+    bx = Math.min(1, bx);
+    by = Math.min(1, by);
+    return bx - ax > 0.02 && by - ay > 0.02 ? [ax, ay, bx, by] : null;
+  };
+
+  const draw = (mirror: Mirror, camera: any, [ax, ay, bx, by]: [number, number, number, number]) => {
+    mirror.target ??= new THREE.WebGLRenderTarget(mirror.wide, tall, {
+      type: floats ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      samples: isMobile ? 0 : 2,
+    });
+    // The same camera, reflected in the glass. Flipped left to right as well, so shapes don't turn inside out
+    plane.setFromNormalAndCoplanarPoint(normal, centre);
+    const { x: nx, y: ny, z: nz } = plane.normal;
+    const d = plane.constant;
+    flip.set(
+      1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * nz, -2 * nx * d,
+      -2 * ny * nx, 1 - 2 * ny * ny, -2 * ny * nz, -2 * ny * d,
+      -2 * nz * nx, -2 * nz * ny, 1 - 2 * nz * nz, -2 * nz * d,
+      0, 0, 0, 1
+    );
+    view.matrixWorld.multiplyMatrices(flip, camera.matrixWorld).multiply(mirrorX);
+    view.matrixWorldInverse.copy(view.matrixWorld).invert();
+    view.matrix.copy(view.matrixWorld);
+    // Just the part of the screen with the glass in it, so every pixel of the picture is used
+    [ax, bx] = [-bx, -ax]; // the flip above swaps left and right
+    const sx = 2 / (bx - ax);
+    const sy = 2 / (by - ay);
+    crop.set(sx, 0, 0, (-(ax + bx) * sx) / 2, 0, sy, 0, (-(ay + by) * sy) / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+    const p = view.projectionMatrix.copy(camera.projectionMatrix);
+    p.premultiply(crop);
+    // Nothing between the camera and the glass gets in the way (Lengyel's slanted near plane)
+    plane.applyMatrix4(view.matrixWorldInverse);
+    clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant - 0.004);
+    m4.copy(p).invert();
+    corner.set(Math.sign(clip.x), Math.sign(clip.y), 1, 1).applyMatrix4(m4);
+    const e = p.elements;
+    const k = 2 / clip.dot(corner);
+    e[2] = clip.x * k - e[3];
+    e[6] = clip.y * k - e[7];
+    e[10] = clip.z * k - e[11];
+    e[14] = clip.w * k - e[15];
+    view.projectionMatrixInverse.copy(p).invert();
+
+    const putBack = tidy();
+    mirror.mesh.visible = false;
+    const shadows = renderer.shadowMap.autoUpdate;
+    try {
+      renderer.setRenderTarget(mirror.target);
+      renderer.clear();
+      renderer.render(scene, view);
+      mirror.uniforms.seenFrom.value.copy(toPicture).multiply(p).multiply(view.matrixWorldInverse);
+      mirror.uniforms.picture.value = mirror.target.texture;
+      mirror.uniforms.ready.value = 1;
+      mirror.age = 0;
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.shadowMap.autoUpdate = shadows;
+      mirror.mesh.visible = true;
+      putBack();
+    }
+  };
+
+  return {
+    update: (camera, dt, lively) => {
+      camera.updateMatrixWorld();
+      let due: { mirror: Mirror; box: [number, number, number, number]; late: number } | null = null;
+      for (const mirror of mirrors) {
+        mirror.age += dt;
+        const box = covers(mirror, camera);
+        const size = box ? Math.max(box[2] - box[0], box[3] - box[1]) / 2 : 0;
+        if (!box || size < 0.11) {
+          mirror.unseen += dt;
+          if (mirror.target && mirror.unseen > 4) forget(mirror);
+          continue;
+        }
+        mirror.unseen = 0;
+        const every = !lively ? 0.3 : size > 0.35 ? (isMobile ? 0.045 : 0.03) : 0.12;
+        const late = mirror.age / every;
+        if (late >= 1 && (!due || late > due.late)) due = { mirror, box, late };
+      }
+      if (!due) return;
+      covers(due.mirror, camera); // leaves its plane ready
+      draw(due.mirror, camera, due.box);
+    },
+    release: () => mirrors.forEach(forget),
+    dispose: () => mirrors.forEach(forget),
+  };
+}

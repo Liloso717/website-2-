@@ -16,10 +16,8 @@ import {
   PRESET_LOOKS,
   WARDROBE_ITEMS,
 } from '../data/wardrobe';
-import {
-  isFlatLayPiece,
-  preloadAllFlatLayPieces,
-} from '../utils/flatLayExtractor';
+import { preloadAllFlatLayPieces } from '../utils/flatLayExtractor';
+import { isPaintedOnModel } from '../utils/merchOnModel';
 import {
   AvatarModelBaseId,
   MODEL_TURNTABLE_ANGLES,
@@ -411,6 +409,10 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     modelViewMode === 'avatar' &&
     !isZoomSpecsOpen &&
     !isBreakdownOpen;
+  /** The flat pictures only have poses from the front. In 3D he holds a pose while he's turned */
+  const leavePose = () => {
+    if (!isBiggs3D && activePoseId !== 'default') onSelectPose('default');
+  };
   const { products: shopProducts } = useShopCatalog();
   const onEquipItemOnLive: typeof equipOnLive = (item, overridePos, basePreset) =>
     equipOnLive(
@@ -782,7 +784,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     const next =
       (((pedestalDragRef.current.startStep + stepDelta) % len) + len) % len;
     if (next !== turntableStep) {
-      if (activePoseId !== 'default') onSelectPose('default');
+      leavePose();
       onChangeTurntableStep(next);
       onTickSound();
     }
@@ -799,7 +801,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
     }
     // Single tap on pedestal advances one turnaround angle cleanly
     if (Math.abs(e.clientX - startX) < 6) {
-      if (activePoseId !== 'default') onSelectPose('default');
+      leavePose();
       const next = (turntableStep + 1) % MODEL_TURNTABLE_ANGLES.length;
       onChangeTurntableStep(next);
       onTickSound();
@@ -864,7 +866,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
         const len = MODEL_TURNTABLE_ANGLES.length;
         const nextStep = (((drag.startStep + stepDelta) % len) + len) % len;
         if (nextStep !== turntableStep) {
-          if (activePoseId !== 'default') onSelectPose('default');
+          leavePose();
           onChangeTurntableStep(nextStep);
           onTickSound();
         }
@@ -1544,9 +1546,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                 type="button"
                 onClick={() => {
                   onTickSound();
-                  if (activePoseId !== 'default') {
-                    onSelectPose('default');
-                  }
+                  leavePose();
                   onChangeTurntableStep(
                     (turntableStep + 1) % MODEL_TURNTABLE_ANGLES.length
                   );
@@ -2165,6 +2165,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                       turntableStep={turntableStep}
                       stepsPerTurn={MODEL_TURNTABLE_ANGLES.length}
                       closeUp={biggsCloseUp}
+                      poseId={activePoseId}
                       prefersReducedMotion={prefersReducedMotion}
                       canvasRef={servedHeroCanvasRef}
                       onUnavailable={handleBiggs3DUnavailable}
@@ -2197,7 +2198,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                       onWebGLUnavailable={handleThreeStageUnavailable}
                       onTickSound={onTickSound}
                       onResetPose={() => {
-                        if (activePoseId !== 'default') onSelectPose('default');
+                        leavePose();
                       }}
                     />
                   </Suspense>
@@ -2419,7 +2420,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
                                     </div>
                                   )}
                                   {activeFrontItems.some(
-                                    (eq) => !isFlatLayPiece(eq.itemId)
+                                    (eq) => !isPaintedOnModel(eq.itemId, activeFrontItems)
                                   ) && (
                                     <div className="pointer-events-none absolute inset-y-0 h-full left-1/2 -translate-x-1/2 aspect-[3/5] z-[24]">
                                       <Suspense fallback={null}>
@@ -2537,9 +2538,7 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
             onChangeSettings={setPhotoSettings}
             canRotateAvatar={modelViewMode === 'avatar'}
             onRotateAvatar={() => {
-              if (activePoseId !== 'default') {
-                onSelectPose('default');
-              }
+              leavePose();
               onChangeTurntableStep(
                 (turntableStep + 1) % MODEL_TURNTABLE_ANGLES.length
               );

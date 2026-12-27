@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { standIn } from './detailedRooms';
+import type { MirrorSpec } from './mirrors';
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import type { StudioSet } from './types';
@@ -38,8 +39,8 @@ export interface UgcStudioHandle {
   setRunning: (running: boolean) => void;
   /** Where the float is, and how it bobs, while he's on it */
   float: THREE.Object3D;
-  /** What the gym mirrors show */
-  setReflection: (picture: THREE.Texture) => void;
+  /** The gym's wall of mirrors */
+  mirror: MirrorSpec;
   /** Balls fly up from here */
   splash: (x: number, z: number) => void;
   /** Bends the diving board, 1 is all the way down */
@@ -62,9 +63,8 @@ export const BOARD = { x: -4.35, z: 0.3, y: 1.17, tip: -5.35 };
 export const BOWL = { x: -2.98, z: -0.62, r: 0.58 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 
-/** The wall of mirrors: what they span, for whoever draws the reflection */
+/** The wall of mirrors: what they span */
 export const MIRRORS = { x0: -4.15, x1: -1.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
-const MIRROR_W = MIRRORS.x1 - MIRRORS.x0;
 
 const BALL_R = 0.095;
 const BALL_COLORS = [0x17a6a0, 0xf4d482, 0xffffff, 0xff7a59, 0x0f6b52, 0xf59bb4];
@@ -425,12 +425,10 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   [-3.75, -2.75, -1.75].forEach((x) => {
     box(0.94, 2.34, 0.03, mats.glow, x, 1.5, BACK_Z + 0.03);
     standIn('studio', box(0.88, 2.28, 0.05, mats.gold, x, 1.5, BACK_Z + 0.04));
-    // The picture is taken looking out of the mirror, so it's the other way round
     panes.push({
       width: 0.8,
       height: 2.2,
       at: new THREE.Matrix4().makeTranslation(x, 1.5, BACK_Z + 0.067),
-      crop: [(MIRRORS.x1 - x + 0.4) / MIRROR_W, 0, (MIRRORS.x1 - x - 0.4) / MIRROR_W, 1],
     });
   });
   const mirrorMesh = quads(mirrorMat, panes);
@@ -918,10 +916,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       }
     },
     float,
-    setReflection: (picture) => {
-      mirrorMat.map = picture;
-      mirrorMat.needsUpdate = true;
-    },
+    mirror: { mesh: mirrorMesh, x0: MIRRORS.x0, x1: MIRRORS.x1, y0: MIRRORS.y0, y1: MIRRORS.y1, z: BACK_Z + 0.067 },
     splash: (x, z) => {
       ballsLoose = true;
       balls.forEach((b) => {

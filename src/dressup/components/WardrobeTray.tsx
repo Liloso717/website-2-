@@ -185,7 +185,7 @@ function matchesPriceRange(
 }
 
 /** What the shop sells for Biggs in 3D */
-const SHOP_CATEGORIES: CategoryId[] = ['tops', 'bottoms', 'headwear'];
+const SHOP_CATEGORIES: CategoryId[] = ['tops', 'bottoms', 'headwear', 'poses'];
 
 interface WardrobeTrayProps {
   activeCategory: CategoryId;

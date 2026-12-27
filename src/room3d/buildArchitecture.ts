@@ -14,6 +14,7 @@ import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 import { standIn } from './detailedRooms';
+import type { MirrorSpec } from './mirrors';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
@@ -73,6 +74,8 @@ export interface VillaArchitectureHandle {
   videoReel: VideoReelHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
+  /** The glass of the mirrors in the showroom and the gym */
+  mirrors: MirrorSpec[];
   stairwayConfig: {
     xCenter: number;
     bottomZ: number;
@@ -1333,6 +1336,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     videoReel,
     audioProps,
     lockerBays,
+    mirrors: [
+      { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
+      { mesh: sideMirrorGlass, x0: -0.34, x1: 0.34, y0: -0.86, y1: 0.86, z: 0 },
+      studio.mirror,
+    ],
     stairwayConfig,
   };
 }
