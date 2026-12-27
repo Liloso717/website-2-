@@ -23,6 +23,7 @@ import { getMerchCutout } from '../dressup/utils/merchCutouts';
 import { getProductArtUrl } from '../dressup/data/productArt';
 import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallVideo } from '../services/villaMedia';
+import { MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
   BiggsActivityMode,
   BiggsOutfitId,
@@ -123,6 +124,8 @@ export interface VillaSceneOptions {
   onOpenLookbook?: () => void;
   /** Opens part of the site over the villa. `item` is the photo or video that was tapped. */
   onOpenPage?: (page: VillaPage, item?: string) => void;
+  /** Opens the sleek in-room Museum / W Club TV viewer right over the live 3D villa */
+  onOpenExhibit?: (exhibit: VillaExhibitSelection) => void;
   /** Opens one of his socials */
   onOpenLink?: (href: string) => void;
   onMirrorReached?: (heldItemId: string | null) => void;
@@ -226,7 +229,40 @@ const MUSEUM_STOP: PoseTarget = {
   pos: new THREE.Vector3(-5.66, UPPER_Y, -2.15),
   facingY: 2.76,
   clip: 'showroom',
-  label: 'In the museum',
+  label: 'In the photo museum',
+};
+
+const MUSEUM_VIDEO_STOP: PoseTarget = {
+  floor: 'upstairs',
+  pos: new THREE.Vector3(-2.12, UPPER_Y, -2.35),
+  facingY: Math.PI,
+  clip: 'showroom',
+  label: 'Watching the video wall',
+};
+
+const MUSEUM_BENCH_STOPS: Record<'photos' | 'videos', PoseTarget> = {
+  photos: {
+    floor: 'upstairs',
+    pos: new THREE.Vector3(-5.08, UPPER_Y, -1.35),
+    facingY: Math.PI,
+    clip: 'lounge',
+    label: 'Seated in the Photo Gallery',
+  },
+  videos: {
+    floor: 'upstairs',
+    pos: new THREE.Vector3(-2.12, UPPER_Y, -1.75),
+    facingY: Math.PI,
+    clip: 'lounge',
+    label: 'Seated at the Video Wall',
+  },
+};
+
+const SHOP_TV_STOP: PoseTarget = {
+  floor: 'downstairs',
+  pos: new THREE.Vector3(3.82, LOWER_Y, -1.58),
+  facingY: 2.48,
+  clip: 'showroom',
+  label: 'Watching W Club TV',
 };
 
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
@@ -501,8 +537,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       : [2, 1.5, 1.25, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
-  // A resting view is always drawn sharper than a moving one, whatever level the device is on
-  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [2.5, 2, 1.75] : [2]).map((q) => Math.min(screenRatio, q));
+  // A resting view is always drawn sharper than a moving one, capped at 2x on mobile to avoid GPU heat & hitches
+  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [2, 1.75, 1.5] : [2]).map((q) => Math.min(screenRatio, q));
   let stillStep = Math.min(quality, STILL_STEPS.length - 1);
   renderer.setPixelRatio(RATIO_STEPS[quality]);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
@@ -2017,6 +2053,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const tapRing = floorRing(0.13, 0.18, 0xf4d482);
   let tapRingAge = 9;
   const promptVec = new THREE.Vector3();
+  const lastPromptEmitted: { label: string | null; x: number; y: number } = { label: null, x: -999, y: -999 };
+  let latestFeaturedVideoTitle: string | null = null;
   let promptMarker: (typeof markers)[number] | null = null;
 
   const updateThingsToUse = (cam: any, dt: number, elapsed: number) => {
@@ -2072,10 +2110,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (m && m.sprite.visible) {
         promptVec.copy(m.sprite.position).project(cam);
         const seen = Math.abs(promptVec.x) < 0.95 && Math.abs(promptVec.y) < 0.9 && promptVec.z < 1;
-        options.onPromptUpdate(
-          seen ? { label: m.label, x: (promptVec.x * 0.5 + 0.5) * w, y: (-promptVec.y * 0.5 + 0.5) * h } : null
-        );
-      } else {
+        if (seen) {
+          const px = Math.round(((promptVec.x * 0.5 + 0.5) * w) * 2) / 2;
+          const py = Math.round(((-promptVec.y * 0.5 + 0.5) * h) * 2) / 2;
+          if (lastPromptEmitted.label !== m.label || Math.abs(lastPromptEmitted.x - px) >= 0.75 || Math.abs(lastPromptEmitted.y - py) >= 0.75) {
+            lastPromptEmitted.label = m.label;
+            lastPromptEmitted.x = px;
+            lastPromptEmitted.y = py;
+            options.onPromptUpdate({ label: m.label, x: px, y: py });
+          }
+        } else if (lastPromptEmitted.label !== null) {
+          lastPromptEmitted.label = null;
+          options.onPromptUpdate(null);
+        }
+      } else if (lastPromptEmitted.label !== null) {
+        lastPromptEmitted.label = null;
         options.onPromptUpdate(null);
       }
     }
@@ -2175,7 +2224,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'booking'
         | 'pc'
         | 'page'
-        | 'link';
+        | 'link'
+        | 'exhibit'
+        | 'tv'
+        | 'museumBench';
       const label = String(obj.userData.villaLabel || 'Showroom');
       if (rawAction === 'pc') {
         openStudioPc();
@@ -2217,6 +2269,79 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       if (rawAction === 'booking') {
         fetchFolder();
+        return true;
+      }
+      if (rawAction === 'exhibit') {
+        const tapped = obj;
+        const exhibit = villa.museum.exhibits.find((e) => e.object === tapped);
+        villa.museum.hangPhotos();
+        activityMode = 'window';
+        targetPose = 'window';
+        activePose = 'window';
+        if (exhibit?.kind === 'video') {
+          buildPathTo(MUSEUM_VIDEO_STOP);
+          if (povMode === 'third-person') triggerCameraPreset('videos');
+          if (options.onOpenExhibit) {
+            options.onOpenExhibit({
+              kind: 'video',
+              videoId: exhibit.item || 'reel',
+              title: exhibit.label || 'Museum Video',
+              source: 'museum',
+            });
+          } else {
+            options.onOpenPage?.('media', exhibit.item || undefined);
+          }
+        } else {
+          buildPathTo(MUSEUM_STOP);
+          if (povMode === 'third-person') triggerCameraPreset('photos');
+          const photoId = exhibit?.item || MUSEUM_PHOTOS[0].item;
+          const photoTitle = exhibit?.label || MUSEUM_PHOTOS[0].title;
+          if (options.onOpenExhibit) {
+            options.onOpenExhibit({
+              kind: 'photo',
+              itemId: photoId,
+              title: photoTitle,
+            });
+          } else {
+            options.onOpenPage?.('media', exhibit?.item || undefined);
+          }
+        }
+        emitStateSnapshot(true);
+        return true;
+      }
+      if (rawAction === 'tv') {
+        activityMode = 'showroom';
+        targetPose = 'showroom';
+        activePose = 'showroom';
+        buildPathTo(SHOP_TV_STOP);
+        if (povMode === 'third-person') triggerCameraPreset('tv');
+        if (options.onOpenExhibit) {
+          options.onOpenExhibit({
+            kind: 'video',
+            videoId: 'reel',
+            title: 'W Club TV',
+            source: 'shop-tv',
+          });
+        } else {
+          options.onOpenPage?.('media');
+        }
+        emitStateSnapshot(true);
+        return true;
+      }
+      if (rawAction === 'museumBench') {
+        const zone = obj.userData.villaTo === 'videos' ? 'videos' : 'photos';
+        villa.museum.hangPhotos();
+        activityMode = 'lounge';
+        targetPose = 'lounge';
+        activePose = 'lounge';
+        buildPathTo(MUSEUM_BENCH_STOPS[zone]);
+        if (povMode === 'third-person') triggerCameraPreset(zone);
+        options.onToast?.(
+          zone === 'videos'
+            ? 'Biggs is sitting to watch the Video Wall'
+            : 'Biggs is sitting to view the Photo Gallery'
+        );
+        emitStateSnapshot(true);
         return true;
       }
       if (rawAction === 'page') {
@@ -2435,8 +2560,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (docHidden) {
       fpDragActive = false;
       pressedKeys.clear();
+      villa.videoReel.setPlaying(false);
+      reelCheck = 0;
       cancelAnimationFrame(rafId);
     } else if (!isLoopHalted()) {
+      reelCheck = 0;
       clock.getDelta();
       animate();
     }
@@ -3576,7 +3704,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     setRuntimeSync: (sync) => {
       runtimeSync = { ...sync };
-      villa.audioProps.setTrack(runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? null : null);
+      const playingTitle = runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle?.trim() || null : null;
+      villa.audioProps.setTrack(playingTitle);
+      villa.cornerTv.setNowPlaying(
+        playingTitle
+          ? `Playing: ${playingTitle}`
+          : latestFeaturedVideoTitle
+          ? `Now playing: ${latestFeaturedVideoTitle}`
+          : 'Now playing: 360° reveal'
+      );
       biggs.updateHeldIpodTrack({
         title: runtimeSync.currentTrackTitle,
         artist: runtimeSync.currentTrackArtist,
@@ -3617,6 +3753,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setSocialStats: villa.bioWall.setStats,
     setWallVideos: (videos) => {
       villa.museum.setVideos(videos);
+      latestFeaturedVideoTitle = videos[0]?.title?.trim() || null;
+      if (!runtimeSync.isPlayingMusic) {
+        villa.cornerTv.setNowPlaying(
+          latestFeaturedVideoTitle ? `Now playing: ${latestFeaturedVideoTitle}` : 'Now playing: 360° reveal'
+        );
+      }
     },
     goToMuseum: () => {
       activityMode = 'window';
@@ -3712,6 +3854,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       bookingPad.dispose();
       villa.merchRack.dispose();
       villa.audioProps.dispose();
+      villa.cornerTv.dispose();
       window.clearTimeout(photosTimer);
       villa.videoReel.dispose();
       merchTextureCache.forEach((t) => t.dispose());

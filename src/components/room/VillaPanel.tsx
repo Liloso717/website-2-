@@ -64,7 +64,7 @@ export const VillaPanel: React.FC<VillaPanelProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] px-3.5 rounded-full bg-[#0C3A3D] hover:bg-[#114a4e] active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition-transform cursor-pointer"
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-full bg-[#0C3A3D] hover:bg-[#114a4e] active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition-transform cursor-pointer whitespace-nowrap"
           >
             <X className="w-3.5 h-3.5" />
             <span>Back to villa</span>
@@ -73,7 +73,7 @@ export const VillaPanel: React.FC<VillaPanelProps> = ({
       )}
       <div
         className={`flex-1 min-h-0 ${
-          fullscreen ? '' : `overflow-y-auto overscroll-y-contain p-1.5 sm:p-3 ${bodyClassName}`
+          fullscreen ? '' : `overflow-y-auto overscroll-y-contain p-1.5 sm:p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${bodyClassName}`
         }`}
       >
         {children}

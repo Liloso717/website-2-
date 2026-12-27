@@ -10,6 +10,12 @@ import type { VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
+export interface CornerTvHandle {
+  group: THREE.Group;
+  setNowPlaying: (label: string) => void;
+  dispose: () => void;
+}
+
 /**
  * The shop's TV, hung from the ceiling in the back corner and turned to the room. His videos are
  * tall, so three play side by side: the reel in the middle, the two newest on either side.
@@ -19,7 +25,7 @@ export function buildCornerTv(
   covers: VideoCoversHandle,
   reel: VideoReelHandle,
   ceilingY: number
-): THREE.Group {
+): CornerTvHandle {
   const root = new THREE.Group();
   const tv = new THREE.Group();
   tv.position.set(4.92, 2.62, -2.62);
@@ -53,18 +59,20 @@ export function buildCornerTv(
   tv.add(quads(reel.material, [{ width: w, height: h, at: place(0) }]));
 
   const bar = drawnSurface(1024, 56);
+  let nowPlayingText = 'Now playing: 360° reveal';
   const paint = () =>
     bar.paint((ctx, width, height) => {
       ctx.fillStyle = '#0c3a3d';
       ctx.fillRect(0, 0, width, height);
       ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#f4d482';
       ctx.font = `800 31px ${HEADING}`;
       ctx.fillText('W Club TV', 20, height / 2 + 1);
       ctx.textAlign = 'right';
       ctx.fillStyle = '#ffffff';
-      ctx.font = `600 27px ${BODY}`;
-      ctx.fillText('Now playing: 360° reveal', width - 20, height / 2 + 1);
+      ctx.font = `600 26px ${BODY}`;
+      ctx.fillText(nowPlayingText, width - 20, height / 2 + 1, width - 260);
     });
   paint();
   void siteFonts().then(paint);
@@ -75,5 +83,18 @@ export function buildCornerTv(
   const mount = new THREE.Vector3(0, 0.05, -0.1).applyMatrix4(tv.matrixWorld);
   add(new THREE.CylinderGeometry(0.022, 0.022, ceilingY - mount.y, 12), mats.metal, mount.x, (ceilingY + mount.y) / 2, mount.z, root);
   add(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 20), mats.metal, mount.x, ceilingY - 0.014, mount.z, root);
-  return root;
+
+  return {
+    group: root,
+    setNowPlaying: (label: string) => {
+      const cleaned = label.trim() || 'Now playing: 360° reveal';
+      if (cleaned === nowPlayingText) return;
+      nowPlayingText = cleaned;
+      paint();
+    },
+    dispose: () => {
+      bar.material.map?.dispose();
+      bar.material.dispose();
+    },
+  };
 }
