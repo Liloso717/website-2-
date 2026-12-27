@@ -228,6 +228,12 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export class Sphere {
+    center: any;
+    radius: number;
+    constructor(center?: any, radius?: number);
+  }
+
   export class Vector3 {
     [key: string]: any;
     constructor(...args: any[]);

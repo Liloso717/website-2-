@@ -19,15 +19,21 @@ const CELL = 0.15;
 /** Half of Biggs's width, so he passes beside things and not through their edges */
 const BODY = 0.2;
 const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; y: number }> = {
-  downstairs: { x0: 0.8, x1: 5.2, z0: -3.0, z1: 1.35, y: 0.06 },
+  // The shop, plus the UGC studio on the left, reached by the strip of floor behind the stairs
+  downstairs: { x0: -6.45, x1: 5.2, z0: -3.4, z1: 1.35, y: 0.06 },
   // The loft, plus the museum on the left, reached by the strip of floor behind the stairs
   upstairs: { x0: -6.45, x1: 5.2, z0: -3.4, z1: 1.35, y: 3.6 },
 };
-/** Left of this is the museum side, which is mostly wall, stairs and balcony */
+/** Left of this is mostly wall and stairs, with the museum and the studio beyond */
 const LOFT_X = 0.9;
 /** Walls, glass and gaps in the floor: x0, x1, z0, z1 */
 const SOLID: Record<NavFloor, [number, number, number, number][]> = {
-  downstairs: [],
+  downstairs: [
+    [-0.55, 0.62, -1.35, 1.6], // stairs, up to where he can walk under them
+    [-0.84, -0.5, -2.86, 1.6], // wall between shop and studio, short of the doorway
+    [-3.3, -0.5, -0.02, 1.6], // front door
+    [-6.9, -3.2, 1.12, 1.6], // studio front glass
+  ],
   upstairs: [
     [-0.35, 0.82, -2.95, 1.6], // stairwell and the ledge in front of it
     [-0.8, -0.56, -2.95, 1.6], // wall between loft and museum, short of the doorway
@@ -169,11 +175,38 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     return null;
   };
 
+  /** Of all the spots with a way to `goal`, the closest to `from` */
+  const connected = (floor: NavFloor, goal: number, from: NavPoint): number => {
+    const { cols, rows, blocked } = grids[floor];
+    const seen = new Uint8Array(cols * rows);
+    const queue = [goal];
+    seen[goal] = 1;
+    let best = goal;
+    let bestDist = Infinity;
+    while (queue.length) {
+      const at = queue.pop()!;
+      const p = toPoint(floor, at);
+      const d = (p.x - from.x) ** 2 + (p.z - from.z) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        best = at;
+      }
+      const c = at % cols;
+      const next = [c > 0 ? at - 1 : -1, c < cols - 1 ? at + 1 : -1, at - cols, at + cols];
+      next.forEach((i) => {
+        if (i < 0 || i >= cols * rows || seen[i] || blocked[i]) return;
+        seen[i] = 1;
+        queue.push(i);
+      });
+    }
+    return best;
+  };
+
   return {
     contains: (floor, x, z) => {
       const a = AREAS[floor];
       const inside = x >= a.x0 - 0.2 && x <= a.x1 + 0.2 && z >= a.z0 - 0.2 && z <= a.z1 + 0.15;
-      if (!inside || floor === 'downstairs' || x > LOFT_X) return inside;
+      if (!inside || x > LOFT_X) return inside;
       const spot = toPoint(floor, nearestCell(floor, x, z));
       return Math.hypot(spot.x - x, spot.z - z) < 0.45;
     },
@@ -184,10 +217,18 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     nearest: (floor, x, z) =>
       grids[floor].blocked[toCell(floor, x, z)] ? toPoint(floor, nearestCell(floor, x, z)) : { x, z },
     path: (floor, from, to) => {
-      const cells = search(floor, nearestCell(floor, from.x, from.z), nearestCell(floor, to.x, to.z));
-      if (!cells) return [to];
+      const goal = nearestCell(floor, to.x, to.z);
+      let cells = search(floor, nearestCell(floor, from.x, from.z), goal);
+      if (!cells) {
+        // Boxed in by furniture. Squeeze past to the closest spot that does lead there
+        const start = connected(floor, goal, from);
+        cells = search(floor, start, goal);
+        if (!cells) return [to];
+      }
       const points = cells.map((i) => toPoint(floor, i));
-      const out: NavPoint[] = [];
+      // The first spot only matters when he had to squeeze over to it
+      const squeezed = Math.hypot(points[0].x - from.x, points[0].z - from.z) > CELL * 2;
+      const out: NavPoint[] = squeezed ? [points[0]] : [];
       let at = 0;
       while (at < points.length - 1) {
         let far = points.length - 1;

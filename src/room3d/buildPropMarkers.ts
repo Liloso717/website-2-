@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 /** Small icons floating over the things you can use, always the same size on screen. */
-export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe';
+export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe' | 'camera' | 'waves' | 'balls' | 'dumbbell' | 'sofa';
 
 export interface PropMarker {
   sprite: THREE.Sprite;
@@ -19,6 +19,18 @@ export interface PropMarker {
 }
 
 const ICONS: Record<PropIcon, string[]> = {
+  camera: [
+    'M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z',
+    'M9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  ],
+  waves: [
+    'M2 7c1.5 1.4 3.5 1.4 5 0s3.500-1.400 5 0s3.500 1.400 5 0s3.500-1.400 5 0',
+    'M2 13c1.500 1.400 3.500 1.400 5 0s3.500-1.400 5 0s3.500 1.400 5 0s3.500-1.400 5 0',
+    'M2 19c1.500 1.400 3.500 1.400 5 0s3.500-1.400 5 0s3.500 1.400 5 0s3.500-1.400 5 0',
+  ],
+  balls: ['M3 16a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M13 16a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0'],
+  dumbbell: ['M8 12h8', 'M6 6v12', 'M18 6v12', 'M3 9v6', 'M21 9v6'],
+  sofa: ['M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3', 'M3 11a2 2 0 0 1 2 2v2h14v-2a2 2 0 1 1 4 0v4a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z'],
   calendar: ['M8 2v4', 'M16 2v4', 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'M3 10h18'],
   globe: ['M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0', 'M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20', 'M2 12h20'],
   shirt: [

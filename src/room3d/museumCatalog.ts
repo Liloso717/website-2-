@@ -96,7 +96,7 @@ export type VillaExhibitSelection =
       source: 'museum' | 'shop-tv';
     };
 
-export type VillaZoneId = 'shop' | 'loft' | 'museum' | 'outside';
+export type VillaZoneId = 'shop' | 'studio' | 'loft' | 'museum' | 'outside';
 
 export interface VillaCameraSpot {
   id: CameraPreset;
@@ -124,6 +124,22 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
       { id: 'lockers', label: 'Lockers', zone: 'shop' },
       { id: 'rack', label: 'Merch Rack', zone: 'shop' },
       { id: 'tv', label: 'Shop TV', zone: 'shop' },
+    ],
+  },
+  {
+    id: 'studio',
+    label: '1F UGC Studio',
+    shortLabel: 'Studio',
+    defaultPreset: 'ugc',
+    spots: [
+      { id: 'ugc', label: 'Whole studio', zone: 'studio' },
+      { id: 'pool', label: 'Pool', zone: 'studio' },
+      { id: 'ballpit', label: 'Ball pit', zone: 'studio' },
+      { id: 'gym', label: 'Gym', zone: 'studio' },
+      { id: 'selfie', label: 'Giant donut', zone: 'studio' },
+      { id: 'cereal', label: 'Cereal bowl', zone: 'studio' },
+      { id: 'mancave', label: 'Man cave', zone: 'studio' },
+      { id: 'truck', label: 'Lifted dually', zone: 'studio' },
     ],
   },
   {

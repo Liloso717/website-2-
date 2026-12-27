@@ -36,7 +36,8 @@ function ringSpot(i: number, count: number): { x: number; y: number } {
   const rows = Math.ceil((count - 1) / 2);
   const right = i <= rows;
   const row = right ? i - 1 : count - 1 - i;
-  const y = -0.52 + (row * 1.3) / Math.max(1, rows - 1);
+  // Five a side need more height than the ring has, so they run on below it
+  const y = -0.52 + row * Math.max(0.42, 1.3 / Math.max(1, rows - 1));
   return { x: (right ? 1 : -1) * (Math.abs(y) > 0.4 ? 0.86 : 1), y };
 }
 

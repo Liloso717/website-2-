@@ -78,11 +78,11 @@ export const VillaHudDock = React.memo(function VillaHudDock({
           aria-label="Villa rooms and camera angles"
           className={`pointer-events-auto w-full max-w-[380px] rounded-2xl border p-2 shadow-[0_14px_40px_rgba(0,0,0,0.28)] flex flex-col gap-2 ${glassSurface}`}
         >
-          {/* 4-Zone Floor Tabs */}
+          {/* Floor and room tabs */}
           <div
             role="tablist"
             aria-label="Villa zones"
-            className={`grid grid-cols-4 gap-1 p-1 rounded-xl ${
+            className={`grid grid-cols-5 gap-1 p-1 rounded-xl ${
               isDarkSky ? 'bg-white/6' : 'bg-slate-900/6'
             }`}
           >

@@ -2466,4 +2466,21 @@ button, a, [role="button"], input[type="range"] {
   }
 }
 
-
+/* The camera flash in Biggs's UGC studio */
+.studio-flash {
+  opacity: 0;
+  animation: studio-flash 0.45s ease-out;
+}
+@keyframes studio-flash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-flash {
+    animation: none;
+  }
+}

@@ -79,6 +79,8 @@ export interface BiggsCharacterHandle {
   isReaching: () => boolean;
   /** Feeds live movement speed & turn angular velocity so stride, banking, and hair/chain inertia stay lifelike. */
   setMotionHints: (speedRatio: number, turnRate?: number) => void;
+  /** Hides the marker over his head for a photo */
+  setPlumbobVisible: (visible: boolean) => void;
   setAudioInteractionMode: (mode: 'radio' | 'ipod' | null) => void;
   updateHeldIpodTrack: (info: HeldIpodTrackDisplay) => void;
   /** The live Now Playing picture, shared with the docked iPods */
@@ -2774,6 +2776,9 @@ export function buildBiggsCharacter(
     cancelReachPickup,
     isReaching,
     setMotionHints,
+    setPlumbobVisible: (visible) => {
+      plumbobPivot.visible = visible && !firstPersonMode;
+    },
     setHeldGarmentFlipped,
     setAudioInteractionMode,
     updateHeldIpodTrack: redrawHeldIpodScreen,

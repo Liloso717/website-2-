@@ -8,6 +8,7 @@ import {
   ArrowDown,
   BookOpen,
   CalendarDays,
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -65,6 +66,7 @@ import { VillaHudDock } from './room/VillaHudDock';
 import { VillaExhibitLightbox } from './room/VillaExhibitLightbox';
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
+import { StudioCamera } from './room/StudioCamera';
 import { BiggsSocialDeviceOverlay, type VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
 import { GlassStarLoader } from './GlassStarLoader';
 import type { BookMeGroupId, TourModalProps } from './tour/types';
@@ -479,7 +481,8 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setActiveExhibit(null);
   }, [onTriggerHaptic]);
-  const isPanelOpen = isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null;
+  const [studioPhotoOpen, setStudioPhotoOpen] = useState(false);
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null;
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum/TV Viewer!
   const pauseVillaScene = isDressUpOpen || booking !== null || page !== null;
   useEffect(() => {
@@ -1432,6 +1435,17 @@ export function BiggsRoom3DModal({
         controllerRef.current?.goToMuseum();
       },
     },
+    {
+      id: 'studio',
+      label: 'UGC Studio',
+      icon: Camera,
+      onPick: () => {
+        setClothingHudActive(false);
+        setActivityMode('showroom');
+        setCameraPreset('ugc');
+        controllerRef.current?.goToStudio();
+      },
+    },
     ...(renderDayNote
       ? [
           {
@@ -2090,34 +2104,47 @@ export function BiggsRoom3DModal({
           />
         ) : !hudHidden ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
-          <VillaHudDock
-            povMode={snapshot.povMode ?? 'third-person'}
-            cameraPreset={cameraPreset}
-            anglesOpen={anglesOpen}
-            isDarkSky={isDarkSky}
-            glassSurface={glassSurface}
-            pillIdle={pillIdle}
-            pillActive={pillActive}
-            onToggleAngles={() => setAnglesOpen((open) => !open)}
-            onCloseAngles={() => setAnglesOpen(false)}
-            onSelectCameraPreset={(preset) => {
-              if (snapshot.povMode !== 'third-person') {
-                controllerRef.current?.setPovMode('third-person');
-              }
-              handleCameraPreset(preset);
-            }}
-            onSelectPovMode={handleSetPovMode}
-            onWalkToMuseum={() => {
-              setClothingHudActive(false);
-              setActivityMode('window');
-              setCameraPreset('photos');
-              if (snapshot.povMode !== 'third-person') {
-                controllerRef.current?.setPovMode('third-person');
-              }
-              controllerRef.current?.goToMuseum();
-            }}
-            onTriggerHaptic={onTriggerHaptic}
-          />
+          <>
+            {snapshot.studioSet && !anglesOpen && (
+              <StudioCamera
+                onShoot={() => controllerRef.current?.takePhoto() ?? Promise.resolve(null)}
+                onLeave={() => {
+                  onTriggerHaptic?.(6);
+                  controllerRef.current?.leaveStudioSet();
+                }}
+                onPhotoOpenChange={setStudioPhotoOpen}
+                onToast={pushToast}
+              />
+            )}
+            <VillaHudDock
+              povMode={snapshot.povMode ?? 'third-person'}
+              cameraPreset={cameraPreset}
+              anglesOpen={anglesOpen}
+              isDarkSky={isDarkSky}
+              glassSurface={glassSurface}
+              pillIdle={pillIdle}
+              pillActive={pillActive}
+              onToggleAngles={() => setAnglesOpen((open) => !open)}
+              onCloseAngles={() => setAnglesOpen(false)}
+              onSelectCameraPreset={(preset) => {
+                if (snapshot.povMode !== 'third-person') {
+                  controllerRef.current?.setPovMode('third-person');
+                }
+                handleCameraPreset(preset);
+              }}
+              onSelectPovMode={handleSetPovMode}
+              onWalkToMuseum={() => {
+                setClothingHudActive(false);
+                setActivityMode('window');
+                setCameraPreset('photos');
+                if (snapshot.povMode !== 'third-person') {
+                  controllerRef.current?.setPovMode('third-person');
+                }
+                controllerRef.current?.goToMuseum();
+              }}
+              onTriggerHaptic={onTriggerHaptic}
+            />
+          </>
         ) : null}
       </div>
 

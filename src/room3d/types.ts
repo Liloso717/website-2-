@@ -38,7 +38,19 @@ export type CameraPreset =
   | 'videos'
   | 'tv'
   | 'calendar'
-  | 'map';
+  | 'map'
+  | 'ugc'
+  | 'pool'
+  | 'ballpit'
+  | 'gym'
+  | 'run'
+  | 'selfie'
+  | 'cereal'
+  | 'mancave'
+  | 'truck';
+
+/** The props Biggs can shoot content on in the UGC studio */
+export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave';
 
 /** Parts of the site that open over the villa */
 export type VillaPage = 'bio' | 'media' | 'calendar';
@@ -81,6 +93,8 @@ export interface RoomSceneStateSnapshot {
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
   holdingBookingFolder?: boolean;
+  /** The studio prop he's on, ready to be photographed */
+  studioSet?: StudioSet | null;
   usingPhone?: boolean;
   phoneUnlocked?: boolean;
   writingBooking?: boolean;
