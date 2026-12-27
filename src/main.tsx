@@ -24,6 +24,23 @@ if (import.meta.env.DEV) {
   );
 }
 
+// Strip temporary cache-busting parameter after chunk recovery reload
+if (typeof window !== 'undefined') {
+  try {
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.searchParams.has('_r')) {
+      currentUrl.searchParams.delete('_r');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
+      );
+    }
+  } catch {
+    // Ignore history cleanup errors in restricted iframes
+  }
+}
+
 // Recover cleanly if Vite or Safari reports a stale chunk / module script import error
 if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', (event) => {

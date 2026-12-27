@@ -75,7 +75,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     try {
       renderer = new THREE.WebGLRenderer({
         alpha: true,
-        antialias: !isMobile && !isSoftware,
+        antialias: !isSoftware,
         preserveDrawingBuffer: true,
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
@@ -91,7 +91,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     renderer.shadowMap.enabled = !isMobile && !isSoftware;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setPixelRatio(
-      isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.35 : 2)
+      isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2)
     );
     const canvas = renderer.domElement;
     canvas.dataset[BIGGS_3D_CANVAS] = '';
@@ -106,8 +106,8 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     roomEnv.dispose();
     pmrem.dispose();
     scene.environment = room.texture;
-    scene.environmentIntensity = 0.4;
-    const key = new THREE.DirectionalLight(0xfff4e4, 2.1);
+    scene.environmentIntensity = 0.65;
+    const key = new THREE.DirectionalLight(0xfff4e4, 2.15);
     key.position.set(2.2, 3.6, 4.4);
     key.castShadow = !isMobile && !isSoftware;
     key.shadow.mapSize.set(1024, 1024);
@@ -116,22 +116,31 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     key.shadow.normalBias = 0.012;
     key.shadow.radius = 3;
     key.target.position.set(0, 0.88, 0);
-    const rim = new THREE.DirectionalLight(0xcfe8ff, 1.2);
+    const fill = new THREE.DirectionalLight(0xeef4ff, 0.55);
+    fill.position.set(-2.4, 1.8, 3.2);
+    const rim = new THREE.DirectionalLight(0xcfe8ff, 1.35);
     rim.position.set(-2.6, 2.6, -2.8);
-    scene.add(key, key.target, rim, new THREE.HemisphereLight(0xffffff, 0x9a8c7a, 1.0));
+    scene.add(key, key.target, fill, rim, new THREE.HemisphereLight(0xffffff, 0x9a8c7a, 0.9));
 
     // The turntable he stands on
     const deck = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.435, 0.035, 56),
-      new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.75 })
+      new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.72 })
     );
     deck.position.y = -0.0185;
+    deck.receiveShadow = true;
     const band = new THREE.Mesh(
       new THREE.TorusGeometry(0.424, 0.006, 8, 72),
-      new THREE.MeshStandardMaterial({ color: 0x17938e, roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ color: 0x17938e, roughness: 0.36, metalness: 0.15 })
     );
     band.rotation.x = Math.PI / 2;
     band.position.y = -0.004;
+    const goldRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.436, 0.0045, 8, 72),
+      new THREE.MeshStandardMaterial({ color: 0xd8b15a, roughness: 0.22, metalness: 0.9 })
+    );
+    goldRim.rotation.x = Math.PI / 2;
+    goldRim.position.y = -0.032;
     const shade = document.createElement('canvas');
     shade.width = shade.height = 128;
     const sctx = shade.getContext('2d');
@@ -150,7 +159,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.set(0, 0.001, 0.02);
     const spinner = new THREE.Group();
-    spinner.add(deck, band, shadow);
+    spinner.add(deck, band, goldRim, shadow);
     scene.add(spinner);
 
     const { root, joints } = buildBiggsJoints();
@@ -253,7 +262,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     canvas.addEventListener('webglcontextlost', lost);
 
     void loadBiggsBody(root, joints, {
-      maxTextureSize: isMobile || isSoftware ? 512 : 1024,
+      maxTextureSize: isSoftware ? 512 : isMobile ? 1024 : 2048,
     }).then((loaded) => {
       if (disposed) {
         loaded?.dispose();
@@ -280,7 +289,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
       dresserRef.current?.dispose();
       dresserRef.current = null;
       body?.dispose();
-      [deck, band, shadow].forEach((m) => {
+      [deck, band, goldRim, shadow].forEach((m) => {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
       });

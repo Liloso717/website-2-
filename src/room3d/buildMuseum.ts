@@ -406,7 +406,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
             return;
           }
           tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = isMobileOrLowMemDevice() ? 2 : 4;
+          tex.anisotropy = isMobileOrLowMemDevice() ? 4 : 8;
           material.map = tex;
           material.color.set(0xffffff);
           material.needsUpdate = true;

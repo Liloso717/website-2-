@@ -172,6 +172,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     color: 0xbdd4df,
     roughness: 0.06,
     metalness: 0.05,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.15,
     transparent: true,
     opacity: 0.24,
     transmission: 0.0,
@@ -183,6 +186,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     color: 0x8fb4b8,
     roughness: 0.08,
     metalness: 0.06,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 1.0,
     transparent: true,
     opacity: 0.36,
     depthWrite: false,
@@ -195,18 +201,24 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
   const oakFloorMat = new THREE.MeshStandardMaterial({
     map: textures.oakWood,
-    roughness: 0.64,
+    bumpMap: textures.oakBump,
+    bumpScale: 0.014,
+    roughness: 0.56,
     metalness: 0.04,
   });
   const walnutMat = new THREE.MeshStandardMaterial({
     color: 0x5c3c24,
-    roughness: 0.52,
+    roughness: 0.48,
     metalness: 0.06,
   });
-  const showroomFloorMat = new THREE.MeshStandardMaterial({
+  const showroomFloorMat = new THREE.MeshPhysicalMaterial({
     map: textures.showroomFloor,
-    roughness: 0.34,
+    bumpMap: textures.showroomFloorBump,
+    bumpScale: 0.012,
+    roughness: 0.28,
     metalness: 0.06,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.24,
   });
   const monogramWallMat = new THREE.MeshStandardMaterial({
     map: textures.biggsMonogramWall,
@@ -388,10 +400,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   mirrorFrame.position.z = 0.02;
   const mirrorGlass = new THREE.Mesh(
     new THREE.PlaneGeometry(0.8, 1.84),
-    new THREE.MeshStandardMaterial({
-      color: 0xdbe7f2,
-      roughness: 0.05,
-      metalness: 0.95,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe4eef6,
+      roughness: 0.04,
+      metalness: 0.96,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.4,
     })
   );
   mirrorGlass.position.z = 0.055;
@@ -536,7 +551,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   const sideMirrorGlass = new THREE.Mesh(
     new THREE.PlaneGeometry(0.68, 1.72),
-    new THREE.MeshStandardMaterial({ color: 0xdbe7f2, roughness: 0.05, metalness: 0.95 })
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe4eef6,
+      roughness: 0.04,
+      metalness: 0.96,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.4,
+    })
   );
   sideMirrorGlass.position.z = 0.052;
   sideMirrorGroup.add(sideMirrorGlass);

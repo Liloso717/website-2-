@@ -16,7 +16,7 @@ const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
 
 function getPhotoSize(): number {
-  return isMobileOrLowMemDevice() ? 512 : 768;
+  return isMobileOrLowMemDevice() ? 768 : 1024;
 }
 
 export type MerchPart = 'top' | 'bottom' | 'under' | 'head';
@@ -204,8 +204,8 @@ interface ExtractedShape {
 async function extractShapes(wantedKeys: Set<string>): Promise<Map<string, ExtractedShape>> {
   const buf = await loadClothesBuffer();
   const isMobile = isMobileOrLowMemDevice();
-  const maxMapSize = isMobile ? 256 : 512;
-  const anisotropy = isMobile ? 2 : 4;
+  const maxMapSize = isMobile ? 512 : 768;
+  const anisotropy = isMobile ? 4 : 8;
 
   return new Promise<Map<string, ExtractedShape>>((resolve, reject) => {
     new GLTFLoader().parse(
@@ -367,7 +367,7 @@ function sewMerch(itemId: string, face: Face, photo: Photo, shape: ExtractedShap
   const map = new THREE.CanvasTexture(photo.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.flipY = false;
-  map.anisotropy = isMobileOrLowMemDevice() ? 2 : 4;
+  map.anisotropy = isMobileOrLowMemDevice() ? 4 : 8;
   const mesh = new THREE.SkinnedMesh(
     shape.geometry,
     new THREE.MeshStandardMaterial({
@@ -451,7 +451,6 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
   let turn = 0;
   let worn: THREE.SkinnedMesh[] = [];
   let count = 0;
-  const isMobile = isMobileOrLowMemDevice();
   const reach = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.7);
 
   return {
@@ -537,7 +536,8 @@ export function createMerchDresser(root: THREE.Object3D, body: BiggsBody): Merch
           usedShapeKeys.add(key);
           const mesh = sewMerch(entry.item.itemId, face, photo, shape, body.bones);
           mesh.boundingSphere = reach;
-          mesh.castShadow = !isMobile;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
           return mesh;
         });
         ready.push({ item: entry.item, meshes });

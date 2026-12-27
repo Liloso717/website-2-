@@ -47,14 +47,16 @@ export interface DrawnSurface {
 /** A flat surface painted on a canvas: signs, screens and title cards. Reads the same in any light. */
 export function drawnSurface(width: number, height: number, transparent = false): DrawnSurface {
   const isMobile = isMobileOrLowMemDevice();
-  const scale = isMobile && Math.max(width, height) >= 512 ? 0.5 : 1;
+  const maxDim = isMobile ? 1024 : 2048;
+  const largest = Math.max(width, height);
+  const scale = largest > maxDim ? maxDim / largest : 1;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext('2d');
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = isMobile ? 2 : 4;
+  map.anisotropy = isMobile ? 4 : 8;
   const material = new THREE.MeshBasicMaterial({ map, transparent, toneMapped: false });
   let gone = false;
   material.addEventListener('dispose', () => {

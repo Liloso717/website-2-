@@ -46,7 +46,14 @@ import type {
   VillaPage,
   WeatherMode,
 } from '../room3d/types';
-import type { VillaExhibitSelection } from '../room3d/museumCatalog';
+import {
+  ALL_VILLA_CAMERA_SPOTS,
+  CORNER_CAMERA_PRESETS,
+  getLabelForCameraPreset,
+  getZoneForCameraPreset,
+  ROOM_CORNER_FOR_ZONE,
+  type VillaExhibitSelection,
+} from '../room3d/museumCatalog';
 import { fetchSocialMetrics } from '../services/socialStats';
 import { watchLiveSchedule } from '../services/liveSchedule';
 import { fetchWallVideos, type WallVideo } from '../services/villaMedia';
@@ -1197,6 +1204,47 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setCameraPreset(preset);
   };
 
+  const handleStepCameraAngle = (delta: -1 | 1) => {
+    onTriggerHaptic?.(6);
+    if (snapshot.povMode !== 'third-person') {
+      controllerRef.current?.setPovMode('third-person');
+    }
+    const idx = ALL_VILLA_CAMERA_SPOTS.findIndex((s) => s.id === cameraPreset);
+    const baseIdx = idx >= 0 ? idx : 0;
+    const nextSpot =
+      ALL_VILLA_CAMERA_SPOTS[
+        (baseIdx + delta + ALL_VILLA_CAMERA_SPOTS.length) % ALL_VILLA_CAMERA_SPOTS.length
+      ];
+    if (!nextSpot) return;
+    setCameraPreset(nextSpot.id);
+    controllerRef.current?.setCameraPreset(nextSpot.id);
+    pushToast(`Camera · ${nextSpot.label}`);
+  };
+
+  const handleCycleCornerAngle = () => {
+    onTriggerHaptic?.(6);
+    if (snapshot.povMode !== 'third-person') {
+      controllerRef.current?.setPovMode('third-person');
+    }
+    const cornerIdx = CORNER_CAMERA_PRESETS.findIndex((c) => c.id === cameraPreset);
+    let nextPreset: CameraPreset;
+    if (cornerIdx >= 0) {
+      nextPreset = CORNER_CAMERA_PRESETS[(cornerIdx + 1) % CORNER_CAMERA_PRESETS.length].id;
+    } else {
+      const zone = getZoneForCameraPreset(cameraPreset);
+      const roomCorner = ROOM_CORNER_FOR_ZONE[zone];
+      if (zone !== 'outside' && cameraPreset !== roomCorner) {
+        nextPreset = roomCorner;
+      } else {
+        nextPreset = CORNER_CAMERA_PRESETS[0].id;
+      }
+    }
+    setCameraPreset(nextPreset);
+    controllerRef.current?.setCameraPreset(nextPreset);
+    const cornerMeta = CORNER_CAMERA_PRESETS.find((c) => c.id === nextPreset);
+    pushToast(cornerMeta ? cornerMeta.label : `${getLabelForCameraPreset(nextPreset)}`);
+  };
+
   const handleFloorToggle = () => {
     onTriggerHaptic?.(8);
     const targetFloor = snapshot.floor === 'downstairs' ? 'upstairs' : 'downstairs';
@@ -1347,6 +1395,24 @@ export function BiggsRoom3DModal({
     }
     if (e.key === '3') {
       handleSetPovMode('third-person');
+      return;
+    }
+    if (e.key.toLowerCase() === 'v') {
+      const order: ShowroomPovMode[] = ['third-person', 'second-person', 'first-person'];
+      const curr = snapshot.povMode ?? 'third-person';
+      handleSetPovMode(order[(order.indexOf(curr) + 1) % order.length]);
+      return;
+    }
+    if (e.key.toLowerCase() === 'c') {
+      handleCycleCornerAngle();
+      return;
+    }
+    if (e.key === '[') {
+      handleStepCameraAngle(-1);
+      return;
+    }
+    if (e.key === ']') {
+      handleStepCameraAngle(1);
       return;
     }
     if (e.key.toLowerCase() === 'h') {
@@ -2132,6 +2198,8 @@ export function BiggsRoom3DModal({
                 }
                 handleCameraPreset(preset);
               }}
+              onStepCameraAngle={handleStepCameraAngle}
+              onCycleCornerAngle={handleCycleCornerAngle}
               onSelectPovMode={handleSetPovMode}
               onWalkToMuseum={() => {
                 setClothingHudActive(false);

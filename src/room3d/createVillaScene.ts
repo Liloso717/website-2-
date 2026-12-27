@@ -441,12 +441,15 @@ const TIME_PALETTES: Record<
   Exclude<TimeOfDayMode, 'live'>,
   {
     bgTop: number;
+    bgHorizon: number;
     hemiSky: number;
     hemiGround: number;
     hemiIntensity: number;
     sunColor: number;
     sunIntensity: number;
     sunPos: [number, number, number];
+    rimColor: number;
+    rimIntensity: number;
     interiorBoost: number;
     exteriorBoost: number;
     carLightsOn: boolean;
@@ -455,13 +458,16 @@ const TIME_PALETTES: Record<
   }
 > = {
   morning: {
-    bgTop: 0xd9e6f4,
+    bgTop: 0xb7d4f0,
+    bgHorizon: 0xf4e4cf,
     hemiSky: 0xfff0dd,
     hemiGround: 0x8b8278,
     hemiIntensity: 1.05,
     sunColor: 0xffe4be,
-    sunIntensity: 1.9,
+    sunIntensity: 1.95,
     sunPos: [14, 15, 11],
+    rimColor: 0xffe8c7,
+    rimIntensity: 0.44,
     interiorBoost: 0.72,
     exteriorBoost: 0.35,
     carLightsOn: false,
@@ -469,46 +475,55 @@ const TIME_PALETTES: Record<
     exposure: 1.08,
   },
   afternoon: {
-    bgTop: 0xdce5f0,
+    bgTop: 0xa9c9eb,
+    bgHorizon: 0xe6eff8,
     hemiSky: 0xeef5ff,
     hemiGround: 0x8f887d,
     hemiIntensity: 1.15,
     sunColor: 0xfff8ec,
-    sunIntensity: 2.05,
+    sunIntensity: 2.1,
     sunPos: [-9, 19, 14],
+    rimColor: 0xdbeaff,
+    rimIntensity: 0.48,
     interiorBoost: 0.95,
     exteriorBoost: 0.25,
     carLightsOn: false,
     starsOpacity: 0,
-    exposure: 1.06,
+    exposure: 1.07,
   },
   sunset: {
-    bgTop: 0x3b334f,
+    bgTop: 0x262140,
+    bgHorizon: 0xe6845e,
     hemiSky: 0xffa776,
     hemiGround: 0x453b4a,
-    hemiIntensity: 0.75,
+    hemiIntensity: 0.78,
     sunColor: 0xff8b4d,
-    sunIntensity: 1.75,
+    sunIntensity: 1.82,
     sunPos: [-17, 7, 10],
-    interiorBoost: 1.45,
-    exteriorBoost: 1.25,
+    rimColor: 0xffa66b,
+    rimIntensity: 0.58,
+    interiorBoost: 1.48,
+    exteriorBoost: 1.28,
     carLightsOn: true,
-    starsOpacity: 0.35,
-    exposure: 1.02,
+    starsOpacity: 0.38,
+    exposure: 1.04,
   },
   night: {
-    bgTop: 0x0d1424,
+    bgTop: 0x060b16,
+    bgHorizon: 0x162442,
     hemiSky: 0x4b6399,
     hemiGround: 0x191d29,
-    hemiIntensity: 0.42,
+    hemiIntensity: 0.44,
     sunColor: 0x99b8ff,
-    sunIntensity: 0.75,
+    sunIntensity: 0.78,
     sunPos: [-12, 16, 9],
-    interiorBoost: 1.85,
-    exteriorBoost: 1.95,
+    rimColor: 0x6f94d8,
+    rimIntensity: 0.24,
+    interiorBoost: 1.9,
+    exteriorBoost: 2.0,
     carLightsOn: true,
     starsOpacity: 0.95,
-    exposure: 1.05,
+    exposure: 1.06,
   },
 };
 
@@ -523,6 +538,26 @@ interface CameraView {
 }
 
 const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
+  'corner-fl': {
+    pos: new THREE.Vector3(-12.2, 9.2, 15.4),
+    target: new THREE.Vector3(-0.2, 2.35, 0.4),
+    fit: [14.8, 10.2],
+  },
+  'corner-fr': {
+    pos: new THREE.Vector3(14.4, 8.8, 13.8),
+    target: new THREE.Vector3(0.4, 2.35, 0.2),
+    fit: [14.6, 10.2],
+  },
+  'corner-br': {
+    pos: new THREE.Vector3(13.8, 9.2, -13.6),
+    target: new THREE.Vector3(0.0, 2.45, -0.4),
+    fit: [14.8, 10.2],
+  },
+  'corner-bl': {
+    pos: new THREE.Vector3(-13.6, 9.2, -13.4),
+    target: new THREE.Vector3(-0.4, 2.45, -0.4),
+    fit: [14.8, 10.2],
+  },
   front: {
     pos: new THREE.Vector3(-0.2, 4.2, 16),
     target: new THREE.Vector3(-0.2, 3.1, 0),
@@ -538,6 +573,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     target: new THREE.Vector3(-0.2, 1.5, 0.8),
     fit: [15, 13],
   },
+  'shop-corner': {
+    pos: new THREE.Vector3(5.32, 2.7, 1.46),
+    target: new THREE.Vector3(1.5, 1.18, -2.1),
+    fit: [4.5, 3.05],
+    inside: true,
+  },
   rack: {
     pos: new THREE.Vector3(2.6, 1.95, -2.2),
     target: new THREE.Vector3(3.25, 1.22, 0.72),
@@ -548,6 +589,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(2.9, 2.2, 0.35),
     target: new THREE.Vector3(2.75, 1.42, -3.4),
     fit: [4.4, 3.2],
+    inside: true,
+  },
+  'loft-corner': {
+    pos: new THREE.Vector3(5.32, 6.06, 1.44),
+    target: new THREE.Vector3(1.55, 4.65, -2.05),
+    fit: [4.55, 3.15],
     inside: true,
   },
   studio: {
@@ -598,11 +645,23 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [2.55, 3.1],
     inside: true,
   },
+  'museum-corner': {
+    pos: new THREE.Vector3(-1.08, 6.02, 0.84),
+    target: new THREE.Vector3(-5.25, 4.92, -2.55),
+    fit: [4.35, 3.05],
+    inside: true,
+  },
   // In the studio, each view starts just in front of its prop, past anything that would be in the way
   ugc: {
     pos: new THREE.Vector3(-2.3, 1.75, -1.2),
     target: new THREE.Vector3(-5, 1.38, -1.2),
     fit: [4.5, 3.3],
+    inside: true,
+  },
+  'studio-corner': {
+    pos: new THREE.Vector3(-1.05, 2.72, 1.12),
+    target: new THREE.Vector3(-4.85, 1.12, -2.15),
+    fit: [4.65, 3.15],
     inside: true,
   },
   pool: {
@@ -713,7 +772,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGpu && !isMobile,
+      antialias: !isSoftwareGpu,
       alpha: false,
       powerPreference: isMobile ? 'default' : 'high-performance',
     });
@@ -731,12 +790,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.35, 1.15, 1]
+      ? [1.4, 1.2, 1]
       : [2, 1.5, 1.25, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
   // A resting view is always drawn sharper than a moving one, capped on mobile to avoid GPU OOM & hitches
-  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [1.5, 1.25, 1] : [2]).map((q) => Math.min(screenRatio, q));
+  const STILL_STEPS = (isSoftwareGpu ? [1] : isMobile ? [1.75, 1.5, 1.25] : [2]).map((q) => Math.min(screenRatio, q));
   let stillStep = Math.min(quality, STILL_STEPS.length - 1);
   renderer.setPixelRatio(RATIO_STEPS[quality]);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
@@ -746,12 +805,44 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = !isSoftwareGpu;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.07;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xdce5f0);
+  // Lightweight architectural vertical sky gradient backdrop (works cleanly in both Ortho & Perspective)
+  const skyCanvas = document.createElement('canvas');
+  skyCanvas.width = 4;
+  skyCanvas.height = 256;
+  const skyCtx = skyCanvas.getContext('2d');
+  const skyTexture = new THREE.CanvasTexture(skyCanvas);
+  skyTexture.colorSpace = THREE.SRGBColorSpace;
+  skyTexture.minFilter = THREE.LinearFilter;
+  skyTexture.magFilter = THREE.LinearFilter;
+  skyTexture.generateMipmaps = false;
+  let lastSkyTopHex = -1;
+  let lastSkyHorizonHex = -1;
+  const paintSkyBackdrop = (topColor: THREE.Color, horizonColor: THREE.Color) => {
+    const topHex = topColor.getHex();
+    const horizonHex = horizonColor.getHex();
+    if (topHex === lastSkyTopHex && horizonHex === lastSkyHorizonHex) return;
+    lastSkyTopHex = topHex;
+    lastSkyHorizonHex = horizonHex;
+    if (!skyCtx) return;
+    const grad = skyCtx.createLinearGradient(0, 0, 0, skyCanvas.height);
+    const mid = topColor.clone().lerp(horizonColor, 0.48);
+    grad.addColorStop(0, `#${topColor.getHexString()}`);
+    grad.addColorStop(0.55, `#${mid.getHexString()}`);
+    grad.addColorStop(1, `#${horizonColor.getHexString()}`);
+    skyCtx.fillStyle = grad;
+    skyCtx.fillRect(0, 0, skyCanvas.width, skyCanvas.height);
+    skyTexture.needsUpdate = true;
+  };
+  const currentBgTop = new THREE.Color(0xa9c9eb);
+  const currentBgHorizon = new THREE.Color(0xe6eff8);
+  paintSkyBackdrop(currentBgTop, currentBgHorizon);
+  scene.background = skyTexture;
+
   // Something for glass, chrome, gold and car paint to reflect
   const buildReflections = () => {
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -763,7 +854,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
   let reflections = buildReflections();
   scene.environment = reflections.texture;
-  scene.environmentIntensity = 0.2;
+  scene.environmentIntensity = 0.34;
 
   const baseFrustumSize = 13.8;
   const getAspect = () =>
@@ -845,22 +936,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const hemiLight = new THREE.HemisphereLight(0xeef5ff, 0x8f887d, 1.15);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.05);
+  const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.1);
   sunLight.position.set(-9, 19, 14);
   sunLight.castShadow = true;
   const shadowRes = isMobile ? 1024 : 2048;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
-  sunLight.shadow.camera.left = -13;
-  sunLight.shadow.camera.right = 13;
-  sunLight.shadow.camera.top = 13;
-  sunLight.shadow.camera.bottom = -13;
+  sunLight.shadow.camera.left = -9.8;
+  sunLight.shadow.camera.right = 9.8;
+  sunLight.shadow.camera.top = 9.8;
+  sunLight.shadow.camera.bottom = -9.8;
   sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 55;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.025;
+  sunLight.shadow.camera.far = 48;
+  sunLight.shadow.bias = -0.0004;
+  sunLight.shadow.normalBias = 0.02;
+  sunLight.shadow.radius = 2.5;
   scene.add(sunLight);
 
-  const rimLight = new THREE.DirectionalLight(0xcfe4ff, 0.42);
+  const rimLight = new THREE.DirectionalLight(0xdbeaff, 0.48);
   rimLight.position.set(14, 10, -12);
   scene.add(rimLight);
 
@@ -3068,6 +3160,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       reflections = buildReflections();
       scene.environment = reflections.texture;
       for (const mat of shinyMaterials) mat.envMap = reflections.texture;
+      for (const mat of glossMaterials) mat.envMap = reflections.texture;
       renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
       if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
     } catch {
@@ -3127,11 +3220,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // =========================================================
   // ENVIRONMENT & CUTAWAY STATE APPLICATION
   // =========================================================
-  const targetBgColor = new THREE.Color(0xdce5f0);
+  const targetBgTopColor = new THREE.Color(0xa9c9eb);
+  const targetBgHorizonColor = new THREE.Color(0xe6eff8);
   const weatherTintColor = new THREE.Color();
+  const weatherHorizonTint = new THREE.Color();
   const targetHemiSky = new THREE.Color(0xeef5ff);
   const targetHemiGround = new THREE.Color(0x8f887d);
   const targetSunColor = new THREE.Color(0xfff8ec);
+  const targetRimColor = new THREE.Color(0xdbeaff);
   const targetSunPos = new THREE.Vector3(-9, 19, 14);
 
   function updateEnvironment(dt: number, elapsed: number) {
@@ -3142,33 +3238,45 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const isCloudy = weatherMode === 'cloudy';
     const weatherDim = isRain ? 0.52 : isCloudy ? 0.72 : 1.0;
 
-    targetBgColor.setHex(pal.bgTop);
+    targetBgTopColor.setHex(pal.bgTop);
+    targetBgHorizonColor.setHex(pal.bgHorizon);
     if (isRain) {
-      weatherTintColor.setHex(slot === 'night' ? 0x09101d : 0x6f7f91);
-      targetBgColor.lerp(weatherTintColor, 0.55);
+      weatherTintColor.setHex(slot === 'night' ? 0x070d18 : 0x5d6e80);
+      weatherHorizonTint.setHex(slot === 'night' ? 0x101c31 : 0x8a99a8);
+      targetBgTopColor.lerp(weatherTintColor, 0.58);
+      targetBgHorizonColor.lerp(weatherHorizonTint, 0.52);
     } else if (isCloudy) {
-      weatherTintColor.setHex(slot === 'night' ? 0x151e30 : 0x9fb0c2);
-      targetBgColor.lerp(weatherTintColor, 0.35);
+      weatherTintColor.setHex(slot === 'night' ? 0x111a2b : 0x8ea3b8);
+      weatherHorizonTint.setHex(slot === 'night' ? 0x1a2740 : 0xc6d3e0);
+      targetBgTopColor.lerp(weatherTintColor, 0.36);
+      targetBgHorizonColor.lerp(weatherHorizonTint, 0.32);
     }
 
     const lerpRate = Math.min(1, dt * 3.5);
-    // Low overall so walls keep their contrast; metal and car paint get a stronger share
-    const reflect = slot === 'night' ? 0.08 : slot === 'sunset' ? 0.15 : 0.2;
+    // Crisp reflections for chrome, gold, car paint, glass, and polished stone while walls keep architectural contrast
+    const reflect = slot === 'night' ? 0.14 : slot === 'sunset' ? 0.24 : 0.34;
     scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, reflect, lerpRate);
-    for (const mat of shinyMaterials) mat.envMapIntensity = scene.environmentIntensity * 2.6;
-    (scene.background as THREE.Color).lerp(targetBgColor, lerpRate);
+    for (const mat of shinyMaterials) mat.envMapIntensity = scene.environmentIntensity * 3.4;
+    for (const mat of glossMaterials) mat.envMapIntensity = scene.environmentIntensity * 2.4;
+    currentBgTop.lerp(targetBgTopColor, lerpRate);
+    currentBgHorizon.lerp(targetBgHorizonColor, lerpRate);
+    paintSkyBackdrop(currentBgTop, currentBgHorizon);
 
     targetHemiSky.setHex(pal.hemiSky);
     targetHemiGround.setHex(pal.hemiGround);
     hemiLight.color.lerp(targetHemiSky, lerpRate);
     hemiLight.groundColor.lerp(targetHemiGround, lerpRate);
-    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * 0.74 * (isRain ? 0.85 : 1), lerpRate);
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * 0.76 * (isRain ? 0.85 : 1), lerpRate);
 
     targetSunColor.setHex(pal.sunColor);
     sunLight.color.lerp(targetSunColor, lerpRate);
     sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, pal.sunIntensity * weatherDim, lerpRate);
     targetSunPos.set(...pal.sunPos);
     sunLight.position.lerp(targetSunPos, lerpRate);
+
+    targetRimColor.setHex(pal.rimColor);
+    rimLight.color.lerp(targetRimColor, lerpRate);
+    rimLight.intensity = THREE.MathUtils.lerp(rimLight.intensity, pal.rimIntensity * (isRain ? 0.72 : 1), lerpRate);
 
     renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, pal.exposure, lerpRate);
 
@@ -3270,14 +3378,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let disposed = false;
 
   const shinyMaterials = new Set<any>();
+  const glossMaterials = new Set<any>();
+  const registerReflectiveMaterial = (mat: any) => {
+    if (!mat?.isMeshStandardMaterial) return;
+    if (mat.metalness >= 0.5 || (mat.clearcoat ?? 0) >= 0.5) {
+      mat.envMap = reflections.texture;
+      shinyMaterials.add(mat);
+    } else if (mat.roughness <= 0.28 || mat.transparent || mat.name === 'gloss' || mat.name === 'stone') {
+      mat.envMap = reflections.texture;
+      glossMaterials.add(mat);
+    }
+  };
   scene.traverse((obj: any) => {
     for (const mat of [obj.material].flat()) {
-      if (mat?.isMeshStandardMaterial && !mat.transparent && mat.metalness >= 0.55) {
-        mat.envMap = reflections.texture;
-        shinyMaterials.add(mat);
-      }
+      registerReflectiveMaterial(mat);
     }
   });
+  registerReflectiveMaterial(cars.glass);
 
   // ---------- Lighter to draw ----------
   const audio = villa.audioProps;
@@ -3312,11 +3429,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       lamp: villa.emissiveWarmMaterials[0],
     },
     onReady: (materials) => {
-      materials.forEach((mat) => {
-        if (mat.metalness < 0.55) return;
-        mat.envMap = reflections.texture;
-        shinyMaterials.add(mat);
-      });
+      materials.forEach((mat) => registerReflectiveMaterial(mat));
       if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
     },
   });
@@ -4572,6 +4685,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       starMat.dispose();
       rainGeo.dispose();
       rainMat.dispose();
+      skyTexture.dispose();
+      releaseCanvas(skyCanvas);
       reflections.dispose();
       renderer.dispose();
       releaseCanvas(renderer.domElement);

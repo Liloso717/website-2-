@@ -72,7 +72,9 @@ const BALL_COLORS = [0x17a6a0, 0xf4d482, 0xffffff, 0xff7a59, 0x0f6b52, 0xf59bb4]
 /** A picture painted once for a lit surface */
 function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
   const isMobile = isMobileOrLowMemDevice();
-  const scale = isMobile && Math.max(w, h) >= 256 ? 0.5 : 1;
+  const maxDim = isMobile ? 512 : 1024;
+  const largest = Math.max(w, h);
+  const scale = largest > maxDim ? maxDim / largest : 1;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
@@ -83,7 +85,7 @@ function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: 
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = isMobile ? 2 : 4;
+  map.anisotropy = isMobile ? 4 : 8;
   map.addEventListener('dispose', () => releaseCanvas(canvas));
   return map;
 }
