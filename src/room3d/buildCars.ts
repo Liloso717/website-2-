@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildDually } from './buildDually';
 import { softBox } from './softBox';
 
 export interface DrivewayCarsHandle {
@@ -55,7 +56,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   // Parked left on cobblestone driveway with generous spacing (IMG_4312!)
   // =========================================================
   const maybach = new THREE.Group();
-  maybach.position.set(-4.85, 0.02, 2.82);
+  maybach.position.set(-4.62, 0.02, 3.18);
   maybach.rotation.y = 0.52;
   maybach.userData.carName = 'Maybach Two-Tone';
 
@@ -300,6 +301,15 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
 
   carClickTargets.push(supercar);
   group.add(supercar);
+
+  // =========================================================
+  // TRUCK: LIFTED DUALLY, parked outside the UGC studio to shoot with
+  // =========================================================
+  const dually = buildDually({ glass: tintedGlassMat, chrome: chromeMat, head: mHeadMat, tail: mTailMat });
+  dually.position.set(-6.12, 0.02, 4.32);
+  dually.rotation.y = 0.52;
+  carClickTargets.push(dually);
+  group.add(dually);
 
   return {
     group,

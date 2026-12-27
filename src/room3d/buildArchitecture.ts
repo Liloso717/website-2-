@@ -11,6 +11,7 @@ import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall';
 import { buildStorefrontSign } from './buildStorefrontSign';
+import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -32,7 +33,8 @@ export interface InteractiveZoneHit {
     | 'link'
     | 'exhibit'
     | 'tv'
-    | 'museumBench';
+    | 'museumBench'
+    | 'studio';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
   to?: string;
@@ -67,6 +69,7 @@ export interface VillaArchitectureHandle {
   scheduleWall: ScheduleWallHandle;
   museum: MuseumHandle;
   cornerTv: CornerTvHandle;
+  studio: UgcStudioHandle;
   videoReel: VideoReelHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
@@ -301,16 +304,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Left wing concrete back & side enclosure (Garage + Entry)
   group.add(
     shadowBox(6.4, 3.18, 0.32, concreteMidMat, -3.7, 1.61, -3.76),
-    shadowBox(0.32, 3.18, 5.2, concreteMidMat, -6.76, 1.61, -1.2),
-    // Recessed garage wall
-    shadowBox(3.7, 3.18, 0.25, concreteMidMat, -4.85, 1.61, 0.35),
-    // Charcoal sectional garage door
-    shadowBox(2.95, 2.45, 0.12, darkMetalMat, -4.85, 1.24, 0.48)
+    shadowBox(0.32, 3.18, 5.2, concreteMidMat, -6.76, 1.61, -1.2)
   );
-  // Horizontal grooves on garage door
-  for (let i = 0; i < 4; i++) {
-    group.add(shadowBox(2.96, 0.03, 0.14, mullionMat, -4.85, 0.55 + i * 0.56, 0.49, false, false));
-  }
+  // The front of this wing is the UGC studio's glass, where the garage door used to be
 
   // Cantilevered concrete carport beam extending left (iconic detail in IMG_4312)
   group.add(shadowBox(4.8, 0.28, 3.2, concreteLightMat, -5.0, 3.26, 0.3));
@@ -353,7 +349,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Partition pillar between entrance & glass showroom
   group.add(shadowBox(0.45, 3.18, 0.52, concreteMidMat, -0.62, 1.61, 1.62));
-  group.add(shadowBox(0.26, 3.18, 5.2, interiorWallMat, -0.68, 1.61, -1.1));
+  // With a doorway behind the stairs to the UGC studio, right under the museum's
+  group.add(
+    shadowBox(0.26, 3.18, 4.4, interiorWallMat, -0.68, 1.61, -0.7),
+    shadowBox(0.26, 0.85, 0.85, interiorWallMat, -0.68, 2.775, -3.3)
+  );
 
   // =========================================================
   // 3. GROUND FLOOR — BIGGS PRIVATE FASHION SHOWROOM
@@ -759,9 +759,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(mannequin, { action: 'showroom', label: 'Showroom Mannequin' }, interactables);
   group.add(mannequin);
 
-  // Potted Indoor Ficus Tree tucked cleanly left of the Glass Locker bays
+  // Potted Indoor Ficus Tree under the high end of the stairs
   const ficus = new THREE.Group();
-  ficus.position.set(0.22, 0.06, -3.28);
+  ficus.position.set(0.24, 0.06, -1.68);
+  ficus.scale.setScalar(0.92);
   const ficusPot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.46, 14), concreteMidMat);
   ficusPot.position.y = 0.23;
   const ficusTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 8), walnutMat);
@@ -917,6 +918,22 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel, 3.2);
   tagInteractable(cornerTv.group, { action: 'tv', label: 'W Club TV', to: 'media' }, interactables);
   group.add(cornerTv.group);
+  const studio = buildUgcStudio(
+    {
+      concrete: concreteMidMat,
+      black: mullionMat,
+      gold: brushedGoldMat,
+      chrome: chromeMat,
+      walnut: walnutMat,
+      glass: glassMat,
+      glow: warmGlowMat,
+    },
+    videoReel
+  );
+  studio.sets.forEach(({ object, set, label }) =>
+    tagInteractable(object, { action: 'studio', label, to: set }, interactables)
+  );
+  group.add(studio.group);
   // Concrete side cheek wall framing balcony & upstairs glass
   group.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
   // Frameless glass balcony balustrade (matching IMG_4312!)
@@ -1287,12 +1304,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     grassBlades,
     interactables,
     merchRack,
-    obstacles: [workTable, ficus, ...museum.obstacles],
+    obstacles: [workTable, ficus, ...museum.obstacles, ...studio.obstacles],
     bookingFolder,
     bioWall,
     scheduleWall,
     museum,
     cornerTv,
+    studio,
     videoReel,
     audioProps,
     lockerBays,
