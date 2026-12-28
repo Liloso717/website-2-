@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGltfLoader } from '../../utils/gltfLoader';
 
 /**
  * Wardrobe meshes modeled in Blender (scripts/blender/build_wardrobe_pieces.py)
@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  */
 
 // Bump ?v= whenever pieces.glb is rebuilt so phones skip the cached copy.
-export const BLENDER_PIECE_URL = '/assets/dressup-3d/pieces.glb?v=2';
+export const BLENDER_PIECE_URL = '/assets/dressup-3d/pieces.glb?v=3';
 
 const templates = new Map<string, THREE.Object3D>();
 let ready = false;
@@ -27,7 +27,7 @@ export function preloadBlenderPieces(): Promise<void> {
   if (pending) return pending;
   pending = new Promise((resolve) => {
     try {
-      const loader = new GLTFLoader();
+      const loader = createGltfLoader();
       loader.load(
         BLENDER_PIECE_URL,
         (gltf) => {

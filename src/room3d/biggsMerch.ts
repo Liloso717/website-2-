@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGltfLoader } from '../utils/gltfLoader';
 import { getShopCatalog, type ShopProduct } from '../services/shopifyShop';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 import type { BiggsBody, BodyArea } from './biggsBody';
@@ -11,7 +11,7 @@ import type { BiggsBody, BodyArea } from './biggsBody';
  */
 
 // Bump ?v= whenever merch.glb is rebuilt, so phones skip the cached copy.
-const CLOTHES_URL = '/assets/biggs-3d/merch.glb?v=2';
+const CLOTHES_URL = '/assets/biggs-3d/merch.glb?v=3';
 const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
 
@@ -208,7 +208,7 @@ async function extractShapes(wantedKeys: Set<string>): Promise<Map<string, Extra
   const anisotropy = isMobile ? 4 : 8;
 
   return new Promise<Map<string, ExtractedShape>>((resolve, reject) => {
-    new GLTFLoader().parse(
+    createGltfLoader().parse(
       buf.slice(0),
       '',
       (gltf) => {

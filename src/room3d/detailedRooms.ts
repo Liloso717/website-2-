@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGltfLoader } from '../utils/gltfLoader';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import { DEEPER } from './houseSize';
 import { lightForGallery } from './galleryLight';
@@ -12,11 +12,11 @@ import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 
 // Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
 const FILES = {
-  loft: '/assets/villa/furniture.glb?v=3',
-  showroom: '/assets/villa/showroom.glb?v=7',
-  outside: '/assets/villa/outside.glb?v=4',
-  studio: '/assets/villa/studio.glb?v=8',
-  museum: '/assets/villa/museum.glb?v=2',
+  loft: '/assets/villa/furniture.glb?v=4',
+  showroom: '/assets/villa/showroom.glb?v=8',
+  outside: '/assets/villa/outside.glb?v=5',
+  studio: '/assets/villa/studio.glb?v=9',
+  museum: '/assets/villa/museum.glb?v=3',
 };
 export type DetailArea = keyof typeof FILES;
 export const DETAIL_AREAS = Object.keys(FILES) as DetailArea[];
@@ -166,7 +166,7 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
 
   const fetchArea = (entry: (typeof areas)[number]) => {
     entry.asked = true;
-    new GLTFLoader().load(
+    createGltfLoader().load(
       FILES[entry.area],
       (gltf) => {
         if (disposed) {
