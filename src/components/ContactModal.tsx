@@ -174,7 +174,7 @@ export function ContactModal({
                 value={newsletterForm.email}
                 onChange={(e) => setNewsletterForm({ ...newsletterForm, email: e.target.value })}
                 placeholder="you@example.com"
-                className="w-full bg-black/70 border border-white/20 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white transition-colors"
+                className="w-full bg-black/70 border border-white/20 rounded-xl px-4 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-white transition-colors"
               />
             </div>
 
@@ -189,7 +189,7 @@ export function ContactModal({
                   value={newsletterForm.name}
                   onChange={(e) => setNewsletterForm({ ...newsletterForm, name: e.target.value })}
                   placeholder="e.g. @fanhandle"
-                  className="w-full bg-black/70 border border-white/20 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white transition-colors"
+                  className="w-full bg-black/70 border border-white/20 rounded-xl px-4 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-white transition-colors"
                 />
               </div>
 
@@ -202,7 +202,7 @@ export function ContactModal({
                   onChange={(e) =>
                     setNewsletterForm({ ...newsletterForm, interests: e.target.value })
                   }
-                  className="w-full bg-black border border-white/20 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-white"
+                  className="w-full bg-black border border-white/20 rounded-xl px-4 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-white"
                 >
                   <option value="All Updates & Drops">All Updates &amp; Drops</option>
                   <option value="4K Motion & Graphic Design Drops">

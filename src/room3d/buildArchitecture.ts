@@ -15,6 +15,7 @@ import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
+import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
 import { createVideoCovers } from './videoCovers';
@@ -40,6 +41,7 @@ export interface InteractiveZoneHit {
     | 'museumBench'
     | 'jewelry'
     | 'ad'
+    | 'mailbox'
     | 'studio';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
@@ -82,6 +84,7 @@ export interface VillaArchitectureHandle {
   jewelry: JewelryHandle;
   /** Billboards and signs for sponsors */
   adSpaces: AdSpacesHandle;
+  mailbox: MailboxHandle;
   /** The glass of the mirrors in the showroom and the gym */
   mirrors: MirrorSpec[];
   stairwayConfig: {
@@ -999,6 +1002,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   cutawayRoofGroup.add(adSpaces.billboard);
   group.add(adSpaces.others);
 
+  // At the curb, clear of the shop window and the cars
+  const mailbox = buildMailbox({ metal: mullionMat, gold: brushedGoldMat, concrete: concreteMidMat });
+  mailbox.group.position.set(2.5, 0.03, 5.55);
+  mailbox.group.rotation.y = -0.3;
+  mailbox.group.userData.navPassable = true;
+  tagInteractable(mailbox.group, { action: 'mailbox', label: 'Newsletter Mailbox' }, interactables);
+  group.add(mailbox.group);
+
   // Crisp cantilevered concrete eyebrow trim along front & right edges (IMG_4312!)
   group.add(
     shadowBox(10.0, 0.14, 0.28, concreteLightMat, 1.15, 3.34, 2.02),
@@ -1450,6 +1461,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     lockerBays,
     jewelry,
     adSpaces,
+    mailbox,
     mirrors: [
       { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
       { mesh: sideMirrorGlass, x0: -0.34, x1: 0.34, y0: -0.86, y1: 0.86, z: 0 },

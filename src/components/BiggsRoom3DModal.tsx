@@ -268,6 +268,7 @@ const PAGES: Record<VillaPage, { title: string; className: string }> = {
   bio: { title: 'Artist Bio', className: 'chrome-bio-modal text-[#F4F7FC]' },
   media: { title: 'Photo & Visuals', className: 'visuals-3d-modal text-[#181A2C]' },
   calendar: { title: 'Live Calendar', className: 'lg-calendar-modal text-[#11151E]' },
+  newsletter: { title: 'Newsletter', className: 'editorial-modal-surface text-white' },
 };
 
 function formatSizeLabel(itemId: string, size: string): string {

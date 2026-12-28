@@ -782,6 +782,11 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     target: new THREE.Vector3(5.5, 1.05, 3.3),
     fit: [2.2, 2.7],
   },
+  mailbox: {
+    pos: new THREE.Vector3(1.2, 2.2, 10.2),
+    target: new THREE.Vector3(2.5, 0.86, 5.55),
+    fit: [1.9, 2.3],
+  },
   'studio-banner': {
     pos: new THREE.Vector3(-4.6, 2.3, -1.2),
     target: new THREE.Vector3(-6.56, 2.15, -1.2),
@@ -1234,6 +1239,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const joystick = { x: 0, y: 0 };
   /** The joystick is moving him, so the view follows along */
   let steering = false;
+  /** Seconds until the newsletter comes up, once the mailbox has been tapped */
+  let mailboxOpens: number | null = null;
   /** The view has already come in close enough to see him since the last camera pick */
   let steerFramed = false;
   const markUserCameraNav = (holdMs = 420) => {
@@ -2931,6 +2938,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['book', 'Booking folder', 'Book Me', new THREE.Vector3(4.95, UPPER_Y, -0.42), [4.76, 4.99, 0.1]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, -0.24]],
       ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.36, -1.69]],
+      ['mail', 'Newsletter Mailbox', 'Get the newsletter', new THREE.Vector3(2.5, LOWER_Y, 5.55), [2.5, 1.62, 5.55]],
       ['waves', 'Indoor pool', 'Hop in the pool', studioStand('pool'), [-5.4, 1.75, -3.1]],
       ['balls', 'Ball pit and diving board', 'Dive in the ball pit', studioStand('dive'), [-5.75, 1.45, 0.1]],
       ['dumbbell', 'Treadmill', 'Run on the treadmill', studioStand('treadmill'), [-3.55, 1.72, -2.3]],
@@ -3315,6 +3323,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'exhibit'
         | 'jewelry'
         | 'ad'
+        | 'mailbox'
         | 'tv'
         | 'museumBench'
         | 'studio';
@@ -3421,6 +3430,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const spaceId = obj.userData.villaTo as VillaAdSpaceId;
         if (povMode === 'third-person') triggerCameraPreset(spaceId);
         options.onOpenAd?.(spaceId);
+        return true;
+      }
+      if (rawAction === 'mailbox') {
+        if (mailboxOpens !== null) return true;
+        if (povMode === 'third-person') triggerCameraPreset('mailbox');
+        villa.mailbox.open();
+        mailboxOpens = 1.15; // once the letter is out
         return true;
       }
       if (rawAction === 'jewelry') {
@@ -4062,6 +4078,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.cornerTv.group,
     villa.merchRack.group,
     villa.bookingFolder,
+    villa.mailbox.group,
     ...villa.scheduleWall.moving,
     ...villa.studio.moving,
     ...villa.mirrors.map((mirror) => mirror.mesh),
@@ -4191,6 +4208,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     pendingPickup !== null ||
     biggs.getCurrentClip() === 'dance' ||
     writing ||
+    villa.mailbox.isMoving() ||
     act !== null ||
     steering ||
     pressedKeys.size > 0;
@@ -4821,6 +4839,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.scheduleWall.update(dt);
     villa.studio.update(dt, elapsed, cutawayEnabled || studioInView());
     villa.audioProps.update(elapsed, runtimeSync.isPlayingMusic);
+    villa.mailbox.update(dt);
+    if (mailboxOpens !== null) {
+      mailboxOpens -= dt;
+      if (mailboxOpens <= 0) {
+        mailboxOpens = null;
+        options.onOpenPage?.('newsletter');
+      }
+    }
 
     // 3c. Automatic beat-synced dancing whenever website music is playing!
     const fpManualWalking =

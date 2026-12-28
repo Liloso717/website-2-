@@ -4209,6 +4209,75 @@ export default function App() {
     }
   };
 
+  // Bio, contact and newsletter, as their own pages or from the mailbox at the villa
+  const renderContactModal = (mode: 'bio' | 'Get in touch' | 'newsletter') => (
+    <ContactModal
+      mode={mode}
+      currentUser={currentUser}
+      calendarSuccessEvent={calendarSuccessEvent}
+      setCalendarSuccessEvent={setCalendarSuccessEvent}
+      copiedKey={copiedKey}
+      meetingForm={meetingForm}
+      setMeetingForm={setMeetingForm}
+      newsletterForm={newsletterForm}
+      setNewsletterForm={setNewsletterForm}
+      newsletterSubmitted={newsletterSubmitted}
+      setNewsletterSubmitted={setNewsletterSubmitted}
+      submittingNewsletter={submittingNewsletter}
+      onSubmitNewsletter={handleNewsletterSubmit}
+      setPendingBooking={setPendingBooking}
+      onSignInCalendar={async () => {
+        try {
+          await signInWithGoogleCalendar();
+        } catch {}
+      }}
+      onCopyEmail={copyEmail}
+      onNavigateModal={openModalView}
+      bioAnalyticsSlot={
+        mode === 'bio' ? (
+          <SiteAnalyticsModal
+            embeddedInVip
+            totalSiteVisits={totalSiteVisits}
+            activeHereNow={activeHereNow}
+            activePresenceRecords={activePresenceRecords}
+            dailyVisitHistory={dailyVisitHistory}
+            leaderboard={leaderboard}
+            recentTop10Lists={recentTop10Lists}
+            songRatings={songRatings}
+            musicBattles={musicBattles}
+            listenerProfile={listenerProfile}
+            liveListenSeconds={liveListenSeconds}
+            liveTracksPlayed={tracksPlayedCount}
+            currentTrackIndex={currentTrackIndex}
+            catalogTracks={catalogTracks}
+            initialTab={analyticsInitialTab}
+            onPlayTrackIndex={(idx) => {
+              selectSoundCloudTrack(idx, true);
+              setActiveModal('music');
+            }}
+            onSetVisitorCity={handleSetVisitorCity}
+            onOpenListenerAnalytics={() => {
+              setClubInitialTab('stats');
+              setWallInitialTab('profile');
+              setWallTabNavNonce((n) => n + 1);
+              setActiveModal('club');
+            }}
+            onNavigateModal={openModalView}
+            onTriggerHaptic={triggerHaptic}
+          />
+        ) : undefined
+      }
+      onShareSite={() =>
+        handleNativeOrSocialShare(
+          'Thewclubbiggs® · mrbiggs717o',
+          `Connect with mrbiggs717o & Thewclubbiggs® — ${catalogTracks.length}-track stream & Lookbook:`,
+          window.location.origin,
+          'site-share'
+        )
+      }
+    />
+  );
+
   // Photo & Visuals, as its own page or over the villa's museum with one photo or video open
   const renderLookbookModal = (onClose: () => void, initialItem?: string) => (
     <LookbookModal
@@ -5205,6 +5274,8 @@ export default function App() {
                         onTriggerHaptic={triggerHaptic}
                         onOpenBookMeWithDate={onBookDate}
                       />
+                    ) : page === 'newsletter' ? (
+                      renderContactModal('newsletter')
                     ) : (
                       <ArtistBioZine onNavigateModal={openModalView} />
                     )
@@ -5464,71 +5535,7 @@ export default function App() {
               {(activeModal === 'bio' ||
                 activeModal === 'Get in touch' ||
                 activeModal === 'newsletter') && (
-                <ContactModal
-                  mode={activeModal}
-                  currentUser={currentUser}
-                  calendarSuccessEvent={calendarSuccessEvent}
-                  setCalendarSuccessEvent={setCalendarSuccessEvent}
-                  copiedKey={copiedKey}
-                  meetingForm={meetingForm}
-                  setMeetingForm={setMeetingForm}
-                  newsletterForm={newsletterForm}
-                  setNewsletterForm={setNewsletterForm}
-                  newsletterSubmitted={newsletterSubmitted}
-                  setNewsletterSubmitted={setNewsletterSubmitted}
-                  submittingNewsletter={submittingNewsletter}
-                  onSubmitNewsletter={handleNewsletterSubmit}
-                  setPendingBooking={setPendingBooking}
-                  onSignInCalendar={async () => {
-                    try {
-                      await signInWithGoogleCalendar();
-                    } catch {}
-                  }}
-                  onCopyEmail={copyEmail}
-                  onNavigateModal={openModalView}
-                  bioAnalyticsSlot={
-                    activeModal === 'bio' ? (
-                      <SiteAnalyticsModal
-                        embeddedInVip
-                        totalSiteVisits={totalSiteVisits}
-                        activeHereNow={activeHereNow}
-                        activePresenceRecords={activePresenceRecords}
-                        dailyVisitHistory={dailyVisitHistory}
-                        leaderboard={leaderboard}
-                        recentTop10Lists={recentTop10Lists}
-                        songRatings={songRatings}
-                        musicBattles={musicBattles}
-                        listenerProfile={listenerProfile}
-                        liveListenSeconds={liveListenSeconds}
-                        liveTracksPlayed={tracksPlayedCount}
-                        currentTrackIndex={currentTrackIndex}
-                        catalogTracks={catalogTracks}
-                        initialTab={analyticsInitialTab}
-                        onPlayTrackIndex={(idx) => {
-                          selectSoundCloudTrack(idx, true);
-                          setActiveModal('music');
-                        }}
-                        onSetVisitorCity={handleSetVisitorCity}
-                        onOpenListenerAnalytics={() => {
-                          setClubInitialTab('stats');
-                          setWallInitialTab('profile');
-                          setWallTabNavNonce((n) => n + 1);
-                          setActiveModal('club');
-                        }}
-                        onNavigateModal={openModalView}
-                        onTriggerHaptic={triggerHaptic}
-                      />
-                    ) : undefined
-                  }
-                  onShareSite={() =>
-                    handleNativeOrSocialShare(
-                      'Thewclubbiggs® · mrbiggs717o',
-                      `Connect with mrbiggs717o & Thewclubbiggs® — ${catalogTracks.length}-track stream & Lookbook:`,
-                      window.location.origin,
-                      'site-share'
-                    )
-                  }
-                />
+                renderContactModal(activeModal)
               )}
               {activeModal === 'inbox' && (
                 <AdminInboxModal
