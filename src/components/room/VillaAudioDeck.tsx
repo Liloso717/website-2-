@@ -287,7 +287,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
                 onInteractionGesture?.('press');
                 onTogglePlay(e);
               }}
-              className="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer transition-colors shadow-sm"
+              className="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer transition-colors shadow-sm"
               aria-label={isPlaying ? 'Pause song' : 'Play song'}
             >
               {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
@@ -538,7 +538,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
               onInteractionGesture?.('press');
               onToggleShuffle();
             }}
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-gradient-to-b from-[#e2e7ef] to-[#c4ccd8] border border-slate-400/70 hover:brightness-105 active:scale-95 transition-all cursor-pointer shadow-inner"
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-gradient-to-b from-[#e2e7ef] to-[#c4ccd8] border border-slate-400/70 hover:brightness-105 active:scale-95 transition-all cursor-pointer shadow-inner"
             title="Play / Pause (Double-click for Shuffle)"
             aria-label="Center Select Button"
           />
