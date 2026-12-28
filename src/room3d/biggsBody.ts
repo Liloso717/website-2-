@@ -8,7 +8,7 @@ import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePe
  */
 
 // Bump ?v= whenever body.glb is rebuilt, so phones skip the cached copy.
-const BODY_URL = '/assets/biggs-3d/body.glb?v=4';
+const BODY_URL = '/assets/biggs-3d/body.glb?v=5';
 
 export type BodyArea = 'Belly' | 'Chest' | 'Deltoid' | 'Arm' | 'Shorts' | 'Leg' | 'Shoe';
 

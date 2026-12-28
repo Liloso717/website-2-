@@ -11,20 +11,19 @@
  *
  * Pipeline per model: dequantize -> meshopt (high). Dequantizing first
  * is critical: meshopt's quantize step collapses the pre-quantized
- * villa geometry if it runs on the raw files. body.glb textures are
- * additionally capped at 1024px.
+ * villa geometry if it runs on the raw files. Textures are left at
+ * full resolution (Mike's call — no graphics downgrade).
  *
  * Idempotent: models already carrying EXT_meshopt_compression are
  * skipped. Any failure throws and fails the build loudly rather than
  * silently shipping heavy (or broken) models.
  */
 import { readdirSync, statSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dequantize, meshopt, textureCompress } from '@gltf-transform/functions';
+import { dequantize, meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import sharp from 'sharp';
 
 const DIST_ASSETS = join(process.cwd(), 'dist', 'assets');
 
@@ -66,11 +65,7 @@ for (const path of models) {
     continue;
   }
 
-  const transforms = [];
-  if (basename(path) === 'body.glb') {
-    transforms.push(textureCompress({ encoder: sharp, resize: [1024, 1024] }));
-  }
-  transforms.push(dequantize(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+  const transforms = [dequantize(), meshopt({ encoder: MeshoptEncoder, level: 'high' })];
 
   await doc.transform(...transforms);
   await io.write(path, doc);
