@@ -36,7 +36,7 @@ import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallSchedule } from '../services/liveSchedule';
 import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
-import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_EDGE_Z, YARD_SPOT } from './buildBackyard';
+import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_SPOT } from './buildBackyard';
 import { DAYBED, PATIO, PATIO_TV, RIVER_STEPS, RUNWAY, STAGE, patioHeight } from './buildPatio';
 import { driftSpot, RIVER } from './buildRiver';
 import type { HandItem } from './buildHandProps';
@@ -1500,6 +1500,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const joystick = { x: 0, y: 0 };
   /** The joystick is moving him, so the view follows along */
   let steering = false;
+  /** You walked him to where he's standing, so the view stays how it was when you let go */
+  let parked = false;
   /** Seconds until the newsletter comes up, once the mailbox has been tapped */
   let mailboxOpens: number | null = null;
   /** The view has already come in close enough to see him since the last camera pick */
@@ -3416,6 +3418,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const camOff = new THREE.Vector3();
   const camOffLast = new THREE.Vector3();
   const camGlide = new THREE.Vector3();
+  const pivotWas = new THREE.Vector3();
+  /** Which way he's going, and how fast, so the view can get ready for a doorway */
+  const spMoving = new THREE.Vector3();
   let camOffReady = false;
   let settledIn = false;
   /** Where the close camera may go in the room he's in: x from and to, z from and to */
@@ -3492,7 +3497,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return;
     }
     closeSide = view;
-    freeLook = false;
+    freeLook = parked = false;
     if (povMode === 'second-person') {
       spOrbitFreeYaw = null;
       userCamNavUntil = 0;
@@ -3510,7 +3515,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fpTargetDolly = 0;
     fpDolly = 0;
     spOrbitFreeYaw = null;
-    freeLook = false;
+    freeLook = parked = false;
     spWorldYawInitialized = false;
     spPivotInitialized = false;
     userLookedDuringWalk = false;
@@ -5293,7 +5298,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   function takeTheStick() {
     tapRingAge = 9;
-    steering = true;
+    steering = parked = true;
     steerYawHeld = false;
     steerBlockedFor = 0;
     watchDevice = false;
@@ -6133,9 +6138,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       // He's got something to show you, so it comes round to that first. You can still turn it from there
       if (showingYou && !wasShowingYou) freeLook = false;
       wasShowingYou = showingYou;
-      // Its own angle, until you turn it
+      if (waypoints.length > 0 || (act && !roofWalk) || showingYou) parked = false;
+      // Its own angle, until you turn it or walk him somewhere
       const handled =
-        freeLook || steering || fpDragActive || keyOrbitDelta !== 0 || activePointers.size > 1 || performance.now() < userCamNavUntil;
+        freeLook || steering || parked || fpDragActive || keyOrbitDelta !== 0 || activePointers.size > 1 || performance.now() < userCamNavUntil;
       if (!handled) {
         spOrbitFreeYaw = null;
         fpTargetYaw = showingYou ? 0 : secondPersonYaw();
@@ -6194,6 +6200,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         spPivotInitialized = true;
         camOffReady = false;
         camGlide.set(0, 0, 0);
+        spMoving.set(0, 0, 0);
+        pivotWas.copy(spLookTarget);
       } else {
         spSmoothedPivot.lerp(spLookTarget, 1 - Math.exp(-9 * dt));
       }
@@ -6211,18 +6219,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.root.position.y + 0.35,
         spSmoothedPivot.y + 0.1 + Math.sin(fpPitchOffset) * dist
       );
-      const roaming = freeLook || steering || waypoints.length > 0 || onSteps !== null;
+      const roaming = freeLook || steering || parked || waypoints.length > 0 || onSteps !== null;
       if (roaming) {
         // On the move, or at an angle you've picked: it holds that angle, and comes in closer when there's a wall behind it
-        const bounds: [number, number, number, number] | null = inYard()
-          ? [-7.3, 6.7, YARD_EDGE_Z - 0.4, 99]
-          : onRoof()
-          ? [-6.5, 8.6, -6.4, 4.6 + DEEPER]
+        const edges = inYard() || onRoof() ? closeWalls() : null;
+        const bounds: [number, number, number, number] | null = edges
+          ? [edges[0], edges[1], edges[2], inYard() ? 99 : edges[3]] // the back wall and its doorway are counted already
           : outFront()
           ? [-7.6, 7, -99, 8.4 + DEEPER]
           : null;
-        const back = roomBehind(spSmoothedPivot.x, spSmoothedPivot.y, spSmoothedPivot.z, orbitAngle, dist * cosPitch, bounds);
-        spReach = THREE.MathUtils.damp(spReach, back, back < spReach ? 16 : 4, dt);
+        const { x, y, z } = spSmoothedPivot;
+        const now = roomBehind(x, y, z, orbitAngle, dist * cosPitch, bounds);
+        // Where he'll be in a moment counts too, so it starts coming in before he's in the doorway
+        const soon = roomBehind(x + spMoving.x * 0.3, y, z + spMoving.z * 0.3, orbitAngle, dist * cosPitch, bounds);
+        const back = Math.min(now, soon);
+        spReach = THREE.MathUtils.damp(spReach, back, spReach > now ? 18 : back < spReach ? 8 : 3.5, dt);
         spCamPos.set(spSmoothedPivot.x + Math.sin(orbitAngle) * spReach, desiredY, spSmoothedPivot.z + Math.cos(orbitAngle) * spReach);
       } else {
         // Stay clear of the solid rear concrete wall while allowing wide zoom-out in 2nd-person
@@ -6239,6 +6250,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       const gap = Math.hypot(spCamPos.x - spSmoothedPivot.x, spCamPos.z - spSmoothedPivot.z);
       if (gap < 1.5) spCamPos.y = Math.min(biggs.root.position.y + 2.5, spCamPos.y + (1.5 - gap) * 0.8);
+      if (dt > 0) spMoving.lerp(pivotWas.subVectors(spSmoothedPivot, pivotWas).multiplyScalar(1 / dt).clampLength(0, 2.6), 1 - Math.exp(-10 * dt));
+      pivotWas.copy(spSmoothedPivot);
       // Whatever moves it all at once (a new room, him stopping or setting off), it glides there
       camOff.subVectors(spCamPos, spSmoothedPivot);
       if (camOffReady && camOff.distanceTo(camOffLast) > 0.24) camGlide.add(camOffLast).sub(camOff);
