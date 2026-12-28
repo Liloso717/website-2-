@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { loadBiggsBody, mouthAt, type BiggsBody } from './biggsBody';
 import { createMerchDresser, findWearable, getSavedFit, onFitChange, saveFit, type MerchDresser } from './biggsMerch';
 import { buildSlidePhone } from './buildSlidePhone';
-import { buildHandProps, type HandItem } from './buildHandProps';
+import { buildHandProps, GRIP_TO_CAP, GRIP_TO_LIP, type HandItem } from './buildHandProps';
+import { buildDrinkBursts, CAP_OFF, CHARGED, drinkPose, newDrinkPose } from './drinkMoves';
 import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
@@ -85,6 +86,10 @@ export interface BiggsCharacterHandle {
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
   /** Something in his right hand while he does whatever he's doing: he sips the drink, points the remote, sings into the mic */
   setHandItem: (item: HandItem | null) => void;
+  /** He opens another bottle, when it's the drink he's holding */
+  freshBottle: () => void;
+  /** Called each time he finishes a drink and the energy hits */
+  onCharged: (then: () => void) => void;
   /** What the booking card in his hand hangs from */
   handCard: THREE.Group;
   /** 0 holds the card in front of him, below 0 draws it back, 1 has flicked it away */
@@ -1236,7 +1241,21 @@ export function buildBiggsCharacter(
   };
 
   // One-handed things. They ride with his chest and his right arm goes to them
-  const handProps = buildHandProps();
+  const { props: handProps, cap: bottleCap } = buildHandProps();
+  const bursts = buildDrinkBursts();
+  root.add(bursts.bolts);
+  torso.add(bursts.drops);
+  const drinking = newDrinkPose();
+  const CAP_ON = bottleCap.position.clone();
+  const mouth = new THREE.Vector3();
+  const otherAt = new THREE.Vector3();
+  const capAt = new THREE.Vector3();
+  const propTurn = new THREE.Quaternion();
+  /** How long ago the energy from his drink hit him, or -1 */
+  let charged = -1;
+  let whenCharged: (() => void) | null = null;
+  /** How far his other hand is into helping: at the cap, or flexing */
+  let otherHand = 0;
   let handItem: HandItem | null = null;
   let handShown: HandItem | null = null;
   let handIn = 0;
@@ -1247,10 +1266,19 @@ export function buildBiggsCharacter(
     prop.visible = false;
     torso.add(prop);
   });
+  const CAP_LIFT = new THREE.Vector3(0.14, 0.36, 0.3);
+  const POCKET = new THREE.Vector3(0.235, -0.08, 0.1);
+  const FLEX = new THREE.Vector3(0.36, 0.5, 0.13);
+  /** From the cap to the heel of the hand that's on it */
+  const PINCH = new THREE.Vector3(0.048, 0.018, -0.022);
   const setHandItem = (item: HandItem | null) => {
     if (item === handItem) return;
     handItem = item;
-    handClock = 7.5; // the first sip comes soon after he picks it up
+    handClock = 0; // a drink always starts with a fresh bottle
+  };
+  /** Another one, unless he's still in the middle of opening the last */
+  const freshBottle = () => {
+    if (handClock > CHARGED + 1.5) handClock = 0;
   };
   /** Puts the item where it belongs this moment, and his arm on it */
   const poseHandItem = (dt: number, elapsed: number) => {
@@ -1263,15 +1291,46 @@ export function buildBiggsCharacter(
       if (handShown) handProps[handShown].visible = true;
     }
     handIn = THREE.MathUtils.clamp(handIn + dt * (wanted && wanted === handShown ? 3.2 : -5), 0, 1);
+    otherHand = 0;
+    if (charged >= 0) charged = charged > 2 ? -1 : charged + dt;
+    bursts.charge(charged);
+    if (handShown !== 'drink') bursts.pop(-1, mouth);
     if (!handShown) return;
     const prop = handProps[handShown];
-    handClock += dt;
+    const before = handClock;
+    if (handIn > 0.95 || handShown !== 'drink') handClock += dt;
     if (handShown === 'drink') {
-      // Up for a sip every so often
-      const t = handClock % 11;
-      const sip = t > 8.2 ? THREE.MathUtils.smoothstep(t, 8.2, 8.9) - THREE.MathUtils.smoothstep(t, 10.1, 10.9) : 0;
-      prop.position.set(THREE.MathUtils.lerp(-0.19, -0.03, sip), THREE.MathUtils.lerp(0.13, 0.565, sip), THREE.MathUtils.lerp(0.3, 0.27, sip));
-      prop.rotation.set(-1.62 * sip * sip, 0.12 * (1 - sip), 0);
+      const d = drinkPose(handClock, drinking, firstPersonMode);
+      if (before < CHARGED && handClock >= CHARGED) {
+        charged = 0;
+        whenCharged?.();
+      }
+      // His head goes back with it, and the lip of the bottle stays at his mouth
+      head.rotation.x += (0.2 * d.look - 0.3 * d.sip) * handIn;
+      mouth.set(0, 0.062, 0.128).applyQuaternion(head.quaternion).add(head.position);
+      prop.position.set(mouth.x - 0.012, mouth.y - Math.cos(d.tip) * GRIP_TO_LIP, mouth.z + Math.sin(d.tip) * GRIP_TO_LIP);
+      prop.position.lerpVectors(d.at, prop.position, d.sip);
+      prop.rotation.set(THREE.MathUtils.lerp(d.turn.x, -d.tip, d.sip * d.sip), d.turn.y, d.turn.z);
+      // The cap: on the bottle, then in his other hand on its way to his pocket
+      propTurn.setFromEuler(prop.rotation);
+      capAt.set(0, GRIP_TO_CAP + d.twist * 0.006, 0).applyQuaternion(propTurn).add(prop.position);
+      bursts.pop(handClock - CAP_OFF, capAt);
+      const off = handClock >= CAP_OFF;
+      if (off) capAt.lerp(CAP_LIFT, THREE.MathUtils.smoothstep(handClock, CAP_OFF, CAP_OFF + 0.2)).lerp(POCKET, d.pocket);
+      bottleCap.visible = d.pocket < 0.97;
+      bottleCap.rotation.y = d.twist * 5.2;
+      bottleCap.position.copy(CAP_ON).setY(CAP_ON.y + d.twist * 0.006);
+      if (off) {
+        // Its own origin is the bottle's base, so it's moved by how far the cap is from where it was screwed on
+        const home = mouth.set(0, GRIP_TO_CAP, 0);
+        bottleCap.position.copy(capAt).sub(prop.position).applyQuaternion(propTurn.invert()).sub(home).add(CAP_ON);
+      }
+      otherHand = d.other * handIn;
+      if (otherHand > 0.001) {
+        if (d.flex) otherAt.copy(FLEX);
+        else otherAt.copy(capAt).add(PINCH);
+        solveTwoBoneArm(armR, forearmR, otherAt.sub(armR.position), otherHand, 1);
+      }
     } else if (handShown === 'remote') {
       const press = Math.max(0, Math.sin(elapsed * 0.9)) ** 24;
       prop.position.set(-0.15, 0.2, 0.33 + press * 0.02);
@@ -2637,10 +2696,34 @@ export function buildBiggsCharacter(
       leftHandPose.thumbX = -0.1;
       leftHandPose.thumbZ = 0.5;
       leftHandPose.thumbTipZ = 0.4;
-      leftHandPose.indexCurl = handShown === 'remote' ? 0.5 : 0.7;
-      leftHandPose.middleCurl = 0.8;
-      leftHandPose.ringCurl = 0.84;
-      leftHandPose.pinkyCurl = 0.88;
+      const wrap = handShown === 'drink' ? 0.28 : 0;
+      leftHandPose.indexCurl = handShown === 'remote' ? 0.5 : 0.7 + wrap;
+      leftHandPose.middleCurl = 0.8 + wrap;
+      leftHandPose.ringCurl = 0.84 + wrap;
+      leftHandPose.pinkyCurl = 0.88 + wrap;
+      if (otherHand > 0.05) {
+        // Finger and thumb round the cap, or a fist
+        const fist = drinking.flex;
+        rightHandPose.wx = fist ? 0.05 : 0.18;
+        rightHandPose.wy = fist ? 0 : -0.5;
+        rightHandPose.wz = 0;
+        rightHandPose.thumbX = -0.05;
+        rightHandPose.thumbZ = 0.62;
+        rightHandPose.thumbTipZ = 0.42;
+        rightHandPose.indexCurl = fist ? 1.5 : 1.02;
+        rightHandPose.middleCurl = fist ? 1.55 : 1.08;
+        rightHandPose.ringCurl = fist ? 1.6 : 1.14;
+        rightHandPose.pinkyCurl = fist ? 1.6 : 1.2;
+      } else {
+        rightHandPose.wx = 0.04;
+        rightHandPose.wy = rightHandPose.wz = rightHandPose.thumbX = 0;
+        rightHandPose.thumbZ = 0.26;
+        rightHandPose.thumbTipZ = 0.22;
+        rightHandPose.indexCurl = 0.28;
+        rightHandPose.middleCurl = 0.36;
+        rightHandPose.ringCurl = 0.44;
+        rightHandPose.pinkyCurl = 0.52;
+      }
     } else if (currentClip === 'useIpod') {
       // Elevate arms gently in 1st-person POV so Biggs's hands & glowing iPod sit right in view!
       if (firstPersonMode) {
@@ -2962,7 +3045,10 @@ export function buildBiggsCharacter(
       plumbobPivot.position.set(0, 2.02 + bob, 0);
       plumbobPivot.rotation.y = elapsed * 1.45;
       plumbobPivot.rotation.z = Math.sin(elapsed * 1.3) * 0.06;
-      plumbobOuterMat.emissiveIntensity = 0.62 + Math.sin(elapsed * 3.4) * 0.18;
+      const lift = charged >= 0 ? Math.sin(Math.min(1, charged / 1.6) * Math.PI) : 0;
+      plumbobOuterMat.emissiveIntensity = 0.62 + Math.sin(elapsed * 3.4) * 0.18 + lift * 1.6;
+      plumbobPivot.scale.setScalar(1 + lift * 0.45);
+      plumbobPivot.rotation.y += lift * 5;
     }
 
     sleepZzzGroup.visible = isSleeping;
@@ -2977,6 +3063,7 @@ export function buildBiggsCharacter(
 
   const dispose = () => {
     bodyDisposed = true;
+    bursts.dispose();
     stopFitChanges();
     dresser?.dispose();
     body?.dispose();
@@ -2994,6 +3081,10 @@ export function buildBiggsCharacter(
     setPhoneOut,
     setHeldProp,
     setHandItem,
+    freshBottle,
+    onCharged: (then) => {
+      whenCharged = then;
+    },
     handCard: handProps.card,
     flickCard: (amount) => {
       flick = amount;

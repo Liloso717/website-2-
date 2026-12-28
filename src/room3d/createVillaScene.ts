@@ -92,7 +92,7 @@ export interface VillaSceneController {
   goToYard: () => void;
   /** Sends him out of the front door */
   goToFrontDoor: () => void;
-  /** Hands him a bottle of Some Smooth */
+  /** Hands him a bottle of Some Smooth: he shakes it, opens it and drinks up */
   haveADrink: () => void;
   setShowroomCatalog: (items: ShowroomMerchSpec[]) => void;
   holdUpShowroomItem: (spec: ShowroomMerchSpec, slotIndex?: number) => void;
@@ -188,6 +188,8 @@ export interface VillaSceneOptions {
   runtimeSync: RoomRuntimeSync;
   onStateChange?: (snapshot: RoomSceneStateSnapshot) => void;
   onToast?: (message: string) => void;
+  /** He's finished a Some Smooth. `asked` is false when it was just the one he has with him on a lounger */
+  onDrank?: (asked: boolean) => void;
   /** The Bitcoin billboard was tapped */
   onOpenBitcoin?: () => void;
   /** A sent booking's card has landed on the calendar, or on the tour map */
@@ -2282,6 +2284,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Something he was asked to hold, and until when */
   let asked: HandItem | null = null;
   let askedUntil = 0;
+  /** He was told to have a drink, rather than having one because he sat down */
+  let wantsEnergy = false;
+  biggs.onCharged(() => {
+    options.onDrank?.(wantsEnergy);
+    wantsEnergy = false;
+  });
   const askToHold = (item: HandItem, seconds: number) => {
     asked = item;
     askedUntil = performance.now() + seconds * 1000;
@@ -6508,8 +6516,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     goToYard: () => goToYard(),
     goToFrontDoor,
     haveADrink: () => {
+      if (inHand() === 'drink') biggs.freshBottle();
       askToHold('drink', 60);
-      options.onToast?.('Some Smooth break');
+      wantsEnergy = true;
+      options.onToast?.('Shaking up a Some Smooth');
     },
     setShowroomCatalog: (items) => {
       const gen = ++lockerCatalogGen;
