@@ -11,8 +11,8 @@ import { createVillaNav, type NavFloor, type NavPoint } from './villaNav';
 import { createMirrors } from './mirrors';
 import { makeHeldClothes, type HeldClothes } from './heldClothes';
 import { detailedRooms, findStandIns } from './detailedRooms';
-import { createScreenBlockers } from './screenBlockers';
 import type { TvRoom } from './buildCornerTv';
+import type { BiggsPost } from './socialScreens';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
@@ -133,8 +133,12 @@ export interface VillaSceneController {
   setSocialStats: (metrics: BioSocialMetrics) => void;
   /** The newest videos, for the screens in the museum */
   setWallVideos: (videos: WallVideo[]) => void;
+  /** His real posts, for the phone in his hand and the studio PC */
+  setPosts: (posts: BiggsPost[], videos: string[]) => void;
   /** Syncs both 1F Shop TVs to Cable 99 live channels, standby, or W Club TV */
   setShopTvState: (state: ShopTvVisualState) => void;
+  /** Whether the player has a picture. Until it does, the TVs show their still one */
+  setTvPicture: (on: boolean) => void;
   /** What's on the wall calendar and tour map */
   setSchedule: (schedule: WallSchedule) => void;
   /** The live price on the billboard outside. Null when there isn't one. */
@@ -162,6 +166,10 @@ export interface VillaSceneController {
   goToLibrary: () => void;
   /** Which course he's holding */
   readCourse: (index: number) => void;
+  /** Turns the pages of the course he's holding */
+  turnPage: (page: number) => void;
+  /** Pixels of the screen above the panel while he's reading, or null when it isn't in the way */
+  setReadingRoom: (room: number | null) => void;
   leaveLibrary: () => void;
   /** His courses from the shop, for the shelf */
   setCourses: (courses: ShopCourse[]) => void;
@@ -217,6 +225,8 @@ export interface VillaSceneOptions {
   onOpenHouseMenu?: () => void;
   /** The library's list of courses, starting with this one */
   onOpenLibrary?: (index: number) => void;
+  /** The course is open in his hands, and has this many pages. Null once it's back on the shelf */
+  onBookOpen?: (pages: number | null) => void;
   /** Opens one of his socials */
   onOpenLink?: (href: string) => void;
   /** A day was tapped on his wall calendar */
@@ -1111,13 +1121,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   try {
     renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGpu,
-      alpha: false,
+      alpha: true, // the TVs are windows onto the player, which plays behind all this
       powerPreference: isMobile ? 'default' : 'high-performance',
     });
   } catch {
     renderer = new THREE.WebGLRenderer({
       antialias: false,
-      alpha: false,
+      alpha: true,
       powerPreference: 'default',
     });
   }
@@ -1939,7 +1949,50 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let libraryVisit: 'soon' | 'now' | null = null;
   let readingCourse = 0;
   let bookOut = 0;
-  let readFrom: ShowroomPovMode | null = null;
+  let readingRoom: number | null = null;
+  /** The view to go back to: you read it through his eyes, whichever view it was */
+  let povBeforeReading: ShowroomPovMode | null = null;
+  let readingPage = 0;
+  const bookEye = new THREE.Vector3();
+  const bookAxis = new THREE.Vector3();
+  const bookTurn = new THREE.Quaternion();
+  const bookEyeNow = new THREE.Vector3();
+  const bookTurnNow = new THREE.Quaternion();
+  let bookSeen = false;
+  villa.library.onPages((pages) => {
+    if (libraryVisit === 'now') options.onBookOpen?.(pages);
+  });
+
+  /** Square on to the page, as big as it goes in the room above the panel: one page at a time on a phone, both on a wide screen */
+  function lookAtPage(dt: number) {
+    const { spots, pageSize, book } = villa.library;
+    const phoneScreen = getAspect() < 0.8;
+    const spot = phoneScreen ? (readingPage % 2 ? spots.right : spots.left) : spots.both;
+    spot.updateWorldMatrix(true, false);
+    spot.getWorldPosition(bookEye);
+    spot.getWorldQuaternion(bookTurn);
+    const size = book.scale.x;
+    const top = phoneScreen ? 64 : 84; // clear of the buttons along the top
+    // With the text open over most of it, the page stays the size it was
+    const room = phoneScreen ? Math.max(readingRoom ?? 0, viewH * 0.56) : viewH;
+    const across = phoneScreen ? viewW : Math.max(420, viewW - 480);
+    const tall = Math.max(160, room - top - 10);
+    const pixelsPerMetre = Math.min((across * 0.97) / ((phoneScreen ? pageSize.w : pageSize.w * 2.12) * size), tall / (pageSize.h * size));
+    const lens = 2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2));
+    bookEye.addScaledVector(bookAxis.set(0, 0, 1).applyQuaternion(bookTurn), viewH / (pixelsPerMetre * lens));
+    bookEye.addScaledVector(bookAxis.set(0, 1, 0).applyQuaternion(bookTurn), -(viewH / 2 - (top + tall / 2)) / pixelsPerMetre);
+    if (!phoneScreen) bookEye.addScaledVector(bookAxis.set(1, 0, 0).applyQuaternion(bookTurn), (viewW - across) / 2 / pixelsPerMetre);
+    if (!bookSeen) {
+      bookSeen = true;
+      bookEyeNow.copy(fpCamera.position);
+      bookTurnNow.copy(fpCamera.quaternion);
+    }
+    const ease = 1 - Math.exp(-7 * dt);
+    bookEyeNow.lerp(bookEye, ease);
+    bookTurnNow.slerp(bookTurn, ease);
+    fpCamera.position.copy(bookEyeNow);
+    fpCamera.quaternion.copy(bookTurnNow);
+  }
 
   function goToLibrary(index = 0) {
     activityMode = 'window';
@@ -1947,7 +2000,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     activePose = 'window';
     const there = libraryVisit === 'now';
     readingCourse = index;
-    if (there) villa.library.take(index);
+    if (there) {
+      readingPage = 0;
+      options.onBookOpen?.(villa.library.take(index));
+    }
     else {
       buildPathTo(LIBRARY_STOP);
       libraryVisit = 'soon';
@@ -1961,8 +2017,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (libraryVisit === 'now') {
       biggs.setHeldProp(null);
       villa.library.take(null);
+      options.onBookOpen?.(null);
     }
     libraryVisit = null;
+    readingRoom = null;
+    if (!povBeforeReading) return;
+    const back = povBeforeReading;
+    povBeforeReading = null;
+    applyPovMode(back, false);
   }
 
   /** Once he's there he takes it off the shelf and opens it */
@@ -1972,20 +2034,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (waypoints.length > 0) return;
       libraryVisit = 'now';
       bookOut = 0;
-      villa.library.take(readingCourse);
+      const pages = villa.library.take(readingCourse);
+      readingPage = 0;
+      bookSeen = false;
+      povBeforeReading = povMode;
+      if (povMode !== 'first-person') applyPovMode('first-person', false);
+      options.onBookOpen?.(pages);
       biggs.setHeldProp(villa.library.book, villa.library.bookGrip);
       arrivalClip = 'holdUp';
       biggs.playClip('holdUp', 0.26);
-      readFrom = null;
       emitStateSnapshot(true);
     }
-    if (readFrom !== povMode) {
-      readFrom = povMode;
-      if (povMode === 'first-person') fpTargetPitch = -0.3; // down at the page
-      else if (povMode === 'second-person') fpTargetPitch = 0.12;
-    }
-    // Through his own eyes it stays in front of him when you look round
-    if (povMode === 'first-person' && !fpDragActive) arrivalFacingY = fpTargetYaw;
+    villa.library.update(dt);
     bookOut = Math.min(1, bookOut + dt * 2);
     const out = 1 - (1 - bookOut) ** 3;
     const close = povMode === 'first-person';
@@ -4737,10 +4797,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     letGoOfJoystick();
     stopLoop();
     villa.cornerTv.setPaused(true);
-    if (lastTvProjVisible) {
-      lastTvProjVisible = false;
-      options.onShopTvScreenUpdate?.({ visible: false, matrix3d: '' });
-    }
   };
   const onContextRestored = () => {
     if (disposed) return;
@@ -4775,10 +4831,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       letGoOfJoystick();
       villa.videoReel.setPlaying(false);
       villa.cornerTv.setPaused(true);
-      if (lastTvProjVisible) {
-        lastTvProjVisible = false;
-        options.onShopTvScreenUpdate?.({ visible: false, matrix3d: '' });
-      }
       reelCheck = 0;
       stopLoop();
     } else if (!isLoopHalted()) {
@@ -5064,15 +5116,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   registerReflectiveMaterial(cars.glass);
   villa.cobblestoneMat.envMap = reflections.texture;
   villa.cobblestoneMat.envMapIntensity = 0.16;
-
-  // Before things are joined together below, while each one still has its own box
-  const coverOverTv = createScreenBlockers(
-    villa.group,
-    [villa.cornerTv.group, ...Object.values(villa.cornerTv.rooms)],
-    [villa.cutawayRoofGroup, villa.cutawayWallsGroup, villa.museum.walls, villa.studio.walls],
-    villa.group.getObjectByName('storefront sign'),
-    villa.cornerTv.screenQuads
-  );
 
   // ---------- Lighter to draw ----------
   const audio = villa.audioProps;
@@ -5644,6 +5687,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!ctx) return null;
     extras.forEach((o) => (o.visible = false));
     biggs.setPlumbobVisible(false);
+    villa.cornerTv.setWindow(-1); // the player isn't part of the scene, so its TV shows the still picture
     try {
       const cropW = Math.min(w, (h * 4) / 5);
       const maxShotRatio = isSoftwareGpu ? 1 : isMobile ? 1.5 : 2;
@@ -5657,6 +5701,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     } finally {
       extras.forEach((o) => (o.visible = true));
       biggs.setPlumbobVisible(true);
+      villa.cornerTv.setWindow(tvOn);
       renderer.setPixelRatio(usual);
       renderer.render(scene, cam);
     }
@@ -5718,10 +5763,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (paused) {
       villa.videoReel.setPlaying(false);
       villa.cornerTv.setPaused(true);
-      if (lastTvProjVisible) {
-        lastTvProjVisible = false;
-        options.onShopTvScreenUpdate?.({ visible: false, matrix3d: '' });
-      }
       reelCheck = 0;
       stopLoop();
       // Free the mirrors' memory while another full-screen view (e.g. Dress-Up) is on top
@@ -6162,6 +6203,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       fpCamera.position.lerp(fpEyePos, 1 - Math.exp(-14 * dt));
       fpEyeTarget.copy(fpCamera.position).addScaledVector(fpLookDir, 2.5);
       fpCamera.lookAt(fpEyeTarget);
+      if (libraryVisit === 'now' && povBeforeReading) lookAtPage(dt);
 
       // Warm near-field inspection light illuminates close-up hands, watch, iPod LCD & glass locker details!
       fpDetailLight.position.set(
@@ -6169,7 +6211,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         fpCamera.position.y - 0.16,
         fpCamera.position.z + fpLookDir.z * 0.28
       );
-      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, holdingFolder || usingPhone ? 0.06 : 0.72, Math.min(1, dt * 8));
+      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, holdingFolder || usingPhone || libraryVisit === 'now' ? 0.06 : 0.72, Math.min(1, dt * 8));
 
       // Lightweight 8Hz center-reticle probe to surface tactile prop labels as you look around in 1st POV!
       fpFocusProbeTimer += dt;
@@ -6470,149 +6512,86 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
-    // 7. Project nearest visible 3D Shop TV screen into exact CSS matrix3d for 100% synced live TV video
+    // 7. Lines the player up behind the TV that's biggest in the view, and makes that TV's screen a window onto it.
+    // Whatever's in front of the TV is in front of the player too
     if (options.onShopTvScreenUpdate) {
-      const outBack = yardInView();
-
+      let best = -1;
       let bestArea = 0;
-      let bestCover = 0;
-      let bx0 = 0;
-      let by0 = 0;
-      let bx1 = 0;
-      let by1 = 0;
-      let bx2 = 0;
-      let by2 = 0;
-      let bx3 = 0;
-      let by3 = 0;
-
-      // The live picture waits for the ad to finish
-      if (!villa.cornerTv.adOn()) {
+      if (tvPictureOn && !villa.cornerTv.adOn()) {
         activeCam.getWorldDirection(tvCamFwd);
         const isOrtho = !isPerspectivePov();
-        const w = viewW;
-        const h = viewH;
-        // A few times a second is enough to notice something in the way
-        const lookAgain = tvLookAge++ % 6 === 0;
-
         for (let i = 0; i < villa.cornerTv.screenQuads.length; i += 1) {
           const q = villa.cornerTv.screenQuads[i];
           if (!tvInView(q.room)) continue;
           if (isOrtho) {
-            // Front-face check for orthographic camera (camera looks along tvCamFwd)
             if (q.normal.dot(tvCamFwd) > -0.14) continue;
           } else {
             tvToCam.copy(activeCam.position).sub(q.center);
             const distSq = tvToCam.lengthSq();
             if (distSq < 0.16) continue;
             if (tvToCam.dot(q.normal) <= 0.12 * Math.sqrt(distSq)) continue;
-            // Ensure all 4 corners are strictly in front of perspective camera near plane
-            if (
-              tvTmpA.copy(q.tl).sub(activeCam.position).dot(tvCamFwd) < 0.2 ||
-              tvTmpA.copy(q.tr).sub(activeCam.position).dot(tvCamFwd) < 0.2 ||
-              tvTmpA.copy(q.bl).sub(activeCam.position).dot(tvCamFwd) < 0.2 ||
-              tvTmpA.copy(q.br).sub(activeCam.position).dot(tvCamFwd) < 0.2
-            ) {
-              continue;
-            }
+            // All four corners have to be in front of the camera
+            if (q.corners.some((corner) => tvCorner.copy(corner).sub(activeCam.position).dot(tvCamFwd) < 0.2)) continue;
           }
-
-          tvTmpA.copy(q.tl).project(activeCam);
-          tvTmpB.copy(q.tr).project(activeCam);
-          tvTmpC.copy(q.bl).project(activeCam);
-          tvTmpD.copy(q.br).project(activeCam);
-
-          if (
-            tvTmpA.z < -1 || tvTmpA.z > 1 ||
-            tvTmpB.z < -1 || tvTmpB.z > 1 ||
-            tvTmpC.z < -1 || tvTmpC.z > 1 ||
-            tvTmpD.z < -1 || tvTmpD.z > 1
-          ) {
-            continue;
+          let minX = Infinity;
+          let maxX = -Infinity;
+          let minY = Infinity;
+          let maxY = -Infinity;
+          for (let k = 0; k < 4; k += 1) {
+            // A touch bigger than the screen, so its edges never show
+            tvCorner.lerpVectors(q.center, q.corners[k], 1.03).project(activeCam);
+            const x = (tvCorner.x * 0.5 + 0.5) * viewW;
+            const y = (-tvCorner.y * 0.5 + 0.5) * viewH;
+            tvPts[k * 2] = x;
+            tvPts[k * 2 + 1] = y;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
           }
-
-          const x0 = (tvTmpA.x * 0.5 + 0.5) * w;
-          const y0 = (-tvTmpA.y * 0.5 + 0.5) * h;
-          const x1 = (tvTmpB.x * 0.5 + 0.5) * w;
-          const y1 = (-tvTmpB.y * 0.5 + 0.5) * h;
-          const x2 = (tvTmpC.x * 0.5 + 0.5) * w;
-          const y2 = (-tvTmpC.y * 0.5 + 0.5) * h;
-          const x3 = (tvTmpD.x * 0.5 + 0.5) * w;
-          const y3 = (-tvTmpD.y * 0.5 + 0.5) * h;
-
-          // Screen-space signed area (positive when front-facing clockwise in Y-down screen coords)
+          if (maxX < 8 || minX > viewW - 8 || maxY < 8 || minY > viewH - 8) continue;
+          const [x0, y0, x1, y1, x2, y2, x3, y3] = tvPts;
           const area = 0.5 * ((x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) + (x2 - x3) * (y1 - y3) - (y2 - y3) * (x1 - x3));
-          if (area < 1400) continue;
-
-          // Must intersect viewport
-          const minX = Math.min(x0, x1, x2, x3);
-          const maxX = Math.max(x0, x1, x2, x3);
-          const minY = Math.min(y0, y1, y2, y3);
-          const maxY = Math.max(y0, y1, y2, y3);
-          if (maxX < 8 || minX > w - 8 || maxY < 8 || minY > h - 8) continue;
-
-          // Behind something: the TV's own still picture shows there instead
-          if (lookAgain) tvCover[i] = coverOverTv(activeCam, q, cutawayEnabled, act && outBack ? tvLowDown.copy(biggs.root.position).setY(-1) : biggs.root.position);
-          const cover = tvCover[i];
-          if (cover === null) continue;
-
-          if (area > bestArea) {
-            bestArea = area;
-            bestCover = cover;
-            bx0 = x0; by0 = y0;
-            bx1 = x1; by1 = y1;
-            bx2 = x2; by2 = y2;
-            bx3 = x3; by3 = y3;
+          if (area < 700) continue;
+          // With two in sight it stays on the one it's on, until the other's clearly the one being watched
+          const worth = i === tvOn ? area * 1.5 : area;
+          if (worth > bestArea) {
+            bestArea = worth;
+            best = i;
+            tvBest.set(tvPts);
           }
         }
       }
 
-      if (bestArea > 0) {
-        const moved =
-          !lastTvProjVisible ||
-          Math.abs(bestCover - lastTvCover) >= 0.004 ||
-          Math.abs(bx0 - lastTvPts[0]) >= 0.35 ||
-          Math.abs(by0 - lastTvPts[1]) >= 0.35 ||
-          Math.abs(bx1 - lastTvPts[2]) >= 0.35 ||
-          Math.abs(by1 - lastTvPts[3]) >= 0.35 ||
-          Math.abs(bx2 - lastTvPts[4]) >= 0.35 ||
-          Math.abs(by2 - lastTvPts[5]) >= 0.35 ||
-          Math.abs(bx3 - lastTvPts[6]) >= 0.35 ||
-          Math.abs(by3 - lastTvPts[7]) >= 0.35;
-
-        if (moved) {
-          // Exact closed-form 2D projective homography from 640×360 DOM player to projected 3D quad
-          const dx1 = bx1 - bx3;
-          const dx2 = bx2 - bx3;
-          const dx3 = bx0 - bx1 + bx3 - bx2;
-          const dy1 = by1 - by3;
-          const dy2 = by2 - by3;
-          const dy3 = by0 - by1 + by3 - by2;
-          const det = dx1 * dy2 - dx2 * dy1;
-          if (Math.abs(det) > 1e-4) {
-            const g = (dx3 * dy2 - dx2 * dy3) / det;
-            const hCoef = (dx1 * dy3 - dx3 * dy1) / det;
-            const a = (bx1 - bx0 + g * bx1) / 640;
-            const b = (bx2 - bx0 + hCoef * bx2) / 360;
-            const d = (by1 - by0 + g * by1) / 640;
-            const e = (by2 - by0 + hCoef * by2) / 360;
-            const gp = g / 640;
-            const hp = hCoef / 360;
-            lastTvProjVisible = true;
-            lastTvCover = bestCover;
-            lastTvPts[0] = bx0; lastTvPts[1] = by0;
-            lastTvPts[2] = bx1; lastTvPts[3] = by1;
-            lastTvPts[4] = bx2; lastTvPts[5] = by2;
-            lastTvPts[6] = bx3; lastTvPts[7] = by3;
-            options.onShopTvScreenUpdate({
-              visible: true,
-              cover: bestCover,
-              matrix3d: `matrix3d(${a.toFixed(6)},${d.toFixed(6)},0,${gp.toFixed(8)},${b.toFixed(6)},${e.toFixed(6)},0,${hp.toFixed(8)},0,0,1,0,${bx0.toFixed(2)},${by0.toFixed(2)},0,1)`,
-            });
-          }
+      if (best >= 0 && (best !== tvOn || tvBest.some((v, k) => Math.abs(v - tvLast[k]) >= 0.35))) {
+        // Exact closed-form homography from the 640 by 360 player to the screen's four corners
+        const [bx0, by0, bx1, by1, bx2, by2, bx3, by3] = tvBest;
+        const dx1 = bx1 - bx3;
+        const dx2 = bx2 - bx3;
+        const dx3 = bx0 - bx1 + bx3 - bx2;
+        const dy1 = by1 - by3;
+        const dy2 = by2 - by3;
+        const dy3 = by0 - by1 + by3 - by2;
+        const det = dx1 * dy2 - dx2 * dy1;
+        if (Math.abs(det) > 1e-4) {
+          const g = (dx3 * dy2 - dx2 * dy3) / det;
+          const hCoef = (dx1 * dy3 - dx3 * dy1) / det;
+          const a = (bx1 - bx0 + g * bx1) / 640;
+          const b = (bx2 - bx0 + hCoef * bx2) / 360;
+          const d = (by1 - by0 + g * by1) / 640;
+          const e = (by2 - by0 + hCoef * by2) / 360;
+          tvLast.set(tvBest);
+          options.onShopTvScreenUpdate({
+            visible: true,
+            matrix3d: `matrix3d(${a.toFixed(6)},${d.toFixed(6)},0,${(g / 640).toFixed(8)},${b.toFixed(6)},${e.toFixed(6)},0,${(hCoef / 360).toFixed(8)},0,0,1,0,${bx0.toFixed(2)},${by0.toFixed(2)},0,1)`,
+          });
         }
-      } else if (lastTvProjVisible) {
-        lastTvProjVisible = false;
+      } else if (best < 0 && tvOn >= 0) {
         options.onShopTvScreenUpdate({ visible: false, matrix3d: '' });
+      }
+      if (best !== tvOn) {
+        tvOn = best;
+        villa.cornerTv.setWindow(best);
       }
     }
 
@@ -6626,19 +6605,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let lastOverheadY = -999;
   let lastOverheadVisible = false;
   const overheadProjVec = new THREE.Vector3();
-  let lastTvProjVisible = false;
-  let tvLookAge = 0;
-  const tvCover: (number | null)[] = villa.cornerTv.screenQuads.map(() => null);
-  let lastTvCover = 0;
-  const lastTvPts = new Float32Array(8);
+  /** The player has a picture to show, and which TV it's behind */
+  let tvPictureOn = false;
+  let tvOn = -1;
+  /** Corners on the page: top left, top right, bottom left, bottom right */
+  const tvPts = new Float32Array(8);
+  const tvBest = new Float32Array(8);
+  const tvLast = new Float32Array(8);
   const tvCamFwd = new THREE.Vector3();
-  /** Lying down, his head's well under the screen */
-  const tvLowDown = new THREE.Vector3();
   const tvToCam = new THREE.Vector3();
-  const tvTmpA = new THREE.Vector3();
-  const tvTmpB = new THREE.Vector3();
-  const tvTmpC = new THREE.Vector3();
-  const tvTmpD = new THREE.Vector3();
+  const tvCorner = new THREE.Vector3();
 
   applyActivityMode(activityMode);
   animate();
@@ -7006,6 +6982,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       options.onOpenAudioDevice?.('ipod');
     },
     setSocialStats: villa.bioWall.setStats,
+    setPosts: (posts, videos) => {
+      biggs.setPhonePosts(posts);
+      textures.paintMonitor(posts, videos);
+    },
     setWallVideos: (videos) => {
       villa.museum.setVideos(videos);
       latestFeaturedVideoTitle = videos[0]?.title?.trim() || null;
@@ -7016,6 +6996,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     },
     setShopTvState: villa.cornerTv.setTvState,
+    setTvPicture: (on) => {
+      tvPictureOn = on;
+    },
     setSchedule: villa.scheduleWall.setSchedule,
     setAds: villa.adSpaces.setAds,
     setBtcPrice: villa.bitcoinBoard.setPrice,
@@ -7039,13 +7022,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     goToLibrary: () => goToLibrary(0),
     readCourse: (index) => {
       readingCourse = index;
-      if (libraryVisit === 'now') villa.library.take(index);
+      if (libraryVisit !== 'now') return;
+      readingPage = 0;
+      options.onBookOpen?.(villa.library.take(index));
+    },
+    turnPage: (page) => {
+      if (libraryVisit !== 'now') return;
+      readingPage = page;
+      villa.library.turnTo(page);
+    },
+    setReadingRoom: (room) => {
+      readingRoom = room;
     },
     leaveLibrary: () => {
       if (!libraryVisit) return;
-      if (povMode === 'third-person') triggerCameraPreset('library');
       const had = libraryVisit === 'now';
       putBookBack();
+      if (povMode === 'third-person') triggerCameraPreset('library');
       if (!had) return; // still on his way: he carries on over there
       arrivalClip = 'window';
       biggs.playClip('window', 0.28);

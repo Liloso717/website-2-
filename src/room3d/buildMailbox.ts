@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { quads } from './quads';
 import { softBox } from './softBox';
-import { drawnSurface, HEADING, siteFonts } from './wallPictures';
+import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
 interface MailboxMaterials {
   metal: THREE.Material;
@@ -110,9 +110,25 @@ export function buildMailbox({ metal, gold, concrete }: MailboxMaterials): Mailb
   const letter = new THREE.Group();
   body.add(letter);
   add(softBox(0.24, 0.15, 0.008, 0.003, 1), paper, 0, 0, 0, letter);
-  const flap = add(new THREE.ConeGeometry(0.012, 0.004, 20), red, 0, 0.005, 0.006, letter);
+  const flap = add(new THREE.ConeGeometry(0.012, 0.004, 20), red, 0.088, 0.043, 0.006, letter);
   flap.rotation.x = Math.PI / 2;
   flap.scale.set(1.5, 1, 1.5);
+  const front = drawnSurface(480, 300, true);
+  const paintLetter = () =>
+    front.paint((ctx) => {
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0c3a3d';
+      ctx.font = `800 50px ${HEADING}`;
+      ctx.fillText('Thewclubbiggs', 34, 120, 412);
+      ctx.fillText('Newsletter', 34, 178, 412);
+      ctx.fillStyle = '#7a3a14';
+      ctx.font = `600 27px ${BODY}`;
+      ctx.fillText('New tracks, tour dates and drops', 34, 244, 412);
+    });
+  paintLetter();
+  void siteFonts().then(paintLetter);
+  letter.add(quads(front.material, [{ width: 0.232, height: 0.145, at: new THREE.Matrix4().makeTranslation(0, 0, 0.0048) }]));
 
   // Flag on his right-hand side
   const flag = new THREE.Group();

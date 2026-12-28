@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadBiggsBody, mouthAt, type BiggsBody } from './biggsBody';
 import { createMerchDresser, findWearable, getSavedFit, onFitChange, saveFit, type MerchDresser } from './biggsMerch';
 import { buildSlidePhone } from './buildSlidePhone';
+import type { BiggsPost } from './socialScreens';
 import { buildHandProps, GRIP_TO_CAP, GRIP_TO_LIP, type HandItem } from './buildHandProps';
 import { buildDrinkBursts, CAP_OFF, CHARGED, drinkPose, newDrinkPose } from './drinkMoves';
 import { softBox } from './softBox';
@@ -84,6 +85,8 @@ export interface BiggsCharacterHandle {
   setHeldGarmentFlipped: (flipped: boolean) => void;
   /** Takes his phone out of his pocket or tucks it smoothly back in. */
   setPhoneOut: (out: boolean) => void;
+  /** What's on his phone's screen */
+  setPhonePosts: (posts: BiggsPost[]) => void;
   /** Puts any prop in his raised hands, in place of a garment. */
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
   /** Something in his right hand while he does whatever he's doing: he sips the drink, points the remote, sings into the mic */
@@ -3082,6 +3085,7 @@ export function buildBiggsCharacter(
     setHeldGarment,
     setPhoneOut,
     setHeldProp,
+    setPhonePosts: phone.setPosts,
     setHandItem,
     freshBottle,
     onCharged: (then) => {

@@ -161,6 +161,7 @@ import { BitcoinTipSheet } from './room/BitcoinTipSheet';
 import { VillaAdSheet } from './room/VillaAdSheet';
 import { HouseMenuSheet } from './room/HouseMenuSheet';
 import { LibrarySheet } from './room/LibrarySheet';
+import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
 import { playIpodSound } from '../utils/ipodSounds';
 import {
@@ -263,9 +264,6 @@ const OUTFIT_ITEMS: { id: BiggsOutfitId; label: string; dot: string }[] = [
   { id: 'cream-denim', label: 'Cream Fit', dot: '#e9d8bc' },
   { id: 'biggs-717', label: '717 Set', dot: '#d92838' },
 ];
-
-/** Trims the strip of the TV picture that's behind something, like the edge of the ceiling */
-const shopTvClip = ({ cover = 0 }: ShopTvScreenProjection) => (cover > 0 ? `inset(${(cover * 100).toFixed(1)}% 0 0 0)` : '');
 
 const TIME_ORDER: TimeOfDayMode[] = ['live', 'morning', 'afternoon', 'sunset', 'night'];
 const TIME_LABELS: Record<TimeOfDayMode, string> = {
@@ -435,6 +433,10 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setCourses(courses);
   }, [courses]);
+  /** How many pages the course in his hands has, or null until he's got it open */
+  const [bookPages, setBookPages] = useState<number | null>(null);
+  const [bookPage, setBookPage] = useState(0);
+  const setReadingRoom = useCallback((room: number | null) => controllerRef.current?.setReadingRoom(room), []);
   const closeLibrary = () => {
     onTriggerHaptic?.(6);
     setLibraryAt(null);
@@ -623,25 +625,21 @@ export function BiggsRoom3DModal({
   const [shopTvState, setShopTvState] = useState<ShopTvVisualState>(DEFAULT_SHOP_TV_STATE);
   const shopTvProjectedElRef = useRef<HTMLDivElement | null>(null);
   const lastShopTvProjRef = useRef<ShopTvScreenProjection>({ visible: false, matrix3d: '' });
-  const canProjectShopTv =
-    shopTvState.powered &&
-    shopTvState.mode === 'cable99-channel' &&
-    !shopTvOpen &&
-    !pauseVillaScene &&
-    !(activeExhibit && !(activeExhibit.kind === 'video' && activeExhibit.source === 'shop-tv'));
-  const canProjectShopTvRef = useRef(canProjectShopTv);
-  canProjectShopTvRef.current = canProjectShopTv;
-
-  useEffect(() => {
+  /** Behind the scene, showing through whichever TV it's lined up with. With no TV in sight it waits back there */
+  const placeShopTv = useCallback(() => {
     const el = shopTvProjectedElRef.current;
-    if (!el || shopTvOpen) return;
-    if (!canProjectShopTv || !lastShopTvProjRef.current.visible || !lastShopTvProjRef.current.matrix3d) {
-      el.style.transform = 'translate3d(-9999px, 0, 0)';
-    } else {
-      el.style.transform = lastShopTvProjRef.current.matrix3d;
-      el.style.clipPath = shopTvClip(lastShopTvProjRef.current);
-    }
-  }, [canProjectShopTv, shopTvOpen]);
+    if (!el || shopTvOpenRef.current) return;
+    const { visible, matrix3d } = lastShopTvProjRef.current;
+    el.style.transform = visible && matrix3d ? matrix3d : 'scale(0.3)';
+  }, []);
+  const shopTvOpenRef = useRef(shopTvOpen);
+  shopTvOpenRef.current = shopTvOpen;
+  useEffect(placeShopTv, [placeShopTv, shopTvOpen]);
+  const shopTvPictureRef = useRef(false);
+  const handleShopTvPicture = useCallback((on: boolean) => {
+    shopTvPictureRef.current = on;
+    controllerRef.current?.setTvPicture(on);
+  }, []);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
   const [placesOpen, setPlacesOpen] = useState(false);
   /** Where on screen Biggs was tapped, while his ring of choices is open */
@@ -1216,6 +1214,10 @@ export function BiggsRoom3DModal({
         setCameraPreset('library');
         setLibraryAt(index);
       },
+      onBookOpen: (pages) => {
+        setBookPages(pages);
+        setBookPage(0);
+      },
       onOpenAd: (spaceId) => {
         onTriggerHaptic?.(10);
         setBagDrawerOpen(false);
@@ -1318,15 +1320,7 @@ export function BiggsRoom3DModal({
       },
       onShopTvScreenUpdate: (projection: ShopTvScreenProjection) => {
         lastShopTvProjRef.current = projection;
-        const el = shopTvProjectedElRef.current;
-        if (!el) return;
-        if (!canProjectShopTvRef.current) return;
-        if (!projection.visible || !projection.matrix3d) {
-          el.style.transform = 'translate3d(-9999px, 0, 0)';
-        } else {
-          el.style.transform = projection.matrix3d;
-          el.style.clipPath = shopTvClip(projection);
-        }
+        placeShopTv();
       },
     });
     } catch {
@@ -1336,6 +1330,7 @@ export function BiggsRoom3DModal({
     controllerRef.current = ctrl;
     ctrl.setCareerEnergyRatio?.(careerEnergyRatio);
     ctrl.setCourses(coursesRef.current);
+    ctrl.setTvPicture(shopTvPictureRef.current);
 
     // Populate the 3D Glass Jewelry-Case Lockers strictly with live Shopify jersey cutouts
     if (typeof ctrl.setShowroomCatalog === 'function') {
@@ -1349,6 +1344,10 @@ export function BiggsRoom3DModal({
         setWallVideos(videos);
         ctrl.setWallVideos(videos);
       }
+    });
+
+    void fetchBiggsPosts().then(({ posts, videos }) => {
+      if (controllerRef.current === ctrl) ctrl.setPosts(posts, videos);
     });
 
     const stopSchedule = watchLiveSchedule((schedule) => {
@@ -1936,7 +1935,7 @@ export function BiggsRoom3DModal({
       {/* Full-bleed Interactive Three.js Orthographic Canvas */}
       <div
         ref={mountRef}
-        className="w-full h-full touch-none cursor-grab active:cursor-grabbing"
+        className="relative z-[1] w-full h-full touch-none cursor-grab active:cursor-grabbing"
         aria-label="Interactive 3D Biggs Architectural Villa"
       />
 
@@ -2725,6 +2724,7 @@ export function BiggsRoom3DModal({
         )}
         tvState={shopTvState}
         onTvStateChange={handleShopTvStateChange}
+        onPicture={handleShopTvPicture}
         onOpen={openShopTvRemote}
         onClose={closeExhibit}
         onTriggerHaptic={onTriggerHaptic}
@@ -2804,6 +2804,14 @@ export function BiggsRoom3DModal({
         <LibrarySheet
           courses={courses}
           index={libraryAt}
+          pages={bookPages}
+          page={bookPage}
+          onTurn={(page) => {
+            onTriggerHaptic?.(5);
+            setBookPage(page);
+            controllerRef.current?.turnPage(page);
+          }}
+          onRoom={setReadingRoom}
           onPick={(index) => {
             onTriggerHaptic?.(8);
             setLibraryAt(index);

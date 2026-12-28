@@ -141,14 +141,16 @@ function loadYouTubeIframeApi(): Promise<YTNamespace | null> {
 }
 
 interface ShopTvRemoteModalProps {
-  /** When true, displays the full TV + Tactile Remote console; when false, keeps the episode playing continuously in the background and projected onto the 3D Shop TV screen. */
+  /** When true, displays the full TV + Tactile Remote console; when false, the show carries on behind the 3D scene, seen through a TV's screen. */
   open: boolean;
   /** Hide the corner quick-remote bar (while keeping episode audio playing live in the background!) when another fullscreen sub-panel or Zen Mode is active. */
   suppressMiniVisual?: boolean;
-  /** Ref to the 640×360 persistent screen element so Three.js can project it onto the visible 3D Shop TV at 60fps without React re-renders. */
+  /** Ref to the 640×360 persistent screen element, so the scene can line it up behind the TV in view without React re-renders. */
   projectedScreenRef?: React.RefObject<HTMLDivElement | null>;
   tvState: ShopTvVisualState;
   onTvStateChange: (next: ShopTvVisualState) => void;
+  /** Whether there's a picture to show on the TVs in the house */
+  onPicture: (on: boolean) => void;
   onOpen: () => void;
   onClose: () => void;
   onTriggerHaptic?: (ms?: number) => void;
@@ -175,8 +177,8 @@ const LiveTag = () => <span className="shrink-0 px-1.5 rounded bg-[#E11D2E] text
 /**
  * Persistent Live Television + Tactile Remote Control for the 3D House.
  * Keeps a single uninterrupted 640×360 YT.Player / video node mounted at hardware-decodable
- * dimensions across Full TV mode, 3D-projected ceiling Shop TV mode, and background mode so
- * video frames never freeze and audio always matches the video showing across all POVs.
+ * dimensions across Full TV mode and the house, where it sits behind the 3D scene and shows through
+ * the TVs' screens, so whatever's in front of a TV is in front of the picture too.
  */
 export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   open,
@@ -184,6 +186,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   projectedScreenRef,
   tvState,
   onTvStateChange,
+  onPicture,
   onOpen,
   onClose,
   onTriggerHaptic,
@@ -283,7 +286,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
   // Handle opening/closing the full TV console without reloading the active broadcast:
   // - If user opens the TV before the initial 900ms startup deferral finishes, boot immediately.
-  // - When expanding to full screen, clear any 3D matrix3d transform and gently kick stalled video decoding.
+  // - When expanding to full screen, clear any 3D matrix3d transform.
   useEffect(() => {
     if (!open) {
       setGuideOpen(false);
@@ -291,39 +294,13 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     }
     if (projectedScreenRef?.current) {
       projectedScreenRef.current.style.transform = '';
-      projectedScreenRef.current.style.clipPath = '';
     }
     if (pendingBootFnRef.current) {
       const fn = pendingBootFnRef.current;
       pendingBootFnRef.current = null;
       fn();
-      return;
     }
-    if (
-      activeEngineRef.current === 'yt' &&
-      ytPlayerRef.current &&
-      ytReadyRef.current &&
-      tvStateRef.current.powered &&
-      tvStateRef.current.mode === 'cable99-channel' &&
-      !paused
-    ) {
-      try {
-        const p = ytPlayerRef.current;
-        const st = p.getPlayerState();
-        if (st === 1) {
-          // Tiny same-timestamp keyframe kick guarantees hardware compositor paints fresh live frames immediately
-          const curT = p.getCurrentTime?.();
-          if (!activeChannelRef.current?.live && typeof curT === 'number' && Number.isFinite(curT) && curT > 0.25) {
-            p.seekTo(curT, true);
-          }
-        } else if (st !== 3) {
-          p.playVideo();
-        }
-      } catch {
-        // ignore
-      }
-    }
-  }, [open, paused, projectedScreenRef]);
+  }, [open, projectedScreenRef]);
 
   // 1Hz clock tick only when full TV info bar is visible to keep progress moving with minimal overhead
   useEffect(() => {
@@ -619,8 +596,102 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     [flashChannelOsd, mix, startNativeFallback, tuneCableChannel]
   );
 
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  /** They want sound, and only a tap on the player itself will do */
+  const soundTapRef = useRef(needsSoundTap);
+  soundTapRef.current = needsSoundTap;
+  const soundTriedAt = useRef(-1e9);
+  const lastNudge = useRef(-1e9);
+  const nudges = useRef(0);
+  /** Turning the sound on from here stopped the show */
+  const soundBlocked = useRef(false);
+
+  /**
+   * Gets the show going again when it has stopped and nobody paused it. iPhones stop a video that was playing quietly
+   * the moment its sound is turned on from outside the player, so it carries on without sound and asks for a tap.
+   */
+  const keepPlaying = useCallback(() => {
+    const player = ytPlayerRef.current;
+    if (!player || !ytReadyRef.current || pausedRef.current || document.hidden) return;
+    if (activeEngineRef.current !== 'yt' || !tvStateRef.current.powered || tvStateRef.current.mode !== 'cable99-channel') return;
+    const now = performance.now();
+    if (now - lastNudge.current < 400) return;
+    try {
+      const state = player.getPlayerState();
+      if (state === 1 || state === 3 || state === 0) return;
+      lastNudge.current = now;
+      nudges.current += 1;
+      // One that hasn't begun yet may only be slow to load
+      if (!tvStateRef.current.muted && !player.isMuted() && (state === 2 || nudges.current > 1)) {
+        player.mute();
+        soundBlocked.current = state === 2;
+        setNeedsSoundTap(true);
+      } else if (!tvStateRef.current.muted && soundTapRef.current && now - soundTriedAt.current > 2500) {
+        // Their tap on the player stopped it. It has a tap to go on now, so the sound can come with it
+        soundTriedAt.current = now;
+        player.unMute();
+        player.setVolume(volumeRef.current);
+      }
+      player.playVideo();
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Looks in on it every couple of seconds: stopped, stuck, or the sound has come on
+  useEffect(() => {
+    if (!tvState.powered || tvState.mode !== 'cable99-channel') return;
+    let at = -1;
+    let stuckFor = 0;
+    const look = () => {
+      const player = ytPlayerRef.current;
+      if (!player || !ytReadyRef.current || activeEngineRef.current !== 'yt' || pausedRef.current || document.hidden) {
+        stuckFor = 0;
+        return;
+      }
+      try {
+        if (player.getPlayerState() === 1 && !player.isMuted()) {
+          soundBlocked.current = false;
+          if (soundTapRef.current) setNeedsSoundTap(false);
+        }
+        const time = player.getCurrentTime?.() ?? 0;
+        stuckFor = Math.abs(time - at) < 0.05 ? stuckFor + 1 : 0;
+        at = time;
+        const on = activeChannelRef.current;
+        if (stuckFor >= 12 && on) {
+          // Half a minute on the same picture: fetch it again from there
+          stuckFor = 0;
+          player.loadVideoById(on.live ? { videoId: on.yt } : { videoId: on.yt, startSeconds: Math.max(0, Math.floor(time)) });
+        } else keepPlaying();
+      } catch {
+        // ignore
+      }
+    };
+    const timer = window.setInterval(look, 2500);
+    const back = () => {
+      if (!document.hidden) window.setTimeout(look, 300);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [keepPlaying, tvState.mode, tvState.powered]);
+
+  useEffect(() => {
+    onPicture(tvState.powered && tvState.mode === 'cable99-channel' && !open && (signalState === 'live' || signalState === 'native'));
+  }, [onPicture, open, signalState, tvState.mode, tvState.powered]);
+
+  const failRef = useRef(handleChannelFailure);
+  failRef.current = handleChannelFailure;
+  /** What's on. The channels are looked up again now and then, and the same show shouldn't start over when they are */
+  const showing = activeChannel ? `${activeChannel.ch}|${activeChannel.yt}|${activeChannel.live ? 'live' : ''}` : '';
+  const waiting = Boolean(activeChannel?.own && !activeChannel.mix && !looked);
+
   // Persistent YouTube IFrame Player API engine (runs continuously in background across all POVs)
   useEffect(() => {
+    const activeChannel = activeChannelRef.current;
     pendingBootFnRef.current = null;
     if (!tvState.powered || tvState.mode !== 'cable99-channel' || !activeChannel) {
       activeEngineRef.current = tvState.powered && tvState.mode === 'wclub' ? 'wclub' : 'none';
@@ -638,7 +709,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       return;
     }
 
-    if (activeChannel.own && !activeChannel.mix && !looked) return;
+    if (waiting) return;
     const ch = activeChannel;
     const startSeconds = getCable99LiveOffset(ch);
     let cancelled = false;
@@ -666,7 +737,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             // Give buffering one extra grace window before declaring failure
             fallbackTimerRef.current = window.setTimeout(() => {
               if (!cancelled && activeEngineRef.current === 'yt' && signalStateRef.current === 'tuning') {
-                handleChannelFailure(ch);
+                failRef.current(ch);
               }
             }, 4500);
             return;
@@ -674,7 +745,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         } catch {
           // ignore
         }
-        handleChannelFailure(ch);
+        failRef.current(ch);
       }, 7500);
     };
 
@@ -689,7 +760,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         }
         player.playVideo();
       } catch {
-        handleChannelFailure(ch);
+        failRef.current(ch);
       }
     };
 
@@ -699,7 +770,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       const YT = await loadYouTubeIframeApi();
       if (cancelled || activeEngineRef.current !== 'yt') return;
       if (!YT || !ytHostRef.current) {
-        handleChannelFailure(ch);
+        failRef.current(ch);
         return;
       }
 
@@ -812,6 +883,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
               stopNativeClip();
               errorSkipStreakRef.current = 0;
+              nudges.current = 0;
               setSignalState('live');
               setPaused(false);
               try {
@@ -822,9 +894,15 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               flashChannelOsd('LIVE', false);
             } else if (ev.data === YT.PlayerState.BUFFERING) {
               setOsdFlag('TUNING...');
-            } else if (ev.data === YT.PlayerState.ENDED && activeChannelRef.current?.mix) {
-              setMixChannel(mix.next());
+            } else if (ev.data === YT.PlayerState.PAUSED) {
+              // Give it a moment, in case it's them on the remote or it's only skipping
+              window.setTimeout(keepPlaying, 350);
             } else if (ev.data === YT.PlayerState.ENDED) {
+              const next = activeChannelRef.current?.mix ? mix.next() : null;
+              if (next && next.yt !== activeChannelRef.current?.yt) {
+                setMixChannel(next);
+                return;
+              }
               try {
                 ev.target.seekTo(0, true);
                 ev.target.playVideo();
@@ -837,7 +915,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             if (activeEngineRef.current !== 'yt') return;
             if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
             const cur = activeChannelRef.current;
-            if (cur) handleChannelFailure(cur);
+            if (cur) failRef.current(cur);
           },
         },
       });
@@ -865,7 +943,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       if (deferTimer !== null) window.clearTimeout(deferTimer);
       if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
     };
-  }, [activeChannel, flashChannelOsd, handleChannelFailure, looked, mix, stopNativeClip, tvState.mode, tvState.powered]);
+  }, [flashChannelOsd, keepPlaying, mix, showing, stopNativeClip, tvState.mode, tvState.powered, waiting]);
 
   // Real animated CRT analog static snow canvas while tuning (only when full TV screen is open)
   const showStaticSnow =
@@ -1106,12 +1184,14 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       if (!tvStateRef.current.muted) return;
       quietBefore.current = true;
       onTvStateChange({ ...tvStateRef.current, muted: false });
-      applySoundState(false, volumeRef.current);
+      if (soundBlocked.current) setNeedsSoundTap(true);
+      else applySoundState(false, volumeRef.current);
     } else if (quietBefore.current) {
       quietBefore.current = null;
       if (tvStateRef.current.muted) return;
       onTvStateChange({ ...tvStateRef.current, muted: true });
       applySoundState(true, volumeRef.current);
+      setNeedsSoundTap(false);
     }
   }, [open, applySoundState, onTvStateChange]);
 
@@ -1273,7 +1353,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         className={
           open
             ? 'fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4 lg:p-6'
-            : 'pointer-events-none fixed inset-0 z-[5] overflow-hidden'
+            : 'pointer-events-none fixed inset-0 z-0 overflow-hidden'
         }
       >
         {/* Dim backdrop ONLY when Full TV Remote console is open */}
@@ -1357,7 +1437,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               </div>
             )}
 
-            {/* PERSISTENT 16:9 LIVE TELEVISION SCREEN (NEVER UNMOUNTS — PROJECTS AT 640×360 ONTO 3D SHOP TV OR STAYS OFFSCREEN AT FULL SIZE SO VIDEO NEVER FREEZES) */}
+            {/* PERSISTENT 16:9 LIVE TELEVISION SCREEN (NEVER UNMOUNTS — PROJECTS AT 640×360 ONTO 3D SHOP TV OR WAITS BEHIND THE SCENE, NEVER OFF THE PAGE, WHERE PHONES STOP IT) */}
             <div
               className={
                 open
@@ -1372,22 +1452,18 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                     ? undefined
                     : {
                         transformOrigin: '0 0',
-                        transform: 'translate3d(-9999px, 0, 0)',
+                        transform: 'scale(0.3)',
                       }
                 }
                 className={
                   open
                     ? 'relative w-full aspect-video rounded-xl bg-black overflow-hidden border-[3px] border-[#1D282D] shadow-[inset_0_0_24px_rgba(0,0,0,0.9),0_12px_36px_rgba(0,0,0,0.6)]'
-                    : // On the shop TV, stays see-through until a channel is really playing, so its still picture shows
-                      // instead of a black box. Not quite 0, so phones keep loading the video.
-                      `fixed top-0 left-0 w-[640px] h-[360px] overflow-hidden pointer-events-none ${
-                        signalState === 'live' || signalState === 'native' ? 'bg-black' : 'opacity-[0.01]'
-                      }`
+                    : 'fixed top-0 left-0 w-[640px] h-[360px] overflow-hidden pointer-events-none bg-black'
                 }
               >
                 {/* Persistent YouTube Live TV Engine (always opacity-100 while active/tuning so hardware video decoder never freezes!) */}
                 <div
-                  className={`absolute inset-0 pointer-events-none ${
+                  className={`absolute inset-0 ${open && needsSoundTap ? 'pointer-events-auto' : 'pointer-events-none'} ${
                     tvState.powered &&
                     tvState.mode === 'cable99-channel' &&
                     signalState !== 'native' &&
@@ -1519,16 +1595,12 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 </div>
               )}
 
-              {/* One-tap Sound Unlock Pill (Full TV View) */}
+              {/* The tap itself has to land on the player, which is the only way an iPhone turns its sound on */}
               {open && tvState.powered && needsSoundTap && !guideOpen && (
-                <button
-                  type="button"
-                  onClick={handleUnmuteTap}
-                  className="absolute top-3.5 left-3.5 z-20 min-h-[38px] px-3.5 rounded-lg bg-[#D8B15A] hover:bg-[#E5C372] text-[#07191C] text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer active:scale-95 transition-transform"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  <span>Tap for TV Sound</span>
-                </button>
+                <p className="pointer-events-none absolute top-3.5 left-3.5 z-20 min-h-[38px] px-3.5 rounded-lg bg-[#D8B15A] text-[#07191C] text-[13px] font-bold flex items-center gap-1.5 shadow-lg">
+                  <Volume2 className="w-4 h-4" />
+                  <span>Tap the picture for sound</span>
+                </p>
               )}
 
               {/* Retro Phosphor-Green Top-Right TV Channel OSD (Full TV View) */}
@@ -1958,7 +2030,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               </button>
               <button
                 type="button"
-                onClick={needsSoundTap ? handleUnmuteTap : handleToggleMute}
+                onClick={needsSoundTap && soundBlocked.current ? onOpen : needsSoundTap ? handleUnmuteTap : handleToggleMute}
                 aria-label={tvState.muted || needsSoundTap ? 'Unmute TV' : 'Mute TV'}
                 title={needsSoundTap ? 'Tap for TV Sound' : tvState.muted ? 'Unmute' : 'Mute'}
                 className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${

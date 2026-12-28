@@ -21,7 +21,7 @@ import { EDITORIAL_MONTH_THEMES, toDateKey, type WallCard, type WallSchedule } f
 import { buildBookingCards, CARD_SHAPE, MAX_CARDS } from './buildBookingCards';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
-import { BODY, drawCover, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
+import { BODY, drawCover, drawnSurface, fitText, HEADING, loadPicture, siteFonts } from './wallPictures';
 
 // Biggs's Live Calendar and tour map, hung side by side on a wall that faces +Z.
 // Same months, days, colours and sticky notes as the Live Calendar page.
@@ -109,14 +109,6 @@ const layoutOf = ({ year, month }: Month) => {
   const rows = Math.ceil((lead + days) / 7);
   return { lead, days, rows, rowH: (PAGE_H - DAYS_TOP - 18) / rows };
 };
-
-/** Cuts a line of text to fit, with an ellipsis */
-function fitText(ctx: CanvasRenderingContext2D, text: string, width: number): string {
-  if (ctx.measureText(text).width <= width) return text;
-  let cut = text;
-  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
-  return `${cut.trimEnd()}…`;
-}
 
 export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
   const group = new THREE.Group();

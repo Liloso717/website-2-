@@ -23,10 +23,8 @@ export type TvRoom = 'shop' | 'yard' | 'cave' | 'museum' | 'loft';
 
 export interface CornerTvScreenQuad {
   room: TvRoom;
-  tl: THREE.Vector3;
-  tr: THREE.Vector3;
-  bl: THREE.Vector3;
-  br: THREE.Vector3;
+  /** Top left, top right, bottom left, bottom right */
+  corners: THREE.Vector3[];
   center: THREE.Vector3;
   normal: THREE.Vector3;
 }
@@ -44,6 +42,8 @@ export interface CornerTvHandle {
   setAd: (picture: THREE.Material) => void;
   /** An ad is on instead of the show */
   adOn: () => boolean;
+  /** Makes that screen a window onto the player behind the scene, and the rest of them pictures. -1 for none */
+  setWindow: (at: number) => void;
   /** Plays the ad again, for at least this many seconds */
   showAd: (seconds: number) => void;
   /** Counts the ad down. Only while a TV is in sight, so it's never over before anyone's seen it */
@@ -287,6 +287,12 @@ export function buildCornerTv(
   };
 
   const cableScreenMeshes: THREE.Mesh[] = [];
+  /** Leaves the page showing through where it's drawn, but still hides what's behind it in the room */
+  const clear = new THREE.ShaderMaterial({
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+  });
+  let windowAt = -1;
   const wclubPanels: THREE.Group[] = [];
   const screenQuads: CornerTvScreenQuad[] = [];
 
@@ -296,9 +302,9 @@ export function buildCornerTv(
     wclubPanels.forEach((panel) => {
       panel.visible = showWclub;
     });
-    cableScreenMeshes.forEach((mesh) => {
+    cableScreenMeshes.forEach((mesh, i) => {
       mesh.visible = !showWclub;
-      mesh.material = ad ? adPicture! : screenSurface.material;
+      mesh.material = ad ? adPicture! : i === windowAt ? clear : screenSurface.material;
     });
   };
 
@@ -385,10 +391,9 @@ export function buildCornerTv(
     const screenCz = 0.0315;
     screenQuads.push({
       room,
-      tl: new THREE.Vector3(-halfW, screenCy + halfH, screenCz).applyMatrix4(tv.matrixWorld),
-      tr: new THREE.Vector3(halfW, screenCy + halfH, screenCz).applyMatrix4(tv.matrixWorld),
-      bl: new THREE.Vector3(-halfW, screenCy - halfH, screenCz).applyMatrix4(tv.matrixWorld),
-      br: new THREE.Vector3(halfW, screenCy - halfH, screenCz).applyMatrix4(tv.matrixWorld),
+      corners: [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, y]) =>
+        new THREE.Vector3(x * halfW, screenCy + y * halfH, screenCz).applyMatrix4(tv.matrixWorld)
+      ),
       center: new THREE.Vector3(0, screenCy, screenCz).applyMatrix4(tv.matrixWorld),
       normal: new THREE.Vector3(0, 0, 1).transformDirection(tv.matrixWorld).normalize(),
     });
@@ -482,6 +487,10 @@ export function buildCornerTv(
       startAd(AD_SECONDS);
     },
     adOn,
+    setWindow: (at) => {
+      windowAt = at;
+      refreshLayerVisibility();
+    },
     showAd: startAd,
     watch: (seconds) => {
       if (!adOn()) return;
@@ -505,6 +514,7 @@ export function buildCornerTv(
       bar.material.map?.dispose();
       bar.material.dispose();
       ledMat.dispose();
+      clear.dispose();
     },
   };
 }
