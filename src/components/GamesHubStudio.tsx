@@ -48,7 +48,7 @@ export function GamesHubStudio({
   onNavigateModal,
   onTriggerHaptic,
 }: GamesHubStudioProps) {
-  const [starWarfareOpen, setStarWarfareOpen] = useState(false);
+  const [starStruckOpen, setStarStruckOpen] = useState(false);
   const tasksFill = Math.min(
     100,
     Math.round((completedTaskCount / Math.max(1, LISTENER_TASKS.length)) * 100)
@@ -151,12 +151,12 @@ export function GamesHubStudio({
           </div>
         </button>
 
-        {/* StarWarfare: the same game Biggs plays in the 3D House */}
+        {/* Star Struck: the same game Biggs plays in the 3D House */}
         <button
           type="button"
           onClick={() => {
             onTriggerHaptic(8);
-            setStarWarfareOpen(true);
+            setStarStruckOpen(true);
           }}
           className="group sm:col-span-2 rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
         >
@@ -169,7 +169,7 @@ export function GamesHubStudio({
             </span>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
-                StarWarfare
+                Star Struck
               </h3>
               <p className="text-xs text-slate-500 truncate">
                 Orange against Purple in Biggs’s backyard
@@ -348,7 +348,7 @@ export function GamesHubStudio({
       </div>
 
       {/* Fills the screen, over the club window and the music bar */}
-      {starWarfareOpen &&
+      {starStruckOpen &&
         createPortal(
           <div className="fixed inset-0 z-[200]" onClick={(e) => e.stopPropagation()}>
             <Suspense fallback={<div className="w-full h-full bg-[#2A1B4A]" />}>
@@ -356,7 +356,7 @@ export function GamesHubStudio({
                 onTriggerHaptic={onTriggerHaptic}
                 onClose={() => {
                   onTriggerHaptic(6);
-                  setStarWarfareOpen(false);
+                  setStarStruckOpen(false);
                 }}
               />
             </Suspense>

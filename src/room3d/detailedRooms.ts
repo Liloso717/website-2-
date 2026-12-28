@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
+import { DEEPER } from './houseSize';
 import { lightForGallery } from './galleryLight';
 import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 
@@ -13,8 +14,8 @@ import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 const FILES = {
   loft: '/assets/villa/furniture.glb?v=1',
   showroom: '/assets/villa/showroom.glb?v=2',
-  outside: '/assets/villa/outside.glb?v=2',
-  studio: '/assets/villa/studio.glb?v=2',
+  outside: '/assets/villa/outside.glb?v=3',
+  studio: '/assets/villa/studio.glb?v=3',
   museum: '/assets/villa/museum.glb?v=2',
 };
 export type DetailArea = keyof typeof FILES;
@@ -203,6 +204,8 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
           mesh.raycast = () => {};
         });
         gltf.scene.visible = false;
+        // Everything outside is at the front, and that has moved
+        if (entry.area === 'outside') gltf.scene.position.z = DEEPER;
         parent.add(gltf.scene);
         gltf.scene.updateMatrixWorld(true);
         gltf.scene.traverse((o) => {

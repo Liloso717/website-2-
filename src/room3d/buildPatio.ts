@@ -16,10 +16,14 @@ export const PATIO = 9.8;
 /** Where it starts and ends, and the edge of the field beyond */
 export const PATIO_Z = { near: -4.75, far: -4.75 - PATIO };
 
-/** The outdoor pool: a raised one, tiled, with the big screen at its far side */
-export const SWIM = { x0: -7.05, x1: -1.7, z0: -10.55, z1: -6.95, rim: 0.36, water: 0.29 };
+/** The outdoor pool: nine feet deep, tiled, with the big screen at its far side */
+export const SWIM = { x0: -7.05, x1: -1.7, z0: -10.55, z1: -6.95, rim: 0.36, water: 0.27, deep: 0.27 - 2.74 };
+/** The hole in the ground it needs */
+export const SWIM_HOLE = { x0: SWIM.x0 + 0.14, x1: SWIM.x1 - 0.14, z0: SWIM.z0 + 0.14, z1: SWIM.z1 - 0.14 };
 /** The stage behind it. `top` is how high he stands on it */
 export const STAGE = { x0: -7.25, x1: -1.5, z0: -13.55, z1: -11.05, top: 0.82 };
+/** The steps up its side, from the path */
+export const STAGE_STEPS = { x0: STAGE.x1, x1: STAGE.x1 + 1.26, z0: -12.45, z1: -11.1 };
 /** Middle of the big screen, hung over the stage, and how wide its picture is */
 export const PATIO_TV = { x: -4.38, y: 3.55, z: -13.05, width: 4.5 };
 /** The daybed, across the water from the screen */
@@ -30,7 +34,19 @@ const FIRE = { x: 4.2, z: -9.35 };
 /** What Biggs walks round: x0, x1, z0, z1 */
 export const PATIO_SOLID: [number, number, number, number][] = [
   [SWIM.x0 - 0.1, SWIM.x1 + 0.1, SWIM.z0 - 0.1, SWIM.z1 + 0.1],
-  [STAGE.x0, STAGE.x1, STAGE.z0, STAGE.z1],
+  // Round the edge of the stage, leaving the steps open
+  [STAGE.x0, STAGE.x1, STAGE.z1 - 0.02, STAGE.z1 + 0.1],
+  [STAGE.x0, STAGE.x1, STAGE.z0, -13.15],
+  [STAGE.x0 - 0.1, STAGE.x0 + 0.1, STAGE.z0, STAGE.z1],
+  [STAGE.x1 - 0.06, STAGE.x1 + 0.08, STAGE.z0, STAGE_STEPS.z0 - 0.02],
+  [STAGE_STEPS.x0, STAGE_STEPS.x1 - 0.05, STAGE_STEPS.z0 - 0.08, STAGE_STEPS.z0],
+  [STAGE_STEPS.x0, STAGE_STEPS.x1 - 0.05, STAGE_STEPS.z1, STAGE_STEPS.z1 + 0.08],
+  // The speakers, monitors and mic stand on it
+  [-7.05, -6.4, -13.05, -12.5],
+  [-2.35, -1.7, -13.05, -12.5],
+  [-5.7, -5.1, -11.5, -11.15],
+  [-3.6, -3.05, -11.5, -11.15],
+  [-3.83, -3.68, -11.63, -11.47],
   [DAYBED.x - 1.05, DAYBED.x + 1.05, DAYBED.z - 0.6, DAYBED.z + 0.55],
   [-7.1, -6.05, -6.45, -4.9], // loungers either side of it
   [-2.7, -1.85, -6.45, -4.9],
@@ -40,6 +56,14 @@ export const PATIO_SOLID: [number, number, number, number][] = [
   [2.2, 6.6, -11.75, -10.75], // sofa, back and side
   [5.55, 6.6, -10.75, -8.1],
 ];
+
+/** How high the ground is out on the patio: up the steps and across the stage */
+export function patioHeight(x: number, z: number): number {
+  if (x >= STAGE.x0 && x <= STAGE.x1 && z >= STAGE.z0 && z <= STAGE.z1) return STAGE.top;
+  const s = STAGE_STEPS;
+  if (x > s.x0 && x < s.x1 + 0.12 && z > s.z0 - 0.1 && z < s.z1 + 0.1) return 0.06 + (STAGE.top - 0.06) * Math.min(1, (s.x1 + 0.12 - x) / (s.x1 + 0.12 - s.x0 - 0.1));
+  return 0.06;
+}
 
 export interface PatioHandle {
   group: THREE.Group;
@@ -100,6 +124,33 @@ function drawPoolFloor(seal: HTMLImageElement | null): HTMLCanvasElement {
     g.globalAlpha = 0.82;
     g.drawImage(seal, c.width / 2 - 135, c.height / 2 - 135, 270, 270);
   }
+  return c;
+}
+
+/** One stretch of the deep pool's wall: waterline tiles, how deep it is, and darker towards the bottom */
+function drawPoolWall(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  if (!g) return c;
+  const rand = seeded(31);
+  const t = 32;
+  for (let y = 0; y < 512; y += t)
+    for (let x = 0; x < 512; x += t) {
+      g.fillStyle = y < t * 2 ? ((x + y) / t) % 2 ? '#0f5257' : '#17938e' : `hsl(${186 + rand() * 9} ${60 + rand() * 12}% ${50 + rand() * 8}%)`;
+      g.fillRect(x + 1, y + 1, t - 2, t - 2);
+    }
+  const shade = g.createLinearGradient(0, 60, 0, 512);
+  shade.addColorStop(0, 'rgba(0,48,96,0)');
+  shade.addColorStop(1, 'rgba(0,48,96,0.72)');
+  g.fillStyle = shade;
+  g.fillRect(0, 60, 512, 452);
+  g.fillStyle = '#f8f5ee';
+  g.fillRect(166, 76, 180, 84);
+  g.fillStyle = '#0c3a3d';
+  g.font = "800 62px Inter, 'Helvetica Neue', Arial, sans-serif";
+  g.textAlign = 'center';
+  g.fillText('9 FT', 256, 140);
   return c;
 }
 
@@ -188,8 +239,42 @@ export function buildPatio(): PatioHandle {
     floorMat.needsUpdate = true;
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(pw - T * 2, pd - T * 2).rotateX(-Math.PI / 2), floorMat);
-  floor.position.set(px, 0.09, pz);
-  group.add(floor);
+  floor.position.set(px, SWIM.deep, pz);
+  // From the front of the house the deep end would show under the garden, so it's a shallow one until you're out here
+  const deepEnd = new THREE.Group();
+  deepEnd.visible = false;
+  deepEnd.add(floor);
+  const shallow = new THREE.Mesh(floor.geometry, floorMat);
+  shallow.position.set(px, 0.09, pz);
+  group.add(deepEnd, shallow);
+  // Tiled walls down to it. Only their insides are drawn, so nothing shows from under the garden
+  const wallMap = textured(drawPoolWall());
+  wallMap.wrapS = THREE.RepeatWrapping;
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallMap, roughness: 0.35, emissive: 0xffffff, emissiveMap: wallMap, emissiveIntensity: 0.22 });
+  wallMat.addEventListener('dispose', () => wallMap.dispose());
+  const side = (w: number, x: number, z: number, turn: number) => {
+    const tall = SWIM.rim - 0.03 - SWIM.deep;
+    const geo = new THREE.PlaneGeometry(w, tall);
+    const uv = geo.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * Math.max(1, Math.round(w / 2.7)));
+    const mesh = new THREE.Mesh(geo, wallMat);
+    mesh.position.set(x, SWIM.deep + tall / 2, z);
+    mesh.rotation.y = turn;
+    deepEnd.add(mesh);
+  };
+  side(pw - T * 2, px, SWIM.z0 + T + 0.002, 0);
+  side(pw - T * 2, px, SWIM.z1 - T - 0.002, Math.PI);
+  side(pd - T * 2, SWIM.x0 + T + 0.002, pz, Math.PI / 2);
+  side(pd - T * 2, SWIM.x1 - T - 0.002, pz, -Math.PI / 2);
+  // Lights down the walls
+  const underwater = new THREE.MeshBasicMaterial({ color: 0xd6fbff, toneMapped: false });
+  [SWIM.x0 + 1.2, px, SWIM.x1 - 1.2].forEach((x) =>
+    [SWIM.z0 + T + 0.02, SWIM.z1 - T - 0.02].forEach((z) => {
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 18).rotateX(Math.PI / 2), underwater);
+      lamp.position.set(x, -1.1, z);
+      deepEnd.add(lamp);
+    })
+  );
 
   const shimmer = textured(drawShimmer());
   shimmer.wrapS = shimmer.wrapT = THREE.RepeatWrapping;
@@ -208,7 +293,7 @@ export function buildPatio(): PatioHandle {
     mesh.renderOrder = order;
     surface.add(mesh);
   };
-  layer(new THREE.MeshStandardMaterial({ color: 0x2fc3da, transparent: true, opacity: 0.4, roughness: 0.06, metalness: 0.1, depthWrite: false }), 0, 1);
+  layer(new THREE.MeshStandardMaterial({ color: 0x1fa9cc, transparent: true, opacity: 0.46, roughness: 0.06, metalness: 0.1, depthWrite: false }), 0, 1);
   layer(new THREE.MeshBasicMaterial({ map: shimmer, transparent: true, opacity: 0.4, depthWrite: false }), 0.004, 2, shimmer);
   layer(new THREE.MeshBasicMaterial({ map: shimmer2, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }), 0.008, 3, shimmer2);
 
@@ -252,7 +337,12 @@ export function buildPatio(): PatioHandle {
   }
   [0.15, 0.66].forEach((y) => box(sw - 0.1, 0.026, 0.02, sx, y, STAGE.z1 + 0.03, tint(0xffc27a, 1.7), 0, glow));
   // Steps up the side
-  [0.27, 0.54].forEach((h, i) => box(0.36, h, 1.1, STAGE.x1 + 0.52 - i * 0.34, h / 2 + 0.03, -12.2, tint(0x2a2f37), 0.015));
+  const { x0: sx0, x1: sx1, z0: sz0, z1: sz1 } = STAGE_STEPS;
+  const tread = (sx1 - sx0) / 3;
+  [0.21, 0.41, 0.61].forEach((h, i) => {
+    box(tread + 0.02, h, sz1 - sz0, sx1 - (i + 0.5) * tread, h / 2 + 0.05, (sz0 + sz1) / 2, tint(0x2a2f37), 0.015);
+    box(0.03, 0.02, sz1 - sz0 - 0.08, sx1 - i * tread - 0.02, h + 0.055, (sz0 + sz1) / 2, tint(0xffc27a, 1.6), 0, glow);
+  });
   // Rig: two towers and a beam across, all lattice
   const RIG = 5.05;
   const truss = (ax: number, ay: number, bx: number, by: number, z: number) => {
@@ -288,10 +378,10 @@ export function buildPatio(): PatioHandle {
   [-1, 1].forEach((side) => {
     const x = sx + side * (sw / 2 - 0.52);
     [0.42, 1.18].forEach((y) => {
-      box(0.62, 0.74, 0.5, x, STAGE.top + y - 0.04, -12.1, tint(0x23262d), 0.03);
-      solid.add(place(new THREE.CylinderGeometry(0.23, 0.18, 0.03, 28).rotateX(Math.PI / 2), x, STAGE.top + y - 0.1, -11.85), tint(0x6b7280));
-      solid.add(place(new THREE.TorusGeometry(0.235, 0.016, 6, 28), x, STAGE.top + y - 0.1, -11.84), gold);
-      solid.add(place(new THREE.CylinderGeometry(0.07, 0.05, 0.03, 18).rotateX(Math.PI / 2), x, STAGE.top + y + 0.23, -11.85), tint(0x8b939c));
+      box(0.62, 0.74, 0.5, x, STAGE.top + y - 0.04, -12.78, tint(0x23262d), 0.03);
+      solid.add(place(new THREE.CylinderGeometry(0.23, 0.18, 0.03, 28).rotateX(Math.PI / 2), x, STAGE.top + y - 0.1, -12.53), tint(0x6b7280));
+      solid.add(place(new THREE.TorusGeometry(0.235, 0.016, 6, 28), x, STAGE.top + y - 0.1, -12.52), gold);
+      solid.add(place(new THREE.CylinderGeometry(0.07, 0.05, 0.03, 18).rotateX(Math.PI / 2), x, STAGE.top + y + 0.23, -12.53), tint(0x8b939c));
     });
     solid.add(place(softBox(0.5, 0.26, 0.32, 0.03, 1).rotateX(-0.55), sx + side * 1.05, STAGE.top + 0.13, -11.32), tint(0x23262d));
   });
@@ -493,10 +583,12 @@ export function buildPatio(): PatioHandle {
 
   return {
     group,
-    moving: [surface, float, toys, flames],
+    moving: [surface, float, toys, flames, deepEnd, shallow],
     spots,
     float,
     update: (elapsed, seen) => {
+      deepEnd.visible = seen;
+      shallow.visible = !seen;
       if (!seen) return;
       shimmer.offset.set(Math.sin(elapsed * 0.21) * 0.3 + elapsed * 0.018, elapsed * 0.026);
       shimmer2.offset.set(-elapsed * 0.022 + Math.cos(elapsed * 0.17) * 0.22, -elapsed * 0.019);

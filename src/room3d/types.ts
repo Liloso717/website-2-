@@ -35,6 +35,9 @@ export type CameraPreset =
   | 'street-sign'
   | 'mailbox'
   | 'bitcoin'
+  | 'front-door'
+  | 'hall'
+  | 'roof'
   | 'studio-banner'
   | 'showroom'
   | 'shop-corner'
@@ -71,7 +74,7 @@ export type CameraPreset =
   | 'stage';
 
 /** The props Biggs can shoot content on, in the UGC studio and out by the pool */
-export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave' | 'swim' | 'daybed' | 'fire' | 'stage';
+export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave' | 'swim' | 'daybed' | 'fire' | 'stage' | 'roof';
 
 /** Parts of the site that open over the villa */
 export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter';
@@ -82,7 +85,7 @@ export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 export type VillaView = 'behind' | 'facing' | 'eyes' | 'house';
 
 /** Rooms Biggs can be sent to */
-export type VillaPlace = 'shop' | 'studio' | 'loft' | 'museum' | 'yard';
+export type VillaPlace = 'shop' | 'studio' | 'loft' | 'museum' | 'yard' | 'front' | 'roof';
 
 export type VillaFloor = 'upstairs' | 'downstairs' | 'stairs';
 

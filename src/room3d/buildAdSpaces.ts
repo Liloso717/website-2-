@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import boardPhotoUrl from '../assets/images/art/rock-on.webp';
 import signPhotoUrl from '../assets/images/art/peace-suit.webp';
+import { DEEPER } from './houseSize';
 import { VILLA_AD_SPACES, type VillaAd, type VillaAdSpace, type VillaAdSpaceId } from './adSpaces';
 import { quads } from './quads';
 import { softBox } from './softBox';
@@ -166,7 +167,7 @@ export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials)
   // ---------- On the roof, turned to the driveway ----------
   const BOARD_W = 3.6;
   const BOARD_H = 1.8;
-  billboard.position.set(0.75, 7.12, 0.35);
+  billboard.position.set(0.75, 7.12, 0.35 + DEEPER);
   billboard.rotation.y = -0.4;
   const middle = 0.62 + BOARD_H / 2;
   add(billboard, softBox(BOARD_W + 0.16, BOARD_H + 0.16, 0.16, 0.02, 1), metal, 0, middle, 0);
@@ -194,7 +195,7 @@ export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials)
 
   // ---------- On the lawn, by the shop window ----------
   const sign = new THREE.Group();
-  sign.position.set(5.5, 0.035, 3.3);
+  sign.position.set(5.5, 0.035, 3.3 + DEEPER);
   sign.rotation.y = -0.22;
   others.add(sign);
   const SIGN_W = 0.86;

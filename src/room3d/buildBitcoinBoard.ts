@@ -6,12 +6,13 @@
 import * as THREE from 'three';
 import { BITCOIN_LOGO } from '../data/bitcoin';
 import { formatBtcUsd, type BtcPrice } from '../services/btcPrice';
+import { DEEPER } from './houseSize';
 import { quads } from './quads';
 import { softBox } from './softBox';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
 /** Where the billboard stands: the front corner of the lawn */
-export const BITCOIN_BOARD = { x: 5.95, z: 5.85, turn: -0.5, middle: 2.05 };
+export const BITCOIN_BOARD = { x: 5.95, z: 5.85 + DEEPER, turn: -0.5, middle: 2.05 };
 const BOARD_W = 2.6;
 const BOARD_H = 1.44;
 const PX_W = 1300;

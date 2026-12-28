@@ -10,7 +10,7 @@ import { createFieldNav } from './fieldNav';
 import { loadFighterKit, type FighterKit, type FighterModel, type Team } from './fighters';
 
 /**
- * StarWarfare, in Biggs's backyard: three orange squads against three purple squads, four to a squad, with Biggs leading
+ * Star Struck, in Biggs's backyard: three orange squads against three purple squads, four to a squad, with Biggs leading
  * Orange A. First side to WIN_SCORE takedowns wins, or whoever is ahead when the clock runs out.
  */
 

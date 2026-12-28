@@ -5,11 +5,12 @@
 
 import * as THREE from 'three';
 import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from '../squads/shapes';
-import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, type PatioHandle } from './buildPatio';
+import { around, BACK_WINDOWS, wallPieces } from './houseSize';
+import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, SWIM_HOLE, type PatioHandle } from './buildPatio';
 import { softBox } from './softBox';
 
 /** The game in the yard, by the name its gate is tapped under */
-export const SQUAD_BATTLE = 'StarWarfare';
+export const SQUAD_BATTLE = 'Star Struck';
 export const BACK_DOOR = 'Back door';
 
 /** The way out: a doorway in the back wall, behind the stairs */
@@ -84,11 +85,8 @@ export function wallWithDoorway(mat: THREE.Material, x: number, y: number, z: nu
   const right = x + w / 2;
   const bottom = y - h / 2;
   const top = y + h / 2;
-  return [
-    [left, DOOR.x0, bottom, top],
-    [DOOR.x1, right, bottom, top],
-    [DOOR.x0, DOOR.x1, DOOR.top, top],
-  ].map(([x0, x1, y0, y1]) => {
+  const openings = [{ x0: DOOR.x0, x1: DOOR.x1, y0: bottom, y1: DOOR.top }, BACK_WINDOWS.shop];
+  return wallPieces({ x0: left, x1: right, y0: bottom, y1: top }, openings).map(({ x0, x1, y0, y1 }) => {
     const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, d);
     const uv = geo.getAttribute('uv');
     // Front and back faces are the last two of six, four corners each
@@ -195,7 +193,7 @@ export interface BackyardHandle {
 }
 
 /**
- * Biggs's backyard, where he plays StarWarfare: a fenced turf field through the back door, with an orange
+ * Biggs's backyard, where he plays Star Struck: a fenced turf field through the back door, with an orange
  * gate by the house, a purple one at the far end and cover between them. Joined into a few meshes.
  */
 export function buildBackyard(): BackyardHandle {
@@ -218,10 +216,15 @@ export function buildBackyard(): BackyardHandle {
   // ---------- the ground, carrying on from the house's own base ----------
   const w = YARD.x1 - YARD.x0;
   const l = YARD.z1 - YARD.z0;
-  const midZ = (YARD.z0 + YARD.z1) / 2;
-  box(solid, w, 0.56, l, MID_X, -0.32, midZ, tint(0x363940), 0);
-  box(solid, w + 0.12, 0.08, l + 0.06, MID_X, -0.04, midZ - 0.03, tint(0xc2beb6), 0);
-  box(solid, w, 0.05, l, MID_X, 0.02, midZ, tint(0x857d72), 0);
+  // With the pool dug out of it
+  const plot = { x0: YARD.x0, x1: YARD.x1, z0: YARD.z0, z1: YARD.z1 };
+  const slab = (grow: number, h: number, y: number, color: Tint) =>
+    around({ x0: plot.x0 - grow, x1: plot.x1 + grow, z0: plot.z0 - grow, z1: plot.z1 }, SWIM_HOLE).forEach((r) =>
+      box(solid, r.x1 - r.x0, h, r.z1 - r.z0, (r.x0 + r.x1) / 2, y, (r.z0 + r.z1) / 2, color, 0)
+    );
+  slab(0, 0.56, -0.32, tint(0x363940));
+  slab(0.06, 0.08, -0.04, tint(0xc2beb6));
+  slab(0, 0.05, 0.02, tint(0x857d72));
   const art = paintGround();
   const map = new THREE.CanvasTexture(art);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -231,10 +234,17 @@ export function buildBackyard(): BackyardHandle {
     map.dispose();
     art.width = art.height = 0;
   });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), groundMat);
-  ground.position.set(MID_X, GROUND, midZ);
-  ground.receiveShadow = true;
-  group.add(ground);
+  around(plot, SWIM_HOLE).forEach((r) => {
+    const geo = new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2);
+    const at = geo.getAttribute('position');
+    const uv = geo.getAttribute('uv');
+    const [cx, cz] = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + at.getX(i) - plot.x0) / w, 1 - (cz + at.getZ(i) - plot.z0) / l);
+    const ground = new THREE.Mesh(geo, groundMat);
+    ground.position.set(cx, GROUND, cz);
+    ground.receiveShadow = true;
+    group.add(ground);
+  });
 
   // ---------- wood fence, with string lights over it ----------
   const FENCE_H = 1.45;
@@ -365,14 +375,27 @@ export function buildBackyard(): BackyardHandle {
 
   // ---------- the back of the house ----------
   const WALL_Z = -3.95;
+  const windowGlass = new THREE.MeshStandardMaterial({ color: 0xdff1f6, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
   const skin = (x0: number, x1: number, y0: number, y1: number, color: Tint) =>
-    box(back, x1 - x0, y1 - y0, 0.06, (x0 + x1) / 2, (y0 + y1) / 2, WALL_Z, color, 0);
+    wallPieces({ x0, x1, y0, y1 }, [{ x0: DOOR.x0, x1: DOOR.x1, y0: 0, y1: DOOR.top }, ...Object.values(BACK_WINDOWS)]).forEach((p) =>
+      box(back, p.x1 - p.x0, p.y1 - p.y0, 0.06, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, WALL_Z, color, 0)
+    );
   const stucco = tint(0xcfc8bb);
-  skin(-6.92, DOOR.x0, 0.03, 3.2, stucco);
-  skin(DOOR.x1, 5.92, 0.03, 3.2, stucco);
-  skin(DOOR.x0, DOOR.x1, DOOR.top, 3.2, stucco);
+  skin(-6.92, 5.92, 0.03, 3.2, stucco);
   skin(-6.92, 5.92, 3.2, 3.55, tint(0x3a3d45));
   skin(-6.92, 5.92, 3.55, 6.6, tint(0xe6e0d4));
+  // Real windows, deep black frames right through the wall
+  Object.values(BACK_WINDOWS).forEach(({ x0, x1, y0, y1 }) => {
+    const [cx, cy, ww, wh] = [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0];
+    [y0, y1].forEach((y) => box(back, ww + 0.1, 0.07, 0.46, cx, y, -3.8, black, 0.01));
+    [x0, x1].forEach((x) => box(back, 0.07, wh, 0.46, x, cy, -3.8, black, 0.01));
+    const bars = Math.max(1, Math.round(ww / 1.1));
+    for (let i = 1; i < bars; i++) box(back, 0.045, wh, 0.06, x0 + (ww * i) / bars, cy, -3.8, black, 0);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), windowGlass);
+    pane.position.set(cx, cy, -3.8);
+    pane.renderOrder = 2;
+    facade.add(pane);
+  });
   // Lit windows
   const pane = (x: number, y: number, pw: number, ph: number, cells: number) => {
     box(back, pw + 0.14, ph + 0.14, 0.06, x, y, WALL_Z - 0.05, black, 0.01);
@@ -385,9 +408,7 @@ export function buildBackyard(): BackyardHandle {
       );
     }
   };
-  pane(3.5, 1.75, 3.2, 1.25, 3);
-  pane(-3.6, 1.75, 4, 1.25, 4);
-  pane(4.75, 5, 1.5, 1.5, 2);
+  pane(4.9, 5, 1.3, 1.5, 2);
   pane(-5.75, 5, 1.5, 1.5, 2);
   // Door frame, awning and lamps
   [DOOR.x0 - 0.04, DOOR.x1 + 0.04].forEach((x) => box(back, 0.1, DOOR.top + 0.06, 0.42, x, DOOR.top / 2 + 0.03, -3.82, black, 0.01));
@@ -411,9 +432,10 @@ export function buildBackyard(): BackyardHandle {
     signMap.dispose();
     signArt.width = signArt.height = 0;
   });
-  box(back, 6.5, 1.32, 0.08, 0.4, 5.05, WALL_Z - 0.06, black);
-  const houseSign = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 1.18).rotateY(Math.PI), signMat);
-  houseSign.position.set(0.4, 5.05, WALL_Z - 0.115);
+  // Beside the landing window, so it doesn't block it
+  box(back, 3.1, 0.66, 0.08, 2.75, 5.05, WALL_Z - 0.06, black);
+  const houseSign = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.5625).rotateY(Math.PI), signMat);
+  houseSign.position.set(2.75, 5.05, WALL_Z - 0.115);
   facade.add(houseSign);
   box(solid, 4.7, 0.98, 0.04, MID_X, 0.86, FAR + 0.09, black);
   const farSign = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.844), signMat);

@@ -7,6 +7,7 @@ import ironMeridianUrl from '../assets/images/iron_meridian_tv.webp';
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { standIn } from './detailedRooms';
+import { around, BACK_WINDOWS, DIVE, HALL, HALL_DOORWAY, PIT, TALL_HALL, wallPieces } from './houseSize';
 import type { MirrorSpec } from './mirrors';
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
@@ -62,13 +63,13 @@ const CEILING = 3.17;
 const BACK_Z = -3.6;
 /** Inside of the wall shared with the shop */
 const RIGHT_X = -0.82;
-export const STUDIO_ROOM = { x0: -6.58, x1: RIGHT_X, z0: BACK_Z, z1: 1.18 };
+export const STUDIO_ROOM = { x0: -6.58, x1: RIGHT_X, z0: BACK_Z, z1: TALL_HALL.z1 };
 
 // Where the big things stand, shared with the moves he makes on them
 export const POOL = { x0: -6.52, x1: -4.3, z0: -3.55, z1: -1.95, rim: 0.6, water: 0.5 };
-export const PIT = { x0: -6.52, x1: -4.72, z0: -0.95, z1: 0.95, rim: 0.6, balls: 0.42 };
-export const BOARD = { x: -4.35, z: 0.3, y: 1.17, tip: -5.35 };
-export const BOWL = { x: -2.98, z: -0.62, r: 0.58 };
+/** The bowl's drawn at this spot, then grown and moved out into the open */
+const BOWL_DRAWN = { x: -2.98, z: -0.62 };
+export const BOWL = { x: -5.25, z: 0.05, r: 0.87, grown: 1.5 };
 /** The man cave's sofa, looking at the TV on the wall it shares with the shop */
 export const CAVE_SOFA = { x: -1.94, z: -0.76 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
@@ -76,7 +77,7 @@ export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 /** The wall of mirrors: what they span */
 export const MIRRORS = { x0: -4.15, x1: -1.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
 
-const BALL_R = 0.095;
+const BALL_R = 0.13;
 const BALL_COLORS = [0x17a6a0, 0xf4d482, 0xffffff, 0xff7a59, 0x0f6b52, 0xf59bb4];
 
 /** A picture painted once for a lit surface */
@@ -221,19 +222,66 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   box(0.62, 0.03, 0.75, mats.walnut, -0.6, FLOOR - 0.013, -3.27); // threshold
   add(new THREE.BoxGeometry(5.9, 0.04, 4.95), plaster, -3.7, CEILING, -1.15, walls);
 
-  box(3.7, 3.1, 0.04, teal, -4.76, 1.6, BACK_Z - 0.0, walls);
+  wallPieces({ x0: -6.61, x1: -2.91, y0: 0.05, y1: 3.15 }, [BACK_WINDOWS.studio]).forEach((p) =>
+    box(p.x1 - p.x0, p.y1 - p.y0, 0.04, teal, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, BACK_Z, walls)
+  );
   box(2.1, 3.1, 0.04, plaster, -1.87, 1.6, BACK_Z - 0.0, walls);
   box(0.04, 3.1, 4.8, plaster, -6.6, 1.6, -1.2, walls);
-  box(0.04, 3.1, 2.95, green, RIGHT_X + 0.0, 1.6, -1.4, walls);
+  box(0.04, 3.1, 2.95 + 1.97, green, RIGHT_X + 0.0, 1.6, -1.4 + 1.97 / 2, walls);
   box(0.04, 0.82, 0.75, green, RIGHT_X + 0.0, 2.74, -3.25, walls);
-  box(2.45, 3.1, 0.06, plaster, -2.03, 1.6, 0.04, walls); // back of the front door's wall
-  box(0.1, 3.1, 1.16, mats.concrete, -3.24, 1.6, 0.62, walls);
 
-  // Glass front where the garage door was, split into panels like one
-  const front = add(new THREE.PlaneGeometry(3.3, 3.04), mats.glass, -4.93, 1.6, 1.2, walls);
+  // ---------- on to the back of the entry hall, and out into the tall hall ----------
+  const concreteFloor = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.42, metalness: 0.02 });
+  const lay = (x0: number, x1: number, z0: number, z1: number, mat: THREE.Material, y = FLOOR) => {
+    const mesh = add(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat, (x0 + x1) / 2, y, (z0 + z1) / 2);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.receiveShadow = true;
+  };
+  const OLD_FRONT = 1.325;
+  around({ x0: -6.62, x1: -3.2, z0: OLD_FRONT, z1: TALL_HALL.z1 }, PIT).forEach((r) => lay(r.x0, r.x1, r.z0, r.z1, concreteFloor));
+  lay(-3.2, RIGHT_X, OLD_FRONT, HALL.z0 - 0.05, concreteFloor);
+  add(new THREE.BoxGeometry(2.6, 0.04, 0.9), plaster, -2.0, CEILING, 1.7, walls);
+  box(2.5, 3.1, 0.06, plaster, -2.03, 1.6, HALL.z0 - 0.07, walls);
+
+  // The wall it shares with the entry hall, with a doorway across from the shop's
+  const hallWall = (z0: number, z1: number, y0 = 0.05, y1 = 3.2) => box(0.1, y1 - y0, z1 - z0, mats.concrete, -3.24, (y0 + y1) / 2, (z0 + z1) / 2, walls);
+  hallWall(HALL.z0 - 0.1, HALL_DOORWAY.z0);
+  hallWall(HALL_DOORWAY.z1, TALL_HALL.z1);
+  hallWall(HALL_DOORWAY.z0, HALL_DOORWAY.z1, HALL_DOORWAY.top);
+
+  // Old brick up to the roof on the outside wall
+  const brickMap = printed(512, 512, (ctx) => {
+    ctx.fillStyle = '#8f8577';
+    ctx.fillRect(0, 0, 512, 512);
+    let k = 3;
+    const next = () => ((k = (k * 16807) % 2147483647) / 2147483647);
+    for (let r = 0; r < 16; r++)
+      for (let c = -1; c < 8; c++) {
+        ctx.fillStyle = `hsl(${12 + next() * 12} ${30 + next() * 16}% ${36 + next() * 15}%)`;
+        ctx.fillRect(c * 64 + (r % 2 ? 32 : 0) + 2, r * 32 + 2, 60, 28);
+      }
+  });
+  brickMap.wrapS = brickMap.wrapT = THREE.RepeatWrapping;
+  brickMap.repeat.set(3.4, 3.6);
+  box(0.04, 6.5, TALL_HALL.z1 - TALL_HALL.z0, withMap(brickMap, { roughness: 0.95 }), -6.6, 3.3, (TALL_HALL.z0 + TALL_HALL.z1) / 2, walls);
+
+  // Steel holds the roof up, and big lamps hang from it
+  [2.6, 4.2, 5.8].forEach((z) => {
+    [6.18, 6.5].forEach((y) => box(3.1, 0.05, 0.2, mats.black, -5.05, y, z, walls));
+    box(3.1, 0.3, 0.05, mats.black, -5.05, 6.34, z, walls);
+  });
+  [3.4, 5].forEach((z) => {
+    add(new THREE.CylinderGeometry(0.012, 0.012, 0.75, 6), mats.black, -4.15, 5.95, z, walls);
+    add(new THREE.CylinderGeometry(0.07, 0.34, 0.3, 24), mats.black, -4.15, 5.45, z, walls);
+    const bulb = add(new THREE.CircleGeometry(0.3, 24), mats.glow, -4.15, 5.305, z, walls);
+    bulb.rotation.x = Math.PI / 2;
+  });
+
+  // Factory windows, two storeys tall, where the garage door was
+  const front = add(new THREE.PlaneGeometry(3.3, 6.45), mats.glass, -4.93, 3.3, TALL_HALL.z1, walls);
   front.renderOrder = 2;
-  [-6.6, -5.48, -4.38, -3.27].forEach((x) => box(0.08, 3.08, 0.09, mats.black, x, 1.6, 1.2, walls));
-  [0.08, 0.82, 1.56, 2.3, 3.1].forEach((y) => box(3.36, 0.06, 0.09, mats.black, -4.93, y, 1.2, walls));
+  [-6.6, -5.48, -4.38, -3.27].forEach((x) => box(0.08, 6.5, 0.09, mats.black, x, 3.3, TALL_HALL.z1, walls));
+  [0.08, 0.82, 1.56, 2.3, 3.1, 3.95, 4.8, 5.65, 6.5].forEach((y) => box(3.36, 0.06, 0.09, mats.black, -4.93, y, TALL_HALL.z1, walls));
 
   // =========================================================
   // POOL
@@ -364,13 +412,35 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const bd = PIT.z1 - PIT.z0;
   const bx = (PIT.x0 + PIT.x1) / 2;
   const bz = (PIT.z0 + PIT.z1) / 2;
-  const pad = 0.17;
+  const pad = 0.14;
   const pink = glowing(0xf7b3c4, 0.16, { roughness: 0.6 });
-  standIn('studio', soft(bw, rimH, pad, 0.07, pink, bx, wallY, PIT.z1 - pad / 2, pit));
-  standIn('studio', soft(bw, rimH, pad, 0.07, pink, bx, wallY, PIT.z0 + pad / 2, pit));
-  standIn('studio', soft(pad, rimH, bd, 0.07, white, PIT.x0 + pad / 2, wallY, bz, pit));
-  standIn('studio', soft(pad, rimH, bd, 0.07, white, PIT.x1 - pad / 2, wallY, bz, pit));
-  add(new THREE.PlaneGeometry(bw - pad, bd - pad), teal, bx, PIT.balls - 0.1, bz, pit).rotation.x = -Math.PI / 2;
+  // A soft kerb round the hole, and padded walls down to the bottom. Only their insides are drawn.
+  const kerb = PIT.rim - FLOOR;
+  [PIT.z0 + pad / 2, PIT.z1 - pad / 2].forEach((z) => soft(bw, kerb, pad, 0.05, pink, bx, FLOOR + kerb / 2, z, pit));
+  [PIT.x0 + pad / 2, PIT.x1 - pad / 2].forEach((x) => soft(pad, kerb, bd, 0.05, pink, x, FLOOR + kerb / 2, bz, pit));
+  const depthMap = printed(512, 256, (ctx, w, h) => {
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? '#f7b3c4' : '#ffffff';
+      ctx.fillRect((i * w) / 8, 0, w / 8, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.1)';
+      ctx.fillRect((i * w) / 8, 0, 3, h);
+    }
+    ctx.fillStyle = '#0f3732';
+    ctx.font = `800 72px ${HEADING}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('8 FT DEEP', w / 2, 130);
+  });
+  const padded = withMap(depthMap, { roughness: 0.7, emissive: 0xffffff, emissiveMap: depthMap, emissiveIntensity: 0.12 });
+  const down = FLOOR + 0.02 - PIT.deep;
+  const lining = (w: number, x: number, z: number, turn: number) => {
+    const mesh = add(new THREE.PlaneGeometry(w, down), padded, x, PIT.deep + down / 2, z, pit);
+    mesh.rotation.y = turn;
+  };
+  lining(bw, bx, PIT.z0 + 0.004, 0);
+  lining(bw, bx, PIT.z1 - 0.004, Math.PI);
+  lining(bd, PIT.x0 + 0.004, bz, Math.PI / 2);
+  lining(bd, PIT.x1 - 0.004, bz, -Math.PI / 2);
+  add(new THREE.PlaneGeometry(bw, bd), teal, bx, PIT.balls - 0.13, bz, pit).rotation.x = -Math.PI / 2;
 
   interface Ball {
     x: number;
@@ -407,7 +477,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     const mine = balls.filter((_, i) => (i * 5 + (i % 7)) % BALL_COLORS.length === c);
     const mesh = new THREE.InstancedMesh(ballGeo, glowing(color, 0.14, { roughness: 0.32 }), mine.length);
     // Room for them to fly up without vanishing
-    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(bx, 0.9, bz), 1.9);
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(bx, 0.2, bz), 3);
     pit.add(mesh);
     moving.push(mesh);
     return { mesh, mine };
@@ -420,33 +490,47 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   layBalls();
   let ballsLoose = false;
 
-  // Tower, with its ladder on the room side
+  // The high dive: a steel tower up against the museum's window, with a ladder on the room side
   const tower = pit;
-  [-4.58, -4.12].forEach((x) =>
-    [BOARD.z - 0.24, BOARD.z + 0.24].forEach((z) => add(new THREE.CylinderGeometry(0.03, 0.03, BOARD.y, 10), mats.chrome, x, BOARD.y / 2, z, tower))
+  const deckY = DIVE.y - 0.04;
+  const [tx0, tx1, tz0, tz1] = [DIVE.x - 0.5, DIVE.x + 0.5, DIVE.z - 0.55, DIVE.z + 0.45];
+  [tx0, tx1].forEach((x) =>
+    [tz0, tz1].forEach((z) => add(new THREE.CylinderGeometry(0.045, 0.045, deckY - FLOOR, 12), mats.black, x, (deckY + FLOOR) / 2, z, tower))
   );
-  soft(0.62, 0.06, 0.6, 0.02, white, -4.35, BOARD.y - 0.04, BOARD.z, tower);
-  [BOARD.z - 0.2, BOARD.z + 0.2].forEach((z) => {
-    const rail = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-3.86, FLOOR, z),
-      new THREE.Vector3(-4.0, BOARD.y, z),
-      new THREE.Vector3(-4.1, BOARD.y + 0.62, z),
-      new THREE.Vector3(-4.35, BOARD.y + 0.66, z),
-      new THREE.Vector3(-4.6, BOARD.y, z),
-    ]);
-    add(new THREE.TubeGeometry(rail, 28, 0.02, 8), mats.chrome, 0, 0, 0, tower);
-  });
-  for (let i = 1; i <= 4; i++) {
-    const y = FLOOR + (i * (BOARD.y - FLOOR)) / 5;
-    box(0.09, 0.025, 0.4, mats.chrome, -3.86 - (0.14 * i) / 5, y, BOARD.z, tower);
+  // Cross braces
+  const strut = (a: [number, number, number], b: [number, number, number], r = 0.018) => {
+    const from = new THREE.Vector3(...a);
+    const to = new THREE.Vector3(...b);
+    const mesh = add(new THREE.CylinderGeometry(r, r, from.distanceTo(to), 8), mats.black, 0, 0, 0, tower);
+    mesh.position.copy(from).add(to).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
+  };
+  const level = (deckY - FLOOR) / 3;
+  for (let i = 0; i < 3; i++) {
+    const [y0, y1] = [FLOOR + i * level, FLOOR + (i + 1) * level];
+    strut([tx0, y0, tz0], [tx0, y1, tz1]);
+    strut([tx0, y0, tz1], [tx0, y1, tz0]);
+    strut([tx0, y0, tz0], [tx1, y1, tz0]);
+    strut([tx1, y0, tz0], [tx0, y1, tz0]);
   }
+  soft(1.12, 0.07, 1.12, 0.02, white, DIVE.x, deckY, DIVE.z - 0.05, tower);
+  [0.5, 0.95].forEach((up) => {
+    strut([tx0, DIVE.y + up, tz0], [tx1, DIVE.y + up, tz0], 0.02);
+    [tx0, tx1].forEach((x) => strut([x, DIVE.y + up, x === tx1 ? tz0 + 0.62 : tz0], [x, DIVE.y + up, tz1], 0.02));
+  });
+  [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => strut([x, DIVE.y, z], [x, DIVE.y + 0.95, z], 0.024));
+  // The ladder
+  const ladderX = tx1 + 0.1;
+  const ladderZ = tz0 + 0.31;
+  [ladderZ - 0.22, ladderZ + 0.22].forEach((z) => add(new THREE.CylinderGeometry(0.022, 0.022, DIVE.y + 0.85, 10), mats.chrome, ladderX, FLOOR + (DIVE.y + 0.85) / 2, z, tower));
+  for (let y = FLOOR + 0.28; y < DIVE.y; y += 0.29) box(0.035, 0.03, 0.44, mats.chrome, ladderX, y, ladderZ, tower);
   const board = new THREE.Group();
-  board.position.set(-4.3, BOARD.y, BOARD.z);
+  board.position.set(DIVE.x, DIVE.y, DIVE.z);
   pit.add(board);
   moving.push(board);
-  const plank = BOARD.x - BOARD.tip + 0.05;
-  soft(plank, 0.05, 0.4, 0.018, teal, -plank / 2, 0, 0, board);
-  box(plank * 0.8, 0.006, 0.3, white, -plank * 0.55, 0.027, 0, board);
+  const plank = DIVE.tip - DIVE.z + 0.05;
+  soft(0.46, 0.055, plank, 0.018, teal, 0, 0, plank / 2, board);
+  box(0.36, 0.006, plank * 0.8, white, 0, 0.03, plank * 0.55, board);
 
   // =========================================================
   // GYM: mirrors, a treadmill and a dumbbell bigger than he is wide
@@ -602,6 +686,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   // BIG BOWL OF CEREAL
   // =========================================================
   const cereal = setPiece('cereal', 'Giant cereal bowl');
+  cereal.scale.setScalar(BOWL.grown);
+  cereal.position.set(BOWL.x - BOWL_DRAWN.x * BOWL.grown, FLOOR - FLOOR * BOWL.grown, BOWL.z - BOWL_DRAWN.z * BOWL.grown);
   const bowlSkin = withMap(printed(1024, 256, (ctx, w, h) => {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
@@ -627,11 +713,11 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     [0.61, 0.38],
     [0.6, 0.56],
   ].map(([r, y]) => new THREE.Vector2(r, y));
-  const bowl = add(new THREE.LatheGeometry(profile, 48), bowlSkin, BOWL.x, FLOOR, BOWL.z, cereal);
+  const bowl = add(new THREE.LatheGeometry(profile, 48), bowlSkin, BOWL_DRAWN.x, FLOOR, BOWL_DRAWN.z, cereal);
   bowl.castShadow = true;
   const milk = glowing(0xfffaf0, 0.3, { roughness: 0.3 });
   const milkY = FLOOR + 0.44;
-  add(new THREE.CircleGeometry(0.565, 40), milk, BOWL.x, milkY, BOWL.z, cereal).rotation.x = -Math.PI / 2;
+  add(new THREE.CircleGeometry(0.565, 40), milk, BOWL_DRAWN.x, milkY, BOWL_DRAWN.z, cereal).rotation.x = -Math.PI / 2;
   const loop = new THREE.TorusGeometry(0.062, 0.027, 8, 16);
   [0xff8a5c, 0xf4c84a, 0x62c7a0, 0xb08be0].forEach((color, c) => {
     const n = 15;
@@ -642,7 +728,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       const r = 0.12 + 0.33 * Math.sqrt((k + 0.5) / (n * 4));
       const a = k * 2.39996;
       place.makeRotationFromEuler(new THREE.Euler(Math.PI / 2 + (rand() - 0.5) * 0.9, (rand() - 0.5) * 0.8, rand() * 3));
-      place.setPosition(BOWL.x + Math.cos(a) * r, milkY + 0.02 + rand() * 0.03, BOWL.z + Math.sin(a) * r);
+      place.setPosition(BOWL_DRAWN.x + Math.cos(a) * r, milkY + 0.02 + rand() * 0.03, BOWL_DRAWN.z + Math.sin(a) * r);
       mesh.setMatrixAt(i, place);
     }
     cereal.add(mesh);
@@ -650,7 +736,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   });
   // A spoon as long as his leg
   const spoon = new THREE.Group();
-  spoon.position.set(BOWL.x + 0.3, milkY + 0.02, BOWL.z - 0.36);
+  spoon.position.set(BOWL_DRAWN.x + 0.3, milkY + 0.02, BOWL_DRAWN.z - 0.36);
   spoon.rotation.set(-0.1, 0, -0.5);
   cereal.add(spoon);
   soft(0.055, 0.86, 0.02, 0.009, mats.chrome, 0, 0.45, 0, spoon);
@@ -661,7 +747,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
 
   // Ring light with a phone in the middle, aimed at the ball pit
   const stand = new THREE.Group();
-  stand.position.set(-4.0, FLOOR, 0.9);
+  stand.position.set(-3.7, FLOOR, 6.72);
   stand.rotation.y = Math.atan2(-5.55 + 4.0, -0.32 - 0.9);
   group.add(stand);
   obstacles.push(stand);
@@ -961,7 +1047,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const bottom: [number, number, number, number] = [0, 0.5, 1, 1];
   const signs: Quad[] = [
     { width: 1.9, height: 0.475, at: new THREE.Matrix4().makeTranslation(-5.42, 2.5, BACK_Z + 0.04), crop: top },
-    { width: 1.9, height: 0.475, at: new THREE.Matrix4().makeTranslation(-4.93, 2.7, 1.26), crop: top },
+    { width: 2.7, height: 0.675, at: new THREE.Matrix4().makeTranslation(-4.93, 4.38, TALL_HALL.z1 + 0.07), crop: top },
     { width: 1.5, height: 0.375, at: facingBack(-1.64, 1.98, 0.02), crop: bottom },
   ];
   const signMesh = quads(sign.material, signs);
@@ -1034,7 +1120,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       });
     },
     bendBoard: (amount) => {
-      board.rotation.z = amount * 0.13;
+      board.rotation.x = amount * 0.12;
     },
     update: (dt, elapsed, seen) => {
       if (running) {

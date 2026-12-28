@@ -271,7 +271,8 @@ export const DEFAULT_SHOP_TV_STATE: ShopTvVisualState = {
   ytId: '8B8jplhrlso',
   dur: 13843,
   fallbackUrl: 'https://cable99.live/clips/spongebob.mp4',
-  muted: false,
+  // Quiet until someone opens the TV or taps its speaker
+  muted: true,
 };
 
 let cachedChannels: Cable99Channel[] | null = null;
