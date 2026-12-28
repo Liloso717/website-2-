@@ -17,6 +17,7 @@ import {
   Swords,
   Minus,
   Monitor,
+  Armchair,
   Music2,
   Pause,
   Play,
@@ -164,7 +165,7 @@ import { HouseMenuSheet } from './room/HouseMenuSheet';
 import { GlobeSheet } from './room/GlobeSheet';
 import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
 import { StationList } from './music/StationList';
-import { pauseStation, useStation } from '../services/stationPlayer';
+import { pauseStation, stationNow, useStation } from '../services/stationPlayer';
 import { LibrarySheet } from './room/LibrarySheet';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
@@ -1356,13 +1357,13 @@ export function BiggsRoom3DModal({
         // Sync widget mode quietly & keep the full widget collapsed so Biggs interacting with the 3D iPod/Radio stays completely unobstructed
         onSyncAudioModeRef.current?.(device);
         const liveAudio = audioRef.current;
-        if (liveAudio && !liveAudio.isPlaying) {
+        if (liveAudio && !liveAudio.isPlaying && !stationNow().station) {
           liveAudio.onTogglePlay();
         }
         pushToast(
           device === 'radio'
             ? 'Biggs is tuning WCLUB 717 FM Radio'
-            : 'Biggs picked up his Classic iPod · Use controls below'
+            : 'Turn the wheel with your thumb, or tap the screen'
         );
       },
       onPlayerOverheadUpdate: (anchor: PlayerOverheadScreenAnchor) => {
@@ -2743,6 +2744,19 @@ export function BiggsRoom3DModal({
                 ))}
               </div>
             )}
+            {(snapshot.sittingDown || (snapshot.canSit && !snapshot.isMoving && !snapshot.readingWall)) && !placesOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic?.(6);
+                  controllerRef.current?.sitHere();
+                }}
+                className={`pointer-events-auto self-end min-h-[44px] pl-3.5 pr-4 rounded-full border text-[13px] font-bold flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.22)] cursor-pointer ${glassSurface}`}
+              >
+                <Armchair className="w-4 h-4" />
+                {snapshot.sittingDown ? 'Get up' : 'Sit here'}
+              </button>
+            )}
             <VillaHudDock
               view={view}
               place={
@@ -2826,7 +2840,6 @@ export function BiggsRoom3DModal({
         projectedScreenRef={shopTvProjectedElRef}
         suppressMiniVisual={Boolean(
           hudHidden ||
-            snapshot.inYard ||
             libraryAt !== null ||
             globeAt !== null ||
             dressUp ||

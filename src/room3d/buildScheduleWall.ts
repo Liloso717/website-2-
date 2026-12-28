@@ -33,7 +33,8 @@ const MONO = "ui-monospace, 'SF Mono', Menlo, monospace";
 
 // ---------- Where things go, in metres from the middle of the wall display ----------
 const CAL = { x: -0.92, y: 0.1, w: 1.42, h: 1.84 };
-const MAP = { x: 1.015, y: 0.07, w: 2.28 };
+// Level with the top of the calendar, so the dates under it end above the floor
+const MAP = { x: 1.015, y: 0.3, w: 2.28 };
 /** The map's own units to metres */
 const UNIT = MAP.w / SVG_W;
 const MAP_BAR = 0.2;
