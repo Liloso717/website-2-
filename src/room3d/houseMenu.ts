@@ -22,7 +22,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
   {
     title: 'On the roof',
     items: [
-      { id: 'smooth', name: 'Some Smooth', note: 'Hand Biggs a cold bottle' },
+      { id: 'smooth', name: 'Some Smooth', note: 'Shake it, open it, drink it for energy' },
       { id: 'sofa', name: 'Rooftop sofa', note: 'Sit by the fire, over the pool' },
       { id: 'billboard', name: 'Billboard', note: 'Put your brand up here' },
     ],

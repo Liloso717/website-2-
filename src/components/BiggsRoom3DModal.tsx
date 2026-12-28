@@ -109,6 +109,7 @@ import {
   claimQuest,
   countReadyDrops,
   doJob,
+  drinkForEnergy,
   energyCap,
   formatCountdown,
   formatFans,
@@ -1073,6 +1074,17 @@ export function BiggsRoom3DModal({
       runtimeSync,
       onStateChange: (next) => setSnapshot(next),
       onToast: (msg) => pushToast(msg),
+      onDrank: (asked) => {
+        // Straight from what's saved: a job may have used some since this scene was set up
+        const res = drinkForEnergy(loadCareer());
+        if (res.gained > 0) {
+          saveCareer(res.state);
+          onTriggerHaptic?.(12);
+          pushToast(`+${res.gained} energy from that Some Smooth`);
+        } else if (asked) {
+          pushToast(res.waitMs > 0 ? `Refreshed. Next energy boost in ${formatCountdown(res.waitMs)}` : 'Energy already full');
+        }
+      },
       onOpenShowroomShop: (_spotLabel, lockerBayIndex, merchItemId) => {
         setActivityMode('showroom');
         setCameraPreset('showroom');

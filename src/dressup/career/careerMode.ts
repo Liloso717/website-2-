@@ -10,6 +10,7 @@
  * - Money ($) and XP live here, saved on the device.
  * - W's are paid into the existing virtual W's wallet (see virtualWallet.ts).
  * - Energy refills 1 bolt every 5 minutes up to the tier's cap.
+ * - A Some Smooth in the 3D house gives a couple of bolts, every so often.
  * - Pay scales with the judges' score of the fit you're wearing, plus a bonus
  *   for wearing official W Club (Printful) merch.
  * - A fit not worn on the last few jobs earns bonus followers (fresh fit).
@@ -73,6 +74,9 @@ export const LADDER: LadderTier[] = [
 
 export const ENERGY_REGEN_MS = 5 * 60 * 1000;
 export const ENERGY_REFILL_COST_WS = 20;
+/** What a bottle of Some Smooth in the 3D house is worth, and how long until another one counts */
+export const DRINK_ENERGY = 2;
+export const DRINK_WAIT_MS = 10 * 60 * 1000;
 export const OFFICIAL_MERCH_BONUS = 0.25;
 /** Extra followers for wearing a fit you haven't worn on recent jobs */
 export const FRESH_FIT_FAN_BONUS = 0.2;
@@ -144,6 +148,8 @@ export interface CareerState {
   energy: number;
   /** When `energy` was last brought up to date (epoch ms) */
   energyAt: number;
+  /** When a drink last gave him energy (epoch ms) */
+  drankAt: number;
   jobsDone: number;
   /** Fans won from jobs (ranks the Top 100) */
   fans: number;
@@ -275,6 +281,7 @@ const START_STATE = (): CareerState => ({
   xp: 0,
   energy: LADDER[0].maxEnergy,
   energyAt: Date.now(),
+  drankAt: 0,
   jobsDone: 0,
   fans: 0,
   peakMoney: 500,
@@ -313,6 +320,7 @@ export function loadCareer(): CareerState {
       xp: Math.max(0, Math.round(num(p.xp, base.xp))),
       energy: Math.max(0, Math.round(num(p.energy, base.energy))),
       energyAt: num(p.energyAt, base.energyAt),
+      drankAt: num(p.drankAt, 0),
       jobsDone: Math.max(0, Math.round(num(p.jobsDone, 0))),
       fans: Math.max(0, Math.round(num(p.fans, 0))),
       peakMoney: Math.max(0, Math.round(num(p.peakMoney, num(p.money, base.money)))),
@@ -475,6 +483,17 @@ export function doJob(
 export function refillEnergy(state: CareerState, now = Date.now()): CareerState {
   const cap = energyCap(state);
   return { ...state, energy: cap, energyAt: now };
+}
+
+/** Energy from finishing a Some Smooth. `waitMs` is above 0 when it's too soon after the last one that counted. */
+export function drinkForEnergy(state: CareerState, now = Date.now()): { state: CareerState; gained: number; waitMs: number } {
+  const current = regenEnergy(state, now);
+  const cap = energyCap(current);
+  if (current.energy >= cap) return { state: current, gained: 0, waitMs: 0 };
+  const since = now - current.drankAt;
+  if (since >= 0 && since < DRINK_WAIT_MS) return { state: current, gained: 0, waitMs: DRINK_WAIT_MS - since };
+  const gained = Math.min(DRINK_ENERGY, cap - current.energy);
+  return { state: { ...current, energy: current.energy + gained, drankAt: now }, gained, waitMs: 0 };
 }
 
 export function formatMoney(amount: number, compact = false): string {
