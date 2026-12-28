@@ -144,6 +144,9 @@ function buildDumbbell(length: number, plates: number, mats: { chrome: THREE.Mat
   return g;
 }
 
+/** The game on the man cave's screen, by the name its shelf is tapped under */
+export const SQUAD_BATTLE = 'StarWarfare';
+
 /**
  * The UGC studio under the museum: a room of oversized props to shoot content with. A pool, a ball pit
  * with a diving board, a mirror gym, a donut and a cereal bowl big enough to sit in, and a man cave.
@@ -716,6 +719,43 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   soft(0.05, 0.84, 1.36, 0.012, mats.black, RIGHT_X - 0.05, 1.62, -0.76, cave);
   // Crops the tall reel to the middle for a wide screen
   cave.add(quads(reel.material, [{ width: 1.28, height: 0.76, at: facingLeft(1.62, -0.76, 0.055), crop: [0, 0.08, 1, 0.48] }]));
+
+  // StarWarfare, the game on that screen: its sign, the console and two controllers on a shelf below
+  const versus = setPiece('cave', SQUAD_BATTLE, false);
+  const gameSign = withMap(printed(640, 112, (ctx, w, h) => {
+    const sides = ctx.createLinearGradient(0, 0, w, 0);
+    sides.addColorStop(0, '#ff7a1a');
+    sides.addColorStop(0.44, '#ff7a1a');
+    sides.addColorStop(0.56, '#8b3dff');
+    sides.addColorStop(1, '#8b3dff');
+    ctx.fillStyle = sides;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 78px ${BODY}`;
+    ctx.fillText('STARWARFARE', w / 2, h * 0.55, w * 0.92);
+  }), { roughness: 0.4 });
+  gameSign.emissive.set(0xffffff);
+  gameSign.emissiveMap = gameSign.map; // lit like a sign, in its own colors
+  gameSign.emissiveIntensity = 0.45;
+  versus.add(quads(gameSign, [{ width: 1.2, height: 0.21, at: facingLeft(1.07, -0.76, 0.03) }]));
+  soft(0.22, 0.035, 1.2, 0.012, mats.black, RIGHT_X - 0.11, 0.86, -0.76, versus);
+  soft(0.16, 0.05, 0.3, 0.018, white, RIGHT_X - 0.11, 0.903, -0.76, versus);
+  const pads: [number, THREE.Material][] = [
+    [-1.12, new THREE.MeshStandardMaterial({ color: 0x8b3dff, roughness: 0.4 })],
+    [-0.4, new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4 })],
+  ];
+  pads.forEach(([z, color]) => {
+    const pad = new THREE.Group();
+    pad.position.set(RIGHT_X - 0.12, 0.9, z);
+    versus.add(pad);
+    soft(0.075, 0.03, 0.13, 0.014, color, 0, 0, 0, pad);
+    [-1, 1].forEach((side) => {
+      soft(0.085, 0.032, 0.036, 0.015, color, -0.022, 0, side * 0.056, pad).rotation.y = side * 0.28;
+      add(new THREE.SphereGeometry(0.011, 12, 8), mats.black, -0.008, 0.018, side * 0.03, pad);
+    });
+  });
 
   // Dice as footrests
   const die = withMap(printed(256, 384, (ctx) => {
