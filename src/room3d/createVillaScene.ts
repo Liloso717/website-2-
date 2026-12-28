@@ -37,6 +37,7 @@ import type { WallVideo } from '../services/villaMedia';
 import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_EDGE_Z, YARD_SPOT } from './buildBackyard';
 import { DAYBED, PATIO, PATIO_TV, STAGE, SWIM } from './buildPatio';
 import type { HandItem } from './buildHandProps';
+import { CARD_WIDTH } from './buildScheduleWall';
 import { BOARD, BOWL, CAVE_SOFA, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
@@ -112,7 +113,11 @@ export interface VillaSceneController {
   setWriting: (writing: boolean) => void;
   /** Pixels of the villa left in sight above the form while an answer is typed, or null for the usual view */
   setWritingRoom: (room: number | null) => void;
-  setBookingNotes: (notes: BookingNote[], sent: boolean) => void;
+  setBookingNotes: (notes: BookingNote[], sent: boolean, color?: string) => void;
+  /** Keeps a new booking's card off the wall until he pins it */
+  holdBookingCard: (id: string) => void;
+  /** He carries the card up to his room and puts it on the calendar, then the tour map. False if there's no such card. */
+  pinBookingCard: (id: string) => boolean;
   /** The numbers on the plaques in his bedroom */
   setSocialStats: (metrics: BioSocialMetrics) => void;
   /** The newest videos, for the screens in the museum */
@@ -168,6 +173,8 @@ export interface VillaSceneOptions {
   runtimeSync: RoomRuntimeSync;
   onStateChange?: (snapshot: RoomSceneStateSnapshot) => void;
   onToast?: (message: string) => void;
+  /** A sent booking's card has landed on the calendar, or on the tour map */
+  onCardPinned?: (part: 'calendar' | 'map') => void;
   onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
   onOpenLookbook?: () => void;
   /** Opens part of the site over the villa. `item` is the photo or video that was tapped. */
@@ -283,6 +290,7 @@ const scheduleStop = (z: number, lookZ: number, label: string): PoseTarget => ({
   clip: 'window',
   label,
 });
+const FLAT_SPIN = new THREE.Vector3(0, 0, 1);
 const SCHEDULE_STOPS = {
   calendar: scheduleStop(-0.66, 0.25, 'Checking the live calendar'),
   map: scheduleStop(-0.36, -1.69, 'Looking over the tour map'),
@@ -1991,9 +1999,103 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     askedUntil = performance.now() + seconds * 1000;
   };
   const inHand = (): HandItem | null => {
+    if (cardTrip) return 'card';
     if (act) return act.step >= STUDIO_SETS[act.set].moves.length ? STUDIO_SETS[act.set].holds ?? null : null;
     return asked && performance.now() < askedUntil && currentFloor !== 'stairs' ? asked : null;
   };
+
+  /** A sent booking's card on its way to the calendar, then the map */
+  let cardTrip: { id: string; part: 'calendar' | 'map'; t: number; flying: THREE.Mesh | null } | null = null;
+  const flyFrom = new THREE.Vector3();
+  const flyTo = new THREE.Object3D();
+  const flySpin = new THREE.Quaternion();
+  const CARD_IN_HAND = 0.17;
+  const CARD_FLIGHT = 0.62;
+  const emptyHand = () => {
+    biggs.handCard.children.slice().forEach((card: THREE.Object3D) => {
+      biggs.handCard.remove(card);
+      (card as THREE.Mesh).geometry.dispose();
+    });
+    biggs.flickCard(0);
+  };
+  function pinBookingCard(id: string): boolean {
+    endCardTrip();
+    const card = villa.scheduleWall.copyCard(id, CARD_IN_HAND);
+    if (!card) {
+      villa.scheduleWall.landCard(id, 'calendar');
+      villa.scheduleWall.landCard(id, 'map');
+      return false;
+    }
+    goToSchedule('calendar');
+    biggs.handCard.add(card);
+    cardTrip = { id, part: 'calendar', t: 0, flying: null };
+    return true;
+  }
+  /** Whatever happens, the card ends up on the wall */
+  function endCardTrip() {
+    if (!cardTrip) return;
+    const { id, flying } = cardTrip;
+    cardTrip = null;
+    if (flying) {
+      scene.remove(flying);
+      flying.geometry.dispose();
+    }
+    emptyHand();
+    villa.scheduleWall.landCard(id, 'calendar');
+    villa.scheduleWall.landCard(id, 'map');
+  }
+  function updateCardTrip(dt: number, turnLeft: number) {
+    if (!cardTrip) return;
+    // Sent somewhere else on the way
+    if (!atSchedule || schedulePart !== cardTrip.part) return endCardTrip();
+    if (atSchedule !== 'there' || waypoints.length > 0) return;
+    const { id, part } = cardTrip;
+    const wall = villa.scheduleWall;
+    if (cardTrip.t === 0 && (Math.abs(turnLeft) > 0.2 || (part === 'calendar' && !wall.turnToCard(id)))) return;
+    cardTrip.t += dt;
+    const t = cardTrip.t;
+    // Lines it up, draws it back, and flicks it across the stairs
+    const DRAW = 0.9;
+    const LET_GO = 1.35;
+    if (t < LET_GO) {
+      biggs.flickCard(t < DRAW ? 0 : t < 1.2 ? -THREE.MathUtils.smoothstep(t, DRAW, 1.2) : THREE.MathUtils.mapLinear(t, 1.2, LET_GO, -1, 1));
+      return;
+    }
+    if (t < LET_GO + CARD_FLIGHT) {
+      if (!cardTrip.flying) {
+        const flying = wall.copyCard(id, CARD_WIDTH[part]);
+        if (!flying) return endCardTrip();
+        biggs.handCard.getWorldPosition(flyFrom);
+        scene.add(flying);
+        cardTrip.flying = flying;
+        biggs.handCard.children[0].visible = false;
+      }
+      const card = cardTrip.flying;
+      if (!wall.cardSpot(id, part, flyTo)) return endCardTrip();
+      const k = (t - LET_GO) / CARD_FLIGHT;
+      card.position.lerpVectors(flyFrom, flyTo.position, k);
+      card.position.y += Math.sin(k * Math.PI) * 0.16;
+      card.quaternion.copy(flyTo.quaternion).multiply(flySpin.setFromAxisAngle(FLAT_SPIN, (1 - k) * (1 - k) * Math.PI * 4));
+      card.scale.setScalar(THREE.MathUtils.lerp(CARD_IN_HAND / CARD_WIDTH[part], 1, k));
+      return;
+    }
+    if (cardTrip.flying) {
+      scene.remove(cardTrip.flying);
+      cardTrip.flying.geometry.dispose();
+      cardTrip.flying = null;
+      wall.landCard(id, part);
+      if (part === 'map') emptyHand();
+      else biggs.flickCard(0);
+      options.onCardPinned?.(part);
+    }
+    if (part === 'map') {
+      cardTrip = null;
+    } else if (t > LET_GO + CARD_FLIGHT + 1.5) {
+      goToSchedule('map');
+      cardTrip = { id, part: 'map', t: 0, flying: null };
+      biggs.handCard.children[0].visible = true; // the one for the map
+    }
+  }
 
   const actTo = new THREE.Vector3();
   function updateAct(dt: number, elapsed: number) {
@@ -2880,6 +2982,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** How far round to swing from `yaw` to get a clear metre and a half between the walls */
   function roomToSee(yaw: number, away: number): number {
+    // Straight behind him, or the big screen's off to one side
+    if (watchingBig()) return 0;
     const walls = currentFloor === 'stairs' ? null : closeWalls();
     if (!walls) return 0;
     const { x, z } = biggs.root.position;
@@ -5013,6 +5117,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       updateFolder(dt);
       updateAct(dt, elapsed);
       if (squadBattleNext && Math.abs(diff) < 0.2) openSquadBattle();
+      updateCardTrip(dt, diff);
       if (atSchedule && scheduleViewChanged && !fpPendingEnter) goToSchedule(schedulePart);
       if (atSchedule === 'coming' && waypoints.length === 0) {
         atSchedule = 'there';
@@ -5114,6 +5219,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.scheduleWall.update(dt);
     villa.studio.update(dt, elapsed, cutawayEnabled || studioInView());
     villa.backyard.patio.update(elapsed, yardInView());
+    if (cardTrip && !atSchedule) endCardTrip(); // he's been sent somewhere else
     biggs.setHandItem(inHand());
     villa.audioProps.update(elapsed, runtimeSync.isPlayingMusic);
     villa.mailbox.update(dt);
@@ -6039,7 +6145,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     setWriting,
     setWritingRoom,
-    setBookingNotes: (notes, sent) => bookingPad.setNotes(notes, sent),
+    setBookingNotes: (notes, sent, color) => {
+      if (color) bookingPad.setColor(color);
+      bookingPad.setNotes(notes, sent);
+    },
+    holdBookingCard: villa.scheduleWall.holdCard,
+    pinBookingCard,
     openChoices: () => tapBiggs(),
     usePrompt: () => {
       if (promptMarker) interactWith(promptMarker.target);

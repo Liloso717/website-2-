@@ -17,7 +17,8 @@ import {
   SVG_W,
   type StickyNotePin,
 } from '../components/worldMapData';
-import { EDITORIAL_MONTH_THEMES, toDateKey, type WallSchedule } from '../services/liveSchedule';
+import { EDITORIAL_MONTH_THEMES, toDateKey, type WallCard, type WallSchedule } from '../services/liveSchedule';
+import { buildBookingCards, CARD_SHAPE, MAX_CARDS } from './buildBookingCards';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { BODY, drawCover, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
@@ -56,6 +57,9 @@ const NOTE_COLS = 4;
 const NOTE_ROWS = 6;
 const NOTE_PX = 2;
 
+/** How wide this visitor's own cards are, in metres */
+export const CARD_WIDTH = { calendar: 0.205, map: 0.33 };
+
 export type ScheduleTap =
   | { kind: 'day'; dateKey: string }
   | { kind: 'turned' }
@@ -74,6 +78,15 @@ export interface ScheduleWallHandle {
   showDay: (dateKey: string | null) => void;
   /** What was tapped at this point in the world. Taps on the arrows turn the page. */
   tap: (point: THREE.Vector3) => ScheduleTap;
+  /** Keeps a card off the wall until Biggs has put it up. It can be asked before the card exists. */
+  holdCard: (id: string) => void;
+  /** A copy of the card for him to carry, `width` metres across. Null if there's no such card. */
+  copyCard: (id: string, width: number) => THREE.Mesh | null;
+  /** Turns the calendar to the card's month. False while the page is still moving. */
+  turnToCard: (id: string) => boolean;
+  /** Where the card goes on the wall, in the world */
+  cardSpot: (id: string, part: 'calendar' | 'map', out: THREE.Object3D) => boolean;
+  landCard: (id: string, part: 'calendar' | 'map') => void;
   update: (dt: number) => void;
 }
 
@@ -125,6 +138,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     noteFor: () => null,
     countFor: () => 0,
     pins: [],
+    cards: [],
   };
   let shown = monthOf(schedule.todayKey);
   let circled: string | null = null;
@@ -359,6 +373,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     if (turn) return; // it's painted once the page has landed
     wantPhoto(themeOf(shown).photo);
     page.paint((ctx) => drawMonth(ctx, shown));
+    showCards();
   }
 
   const turnTo = (next: Month) => {
@@ -373,6 +388,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     turn = { from: forward ? 0 : 1, to: forward ? 1 : 0, t: 0 };
     bendSheet(turn.from);
     sheet.visible = true;
+    showCards();
   };
 
   // =========================================================
@@ -403,13 +419,79 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
   /** Notes as they hang now, the last one on top */
   let hung: { id: string; x: number; y: number; pin: { x: number; y: number } }[] = [];
 
+  // This visitor's own cards. The ones Biggs is still carrying aren't up yet.
+  const cardMaker = buildBookingCards();
+  const held = { calendar: new Set<string>(), map: new Set<string>() };
+  const dayCards = new THREE.Group();
+  calendar.add(dayCards);
+  const mapCards = new THREE.Group();
+  map.add(mapCards);
+  const cardPins = new THREE.SphereGeometry(0.011, 12, 8);
+  let cards: WallCard[] = [];
+  const mapSpots = new Map<string, { x: number; y: number }>();
+  const spot = new THREE.Object3D();
+  const placeOnDay = (card: WallCard, i: number, out: THREE.Object3D) => {
+    const at = monthOf(card.dateKey);
+    const { lead, rowH } = layoutOf(at);
+    const cell = lead + Number(card.dateKey.slice(8, 10)) - 1;
+    // Low in the square, so the day's number still shows. More on the same day fan out.
+    const same = cards.slice(0, i).filter((other) => other.dateKey === card.dateKey).length;
+    const x = EDGE + ((cell % 7) + 0.5) * DAY_W + same * 13;
+    const y = DAYS_TOP + (Math.floor(cell / 7) + 0.6) * rowH + same * 13;
+    out.position.set((x / PAGE_W - 0.5) * CAL.w, (0.5 - y / PAGE_H) * CAL.h, 0.032 + same * 0.004);
+    out.rotation.set(-0.06, 0, ((i % 3) - 1) * 0.05 + 0.03);
+  };
+  const placeOnMap = (card: WallCard, i: number, out: THREE.Object3D) => {
+    const at = mapSpots.get(card.id) ?? { x: SVG_W / 2, y: SVG_H / 2 };
+    const mid = toMap(at.x + NOTE_W / 2, at.y + NOTE_H / 2);
+    out.position.set(mid.x, mid.y, 0.086 + i * 0.004);
+    out.rotation.set(-0.07, 0, ((i % 3) - 1) * 0.045 + 0.03);
+  };
+  const hangCards = () => {
+    ([
+      [dayCards, 'calendar', placeOnDay],
+      [mapCards, 'map', placeOnMap],
+    ] as const).forEach(([to, part, place]) => {
+      to.children.slice().forEach((child: THREE.Object3D) => {
+        to.remove(child);
+        (child.children[0] as THREE.Mesh).geometry.dispose();
+      });
+      cards.forEach((card, i) => {
+        const holder = new THREE.Group();
+        const mesh = cardMaker.make(i, CARD_WIDTH[part]);
+        const head = new THREE.Mesh(cardPins, pinMat);
+        head.position.set(0, CARD_WIDTH[part] / CARD_SHAPE / 2 - 0.014, 0.008);
+        holder.add(mesh, head);
+        holder.userData.card = card;
+        place(card, i, holder);
+        to.add(holder);
+      });
+    });
+    showCards();
+  };
+  function showCards() {
+    dayCards.children.forEach((holder: THREE.Object3D) => {
+      const card = holder.userData.card as WallCard;
+      holder.visible = !turn && !held.calendar.has(card.id) && sameMonth(monthOf(card.dateKey), shown);
+    });
+    mapCards.children.forEach((holder: THREE.Object3D) => {
+      holder.visible = !held.map.has((holder.userData.card as WallCard).id);
+    });
+  }
+  const cardIndex = (id: string) => cards.findIndex((card) => card.id === id);
+
   const paintMap = () => {
-    const pins: StickyNotePin[] = schedule.pins.slice(0, NOTE_COLS * NOTE_ROWS);
-    const spots = computeNoteLayout(pins, NOTE_W, NOTE_H);
+    const pins: StickyNotePin[] = schedule.pins.slice(0, NOTE_COLS * NOTE_ROWS - cards.length);
+    // The cards need room as well
+    const spots = computeNoteLayout([...pins, ...cards.map((card) => ({ ...card, id: `card-${card.id}` }))], NOTE_W, NOTE_H);
+    mapSpots.clear();
+    cards.forEach((card) => mapSpots.set(card.id, spots.get(`card-${card.id}`)!));
     hung = pins.map((pin) => {
       const at = spots.get(pin.id)!;
       return { id: pin.id, x: at.x, y: at.y, pin: lonLatToSvg(pin.lon, pin.lat) };
     });
+    const up = cards.filter((card) => !held.map.has(card.id));
+    const strung = [...hung, ...up.map((card) => ({ id: card.opens, ...mapSpots.get(card.id)!, pin: lonLatToSvg(card.lon, card.lat) }))];
 
     board.paint((ctx, width) => {
       ctx.fillStyle = '#1a1815';
@@ -459,7 +541,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
       // Threads from each city to its note, and the notes' shadows
       ctx.strokeStyle = '#b91c2c';
       ctx.lineWidth = 1.6;
-      hung.forEach(({ x, y, pin }) => {
+      strung.forEach(({ x, y, pin }) => {
         ctx.beginPath();
         ctx.moveTo(pin.x, pin.y);
         ctx.quadraticCurveTo((pin.x + x + NOTE_W / 2) / 2, (pin.y + y + 7) / 2 + 12, x + NOTE_W / 2, y + 7);
@@ -521,24 +603,28 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     mapNotes.add(notesMesh);
 
     const head = new THREE.Matrix4();
-    hung.forEach(({ x, y, pin }, i) => {
+    strung.forEach(({ x, y, pin }, i) => {
       const a = toMap(pin.x, pin.y);
       const b = toMap(x + NOTE_W / 2, y + 8);
       pinHeads.setMatrixAt(i * 2, head.makeScale(0.013, 0.013, 0.013).setPosition(a.x, a.y, 0.058));
       pinHeads.setMatrixAt(i * 2 + 1, head.makeScale(0.012, 0.012, 0.012).setPosition(b.x, b.y, 0.074 + i * 0.0006));
     });
-    pinHeads.count = hung.length * 2;
+    pinHeads.count = strung.length * 2;
     pinHeads.instanceMatrix.needsUpdate = true;
+    hung = strung; // cards can be tapped like the notes
+    hangCards();
   };
 
   paintPage();
   paintMap();
+  const paintCards = () => cardMaker.paint(cards);
   void siteFonts()
     .then(() => document.fonts?.load?.("700 50px 'Caveat'"))
     .catch(() => undefined)
     .then(() => {
       paintPage();
       paintMap();
+      paintCards();
     });
 
   const at = new THREE.Vector3();
@@ -546,10 +632,15 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     group,
     calendar,
     map,
-    moving: [pageMesh, sheet, mapNotes],
+    moving: [pageMesh, sheet, mapNotes, dayCards, mapCards],
     setSchedule: (next) => {
-      const newPins = JSON.stringify(next.pins) !== JSON.stringify(schedule.pins);
+      const newCards = JSON.stringify(next.cards.slice(0, MAX_CARDS)) !== JSON.stringify(cards);
+      const newPins = newCards || JSON.stringify(next.pins) !== JSON.stringify(schedule.pins);
       schedule = next;
+      if (newCards) {
+        cards = next.cards.slice(0, MAX_CARDS);
+        paintCards();
+      }
       paintPage();
       if (newPins) paintMap();
     },
@@ -590,6 +681,35 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
         [...hung].reverse().find((n) => mx > n.x - 4 && mx < n.x + NOTE_W + 4 && my > n.y - 4 && my < n.y + NOTE_H + 4) ??
         hung.find((n) => Math.hypot(mx - n.pin.x, my - n.pin.y) < 26);
       return note ? { kind: 'note', id: note.id } : { kind: 'map' };
+    },
+    holdCard: (id) => {
+      held.calendar.add(id);
+      held.map.add(id);
+      if (cardIndex(id) >= 0) paintMap();
+    },
+    copyCard: (id, width) => {
+      const i = cardIndex(id);
+      return i < 0 ? null : cardMaker.make(i, width);
+    },
+    turnToCard: (id) => {
+      const card = cards[cardIndex(id)];
+      if (card && !turn && !sameMonth(monthOf(card.dateKey), shown)) turnTo(monthOf(card.dateKey));
+      return !turn;
+    },
+    cardSpot: (id, part, out) => {
+      const i = cardIndex(id);
+      if (i < 0) return false;
+      const parent = part === 'calendar' ? calendar : map;
+      (part === 'calendar' ? placeOnDay : placeOnMap)(cards[i], i, spot);
+      spot.updateMatrix();
+      parent.updateWorldMatrix(true, false);
+      out.matrix.multiplyMatrices(parent.matrixWorld, spot.matrix).decompose(out.position, out.quaternion, out.scale);
+      return true;
+    },
+    landCard: (id, part) => {
+      if (!held[part].delete(id)) return;
+      if (part === 'map') paintMap();
+      else showCards();
     },
     update: (dt) => {
       if (!turn) return;

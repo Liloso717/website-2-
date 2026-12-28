@@ -431,10 +431,13 @@ export function BiggsRoom3DModal({
   const [quickBooking, setQuickBooking] = useState(false);
   const [quickService, setQuickService] = useState<BookMePresetItem | undefined>();
   const quickBookingSentRef = useRef(false);
+  /** The sent booking's card, for Biggs to put on his calendar and map once the form is closed */
+  const sentCardRef = useRef<string | null>(null);
   const startQuickBooking = (service?: BookMePresetItem) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
     quickBookingSentRef.current = false;
+    sentCardRef.current = null;
     setQuickService(service);
     controllerRef.current?.setWriting(true);
     setQuickBooking(true);
@@ -444,6 +447,10 @@ export function BiggsRoom3DModal({
       service: quickService,
       onDraftChange: (draft) => {
         quickBookingSentRef.current = draft.sent;
+        if (draft.cardId && draft.cardId !== sentCardRef.current) {
+          sentCardRef.current = draft.cardId;
+          controllerRef.current?.holdBookingCard(draft.cardId);
+        }
         controllerRef.current?.setBookingNotes(
           [
             { label: 'What', text: draft.service },
@@ -453,7 +460,8 @@ export function BiggsRoom3DModal({
             { label: 'Name', text: draft.name },
             ...(draft.notes ? [{ label: 'Notes', text: draft.notes }] : []),
           ],
-          draft.sent
+          draft.sent,
+          draft.cardHex
         );
       },
       onRoomChange: ({ top, above }) => {
@@ -465,7 +473,12 @@ export function BiggsRoom3DModal({
         if (mountRef.current) mountRef.current.style.transform = '';
         setQuickBooking(false);
         controllerRef.current?.setWriting(false);
-        if (quickBookingSentRef.current) pushToast('Booking sent. Find it in Book Me.');
+        if (!quickBookingSentRef.current) return;
+        const card = sentCardRef.current;
+        sentCardRef.current = null;
+        const taking = card ? controllerRef.current?.pinBookingCard(card) : false;
+        if (taking) setCameraPreset('calendar');
+        pushToast(taking ? 'Booking sent. Biggs is taking your card to the calendar.' : 'Booking sent. Find it in Book Me.');
       },
     }),
     [quickService]
@@ -1161,6 +1174,8 @@ export function BiggsRoom3DModal({
         onTriggerHaptic?.(10);
         window.open(href, '_blank', 'noopener,noreferrer');
       },
+      onCardPinned: (part) =>
+        pushToast(part === 'calendar' ? 'Your card is on the Live Calendar.' : 'And on the tour map. Tap it to see your request.'),
       onMirrorReached: (heldItemId) => {
         onTriggerHaptic?.(10);
         setBagDrawerOpen(false);

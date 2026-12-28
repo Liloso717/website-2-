@@ -23,6 +23,8 @@ export interface BookingPadHandle {
   /** How high up the page the line he's on is, in the clipboard's own space */
   lineY: () => number;
   setNotes: (notes: BookingNote[], sent: boolean) => void;
+  /** The board takes the colour of the card they've picked */
+  setColor: (hex: string) => void;
   update: (dt: number, elapsed: number) => void;
   dispose: () => void;
 }
@@ -86,6 +88,7 @@ export function buildBookingPad(): BookingPadHandle {
   pen.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), PEN_LEAN);
   group.add(pen);
 
+  let color = '#17757a';
   let notes: BookingNote[] = [];
   let written: string[] = [];
   let sent = false;
@@ -112,7 +115,7 @@ export function buildBookingPad(): BookingPadHandle {
     if (!ctx) return;
     ctx.fillStyle = '#fbf6e9';
     ctx.fillRect(0, 0, PX_W, PX_H);
-    ctx.fillStyle = '#17757a';
+    ctx.fillStyle = color;
     ctx.fillRect(0, 0, PX_W, 74);
     ctx.fillStyle = '#ffffff';
     ctx.font = print(34);
@@ -199,6 +202,12 @@ export function buildBookingPad(): BookingPadHandle {
         letter = 0;
         draw();
       }
+    },
+    setColor: (hex) => {
+      if (hex === color) return;
+      color = hex;
+      board.color.set(hex);
+      draw();
     },
     lineY: () => lineAt(writing >= 0 ? writing : lastLine),
     update: (dt, elapsed) => {

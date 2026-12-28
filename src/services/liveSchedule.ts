@@ -7,9 +7,12 @@ import { UPCOMING_TOUR_DATES } from '../data/tourSchedule';
 import type { BookingAvailabilitySlot, BookingAvailabilityStatus, TourCityRequest } from '../types';
 import {
   buildStickyNotePins,
+  extractShortCityName,
+  geocodeLocation,
   type GlobeScheduledStop,
   type StickyNotePin,
 } from '../components/worldMapData';
+import { BOOKINGS_CHANGED, cardHex } from '../components/tour/cardColors';
 import { subscribeBookingAvailability, subscribeTourCityRequests } from './community';
 
 // What's on the Live Calendar and its tour map. The calendar page and Biggs's bedroom wall both read it from here.
@@ -302,11 +305,14 @@ export function dayStickyNote({
   isPast,
   slot: availSlot,
   personalNote: personalNoteText,
+  ownRequest,
 }: {
   dayEvents: LiveScheduleEvent[];
   isPast: boolean;
   slot?: BookingAvailabilitySlot;
   personalNote: string;
+  /** What this visitor has asked to book that day, and the card colour they picked */
+  ownRequest?: { service: string; hex: string };
 }): DayStickyNote | null {
   const primaryEvent = dayEvents.find((evt) => evt.category === 'livestream') || dayEvents[0] || null;
   const availStatus: BookingAvailabilityStatus = availSlot?.status || 'open';
@@ -348,6 +354,15 @@ export function dayStickyNote({
       ink: '#330D16',
       topTag: 'BOOKED',
       subText: availSlot?.cityLabel?.trim() || availSlot?.publicNote?.trim() || 'Show',
+    };
+  } else if (!isPast && ownRequest) {
+    cellSticky = {
+      bg: ownRequest.hex,
+      border: ownRequest.hex,
+      fold: 'rgba(255,255,255,0.45)',
+      ink: '#FFFFFF',
+      topTag: 'YOURS',
+      subText: ownRequest.service,
     };
   } else if (!isPast && availStatus === 'pending') {
     cellSticky = {
@@ -410,6 +425,22 @@ export function saveDayNotes(notes: Record<string, string>) {
   }
 }
 
+/** One of this visitor's Quick Booking requests, as a card in the colour they picked */
+export interface WallCard {
+  id: string;
+  dateKey: string;
+  hex: string;
+  service: string;
+  when: string;
+  city: string;
+  lat: number;
+  lon: number;
+  wallX: number;
+  wallY: number;
+  /** The note it's under on the tour map page */
+  opens: string;
+}
+
 /** Everything a wall calendar and wall map show */
 export interface WallSchedule {
   todayKey: string;
@@ -417,6 +448,7 @@ export interface WallSchedule {
   /** How many things are on that day */
   countFor: (dateKey: string) => number;
   pins: StickyNotePin[];
+  cards: WallCard[];
 }
 
 /** Hands over the schedule now and every time something on it changes. Returns a function that stops it. */
@@ -437,8 +469,35 @@ export function watchLiveSchedule(onChange: (schedule: WallSchedule) => void): (
     [...streams, ...upcomingScheduleEvents(availability, todayKey)].forEach((event) => {
       byDate.set(event.dateKey, [...(byDate.get(event.dateKey) || []), event]);
     });
+    const saved = readSavedBookings();
+    const stops = scheduleMapStops(availability, todayKey);
+    const streamStops = streamMapStops(streams);
+    const onPage = buildStickyNotePins(stops, saved, requests, streamStops);
+    const cards = saved
+      .filter((card) => card.date >= todayKey)
+      .map((card): WallCard => {
+        const remote = /^remote\b/i.test(card.city.trim());
+        const { lat, lon, wallX, wallY } = geocodeLocation(card.city);
+        const [y, m, d] = card.date.split('-').map(Number);
+        return {
+          id: card.id,
+          dateKey: card.date,
+          hex: cardHex(card.theme),
+          service: card.service,
+          when: `${new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}, ${new Date(
+            `2000-01-01T${card.time || '20:00'}`
+          ).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`,
+          city: remote ? 'Remote' : extractShortCityName(card.city),
+          lat,
+          lon,
+          wallX,
+          wallY,
+          opens: onPage.find((pin) => pin.savedCards?.some((own) => own.id === card.id))?.id ?? '',
+        };
+      });
     onChange({
       todayKey,
+      cards,
       countFor: (key) => byDate.get(key)?.length || 0,
       noteFor: (key) =>
         dayStickyNote({
@@ -447,12 +506,8 @@ export function watchLiveSchedule(onChange: (schedule: WallSchedule) => void): (
           slot: availability[key],
           personalNote: notes[key]?.trim() || '',
         }),
-      pins: buildStickyNotePins(
-        scheduleMapStops(availability, todayKey),
-        readSavedBookings(),
-        requests,
-        streamMapStops(streams)
-      ),
+      // Their own requests hang as cards instead
+      pins: buildStickyNotePins(stops, [], requests, streamStops),
     });
   };
   // Several things often arrive together, so wait a moment and draw once
@@ -493,6 +548,7 @@ export function watchLiveSchedule(onChange: (schedule: WallSchedule) => void): (
     if (!document.hidden) soon();
   };
   window.addEventListener(NOTES_CHANGED, soon);
+  window.addEventListener(BOOKINGS_CHANGED, soon);
   window.addEventListener('storage', soon);
   document.addEventListener('visibilitychange', onVisible);
   soon();
@@ -503,6 +559,7 @@ export function watchLiveSchedule(onChange: (schedule: WallSchedule) => void): (
     stopAvailability();
     stopRequests();
     window.removeEventListener(NOTES_CHANGED, soon);
+    window.removeEventListener(BOOKINGS_CHANGED, soon);
     window.removeEventListener('storage', soon);
     document.removeEventListener('visibilitychange', onVisible);
   };

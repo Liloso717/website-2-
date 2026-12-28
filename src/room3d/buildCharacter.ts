@@ -85,6 +85,10 @@ export interface BiggsCharacterHandle {
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
   /** Something in his right hand while he does whatever he's doing: he sips the drink, points the remote, sings into the mic */
   setHandItem: (item: HandItem | null) => void;
+  /** What the booking card in his hand hangs from */
+  handCard: THREE.Group;
+  /** 0 holds the card in front of him, below 0 draws it back, 1 has flicked it away */
+  flickCard: (amount: number) => void;
   /** Physically reaches out with 2-bone arm IK, torso lean, head gaze & finger grasp to pick up an item. */
   startReachPickup: (spec: BiggsReachPickupSpec) => void;
   cancelReachPickup: () => void;
@@ -1237,6 +1241,7 @@ export function buildBiggsCharacter(
   let handShown: HandItem | null = null;
   let handIn = 0;
   let handClock = 0;
+  let flick = 0;
   const handAt = new THREE.Vector3();
   Object.values(handProps).forEach((prop) => {
     prop.visible = false;
@@ -1271,6 +1276,11 @@ export function buildBiggsCharacter(
       const press = Math.max(0, Math.sin(elapsed * 0.9)) ** 24;
       prop.position.set(-0.15, 0.2, 0.33 + press * 0.02);
       prop.rotation.set(1.16 + press * 0.12, 0, 0.05);
+    } else if (handShown === 'card') {
+      const back = Math.max(0, -flick);
+      const out = Math.max(0, flick);
+      prop.position.set(-0.13 + back * 0.05 + out * 0.03, 0.34 + back * 0.06 + out * 0.16, 0.36 - back * 0.16 + out * 0.2);
+      prop.rotation.set(-0.12 - back * 0.5 + out * 0.5, 0.1, 0.06);
     } else {
       prop.position.set(-0.05, 0.4 + Math.sin(elapsed * 3.1) * 0.006, 0.235);
       prop.rotation.set(-0.72, 0, -0.12);
@@ -1278,7 +1288,7 @@ export function buildBiggsCharacter(
     prop.scale.setScalar(0.4 + 0.6 * handIn);
     handAt.copy(prop.position).sub(armL.position);
     handAt.y -= handShown === 'mic' ? 0.03 : 0.012;
-    handAt.x -= handShown === 'drink' ? 0.03 : 0.004;
+    handAt.x -= handShown === 'drink' ? 0.03 : handShown === 'card' ? 0.085 : 0.004;
     solveTwoBoneArm(armL, forearmL, handAt, handIn, -1);
   };
 
@@ -2984,6 +2994,10 @@ export function buildBiggsCharacter(
     setPhoneOut,
     setHeldProp,
     setHandItem,
+    handCard: handProps.card,
+    flickCard: (amount) => {
+      flick = amount;
+    },
     startReachPickup,
     cancelReachPickup,
     isReaching,

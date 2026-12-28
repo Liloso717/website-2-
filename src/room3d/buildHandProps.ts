@@ -8,7 +8,7 @@ import labelUrl from '../assets/images/some_smooth_label.webp';
 import { softBox } from './softBox';
 
 /** Things Biggs holds in one hand */
-export type HandItem = 'drink' | 'remote' | 'mic';
+export type HandItem = 'drink' | 'remote' | 'mic' | 'card';
 
 let bottleMat: THREE.MeshStandardMaterial | null = null;
 let bottleGeo: THREE.BufferGeometry | null = null;
@@ -87,5 +87,7 @@ export function buildHandProps(): Record<HandItem, THREE.Group> {
   part(new THREE.CylinderGeometry(0.0165, 0.0115, 0.16, 18), black, 0, -0.01, 0, mic);
   part(new THREE.CylinderGeometry(0.021, 0.018, 0.014, 18), silver, 0, 0.074, 0, mic);
   part(new THREE.SphereGeometry(0.027, 18, 14), silver, 0, 0.1, 0, mic);
-  return { drink, remote, mic };
+  // Filled with whichever booking card he's carrying
+  const card = new THREE.Group();
+  return { drink, remote, mic, card };
 }
