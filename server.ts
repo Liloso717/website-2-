@@ -1089,6 +1089,96 @@ async function getBtcPrice(): Promise<BtcPriceNow> {
   }
 }
 
+/** What's on his YouTube channel's Live tab: the stream that's going out now, or the last one to watch back */
+export interface YouTubeLiveNow {
+  live: boolean;
+  videoId: string;
+  title: string;
+  seconds: number;
+  when: string;
+}
+
+const YOUTUBE_LIVE_TTL_MS = 45_000;
+const YOUTUBE_LIVE_STALE_MS = 10 * 60_000;
+let youtubeLive: (YouTubeLiveNow & { at: number }) | null = null;
+let youtubeLiveInFlight: Promise<YouTubeLiveNow & { at: number }> | null = null;
+
+/** Reads the Live tab. The newest is first. Ones that haven't started, or are for members only, don't count */
+export function parseYouTubeLiveTabHtml(html: string): YouTubeLiveNow | null {
+  const data = extractYtInitialData(html);
+  if (!data) return null;
+  const found: YouTubeLiveNow[] = [];
+  const add = (id: unknown, title: string, words: string[], raw: string) => {
+    if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id) || found.some((video) => video.videoId === id)) return;
+    if (/MEMBERS_ONLY|_STYLE_UPCOMING|"UPCOMING"/i.test(raw) || words.some((word) => /\bwaiting\b|^scheduled\b|^premieres\b/i.test(word))) return;
+    const live = /_STYLE_LIVE\b|"LIVE_NOW"|_LIVE_NOW"|"style":"LIVE"/.test(raw) || words.some((word) => /^[\d.,]+\s*[KMB]?\s+watching\b/i.test(word));
+    const clock = raw.match(/"(?:text|simpleText)":"(\d{1,2}(?::\d{2}){1,2})"/)?.[1];
+    found.push({
+      live,
+      videoId: id,
+      title: title.trim() || 'Live on YouTube',
+      seconds: live || !clock ? 0 : clock.split(':').reduce((total, part) => total * 60 + Number(part), 0),
+      when: live ? '' : words.find((word) => /\bago\b/i.test(word)) ?? '',
+    });
+  };
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    const obj = node as Record<string, any>;
+    const lockup = obj.lockupViewModel;
+    if (lockup) {
+      const meta = lockup.metadata?.lockupMetadataViewModel;
+      const words = ((meta?.metadata?.contentMetadataViewModel?.metadataRows ?? []) as any[])
+        .flatMap((row) => row?.metadataParts ?? [])
+        .map((part: any) => String(part?.text?.content ?? '').trim());
+      add(lockup.contentId, String(meta?.title?.content ?? ''), words, JSON.stringify(lockup));
+    }
+    const video = obj.videoRenderer;
+    if (video) {
+      const text = (part: any) => String(part?.simpleText ?? (part?.runs ?? []).map((run: any) => run?.text ?? '').join('')).trim();
+      add(video.videoId, text(video.title), [text(video.publishedTimeText), text(video.viewCountText)], JSON.stringify(video));
+    }
+    Object.values(obj).forEach(walk);
+  };
+  walk(data);
+  return found.find((video) => video.live) ?? found[0] ?? null;
+}
+
+async function getYouTubeLive(): Promise<YouTubeLiveNow & { at: number }> {
+  if (youtubeLive && Date.now() - youtubeLive.at < YOUTUBE_LIVE_TTL_MS) return youtubeLive;
+  youtubeLiveInFlight ??= (async () => {
+    const cookie = { Cookie: 'CONSENT=YES+cb.20210328-17-p0.en+FX+667' };
+    const [tab, page] = await Promise.allSettled([
+      fetchTextWithTimeout('https://www.youtube.com/@thewclubbiggs/streams', cookie, 7500),
+      // While he's live this address is the stream itself, which is a second way to tell
+      fetchTextWithTimeout(`https://www.youtube.com/channel/${encodeURIComponent(resolvedYouTubeChannelId)}/live`, cookie, 7500),
+    ]);
+    let now = tab.status === 'fulfilled' ? parseYouTubeLiveTabHtml(tab.value) : null;
+    if (!now?.live && page.status === 'fulfilled') {
+      const html = page.value;
+      const id = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/)?.[1];
+      if (id && /"isLive(?:Now)?":true/.test(html) && !/"isUpcoming":true/.test(html)) {
+        const title = html.match(/<meta\s+(?:property="og:title"|name="title")\s+content="([^"]*)"/i)?.[1] ?? '';
+        now = { live: true, videoId: id, title: decodeXmlEntities(title) || 'Live on YouTube', seconds: 0, when: '' };
+      }
+    }
+    if (!now) throw new Error("Couldn't read his Live tab");
+    youtubeLive = { ...now, at: Date.now() };
+    return youtubeLive;
+  })().finally(() => {
+    youtubeLiveInFlight = null;
+  });
+  try {
+    return await youtubeLiveInFlight;
+  } catch (error) {
+    if (youtubeLive && Date.now() - youtubeLive.at < YOUTUBE_LIVE_STALE_MS) return youtubeLive;
+    throw error;
+  }
+}
+
 async function getSocialStats(forceRefresh = false): Promise<SocialStatsPayload> {
   const now = Date.now();
   const withinTtl = cachedPayload && now - cachedAtMs < CACHE_TTL_MS;
@@ -1653,6 +1743,8 @@ interface ShopProduct {
   images: ShopProductImage[];
   productUrl?: string;
   variants: ShopVariant[];
+  /** Set for his courses, which go in the 3D house's library and never on the clothes rack */
+  course?: { about: string; lessons: { title: string; note: string }[] };
 }
 interface ShopCatalog {
   storeUrl: string;
@@ -1776,6 +1868,7 @@ interface ShopProductNode {
   handle: string;
   title: string;
   description?: string | null;
+  descriptionHtml?: string | null;
   productType?: string | null;
   onlineStoreUrl?: string | null;
   featuredImage?: { url?: string | null; altText?: string | null } | null;
@@ -1798,6 +1891,43 @@ interface SiteMerchQueryData {
   products?: { nodes?: (ShopProductNode | null)[] } | null;
 }
 
+/** Plain words from a bit of a product's description */
+function plainWords(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s*(?:&rarr;|→)\s*/g, ', then ')
+    .replace(/&deg;/g, '°')
+    .replace(/&ndash;/g, '–')
+    .replace(/&mdash;/g, '—')
+    .replace(/&rsquo;|&lsquo;/g, '’')
+    .replace(/&[lr]dquo;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#(\d{1,6});/g, (_all, code) => String.fromCodePoint(Number(code)))
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** A course is any product whose type says so ("Digital Course", "Class", "Ebook"), or with no type, that calls itself one */
+export function readCourse(title: string, productType: string, html: string): ShopProduct['course'] {
+  if (!/\b(courses?|class(?:es)?|masterclass|lessons?|workshops?|e-?books?)\b/i.test(productType) && (productType || !/\b(course|masterclass|e-?book)\b/i.test(title))) return undefined;
+  // What's in it: each line of the list, with the part in bold as its name
+  const lessons = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
+    .map(([, line]) => {
+      const bold = line.match(/^\s*(?:<p[^>]*>)?\s*<(strong|b)[^>]*>([\s\S]*?)<\/\1>/i);
+      const name = plainWords(bold ? bold[2] : line).replace(/[:–—-]\s*$/, '').trim();
+      const note = bold ? plainWords(line.slice(line.indexOf(bold[0]) + bold[0].length)).replace(/^[:–—-]\s*/, '') : '';
+      return { title: name.slice(0, 120), note: note.slice(0, 400) };
+    })
+    .filter((lesson) => lesson.title)
+    .slice(0, 40);
+  const first = html.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? html.split(/<(?:ul|ol|h\d)\b/i)[0];
+  return { about: plainWords(first).slice(0, 600), lessons };
+}
+
 async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: string): Promise<ShopCatalog> {
   if (shopCache && shopCache.domain === domain && Date.now() - shopCache.at < maxAgeMs) {
     return shopCache.catalog;
@@ -1811,6 +1941,7 @@ async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: strin
           handle
           title
           description
+          descriptionHtml
           productType
           onlineStoreUrl
           featuredImage { url altText }
@@ -1879,6 +2010,7 @@ async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: strin
 
     const cleanDescription = (node.description || '').replace(/\s+/g, ' ').trim();
     const cleanProductType = (node.productType || '').trim();
+    const course = readCourse(node.title, cleanProductType, node.descriptionHtml || '');
 
     return [
       {
@@ -1886,6 +2018,7 @@ async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: strin
         title: node.title,
         ...(cleanDescription ? { description: cleanDescription.slice(0, 600) } : {}),
         ...(cleanProductType ? { productType: cleanProductType.slice(0, 60) } : {}),
+        ...(course ? { course } : {}),
         imageUrl: curatedImages[0]?.url,
         backImageUrl,
         images: curatedImages,
@@ -2328,6 +2461,17 @@ async function startServer() {
     }
   });
 
+  // His own channel on the TVs in the 3D villa: live when he's live. Everyone shares one look every 45 seconds
+  app.get('/api/youtube-live', async (_req, res) => {
+    try {
+      const { live, videoId, title, seconds, when } = await getYouTubeLive();
+      res.setHeader('Cache-Control', 'public, max-age=20');
+      res.json({ live, videoId, title, seconds, when });
+    } catch {
+      res.status(502).json({ error: "Couldn't check YouTube right now" });
+    }
+  });
+
   app.get('/api/media-feed', async (req, res) => {
     try {
       const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
@@ -2565,7 +2709,11 @@ async function startServer() {
       const maxAgeMs = wantsRefresh ? SHOP_REFRESH_COOLDOWN_MS : SHOP_CACHE_MS;
       const catalog = await loadShopCatalog(domain, maxAgeMs, req.ip);
       res.setHeader('Cache-Control', wantsRefresh ? 'no-store' : 'public, max-age=60');
-      res.json({ storeUrl: catalog.storeUrl, products: catalog.products });
+      res.json({
+        storeUrl: catalog.storeUrl,
+        products: catalog.products.filter((product) => !product.course),
+        courses: catalog.products.filter((product) => product.course),
+      });
     } catch (error) {
       console.warn('[shop] products:', error instanceof Error ? error.message : error);
       res.setHeader('Cache-Control', 'no-store');

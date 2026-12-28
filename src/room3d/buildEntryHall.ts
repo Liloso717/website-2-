@@ -48,7 +48,7 @@ const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: 
     // Behind the stairs
     { text: 'UGC Studio', at: [-0.53, 2.6, backZ], turn: RIGHT },
     { text: 'Showroom', at: [-0.86, 2.6, backZ], turn: LEFT },
-    { text: 'Pool & yard', at: [(DOOR.x0 + DOOR.x1) / 2, 2.6, -3.62], turn: 0 },
+    { text: 'River & field', at: [(DOOR.x0 + DOOR.x1) / 2, 2.6, -3.62], turn: 0 },
     // Upstairs
     { text: 'Museum', at: [-0.54, 5.99, -3.36], turn: RIGHT, wide: 0.66 },
     { text: 'Loft', at: [-0.87, 5.99, -3.28], turn: LEFT, wide: 0.66 },

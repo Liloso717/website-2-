@@ -6,7 +6,7 @@
 /** Everything on the hydration bar's menu, which is everything there is to do in the house. */
 export type HouseMenuId =
   | 'smooth' | 'sofa' | 'billboard'
-  | 'bookme' | 'calendar' | 'map' | 'closet' | 'museum' | 'bio' | 'pc'
+  | 'bookme' | 'calendar' | 'map' | 'closet' | 'museum' | 'library' | 'bio' | 'pc'
   | 'shop' | 'lookbook' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
   | 'river' | 'runway' | 'daybed' | 'fire' | 'field'
   | 'newsletter' | 'bitcoin';
@@ -22,8 +22,8 @@ export const HOUSE_MENU: HouseMenuSection[] = [
   {
     title: 'On the roof',
     items: [
-      { id: 'smooth', name: 'Some Smooth', note: 'Hand Biggs a cold bottle' },
-      { id: 'sofa', name: 'Rooftop sofa', note: 'Sit by the fire, over the pool' },
+      { id: 'smooth', name: 'Some Smooth', note: 'Shake it, open it, drink it for energy' },
+      { id: 'sofa', name: 'Rooftop sofa', note: 'Sit by the fire, over the river' },
       { id: 'billboard', name: 'Billboard', note: 'Put your brand up here' },
     ],
   },
@@ -35,6 +35,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
       { id: 'map', name: 'Tour map', note: 'Ask for your city' },
       { id: 'closet', name: 'Walk-in closet', note: 'Play dress up' },
       { id: 'museum', name: 'Museum', note: 'Photos and videos' },
+      { id: 'library', name: 'Library', note: 'Courses by Biggs' },
       { id: 'bio', name: 'Artist bio', note: 'Who Biggs is' },
       { id: 'pc', name: 'Studio PC', note: 'W Club on the big monitor' },
     ],
@@ -54,8 +55,8 @@ export const HOUSE_MENU: HouseMenuSection[] = [
   {
     title: 'Out back',
     items: [
-      { id: 'river', name: 'Outdoor pool', note: 'Float by the big screen' },
-      { id: 'runway', name: 'Stage', note: 'Put on a show' },
+      { id: 'river', name: 'Lazy river', note: 'Float all the way round the field' },
+      { id: 'runway', name: 'Runway', note: 'Walk the show' },
       { id: 'daybed', name: 'Big screen', note: 'Watch from the daybed' },
       { id: 'fire', name: 'Fire pit', note: 'Sit by the fire' },
       { id: 'field', name: 'Star Struck', note: 'Play on the field' },

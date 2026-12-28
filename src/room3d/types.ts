@@ -54,6 +54,8 @@ export type CameraPreset =
   | 'art'
   | 'jewelry'
   | 'videos'
+  | 'library'
+  | 'library-open'
   | 'museum-corner'
   | 'tv'
   | 'calendar'
@@ -77,7 +79,7 @@ export type CameraPreset =
   | 'fire-pit'
   | 'stage';
 
-/** The props Biggs can shoot content on, in the UGC studio and out by the pool */
+/** The props Biggs can shoot content on, in the UGC studio and out by the river */
 export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cave' | 'swim' | 'daybed' | 'fire' | 'stage' | 'roof';
 
 /** Parts of the site that open over the villa */

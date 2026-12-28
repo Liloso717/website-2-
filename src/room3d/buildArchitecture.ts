@@ -16,6 +16,7 @@ import { BACK_DOOR, buildBackyard, SQUAD_BATTLE, wallWithDoorway, type BackyardH
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
 import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
+import { buildLibrary, type LibraryHandle } from './buildLibrary';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall';
 import { buildStorefrontSign } from './buildStorefrontSign';
@@ -48,6 +49,7 @@ export interface InteractiveZoneHit {
     | 'exhibit'
     | 'tv'
     | 'museumBench'
+    | 'library'
     | 'jewelry'
     | 'ad'
     | 'mailbox'
@@ -92,6 +94,7 @@ export interface VillaArchitectureHandle {
   scheduleWall: ScheduleWallHandle;
   museum: MuseumHandle;
   cornerTv: CornerTvHandle;
+  library: LibraryHandle;
   studio: UgcStudioHandle;
   /** Out the back door, where he plays Star Struck */
   backyard: BackyardHandle;
@@ -1102,10 +1105,15 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Nothing to see: it's what the museum's floating icon opens, bringing Biggs into the museum
   const gallery = new THREE.Object3D();
   tagInteractable(gallery, { action: 'exhibit', label: 'Museum', to: 'media' }, interactables);
-  group.add(museum.group, gallery);
-  const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel, 3.2);
-  tagInteractable(cornerTv.group, { action: 'tv', label: 'Shop TVs · Cable 99', to: 'media' }, interactables);
-  group.add(cornerTv.group);
+  const library = buildLibrary();
+  tagInteractable(library.group, { action: 'library', label: 'Library' }, interactables);
+  group.add(museum.group, gallery, library.group);
+  const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel);
+  tagInteractable(cornerTv.group, { action: 'tv', label: 'Shop TVs', to: 'media' }, interactables);
+  tagInteractable(cornerTv.rooms.museum, { action: 'tv', label: 'Museum TV', to: 'museum' }, interactables);
+  tagInteractable(cornerTv.rooms.loft, { action: 'tv', label: 'His room TV', to: 'loft' }, interactables);
+  tagInteractable(cornerTv.rooms.cave, { action: 'tv', label: 'Man cave TV', to: 'cave' }, interactables);
+  group.add(cornerTv.group, ...Object.values(cornerTv.rooms));
   cornerTv.setAd(adSpaces.tvAd);
   const studio = buildUgcStudio(
     {
@@ -1129,7 +1137,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   backyard.patio.spots.forEach(({ object, set, label }) =>
     tagInteractable(object, { action: 'patio', label, to: set }, interactables)
   );
-  tagInteractable(cornerTv.outside, { action: 'patio', label: 'Poolside TV · Cable 99', to: 'tv' }, interactables);
+  tagInteractable(cornerTv.outside, { action: 'patio', label: 'Riverside TV', to: 'tv' }, interactables);
   group.add(backyard.group, cornerTv.outside);
   cutawayWallsGroup.add(backyard.facade);
   // Concrete side cheek wall framing balcony & upstairs glass
@@ -1534,12 +1542,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     monitorMat,
     interactables,
     merchRack,
-    obstacles: [workTable, ficus, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, ...studio.obstacles],
+    obstacles: [workTable, ficus, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, library.group, ...studio.obstacles],
     bookingFolder,
     bioWall,
     scheduleWall,
     museum,
     cornerTv,
+    library,
     studio,
     backyard,
     videoReel,

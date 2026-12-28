@@ -19,6 +19,8 @@ interface ShopCheckoutButtonProps {
   lines: ShopLine[];
   className?: string;
   captionClassName?: string;
+  /** Under the button. Things that aren't posted don't mention shipping */
+  caption?: string;
   onStart?: () => void;
 }
 
@@ -28,6 +30,7 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
   lines,
   className = '',
   captionClassName = 'text-neutral-500',
+  caption = 'Secure payment on Shopify · shipping & tax calculated at checkout',
   onStart,
 }) => {
   const [busy, setBusy] = useState(false);
@@ -110,7 +113,7 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
           {busy ? (
             <span>Opening checkout…</span>
           ) : soldOut ? (
-            <span>Sold out in this size</span>
+            <span>{lines.some((l) => l.size) ? 'Sold out in this size' : 'Not on sale right now'}</span>
           ) : (
             <>
               <span>Checkout</span>
@@ -121,7 +124,7 @@ export const ShopCheckoutButton: React.FC<ShopCheckoutButtonProps> = ({
         </button>
       )}
       <p className={`mt-1.5 text-[12px] leading-snug ${captionClassName}`}>
-        Secure payment on Shopify · shipping &amp; tax calculated at checkout
+        {caption}
       </p>
     </div>
   );

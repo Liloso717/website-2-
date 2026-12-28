@@ -381,4 +381,6 @@ export type VillaExhibitSelection =
       videoId: string | 'reel';
       title: string;
       source: 'museum' | 'shop-tv';
+      /** Watching from where he is, so the view stays put */
+      inPlace?: boolean;
     };

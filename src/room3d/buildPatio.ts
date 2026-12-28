@@ -7,23 +7,25 @@ import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { Joiner, leaves, palm, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildSmoothBottle } from './buildHandProps';
+import { BRIDGE, bridgeHeight, buildRiver, RIVER } from './buildRiver';
 import { softBox } from './softBox';
 import type { StudioSet } from './types';
-import { loadPicture } from './wallPictures';
+import { drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
+import { quads } from './quads';
 
 /** How far the patio pushes the field back from the house */
 export const PATIO = 9.8;
 /** Where it starts and ends, and the edge of the field beyond */
 export const PATIO_Z = { near: -4.75, far: -4.75 - PATIO };
 
-/** The outdoor pool: nine feet deep, tiled, with the big screen at its far side */
-export const SWIM = { x0: -7.05, x1: -1.7, z0: -10.55, z1: -6.95, rim: 0.36, water: 0.27, deep: 0.27 - 2.74 };
-/** The hole in the ground it needs */
-export const SWIM_HOLE = { x0: SWIM.x0 + 0.14, x1: SWIM.x1 - 0.14, z0: SWIM.z0 + 0.14, z1: SWIM.z1 - 0.14 };
-/** The stage behind it. `top` is how high he stands on it */
-export const STAGE = { x0: -7.25, x1: -1.5, z0: -13.55, z1: -11.05, top: 0.82 };
+/** Where he gets into the river, by the runway: the edge he steps off, and where he lands */
+export const RIVER_STEPS = { edge: [-1.86, -8.95], on: [-2.55, -9.1] } as const;
+/** The stage at the start of the field. `top` is how high he stands on it */
+export const STAGE = { x0: -7.02, x1: -1.74, z0: -13.55, z1: -11.05, top: 0.82 };
+/** The runway out from it over the water: how wide it is, and the square at the end where he poses */
+export const RUNWAY = { x: -4.38, half: 0.7, end: { half: 0.98, z0: -9.35, z1: -7.95 } };
 /** The steps up its side, from the path */
-export const STAGE_STEPS = { x0: STAGE.x1, x1: STAGE.x1 + 1.26, z0: -12.45, z1: -11.1 };
+export const STAGE_STEPS = { x0: STAGE.x1, x1: STAGE.x1 + 1.26, z0: -12.6, z1: -11.3 };
 /** Middle of the big screen, hung over the stage, and how wide its picture is */
 export const PATIO_TV = { x: -4.38, y: 3.55, z: -13.05, width: 4.5 };
 /** The daybed, across the water from the screen */
@@ -33,20 +35,26 @@ const FIRE = { x: 4.2, z: -9.35 };
 
 /** What Biggs walks round: x0, x1, z0, z1 */
 export const PATIO_SOLID: [number, number, number, number][] = [
-  [SWIM.x0 - 0.1, SWIM.x1 + 0.1, SWIM.z0 - 0.1, SWIM.z1 + 0.1],
+  // The water either side of the runway and past the end of it
+  [-9.6, RUNWAY.x - RUNWAY.half - 0.04, STAGE.z1 - 0.02, RUNWAY.end.z0],
+  [RUNWAY.x + RUNWAY.half + 0.04, RIVER.lagoon.x1 + 0.08, STAGE.z1 - 0.02, RUNWAY.end.z0],
+  [-9.6, RUNWAY.x - RUNWAY.end.half - 0.04, RUNWAY.end.z0, RUNWAY.end.z1 + 0.04],
+  [RUNWAY.x + RUNWAY.end.half + 0.04, RIVER.lagoon.x1 + 0.08, RUNWAY.end.z0, RUNWAY.end.z1 + 0.04],
+  [-9.6, RIVER.lagoon.x1 + 0.08, RUNWAY.end.z1 + 0.04, RIVER.lagoon.z1 + 0.08],
+  // The river in front of the field, but for the bridge, and the bridge's rails
+  [-9.6, BRIDGE.x - BRIDGE.half + 0.06, RIVER.near[0] - 0.08, RIVER.near[1] + 0.08],
+  [BRIDGE.x + BRIDGE.half - 0.06, 9.4, RIVER.near[0] - 0.08, RIVER.near[1] + 0.08],
+  [BRIDGE.x - BRIDGE.half - 0.04, BRIDGE.x - BRIDGE.half + 0.06, BRIDGE.z0, BRIDGE.z1],
+  [BRIDGE.x + BRIDGE.half - 0.06, BRIDGE.x + BRIDGE.half + 0.04, BRIDGE.z0, BRIDGE.z1],
   // Round the edge of the stage, leaving the steps open
-  [STAGE.x0, STAGE.x1, STAGE.z1 - 0.02, STAGE.z1 + 0.1],
   [STAGE.x0, STAGE.x1, STAGE.z0, -13.15],
   [STAGE.x0 - 0.1, STAGE.x0 + 0.1, STAGE.z0, STAGE.z1],
   [STAGE.x1 - 0.06, STAGE.x1 + 0.08, STAGE.z0, STAGE_STEPS.z0 - 0.02],
   [STAGE_STEPS.x0, STAGE_STEPS.x1 - 0.05, STAGE_STEPS.z0 - 0.08, STAGE_STEPS.z0],
   [STAGE_STEPS.x0, STAGE_STEPS.x1 - 0.05, STAGE_STEPS.z1, STAGE_STEPS.z1 + 0.08],
-  // The speakers, monitors and mic stand on it
-  [-7.05, -6.4, -13.05, -12.5],
-  [-2.35, -1.7, -13.05, -12.5],
-  [-5.7, -5.1, -11.5, -11.15],
-  [-3.6, -3.05, -11.5, -11.15],
-  [-3.83, -3.68, -11.63, -11.47],
+  // The speakers on it
+  [-6.86, -6.14, -13.05, -12.5],
+  [-2.62, -1.9, -13.05, -12.5],
   [DAYBED.x - 1.05, DAYBED.x + 1.05, DAYBED.z - 0.6, DAYBED.z + 0.55],
   [-7.1, -6.05, -6.45, -4.9], // loungers either side of it
   [-2.7, -1.85, -6.45, -4.9],
@@ -57,8 +65,13 @@ export const PATIO_SOLID: [number, number, number, number][] = [
   [5.55, 6.6, -10.75, -8.1],
 ];
 
-/** How high the ground is out on the patio: up the steps and across the stage */
+/** How high the ground is out on the patio: over the bridge, up the steps, across the stage and down the runway */
 export function patioHeight(x: number, z: number): number {
+  const over = bridgeHeight(x, z);
+  if (over !== null) return over;
+  const { end } = RUNWAY;
+  const across = Math.abs(x - RUNWAY.x);
+  if (z >= STAGE.z1 && z <= end.z1 && across <= (z >= end.z0 ? end.half : RUNWAY.half)) return STAGE.top;
   if (x >= STAGE.x0 && x <= STAGE.x1 && z >= STAGE.z0 && z <= STAGE.z1) return STAGE.top;
   const s = STAGE_STEPS;
   if (x > s.x0 && x < s.x1 + 0.12 && z > s.z0 - 0.1 && z < s.z1 + 0.1) return 0.06 + (STAGE.top - 0.06) * Math.min(1, (s.x1 + 0.12 - x) / (s.x1 + 0.12 - s.x0 - 0.1));
@@ -70,93 +83,14 @@ export interface PatioHandle {
   /** Kept apart from the pieces that never move */
   moving: THREE.Object3D[];
   spots: { object: THREE.Object3D; set: StudioSet; label: string }[];
-  float: THREE.Object3D;
+  /** Where the float he lies on is, which way it's headed, and how it's bobbing */
+  setFloat: (x: number, z: number, yaw: number, bob: number) => void;
   update: (elapsed: number, seen: boolean) => void;
 }
 
-/** The light that dances on water */
-function drawShimmer(): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.strokeStyle = 'rgba(255,255,255,0.9)';
-  g.lineWidth = 3;
-  const at = (i: number, j: number): [number, number] => [
-    i * 64 + 14 * Math.sin((i % 4) * 2.4 + (j % 4) * 1.7),
-    j * 64 + 14 * Math.cos((i % 4) * 1.3 + (j % 4) * 2.9),
-  ];
-  for (let y = 0; y < 4; y++)
-    for (let x = 0; x < 4; x++) {
-      const [ax, ay] = at(x, y);
-      const [bx, by] = at(x + 1, y);
-      const [cx, cy] = at(x, y + 1);
-      g.beginPath();
-      g.moveTo(bx, by);
-      g.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 11, ax, ay);
-      g.quadraticCurveTo((ax + cx) / 2 + 11, (ay + cy) / 2, cx, cy);
-      g.stroke();
-    }
-  return c;
-}
-
-/** Tiles under the water, deeper blue in the middle, with the W Club seal */
-function drawPoolFloor(seal: HTMLImageElement | null): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 768;
-  c.height = 512;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  const rand = seeded(5);
-  const t = 32;
-  for (let y = 0; y < c.height; y += t)
-    for (let x = 0; x < c.width; x += t) {
-      const edge = Math.min(x, y, c.width - t - x, c.height - t - y) < t;
-      g.fillStyle = edge ? (((x + y) / t) % 2 ? '#0f5257' : '#17938e') : `hsl(${184 + rand() * 9} ${62 + rand() * 12}% ${47 + rand() * 9}%)`;
-      g.fillRect(x + 1, y + 1, t - 2, t - 2);
-    }
-  const deep = g.createRadialGradient(c.width / 2, c.height / 2, 60, c.width / 2, c.height / 2, 430);
-  deep.addColorStop(0, 'rgba(0,58,104,0.5)');
-  deep.addColorStop(1, 'rgba(0,58,104,0)');
-  g.fillStyle = deep;
-  g.fillRect(0, 0, c.width, c.height);
-  if (seal) {
-    g.globalAlpha = 0.82;
-    g.drawImage(seal, c.width / 2 - 135, c.height / 2 - 135, 270, 270);
-  }
-  return c;
-}
-
-/** One stretch of the deep pool's wall: waterline tiles, how deep it is, and darker towards the bottom */
-function drawPoolWall(): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  const rand = seeded(31);
-  const t = 32;
-  for (let y = 0; y < 512; y += t)
-    for (let x = 0; x < 512; x += t) {
-      g.fillStyle = y < t * 2 ? ((x + y) / t) % 2 ? '#0f5257' : '#17938e' : `hsl(${186 + rand() * 9} ${60 + rand() * 12}% ${50 + rand() * 8}%)`;
-      g.fillRect(x + 1, y + 1, t - 2, t - 2);
-    }
-  const shade = g.createLinearGradient(0, 60, 0, 512);
-  shade.addColorStop(0, 'rgba(0,48,96,0)');
-  shade.addColorStop(1, 'rgba(0,48,96,0.72)');
-  g.fillStyle = shade;
-  g.fillRect(0, 60, 512, 452);
-  g.fillStyle = '#f8f5ee';
-  g.fillRect(166, 76, 180, 84);
-  g.fillStyle = '#0c3a3d';
-  g.font = "800 62px Inter, 'Helvetica Neue', Arial, sans-serif";
-  g.textAlign = 'center';
-  g.fillText('9 FT', 256, 140);
-  return c;
-}
-
 /**
- * Biggs's pool patio, between the house and the field: a pool with a big screen across the water, a daybed and
- * loungers, a bar with a grill, and a sofa round a fire under a pergola. The TV itself comes from buildCornerTv.
+ * Biggs's patio, between the house and the field: a runway out over the lazy river with a big screen behind it, a
+ * daybed and loungers, a bar with a grill, and a sofa round a fire under a pergola. The TV itself comes from buildCornerTv.
  */
 export function buildPatio(): PatioHandle {
   const group = new THREE.Group();
@@ -180,150 +114,40 @@ export function buildPatio(): PatioHandle {
     to.add(place(softBox(w, h, d, Math.min(round, w / 3, h / 3, d / 3), 1), x, y, z, turn), color);
   const post = (r: number, h: number, x: number, z: number, color: Tint, y = h / 2, to = solid) =>
     to.add(place(new THREE.CylinderGeometry(r, r, h, 14), x, y, z), color);
-  const textured = (canvas: HTMLCanvasElement) => {
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
-  };
-
-  // ---------- teak deck round the pool, with a stone edge ----------
-  const deck = { x0: -7.4, x1: -1.15, z0: -13.7, z1: -5 };
+  // ---------- teak deck along the water ----------
+  const deck = { x0: -9.4, x1: -1.15, z0: -13.7, z1: -5 };
   const plank = 0.17;
+  const { lagoon } = RIVER;
   for (let z = deck.z0; z < deck.z1 - 0.01; z += plank) {
     const mid = z + plank / 2;
     const shade = tint(0xa87348, 0.86 + rand() * 0.28);
-    const across = mid > SWIM.z0 && mid < SWIM.z1 ? [[deck.x0, SWIM.x0], [SWIM.x1, deck.x1]] : [[deck.x0, deck.x1]];
+    const inWater = mid > lagoon.z0 - 0.2 && mid < lagoon.z1 + 0.2;
+    const across = inWater ? [[lagoon.x1 + 0.24, deck.x1]] : mid < lagoon.z0 ? [[lagoon.x0 + 0.28, deck.x1]] : [[deck.x0, deck.x1]];
     across.forEach(([a, b]) => box(b - a, 0.05, plank - 0.012, (a + b) / 2, 0.06, mid, shade, 0));
   }
   box(0.08, 0.07, deck.z1 - deck.z0 + 0.08, deck.x1 + 0.04, 0.062, (deck.z0 + deck.z1) / 2, black, 0);
-
-  // ---------- the pool ----------
-  const pw = SWIM.x1 - SWIM.x0;
-  const pd = SWIM.z1 - SWIM.z0;
-  const px = (SWIM.x0 + SWIM.x1) / 2;
-  const pz = (SWIM.z0 + SWIM.z1) / 2;
-  const T = 0.28;
-  const wallH = SWIM.rim - 0.06;
-  [SWIM.z0 + T / 2, SWIM.z1 - T / 2].forEach((z) => {
-    box(pw, wallH, T, px, 0.06 + wallH / 2, z, deepTeal, 0);
-    box(pw + 0.1, 0.055, T + 0.1, px, SWIM.rim, z, white, 0.02);
-  });
-  [SWIM.x0 + T / 2, SWIM.x1 - T / 2].forEach((x) => {
-    box(T, wallH, pd, x, 0.06 + wallH / 2, pz, deepTeal, 0);
-    box(T + 0.1, 0.055, pd, x, SWIM.rim, pz, white, 0.02);
-  });
-  // Lights under the lip
-  [SWIM.z0 - 0.006, SWIM.z1 + 0.006].forEach((z) => box(pw - 0.1, 0.022, 0.01, px, SWIM.rim - 0.05, z, tint(0x7df3ff, 1.5), 0, glow));
-  box(0.01, 0.022, pd - 0.1, SWIM.x1 + 0.006, SWIM.rim - 0.05, pz, tint(0x7df3ff, 1.5), 0, glow);
-  // A step up to it, and rails to climb out by
-  box(0.42, 0.15, 1.5, SWIM.x1 + 0.24, 0.13, -8.75, white, 0.03);
-  [-8.35, -9.15].forEach((z) => {
+  // Rails to get in and out by
+  [-8.55, -9.35].forEach((z) => {
+    const { x1 } = lagoon;
     const arch = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(SWIM.x1 + 0.12, 0.2, z), new THREE.Vector3(SWIM.x1 + 0.08, 0.82, z), new THREE.Vector3(SWIM.x1 - 0.14, 0.96, z),
-      new THREE.Vector3(SWIM.x1 - 0.38, 0.82, z), new THREE.Vector3(SWIM.x1 - 0.42, 0.1, z),
+      new THREE.Vector3(x1 + 0.3, 0.08, z), new THREE.Vector3(x1 + 0.26, 0.72, z), new THREE.Vector3(x1 + 0.04, 0.86, z),
+      new THREE.Vector3(x1 - 0.2, 0.7, z), new THREE.Vector3(x1 - 0.24, -0.4, z),
     ]);
     shiny.add(new THREE.TubeGeometry(arch, 24, 0.024, 8), steel);
   });
 
-  let gone = false;
-  const floorMat = new THREE.MeshStandardMaterial({ map: textured(drawPoolFloor(null)), roughness: 0.4, emissive: 0x1aa3b5, emissiveIntensity: 0.16 });
-  floorMat.addEventListener('dispose', () => {
-    gone = true;
-    floorMat.map?.dispose();
-  });
-  void loadPicture(sealUrl).then((img) => {
-    if (gone || !img) return;
-    floorMat.map?.dispose();
-    floorMat.map = textured(drawPoolFloor(img));
-    floorMat.needsUpdate = true;
-  });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(pw - T * 2, pd - T * 2).rotateX(-Math.PI / 2), floorMat);
-  floor.position.set(px, SWIM.deep, pz);
-  // From the front of the house the deep end would show under the garden, so it's a shallow one until you're out here
-  const deepEnd = new THREE.Group();
-  deepEnd.visible = false;
-  deepEnd.add(floor);
-  const shallow = new THREE.Mesh(floor.geometry, floorMat);
-  shallow.position.set(px, 0.09, pz);
-  group.add(deepEnd, shallow);
-  // Tiled walls down to it. Only their insides are drawn, so nothing shows from under the garden
-  const wallMap = textured(drawPoolWall());
-  wallMap.wrapS = THREE.RepeatWrapping;
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallMap, roughness: 0.35, emissive: 0xffffff, emissiveMap: wallMap, emissiveIntensity: 0.22 });
-  wallMat.addEventListener('dispose', () => wallMap.dispose());
-  const side = (w: number, x: number, z: number, turn: number) => {
-    const tall = SWIM.rim - 0.03 - SWIM.deep;
-    const geo = new THREE.PlaneGeometry(w, tall);
-    const uv = geo.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * Math.max(1, Math.round(w / 2.7)));
-    const mesh = new THREE.Mesh(geo, wallMat);
-    mesh.position.set(x, SWIM.deep + tall / 2, z);
-    mesh.rotation.y = turn;
-    deepEnd.add(mesh);
+  const river = buildRiver();
+  const float = river.float;
+  group.add(river.group);
+  // Its pillow is at the back
+  const setFloat = (x: number, z: number, yaw: number, bob: number) => {
+    float.position.set(x, RIVER.water + 0.04 + bob, z);
+    float.rotation.y = yaw - Math.PI;
   };
-  side(pw - T * 2, px, SWIM.z0 + T + 0.002, 0);
-  side(pw - T * 2, px, SWIM.z1 - T - 0.002, Math.PI);
-  side(pd - T * 2, SWIM.x0 + T + 0.002, pz, Math.PI / 2);
-  side(pd - T * 2, SWIM.x1 - T - 0.002, pz, -Math.PI / 2);
-  // Lights down the walls
-  const underwater = new THREE.MeshBasicMaterial({ color: 0xd6fbff, toneMapped: false });
-  [SWIM.x0 + 1.2, px, SWIM.x1 - 1.2].forEach((x) =>
-    [SWIM.z0 + T + 0.02, SWIM.z1 - T - 0.02].forEach((z) => {
-      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 18).rotateX(Math.PI / 2), underwater);
-      lamp.position.set(x, -1.1, z);
-      deepEnd.add(lamp);
-    })
-  );
-
-  const shimmer = textured(drawShimmer());
-  shimmer.wrapS = shimmer.wrapT = THREE.RepeatWrapping;
-  shimmer.repeat.set(4.4, 3);
-  const shimmer2 = shimmer.clone();
-  shimmer2.needsUpdate = true;
-  shimmer2.repeat.set(3.1, 2.3);
-  const surface = new THREE.Group();
-  surface.position.set(px, SWIM.water, pz);
-  group.add(surface);
-  const sheet = new THREE.PlaneGeometry(pw - T * 2, pd - T * 2).rotateX(-Math.PI / 2);
-  const layer = (mat: THREE.Material, y: number, order: number, map?: THREE.Texture) => {
-    if (map) mat.addEventListener('dispose', () => map.dispose());
-    const mesh = new THREE.Mesh(sheet, mat);
-    mesh.position.y = y;
-    mesh.renderOrder = order;
-    surface.add(mesh);
-  };
-  layer(new THREE.MeshStandardMaterial({ color: 0x1fa9cc, transparent: true, opacity: 0.46, roughness: 0.06, metalness: 0.1, depthWrite: false }), 0, 1);
-  layer(new THREE.MeshBasicMaterial({ map: shimmer, transparent: true, opacity: 0.4, depthWrite: false }), 0.004, 2, shimmer);
-  layer(new THREE.MeshBasicMaterial({ map: shimmer2, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }), 0.008, 3, shimmer2);
-
-  // ---------- his lilo, and a couple of things bobbing about ----------
-  const plastic = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.02 });
-  const float = new THREE.Group();
-  const lilo = new Joiner();
-  for (let i = 0; i < 6; i++)
-    lilo.add(place(new THREE.CapsuleGeometry(0.1, 1.5, 6, 12).rotateX(Math.PI / 2), -0.45 + i * 0.18, 0, 0.1), i % 2 ? white : teal);
-  lilo.add(place(new THREE.CapsuleGeometry(0.13, 0.86, 6, 12).rotateZ(Math.PI / 2), 0, 0.09, 0.86), orange);
-  float.add(new THREE.Mesh(lilo.build(), plastic));
-  float.position.set(-4.38, SWIM.water + 0.04, -8.7);
-  group.add(float);
-  const toys = new THREE.Group();
-  const toyShapes = new Joiner();
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    toyShapes.add(place(new THREE.SphereGeometry(0.15, 10, 8).scale(1, 0.85, 1), Math.cos(a) * 0.36, 0.04, Math.sin(a) * 0.36), i % 2 ? white : orange);
-  }
-  const ball = new THREE.SphereGeometry(0.19, 20, 14).toNonIndexed();
-  toyShapes.add(place(ball, 1.05, 0.13, -1.5), white);
-  toyShapes.add(place(new THREE.SphereGeometry(0.192, 20, 14, 0, 1.05), 1.05, 0.13, -1.5), teal);
-  toyShapes.add(place(new THREE.SphereGeometry(0.192, 20, 14, 2.1, 1.05), 1.05, 0.13, -1.5), orange);
-  toyShapes.add(place(new THREE.SphereGeometry(0.192, 20, 14, 4.2, 1.05), 1.05, 0.13, -1.5), gold);
-  toys.add(new THREE.Mesh(toyShapes.build(), plastic));
-  toys.position.set(-6.1, SWIM.water, -8);
-  group.add(toys);
+  setFloat(...RIVER_STEPS.on, 0, 0);
 
   // ---------- the stage, with the screen hung over it from a lighting rig ----------
-  const sx = (STAGE.x0 + STAGE.x1) / 2;
+  const sx = (STAGE.x0 + STAGE.x1) / 2; // the runway's middle too
   const sw = STAGE.x1 - STAGE.x0;
   const sz = (STAGE.z0 + STAGE.z1) / 2;
   const sd = STAGE.z1 - STAGE.z0;
@@ -383,12 +207,127 @@ export function buildPatio(): PatioHandle {
       solid.add(place(new THREE.TorusGeometry(0.235, 0.016, 6, 28), x, STAGE.top + y - 0.1, -12.52), gold);
       solid.add(place(new THREE.CylinderGeometry(0.07, 0.05, 0.03, 18).rotateX(Math.PI / 2), x, STAGE.top + y + 0.23, -12.53), tint(0x8b939c));
     });
-    solid.add(place(softBox(0.5, 0.26, 0.32, 0.03, 1).rotateX(-0.55), sx + side * 1.05, STAGE.top + 0.13, -11.32), tint(0x23262d));
   });
-  // Mic stand
-  post(0.12, 0.02, sx + 0.62, -11.55, black, STAGE.top + 0.012, shiny);
-  post(0.011, 1.25, sx + 0.62, -11.55, steel, STAGE.top + 0.64, shiny);
-  shiny.add(place(new THREE.SphereGeometry(0.035, 12, 10), sx + 0.62, STAGE.top + 1.33, -11.5), steel);
+
+  // ---------- the runway: gloss white over the water, with light down both sides ----------
+  const { end } = RUNWAY;
+  const T = STAGE.top;
+  const walk = end.z0 - STAGE.z1;
+  const slab = (w: number, d: number, z: number) => {
+    box(w, 0.13, d, sx, T - 0.085, z, white, 0.02);
+    box(w - 0.24, 0.1, d - 0.04, sx, T - 0.19, z, black, 0.01);
+  };
+  slab(RUNWAY.half * 2, walk + 0.04, STAGE.z1 + walk / 2);
+  slab(end.half * 2, end.z1 - end.z0, (end.z0 + end.z1) / 2);
+  // It stands in the river on black legs
+  [-10.4, -9.0, -8.3].forEach((z) => [-0.5, 0.5].forEach((dx) => box(0.09, T + 0.34, 0.09, sx + dx, (T - 0.5) / 2 - 0.12, z, black, 0.01)));
+  // A glow on the water from underneath
+  box(RUNWAY.half * 2 - 0.3, 0.012, walk - 0.1, sx, T - 0.25, STAGE.z1 + walk / 2, tint(0x7df3ff, 1.4), 0, glow);
+  box(end.half * 2 - 0.3, 0.012, end.z1 - end.z0 - 0.3, sx, T - 0.25, (end.z0 + end.z1) / 2, tint(0x7df3ff, 1.4), 0, glow);
+  // Little lamps along both edges
+  for (let i = 0; i < 7; i++) {
+    const z = STAGE.z1 + 0.12 + i * 0.245;
+    [-1, 1].forEach((side) => {
+      shiny.add(place(new THREE.CylinderGeometry(0.035, 0.045, 0.045, 12), sx + side * (RUNWAY.half - 0.06), T + 0.005, z), black);
+      glow.add(place(new THREE.SphereGeometry(0.026, 10, 8), sx + side * (RUNWAY.half - 0.06), T + 0.035, z), tint(0xfff1cf, 1.7));
+    });
+  }
+  // Its floor: black gloss, tiger stripes down the sides, the name along it and the seal at the end
+  const floorLong = walk + (end.z1 - end.z0);
+  const floorArt = drawnSurface(Math.round((1240 * end.half * 2) / floorLong), 1240);
+  const paintFloor = (seal: HTMLImageElement | null) =>
+    floorArt.paint((ctx, w, h) => {
+      const px = h / floorLong;
+      ctx.fillStyle = '#101418';
+      ctx.fillRect(0, 0, w, h);
+      const stripes = (x0: number, x1: number, y0: number, y1: number, dir: number) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0, y0, x1 - x0, y1 - y0);
+        ctx.clip();
+        ctx.fillStyle = '#17938e';
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.fillStyle = '#0b3f43';
+        for (let y = y0 - 40; y < y1 + 40; y += 34) {
+          ctx.beginPath();
+          ctx.moveTo(dir > 0 ? x0 : x1, y);
+          ctx.quadraticCurveTo((x0 + x1) / 2, y + 26, dir > 0 ? x1 : x0, y + 12);
+          ctx.quadraticCurveTo((x0 + x1) / 2, y + 36, dir > 0 ? x0 : x1, y + 17);
+          ctx.fill();
+        }
+        ctx.restore();
+      };
+      // The picture is as wide as the square at the end, so the walk is the middle of it
+      const inset = (end.half - RUNWAY.half) * px;
+      const walkH = walk * px;
+      stripes(inset, inset + 46, 0, walkH, 1);
+      stripes(w - inset - 46, w - inset, 0, walkH, -1);
+      ctx.fillStyle = '#d9ab4e';
+      ctx.fillRect(inset + 46, 0, 5, walkH);
+      ctx.fillRect(w - inset - 51, 0, 5, walkH);
+      ctx.save();
+      ctx.translate(w / 2, walkH / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 112px ${HEADING}`;
+      ctx.fillText('W Club Biggs', 0, 6, walkH - 60);
+      ctx.restore();
+      const cy = walkH + (h - walkH) / 2;
+      ctx.strokeStyle = '#d9ab4e';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(16, walkH + 14, w - 32, h - walkH - 30);
+      ctx.beginPath();
+      ctx.arc(w / 2, cy, 206, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.stroke();
+      if (!seal) return;
+      ctx.beginPath();
+      ctx.arc(w / 2, cy, 196, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(seal, w / 2 - 200, cy - 200, 400, 400);
+    });
+  paintFloor(null);
+  void Promise.all([loadPicture(sealUrl), siteFonts()]).then(([img]) => paintFloor(img), () => undefined);
+  floorArt.material.color.set(0xd6d6d6);
+  const lay = (width: number, height: number, z: number, crop: [number, number, number, number]) => ({ width, height, at: new THREE.Matrix4().makeRotationX(-Math.PI / 2).setPosition(sx, T - 0.016, z), crop });
+  const insetU = (end.half - RUNWAY.half) / (end.half * 2);
+  group.add(
+    quads(floorArt.material, [
+      lay(RUNWAY.half * 2 - 0.05, walk, STAGE.z1 + walk / 2, [insetU, 0, 1 - insetU, walk / floorLong]),
+      lay(end.half * 2 - 0.05, end.z1 - end.z0 - 0.03, (end.z0 + end.z1) / 2, [0, walk / floorLong, 1, 1]),
+    ])
+  );
+  // Lines of light that chase towards the end
+  const dashes = drawnSurface(256, 8);
+  dashes.paint((ctx) => {
+    const run = ctx.createLinearGradient(0, 0, 256, 0);
+    run.addColorStop(0, '#7a4a12');
+    run.addColorStop(0.55, '#ffb45c');
+    run.addColorStop(0.8, '#fff3d6');
+    run.addColorStop(0.82, '#7a4a12');
+    run.addColorStop(1, '#7a4a12');
+    ctx.fillStyle = run;
+    ctx.fillRect(0, 0, 256, 8);
+  });
+  const chase = dashes.material.map as THREE.Texture;
+  chase.wrapS = THREE.RepeatWrapping;
+  const edge = (w: number, x: number, z: number, turn: number, from: number) => {
+    const n = w / 1.15;
+    return { width: w, height: 0.045, at: new THREE.Matrix4().makeRotationY(turn).setPosition(x, T - 0.075, z), crop: [from, 0, from + n, 1] as [number, number, number, number] };
+  };
+  const mid = STAGE.z1 + walk / 2;
+  const endMid = (end.z0 + end.z1) / 2;
+  const chasers = quads(dashes.material, [
+    edge(walk, sx + RUNWAY.half + 0.004, mid, Math.PI / 2, 0),
+    edge(walk, sx - RUNWAY.half - 0.004, mid, -Math.PI / 2, 0),
+    edge(end.z1 - end.z0, sx + end.half + 0.004, endMid, Math.PI / 2, 0),
+    edge(end.z1 - end.z0, sx - end.half - 0.004, endMid, -Math.PI / 2, 0),
+    edge(end.half * 2, sx, end.z1 + 0.004, 0, 0),
+  ]);
+  group.add(chasers);
 
   // ---------- daybed and loungers ----------
   const daybed = (x: number, z: number) => {
@@ -508,7 +447,6 @@ export function buildPatio(): PatioHandle {
   string(v(-1.72, 2.4, -5.05), v(2.7, 2.6, -6.2), 11, 0.35);
 
   // ---------- planting, lamps along the path, and a towel stand ----------
-  palm(rand, solid, green, -7.2, -14.05, 4.3, 0.5);
   palm(rand, solid, green, 1.75, -11.9, 3.7, 0.48);
   palm(rand, solid, green, 6.95, -7.3, 3.5, 0.46);
   const planter = (x: number, z: number, w: number, d: number) => {
@@ -523,7 +461,6 @@ export function buildPatio(): PatioHandle {
       );
     }
   };
-  planter(-7.3, -8.75, 0.3, 3.4);
   planter(1.75, -9.9, 0.34, 2.6);
   [-7.4, -9.4, -11.4, -13.4].forEach((z) =>
     [-0.98, 1.38].forEach((x) => {
@@ -531,7 +468,7 @@ export function buildPatio(): PatioHandle {
       glow.add(place(new THREE.CylinderGeometry(0.052, 0.052, 0.07, 14), x, 0.44, z), tint(0xffcf94, 1.7));
     })
   );
-  [0, 1, 2].forEach((i) => solid.add(place(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 14).rotateZ(Math.PI / 2), -1.42, 0.2 + i * 0.15, -6.6), i === 1 ? orange : i ? white : teal));
+  [0, 1, 2].forEach((i) => solid.add(place(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 14).rotateZ(Math.PI / 2), -1.42, 0.2 + i * 0.15, -6.1), i === 1 ? orange : i ? white : teal));
 
   const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.66, metalness: 0.03, side: THREE.DoubleSide });
   const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide });
@@ -576,26 +513,21 @@ export function buildPatio(): PatioHandle {
     group.add(mesh);
     spots.push({ object: mesh, set, label });
   };
-  touch('swim', 'Outdoor pool', pw, 0.5, pd, px, 0.25, pz);
-  touch('stage', 'Poolside stage', STAGE.x1 - STAGE.x0, 1.1, STAGE.z1 - STAGE.z0, (STAGE.x0 + STAGE.x1) / 2, 0.75, (STAGE.z0 + STAGE.z1) / 2);
-  touch('daybed', 'Poolside daybed', 2, 2.2, 1.15, DAYBED.x, 1.1, DAYBED.z);
+  touch('swim', 'Lazy river', lagoon.x1 - RIVER.left[0], 0.3, lagoon.z1 - lagoon.z0, (lagoon.x1 + RIVER.left[0]) / 2, -0.05, (lagoon.z0 + lagoon.z1) / 2);
+  touch('stage', 'Runway', STAGE.x1 - STAGE.x0, 1.1, STAGE.z1 - STAGE.z0, sx, 0.75, (STAGE.z0 + STAGE.z1) / 2);
+  touch('stage', 'Runway end', end.half * 2, 0.5, end.z1 - STAGE.z1, sx, 0.72, (end.z1 + STAGE.z1) / 2);
+  touch('daybed', 'Riverside daybed', 2, 2.2, 1.15, DAYBED.x, 1.1, DAYBED.z);
   touch('fire', 'Fire pit lounge', 4.4, 0.9, 3.6, 4.5, 0.45, -9.9);
 
   return {
     group,
-    moving: [surface, float, toys, flames, deepEnd, shallow],
+    moving: [river.group, flames, chasers],
     spots,
-    float,
+    setFloat,
     update: (elapsed, seen) => {
-      deepEnd.visible = seen;
-      shallow.visible = !seen;
       if (!seen) return;
-      shimmer.offset.set(Math.sin(elapsed * 0.21) * 0.3 + elapsed * 0.018, elapsed * 0.026);
-      shimmer2.offset.set(-elapsed * 0.022 + Math.cos(elapsed * 0.17) * 0.22, -elapsed * 0.019);
-      float.position.y = SWIM.water + 0.04 + Math.sin(elapsed * 1.3) * 0.02;
-      float.rotation.z = Math.cos(elapsed * 0.9) * 0.025;
-      toys.position.y = SWIM.water + Math.sin(elapsed * 1.6 + 1) * 0.016;
-      toys.rotation.y = elapsed * 0.05;
+      river.update(elapsed);
+      chase.offset.x = -(elapsed * 0.9) % 1;
       flames.children.forEach((f, i) => {
         const k = 0.75 + 0.35 * Math.sin(elapsed * (7 + i) + i * 2.1) * Math.sin(elapsed * 3.1 + i);
         f.scale.set(1, (i ? 0.75 : 1.15) * k, 1);

@@ -11,13 +11,18 @@ import {
   type ShopTvVisualState,
 } from '../services/cable99';
 import { PATIO_TV } from './buildPatio';
+import { CAVE_SCREEN } from './houseSize';
 import { quads } from './quads';
 import { softBox } from './softBox';
 import type { VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawCover, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
+/** Which room a TV is in */
+export type TvRoom = 'shop' | 'yard' | 'cave' | 'museum' | 'loft';
+
 export interface CornerTvScreenQuad {
+  room: TvRoom;
   tl: THREE.Vector3;
   tr: THREE.Vector3;
   bl: THREE.Vector3;
@@ -28,8 +33,10 @@ export interface CornerTvScreenQuad {
 
 export interface CornerTvHandle {
   group: THREE.Group;
-  /** The big one by the pool */
+  /** The big one by the river */
   outside: THREE.Group;
+  /** The ones in the museum, in his room, and over the game on the man cave's screen */
+  rooms: Record<'cave' | 'museum' | 'loft', THREE.Group>;
   screenQuads: CornerTvScreenQuad[];
   setNowPlaying: (label: string) => void;
   setTvState: (next: ShopTvVisualState) => void;
@@ -49,32 +56,44 @@ export interface CornerTvHandle {
 interface TvPlacement {
   pos: [number, number, number];
   rotY: number;
-  /** Standing outside by the pool, this many times bigger */
-  outside?: number;
+  room: TvRoom;
+  /** This many times the size of the ones in the shop, across and down */
+  size?: [number, number];
+  /** Tipped down towards the room, on a pole from a ceiling this high */
+  hungFrom?: number;
+  /** Just the picture, for a screen that's there already */
+  bare?: boolean;
 }
 
-/** Two ceiling-hung TVs in the back corners of the shop, and the big screen by the pool, all on the same channel */
-const SHOP_TV_PLACEMENTS: TvPlacement[] = [
-  { pos: [4.92, 2.62, -2.62], rotY: -0.62 },
-  { pos: [1.38, 2.62, -2.58], rotY: 0.58 },
-  { pos: [PATIO_TV.x, PATIO_TV.y, PATIO_TV.z], rotY: 0, outside: PATIO_TV.width / 1.343 },
+/**
+ * Two ceiling-hung TVs in the back corners of the shop, one in the corner of the museum and one over his bed, the big
+ * screen by the river, and the man cave's. All of them are on the same channel.
+ */
+const TVS: TvPlacement[] = [
+  { room: 'shop', pos: [4.92, 2.62, -2.62], rotY: -0.62, hungFrom: 3.2 },
+  { room: 'shop', pos: [1.38, 2.62, -2.58], rotY: 0.58, hungFrom: 3.2 },
+  { room: 'museum', pos: [-1.34, 6.07, -3.16], rotY: -0.62, size: [0.74, 0.74], hungFrom: 6.55 },
+  { room: 'loft', pos: [5.0, 6.02, -3.08], rotY: -0.62, size: [0.74, 0.74], hungFrom: 6.55 },
+  { room: 'yard', pos: [PATIO_TV.x, PATIO_TV.y, PATIO_TV.z], rotY: 0, size: [PATIO_TV.width / 1.343, PATIO_TV.width / 1.343] },
+  { room: 'cave', pos: [CAVE_SCREEN.x + 0.0265, CAVE_SCREEN.y + 0.002, CAVE_SCREEN.z], rotY: -Math.PI / 2, size: [CAVE_SCREEN.width / 1.343, CAVE_SCREEN.height / 0.75], bare: true },
 ];
 
 /** How long the ad is up before the TV plays */
 const AD_SECONDS = 7;
 
 /**
- * The shop's twin ceiling-hung TVs, tuned live to CABLE 99 (cable99.live) with a toggleable
- * W Club TV reel mode, remote power LED, live broadcast progress bar, and static-snow zap.
+ * Every TV in the house. They're on his own channel to begin with, which is his YouTube live while he's streaming, and
+ * tune to CABLE 99 (cable99.live) as well, with a toggleable W Club TV reel mode, remote power LED, live broadcast progress bar, and static-snow zap.
  */
 export function buildCornerTv(
   mats: { black: THREE.Material; metal: THREE.Material },
   covers: VideoCoversHandle,
-  reel: VideoReelHandle,
-  ceilingY: number
+  reel: VideoReelHandle
 ): CornerTvHandle {
   const root = new THREE.Group();
   const outdoors = new THREE.Group();
+  const rooms = { cave: new THREE.Group(), museum: new THREE.Group(), loft: new THREE.Group() };
+  const homes: Record<TvRoom, THREE.Group> = { shop: root, yard: outdoors, ...rooms };
 
   const add = (
     geo: THREE.BufferGeometry,
@@ -170,9 +189,20 @@ export function buildCornerTv(
       ctx.font = `800 17px ${HEADING}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('CABLE', 44, 32);
-      ctx.fillStyle = '#78ff9b';
-      ctx.fillText('99.LIVE', 106, 32);
+      if (tvState.own) {
+        ctx.fillText('BIGGS717O', 44, 32);
+      } else {
+        ctx.fillText('CABLE', 44, 32);
+        ctx.fillStyle = '#78ff9b';
+        ctx.fillText('99.LIVE', 106, 32);
+      }
+      if (tvState.live) {
+        ctx.fillStyle = '#e11d2e';
+        ctx.fillRect(198, 14, 62, 34);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.fillText('LIVE', 229, 32);
+      }
 
       // Top-right retro phosphor-green OSD channel readout
       const chText = `CH ${formatChannelNumber(tvState.channelNumber)} · ${tvState.callSign || 'LIVE'}`;
@@ -196,13 +226,15 @@ export function buildCornerTv(
       ctx.fillText(tvState.title, 20, height - 52, width - 40);
       ctx.fillStyle = '#b7d6d8';
       ctx.font = `600 16px ${BODY}`;
-      const subLine = `${tvState.year ? `${tvState.year} Broadcast` : 'Cable 99 Live'} · Tap TV to Watch & Use Remote${tvState.muted ? ' · MUTED' : ''}`;
+      const subLine = `${tvState.own ? tvState.note : tvState.year ? `${tvState.year} Broadcast` : 'Cable 99 Live'} · Tap TV to Watch & Use Remote${tvState.muted ? ' · MUTED' : ''}`;
       ctx.fillText(subLine, 20, height - 25, width - 40);
 
       // Live broadcast progress bar along bottom edge
+      if (tvState.mix) return; // nobody knows how far through a shuffled one is
       const progress = getCable99ProgramProgress({
         ch: tvState.channelNumber || 1,
         dur: tvState.dur || 600,
+        live: tvState.live,
       });
       ctx.fillStyle = 'rgba(255,255,255,0.18)';
       ctx.fillRect(20, height - 10, width - 40, 4);
@@ -229,7 +261,7 @@ export function buildCornerTv(
       ctx.textAlign = 'left';
       ctx.fillStyle = tvState.powered ? '#f4d482' : '#7f8c92';
       ctx.font = `800 30px ${HEADING}`;
-      ctx.fillText(tvState.mode === 'wclub' ? 'W CLUB TV' : 'CABLE99.LIVE', 20, height / 2 + 1);
+      ctx.fillText(tvState.mode === 'wclub' ? 'W CLUB TV' : tvState.own ? 'BIGGS717O' : 'CABLE99.LIVE', 20, height / 2 + 1);
       ctx.textAlign = 'right';
       ctx.fillStyle = tvState.powered ? '#ffffff' : '#6c777d';
       ctx.font = `600 24px ${BODY}`;
@@ -237,6 +269,8 @@ export function buildCornerTv(
         ? 'TV Off · Tap to power on'
         : tvState.mode === 'wclub'
         ? nowPlayingText
+        : tvState.own
+        ? `CH ${formatChannelNumber(tvState.channelNumber)} · ${tvState.note}`
         : `CH ${formatChannelNumber(tvState.channelNumber)} ${tvState.callSign} · ${tvState.title}`;
       ctx.fillText(rightLabel, width - 20, height / 2 + 1, width - 310);
     });
@@ -308,16 +342,19 @@ export function buildCornerTv(
     return [l, 0.3 * (1 - keep), r, 0.3 * (1 - keep) + keep];
   };
 
-  SHOP_TV_PLACEMENTS.forEach(({ pos, rotY, outside }) => {
+  TVS.forEach(({ pos, rotY, room, size, hungFrom, bare }) => {
     const tv = new THREE.Group();
     tv.position.set(...pos);
     tv.rotation.order = 'YXZ';
-    tv.rotation.set(outside ? 0 : 0.16, rotY, 0);
-    if (outside) tv.scale.setScalar(outside);
-    (outside ? outdoors : root).add(tv);
+    tv.rotation.set(hungFrom ? 0.16 : 0, rotY, 0);
+    if (size) tv.scale.set(size[0], size[1], bare ? 1 : size[0]);
+    const home = homes[room];
+    home.add(tv);
 
-    add(softBox(1.4, 0.81, 0.055, 0.016, 2), mats.black, 0, 0, 0, tv).castShadow = true;
-    add(new THREE.BoxGeometry(0.3, 0.2, 0.05), mats.metal, 0, 0.05, -0.05, tv);
+    if (!bare) {
+      add(softBox(1.4, 0.81, 0.055, 0.016, 2), mats.black, 0, 0, 0, tv).castShadow = true;
+      add(new THREE.BoxGeometry(0.3, 0.2, 0.05), mats.metal, 0, 0.05, -0.05, tv);
+    }
 
     // W Club TV triple-panel video wall mode (shown when remote switches to W Club TV)
     const wclubGroup = new THREE.Group();
@@ -338,7 +375,7 @@ export function buildCornerTv(
 
     // Bottom info chyron bar + tiny power status LED
     add(new THREE.PlaneGeometry(1.343, 0.073), bar.material, 0, -0.3435, 0.0305, tv);
-    add(new THREE.BoxGeometry(0.032, 0.014, 0.012), ledMat, 0.62, -0.39, 0.028, tv);
+    if (!bare) add(new THREE.BoxGeometry(0.032, 0.014, 0.012), ledMat, 0.62, -0.39, 0.028, tv);
 
     // Ceiling mount pole & flange + precomputed world-space screen quad for synced 3D live TV video
     tv.updateMatrixWorld(true);
@@ -347,6 +384,7 @@ export function buildCornerTv(
     const screenCy = 0.0375;
     const screenCz = 0.0315;
     screenQuads.push({
+      room,
       tl: new THREE.Vector3(-halfW, screenCy + halfH, screenCz).applyMatrix4(tv.matrixWorld),
       tr: new THREE.Vector3(halfW, screenCy + halfH, screenCz).applyMatrix4(tv.matrixWorld),
       bl: new THREE.Vector3(-halfW, screenCy - halfH, screenCz).applyMatrix4(tv.matrixWorld),
@@ -354,17 +392,17 @@ export function buildCornerTv(
       center: new THREE.Vector3(0, screenCy, screenCz).applyMatrix4(tv.matrixWorld),
       normal: new THREE.Vector3(0, 0, 1).transformDirection(tv.matrixWorld).normalize(),
     });
-    if (outside) return;
+    if (!hungFrom) return;
     const mount = new THREE.Vector3(0, 0.05, -0.1).applyMatrix4(tv.matrixWorld);
     add(
-      new THREE.CylinderGeometry(0.022, 0.022, ceilingY - mount.y, 12),
+      new THREE.CylinderGeometry(0.022, 0.022, hungFrom - mount.y, 12),
       mats.metal,
       mount.x,
-      (ceilingY + mount.y) / 2,
+      (hungFrom + mount.y) / 2,
       mount.z,
-      root
+      home
     );
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 20), mats.metal, mount.x, ceilingY - 0.014, mount.z, root);
+    add(new THREE.CylinderGeometry(0.1, 0.1, 0.025, 20), mats.metal, mount.x, hungFrom - 0.014, mount.z, home);
   });
 
   const syncVisuals = (withZap: boolean) => {
@@ -407,6 +445,7 @@ export function buildCornerTv(
   return {
     group: root,
     outside: outdoors,
+    rooms,
     screenQuads,
     setNowPlaying: (label: string) => {
       const cleaned = label.trim() || 'Now playing: 360° reveal';
@@ -422,6 +461,8 @@ export function buildCornerTv(
         next.callSign === tvState.callSign &&
         next.title === tvState.title &&
         next.ytId === tvState.ytId &&
+        next.live === tvState.live &&
+        next.note === tvState.note &&
         next.fallbackUrl === tvState.fallbackUrl &&
         next.muted === tvState.muted
       ) {
