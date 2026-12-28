@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { BOOK_ME_PRESETS } from '../components/tour/bookingPresets';
 import { LIQUID_TAB_STYLES, SORTED_FOLDER_SECTIONS } from '../components/tour/bookingTabs';
+import type { BookMeGroupId } from '../components/tour/types';
 import { softBox } from './softBox';
 
 /**
@@ -44,12 +45,28 @@ function roundedTop(ctx: Ctx, w: number, h: number, r: number) {
 
 const font = (px: number, weight = 800) => `${weight} ${px}px Inter, "Helvetica Neue", Arial, sans-serif`;
 
+/** Lifts one tab out of the folder, on both faces, and settles the rest back in. Call it every frame. */
+export function folderTabs(folder: THREE.Object3D) {
+  const tabs: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; id: string; y: number; z: number }[] = [];
+  folder.traverse((o) => {
+    if (o.name.startsWith('tab-')) tabs.push({ mesh: o as never, id: o.name.slice(4), y: o.position.y, z: o.position.z });
+  });
+  return (open: BookMeGroupId | null, dt: number) =>
+    tabs.forEach(({ mesh, id, y, z }) => {
+      const up = open === id ? 1 : 0;
+      mesh.position.y = THREE.MathUtils.damp(mesh.position.y, y + up * 13 * UNIT, 12, dt);
+      // In front of the tabs it slides past, still behind the pocket
+      mesh.position.z = up ? 0.0245 : z;
+      mesh.material.emissiveIntensity = THREE.MathUtils.damp(mesh.material.emissiveIntensity, up ? 0.5 : open ? 0.06 : 0.22, 12, dt);
+    });
+}
+
 export function buildBookingFolder(): THREE.Group {
   const folder = new THREE.Group();
   const face = new THREE.Group();
 
   /** One printed card in the stack. Position and size are in the 360 by 460 grid. */
-  const layer = (x: number, y: number, w: number, h: number, z: number, draw: (ctx: Ctx) => void) => {
+  const layer = (x: number, y: number, w: number, h: number, z: number, draw: (ctx: Ctx) => void, name = '') => {
     const c = document.createElement('canvas');
     c.width = w * SCALE;
     c.height = h * SCALE;
@@ -72,6 +89,7 @@ export function buildBookingFolder(): THREE.Group {
     mat.addEventListener('dispose', () => map.dispose());
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w * UNIT, h * UNIT), mat);
     m.position.set((x + w / 2 - GRID_W / 2) * UNIT, (GRID_H / 2 - y - h / 2) * UNIT, z);
+    m.name = name;
     face.add(m);
   };
 
@@ -115,7 +133,7 @@ export function buildBookingFolder(): THREE.Group {
       ctx.font = font(15, 600);
       ctx.textAlign = 'right';
       ctx.fillText(`${count} ${count === 1 ? 'service' : 'services'}`, 326, 32);
-    });
+    }, `tab-${group.id}`);
   });
 
   // Champagne pocket

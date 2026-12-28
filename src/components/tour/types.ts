@@ -67,6 +67,8 @@ export interface TourModalProps {
   initialSponsorPlacement?: string;
   /** Shows only the Quick Booking form, over whatever is behind it */
   quickBookingOnly?: {
+    /** Already picked, from one of the tabs */
+    service?: BookMePresetItem;
     onDraftChange: (draft: QuickBookingDraft) => void;
     /** How far the keyboard has scrolled the page, and the pixels in sight above the form while answering */
     onRoomChange?: (room: { top: number; above: number | null }) => void;

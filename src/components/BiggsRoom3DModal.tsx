@@ -84,7 +84,7 @@ import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
 import { BiggsSocialDeviceOverlay, type VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
 import { GlassStarLoader } from './GlassStarLoader';
-import type { BookMeGroupId, TourModalProps } from './tour/types';
+import type { BookMeGroupId, BookMePresetItem, TourModalProps } from './tour/types';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
 import {
   addWardrobeItemToStorefrontBag,
@@ -411,18 +411,27 @@ export function BiggsRoom3DModal({
     playIpodSound('select');
     setBooking({ folderId, sponsorPlacement });
   };
+  // The folder's tabs open right under Biggs, so the villa and the camera stay where they are
+  const [folderTab, setFolderTab] = useState<BookMeGroupId | null>(null);
+  const openFolderTab = (id: BookMeGroupId | null) => {
+    setFolderTab(id);
+    controllerRef.current?.setFolderTab(id);
+  };
   // Quick Booking keeps the villa in view: Biggs writes down each answer as it's typed
   const [quickBooking, setQuickBooking] = useState(false);
+  const [quickService, setQuickService] = useState<BookMePresetItem | undefined>();
   const quickBookingSentRef = useRef(false);
-  const startQuickBooking = () => {
+  const startQuickBooking = (service?: BookMePresetItem) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
     quickBookingSentRef.current = false;
+    setQuickService(service);
     controllerRef.current?.setWriting(true);
     setQuickBooking(true);
   };
   const quickBookingHandlers = useMemo<NonNullable<TourModalProps['quickBookingOnly']>>(
     () => ({
+      service: quickService,
       onDraftChange: (draft) => {
         quickBookingSentRef.current = draft.sent;
         controllerRef.current?.setBookingNotes(
@@ -449,7 +458,7 @@ export function BiggsRoom3DModal({
         if (quickBookingSentRef.current) pushToast('Booking sent. Find it in Book Me.');
       },
     }),
-    []
+    [quickService]
   );
   const closeBooking = () => {
     onTriggerHaptic?.(8);
@@ -1251,6 +1260,11 @@ export function BiggsRoom3DModal({
     return () => window.removeEventListener('wclub-room-audio-gesture', onGesture);
   }, []);
 
+  const holdingFolder = Boolean(snapshot.holdingBookingFolder);
+  useEffect(() => {
+    if (!holdingFolder) setFolderTab(null);
+  }, [holdingFolder]);
+
   // Keep clothing HUD strictly tied to active clothing interaction
   const joystickShown =
     !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !anglesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
@@ -1514,7 +1528,8 @@ export function BiggsRoom3DModal({
       }
       if (snapshot.holdingBookingFolder) {
         e.preventDefault();
-        controllerRef.current?.putAwayBookingFolder();
+        if (folderTab) openFolderTab(null);
+        else controllerRef.current?.putAwayBookingFolder();
         return;
       }
       if (bagDrawerOpen) {
@@ -2329,8 +2344,14 @@ export function BiggsRoom3DModal({
           </div>
         ) : snapshot.holdingBookingFolder && renderBooking ? (
           <BookingFolderHud
-            onOpenTab={(folderId) => openBooking(folderId)}
-            onQuickBooking={startQuickBooking}
+            openTab={folderTab}
+            onOpenTab={(id) => {
+              onTriggerHaptic?.(8);
+              playIpodSound('select');
+              openFolderTab(id);
+            }}
+            onPickService={startQuickBooking}
+            onQuickBooking={() => startQuickBooking()}
             onPutAway={() => {
               onTriggerHaptic?.(6);
               controllerRef.current?.putAwayBookingFolder();

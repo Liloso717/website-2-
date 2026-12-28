@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { folderTabs } from './buildBookingFolder';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
+import type { BookMeGroupId } from '../components/tour/types';
 import { buildPropMarker, MARKER_PX, type PropIcon } from './buildPropMarkers';
 import { createVillaNav, type NavFloor } from './villaNav';
 import { createMirrors } from './mirrors';
@@ -95,6 +97,8 @@ export interface VillaSceneController {
   /** Biggs walks to his Book Me folder, picks it up and holds it out. */
   showBookingFolder: () => void;
   putAwayBookingFolder: () => void;
+  /** Lifts one of the tabs on the folder he's holding */
+  setFolderTab: (tab: BookMeGroupId | null) => void;
   /** Swaps the folder for a clipboard so he can take a booking down, and back again. */
   setWriting: (writing: boolean) => void;
   /** Pixels of the villa left in sight above the form while an answer is typed, or null for the usual view */
@@ -1295,6 +1299,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let pcWait: number | null = null;
   const heldFolder = villa.bookingFolder.clone();
   heldFolder.rotation.set(0, 0, 0);
+  const liftFolderTab = folderTabs(heldFolder);
+  let folderTab: BookMeGroupId | null = null;
   let holdingItemFlipped = false;
   let tryingOnItemId: string | null = null;
   let autoCycleTimer = 0;
@@ -1577,6 +1583,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     endWritingView();
     if (!holdingFolder) return;
     holdingFolder = false;
+    folderTab = null;
+    liftFolderTab(null, 10);
     biggs.setHeldProp(null);
     villa.bookingFolder.visible = true;
   }
@@ -1908,6 +1916,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot(true);
     }
     if (!holdingFolder) return;
+    liftFolderTab(folderTab, dt);
     // Through his own eyes it stays in front of him when you look round
     if (povMode === 'first-person' && !fpDragActive) arrivalFacingY = fpTargetYaw;
     folderOut = Math.min(1, folderOut + dt * 2.2);
@@ -5708,6 +5717,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     goToMirror: () => walkToMirror('main'),
     showBookingFolder: takeOutFolder,
+    setFolderTab: (tab) => {
+      folderTab = tab;
+    },
     setWriting,
     setWritingRoom,
     setBookingNotes: (notes, sent) => bookingPad.setNotes(notes, sent),
