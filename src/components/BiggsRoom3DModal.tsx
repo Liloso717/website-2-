@@ -1386,6 +1386,9 @@ export function BiggsRoom3DModal({
         el.style.visibility = at ? 'visible' : 'hidden';
         if (at) el.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) scale(${(at.width / IPOD_GLASS.w).toFixed(4)})`;
       },
+      onContextLostChange: (lost: boolean) => {
+        if (controllerRef.current === ctrl) setWebglUnavailable(lost);
+      },
       onShopTvScreenUpdate: (projection: ShopTvScreenProjection) => {
         lastShopTvProjRef.current = projection;
         placeShopTv();
@@ -2075,14 +2078,14 @@ export function BiggsRoom3DModal({
               <button
                 type="button"
                 onClick={() => setWebglRetrySeq((n) => n + 1)}
-                className="px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
               >
                 Retry 3D View
               </button>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 Refresh Page
               </button>

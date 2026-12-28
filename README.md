@@ -9,7 +9,9 @@ Stream the catalog, shop the lookbook and merch, join the listener club, and boo
 - **Listener Club** — profiles, streaks, XP leaderboard, spin wheel, Top 10 builder, Wrapped
 - **Community** — fan wall, forum, live voice room, suggestions
 - **Shop & Lookbook** — merch, 3D dress-up studio
-- **Tour** — 3D tour globe, live calendar, booking chat (Gemini)
+- **Tour** — 3D tour globe, live calendar, booking chat (Gemini), city demand leaderboard (fans vote for their city; optional private email/phone so they hear if a show lands there)
+- **Biggs is LIVE** — site-wide banner appears while his YouTube stream is live, and the house TVs carry the stream
+- **3D House on phones** — adaptive resolution/FPS quality scaling, cheaper shadows and no MSAA on mobile, paused when hidden, friendly fallback if the GPU drops the scene
 - **Talent marketplace** — creator profiles and portfolios
 
 ## Tech
@@ -30,4 +32,6 @@ Requires Node.js.
 - **Anonymous sign-in must be enabled** (Firebase Console → Authentication → Sign-in method → Anonymous).
   Every visitor gets a silent guest account so the database can tell whose profile is whose.
 - After changing `firestore.rules`, deploy them (`firebase deploy --only firestore:rules`,
-  or paste them into Firebase Console → Firestore → Rules).
+  or paste them into Firebase Console → Firestore → Rules). The private
+  `tour_city_contacts` collection (city-vote email/phone, admin-read-only) only
+  works once the current rules are deployed.

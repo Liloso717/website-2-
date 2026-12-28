@@ -414,6 +414,22 @@ export interface TourCityRequest {
   createdAt: string;
 }
 
+/**
+ * Private contact left with a tour city vote, so Mike can tell that fan if a
+ * show lands in their city. Stored in `tour_city_contacts` — never in the
+ * public `tour_city_requests` docs, and only readable by the owner/admin.
+ */
+export interface TourCityContact {
+  contactId: string;
+  /** The public vote this contact belongs to */
+  requestId: string;
+  city: string;
+  stateOrCountry?: string;
+  /** Email address or phone number, as the fan typed it */
+  contact: string;
+  createdAt: string;
+}
+
 export type SiteSponsorAccent = 'gold' | 'cobalt' | 'orange' | 'emerald' | 'rose' | 'obsidian';
 
 export type SiteSponsorTier = '1-Day Frame' | '7-Day Frame' | '30-Day Frame' | 'Season Partner';

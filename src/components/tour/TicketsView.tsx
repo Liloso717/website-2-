@@ -1,13 +1,50 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { Music2, Send } from 'lucide-react';
-import { submitTourCityRequest } from '../../services/community';
+import { MapPin, Music2, Send, Trophy } from 'lucide-react';
+import { submitTourCityContact, submitTourCityRequest } from '../../services/community';
 import type { TourCityRequest } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
 import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import { EventsProfileTicketsCard } from '../EventsProfileTicketsCard';
 import type { TicketSalesCounterDoc } from '../../utils/ticketSalesCounter';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
+
+
+const VOTED_CITIES_KEY = 'wcb-tour-city-votes-v1';
+
+/** " Nashville " / "nashville" / "Nashville, TN" all count as the same city vote. */
+const cityVoteKey = (city: string, stateOrCountry?: string) =>
+  `${city.trim().toLowerCase().replace(/\s+/g, ' ')}|${(stateOrCountry || '').trim().toLowerCase().replace(/\s+/g, ' ')}`;
+
+const loadVotedCities = (): string[] => {
+  try {
+    const raw = window.localStorage.getItem(VOTED_CITIES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
+const rememberVotedCity = (key: string) => {
+  try {
+    const next = Array.from(new Set([...loadVotedCities(), key]));
+    window.localStorage.setItem(VOTED_CITIES_KEY, JSON.stringify(next));
+  } catch {
+    // Private browsing: the vote still counts, it just can't be remembered here.
+  }
+};
+
+/** Loose email-or-phone check, matching what firestore.rules accepts for tour_city_contacts. */
+const looksLikeContact = (value: string) =>
+  /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) || /^[+0-9][0-9\s\-().]{6,31}$/.test(value);
+
+interface CityDemandRow {
+  key: string;
+  label: string;
+  votes: number;
+  topSong: string;
+}
 
 export interface TicketsViewProps {
   cityRequests: TourCityRequest[];
@@ -66,6 +103,36 @@ export function TicketsView({
   ticketSectionTab,
   tourStopReceipt,
 }: TicketsViewProps) {
+  const [reqContact, setReqContact] = useState('');
+  const [voteNotice, setVoteNotice] = useState<string | null>(null);
+
+  // City demand leaderboard: every public city request, grouped and ranked.
+  const cityDemand = useMemo<CityDemandRow[]>(() => {
+    const byCity = new Map<string, { label: string; votes: number; songs: Map<string, number> }>();
+    for (const req of cityRequests) {
+      const key = cityVoteKey(req.city, req.stateOrCountry);
+      const row = byCity.get(key) || {
+        label: req.stateOrCountry ? `${req.city}, ${req.stateOrCountry}` : req.city,
+        votes: 0,
+        songs: new Map<string, number>(),
+      };
+      row.votes += 1;
+      // Budget notes ride along in songTitle ("Song · Budget: $500"); rank the song itself.
+      const song = req.songTitle.split(' · Budget:')[0].trim();
+      if (song) row.songs.set(song, (row.songs.get(song) || 0) + 1);
+      byCity.set(key, row);
+    }
+    return Array.from(byCity.entries())
+      .map(([key, row]) => ({
+        key,
+        label: row.label,
+        votes: row.votes,
+        topSong: Array.from(row.songs.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || '',
+      }))
+      .sort((a, b) => b.votes - a.votes || a.label.localeCompare(b.label));
+  }, [cityRequests]);
+  const topCityVotes = cityDemand[0]?.votes || 0;
+
   return (
     <div className="space-y-4">
       {/* Compact 2-Tab Switcher for Mobile Focus: Show Tickets vs. City Stop Requests */}
@@ -79,7 +146,7 @@ export function TicketsView({
           role="tab"
           aria-selected={ticketSectionTab === 'events'}
           onClick={() => setTicketSectionTab('events')}
-          className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
+          className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
             ticketSectionTab === 'events'
               ? 'bg-white text-[#0F172A] shadow-xs'
               : 'text-white/80 hover:text-white'
@@ -92,7 +159,7 @@ export function TicketsView({
           role="tab"
           aria-selected={ticketSectionTab === 'city-request'}
           onClick={() => setTicketSectionTab('city-request')}
-          className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
+          className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
             ticketSectionTab === 'city-request'
               ? 'bg-white text-[#0F172A] shadow-xs'
               : 'text-white/80 hover:text-white'
@@ -150,6 +217,19 @@ export function TicketsView({
           onSubmit={async (e) => {
             e.preventDefault();
             if (!reqCity.trim() || !reqSong.trim() || reqSubmitting) return;
+            const voteKey = cityVoteKey(reqCity, reqState);
+            if (loadVotedCities().includes(voteKey)) {
+              setVoteNotice(
+                `You already voted for ${reqCity.trim()} on this device — your vote is counted. Pick a different city to vote again.`
+              );
+              return;
+            }
+            const cleanContact = reqContact.trim();
+            if (cleanContact && !looksLikeContact(cleanContact)) {
+              setVoteNotice('That contact does not look like an email or phone number — check it, or leave it blank.');
+              return;
+            }
+            setVoteNotice(null);
             setReqSubmitting(true);
             setReqSuccess(null);
             try {
@@ -163,7 +243,7 @@ export function TicketsView({
                   ? `$${cleanBudget}`
                   : cleanBudget
                 : 'Fan Vote';
-              await submitTourCityRequest({
+              const savedRequest = await submitTourCityRequest({
                 city: cleanCity,
                 stateOrCountry: cleanState || undefined,
                 songTitle: cleanBudget
@@ -171,8 +251,24 @@ export function TicketsView({
                   : cleanSong,
                 fanName: reqFanName.trim() || currentUser?.displayName || undefined,
               });
+              rememberVotedCity(voteKey);
+              let contactNote = '';
+              if (cleanContact) {
+                try {
+                  // Private collection only — contact details never go in the public request.
+                  await submitTourCityContact({
+                    requestId: savedRequest.requestId,
+                    city: cleanCity,
+                    stateOrCountry: cleanState || undefined,
+                    contact: cleanContact,
+                  });
+                  contactNote = ' We will hit you if a show lands there.';
+                } catch {
+                  contactNote = ' Your vote counted, but we could not save your contact — try again next time.';
+                }
+              }
               playIpodSound('confirm');
-              setReqSuccess(`Logged! ${cleanCity} requesting "${cleanSong}".`);
+              setReqSuccess(`Logged! ${cleanCity} requesting "${cleanSong}".${contactNote}`);
               setTourStopReceipt({
                 receiptNumber: `TOUR-${Date.now().toString().slice(-6)}`,
                 title: 'TOUR STOP REQUEST RECEIPT',
@@ -198,6 +294,7 @@ export function TicketsView({
               setReqState('');
               setReqSong('');
               setReqBudget('');
+              setReqContact('');
             } finally {
               setReqSubmitting(false);
             }
@@ -216,7 +313,7 @@ export function TicketsView({
                 value={reqCity}
                 onChange={(e) => setReqCity(e.target.value)}
                 placeholder="Nashville, Atlanta, Houston, London..."
-                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-base sm:text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
@@ -229,7 +326,7 @@ export function TicketsView({
                 value={reqState}
                 onChange={(e) => setReqState(e.target.value)}
                 placeholder="TN, GA, UK..."
-                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-base sm:text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
@@ -243,7 +340,7 @@ export function TicketsView({
                 value={reqSong}
                 onChange={(e) => setReqSong(e.target.value)}
                 placeholder="Just Heat, Takin Trips, Fat Mac..."
-                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-base sm:text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
             <div>
@@ -256,7 +353,7 @@ export function TicketsView({
                 value={reqFanName}
                 onChange={(e) => setReqFanName(e.target.value)}
                 placeholder="@yourhandle"
-                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
+                className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-base sm:text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
               />
             </div>
           </div>
@@ -283,10 +380,39 @@ export function TicketsView({
                 onChange={(e) => setReqBudget(e.target.value)}
                 placeholder="Optional venue or promoter budget"
                 aria-label="Enter your budget"
-                className="w-full bg-transparent py-2 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none"
+                className="w-full bg-transparent py-2 text-base sm:text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none"
               />
             </div>
           </div>
+
+          <div>
+            <label
+              htmlFor="tour-stop-contact-line"
+              className="block text-[13px] font-semibold text-[#141311] mb-1.5"
+            >
+              Email or Phone (Optional, Private)
+            </label>
+            <input
+              id="tour-stop-contact-line"
+              type="text"
+              inputMode="email"
+              autoComplete="email"
+              maxLength={160}
+              value={reqContact}
+              onChange={(e) => setReqContact(e.target.value)}
+              placeholder="you@email.com or (615) 555-0100"
+              className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-base sm:text-base sm:text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
+            />
+            <p className="text-[12px] text-[#78716C] mt-1.5">
+              Only used to tell you if Biggs books your city. Never shown publicly.
+            </p>
+          </div>
+
+          {voteNotice && (
+            <p role="status" className="rounded-xl border border-amber-600/30 bg-amber-50 px-3.5 py-2.5 text-[13px] font-medium text-[#7C4A03]">
+              {voteNotice}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -297,6 +423,55 @@ export function TicketsView({
             <span>{reqSubmitting ? 'Sending Request...' : 'Submit City & Song'}</span>
           </button>
         </form>
+      </CrinkledNotebookScrap>
+
+
+      {/* City Demand Leaderboard */}
+      <CrinkledNotebookScrap className="space-y-3">
+        <div className="flex items-center justify-between gap-2 text-[13px] font-mono uppercase tracking-wider text-[#57534E]">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Trophy className="w-3.5 h-3.5 text-[#141311]" />
+            <span>City Demand Leaderboard</span>
+          </span>
+          <span className="shrink-0">{cityRequests.length} votes</span>
+        </div>
+        {cityDemand.length === 0 ? (
+          <p className="text-xs text-[#57534E]">
+            No city votes yet — be the first and put your city on top.
+          </p>
+        ) : (
+          <ol className="space-y-2.5">
+            {cityDemand.slice(0, 10).map((row, index) => (
+              <li key={row.key} className="min-w-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-bold text-[#141311]">
+                    <span className="shrink-0 font-mono text-[#78716C]">#{index + 1}</span>
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#141311]" aria-hidden="true" />
+                    <span className="truncate">{row.label}</span>
+                  </span>
+                  <span className="shrink-0 text-[12px] font-mono font-semibold text-[#57534E]">
+                    {row.votes} {row.votes === 1 ? 'vote' : 'votes'}
+                  </span>
+                </div>
+                <div
+                  className="mt-1 h-2 overflow-hidden rounded-full bg-black/8"
+                  role="img"
+                  aria-label={`${row.label}: ${row.votes} votes${row.topSong ? `, most requested song ${row.topSong}` : ''}`}
+                >
+                  <div
+                    className="h-full rounded-full bg-[#141311]"
+                    style={{ width: `${topCityVotes ? Math.max(6, Math.round((row.votes / topCityVotes) * 100)) : 0}%` }}
+                  />
+                </div>
+                {row.topSong && (
+                  <p className="mt-1 truncate text-[12px] text-[#57534E]">
+                    Most requested: {row.topSong}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
       </CrinkledNotebookScrap>
 
       {/* Live Fan City & Song Board */}

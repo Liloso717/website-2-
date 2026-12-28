@@ -274,6 +274,8 @@ export interface VillaSceneOptions {
   onIpodPlace?: (at: { x: number; y: number; width: number } | null) => void;
   onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
   onShopTvScreenUpdate?: (projection: ShopTvScreenProjection) => void;
+  /** The GPU dropped the house (common on phones under memory pressure), or gave it back */
+  onContextLostChange?: (lost: boolean) => void;
 }
 
 const UPPER_Y = 3.6;
@@ -1205,7 +1207,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGpu,
+      // MSAA is one of the priciest things a phone GPU can be asked for, and the pixel
+      // ratio below already smooths edges — desktop keeps antialiasing, phones skip it
+      antialias: !isSoftwareGpu && !isMobile,
       alpha: true, // the TVs are windows onto the player, which plays behind all this
       powerPreference: isMobile ? 'default' : 'high-performance',
     });
@@ -1222,7 +1226,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.35, 1.15, 1]
+      ? [1.35, 1.15, 1, 0.85]
       : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
@@ -1233,7 +1237,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   renderer.setPixelRatio(RATIO_STEPS[quality]);
   renderer.setSize(viewW, viewH);
   renderer.shadowMap.enabled = !isSoftwareGpu;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Soft shadows sample the shadow map many times per pixel; phones get plain PCF
+  renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   // Redrawn only when something that casts one has moved (see updateShadows)
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = !isSoftwareGpu;
@@ -5154,9 +5159,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
 
+  let contextLostTimer = 0;
   const onContextLost = (ev: Event) => {
     ev.preventDefault();
     contextLost = true;
+    // Phones often restore the context within a second; only surface the
+    // fallback card if it is still gone after a short grace period.
+    window.clearTimeout(contextLostTimer);
+    contextLostTimer = window.setTimeout(() => {
+      if (contextLost && !disposed) options.onContextLostChange?.(true);
+    }, 1500);
     resetPointerState();
     letGoOfJoystick();
     stopLoop();
@@ -5165,6 +5177,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const onContextRestored = () => {
     if (disposed) return;
     contextLost = false;
+    window.clearTimeout(contextLostTimer);
+    options.onContextLostChange?.(false);
     try {
       reflections.dispose();
       reflections = buildReflections();
@@ -7842,6 +7856,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.audioProps.dispose();
       villa.cornerTv.dispose();
       window.clearTimeout(photosTimer);
+      window.clearTimeout(contextLostTimer);
       mirrors.dispose();
       villa.videoReel.dispose();
       merchTextureCache.forEach((t) => t.dispose());
