@@ -65,8 +65,8 @@ export function buildFrontRooms(): FrontRoomsHandle {
   // SHOP: a big round rug with one long sofa, and the window
   // =========================================================
   const G = 0.06;
-  const rugX = 3.1;
-  const rugZ = 4.55;
+  const rugX = 2.75;
+  const rugZ = 4.95;
   piece((_, join) => {
     join.add(place(new THREE.CylinderGeometry(1.55, 1.55, 0.02, 64), rugX, G + 0.012, rugZ), deepTeal);
     join.add(place(new THREE.TorusGeometry(1.42, 0.035, 6, 72).rotateX(Math.PI / 2).scale(1, 0.25, 1), rugX, G + 0.022, rugZ), brass);
@@ -109,15 +109,15 @@ export function buildFrontRooms(): FrontRoomsHandle {
   die.rotation.set(0.12, 0.6, 0.08);
   die.castShadow = true;
   group.add(die);
-  plant(5.2, G, 2.5, 1.15);
+  plant(5.22, G, 3.80, 1.05);
   plant(-0.05, G, 1.05 + DEEPER, 1.05);
 
   // =========================================================
   // LOFT: a pool table with room to walk all the way round, and a bar on the wall
   // =========================================================
   const U = 3.6;
-  const tableX = 2.95;
-  const tableZ = 3.45;
+  const tableX = 2.25;
+  const tableZ = 3.85;
   piece((box, join) => {
     [-0.95, 0.95].forEach((dz) => [-0.48, 0.48].forEach((dx) => box(0.16, 0.62, 0.16, tableX + dx, U + 0.31, tableZ + dz, ink, 0.02)));
     box(1.36, 0.2, 2.5, tableX, U + 0.7, tableZ, walnut, 0.04);
@@ -165,10 +165,10 @@ export function buildFrontRooms(): FrontRoomsHandle {
     group.add(bottle);
   });
   // A chair looking out of the front window, beside the closet
-  [1.6].forEach((x, i) =>
+  [1.95].forEach((x, i) =>
     piece((box) => {
       const turn = i ? -0.22 : 0.22;
-      const at = (dx: number, dz: number): [number, number] => [x + dx * Math.cos(turn) + dz * Math.sin(turn), 6.75 - dx * Math.sin(turn) + dz * Math.cos(turn)];
+      const at = (dx: number, dz: number): [number, number] => [x + dx * Math.cos(turn) + dz * Math.sin(turn), 6.85 - dx * Math.sin(turn) + dz * Math.cos(turn)];
       const put = (w: number, h: number, d: number, dx: number, y: number, dz: number, color: Tint, round = 0.05) => {
         const [px, pz] = at(dx, dz);
         box(w, h, d, px, U + y, pz, color, round, turn);
@@ -179,7 +179,7 @@ export function buildFrontRooms(): FrontRoomsHandle {
       [-0.36, 0.36].forEach((dx) => put(0.15, 0.32, 0.68, dx, 0.44, 0, teal, 0.07));
     })
   );
-  plant(5.25, U, 2.3, 1.1);
+  plant(5.22, U, 4.15, 1.1);
 
   // ---------- steel beams under both ceilings ----------
   const steel = (y: number, to: THREE.Group, from = -0.48) => {

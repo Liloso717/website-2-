@@ -41,7 +41,7 @@ import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, JEWELRY_CASE, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
+import { BAR, JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -225,9 +225,9 @@ const LOWER_Y = 0.06;
 
 // In the clear by the front glass, where nothing hides him or what he's holding
 const OPEN_SPOT = new THREE.Vector3(1.2, LOWER_Y, 6.05);
-const RADIO_SPOT = new THREE.Vector3(4.2, LOWER_Y, -0.48);
+const RADIO_SPOT = new THREE.Vector3(4.2, LOWER_Y, 0.22);
 // Open spot directly in front of the boutique rack with clear line of sight
-const RACK_SPOT = new THREE.Vector3(3.35, LOWER_Y, 0.05);
+const RACK_SPOT = new THREE.Vector3(3.98, LOWER_Y, 1.52);
 
 const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
   {
@@ -452,7 +452,7 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
     clip: 'walk',
   },
   lift: {
-    stand: [-2.5, -1.95],
+    stand: [-2.15, -1.85],
     label: 'Pressing the giant dumbbell',
     preset: 'gym',
     toast: 'Light work',
@@ -468,7 +468,7 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
     clip: 'holdUp',
   },
   cave: {
-    stand: [-1.75, -1.72],
+    stand: [-1.75, -0.47],
     label: 'On the controller in the man cave',
     preset: 'mancave',
     toast: 'Kicking back in the man cave',
@@ -569,21 +569,21 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   },
   work: {
     floor: 'upstairs',
-    pos: new THREE.Vector3(4.15, UPPER_Y, -0.34),
+    pos: new THREE.Vector3(4.40, UPPER_Y, 1.06),
     facingY: 0,
     clip: 'work',
     label: 'On WClubBiggs VIP · Studio PC',
   },
   lounge: {
     floor: 'upstairs',
-    pos: new THREE.Vector3(2.05, UPPER_Y, -1.58),
+    pos: new THREE.Vector3(2.05, UPPER_Y, -0.88),
     facingY: 0,
     clip: 'lounge',
     label: 'Chilling on the loft sofa',
   },
   sleep: {
     floor: 'upstairs',
-    pos: new THREE.Vector3(4.35, UPPER_Y + 0.04, -2.52),
+    pos: new THREE.Vector3(4.52, UPPER_Y + 0.04, -2.52),
     facingY: 0,
     clip: 'sleep',
     label: 'Sleeping in the loft bed',
@@ -742,8 +742,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   rack: {
-    pos: new THREE.Vector3(2.6, 1.95, -2.2),
-    target: new THREE.Vector3(3.25, 1.22, 0.72),
+    pos: new THREE.Vector3(3.23, 1.95, -0.73),
+    target: new THREE.Vector3(3.88, 1.22, 2.19),
     fit: [2.35, 2.5],
     inside: true,
   },
@@ -760,14 +760,14 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   studio: {
-    pos: new THREE.Vector3(1.7, 5.87, -2.22),
-    target: new THREE.Vector3(4.1, 4.5, 0.35),
+    pos: new THREE.Vector3(1.95, 5.87, -0.82),
+    target: new THREE.Vector3(4.35, 4.5, 1.75),
     fit: [2.6, 2.6],
     inside: true,
   },
   bedroom: {
-    pos: new THREE.Vector3(2.7, 5.75, -0.2),
-    target: new THREE.Vector3(4.2, 4.6, -3),
+    pos: new THREE.Vector3(2.8, 5.75, -0.2),
+    target: new THREE.Vector3(4.4, 4.6, -2.9),
     fit: [3.1, 3.2],
     inside: true,
   },
@@ -907,8 +907,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   gym: {
-    pos: new THREE.Vector3(-2.72, 1.24, -1.3),
-    target: new THREE.Vector3(-2.85, 1.2, -3.2),
+    pos: new THREE.Vector3(-2.55, 1.24, -1.25),
+    target: new THREE.Vector3(-2.55, 1.2, -3.2),
     fit: [2.05, 2.6],
     inside: true,
   },
@@ -926,15 +926,15 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
   },
   mancave: {
     // Past his shoulder, with him and the TV he's playing on
-    pos: new THREE.Vector3(-2.72, 1.95, -1.98),
-    target: new THREE.Vector3(-1.45, 1.12, -0.72),
+    pos: new THREE.Vector3(-2.72, 1.95, -0.73),
+    target: new THREE.Vector3(-1.45, 1.12, 0.53),
     fit: [1.95, 2.5],
     inside: true,
   },
   // Square on to the TV with Iron Meridian on it
   'game-tv': {
-    pos: new THREE.Vector3(-2.6, 1.5, -0.76),
-    target: new THREE.Vector3(-0.9, 1.5, -0.76),
+    pos: new THREE.Vector3(-2.6, 1.5, 0.49),
+    target: new THREE.Vector3(-0.9, 1.5, 0.49),
     fit: [1.46, 1.3],
     inside: true,
   },
@@ -2618,7 +2618,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           arrivalFacingY = pickup.faceAfterYaw;
           if (typeof pickup.bayIdx !== 'number' && povMode === 'third-person' && biggs.root.position.z < SHOP_RACK_AT.z) {
             // From outside the rack would be in front of him, so he steps out from behind it. Up close he stays put
-            const open = nav.nearest('downstairs', 2.08, -0.36);
+            const open = nav.nearest('downstairs', 2.65, 1.15);
             buildPathTo({
               floor: 'downstairs',
               pos: new THREE.Vector3(open.x, LOWER_Y, open.z),
@@ -2936,9 +2936,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       activityMode = 'work';
       targetPose = 'work';
       activePose = 'work';
-      const stand = nav.nearest('upstairs', 3.56, -0.44);
+      const stand = nav.nearest('upstairs', 3.81, 0.96);
       const studioStand = new THREE.Vector3(stand.x, UPPER_Y, stand.z);
-      const dockTarget = new THREE.Vector3(3.62, 4.46, 0.14);
+      const dockTarget = new THREE.Vector3(3.87, 4.46, 1.54);
       const faceDockYaw = Math.atan2(dockTarget.x - studioStand.x, dockTarget.z - studioStand.z);
       buildPathTo({
         floor: 'upstairs',
@@ -2970,9 +2970,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       activityMode = 'showroom';
       targetPose = 'showroom';
       activePose = 'showroom';
-      const stand = nav.nearest('downstairs', 4.38, -0.58);
+      const stand = nav.nearest('downstairs', 4.38, 0.12);
       const ipodStand = new THREE.Vector3(stand.x, LOWER_Y, stand.z);
-      const dockTarget = new THREE.Vector3(4.56, 0.96, -1.1);
+      const dockTarget = new THREE.Vector3(4.56, 0.96, -0.40);
       const faceDockYaw = Math.atan2(dockTarget.x - ipodStand.x, dockTarget.z - ipodStand.z);
       buildPathTo({
         floor: 'downstairs',
@@ -3641,14 +3641,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     [
       ['shirt', 'Backlit Showroom Mirror', 'Dress up', MIRROR_STOPS.main.pos, [2.45, 1.9, -3.4]],
       ['shirt', 'Closet mirror', 'Dress up in his closet', MIRROR_STOPS.closet.pos, [CLOSET.x1 - 0.3, UPPER_Y + 2.26, CLOSET.mirrorZ]],
-      ['tag', 'the merch rack', 'Browse clothes', RACK_SPOT, [3.52, 2.22, 1.08]],
-      ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(1.92, LOWER_Y, -0.82), [1.2, 2.05, -1.18]],
-      ['music', 'WCLUB 717 Studio Radio', 'Play the radio', RADIO_SPOT, [3.98, 1.62, -1.14]],
-      ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.52, UPPER_Y, -0.52), [3.62, 4.86, 0.14]],
-      ['gem', 'Jewelry Display Case', 'See the jewelry', new THREE.Vector3(JEWELRY_CASE.x, LOWER_Y, JEWELRY_CASE.z - 0.93), [JEWELRY_CASE.x, 1.42, JEWELRY_CASE.z]],
+      ['tag', 'the merch rack', 'Browse clothes', RACK_SPOT, [4.15, 2.22, 2.55]],
+      ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(LOOKBOOK_SHELF.x + 0.86, LOWER_Y, LOOKBOOK_SHELF.z), [LOOKBOOK_SHELF.x + 0.1, 2.05, LOOKBOOK_SHELF.z]],
+      ['music', 'WCLUB 717 Studio Radio', 'Play the radio', RADIO_SPOT, [3.98, 1.62, -0.44]],
+      ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.77, UPPER_Y, 0.88), [3.87, 4.86, 1.54]],
+      ['gem', 'Jewelry Display Case', 'See the jewelry', new THREE.Vector3(JEWELRY_CASE.x, LOWER_Y, JEWELRY_CASE.z - 0.93), [JEWELRY_CASE.x + 0.43, 1.42, JEWELRY_CASE.z]],
       ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
-      ['book', 'Booking folder', 'Book Me', new THREE.Vector3(4.95, UPPER_Y, -0.42), [4.76, 4.99, 0.1]],
+      ['book', 'Booking folder', 'Book Me', new THREE.Vector3(5.12, UPPER_Y, 0.98), [5.01, 4.99, 1.50]],
       ['sofa', 'Steps to the roof deck', 'Up to the roof deck', studioStand('roof'), [ROOF.steps.x + 0.1, 5.55, ROOF.steps.foot - 0.3]],
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
@@ -3660,7 +3660,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['waves', 'Indoor pool', 'Hop in the pool', studioStand('pool'), [-5.4, 1.75, -3.1]],
       ['balls', 'Giant cereal bowl', 'Dive into the cereal', studioStand('dive'), [BOWL.x, 1.55, BOWL.z]],
       ['dumbbell', 'Treadmill', 'Run on the treadmill', studioStand('treadmill'), [-3.55, 1.72, -2.3]],
-      ['dumbbell', 'Giant dumbbell', 'Lift the giant dumbbell', studioStand('lift'), [-2.6, 0.98, -2.5]],
+      ['dumbbell', 'Giant dumbbell', 'Lift the giant dumbbell', studioStand('lift'), [-2.15, 0.98, -2.52]],
       ['camera', 'Giant donut', 'Selfie at the donut', studioStand('selfie'), [DONUT.x + 0.05, 1.86, DONUT.z]],
       ['sofa', 'Man cave', 'Chill in the man cave', studioStand('cave'), [CAVE_SOFA.x, 1.42, CAVE_SOFA.z]],
       ['door', BACK_DOOR, 'Go out back', new THREE.Vector3(0.12, LOWER_Y, -3.25), [0.12, 1.75, -3.5]],
@@ -3669,8 +3669,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Poolside daybed', 'Watch the big screen', studioStand('daybed'), [DAYBED.x, 2.62, DAYBED.z]],
       ['music', 'Poolside stage', 'Perform on stage', studioStand('stage'), [-4.38, 1.55, -11.4]],
       ['sofa', 'Fire pit lounge', 'Sit by the fire', studioStand('fire'), [4.2, 1.45, -9.35]],
-      ['gamepad', IRON_MERIDIAN, 'Play Iron Meridian', new THREE.Vector3(-1.28, LOWER_Y, -1.62), [-0.98, 2.24, -0.76]],
-      ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.15, 5.18, 0.44]],
+      ['gamepad', IRON_MERIDIAN, 'Play Iron Meridian', new THREE.Vector3(-1.28, LOWER_Y, -0.37), [-0.98, 2.24, 0.49]],
+      ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.40, 5.18, 1.84]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
   ).flatMap(([icon, name, label, stand, at]) => {
     const target = prop(name);
@@ -4090,8 +4090,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         targetPose = 'showroom';
         activePose = 'showroom';
         showroomFocusHoldTimer = 14;
-        const lookbookStand = new THREE.Vector3(1.92, LOWER_Y, -0.82);
-        const lookbookTarget = new THREE.Vector3(1.36, 1.36, -1.14);
+        const lookbookStand = new THREE.Vector3(LOOKBOOK_SHELF.x + 0.7, LOWER_Y, LOOKBOOK_SHELF.z);
+        const lookbookTarget = new THREE.Vector3(LOOKBOOK_SHELF.x + 0.1, 1.36, LOOKBOOK_SHELF.z);
         const faceShelfYaw = Math.atan2(lookbookTarget.x - lookbookStand.x, lookbookTarget.z - lookbookStand.z);
         buildPathTo({
           floor: 'downstairs',

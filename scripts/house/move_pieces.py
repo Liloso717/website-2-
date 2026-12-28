@@ -34,11 +34,22 @@ MOVES = [
     ("outside.glb", "pot-left", (-3.3, 0.1, 0.7), (-2.3, 1.2, 1.75), 0, (0, 0), (-0.4, -0.11, 0.9)),
     ("outside.glb", "pot-right", (-1.4, 0.1, 0.7), (-0.4, 1.2, 1.75), 0, (0, 0), (0.42, -0.11, 0.9)),
     ("studio.glb", "donut", (-1.45, 0.0, -2.95), (-0.8, 1.6, -1.4), 180, (-1.1, -2.155), (-5.21, 0, 2.405)),
-    # That first turn left the sofa's back to the TV. Now its seats face the screen
-    ("studio.glb", "cave-sofa-about", (-2.36, 0.0, -1.6), (-1.53, 1.2, 0.05), 180, (-1.94, -0.76), (0, 0, 0)),
-    # The jewelry case stood right by the foot of the stairs. It's by the front glass now
-    ("showroom.glb", "jewelry-case", (0.9, 0.0, 0.12), (2.2, 1.3, 0.85), 0, (0, 0), (3.05, 0, 5.37)),
     ("showroom.glb", "plant", (-0.2, 0.05, -2.05), (0.65, 1.62, -1.3), 0, (0, 0), (0, 0, 0.4)),
+    # Space out furniture across the expanded depth of the showroom, loft, and studio
+    ("furniture.glb", "space-velvet-chair", (4.2, 0.0, 0.0), (5.4, 1.0, 1.2), 0, (0, 0), (0.10, 0, 4.59)),
+    ("furniture.glb", "space-loft-desk", (3.35, 3.5, -0.75), (5.0, 5.0, 0.8), 0, (0, 0), (0.25, 0, 1.40)),
+    ("furniture.glb", "space-loft-lounge", (0.8, 3.5, -2.5), (3.34, 4.6, -0.2), 0, (0, 0), (0, 0, 0.70)),
+    ("furniture.glb", "space-loft-bed", (3.36, 3.5, -3.7), (5.4, 4.8, -1.5), 0, (0, 0), (0.17, 0, 0)),
+    ("furniture.glb", "space-loft-nightstand", (3.0, 3.5, -3.7), (3.355, 4.8, -2.6), 0, (0, 0), (0.17, 0, 0)),
+    ("showroom.glb", "space-jewelry-case", (0.9, 0.0, 0.1), (2.2, 1.3, 0.85), 0, (0, 0), (0.60, 0, 1.87)),
+    ("showroom.glb", "space-lookbook-shelf", (0.95, 0.0, -1.5), (2.0, 1.8, -0.85), 0, (0, 0), (-1.18, 0, 3.03)),
+    ("showroom.glb", "space-work-table", (3.2, 0.0, -1.75), (5.05, 1.2, -0.75), 0, (0, 0), (0, 0, 0.70)),
+    ("showroom.glb", "space-mannequin", (5.05, 0.0, -1.5), (5.55, 1.8, -0.85), 0, (0, 0), (-0.04, 0, 2.23)),
+    ("studio.glb", "space-cave-furniture", (-2.35, 0.0, -1.60), (-0.90, 1.0, 0.0), 0, (0, 0), (0, 0, 1.25)),
+    # The very first turn left the sofa's back to the TV. Now its seats face the screen
+    ("studio.glb", "cave-sofa-about", (-2.36, 0.0, -0.35), (-1.53, 1.2, 1.3), 180, (-1.94, 0.49), (0, 0, 0)),
+    # The Lookbook's shelf was at the foot of the stairs. It's flat on the wall by the front window now
+    ("showroom.glb", "lookbook-shelf-window", (-0.4, 0.0, 1.35), (0.9, 1.9, 2.4), 76.25, (0.3, 1.85), (-0.64, 0, 4.1)),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
