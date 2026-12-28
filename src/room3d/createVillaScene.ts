@@ -12,6 +12,7 @@ import { createMirrors } from './mirrors';
 import { makeHeldClothes, type HeldClothes } from './heldClothes';
 import { detailedRooms, findStandIns } from './detailedRooms';
 import type { TvRoom } from './buildCornerTv';
+import type { ModelPoseId } from '../dressup/types/wardrobe';
 import type { BiggsPost } from './socialScreens';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
@@ -121,8 +122,27 @@ export interface VillaSceneController {
   /** The colour of his iPods, the same as the one on the site */
   setIpodColor: (color: IpodColorTheme) => void;
   triggerAudioGesture: (kind: BiggsAudioHandGesture) => void;
-  /** Biggs walks to his closet, or the shop's mirror when he's down there holding something; onMirrorReached fires once he's facing the glass. */
+  /** To the mirror on the floor he's on, or right where he is if he's outside. onMirrorReached fires once he's facing the glass. */
   goToMirror: () => void;
+  /** He turns to you, at the mirror or wherever he is, with the close camera on all of him. What he was holding is put away */
+  startDressing: () => void;
+  /** Turned round by a finger, in pixels */
+  turnBiggs: (dx: number) => void;
+  /** Round to show his back, or his front again. True when it's his back */
+  turnAround: () => boolean;
+  /** From head to toe (0) to his face and chest (1) */
+  setDressingClose: (close: number) => void;
+  /** Holds one of the dress-up game's poses, for `seconds` or until the next one */
+  poseBiggs: (pose: ModelPoseId, seconds?: number) => void;
+  /** Pixels of the screen left above the panel, or null when it isn't over him */
+  setDressingRoom: (room: number | null) => void;
+  leaveDressing: () => void;
+  /** Cuts to his runway, for a job. He walks down it to the end */
+  startShow: () => void;
+  /** Each pose of the job: a good one if it was hit */
+  strikeOnStage: (hit: boolean) => void;
+  /** Cuts back to where he was getting dressed */
+  endShow: () => void;
   /** Into the walk-in closet and up to its mirror */
   goToCloset: () => void;
   /** Biggs walks to his Book Me folder, picks it up and holds it out. */
@@ -276,6 +296,8 @@ export interface VillaSceneOptions {
   /** The wall calendar's page was turned */
   onPageTurn?: () => void;
   onMirrorReached?: (heldItemId: string | null) => void;
+  /** He's changed clothes: the pieces he ended up in */
+  onDressed?: (itemIds: string[]) => void;
   onPhoneReady?: () => void;
   onPcReady?: () => void;
   /** Biggs was tapped, with his place on screen */
@@ -1922,11 +1944,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   /** Like focusOnHands, but from right in front of him, so nothing in the room can get in between. */
-  function focusOnHeld(width: number, height: number, aside = 0) {
+  function focusOnHeld(width: number, height: number, aside = 0, standing: THREE.Vector3 = biggs.root.position) {
     const zoom = (camera.right - camera.left) / width;
     const tall = (camera.top - camera.bottom) / zoom;
     const ahead = new THREE.Vector3(Math.sin(arrivalFacingY), 0, Math.cos(arrivalFacingY));
-    const target = biggs.root.position.clone();
+    const target = standing.clone();
     target.y += 1.3 - (0.5 - height) * tall;
     target.x += ahead.z * aside;
     target.z -= ahead.x * aside;
@@ -2244,8 +2266,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** The close cameras glide there and back, from wherever they were */
   const glide = { from: new THREE.Vector3(), turn: new THREE.Quaternion(), to: new THREE.Quaternion(), t: 1 };
   function glideFromHere() {
-    glide.from.copy(fpCamera.position);
-    glide.turn.copy(fpCamera.quaternion);
+    if (isPerspectivePov()) {
+      glide.from.copy(fpCamera.position);
+      glide.turn.copy(fpCamera.quaternion);
+    } else {
+      // The house's camera has no distance to speak of: from as far off as makes things the size they are now
+      const away = (camera.top - camera.bottom) / camera.zoom / (2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2)));
+      glide.from.subVectors(camera.position, controls.target).setLength(away).add(controls.target);
+      glide.turn.copy(camera.quaternion);
+    }
     glide.t = 0;
   }
   function updateGlide(dt: number) {
@@ -2342,6 +2371,279 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     camera.lookAt(controls.target);
     camera.zoom = (mapNow.scale * (camera.top - camera.bottom)) / viewH;
     camera.updateProjectionMatrix();
+  }
+
+  /**
+   * The close camera square on to him, in the part of the screen a panel leaves: getting dressed at the mirror or
+   * wherever he is, or up on the runway for a job. Whatever's between the two of them is left out of the picture.
+   */
+  interface Portrait {
+    on: 'dressing' | 'show';
+    /** Which side of him the camera's on, and how far round he's been turned from facing it */
+    yaw: number;
+    spin: number;
+    /** From head to toe (0) to his face and chest (1) */
+    close: number;
+    /** The camera waits here for him to walk up. Left out, it's on him */
+    at?: THREE.Vector3;
+    /** The view to go back to */
+    back: ShowroomPovMode;
+    /** He's there, and turned round */
+    ready: boolean;
+    /** The view goes straight there, rather than gliding over */
+    cut?: boolean;
+  }
+  let portrait: Portrait | null = null;
+  let portraitRoom: number | null = null;
+  /** How far the pose he's in turns him, and how long he still holds it */
+  let poseTurn = 0;
+  let poseFor = Infinity;
+  /** Where the picture's shifted to, how many pixels a metre is, and how close in it is, on their way there */
+  const portraitLens = { x: 0, y: 0, scale: 0, close: 0 };
+  const portraitAt = new THREE.Vector3();
+  /** Nothing nearer the camera than this far in front of him is drawn */
+  const PORTRAIT_CLEAR = 1.1;
+  /** Off to one side of the mirror, so his back shows in it next to him */
+  const MIRROR_SIDE = 0.34;
+  const SHOW_POSES: ModelPoseId[] = ['chain-flex', 'hip-pop', 'cover-three-quarter', 'bboy-cross', 'shades-adjust', 'hype-throw'];
+  let showPose = 0;
+  /** Where he was getting dressed before the show */
+  let showFrom: { stop: PoseTarget; yaw: number; back: ShowroomPovMode } | null = null;
+
+  /** On the way he's going when he's on the stairs */
+  const mirrorAhead = () => ((waypoints.length > 0 ? arrivalFloor === 'upstairs' : biggs.root.position.y > 1.85) ? 'closet' : 'main');
+  const mirrorHere = () =>
+    Object.values(MIRROR_STOPS).find((stop) => stop.floor === currentFloor && Math.hypot(biggs.root.position.x - stop.pos.x, biggs.root.position.z - stop.pos.z) < 0.6);
+
+  function holdPose(pose: ModelPoseId, seconds = Infinity) {
+    poseTurn = biggs.strikePose(pose);
+    poseFor = seconds;
+  }
+
+  function startDressing() {
+    if (portrait) return;
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    cancelPendingPickup();
+    releasePhone();
+    releasePc();
+    releaseFolder();
+    letGoOfGarment(); // he's putting it on
+    mirrorWait = null;
+    mirrorItem = null;
+    // On his feet first
+    if (act && !roofWalk) {
+      if (act.set === 'roof') standOnRoof();
+      else leaveStudioSet();
+    } else if (roofWalk) roofWalk.route = [];
+    else if (seat || satDown) getUp();
+    else if (['sleep', 'lounge', 'work'].includes(activePose) && currentFloor !== 'stairs') {
+      const spot = nav.nearest(currentFloor, biggs.root.position.x, biggs.root.position.z);
+      activityMode = targetPose = activePose = currentFloor === 'downstairs' ? 'showroom' : 'window';
+      buildPathTo({
+        floor: currentFloor,
+        pos: new THREE.Vector3(spot.x, groundAt(currentFloor, spot.x, spot.z), spot.z),
+        facingY: biggs.root.rotation.y,
+        clip: 'showroom',
+        label: 'Getting dressed',
+      });
+    } else if (currentFloor !== 'stairs') {
+      waypoints = [];
+      arrivalFacingY = biggs.root.rotation.y;
+    }
+    // Nobody gets dressed on the stairs
+    const cut = currentFloor === 'stairs' && !act;
+    if (cut) appearAt(MIRROR_STOPS[mirrorAhead()]);
+    portrait = { on: 'dressing', yaw: 0, spin: 0, close: 0, back: povMode, ready: false, cut };
+    emitStateSnapshot(true);
+  }
+
+  /** Once he's on his feet he turns to the camera, which comes round to him */
+  function updatePortrait(dt: number) {
+    if (!portrait) return;
+    showroomFocusHoldTimer = 30; // he stays put
+    if (!portrait.ready) {
+      const busy = waypoints.length > 0 || currentFloor === 'stairs' || seat !== null || satDown || actComing !== null || biggs.isReaching() || (act !== null && !roofWalk) || Boolean(roofWalk?.route.length);
+      if (busy || fpPendingEnter) return;
+      const mirror = mirrorHere();
+      if (mirror) portrait.yaw = mirror.facingY + Math.PI + MIRROR_SIDE;
+      else if (povMode === 'first-person') portrait.yaw = biggs.root.rotation.y;
+      else {
+        // He turns to whichever side you're on
+        const from = isPerspectivePov() ? fpCamera.position : portraitAt.subVectors(camera.position, controls.target).add(biggs.root.position);
+        portrait.yaw = Math.atan2(from.x - biggs.root.position.x, from.z - biggs.root.position.z);
+      }
+      portrait.back = povMode;
+      portrait.ready = true;
+      portraitLens.scale = portraitLens.close = 0;
+      if (povMode === 'first-person' || portrait.cut) glide.t = 1; // out of his own eyes, it cuts
+      else glideFromHere();
+      if (povMode !== 'second-person') applyPovMode('second-person', false);
+      arrivalClip = 'showroom';
+      biggs.playClip('showroom', 0.3);
+      biggs.setPlumbobVisible(false);
+      holdPose('relaxed-stand');
+    }
+    if (poseFor < Infinity) {
+      poseFor -= dt;
+      if (poseFor <= 0) holdPose('relaxed-stand');
+    }
+    if (act && !roofWalk && act.step < movesOf(act.set).length) return; // still walking up to it
+    arrivalFacingY = portrait.yaw + portrait.spin + poseTurn;
+  }
+
+  /** The camera on all of him in that part of the screen, or closer in, straight away or on its way there */
+  function aimPortrait({ yaw, close, at }: Portrait, space: { x: number; y: number; wide: number; tall: number }, ease: number) {
+    const lens = portraitLens;
+    const go = (from: number, to: number) => from + (to - from) * ease;
+    lens.close = go(lens.close, close);
+    const mix = (far: number, near: number) => THREE.MathUtils.lerp(far, near, lens.close);
+    const scale = Math.min(space.wide / mix(1.12, 0.84), space.tall / mix(2.05, 0.94));
+    lens.scale = lens.scale ? go(lens.scale, scale) : scale;
+    lens.x = go(lens.x, viewW / 2 - (space.x + space.wide / 2));
+    lens.y = go(lens.y, viewH / 2 - (space.y + space.tall / 2));
+    const middle = portraitAt.copy(at ?? biggs.root.position);
+    middle.y += mix(0.965, 1.4);
+    const away = viewH / (lens.scale * 2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2)));
+    fpCamera.position.set(middle.x + Math.sin(yaw) * away, middle.y + 0.12, middle.z + Math.cos(yaw) * away);
+    fpCamera.lookAt(middle);
+  }
+
+  /** The picture's shifted rather than the camera, so he's never looked at from the floor */
+  function setPortraitLens(near: number) {
+    const { x, y } = portraitLens;
+    fpCamera.near = near;
+    if (Math.abs(x) + Math.abs(y) > 0.5) fpCamera.setViewOffset(viewW, viewH, x, y, viewW, viewH);
+    else fpCamera.clearViewOffset();
+    fpCamera.updateProjectionMatrix();
+  }
+
+  /** Above the panel on a phone, and beside it on anything wider */
+  function portraitSpace() {
+    const phoneScreen = viewW < 640;
+    const top = phoneScreen ? 58 : 28;
+    const bottom = phoneScreen ? Math.max(portraitRoom ?? viewH * 0.55, viewH * 0.32) : viewH;
+    return { x: 0, y: top, wide: phoneScreen ? viewW : Math.max(240, viewW - 480), tall: Math.max(170, bottom - top - 12) };
+  }
+
+  const PLAIN_NEAR = 0.025;
+  function framePortrait(dt: number) {
+    if (portrait?.ready && isPerspectivePov()) {
+      aimPortrait(portrait, portraitSpace(), 1 - Math.exp(-7 * dt));
+      updateGlide(dt);
+      setPortraitLens(Math.max(PLAIN_NEAR, fpCamera.position.distanceTo(portraitAt) - PORTRAIT_CLEAR));
+      return;
+    }
+    const gliding = glide.t < 1;
+    updateGlide(dt);
+    if (portraitLens.x === 0 && portraitLens.y === 0 && fpCamera.near === PLAIN_NEAR) return;
+    // On its way back to the usual view of him
+    const ease = isPerspectivePov() ? Math.exp(-9 * dt) : 0;
+    portraitLens.x = Math.abs(portraitLens.x) < 1 ? 0 : portraitLens.x * ease;
+    portraitLens.y = Math.abs(portraitLens.y) < 1 ? 0 : portraitLens.y * ease;
+    portraitAt.copy(biggs.root.position).setY(biggs.root.position.y + 1);
+    setPortraitLens(gliding && isPerspectivePov() ? Math.max(PLAIN_NEAR, fpCamera.position.distanceTo(portraitAt) - PORTRAIT_CLEAR) : PLAIN_NEAR);
+  }
+
+  function endPortrait() {
+    if (!portrait) return;
+    const { back, ready, yaw, at } = portrait;
+    portrait = null;
+    portraitRoom = null;
+    poseFor = Infinity;
+    poseTurn = 0;
+    biggs.strikePose(null);
+    if (!ready) return;
+    biggs.setPlumbobVisible(true);
+    if (waypoints.length === 0) {
+      // He turns back to the mirror, so the view from behind has the room at its back and not the wall
+      const mirror = mirrorHere();
+      if (mirror) arrivalFacingY = mirror.facingY;
+      else if (back === 'second-person' && closeSide === 'behind') arrivalFacingY = yaw + Math.PI;
+      else if (!act) arrivalFacingY = biggs.root.rotation.y;
+    }
+    if (back !== 'third-person') {
+      if (back === 'first-person') {
+        biggs.root.rotation.y = arrivalFacingY; // it cuts, so he's round already
+        applyPovMode(back, false);
+      } else {
+        glideFromHere();
+        spCurrentWorldYaw = spOrbitFreeYaw = yaw;
+        spWorldYawInitialized = true;
+        markUserCameraNav(1100); // it waits where it is while he turns
+      }
+      return;
+    }
+    // The house's camera takes over from right there
+    const { scale, x, y } = portraitLens;
+    applyPovMode(back, false);
+    const middle = portraitAt.copy(at ?? biggs.root.position);
+    middle.y += 0.965 - y / scale;
+    middle.x += (Math.cos(yaw) * x) / scale;
+    middle.z -= (Math.sin(yaw) * x) / scale;
+    controls.target.copy(middle);
+    camera.position.set(middle.x + Math.sin(yaw) * 1.05, middle.y, middle.z + Math.cos(yaw) * 1.05);
+    camera.zoom = (scale * (camera.top - camera.bottom)) / viewH;
+    camera.updateProjectionMatrix();
+  }
+
+  /** There in a blink, the way a film cuts to the next place */
+  function appearAt(target: PoseTarget) {
+    buildPathTo(target);
+    waypoints = [];
+    biggs.root.position.copy(target.pos);
+    biggs.root.rotation.y = arrivalFacingY = target.facingY;
+    currentFloor = target.floor;
+    activityMode = targetPose = activePose = currentFloor === 'downstairs' ? 'showroom' : 'window';
+    walkSpeedCurrent = 0;
+    wasInYard = inYard();
+    spPivotInitialized = spWorldYawInitialized = false;
+    biggs.playClip(target.clip, 0.01);
+  }
+
+  function startShow() {
+    // Again, from backstage: he's still going back to where he got dressed
+    if (portrait?.on !== 'show') {
+      const { x, z } = biggs.root.position;
+      const mirror = mirrorHere();
+      const floor = currentFloor === 'upstairs' ? 'upstairs' : 'downstairs';
+      showFrom = {
+        stop: mirror ?? (onRoof() || currentFloor === 'stairs' ? MIRROR_STOPS.closet : { floor, pos: new THREE.Vector3(x, groundAt(floor, x, z), z), facingY: biggs.root.rotation.y, clip: 'showroom', label: 'Getting dressed' }),
+        yaw: portrait?.ready ? portrait.yaw : biggs.root.rotation.y,
+        back: portrait?.back ?? povMode,
+      };
+      if (onRoof()) showFrom.yaw = MIRROR_STOPS.closet.facingY + Math.PI + MIRROR_SIDE;
+    }
+    portrait = null; // the view goes straight there
+    const start = new THREE.Vector3(RUNWAY.x, STAGE.top, RUNWAY_WALK.end - 2.2);
+    appearAt({ floor: 'downstairs', pos: start, facingY: 0, clip: 'walk', label: 'On the runway' });
+    act = { set: 'stage', step: 0, t: 0.24, from: start.clone().setZ(RUNWAY_WALK.end - 2.9), fromYaw: 0, since: 0 };
+    biggs.strikePose(null);
+    poseTurn = 0;
+    poseFor = Infinity;
+    showPose = Math.floor(Math.random() * SHOW_POSES.length);
+    portrait = { on: 'show', yaw: 0.14, spin: 0, close: 0, at: new THREE.Vector3(RUNWAY.x, STAGE.top, RUNWAY_WALK.end), back: showFrom?.back ?? 'third-person', ready: true };
+    portraitLens.scale = portraitLens.close = 0;
+    glide.t = 1;
+    if (povMode !== 'second-person') applyPovMode('second-person', false);
+    biggs.setPlumbobVisible(false);
+    emitStateSnapshot(true);
+  }
+
+  function endShow() {
+    if (portrait?.on !== 'show' || !showFrom) return;
+    const { stop, yaw, back } = showFrom;
+    showFrom = null;
+    portrait = null;
+    biggs.strikePose(null);
+    appearAt(stop);
+    portrait = { on: 'dressing', yaw, spin: 0, close: 0, back, ready: true };
+    portraitLens.scale = portraitLens.close = 0;
+    glide.t = 1;
+    biggs.root.rotation.y = arrivalFacingY = yaw;
+    arrivalClip = 'showroom';
+    biggs.playClip('showroom', 0.01);
+    holdPose('relaxed-stand');
+    emitStateSnapshot(true);
   }
 
   function releasePhone() {
@@ -2754,6 +3056,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let askedUntil = 0;
   /** He was told to have a drink, rather than having one because he sat down */
   let wantsEnergy = false;
+  biggs.onDressed((itemIds) => options.onDressed?.(itemIds));
   biggs.onCharged(() => {
     options.onDrank?.(wantsEnergy);
     wantsEnergy = false;
@@ -2946,6 +3249,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       arrivalFacingY = root.rotation.y;
       villa.backyard.patio.setFloat(root.position.x, root.position.z, root.rotation.y, Math.sin(elapsed * 1.3) * 0.02);
     } else if (act.set === 'stage') {
+      if (portrait?.on === 'show') {
+        // Working: he stays at the end for his poses
+        if (act.since === dt) holdPose('relaxed-stand');
+        biggs.playClip('showroom', 0.25);
+        biggs.setMotionHints(0, 0);
+        return;
+      }
       // Holds his pose, walks back, turns, and comes down again
       const { back, end } = RUNWAY_WALK;
       const leg = Math.abs(back - end) / 1.35;
@@ -3145,19 +3455,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           if (pendingPickup !== pickup) return;
           pendingPickup = null;
           arrivalFacingY = pickup.faceAfterYaw;
+          const stand = biggs.root.position.clone();
           if (typeof pickup.bayIdx !== 'number' && povMode === 'third-person' && biggs.root.position.z < SHOP_RACK_AT.z) {
             // From outside the rack would be in front of him, so he steps out from behind it. Up close he stays put
             const open = nav.nearest('downstairs', 2.65, 1.15);
+            stand.set(open.x, LOWER_Y, open.z);
             buildPathTo({
               floor: 'downstairs',
-              pos: new THREE.Vector3(open.x, LOWER_Y, open.z),
+              pos: stand,
               facingY: pickup.faceAfterYaw,
               clip: 'holdUp',
               label: `Holding up ${spec.title}`,
             });
           }
           if (povMode === 'third-person') {
-            triggerThirdPersonBiggsFocus(2.22);
+            focusOnHeld(getAspect() < 0.8 ? 1.7 : 4.2, getAspect() < 0.8 ? 0.42 : 0.4, 0, stand);
           } else if (povMode === 'first-person') {
             fpTargetYaw = pickup.faceAfterYaw;
             fpTargetPitch = -0.14;
@@ -3255,6 +3567,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     putBookBack();
     letGoOfGlobe();
     letGoOfMap();
+    if (portrait?.ready) endPortrait();
     releasePhone();
     mirrorWait = null; // any new destination cancels a mirror visit
     actComing = null;
@@ -4396,6 +4709,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       libraryVisit !== 'now' &&
       !globeVisit &&
       !mapVisit &&
+      !portrait &&
       !pendingPickup &&
       !biggs.isReaching() &&
       !usingPhone &&
@@ -4650,7 +4964,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   const onKeyDown = (ev: KeyboardEvent) => {
-    if (paused || usingPhone || usingPc) return;
+    if (paused || usingPhone || usingPc || portrait) return;
     if (document.querySelector('[data-villa-submodal="true"]')) return; // a note is open on top
     const target = ev.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
@@ -5789,7 +6103,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     pressedKeys.size > 0;
 
   /** Biggs is walking, reaching, dancing, busy with his hands, or camera is gliding */
-  const isActive = () => isShadowCasterMoving() || camTransition !== null;
+  const isActive = () => isShadowCasterMoving() || camTransition !== null || portrait !== null;
 
   // =========================================================
   // JOYSTICK: walks him by hand, whichever way the screen is facing
@@ -5978,6 +6292,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !pendingPickup &&
       !libraryVisit &&
       !globeVisit &&
+      !portrait &&
       phoneWait === null &&
       pcWait === null &&
       mirrorWait === null &&
@@ -6435,6 +6750,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.cornerTv.setWindow(-1); // the player isn't part of the scene, so its TV shows the still picture
     try {
       const cropW = Math.min(w, (h * 4) / 5);
+      if (portrait?.ready) {
+        // All of him in the middle of the picture, over the name along the bottom
+        const cropH = (cropW * 5) / 4;
+        const lensWas = { ...portraitLens };
+        aimPortrait(portrait, { x: (w - cropW) / 2, y: Math.max(0, h - cropH) * 0.46 + cropH * 0.05, wide: cropW, tall: cropH * 0.86 }, 1);
+        setPortraitLens(Math.max(PLAIN_NEAR, fpCamera.position.distanceTo(portraitAt) - PORTRAIT_CLEAR));
+        Object.assign(portraitLens, lensWas);
+      }
       const maxShotRatio = isSoftwareGpu ? 1 : isMobile ? 1.5 : 2;
       renderer.setPixelRatio(Math.min(maxShotRatio, Math.max(usual, 1080 / Math.max(1, cropW))));
       renderer.render(scene, cam);
@@ -6445,9 +6768,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ctx.drawImage(canvas, (canvas.width - sw) / 2, Math.max(0, (canvas.height - sh) * 0.46), sw, sh, 0, 0, 1080, 1350);
     } finally {
       extras.forEach((o) => (o.visible = true));
-      biggs.setPlumbobVisible(true);
+      biggs.setPlumbobVisible(!portrait?.ready);
       villa.cornerTv.setWindow(tvOn);
       renderer.setPixelRatio(usual);
+      if (portrait?.ready) framePortrait(0);
       renderer.render(scene, cam);
     }
     await siteFonts();
@@ -6487,7 +6811,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.setPlumbobVisible(false);
       return () => {
         if (headHidden) biggs.setFirstPersonMode(true);
-        biggs.setPlumbobVisible(true);
+        biggs.setPlumbobVisible(!portrait?.ready);
         icons.forEach((o) => (o.visible = true));
       };
     },
@@ -6738,6 +7062,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         }
       } else if (
         activityMode === 'showroom' &&
+        !portrait &&
         currentFloor === 'downstairs' &&
         !inStudio() &&
         !inYard() &&
@@ -6797,6 +7122,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateReading(dt);
     updateGlobe(dt);
     updateSeat(dt);
+    updatePortrait(dt);
     villa.shopClock.update(dt);
     // Following him down the stairs, the camera passes right by the end of the rail
     villa.stairRail.group.visible = povMode !== 'second-person' || railAway() > 0.8;
@@ -6831,6 +7157,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !act &&
       !actComing &&
       !satDown &&
+      !portrait &&
       !fpManualWalking &&
       !steering &&
       !holdingItemSpec &&
@@ -7229,7 +7556,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         if (writing) fpCamera.rotateZ(writeRoll);
       }
 
-      const targetFov = wholeScreen ? 70 : device || globeVisit === 'now' ? 40 : holdingItemSpec ? 48 : 52;
+      const targetFov = wholeScreen ? 70 : device || globeVisit === 'now' || portrait?.ready ? 40 : holdingItemSpec ? 48 : 52;
       if (Math.abs(fpCamera.fov - targetFov) > 0.05) {
         fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 8, dt);
         fpCamera.updateProjectionMatrix();
@@ -7237,7 +7564,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     frameMap(dt);
-    updateGlide(dt);
+    framePortrait(dt);
 
     // 5. Update day-night lighting, weather, and throttled HUD snapshot
     updateEnvironment(dt, elapsed);
@@ -7668,7 +7995,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       else if (povMode === 'second-person') {
         fpTargetYaw = 0;
         fpTargetPitch = 0.08;
-      }
+      } else triggerCameraPreset(houseView()); // back out from the close view of what he was holding
       emitStateSnapshot(true);
     },
     toggleHeldItemFlip: () => {
@@ -7767,8 +8094,52 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (povMode === 'third-person') triggerCameraPreset('showroom');
       emitStateSnapshot(true);
     },
-    goToMirror: () => walkToMirror(holdingItemSpec && currentFloor === 'downstairs' ? 'main' : 'closet'),
+    goToMirror: () => {
+      const held = holdingItemSpec?.itemId ?? null;
+      const inTheHouse = !act && !onRoof() && !inYard() && !outFront() && !inStudio();
+      if (inTheHouse) walkToMirror(currentFloor === 'stairs' ? mirrorAhead() : currentFloor === 'upstairs' ? 'closet' : 'main', held);
+      else options.onMirrorReached?.(held);
+    },
     goToCloset: () => walkToMirror('closet'),
+    startDressing,
+    turnBiggs: (dx) => {
+      if (portrait) portrait.spin += dx * 0.012;
+    },
+    turnAround: () => {
+      if (!portrait) return false;
+      const toHisBack = Math.cos(portrait.spin) > 0;
+      portrait.spin = toHisBack ? Math.PI : 0;
+      return toHisBack;
+    },
+    setDressingClose: (close) => {
+      if (portrait) portrait.close = THREE.MathUtils.clamp(close, 0, 1);
+    },
+    poseBiggs: (pose, seconds) => {
+      if (portrait?.ready) holdPose(pose, seconds);
+    },
+    setDressingRoom: (room) => {
+      portraitRoom = room;
+    },
+    leaveDressing: () => {
+      if (!portrait) return;
+      const { ready, back } = portrait;
+      endPortrait();
+      if (ready && back === 'third-person') {
+        const preset = houseView();
+        triggerCameraPreset(preset);
+        setViewInside(Boolean(CAMERA_PRESETS[preset].inside)); // no wall comes between on the way
+      }
+      emitStateSnapshot(true);
+    },
+    startShow,
+    strikeOnStage: (hit) => {
+      if (portrait?.on !== 'show' || !act) return;
+      // Not at the end yet? He poses right where he is
+      act.step = Math.max(act.step, movesOf(act.set).length);
+      act.since = 1;
+      holdPose(hit ? SHOW_POSES[showPose++ % SHOW_POSES.length] : 'relaxed-stand');
+    },
+    endShow,
     showBookingFolder: takeOutFolder,
     setFolderTab: (tab) => {
       folderTab = tab;

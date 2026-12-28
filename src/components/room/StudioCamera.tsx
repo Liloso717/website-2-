@@ -10,8 +10,8 @@ import { playIpodSound } from '../../utils/ipodSounds';
 interface StudioCameraProps {
   /** Takes the picture. Null if it didn't work. */
   onShoot: () => Promise<Blob | null>;
-  /** Biggs gets off the prop */
-  onLeave: () => void;
+  /** Biggs gets off the prop. Left out, it's just the shutter */
+  onLeave?: () => void;
   leaveLabel?: string;
   onPhotoOpenChange: (open: boolean) => void;
   onToast: (message: string) => void;
@@ -93,41 +93,51 @@ export function StudioCamera({ onShoot, onLeave, leaveLabel = 'Hop off', onPhoto
     onToast('Photo saved');
   };
 
+  const shutter = (
+    <button
+      type="button"
+      onClick={() => void shoot()}
+      disabled={busy}
+      aria-label="Take a photo"
+      className={`${
+        onLeave ? 'w-[58px] h-[58px] border-4' : 'w-12 h-12 border-[3px]'
+      } rounded-full border-white bg-[#EE6B20] active:scale-95 disabled:opacity-60 flex items-center justify-center text-white transition-transform cursor-pointer`}
+    >
+      <Camera className={onLeave ? 'w-6 h-6' : 'w-5 h-5'} />
+    </button>
+  );
+
   return (
     <>
       {flash > 0 && <div key={flash} aria-hidden="true" className="studio-flash fixed inset-0 z-40 bg-white pointer-events-none" />}
-      <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-[#0C3A3D]/95 border border-[#F4D482]/60 p-1.5 pr-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
-        <button
-          type="button"
-          onClick={() => void shoot()}
-          disabled={busy}
-          aria-label="Take a photo"
-          className="w-[58px] h-[58px] rounded-full border-4 border-white bg-[#EE6B20] active:scale-95 disabled:opacity-60 flex items-center justify-center text-white transition-transform cursor-pointer"
-        >
-          <Camera className="w-6 h-6" />
-        </button>
-        <span className="text-white text-sm font-bold whitespace-nowrap">Take a photo</span>
-        <button
-          type="button"
-          onClick={onLeave}
-          className="min-h-[44px] px-4 rounded-full bg-white/12 hover:bg-white/20 text-white text-sm font-bold whitespace-nowrap cursor-pointer"
-        >
-          {leaveLabel}
-        </button>
-      </div>
+      {onLeave ? (
+        <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-[#0C3A3D]/95 border border-[#F4D482]/60 p-1.5 pr-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
+          {shutter}
+          <span className="text-white text-sm font-bold whitespace-nowrap">Take a photo</span>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="min-h-[44px] px-4 rounded-full bg-white/12 hover:bg-white/20 text-white text-sm font-bold whitespace-nowrap cursor-pointer"
+          >
+            {leaveLabel}
+          </button>
+        </div>
+      ) : (
+        shutter
+      )}
 
       {shot && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Your studio photo"
+          aria-label="Your photo"
           data-villa-submodal="true"
           onClick={close}
           className="pointer-events-auto fixed inset-0 z-50 bg-black/75 flex flex-col items-center justify-center gap-4 p-4"
         >
           <img
             src={shot.url}
-            alt="Biggs in the UGC studio"
+            alt={onLeave ? 'Biggs in the UGC studio' : 'Biggs in his fit'}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[72dvh] max-w-full rounded-2xl border-4 border-white shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
           />

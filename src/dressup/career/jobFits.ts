@@ -65,13 +65,18 @@ const READY_FITS: { id: string; name: string; itemIds: string[] }[] = [
 
 const MAX_SAVED = 12;
 
+/** What 3D Biggs always has on, whatever he's dressed in: his portrait chain, his shades and his sneakers */
+const ALWAYS_ON = ['mrbiggs-bust-chain', 'amber-wrap-shades', 'white-af1-sneakers'];
+
 function buildJobFit(
   look: Pick<JobFit, 'id' | 'name'> &
-    Partial<Pick<JobFit, 'colorwayId' | 'backdropId' | 'modelBaseId'>> & { itemIds: string[] }
+    Partial<Pick<JobFit, 'colorwayId' | 'backdropId' | 'modelBaseId'>> & { itemIds: string[]; alwaysOn?: string[] }
 ): JobFit | null {
-  const equippedItems = buildEquippedItemsForSocialFit(look.itemIds);
+  const picked = buildEquippedItemsForSocialFit(look.itemIds);
+  const equippedItems = [...picked, ...buildEquippedItemsForSocialFit(look.alwaysOn ?? [])];
   if (equippedItems.length === 0) return null;
-  const itemIds = equippedItems.map((eq) => eq.itemId);
+  // What he always wears counts with the judges, but it isn't new and nobody's paying for it
+  const itemIds = picked.map((eq) => eq.itemId);
   const colorwayId = look.colorwayId ?? 'emerald';
   const backdropId = look.backdropId ?? 'studio';
   const totalPrice = itemIds.reduce(
@@ -98,6 +103,11 @@ function buildJobFit(
     merch: itemIds.some(isOfficialMerchItem),
     key: fitKey(itemIds, colorwayId),
   };
+}
+
+/** What 3D Biggs has on in his house, judged like any other fit */
+export function houseFit(itemIds: string[]): JobFit {
+  return buildJobFit({ id: 'house', name: "What he's wearing", itemIds, alwaysOn: ALWAYS_ON })!;
 }
 
 /** Saved looks first, then free outfits earned on the ladder, then the ready-made ones. */

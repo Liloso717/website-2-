@@ -177,7 +177,8 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     const sx = 2 / (bx - ax);
     const sy = 2 / (by - ay);
     crop.set(sx, 0, 0, (-(ax + bx) * sx) / 2, 0, sy, 0, (-(ay + by) * sy) / 2, 0, 0, 1, 0, 0, 0, 0, 1);
-    const p = view.projectionMatrix.copy(camera.projectionMatrix);
+    // A picture shifted to one side of the screen is shifted to the other one in here
+    const p = view.projectionMatrix.copy(camera.projectionMatrix).premultiply(mirrorX).multiply(mirrorX);
     p.premultiply(crop);
     // Nothing between the camera and the glass gets in the way (Lengyel's slanted near plane)
     plane.applyMatrix4(view.matrixWorldInverse);

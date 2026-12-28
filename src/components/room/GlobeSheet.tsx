@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { ExternalLink, X } from 'lucide-react';
+import { useRoomAbove } from './useRoomAbove';
 import { formatBookingDateLong, placeName, STICKY_PALETTES, stopLine, type StickyNotePin, type StickyNoteTone } from '../worldMapData';
 
 interface GlobeSheetProps {
@@ -42,19 +43,7 @@ export const GlobeSheet: React.FC<GlobeSheetProps> = ({ on, places, placeId, onP
   const pinch = useRef<{ id: number; x: number; y: number } | null>(null);
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), []);
 
-  useEffect(() => {
-    const sheet = sheetRef.current;
-    if (!sheet) return;
-    const measure = () => onRoom(window.innerWidth < 640 ? sheet.getBoundingClientRect().top : null);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(sheet);
-    window.addEventListener('resize', measure);
-    return () => {
-      watch.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [onRoom]);
+  useRoomAbove(sheetRef, onRoom);
 
   // Picked on the globe, it comes into sight in the list too
   useEffect(() => {

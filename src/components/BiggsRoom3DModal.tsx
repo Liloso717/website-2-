@@ -101,7 +101,11 @@ import {
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { CareerSheet, type CareerTab } from '../dressup/components/career/CareerSheet';
 import { CareerShowtime } from '../dressup/components/career/CareerShowtime';
-import type { JobFit } from '../dressup/career/jobFits';
+import { houseFit, type JobFit } from '../dressup/career/jobFits';
+import { wearableShopMerch } from '../dressup/data/shopMerch';
+import type { ModelPoseId } from '../dressup/types/wardrobe';
+import { getClashingMerch, getSavedFit, getWearableMerch, onFitChange, saveFit, type MerchPart } from '../room3d/biggsMerch';
+import { ClosetSheet } from './room/ClosetSheet';
 import {
   CAREER_QUESTS,
   CAREER_UPDATED_EVENT,
@@ -193,18 +197,6 @@ const SquadBattleGame = lazyWithRetry(() =>
 
 const IronMeridianTv = lazyWithRetry(() =>
   import('./room/IronMeridianTv').then((m) => ({ default: m.IronMeridianTv }))
-);
-
-const JobOutfitPicker = lazyWithRetry(() =>
-  import('../dressup/components/career/JobOutfitPicker').then((m) => ({
-    default: m.JobOutfitPicker,
-  }))
-);
-
-const LookbookFigureThumb = lazyWithRetry(() =>
-  import('../dressup/components/LookbookFigureThumb').then((m) => ({
-    default: m.LookbookFigureThumb,
-  }))
 );
 
 /** The full game, published from its own repo with GitHub Pages */
@@ -299,6 +291,14 @@ const PAGES: Record<VillaPage, { title: string; className: string }> = {
   media: { title: 'Photo & Visuals', className: 'visuals-3d-modal text-[#181A2C]' },
   calendar: { title: 'Live Calendar', className: 'lg-calendar-modal text-[#11151E]' },
   newsletter: { title: 'Newsletter', className: 'editorial-modal-surface text-white' },
+};
+
+/** How he shows off each kind of thing he puts on */
+const SHOW_OFF: Record<MerchPart, ModelPoseId> = {
+  top: 'chain-flex',
+  bottom: 'hip-pop',
+  under: 'hip-pop',
+  head: 'shades-adjust',
 };
 
 function formatSizeLabel(itemId: string, size: string): string {
@@ -419,7 +419,93 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setAudioWidgetOpen?.(isIpodWidgetExpanded);
   }, [isIpodWidgetExpanded]);
 
-  // The Dress-Up Game opens right here at the mirror; the villa waits behind it
+  /** A job being worked, on the runway out back; `run` changes on "Again" to start the mini-game over */
+  const [showtime, setShowtime] = useState<{ job: CareerJob; run: number; fit: JobFit } | null>(null);
+  // Getting dressed happens in the house: he's at the mirror, with the game's closet along the bottom of the screen
+  const [closet, setCloset] = useState<{ job: CareerJob | null } | null>(null);
+  const [worn, setWorn] = useState<string[]>(getSavedFit);
+  useEffect(() => onFitChange(setWorn), []);
+  const [fitsBefore, setFitsBefore] = useState<string[][]>([]);
+  const [changing, setChanging] = useState(false);
+  const [closetPose, setClosetPose] = useState<ModelPoseId>('relaxed-stand');
+  /** What he's just put on, to show off once it's on him */
+  const showOffRef = useRef<MerchPart | null>(null);
+  /** What he had on until the change that's on its way */
+  const fitBeforeRef = useRef<string[] | null>(null);
+  useEffect(() => {
+    if (!changing) return;
+    const timer = window.setTimeout(() => setChanging(false), 9000); // it never came
+    return () => window.clearTimeout(timer);
+  }, [changing]);
+  const changeFit = (next: string[], showOff: MerchPart | null = null) => {
+    const now = getSavedFit();
+    if (JSON.stringify(now) === JSON.stringify(next)) return;
+    onTriggerHaptic?.(8);
+    setFitsBefore((before) => [...before.slice(-19), now]);
+    fitBeforeRef.current = now;
+    showOffRef.current = showOff;
+    setChanging(true);
+    saveFit(next);
+  };
+  const merchPart = (itemId: string): MerchPart | null => {
+    const product = shopProductsRef.current.find((p) => p.itemId === itemId);
+    return (product && getWearableMerch(product)?.part) ?? null;
+  };
+  /** With one more piece on, and whatever's in its place off */
+  const withPiece = (fit: string[], itemId: string) => {
+    const off = getClashingMerch(itemId, fit, shopProductsRef.current);
+    return [...fit.filter((id) => id !== itemId && !off.includes(id)), itemId];
+  };
+  /** On if it was off, and off if it was on */
+  const wearPiece = (itemId: string) => {
+    const now = getSavedFit();
+    if (now.includes(itemId)) changeFit(now.filter((id) => id !== itemId));
+    else changeFit(withPiece(now, itemId), merchPart(itemId));
+  };
+  const openCloset = ({ itemId = null, job = null }: { itemId?: string | null; job?: CareerJob | null } = {}) => {
+    // The few pieces that only the flat models can wear still open the whole game
+    if (itemId && !merchPart(itemId) && renderDressUp) return openDressUp(itemId);
+    onTriggerHaptic?.(10);
+    setBagDrawerOpen(false);
+    setCareerTab(null);
+    setLookbookOpen(false);
+    setPlacesOpen(false);
+    setActiveAudioDevice(null);
+    setBiggsMenu(null);
+    setClothingHudActive(false);
+    if (!closet) {
+      setFitsBefore([]);
+      setClosetPose('relaxed-stand');
+    }
+    setCloset({ job });
+    controllerRef.current?.startDressing();
+    if (itemId && !getSavedFit().includes(itemId)) wearPiece(itemId);
+  };
+  /** A whole look, as far as he can wear it here. When there's nothing in it he can, it opens in the whole game */
+  const wearLook = (itemIds: string[]) => {
+    const wearable = itemIds.filter(merchPart);
+    if (wearable.length === 0 && itemIds.length > 0) return openCloset({ itemId: itemIds[0] });
+    if (!closet) openCloset();
+    changeFit(wearable.reduce(withPiece, []), 'top');
+  };
+  const closeCloset = () => {
+    onTriggerHaptic?.(8);
+    setCloset(null);
+    controllerRef.current?.leaveDressing();
+  };
+  const setDressingRoom = useCallback((room: number | null) => controllerRef.current?.setDressingRoom(room), []);
+  /** A blink, for getting somewhere in the house without the walk */
+  const [blink, setBlink] = useState(false);
+  const cutTo = (there: () => void) => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return there();
+    setBlink(true);
+    window.setTimeout(() => {
+      there();
+      window.setTimeout(() => setBlink(false), 80);
+    }, 200);
+  };
+
+  // The whole Dress-Up Game, with the runway judges, the other models and the lookbook. The villa waits behind it
   const [dressUp, setDressUp] = useState<{ itemId: string | null; seq: number } | null>(null);
   const [dressUpFullscreen, setDressUpFullscreen] = useState(false);
   const isDressUpOpen = dressUp !== null;
@@ -654,12 +740,14 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || squadBattleOpen || ironMeridianOpen;
+  const panelOpenRef = useRef(isPanelOpen);
+  panelOpenRef.current = isPanelOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = closet !== null || showtime !== null || isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -730,11 +818,6 @@ export function BiggsRoom3DModal({
   const [careerNow, setCareerNow] = useState(() => Date.now());
   const [careerTab, setCareerTab] = useState<CareerTab | null>(null);
   const [careerNotice, setCareerNotice] = useState<string | null>(null);
-  const [showtime, setShowtime] = useState<{ job: CareerJob; run: number; fit: JobFit } | null>(null);
-  /** The job waiting on an outfit */
-  const [jobToDress, setJobToDress] = useState<CareerJob | null>(null);
-  /** The outfit from the last job, offered first for the next one */
-  const [lastJobFit, setLastJobFit] = useState<JobFit | null>(null);
   const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() => loadVirtualWallet());
 
   // Interactive Storefront Lookbook Magazine drawer state (synced with Dress-Up closet & locker)
@@ -894,14 +977,19 @@ export function BiggsRoom3DModal({
     saveCareer(next);
   }, []);
 
-  const roomFitScore = lastJobFit
-    ? lastJobFit.score
-    : snapshot.tryingOnItemId ? 92 : outfit === 'biggs-717' ? 88 : 84;
-  const roomFitGrade = lastJobFit ? lastJobFit.grade : roomFitScore >= 90 ? 'S' : 'A';
-  const roomWearingOfficialMerch = lastJobFit
-    ? lastJobFit.merch
-    : Boolean(snapshot.tryingOnItemId || outfit === 'biggs-717');
-  const roomFitKey = lastJobFit ? lastJobFit.key : `villa:${outfit}:${snapshot.tryingOnItemId ?? 'base'}`;
+  const closetClothes = useMemo(() => wearableShopMerch(shopProducts), [shopProducts]);
+  // What he has on is what the judges see. Until the shop has answered, that's his own clothes
+  const fitNow = useMemo(() => houseFit(worn.filter((id) => closetClothes.some((item) => item.id === id))), [worn, closetClothes]);
+  /** Just what he's picked, without the chain, shades and sneakers he always has on */
+  const fitPieces = useMemo(() => fitNow.equippedItems.filter((eq) => worn.includes(eq.itemId)), [fitNow, worn]);
+  /** Up on his own runway, in what he's wearing */
+  const startJob = (job: CareerJob) => {
+    onTriggerHaptic?.(10);
+    cutTo(() => {
+      controllerRef.current?.startShow();
+      setShowtime({ job, run: 0, fit: fitNow });
+    });
+  };
 
   const handleCareerJob = useCallback(
     (job: CareerJob, poseHits: number, fit: JobFit): JobResult | null => {
@@ -1336,12 +1424,22 @@ export function BiggsRoom3DModal({
       onCardPinned: (part) =>
         pushToast(part === 'calendar' ? 'Your card is on the Live Calendar.' : 'And on the tour map. Tap it to see your request.'),
       onMirrorReached: (heldItemId) => {
-        onTriggerHaptic?.(10);
-        setBagDrawerOpen(false);
-        setCareerTab(null);
-        setLookbookOpen(false);
-        setActiveAudioDevice(null);
-        openDressUp(heldItemId);
+        // Something else was opened while he walked over
+        if (!panelOpenRef.current) openCloset({ itemId: heldItemId });
+      },
+      onDressed: (itemIds) => {
+        setChanging(false);
+        const showOff: MerchPart | null = showOffRef.current;
+        const before: string[] | null = fitBeforeRef.current;
+        showOffRef.current = null;
+        fitBeforeRef.current = null;
+        const missing = getSavedFit().some((id) => merchPart(id) && !itemIds.includes(id));
+        if (missing && before) {
+          // Its photos didn't come, so he's back in what he had on
+          setFitsBefore((fits) => (fits[fits.length - 1] === before ? fits.slice(0, -1) : fits));
+          saveFit(before);
+          pushToast("That didn't load. Try it again");
+        } else if (showOff) controllerRef.current?.poseBiggs(SHOW_OFF[showOff], 2.6);
       },
       onBiggsTapped: (at) => {
         onTriggerHaptic?.(10);
@@ -1823,11 +1921,9 @@ export function BiggsRoom3DModal({
     }
   };
 
-  /** Trying on happens in the Dress-Up Game, wearing the piece Biggs is holding. */
+  /** He puts on the piece he's holding, right where he is */
   const handleTryOnSelected = () => {
-    if (!selectedProduct || !onOpenDressUpWithItem) return;
-    onTriggerHaptic?.(10);
-    onOpenDressUpWithItem(selectedProduct.itemId);
+    if (selectedProduct) openCloset({ itemId: selectedProduct.itemId });
   };
 
   const handlePutDownAndRoam = () => {
@@ -1848,19 +1944,20 @@ export function BiggsRoom3DModal({
     controllerRef.current?.toggleHeldItemFlip();
   };
 
+  const bagPiece = (product: ShopProduct, size: string) => {
+    onTriggerHaptic?.(12);
+    const nextBag = addWardrobeItemToStorefrontBag(shopProductToWardrobeItem(product), size, 1);
+    setBagItems(nextBag);
+    controllerRef.current?.setShoppingBagState(getStorefrontBagCount(nextBag), true);
+    pushToast(`Bagged ${product.title} (${formatSizeLabel(product.itemId, size)})`);
+  };
   const handleAddSelectedToBag = () => {
     if (!selectedProduct || !activeVariant || !activeVariant.available) return;
-    onTriggerHaptic?.(12);
-    const wardrobeItem = shopProductToWardrobeItem(selectedProduct);
-    const nextBag = addWardrobeItemToStorefrontBag(wardrobeItem, activeVariant.size, 1);
-    setBagItems(nextBag);
-    const totalCount = getStorefrontBagCount(nextBag);
-    controllerRef.current?.setShoppingBagState(totalCount, true);
+    bagPiece(selectedProduct, activeVariant.size);
     setJustAddedId(selectedProduct.itemId);
     window.setTimeout(() => {
       setJustAddedId((curr) => (curr === selectedProduct.itemId ? null : curr));
     }, 1300);
-    pushToast(`Bagged ${selectedProduct.title} (${formatSizeLabel(selectedProduct.itemId, activeVariant.size)})`);
   };
 
   // Game-style keyboard shortcuts (1/2/3 POV, E Try On, F Flip, Q Put Down & Roam, ←/→ Cycle Piece, Esc Close)
@@ -1889,7 +1986,9 @@ export function BiggsRoom3DModal({
         else if (globeAt !== null) leaveGlobe();
         else if (squadBattleOpen) closeSquadBattle();
         else if (ironMeridianOpen) closeIronMeridian();
-        else closeDressUp();
+        else if (careerTab) setCareerTab(null);
+        else if (isDressUpOpen) closeDressUp();
+        else if (closet) closeCloset();
       }
       return;
     }
@@ -2278,7 +2377,7 @@ export function BiggsRoom3DModal({
           setCareerTab(tab);
         };
 
-        if (quickBooking) return null; // the form has its own way out, and this would sit on his head
+        if (quickBooking || closet || showtime) return null; // these have their own way out, and this would sit on his head
         return (
           <VillaTopHud
             statusText={snapshot.statusText}
@@ -2363,7 +2462,7 @@ export function BiggsRoom3DModal({
       <div
         className={`pointer-events-none fixed ${
           activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-[64px] md:bottom-5'
-        } left-0 right-0 z-20 flex flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
+        } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
         {joystickShown && (
           <VillaJoystick
@@ -2670,21 +2769,19 @@ export function BiggsRoom3DModal({
 
             {/* Tactile Game Action Button Strip */}
             <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
-              {/* Primary action: wear it in the Dress-Up Game */}
-              {onOpenDressUpWithItem && (
-                <button
-                  type="button"
-                  onClick={handleTryOnSelected}
-                  className="group flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-[11px] font-black uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.38)] transition-all cursor-pointer"
-                  title="Try it on in the Dress-Up Game (E)"
-                >
-                  <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-[#071b1d]/20 text-[9px] font-black">
-                    E
-                  </span>
-                  <Shirt className="w-3.5 h-3.5" />
-                  <span>Try On</span>
-                </button>
-              )}
+              {/* Primary action: he puts it on */}
+              <button
+                type="button"
+                onClick={handleTryOnSelected}
+                className="group flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-[11px] font-black uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.38)] transition-all cursor-pointer"
+                title="Put it on him (E)"
+              >
+                <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-[#071b1d]/20 text-[9px] font-black">
+                  E
+                </span>
+                <Shirt className="w-3.5 h-3.5" />
+                <span>Try On</span>
+              </button>
 
               {/* Flip Print (only if reverse print exists & holding) */}
               {selectedSpec.backImageUrl && snapshot.holdingItemId === selectedProduct.itemId && (
@@ -2698,7 +2795,7 @@ export function BiggsRoom3DModal({
                     F
                   </span>
                   <FlipIcon className="w-3.5 h-3.5 text-[#f4d482]" />
-                  <span>{snapshot.holdingItemFlipped ? 'Front' : 'Flip'}</span>
+                  <span>Flip</span>
                 </button>
               )}
 
@@ -2863,7 +2960,91 @@ export function BiggsRoom3DModal({
         ) : null}
       </div>
 
-      {/* DRESS-UP GAME — opens on the spot at the showroom mirror, or from Try On at the rack */}
+      {/* GETTING DRESSED — in the house, at the mirror or wherever he is. Whatever's tapped goes straight onto him */}
+      {closet && !showtime && (
+        <ClosetSheet
+          away={isDressUpOpen}
+          clothes={closetClothes}
+          worn={worn}
+          changing={changing}
+          fit={fitNow}
+          career={careerLive}
+          availableWs={availableWs}
+          job={closet.job}
+          looks={savedLooks}
+          pose={closetPose}
+          bagCount={bagCount}
+          notice={toast}
+          onWear={wearPiece}
+          onWearLook={(look) => wearLook(look.itemIds)}
+          onUndo={
+            fitsBefore.length > 0
+              ? () => {
+                  const back = fitsBefore[fitsBefore.length - 1];
+                  changeFit(back);
+                  setFitsBefore(fitsBefore.slice(0, -1));
+                }
+              : undefined
+          }
+          onSaveLook={() => {
+            onTriggerHaptic?.(10);
+            const look: SavedCustomLook = {
+              id: `look_${Date.now().toString(36)}`,
+              name: `House look ${savedLooks.filter((l) => l.name.startsWith('House look')).length + 1}`,
+              colorwayId: 'emerald',
+              backdropId: 'studio',
+              itemIds: worn,
+              createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+              publishedToVoting: false,
+            };
+            persistSavedLooks([look, ...savedLooks]);
+            pushToast('Saved to your looks');
+          }}
+          onPose={(pose) => {
+            onTriggerHaptic?.(6);
+            setClosetPose(pose);
+            controllerRef.current?.poseBiggs(pose);
+          }}
+          onTurn={(dx) => controllerRef.current?.turnBiggs(dx)}
+          onTurnAround={() => {
+            onTriggerHaptic?.(6);
+            return controllerRef.current?.turnAround() ?? false;
+          }}
+          onCloseUp={(close) => controllerRef.current?.setDressingClose(close)}
+          onRoom={setDressingRoom}
+          camera={
+            <StudioCamera
+              onShoot={() => controllerRef.current?.takePhoto() ?? Promise.resolve(null)}
+              onPhotoOpenChange={setStudioPhotoOpen}
+              onToast={pushToast}
+            />
+          }
+          sizesFor={(itemId) => {
+            const variants = shopProducts.find((p) => p.itemId === itemId)?.variants ?? [];
+            return variants
+              .filter((v, i) => variants.findIndex((other) => other.size === v.size) === i)
+              .map(({ size, available }) => ({ size, available, label: formatSizeLabel(itemId, size) }));
+          }}
+          onAddToBag={(itemId, size) => {
+            const product = shopProducts.find((p) => p.itemId === itemId);
+            if (product) bagPiece(product, size);
+          }}
+          onOpenBag={() => {
+            closeCloset();
+            setBagDrawerOpen(true);
+          }}
+          onStartJob={startJob}
+          onOpenCareer={() => {
+            onTriggerHaptic?.(8);
+            setCareerNotice(null);
+            setCareerTab('quests');
+          }}
+          onFullGame={renderDressUp ? () => openDressUp(null) : undefined}
+          onClose={closeCloset}
+        />
+      )}
+
+      {/* THE WHOLE DRESS-UP GAME — the runway judges, the other models and the lookbook */}
       {dressUp && renderDressUp && (
         <VillaPanel
           title="Biggs's closet"
@@ -2922,6 +3103,8 @@ export function BiggsRoom3DModal({
           hudHidden ||
             libraryAt !== null ||
             globeAt !== null ||
+            closet ||
+            showtime ||
             dressUp ||
             booking ||
             quickBooking ||
@@ -3156,16 +3339,13 @@ export function BiggsRoom3DModal({
               career={careerLive}
               availableWs={availableWs}
               msToBolt={msToNextBolt(careerLive, careerNow)}
-              fitScore={roomFitScore}
-              fitGrade={roomFitGrade}
-              wearingOfficialMerch={roomWearingOfficialMerch}
-              currentFitKey={roomFitKey}
+              fitScore={fitNow.score}
+              fitGrade={fitNow.grade}
+              wearingOfficialMerch={fitNow.merch}
+              currentFitKey={fitNow.key}
               onDragHandle={() => {}}
               notice={careerNotice}
-              onDoJob={(job) => {
-                onTriggerHaptic?.(8);
-                setJobToDress(job);
-              }}
+              onDoJob={(job) => openCloset({ job })}
               onRefill={handleCareerRefill}
               onClaimQuest={handleClaimCareerQuest}
               onBuyUpgrade={handleBuyUpgrade}
@@ -3180,14 +3360,7 @@ export function BiggsRoom3DModal({
                   pushToast(`${drop?.name ?? 'Fame drop'} ready in Dress-Up!`);
                 }
               }}
-              onOpenWardrobe={() => {
-                setCareerTab(null);
-                if (selectedProduct) {
-                  onOpenDressUpWithItem?.(selectedProduct.itemId);
-                } else if (shopProducts[0]) {
-                  onOpenDressUpWithItem?.(shopProducts[0].itemId);
-                }
-              }}
+              onOpenWardrobe={() => openCloset()}
               hasSocialProfile={Boolean(memberHandle?.trim())}
               onOpenSocialApp={() => {
                 setCareerTab(null);
@@ -3216,63 +3389,36 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
-      {/* PICK AN OUTFIT BEFORE THE JOB */}
-      {jobToDress && (
-        <div className="fixed inset-0 z-50">
-          <Suspense fallback={<div className="w-full h-full bg-[#1C1033]" />}>
-            <JobOutfitPicker
-              job={jobToDress}
-              career={careerLive}
-              current={lastJobFit}
-              savedLooks={savedLooks}
-              onStart={(fit) => {
-                onTriggerHaptic?.(10);
-                setLastJobFit(fit);
-                setJobToDress(null);
-                setShowtime({ job: jobToDress, run: 0, fit });
-              }}
-              onOpenCloset={() => {
-                setJobToDress(null);
-                setCareerTab(null);
-                openDressUp(null);
-              }}
-              onTap={() => onTriggerHaptic?.(6)}
-              onClose={() => setJobToDress(null)}
-            />
-          </Suspense>
-        </div>
-      )}
-
-      {/* CAREER SIDEQUEST SHOWTIME MINI-GAME */}
+      {/* A JOB — three poses on his own runway, in what he's wearing */}
       {showtime && (
         <div className="fixed inset-0 z-50">
           <CareerShowtime
             key={`${showtime.job.id}-${showtime.run}`}
             job={showtime.job}
-            figure={
-              <Suspense
-                fallback={
-                  <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/80">
-                    Taking the stage…
-                  </div>
-                }
-              >
-                <LookbookFigureThumb
-                  equippedItems={showtime.fit.equippedItems}
-                  colorwayId={showtime.fit.colorwayId}
-                  modelBaseId={showtime.fit.modelBaseId}
-                  renderHeight={900}
-                  alt="Biggs on stage"
-                />
-              </Suspense>
-            }
+            onStrike={(hit) => controllerRef.current?.strikeOnStage(hit)}
+            onRoom={setDressingRoom}
             onFinish={(poseHits) => handleCareerJob(showtime.job, poseHits, showtime.fit)}
             onTapFeedback={(hit) => onTriggerHaptic?.(hit ? 10 : 4)}
-            onAgain={() => setShowtime((prev) => prev && { ...prev, run: prev.run + 1 })}
-            onClose={() => setShowtime(null)}
+            onAgain={() =>
+              cutTo(() => {
+                controllerRef.current?.startShow();
+                setShowtime((prev) => prev && { ...prev, run: prev.run + 1 });
+              })
+            }
+            onClose={() =>
+              cutTo(() => {
+                controllerRef.current?.endShow();
+                setCloset({ job: null });
+                setShowtime(null);
+              })
+            }
           />
         </div>
       )}
+      <div
+        aria-hidden="true"
+        className={`fixed inset-0 z-[60] bg-[#071B1D] pointer-events-none transition-opacity duration-200 ${blink ? 'opacity-100' : 'opacity-0'}`}
+      />
 
       {/* INTERACTIVE LOOKBOOK MAGAZINE DRAWER — Triggered by tapping the 1F Storefront Shelf Magazine */}
       {lookbookOpen && (
@@ -3290,15 +3436,7 @@ export function BiggsRoom3DModal({
                   onTriggerHaptic?.(8);
                   setLookbookOnCover(false);
                 }}
-                onDressUp={
-                  renderDressUp
-                    ? () => {
-                        onTriggerHaptic?.(8);
-                        setLookbookOpen(false);
-                        openDressUp(null);
-                      }
-                    : undefined
-                }
+                onDressUp={() => openCloset()}
                 onClose={() => {
                   onTriggerHaptic?.(6);
                   setLookbookOpen(false);
@@ -3354,15 +3492,15 @@ export function BiggsRoom3DModal({
                   lockerItemIds={lockerItemIds}
                   currentColorwayId="emerald"
                   currentBackdropId="studio"
-                  currentEquippedItems={[]}
+                  currentEquippedItems={fitPieces}
                   modelBaseId="base-1"
                   onSaveCurrentLook={(name, publishToVoting) => {
                     const created: SavedCustomLook = {
                       id: `look_${Date.now().toString(36)}`,
-                      name: name.trim() || `Showroom Fit (${outfit})`,
+                      name: name.trim() || 'House look',
                       colorwayId: 'emerald',
                       backdropId: 'studio',
-                      itemIds: snapshot.tryingOnItemId ? [snapshot.tryingOnItemId] : [],
+                      itemIds: worn,
                       createdAt: new Date().toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
@@ -3397,43 +3535,16 @@ export function BiggsRoom3DModal({
                   onClearLocker={() => persistLockerIds([])}
                   onTryLockerItem={(item) => {
                     setLookbookOpen(false);
-                    const matchIdx = shopProducts.findIndex((p) => p.itemId === item.id);
-                    if (matchIdx >= 0) {
-                      const prod = shopProducts[matchIdx];
-                      setSelectedProductId(prod.itemId);
-                      setClothingHudActive(true);
-                      controllerRef.current?.holdUpShowroomItem(
-                        toShowroomMerchSpec(prod),
-                        matchIdx
-                      );
-                      pushToast(`Biggs picked up ${prod.title}`);
-                    } else if (onOpenDressUpWithItem) {
-                      onOpenDressUpWithItem(item.id);
-                    }
+                    openCloset({ itemId: item.id });
                   }}
                   onEquipLockerBag={() => {
                     setLookbookOpen(false);
-                    const firstId = lockerItemIds[0];
-                    if (firstId && onOpenDressUpWithItem) {
-                      onOpenDressUpWithItem(firstId);
-                    } else {
-                      pushToast('Head to Dress-Up to wear your full bag');
-                    }
+                    wearLook(lockerItemIds);
                   }}
-                  onOpenFitCheck={() => {
-                    setLookbookOpen(false);
-                    if (selectedProduct) {
-                      onOpenDressUpWithItem?.(selectedProduct.itemId);
-                    } else if (shopProducts[0]) {
-                      onOpenDressUpWithItem?.(shopProducts[0].itemId);
-                    }
-                  }}
+                  onOpenFitCheck={() => openCloset()}
                   onLoadLookToDressUp={(look) => {
                     setLookbookOpen(false);
-                    const wearId =
-                      look.itemIds.find((id) => shopProducts.some((p) => p.itemId === id)) ??
-                      look.itemIds[0];
-                    if (wearId) onOpenDressUpWithItem?.(wearId);
+                    wearLook(look.itemIds);
                   }}
                   onShareLookToSocial={(look) => {
                     setLookbookOpen(false);
