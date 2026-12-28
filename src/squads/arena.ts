@@ -8,7 +8,7 @@ import { softBox } from '../room3d/softBox';
 import { Joiner, lathe, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from './shapes';
 
 /**
- * The field for StarWarfare, out back at Biggs's house: a turf pitch with the house behind the orange end and
+ * The field for Star Struck, out back at Biggs's house: a turf pitch with the house behind the orange end and
  * a stage at the purple end, fenced in down both sides, with festival speakers, planters and low walls to fight around. Everything that stands still is
  * merged into a few meshes so a phone draws it in a handful of calls.
  */

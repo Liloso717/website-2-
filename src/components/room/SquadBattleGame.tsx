@@ -46,7 +46,7 @@ const START: SquadHud = {
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const TONE: Record<Team, string> = { orange: 'text-[#FFB072]', purple: 'text-[#CDB0FF]' };
 
-/** StarWarfare: Orange vs Purple in Biggs's backyard, with Biggs leading Orange. */
+/** Star Struck: Orange vs Purple in Biggs's backyard, with Biggs leading Orange. */
 export const SquadBattleGame: React.FC<SquadBattleGameProps> = ({ onTriggerHaptic, onClose }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<SquadBattle | null>(null);
@@ -175,7 +175,7 @@ export const SquadBattleGame: React.FC<SquadBattleGameProps> = ({ onTriggerHapti
     <section
       role="dialog"
       aria-modal="true"
-      aria-label="StarWarfare: Orange against Purple"
+      aria-label="Star Struck: Orange against Purple"
       className="absolute inset-0 z-[74] overflow-hidden bg-[#2A1B4A] text-white select-none"
       style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
       onContextMenu={(e) => e.preventDefault()}
@@ -325,7 +325,7 @@ export const SquadBattleGame: React.FC<SquadBattleGameProps> = ({ onTriggerHapti
                     className="mt-1 font-display font-extrabold leading-[0.95] tracking-tight bg-gradient-to-r from-[#FFA050] via-[#FFD9BD] to-[#B083FF] bg-clip-text text-transparent"
                     style={{ fontSize: 'min(13.4vw, 15vh, 60px)' }}
                   >
-                    StarWarfare
+                    Star Struck
                   </h2>
                   <p className="mt-2.5 text-[15px] font-semibold text-white/90">
                     {phase === 'failed'

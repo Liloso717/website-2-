@@ -1520,6 +1520,18 @@ export function BiggsRoom3DModal({
       setActivityMode('showroom');
       setCameraPreset('patio');
       controllerRef.current?.goToYard();
+    } else if (place === 'closet') {
+      setActivityMode('window');
+      setCameraPreset('closet');
+      controllerRef.current?.goToCloset();
+    } else if (place === 'roof') {
+      setActivityMode('window');
+      setCameraPreset('roof');
+      controllerRef.current?.goToStudio('roof');
+    } else if (place === 'front') {
+      setActivityMode('showroom');
+      setCameraPreset('front-door');
+      controllerRef.current?.goToFrontDoor();
     } else if (place === 'museum') {
       setActivityMode('window');
       setCameraPreset('photos');
@@ -1718,7 +1730,7 @@ export function BiggsRoom3DModal({
     },
     {
       id: 'squads',
-      label: 'StarWarfare',
+      label: 'Star Struck',
       icon: Swords,
       onPick: () => {
         setClothingHudActive(false);
@@ -2441,7 +2453,17 @@ export function BiggsRoom3DModal({
                 className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
               >
                 <Swords className="w-5 h-5" />
-                Play StarWarfare
+                Play Star Struck
+              </button>
+            )}
+            {snapshot.place === 'closet' && !snapshot.isMoving && !placesOpen && (
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.goToCloset()}
+                className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
+              >
+                <Shirt className="w-5 h-5" />
+                Dress up
               </button>
             )}
             {onManCaveSofa && ironMeridianUp && !placesOpen && (
@@ -2494,7 +2516,7 @@ export function BiggsRoom3DModal({
       {/* DRESS-UP GAME — opens on the spot at the showroom mirror, or from Try On at the rack */}
       {dressUp && renderDressUp && (
         <VillaPanel
-          title="Dress up at the mirror"
+          title="Biggs's closet"
           label="Dress-Up Game"
           fullscreen={dressUpFullscreen}
           onClose={closeDressUp}
@@ -2733,7 +2755,7 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
-      {/* STARWARFARE: ORANGE VS PURPLE, OUT IN THE BACKYARD */}
+      {/* STAR STRUCK: ORANGE VS PURPLE, OUT IN THE BACKYARD */}
       {squadBattleOpen && (
         <div className="fixed inset-0 z-50">
           <Suspense fallback={<div className="w-full h-full bg-[#2A1B4A]" />}>

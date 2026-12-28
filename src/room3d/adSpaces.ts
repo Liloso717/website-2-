@@ -4,7 +4,7 @@
  */
 
 /** The places in and around the villa that brands can rent */
-export type VillaAdSpaceId = 'billboard' | 'street-sign' | 'studio-banner';
+export type VillaAdSpaceId = 'billboard' | 'street-sign' | 'studio-banner' | 'shop-tv';
 
 export interface VillaAdSpace {
   id: VillaAdSpaceId;
@@ -38,9 +38,17 @@ export const VILLA_AD_SPACES: VillaAdSpace[] = [
     id: 'studio-banner',
     label: 'Studio Banner',
     placement: 'Villa Studio Banner',
-    where: 'On the UGC studio wall, above the ball pit and pool.',
+    where: 'On the UGC studio wall, above the pool.',
     width: 1280,
     height: 480,
+  },
+  {
+    id: 'shop-tv',
+    label: 'TV Ad',
+    placement: 'Villa TV Ad',
+    where: 'On the shop TVs and the big screen by the pool, right before the show starts.',
+    width: 960,
+    height: 540,
   },
 ];
 

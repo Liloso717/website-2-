@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { DEEPER, FRONT_DOOR } from './houseSize';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import bedroomArtUrl from '../assets/images/villa_bedroom_art_900.webp';
 import bedroomPosterUrl from '../assets/images/villa_bedroom_poster_1000.webp';
@@ -121,11 +122,10 @@ export function buildBrandDecor(): THREE.Group {
   const mat = buildSealMat(2.5);
   mat.position.set(2.75, 0.067, -0.1);
 
-  // Turned so it reads upright from the villa's front-left opening view
+  // In the middle of the walkway, read as you come up to the front door
   const seal = new THREE.Group();
   seal.add(buildDrivewaySeal(2.7));
-  seal.position.set(-3.05, 0.036, 5.05);
-  seal.rotation.y = -0.4;
+  seal.position.set(FRONT_DOOR.x, 0.076, 5.15 + DEEPER);
 
   decor.add(art, mat, seal);
   return decor;

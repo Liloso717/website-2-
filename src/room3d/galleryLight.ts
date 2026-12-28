@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { DEEPER } from './houseSize';
 
 /**
  * The museum is kept dark, with a spotlight on every picture and screen. The house's own lights reach
@@ -17,10 +18,12 @@ export interface GalleryLamp {
   /** Half the width of its beam, in radians */
   spread: number;
   power: number;
-  wall: 'back' | 'art' | 'side';
+  wall: 'back' | 'art' | 'side' | 'front';
 }
 
 const LAMP_Y = 6.36;
+/** Where the big pictures hang along the new half of the museum's side wall */
+export const FRONT_PICTURES_Z = [0.95, 2.35, 5.05];
 const back = (x: number, y: number, spread: number, power: number, fromX = x): GalleryLamp => ({
   from: [fromX, LAMP_Y, -2.4],
   to: [x, y, -3.61],
@@ -50,6 +53,8 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   ].map(
     ([fromZ, z]): GalleryLamp => ({ from: [-1.95, LAMP_Y, fromZ], to: [-0.85, 5.2, z], spread: 0.32, power: 1.3, wall: 'side' })
   ),
+  // Big pictures along the new half
+  ...FRONT_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.42, power: 1.55, wall: 'front' })),
 ];
 
 const glsl = (n: number) => n.toFixed(4);
@@ -78,7 +83,7 @@ const lighting = (daylight: number) => `
     // Where this is in the house
     vec3 at = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
     float room = smoothstep(-0.55, -0.82, at.x) * step(-6.75, at.x) * step(3.52, at.y) * step(at.y, 6.62)
-      * (1.0 - smoothstep(at.x < -3.47 ? 0.92 : -0.36, at.x < -3.47 ? 1.02 : -0.26, at.z));
+      * (1.0 - smoothstep(at.x < -3.47 ? 0.92 : ${glsl(DEEPER - 0.36)}, at.x < -3.47 ? 1.02 : ${glsl(DEEPER - 0.26)}, at.z));
     if (room > 0.0) {
       vec3 facing = inverseTransformDirection(normal, viewMatrix);
       float lit = 0.0;
@@ -90,6 +95,9 @@ ${lampCode('art')}
       }
       if (at.x > -2.3) {
 ${lampCode('side')}
+      }
+      if (at.x > -2.6 && at.z > 0.0) {
+${lampCode('front')}
       }
       vec3 spotlit = outgoingLight * ${glsl(daylight)} + diffuseColor.rgb * vec3(1.0, 0.86, 0.66) * lit;
       outgoingLight = mix(outgoingLight, spotlit, room);

@@ -21,16 +21,30 @@ import { getMerchCutout } from '../dressup/utils/merchCutouts';
 
 export interface MerchRackHandle {
   group: THREE.Group;
+  /** Hangs the store's pieces. Straight away in the shop, and when he first goes upstairs for the closet */
+  load: () => void;
   /** Lets the clothes sway; call once per frame. */
   update: (elapsed: number) => void;
   dispose: () => void;
 }
 
+interface RackOptions {
+  /** Half as long as the rail */
+  half: number;
+  tops: number;
+  bottoms: number;
+  /** Pieces to leave for the other rack, so the two don't hang the same ones */
+  skipTops: number;
+  skipBottoms: number;
+  /** Largest side of each picture, in pixels */
+  px: number;
+  /** Just the rail, for inside a closet */
+  bare: boolean;
+}
+const SHOP_RACK: RackOptions = { half: 0.64, tops: 3, bottoms: 2, skipTops: 0, skipBottoms: 0, px: 512, bare: false };
+export const CLOSET_RAIL: RackOptions = { half: 0.86, tops: 4, bottoms: 3, skipTops: 3, skipBottoms: 2, px: 320, bare: true };
+
 const RAIL_Y = 1.84;
-const HALF_WIDTH = 0.64;
-const TOP_SPOTS = 3;
-const BOTTOM_SPOTS = 2;
-const SPOTS = TOP_SPOTS + BOTTOM_SPOTS;
 /** Clothes are turned towards the front so the prints can be seen, like a rack being browsed. */
 const BROWSE_ANGLE = -0.32;
 const COLS = 12;
@@ -140,11 +154,11 @@ function plainTee(color: string): HTMLCanvasElement {
   return c;
 }
 
-function loadArtwork(src: string): Promise<HTMLCanvasElement | null> {
+function loadArtwork(src: string, px: number): Promise<HTMLCanvasElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight, 1));
+      const scale = Math.min(1, px / Math.max(img.naturalWidth, img.naturalHeight, 1));
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * scale));
       c.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -157,7 +171,7 @@ function loadArtwork(src: string): Promise<HTMLCanvasElement | null> {
 }
 
 /** Tops first, then bottoms, skipping sold-out pieces and repeats of the same name. */
-function choosePieces(products: ShopProduct[]): { tops: ShopProduct[]; bottoms: ShopProduct[] } {
+function choosePieces(products: ShopProduct[], { tops: topSpots, bottoms: bottomSpots, skipTops, skipBottoms }: RackOptions): { tops: ShopProduct[]; bottoms: ShopProduct[] } {
   const seen = new Set<string>();
   const tops: ShopProduct[] = [];
   const bottoms: ShopProduct[] = [];
@@ -182,7 +196,9 @@ function choosePieces(products: ShopProduct[]): { tops: ShopProduct[]; bottoms: 
   for (const p of spares) {
     (shopProductToWardrobeItem(p).category === 'bottoms' ? bottoms : tops).push(p);
   }
-  return { tops: tops.slice(0, TOP_SPOTS), bottoms: bottoms.slice(0, BOTTOM_SPOTS) };
+  // Round to the start again if the store runs out
+  const take = (list: ShopProduct[], skip: number, count: number) => [...list.slice(skip), ...list.slice(0, skip)].slice(0, count);
+  return { tops: take(tops, skipTops, topSpots), bottoms: take(bottoms, skipBottoms, bottomSpots) };
 }
 
 function priceText(p: ShopProduct): string {
@@ -192,7 +208,9 @@ function priceText(p: ShopProduct): string {
   return live.some((v) => v.price > low) ? `from ${label}` : label;
 }
 
-export function buildMerchRack(): MerchRackHandle {
+export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandle {
+  const { half: HALF_WIDTH, bare, px } = options;
+  const SPOTS = options.tops + options.bottoms;
   const group = new THREE.Group();
   const textures: THREE.Texture[] = [];
   let disposed = false;
@@ -231,6 +249,10 @@ export function buildMerchRack(): MerchRackHandle {
   rail.rotation.z = Math.PI / 2;
   [-1, 1].forEach((s) => {
     add(group, new THREE.SphereGeometry(0.03, 14, 10), chrome, s * (HALF_WIDTH + 0.07), RAIL_Y, 0);
+    if (bare) {
+      add(group, new THREE.CylinderGeometry(0.009, 0.009, 0.2, 8), chrome, s * (HALF_WIDTH - 0.1), RAIL_Y + 0.1, 0); // up to the shelf
+      return;
+    }
     add(group, new THREE.CylinderGeometry(0.019, 0.019, RAIL_Y - 0.1, 14), chrome, s * HALF_WIDTH, (RAIL_Y + 0.1) / 2, 0);
     const foot = add(group, new THREE.CylinderGeometry(0.019, 0.019, 0.56, 12), chrome, s * HALF_WIDTH, 0.1, 0);
     foot.rotation.x = Math.PI / 2;
@@ -239,7 +261,7 @@ export function buildMerchRack(): MerchRackHandle {
       wheel.rotation.z = Math.PI / 2;
     });
   });
-  add(group, new THREE.BoxGeometry(HALF_WIDTH * 2, 0.03, 0.4), oak, 0, 0.135, 0);
+  if (!bare) add(group, new THREE.BoxGeometry(HALF_WIDTH * 2, 0.03, 0.4), oak, 0, 0.135, 0);
 
   // ---------- Shopping bags on the shelf ----------
   const bag = (x: number, turn: number, w: number, h: number, color: string, ink: string) => {
@@ -271,10 +293,14 @@ export function buildMerchRack(): MerchRackHandle {
     });
     group.add(b);
   };
-  bag(0.28, -0.18, 0.22, 0.27, '#17757a', '#ffffff');
-  bag(0.50, 0.16, 0.18, 0.21, '#f4f1ea', '#17757a');
+  if (!bare) {
+    bag(0.28, -0.18, 0.22, 0.27, '#17757a', '#ffffff');
+    bag(0.50, 0.16, 0.18, 0.21, '#f4f1ea', '#17757a');
+    buildSign();
+  }
 
   // ---------- Sign on top ----------
+  function buildSign() {
   const sign = document.createElement('canvas');
   sign.width = 512;
   sign.height = 150;
@@ -295,6 +321,7 @@ export function buildMerchRack(): MerchRackHandle {
     const face = add(group, new THREE.PlaneGeometry(0.71, 0.208), signMat, 0, RAIL_Y + 0.235, side * 0.0105, false);
     if (side < 0) face.rotation.y = Math.PI;
   });
+  }
 
   // ---------- Hangers and clothes ----------
   const hookGeo = new THREE.TorusGeometry(0.027, 0.0045, 6, 18, Math.PI * 1.35);
@@ -379,7 +406,9 @@ export function buildMerchRack(): MerchRackHandle {
     hanger.add(cloth);
     group.add(hanger);
     const spot = { hanger, cloth };
-    dress(spot, i, plainTee(teeColors[i % teeColors.length]), TOP_SIZE, false);
+    // In the closet the rail stays bare until the real pieces are in
+    if (bare) hanger.visible = false;
+    else dress(spot, i, plainTee(teeColors[i % teeColors.length]), TOP_SIZE, false);
     return spot;
   });
 
@@ -394,16 +423,21 @@ export function buildMerchRack(): MerchRackHandle {
       product.itemId,
       `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=720`
     );
-    const art = cut ? await loadArtwork(cut) : null;
+    const art = cut ? await loadArtwork(cut, px) : null;
     if (disposed || !art) return;
+    spot.hanger.visible = true;
     const max = isBottom ? MAX_SIZE[kind.merchCategory ?? ''] ?? MAX_SIZE.shorts : TOP_SIZE;
     dress(spot, index, art, max, isBottom);
   };
 
-  void getShopCatalog()
+  let asked = false;
+  const load = () => {
+    if (asked) return;
+    asked = true;
+    void getShopCatalog()
     .then(async ({ products }) => {
       if (disposed) return;
-      const { tops, bottoms } = choosePieces(products);
+      const { tops, bottoms } = choosePieces(products, options);
       // One at a time, so a phone isn't cutting out seven photos at once
       for (const [i, p] of [...tops, ...bottoms].entries()) {
         if (disposed) return;
@@ -411,9 +445,12 @@ export function buildMerchRack(): MerchRackHandle {
       }
     })
     .catch(() => undefined);
+  };
+  if (!bare) load();
 
   return {
     group,
+    load,
     update: (elapsed) => {
       spots.forEach((s, i) => {
         s.cloth.rotation.x = Math.sin(elapsed * 1.1 + i * 0.9) * 0.012;

@@ -15,7 +15,19 @@ MOVES = [
     # The man cave: the sofa faces its TV, with the dice either side of the view
     ("studio.glb", "cave-sofa", (-2.36, 0.0, -0.75), (-0.9, 1.2, 0.05), 90, (-1.62, -0.38), (-0.32, 0, -0.38)),
     ("studio.glb", "cave-die-near", (-2.4, 0.0, -1.1), (-1.8, 0.6, -0.9), 0, (0, 0), (0.88, 0, 0.6)),
+    # The house grew: the pit went into the tall hall, and the bowl got bigger, out in the open where the pit was
+    ("studio.glb", "pit-gone", (-6.6, 0.0, -1.0), (-4.7, 0.7, 1.0), "drop", None, None),
+    ("studio.glb", "ring-light", (-4.4, 0.0, 0.6), (-3.6, 2.3, 1.3), 0, (0, 0), (0.3, 0, 5.82)),
+    ("studio.glb", "bowl", (-3.7, 0.0, -1.3), (-2.36, 1.4, 0.05), "grow", (-2.98, 0.06, -0.62, 1.5), (-2.27, 0, 0.67)),
+    # The front door is one that opens now, a lamp makes way for the walkway, and so does the supercar
+    ("outside.glb", "door-gone", (-2.5, 0.1, 0.34), (-1.3, 2.65, 0.46), "drop", None, None),
+    ("outside.glb", "walk-lamp", (-1.1, 0.0, 3.75), (-0.8, 0.7, 4.1), 0, (0, 0), (-2.05, 0, 0)),
+    ("outside.glb", "tuft-near", (-0.7, 0.0, 2.1), (0.2, 0.7, 2.9), 0, (0, 0), (0.65, 0, -0.25)),
+    ("outside.glb", "tuft-mid", (0.7, 0.0, 2.6), (1.5, 0.7, 3.3), 0, (0, 0), (0.5, 0, 0)),
+    ("outside.glb", "supercar", (-2.1, 0.0, 2.95), (0.5, 1.1, 6.2), 0, (0, 0), (1.32, 0, 0.1)),
     ("studio.glb", "cave-dice-far", (-1.3, 0.0, -1.1), (-0.85, 1.0, -0.9), 0, (0, 0), (-0.12, 0, -0.32)),
+    # The bowl and the pit are one thing now, drawn in buildUgcStudio.ts
+    ("studio.glb", "bowl-gone", (-6.3, -0.04, -0.95), (-4.2, 1.95, 1.05), "drop", None, None),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
@@ -79,9 +91,19 @@ if __name__ == "__main__":
             np.maximum.at(high, label, points)
             middle = (low + high) / 2
             shifted, turned = points.copy(), normal.astype(float)
-            for _, title, lo, hi, turn, (px, pz), shift in todo:
+            for _, title, lo, hi, turn, pivot, shift in todo:
+                px, pz = pivot if isinstance(pivot, tuple) and len(pivot) == 2 else (pivot, None)
                 pick = ((middle >= lo) & (middle <= hi)).all(1)[label]
                 if not pick.any():
+                    continue
+                if turn == "drop":
+                    # Shrunk to nothing, under the floor
+                    shifted[pick] = (np.array(lo) + np.array(hi)) / 2 * [1, 0, 1] + [0, -0.05, 0]
+                    print(name, title, node["name"], int(pick.sum()), "points gone")
+                    continue
+                if turn == "grow":
+                    shifted[pick] = (points[pick] - [px[0], px[1], px[2]]) * px[3] + [px[0], px[1], px[2]] + shift
+                    print(name, title, node["name"], int(pick.sum()), "points grown")
                     continue
                 c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
                 x, z = points[pick, 0] - px, points[pick, 2] - pz

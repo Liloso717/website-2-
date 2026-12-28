@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 
-/** Shapes shared by Biggs's backyard at the house and the StarWarfare field. */
+/** Shapes shared by Biggs's backyard at the house and the Star Struck field. */
 
 export const TEAM_HEX = { orange: 0xff7a1a, purple: 0x8b3dff } as const;
 
@@ -152,7 +152,7 @@ export function palm(rand: () => number, solid: Joiner, green: Joiner, x: number
   for (let n = 0; n < 4; n++) solid.add(place(new THREE.SphereGeometry(0.13 * size, 10, 8), top.x + Math.cos(n * 1.6) * 0.22 * size, top.y - 0.16 * size, top.z + Math.sin(n * 1.6) * 0.22 * size), tint(0x6b4a2c));
 }
 
-/** The StarWarfare sign, orange running into purple */
+/** The Star Struck sign, orange running into purple */
 export function paintGameSign(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = 1024;
@@ -173,6 +173,6 @@ export function paintGameSign(): HTMLCanvasElement {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '900 124px "Arial Black", Arial, sans-serif';
-  g.fillText('STARWARFARE', c.width / 2, c.height * 0.54, c.width * 0.9);
+  g.fillText('STAR STRUCK', c.width / 2, c.height * 0.54, c.width * 0.9);
   return c;
 }

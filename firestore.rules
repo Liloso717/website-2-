@@ -598,7 +598,7 @@ service cloud.firestore {
              data.keys().hasOnly([
                'spaceId', 'brandName', 'tagline', 'websiteUrl', 'imageDataUrl', 'endsOn', 'updatedAt'
              ]) &&
-             data.spaceId in ['billboard', 'street-sign', 'studio-banner'] &&
+             data.spaceId in ['billboard', 'street-sign', 'studio-banner', 'shop-tv'] &&
              data.brandName is string && data.brandName.size() > 0 && data.brandName.size() <= 60 &&
              (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 110)) &&
              (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 240 && data.websiteUrl.matches('^https?://.*'))) &&

@@ -1,0 +1,99 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
+ * How far the front of the house has moved out, in metres. The back wall, the stairs and the yard behind them stayed
+ * where they were, so every room is about twice as deep. Anything at the front, or out on the driveway, is this much further on.
+ */
+export const DEEPER = 6;
+
+/** The entry hall between the shop and the studio, behind the front door: x0, x1, z0, z1 */
+export const HALL = { x0: -3.19, x1: -0.81, z0: 2.1, z1: 6.07 };
+/** The doorways from the hall into the shop and the studio, across from each other */
+export const HALL_DOORWAY = { z0: 3.45, z1: 4.75, top: 2.35 };
+/** The front door, and the doorway it stands in */
+export const FRONT_DOOR = { x: -1.9, z: 0.3 + DEEPER, width: 1.12, top: 2.6 };
+/** Upstairs, a second way through from the loft to the museum */
+export const LANDING_DOORWAY = { z0: 3.1, z1: 4.4 };
+
+export interface Rect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+/** Biggs's walk-in closet, in the front corner of the loft. You go in on the left, through `door`, and the mirror's at the other end */
+export const CLOSET = { x0: 3.3, x1: 5.62, z0: 5.32, z1: 7.64, floor: 3.6, height: 2.44, door: { z0: 5.98, z1: 7.18, top: 2.14 }, mirrorZ: 6.56 };
+
+/** The tall hall at the front of the studio, open from its floor to the roof */
+export const TALL_HALL: Rect = { x0: -6.6, x1: -3.45, z0: 1.15, z1: 1.2 + DEEPER };
+/**
+ * The giant bowl of cereal he dives into, let into the tall hall's floor: `r` across half its rim, `rim` how high that
+ * is, `milk` how high the milk comes. It's eight feet deep, so he goes right under. Nothing below the milk can be seen,
+ * so nothing down there is drawn.
+ */
+export const BOWL = { x: -5.3, z: 4.62, r: 1.25, rim: 1.0, milk: 0.62 };
+/** The high dive over it. He stands on it at `y` and walks out to `tip` */
+export const DIVE = { x: BOWL.x, z: 1.95, y: 4.3, tip: 3.75 };
+
+/** What's left of a floor once a hole is cut out of it */
+export function around(whole: Rect, hole: Rect): Rect[] {
+  const { x0, x1, z0, z1 } = whole;
+  const h = { x0: Math.max(x0, hole.x0), x1: Math.min(x1, hole.x1), z0: Math.max(z0, hole.z0), z1: Math.min(z1, hole.z1) };
+  if (h.x0 >= h.x1 || h.z0 >= h.z1) return [whole];
+  return [
+    { x0, x1, z0, z1: h.z0 },
+    { x0, x1, z0: h.z1, z1 },
+    { x0, x1: h.x0, z0: h.z0, z1: h.z1 },
+    { x0: h.x1, x1, z0: h.z0, z1: h.z1 },
+  ].filter((r) => r.x1 - r.x0 > 0.001 && r.z1 - r.z0 > 0.001);
+}
+
+export interface Opening {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+/** Windows in the back wall, looking out at the pool, the stage and the field */
+export const BACK_WINDOWS: Record<'shop' | 'studio' | 'landing', Opening> = {
+  /** Up over the lockers */
+  shop: { x0: 0.95, x1: 5.45, y0: 2.3, y1: 3.04 },
+  /** Over the indoor pool, onto the outdoor one */
+  studio: { x0: -6.35, x1: -4.42, y0: 0.95, y1: 2.12 },
+  /** At the top of the stairs */
+  landing: { x0: -0.36, x1: 0.84, y0: 4.3, y1: 6.3 },
+};
+
+/** A wall with openings cut out of it, as the fewest pieces that don't have to be clever */
+export function wallPieces(wall: Opening, openings: Opening[]): Opening[] {
+  const xs = [...new Set([wall.x0, wall.x1, ...openings.flatMap((o) => [o.x0, o.x1])])].filter((x) => x >= wall.x0 && x <= wall.x1).sort((a, b) => a - b);
+  const pieces: Opening[] = [];
+  for (let i = 0; i < xs.length - 1; i++) {
+    const [x0, x1] = [xs[i], xs[i + 1]];
+    const mid = (x0 + x1) / 2;
+    let y = wall.y0;
+    openings
+      .filter((o) => mid > o.x0 && mid < o.x1)
+      .sort((a, b) => a.y0 - b.y0)
+      .forEach((o) => {
+        if (o.y0 > y) pieces.push({ x0, x1, y0: y, y1: Math.min(o.y0, wall.y1) });
+        y = Math.max(y, o.y1);
+      });
+    if (y < wall.y1) pieces.push({ x0, x1, y0: y, y1: wall.y1 });
+  }
+  return pieces;
+}
+
+/** Up on the roof: the deck's floor, the hatch the steps come up through, and the steps from the loft */
+export const ROOF = {
+  y: 7.18,
+  deck: { x0: 1.5, x1: 5.9, z0: -3.6, z1: 2.6 },
+  hatch: { x0: -0.5, x1: 0.62, z0: 0.62, z1: 2.5 },
+  steps: { x: 0.06, foot: 3.0, head: 0.95 },
+  /** Where he sits, looking out over the pool and the field */
+  seat: { x: 3.7, z: 0.35 },
+};

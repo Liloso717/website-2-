@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
+import { BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -21,32 +22,57 @@ const CELL = 0.12;
 const BODY = 0.13;
 const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; y: number }> = {
   // The shop, plus the UGC studio on the left and the backyard, reached by the strip of floor behind the stairs
-  downstairs: { x0: -6.45, x1: 5.25, z0: YARD_EDGE_Z, z1: 1.4, y: 0.06 },
-  // The loft, plus the museum on the left, reached by the strip of floor behind the stairs
-  upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4, y: 3.6 },
+  downstairs: { x0: -6.45, x1: 5.25, z0: YARD_EDGE_Z, z1: 6.35 + DEEPER, y: 0.06 },
+  // The loft, plus the museum on the left, reached by the strip of floor behind the stairs or the doorway further on
+  upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4 + DEEPER, y: 3.6 },
 };
 /** Left of this is mostly wall and stairs, with the museum and the studio beyond */
 const LOFT_X = 0.9;
 /** Walls, glass and gaps in the floor: x0, x1, z0, z1 */
 const SOLID: Record<NavFloor, [number, number, number, number][]> = {
   downstairs: [
-    [-0.52, 0.56, -1.25, 1.55], // stairs, up to where he can walk under them
-    [-0.80, -0.52, -2.72, 1.55], // wall between shop and studio, with wide rear doorway
-    [-3.3, -0.52, -0.04, 1.55], // front door recess
-    [-6.9, -3.2, 1.12, 1.55], // studio front glass
+    [-0.4, 0.62, -1.25, 0.74], // stairs, up to where he can walk under them
+    // Wall between the shop, and the studio and entry hall, with a doorway at the back and one further on
+    [-0.80, -0.52, -2.72, HALL_DOORWAY.z0],
+    [-0.80, -0.52, HALL_DOORWAY.z1, 1.85 + DEEPER],
+    [-3.3, -0.7, HALL.z0 - 0.14, HALL.z0 + 0.42], // back of the entry hall, and its table
+    [-3.31, -3.17, HALL.z0 - 0.1, HALL_DOORWAY.z0],
+    [-3.31, -3.17, HALL_DOORWAY.z1, 1.3 + DEEPER],
+    [-3.2, -2.62, HALL.z1 - 0.72, HALL.z1], // the hall's plant
+    // Either side of the front door
+    [-3.3, FRONT_DOOR.x - FRONT_DOOR.width / 2 + 0.02, FRONT_DOOR.z - 0.26, FRONT_DOOR.z + 0.06],
+    [FRONT_DOOR.x + FRONT_DOOR.width / 2 - 0.02, -0.5, FRONT_DOOR.z - 0.26, FRONT_DOOR.z + 0.06],
+    [-6.9, -3.2, 1.12 + DEEPER, 1.32 + DEEPER], // tall hall's windows
+    [-0.86, 6.2, 1.66 + DEEPER, 1.92 + DEEPER], // shop windows
+    [BOWL.x - BOWL.r, BOWL.x + BOWL.r, BOWL.z - BOWL.r, BOWL.z + BOWL.r], // giant bowl of cereal
+    [DIVE.x - 0.6, DIVE.x + 0.75, DIVE.z - 0.65, DIVE.z + 0.55], // high dive
+    // Out front: planters, cars, mailbox and signs
+    [-3.06, -2.58, 0.96 + DEEPER, 1.44 + DEEPER],
+    [-1.2, -0.72, 0.96 + DEEPER, 1.44 + DEEPER],
+    [-7.6, -4.85, 2.6 + DEEPER, 5.95 + DEEPER],
+    [-5.75, -3.55, 1.5 + DEEPER, 4.9 + DEEPER],
+    [-0.75, 1.85, 3.1 + DEEPER, 6.3 + DEEPER],
+    [2.3, 2.7, 5.35 + DEEPER, 5.75 + DEEPER],
+    [4.85, 6.1, 3.0 + DEEPER, 3.65 + DEEPER],
+    [4.9, 7, 5.3 + DEEPER, 6.5 + DEEPER],
     ...YARD_SOLID, // back wall, and the cover in the yard
   ],
   upstairs: [
-    [-0.35, 0.72, -2.82, 1.55], // stairwell, leaving a wide open aisle beside the loft sofa
-    [-0.78, -0.56, -2.78, 1.55], // wall between loft and museum, with wide rear doorway
-    [-3.52, -0.56, -0.32, 1.55], // balcony
-    [-6.9, -3.5, 1.0, 1.55], // museum front glass
+    [-0.35, 0.82, -2.82, 0.44], // stairwell, leaving a wide open aisle beside the loft sofa
+    [-0.80, -0.56, -2.78, LANDING_DOORWAY.z0], // wall between loft and museum, with a doorway at the back and one further on
+    [-0.80, -0.56, LANDING_DOORWAY.z1, 1.6 + DEEPER],
+    [-3.52, -0.56, -0.38 + DEEPER, 1.6 + DEEPER], // balcony
+    [-6.9, -3.42, 0.94, 1.6 + DEEPER], // museum windows, and the drop into the tall hall beyond them
+    [-0.6, 0.55, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
+    [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror
   ],
 };
 
 export interface VillaNav {
+  /** As far as he can go on a floor */
+  bounds: (floor: NavFloor) => { x0: number; x1: number; z0: number; z1: number };
   contains: (floor: NavFloor, x: number, z: number) => boolean;
   /** Nothing in the way here */
   isOpen: (floor: NavFloor, x: number, z: number) => boolean;
@@ -223,6 +249,7 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
   };
 
   return {
+    bounds: (floor) => AREAS[floor],
     contains: (floor, x, z) => {
       const a = AREAS[floor];
       const inside = x >= a.x0 - 0.2 && x <= a.x1 + 0.2 && z >= a.z0 - 0.2 && z <= a.z1 + 0.15;

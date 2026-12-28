@@ -187,7 +187,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   // Parked foreground-center on cobblestone driveway with clean gap (IMG_4312!)
   // =========================================================
   const supercar = new THREE.Group();
-  supercar.position.set(-0.72, 0.02, 4.65);
+  supercar.position.set(0.6, 0.02, 4.75);
   supercar.rotation.y = 0.58;
   supercar.userData.carName = 'Turquoise Supercar';
 

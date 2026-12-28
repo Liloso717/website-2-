@@ -25,6 +25,9 @@ import tigerAirportUrl from '../assets/images/lookbook/tiger-airport.webp';
 import flameAirportUrl from '../assets/images/lookbook/flame-airport.webp';
 import blackWhiteUrl from '../assets/images/lookbook/black-white.webp';
 import figureUrl from '../assets/images/lookbook/figure.webp';
+import tigerHoodieUrl from '../assets/images/lookbook/tiger-hoodie.webp';
+import raceStandUrl from '../assets/images/lookbook/race-stand.webp';
+import snakeFurUrl from '../assets/images/lookbook/snake-fur.webp';
 import jewelCrownUrl from '../assets/images/art/jewel-crown.webp';
 import jewelPendantUrl from '../assets/images/art/jewel-pendant.webp';
 import jewelRingUrl from '../assets/images/art/jewel-ring.webp';
@@ -35,6 +38,7 @@ import onsetUrl from '../assets/images/villa_photo_onset.webp';
 import portraitUrl from '../assets/images/villa_photo_portrait.webp';
 import sessionUrl from '../assets/images/villa_photo_session.webp';
 import turntableUrl from '../assets/images/villa_photo_turntable.webp';
+import { FRONT_PICTURES_Z } from './galleryLight';
 import type { CameraPreset } from './types';
 
 export interface MuseumPhotoSpec {
@@ -85,6 +89,24 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
     at: [-4.02, 5.02, BACK_Z],
     turn: 0,
   },
+  // Along the side wall in the new half
+  ...(
+    [
+      ['lookbook-tiger-hoodie', tigerHoodieUrl, 'Tiger Hoodie', 'W Club Lookbook'],
+      ['lookbook-race-stand', raceStandUrl, 'Race Day', 'W Club Lookbook'],
+      ['lookbook-snake-fur', snakeFurUrl, 'Snake Print and Fur', 'W Club Lookbook'],
+    ] as const
+  ).map(
+    ([item, url, title, note], i): MuseumPhotoSpec => ({
+      item,
+      url,
+      title,
+      note,
+      size: [0.93, 1.24],
+      at: [-0.85, 5.1, FRONT_PICTURES_Z[i]],
+      turn: -Math.PI / 2,
+    })
+  ),
   // The art wall, written by scripts/house/hang_art_wall.py
   {
     item: 'art-peace-suit',

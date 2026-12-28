@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
 import { ART_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
+import { DEEPER, LANDING_DOORWAY } from './houseSize';
 import { standIn } from './detailedRooms';
 import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
 import { gridCrop, quads, type Quad } from './quads';
@@ -113,32 +114,36 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
 
   // Shell. The doorway to the loft is the gap at the back of the right-hand wall
   box(6.15, 3.05, 0.2, mats.concrete, -3.82, 5.08, -3.76, walls);
-  box(0.2, 3.05, 4.75, mats.concrete, -6.8, 5.08, -1.35, walls);
+  box(0.2, 3.05, 4.75 + DEEPER, mats.concrete, -6.8, 5.08, -1.35 + DEEPER / 2, walls);
   box(3.36, 2.98, 0.04, plaster, -5.12, 5.08, -3.63, walls);
   box(2.66, 2.98, 0.04, green, -2.12, 5.08, -3.63, walls);
   box(0.03, 2.98, 4.6, plaster, -6.685, 5.08, -1.35, walls);
-  box(0.05, 2.98, 2.62, green, -0.825, 5.08, -1.59, walls);
+  box(0.05, 2.98, 2.9 + LANDING_DOORWAY.z0, green, -0.825, 5.08, (LANDING_DOORWAY.z0 - 2.9) / 2, walls);
+  box(0.05, 2.98, -0.28 + DEEPER - LANDING_DOORWAY.z1, green, -0.825, 5.08, (-0.28 + DEEPER + LANDING_DOORWAY.z1) / 2, walls);
+  box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, green, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
   box(0.05, 0.84, 0.72, green, -0.825, 6.15, -3.26, walls);
   box(0.1, 2.98, 0.75, plaster, -3.45, 5.08, -3.3, walls);
   box(3.3, 0.05, 4.65, mats.oak, -5.12, 3.575, -1.35);
-  box(2.75, 0.05, 3.35, mats.oak, -2.14, 3.575, -2.0);
+  box(2.75, 0.05, 3.35 + DEEPER, mats.oak, -2.14, 3.575, -2.0 + DEEPER / 2);
+  box(0.42, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, mats.oak, -0.58, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
   box(0.42, 0.05, 0.82, mats.oak, -0.58, 3.575, -3.35);
-  add(new THREE.BoxGeometry(6.1, 0.05, 4.7), plaster, -3.8, 6.57, -1.35, walls);
+  add(new THREE.BoxGeometry(6.1, 0.05, 4.7 + DEEPER), plaster, -3.8, 6.57, -1.35 + DEEPER / 2, walls);
 
   // Front glass, in step with the loft's
   const pane = (w: number, x: number, z: number, turn = 0) => {
     const mesh = add(new THREE.PlaneGeometry(w, 2.92), mats.glass, x, 5.08, z, walls);
     mesh.rotation.y = turn;
   };
-  pane(3.3, -5.2, 1.0);
-  pane(1.25, -3.52, 0.36, Math.PI / 2);
-  pane(2.75, -2.1, -0.3);
-  [-6.86, -5.85, -4.33, -3.52].forEach((x) => box(0.09, 3.04, 0.1, mats.black, x, 5.08, 1.0, walls));
-  [-3.44, -2.1, -0.86].forEach((x) => box(0.085, 3.04, 0.09, mats.black, x, 5.08, -0.3, walls));
+  pane(3.3, -5.2, 1.0); // looks down into the tall hall
+  pane(DEEPER + 0.2, -3.5, 1.1 + DEEPER / 2, Math.PI / 2);
+  pane(2.75, -2.1, -0.3 + DEEPER);
+  [-6.62, -5.85, -4.33, -3.5].forEach((x) => box(0.09, 3.04, 0.1, mats.black, x, 5.08, 1.0, walls));
+  [2.55, 4.1, 5.65, 7.2].forEach((z) => box(0.1, 3.04, 0.09, mats.black, -3.5, 5.08, z, walls));
+  [-3.44, -2.1, -0.86].forEach((x) => box(0.085, 3.04, 0.09, mats.black, x, 5.08, -0.3 + DEEPER, walls));
   [3.6, 6.56].forEach((y) => {
     box(3.4, 0.09, 0.1, mats.black, -5.2, y, 1.0, walls);
-    box(0.1, 0.09, 1.3, mats.black, -3.52, y, 0.36, walls);
-    box(2.65, 0.09, 0.09, mats.black, -2.15, y, -0.3, walls);
+    box(0.1, 0.09, DEEPER + 0.2, mats.black, -3.5, y, 1.1 + DEEPER / 2, walls);
+    box(2.65, 0.09, 0.09, mats.black, -2.15, y, -0.3 + DEEPER, walls);
   });
 
   const exhibits: MuseumHandle['exhibits'] = [];
@@ -163,7 +168,8 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     arm.rotation.x = 1.1;
     const lamp = add(new THREE.CylinderGeometry(0.022, 0.022, w * 0.5, 10), mats.gold, 0, top + 0.08, 0.18, frame);
     lamp.rotation.z = Math.PI / 2;
-    standIn('museum', edge, lip, arm, lamp);
+    // The model file has the first three's frames. The rest keep these
+    if (i < 3) standIn('museum', edge, lip, arm, lamp);
 
     mounts.push({ width: w + border * 2, height: h + border * 2, at: onWall(at, turn, 0, 0, 0.064) });
     photoCards.push({
@@ -413,6 +419,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   // The other two walls have their own
   box(0.04, 0.035, 3.1, mats.black, -5.28, 6.5, -1.42).castShadow = false;
   box(0.04, 0.035, 1.75, mats.black, -1.97, 6.5, -1.43).castShadow = false;
+  box(0.04, 0.035, 5.1, mats.black, -2.17, 6.5, 2.95).castShadow = false;
   const down = new THREE.Vector3(0, -1, 0);
   const beams: Quad[] = [];
   GALLERY_LAMPS.forEach(({ from, to, spread, wall }) => {
