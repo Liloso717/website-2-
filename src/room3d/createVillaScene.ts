@@ -34,7 +34,7 @@ import type { WallSchedule } from '../services/liveSchedule';
 import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
 import { BACK_DOOR, OUTSIDE_Z, SQUAD_BATTLE, YARD_EDGE_Z, YARD_SPOT } from './buildBackyard';
-import { BOARD, BOWL, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
+import { BOARD, BOWL, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -417,7 +417,7 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
   },
   cave: {
     stand: [-1.62, -1.55],
-    label: 'Kicking back in the man cave',
+    label: 'On the controller in the man cave',
     preset: 'mancave',
     toast: 'Kicking back in the man cave',
     moves: [
@@ -766,6 +766,13 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(-1.7, 1.24, -1.3),
     target: new THREE.Vector3(-1.58, 1.2, -0.3),
     fit: [1.75, 2.4],
+    inside: true,
+  },
+  // Square on to the TV with Iron Meridian on it
+  'game-tv': {
+    pos: new THREE.Vector3(-2.6, 1.5, -0.76),
+    target: new THREE.Vector3(-0.9, 1.5, -0.76),
+    fit: [1.46, 1.3],
     inside: true,
   },
   truck: {
@@ -1819,6 +1826,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.studio.setLifting(false);
     }
     if (set === 'selfie') biggs.setPhoneOut(false);
+    if (set === 'cave') {
+      biggs.setHeldProp(null);
+      villa.studio.setGaming(false);
+    }
     if (set === 'treadmill') villa.studio.setRunning(false);
     villa.studio.bendBoard(0);
   }
@@ -1843,6 +1854,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.setHeldProp(villa.studio.dumbbell, villa.studio.dumbbellGrip);
       }
       if (set === 'selfie') biggs.setPhoneOut(true);
+      if (set === 'cave') {
+        villa.studio.setGaming(true);
+        biggs.setHeldProp(villa.studio.controller, villa.studio.controllerGrip);
+      }
       if (STUDIO_SETS[set].moves.length === 0) biggs.playClip(STUDIO_SETS[set].clip, 0.3);
       else biggs.playClip(STUDIO_SETS[set].moves[0].clip, 0.2);
       emitStateSnapshot(true);
@@ -3037,6 +3052,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Man cave', 'Chill in the man cave', studioStand('cave'), [-1.62, 1.42, -0.3]],
       ['door', BACK_DOOR, 'Go out back', new THREE.Vector3(0.12, LOWER_Y, -3.25), [0.12, 1.75, -3.5]],
       ['swords', SQUAD_BATTLE, 'Play StarWarfare', YARD_STOP.pos, [YARD_STOP.pos.x, 3.15, -7.15]],
+      ['gamepad', IRON_MERIDIAN, 'Play Iron Meridian', new THREE.Vector3(-1.28, LOWER_Y, -1.62), [-0.98, 2.24, -0.76]],
       ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.15, 5.18, 0.44]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
   ).flatMap(([icon, name, label, stand, at]) => {
@@ -4578,7 +4594,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     { at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum, isShopTv: false },
     { at: new THREE.Vector3(4.92, 2.62, -2.62), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // right shop TV
     { at: new THREE.Vector3(1.38, 2.62, -2.58), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // left shop TV
-    { at: new THREE.Vector3(-0.9, 1.62, -0.76), inRoom: inStudio, isShopTv: false }, // the man cave's
   ];
   const reelSpot = new THREE.Vector3();
   let reelCheck = 0;

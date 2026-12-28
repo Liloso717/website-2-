@@ -422,6 +422,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
       { id: 'selfie', label: 'Giant Donut', zone: 'studio' },
       { id: 'cereal', label: 'Cereal Bowl', zone: 'studio' },
       { id: 'mancave', label: 'Man Cave', zone: 'studio' },
+      { id: 'game-tv', label: 'Man Cave TV', zone: 'studio' },
       { id: 'truck', label: 'Lifted Dually', zone: 'studio' },
       { id: 'studio-banner', label: 'Studio Banner', zone: 'studio' },
     ],

@@ -12,6 +12,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Gamepad2,
   Swords,
   Minus,
   Monitor,
@@ -176,6 +177,10 @@ const SquadBattleGame = lazyWithRetry(() =>
   import('./room/SquadBattleGame').then((m) => ({ default: m.SquadBattleGame }))
 );
 
+const IronMeridianTv = lazyWithRetry(() =>
+  import('./room/IronMeridianTv').then((m) => ({ default: m.IronMeridianTv }))
+);
+
 const JobOutfitPicker = lazyWithRetry(() =>
   import('../dressup/components/career/JobOutfitPicker').then((m) => ({
     default: m.JobOutfitPicker,
@@ -187,6 +192,9 @@ const LookbookFigureThumb = lazyWithRetry(() =>
     default: m.LookbookFigureThumb,
   }))
 );
+
+/** The full game, published from its own repo with GitHub Pages */
+const IRON_MERIDIAN_URL = 'https://liloso717.github.io/Liloso717-diff/';
 
 type BookDate = (dateKey: string, city?: string) => void;
 
@@ -538,21 +546,29 @@ export function BiggsRoom3DModal({
   const [lookbookOpen, setLookbookOpen] = useState(false);
   /** Orange vs Purple, played out in the backyard */
   const [squadBattleOpen, setSquadBattleOpen] = useState(false);
+  /** Iron Meridian on the man cave's TV: 'turning' while the view goes over to the screen */
+  const [ironMeridian, setIronMeridian] = useState<'off' | 'turning' | 'on'>('off');
+  const ironMeridianOpen = ironMeridian === 'on';
+  useEffect(() => {
+    if (ironMeridian !== 'turning') return;
+    const timer = window.setTimeout(() => setIronMeridian('on'), 750);
+    return () => window.clearTimeout(timer);
+  }, [ironMeridian]);
   const closeSquadBattle = useCallback(() => {
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || squadBattleOpen;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || squadBattleOpen || ironMeridianOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen || squadBattleOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
   }, [fullPanelOpen, onFullPanelChange]);
-  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen || squadBattleOpen;
+  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
   }, [pauseVillaScene]);
@@ -655,6 +671,19 @@ export function BiggsRoom3DModal({
     holdingItemFlipped: false,
     tryingOnItemId: null,
   });
+  // Iron Meridian, from the man cave. Only offered once its page is really up, so nobody gets a dead button
+  const [ironMeridianUp, setIronMeridianUp] = useState(false);
+  const onManCaveSofa = snapshot.studioSet === 'cave';
+  useEffect(() => {
+    if (!onManCaveSofa || ironMeridianUp) return;
+    let gone = false;
+    fetch(IRON_MERIDIAN_URL, { method: 'HEAD', cache: 'no-store' })
+      .then((r) => !gone && setIronMeridianUp(r.ok))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [onManCaveSofa, ironMeridianUp]);
   // The view follows him through the back door, so the room picker does too
   const { inYard } = snapshot;
   useEffect(() => {
@@ -1384,6 +1413,18 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setCameraPreset(preset);
   };
 
+  const playIronMeridian = () => {
+    onTriggerHaptic?.(12);
+    if ((snapshot.povMode ?? 'third-person') === 'third-person') showCamera('game-tv');
+    setIronMeridian('turning');
+  };
+
+  const closeIronMeridian = () => {
+    onTriggerHaptic?.(6);
+    setIronMeridian('off');
+    if ((snapshot.povMode ?? 'third-person') === 'third-person') showCamera('mancave');
+  };
+
   const handleCameraPreset = (preset: CameraPreset) => {
     onTriggerHaptic?.(6);
     showCamera(preset);
@@ -1539,6 +1580,7 @@ export function BiggsRoom3DModal({
         else if (booking) closeBooking();
         else if (adSpace) setAdSpace(null);
         else if (squadBattleOpen) closeSquadBattle();
+        else if (ironMeridianOpen) closeIronMeridian();
         else closeDressUp();
       }
       return;
@@ -2409,6 +2451,16 @@ export function BiggsRoom3DModal({
                 Play StarWarfare
               </button>
             )}
+            {onManCaveSofa && ironMeridianUp && !anglesOpen && (
+              <button
+                type="button"
+                onClick={playIronMeridian}
+                className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
+              >
+                <Gamepad2 className="w-5 h-5" />
+                Play Iron Meridian
+              </button>
+            )}
             {snapshot.studioSet && !anglesOpen && (
               <StudioCamera
                 onShoot={() => controllerRef.current?.takePhoto() ?? Promise.resolve(null)}
@@ -2685,6 +2737,15 @@ export function BiggsRoom3DModal({
         <div className="fixed inset-0 z-50">
           <Suspense fallback={<div className="w-full h-full bg-[#2A1B4A]" />}>
             <SquadBattleGame onTriggerHaptic={onTriggerHaptic} onClose={closeSquadBattle} />
+          </Suspense>
+        </div>
+      )}
+
+      {/* IRON MERIDIAN, ON THE MAN CAVE'S TV */}
+      {ironMeridianOpen && (
+        <div className="fixed inset-0 z-50">
+          <Suspense fallback={<div className="w-full h-full bg-black" />}>
+            <IronMeridianTv url={IRON_MERIDIAN_URL} onClose={closeIronMeridian} />
           </Suspense>
         </div>
       )}

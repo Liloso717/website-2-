@@ -61,6 +61,7 @@ export type CameraPreset =
   | 'selfie'
   | 'cereal'
   | 'mancave'
+  | 'game-tv'
   | 'truck'
   | 'backyard';
 
