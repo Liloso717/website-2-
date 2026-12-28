@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -128,6 +128,17 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [mode, photos.length, channels.length, onClose]);
+
+  // Keeps the picture you're on in sight in the row of small ones
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const stripIdx = mode === 'photo' ? photoIdx : channelIdx;
+  useEffect(() => {
+    const strip = stripRef.current;
+    const thumb = strip?.children[stripIdx];
+    if (!strip || !thumb) return;
+    const [row, box] = [strip.getBoundingClientRect(), thumb.getBoundingClientRect()];
+    strip.scrollLeft += box.left + box.width / 2 - (row.left + row.width / 2);
+  }, [mode, stripIdx]);
 
   const activePhoto = photos[photoIdx] ?? photos[0];
   const activeChannel = channels[channelIdx] ?? channels[0];
@@ -307,7 +318,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
 
         {/* Thumbnail Strip + Footer Actions */}
         <div className="shrink-0 px-4 py-3 border-t border-white/10 bg-[#0A2226] flex flex-col gap-2.5">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <div ref={stripRef} className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {mode === 'photo'
               ? photos.map((photo, idx) => {
                   const active = idx === photoIdx;

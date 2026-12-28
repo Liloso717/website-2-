@@ -4,6 +4,7 @@ import { softBox } from './softBox';
 import { createContactShadows } from './contactShadows';
 import { buildBookingFolder } from './buildBookingFolder';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
+import crewCoverUrl from '../assets/images/lookbook/crew-small.webp';
 import issueCoverUrl from '../assets/images/lookbook/cover-small.webp';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
@@ -704,9 +705,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     });
     return mat;
   };
-  /** The issue you can open, and the Fall/Winter one before it */
+  /** The issue you can open, and two others under it */
   const issueCoverMat = magazineCover(issueCoverUrl);
   const lookbookCoverMat = magazineCover(lookbookCoverUrl);
+  const crewCoverMat = magazineCover(crewCoverUrl);
   const lookbookPagesMat = new THREE.MeshStandardMaterial({
     color: 0xf7f1e3,
     roughness: 0.72,
@@ -772,8 +774,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   midMag1.rotation.x = -0.18;
   midMag1.rotation.y = 0.08;
   const midMag2 = new THREE.Mesh(
-    new THREE.BoxGeometry(0.4, 0.3, 0.026),
-    [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, lookbookCoverMat, lookbookSpineMat]
+    new THREE.BoxGeometry(0.225, 0.3, 0.026),
+    [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, crewCoverMat, lookbookSpineMat]
   );
   midMag2.position.set(0.21, 0.82, 0.02);
   midMag2.rotation.x = -0.18;
