@@ -35,6 +35,8 @@ const PLACES: { id: VillaPlace; label: string }[] = [
   { id: 'studio', label: 'UGC studio' },
   { id: 'garage', label: 'Garage' },
   { id: 'loft', label: 'Loft' },
+  { id: 'calendar', label: 'Live calendar' },
+  { id: 'map', label: 'Tour map' },
   { id: 'closet', label: 'Walk-in closet' },
   { id: 'museum', label: 'Museum' },
   { id: 'yard', label: 'River & runway' },

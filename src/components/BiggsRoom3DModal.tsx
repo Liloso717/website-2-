@@ -462,21 +462,30 @@ export function BiggsRoom3DModal({
     setLibraryAt(null);
     controllerRef.current?.leaveLibrary();
   };
-  /** The place the tour globe is turned to. Null when Biggs isn't at it */
+  /** The city the tour globe is turned to, or the tour map on his wall is in on. Empty for the whole map, null when neither's open */
   const [globeAt, setGlobeAt] = useState<string | null>(null);
+  const [placesOn, setPlacesOn] = useState<'globe' | 'map'>('globe');
   const [tourPins, setTourPins] = useState<StickyNotePin[]>([]);
   const tourPinsRef = useRef(tourPins);
   tourPinsRef.current = tourPins;
-  const setGlobeRoom = useCallback((room: number | null) => controllerRef.current?.setGlobeRoom(room), []);
+  const setPlacesRoom = useCallback(
+    (room: number | null) => {
+      if (placesOn === 'map') controllerRef.current?.setMapRoom(room);
+      else controllerRef.current?.setGlobeRoom(room);
+    },
+    [placesOn]
+  );
   const pickPlace = (id: string) => {
     onTriggerHaptic?.(8);
     setGlobeAt(id);
-    controllerRef.current?.showOnGlobe(id);
+    if (placesOn === 'map') controllerRef.current?.showOnMap(id || null);
+    else controllerRef.current?.showOnGlobe(id);
   };
   const leaveGlobe = () => {
     onTriggerHaptic?.(6);
     setGlobeAt(null);
-    controllerRef.current?.leaveGlobe();
+    if (placesOn === 'map') controllerRef.current?.leaveMap();
+    else controllerRef.current?.leaveGlobe();
   };
   const [btcPrice, setBtcPrice] = useState<BtcPrice | null>(null);
   const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
@@ -1280,8 +1289,21 @@ export function BiggsRoom3DModal({
         setBiggsMenu(null);
         setCameraPreset('globe');
         const first = placeId ?? tourPinsRef.current[0]?.id ?? '';
+        setPlacesOn('globe');
         setGlobeAt(first);
         if (first) controllerRef.current?.showOnGlobe(first);
+      },
+      onOpenMap: (placeId) => {
+        onTriggerHaptic?.(8);
+        playIpodSound('select');
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setPlacesOpen(false);
+        setActiveAudioDevice(null);
+        setBiggsMenu(null);
+        setCameraPreset('map');
+        setPlacesOn('map');
+        setGlobeAt(placeId ?? '');
       },
       onBookOpen: (pages) => {
         setBookPages(pages);
@@ -1416,6 +1438,7 @@ export function BiggsRoom3DModal({
     }
     ctrl.setVisits(siteVisitsRef.current ?? null);
     ctrl.setIpodColor(ipodThemeRef.current);
+    ctrl.setRuntimeSync(houseSyncRef.current);
     void fetchSocialMetrics().then((metrics) => {
       if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
     });
@@ -1480,6 +1503,8 @@ export function BiggsRoom3DModal({
     () => (station ? { ...runtimeSync, isPlayingMusic: stationPlaying, currentTrackTitle: station.name, currentTrackArtist: 'Radio station', playbackPercent: 0 } : runtimeSync),
     [runtimeSync, station, stationPlaying]
   );
+  const houseSyncRef = useRef(houseSync);
+  houseSyncRef.current = houseSync;
   useEffect(() => {
     controllerRef.current?.setRuntimeSync(houseSync);
   }, [houseSync]);
@@ -1727,9 +1752,7 @@ export function BiggsRoom3DModal({
     } else if (id === 'bookme') {
       villa?.showBookingFolder();
     } else if (id === 'calendar' || id === 'map') {
-      onTriggerHaptic?.(8);
-      setActivityMode('window');
-      villa?.goToSchedule(id);
+      handleGoTo(id);
     } else if (id === 'pc') {
       villa?.openStudioPc();
     } else if (id === 'bio' || id === 'newsletter') {
@@ -1773,6 +1796,10 @@ export function BiggsRoom3DModal({
       setActivityMode('window');
       setCameraPreset('closet');
       controllerRef.current?.goToCloset();
+    } else if (place === 'calendar' || place === 'map') {
+      setActivityMode('window');
+      setCameraPreset(place);
+      controllerRef.current?.goToSchedule(place);
     } else if (place === 'roof') {
       setActivityMode('window');
       setCameraPreset('roof');
@@ -3031,23 +3058,25 @@ export function BiggsRoom3DModal({
         />
       )}
 
-      {/* THE TOUR GLOBE — a place on it, what's on there, and booking it */}
+      {/* THE TOUR GLOBE AND THE TOUR MAP — a city on it, what's on there, and booking it */}
       {globeAt !== null && !dayNote && (
         <GlobeSheet
+          on={placesOn}
           places={tourPins}
           placeId={globeAt}
           onPick={pickPlace}
-          onSpin={(dx, dy) => controllerRef.current?.spinGlobe(dx, dy)}
+          onSpin={(dx, dy) => (placesOn === 'map' ? controllerRef.current?.moveMap(dx, dy) : controllerRef.current?.spinGlobe(dx, dy))}
+          onZoom={placesOn === 'map' ? (factor) => controllerRef.current?.zoomMap(factor) : undefined}
           onTap={(x, y) => {
-            const id = controllerRef.current?.tapGlobe(x, y);
+            const id = placesOn === 'map' ? controllerRef.current?.tapMap(x, y) : controllerRef.current?.tapGlobe(x, y);
             if (id) pickPlace(id);
           }}
-          onRoom={setGlobeRoom}
+          onRoom={setPlacesRoom}
           onBook={
             renderBooking
               ? (place) => {
                   leaveGlobe();
-                  pullOutQuickBooking({ city: placeName(place) });
+                  pullOutQuickBooking(place ? { city: placeName(place) } : {});
                 }
               : undefined
           }
@@ -3080,7 +3109,9 @@ export function BiggsRoom3DModal({
             onRequestDate: (dateKey) => {
               setDayNote(null);
               controllerRef.current?.showScheduleDay(null);
-              setPage({ id: 'calendar', item: `date:${dateKey}` });
+              // He writes it down right there, rather than going off to the calendar's own page
+              if (renderBooking) pullOutQuickBooking({ date: dateKey });
+              else setPage({ id: 'calendar', item: `date:${dateKey}` });
             },
             onBookDate: bookDate,
           })}

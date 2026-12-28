@@ -93,8 +93,8 @@ export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 /** The fixed cameras: behind Biggs, in front of him, through his eyes, or the house from outside */
 export type VillaView = 'behind' | 'facing' | 'eyes' | 'house';
 
-/** Rooms Biggs can be sent to */
-export type VillaPlace = 'shop' | 'studio' | 'garage' | 'loft' | 'museum' | 'yard' | 'front' | 'roof' | 'ledge' | 'closet';
+/** Rooms Biggs can be sent to, and the two things on his wall */
+export type VillaPlace = 'shop' | 'studio' | 'garage' | 'loft' | 'museum' | 'yard' | 'front' | 'roof' | 'ledge' | 'closet' | 'calendar' | 'map';
 
 export type VillaFloor = 'upstairs' | 'downstairs' | 'stairs';
 
