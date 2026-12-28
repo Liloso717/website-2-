@@ -12,10 +12,10 @@ import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 
 // Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
 const FILES = {
-  loft: '/assets/villa/furniture.glb?v=1',
-  showroom: '/assets/villa/showroom.glb?v=3',
+  loft: '/assets/villa/furniture.glb?v=2',
+  showroom: '/assets/villa/showroom.glb?v=4',
   outside: '/assets/villa/outside.glb?v=4',
-  studio: '/assets/villa/studio.glb?v=5',
+  studio: '/assets/villa/studio.glb?v=6',
   museum: '/assets/villa/museum.glb?v=2',
 };
 export type DetailArea = keyof typeof FILES;

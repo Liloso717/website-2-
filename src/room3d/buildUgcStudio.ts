@@ -70,7 +70,7 @@ export const POOL = { x0: -6.52, x1: -4.3, z0: -3.55, z1: -1.95, rim: 0.6, water
 /** The giant donut, against the outside wall */
 export const DONUT = { x: -6.31, z: 0.25 };
 /** The man cave's sofa, looking at the TV on the wall it shares with the shop */
-export const CAVE_SOFA = { x: -1.94, z: -0.76 };
+export const CAVE_SOFA = { x: -1.94, z: 0.49 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 
 /** The wall of mirrors: what they span */
@@ -655,7 +655,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const barMats = { chrome: mats.chrome, black: rubber, teal, gold: mats.gold };
   const lift = setPiece('lift', 'Giant dumbbell');
   const onFloor = buildDumbbell(1.1, 0.28, barMats);
-  onFloor.position.set(-2.62, FLOOR + 0.29, -2.62);
+  onFloor.position.set(-2.15, FLOOR + 0.29, -2.52);
   onFloor.rotation.y = 0.1;
   lift.add(onFloor);
   moving.push(onFloor);
@@ -774,7 +774,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     ctx.font = `800 54px ${BODY}`;
     ['7', '1', '7'].forEach((n, i) => ctx.fillText(n, w * (0.25 + i * 0.25), h * 0.2));
   }), { roughness: 0.96 });
-  const rug = add(new THREE.PlaneGeometry(1.42, 1.12), turf, -1.6, FLOOR + 0.008, -0.98, cave);
+  const rug = add(new THREE.PlaneGeometry(1.42, 1.12), turf, -1.6, FLOOR + 0.008, 0.27, cave);
   rug.rotation.x = -Math.PI / 2;
   rug.receiveShadow = true;
   // Sofa facing the screen
@@ -800,9 +800,9 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     roughness: 0.9,
   });
   const facingLeft = (y: number, z: number, out: number) => new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(RIGHT_X - 0.022 - out, y, z);
-  const facingBack = (x: number, y: number, out: number) => new THREE.Matrix4().makeRotationY(Math.PI).setPosition(x, y, 0.008 - out);
+  const facingBack = (x: number, y: number, out: number) => new THREE.Matrix4().makeRotationY(Math.PI).setPosition(x, y, 1.99 - out);
   group.add(quads(stripes, [{ width: 1.62, height: 3.08, at: facingBack(-1.64, 1.6, 0.002) }]));
-  soft(0.05, 0.84, 1.36, 0.012, mats.black, RIGHT_X - 0.05, 1.62, -0.76, cave);
+  soft(0.05, 0.84, 1.36, 0.012, mats.black, RIGHT_X - 0.05, 1.62, CAVE_SOFA.z, cave);
   // Iron Meridian is always on this one
   const gamePicture = new THREE.MeshBasicMaterial({ color: 0x0a0b0c, toneMapped: false });
   let pictureGone = false;
@@ -821,7 +821,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     gamePicture.color.set(0xffffff);
     gamePicture.needsUpdate = true;
   });
-  cave.add(quads(gamePicture, [{ width: 1.28, height: 0.76, at: facingLeft(1.62, -0.76, 0.055) }]));
+  cave.add(quads(gamePicture, [{ width: 1.28, height: 0.76, at: facingLeft(1.62, CAVE_SOFA.z, 0.055) }]));
 
   // Iron Meridian, the game on that screen: its sign, the console and two controllers on a shelf below
   const versus = setPiece('cave', IRON_MERIDIAN, false);
@@ -842,12 +842,12 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   gameSign.emissive.set(0xffffff);
   gameSign.emissiveMap = gameSign.map; // lit like a sign, in its own colors
   gameSign.emissiveIntensity = 0.6;
-  versus.add(quads(gameSign, [{ width: 1.2, height: 0.21, at: facingLeft(1.07, -0.76, 0.03) }]));
-  soft(0.22, 0.035, 1.2, 0.012, mats.black, RIGHT_X - 0.11, 0.86, -0.76, versus);
-  soft(0.16, 0.05, 0.3, 0.018, white, RIGHT_X - 0.11, 0.903, -0.76, versus);
+  versus.add(quads(gameSign, [{ width: 1.2, height: 0.21, at: facingLeft(1.07, CAVE_SOFA.z, 0.03) }]));
+  soft(0.22, 0.035, 1.2, 0.012, mats.black, RIGHT_X - 0.11, 0.86, CAVE_SOFA.z, versus);
+  soft(0.16, 0.05, 0.3, 0.018, white, RIGHT_X - 0.11, 0.903, CAVE_SOFA.z, versus);
   const pads: [number, THREE.Material][] = [
-    [-1.12, new THREE.MeshStandardMaterial({ color: 0x8b3dff, roughness: 0.4 })],
-    [-0.4, new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4 })],
+    [CAVE_SOFA.z - 0.36, new THREE.MeshStandardMaterial({ color: 0x8b3dff, roughness: 0.4 })],
+    [CAVE_SOFA.z + 0.36, new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4 })],
   ];
   const buildPad = (color: THREE.Material) => {
     const pad = new THREE.Group();
@@ -918,9 +918,9 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       )
     );
   };
-  throwDie(0.42, -1.24, FLOOR + 0.21, -0.38, 0.3, 4);
-  throwDie(0.42, -1.19, FLOOR + 0.21, -1.3, -0.3, 2);
-  throwDie(0.3, -1.2, FLOOR + 0.57, -1.3, 0.5, 5);
+  throwDie(0.42, -1.24, FLOOR + 0.21, 0.87, 0.3, 4);
+  throwDie(0.42, -1.19, FLOOR + 0.21, -0.05, -0.3, 2);
+  throwDie(0.3, -1.2, FLOOR + 0.57, -0.05, 0.5, 5);
 
   // =========================================================
   // DISCO BALL
@@ -967,7 +967,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   details.push(specks);
   moving.push(specks);
   const rays = Array.from({ length: SPECKS }, (_, i) => ({ a: i * 2.39996, y: -0.92 + (i / SPECKS) * 1.25 }));
-  const room = { x0: STUDIO_ROOM.x0 + 0.02, x1: STUDIO_ROOM.x1 - 0.05, z0: STUDIO_ROOM.z0 + 0.04, z1: 1.1, y0: FLOOR + 0.02, y1: CEILING - 0.04 };
+  const room = { x0: STUDIO_ROOM.x0 + 0.02, x1: STUDIO_ROOM.x1 - 0.05, z0: STUDIO_ROOM.z0 + 0.04, z1: 1.95, y0: FLOOR + 0.02, y1: CEILING - 0.04 };
   const flat = [
     new THREE.Matrix4().makeRotationY(Math.PI / 2),
     new THREE.Matrix4().makeRotationY(-Math.PI / 2),

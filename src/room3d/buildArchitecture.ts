@@ -672,9 +672,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   gfCornerCol.receiveShadow = true;
   cutawayWallsGroup.add(gfCornerCol);
 
-  // Glass Jewelry Display Vitrine Case (front-left of showroom, matching IMG_4312)
+  // Glass Jewelry Display Vitrine Case (spaced out into the open center gallery)
   const jewelryCase = new THREE.Group();
-  jewelryCase.position.set(1.55, 0.06, 0.48);
+  jewelryCase.position.set(2.15, 0.06, 2.35);
   const darkMarbleMat = new THREE.MeshStandardMaterial({
     color: 0x1e2026,
     roughness: 0.25,
@@ -697,10 +697,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(jewelryCase, { action: 'jewelry', label: 'Jewelry Display Case' }, interactables);
   group.add(jewelryCase);
 
-  // Boutique shopping rack hung with real Shopify merch (framed neatly along front-right glass to leave wide open center lanes)
+  // Boutique shopping rack hung with real Shopify merch (framed neatly along mid-right glass with wide open lanes)
   const merchRack = buildMerchRack();
   const rackGroup = merchRack.group;
-  rackGroup.position.set(3.52, 0.06, 1.08);
+  rackGroup.position.set(4.15, 0.06, 2.55);
   rackGroup.rotation.y = -0.06;
   tagInteractable(rackGroup, { action: 'showroom', label: 'the merch rack' }, interactables);
   group.add(rackGroup);
@@ -744,7 +744,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
 
   const lookbookShelf = new THREE.Group();
-  lookbookShelf.position.set(1.48, 0.06, -1.18);
+  lookbookShelf.position.set(0.30, 0.06, 1.85);
   lookbookShelf.rotation.y = 0.24;
 
   // Sleek 3-tier dark-walnut & brushed-gold boutique magazine console
@@ -824,7 +824,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Showroom Design Worktable (mid-right of showroom) + Interactive 3D Radio & Classic iPod Dock
   const workTable = new THREE.Group();
-  workTable.position.set(4.15, 0.06, -1.25);
+  workTable.position.set(4.15, 0.06, -0.55);
   workTable.add(
     shadowBox(1.75, 0.08, 0.88, walnutMat, 0, 0.78, 0),
     shadowBox(0.06, 0.76, 0.06, mullionMat, -0.78, 0.38, -0.36),
@@ -842,29 +842,29 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const audioProps = buildVillaAudioProps();
 
   // 1F Showroom Worktable (left side): Hero WCLUB Boombox Radio (grounded flush on tabletop y = 0.88)
-  audioProps.radioGroup.position.set(3.74, 0.88, -1.14);
+  audioProps.radioGroup.position.set(3.74, 0.88, -0.44);
   audioProps.radioGroup.rotation.y = -0.22;
   audioProps.radioGroup.userData.navPassable = true;
   tagInteractable(audioProps.radioGroup, { action: 'radio', label: 'WCLUB 717 Studio Radio' }, interactables);
   group.add(audioProps.radioGroup);
 
   // 1F Showroom Worktable (right side): Classic Click-Wheel iPod on Brushed-Gold Speaker Dock
-  audioProps.ipodShowroomGroup.position.set(4.56, 0.88, -1.10);
+  audioProps.ipodShowroomGroup.position.set(4.56, 0.88, -0.40);
   audioProps.ipodShowroomGroup.rotation.y = -0.34;
   audioProps.ipodShowroomGroup.userData.navPassable = true;
   tagInteractable(audioProps.ipodShowroomGroup, { action: 'ipod', label: 'Biggs Classic iPod' }, interactables);
   group.add(audioProps.ipodShowroomGroup);
 
   // 2F Executive Studio Desk (left front): Classic Click-Wheel iPod on Dock (grounded at desk y = 4.378)
-  audioProps.ipodStudioGroup.position.set(3.62, 4.378, 0.14);
+  audioProps.ipodStudioGroup.position.set(3.87, 4.378, 1.54);
   audioProps.ipodStudioGroup.rotation.y = Math.PI - 0.32;
   audioProps.ipodStudioGroup.userData.navPassable = true;
   tagInteractable(audioProps.ipodStudioGroup, { action: 'ipod', label: 'Studio Classic iPod' }, interactables);
   group.add(audioProps.ipodStudioGroup);
 
-  // Plush Round Navy Velvet Accent Armchair with Gold Ring Base (front-right corner, IMG_4312!)
+  // Plush Round Navy Velvet Accent Armchair with Gold Ring Base (front-right showroom lounge corner)
   const velvetChair = new THREE.Group();
-  velvetChair.position.set(4.82, 0.06, 0.56);
+  velvetChair.position.set(4.92, 0.06, 5.15);
   velvetChair.rotation.y = -2.35;
   const velvetMat = new THREE.MeshStandardMaterial({ color: 0x24344d, roughness: 0.88, metalness: 0.04 });
   const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.45, 0.07, 20), brushedGoldMat);
@@ -881,9 +881,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(velvetChair, { action: 'showroom', label: 'Velvet Showroom Chair' }, interactables);
   group.add(velvetChair);
 
-  // Tailor's Dress Form Mannequin + Potted Ficus Tree (positioned cleanly clear of Glass Locker wall)
+  // Tailor's Dress Form Mannequin + Potted Ficus Tree (positioned cleanly clear of workTable and rack)
   const mannequin = new THREE.Group();
-  mannequin.position.set(5.26, 0.06, -1.18);
+  mannequin.position.set(5.22, 0.06, 1.05);
   const manBase = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 14), brushedGoldMat);
   manBase.position.y = 0.02;
   const manPole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.05, 10), brushedGoldMat);
@@ -1180,7 +1180,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // 7A. Executive Studio Desk + Monitor + Tufted Leather Swivel Chair + Circular Halo Pendant Lamp (IMG_4312!)
   const deskGroup = new THREE.Group();
-  deskGroup.position.set(4.15, 3.6, 0.32);
+  deskGroup.position.set(4.40, 3.6, 1.72);
   // Desk slab & side legs
   deskGroup.add(
     shadowBox(1.55, 0.075, 0.72, walnutMat, 0, 0.74, 0),
@@ -1225,7 +1225,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Biggs's Book Me folder on a little gold stand beside the PC, turned to his chair
   const bookingStand = new THREE.Group();
-  bookingStand.position.set(4.73, 4.378, 0.14);
+  bookingStand.position.set(4.98, 4.378, 1.54);
   bookingStand.rotation.y = Math.PI + 0.42;
   bookingStand.scale.setScalar(0.82);
   const bookingFolder = buildBookingFolder();
@@ -1242,7 +1242,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Plush Tufted Dark Espresso Leather Executive Swivel Chair (exact silhouette from IMG_4312!)
   const execChair = new THREE.Group();
-  execChair.position.set(4.15, 3.6, -0.34);
+  execChair.position.set(4.40, 3.6, 1.06);
   const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2a2421, roughness: 0.45, metalness: 0.12 });
   // 5-star caster base
   for (let l = 0; l < 5; l++) {
@@ -1267,7 +1267,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Suspended Circular Halo Ring Pendant Lamp right over the desk (signature detail in IMG_4312!)
   const haloPendant = new THREE.Group();
-  haloPendant.position.set(4.15, 5.56, 0.28);
+  haloPendant.position.set(4.40, 5.56, 1.68);
   const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 1.02, 8), chromeMat);
   wire.position.y = 0.51;
   const ringBody = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 12, 32), brushedGoldMat);
@@ -1280,7 +1280,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // 7B. Cozy Modern Linen Sofa + Plush Rug + Low Travertine Coffee Table (Center-Back)
   const loungeGroup = new THREE.Group();
-  loungeGroup.position.set(2.05, 3.6, -1.68);
+  loungeGroup.position.set(2.05, 3.6, -0.98);
   const rugMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.96 });
   const sofaMat = new THREE.MeshStandardMaterial({ color: 0xf1ece3, roughness: 0.9 });
   const tealPillowMat = new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 });
@@ -1306,9 +1306,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(loungeGroup, { action: 'lounge', label: 'Loft Sofa Lounge' }, interactables);
   group.add(loungeGroup);
 
-  // 7C. Minimalist Platform Loft Bed (Back-Right Sleeping Alcove, x = 4.35, z = -2.65)
+  // 7C. Minimalist Platform Loft Bed (Back-Right Sleeping Alcove, x = 4.52, z = -2.62)
   const bedGroup = new THREE.Group();
-  bedGroup.position.set(4.35, 3.6, -2.62);
+  bedGroup.position.set(4.52, 3.6, -2.62);
   const beddingWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.92 });
   const throwTealMat = new THREE.MeshStandardMaterial({ color: 0x1a7f86, roughness: 0.88 });
   bedGroup.add(
@@ -1507,11 +1507,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   contact.under(mannequin, FLOOR_1, 0.5);
   contact.under(rackGroup, FLOOR_1, 0.3);
   contact.patch(ficus.position.x, ficus.position.z, 0.55, 0.55, FLOOR_1, 0.55);
-  contact.patch(2.05, -1.68, 1.95, 0.9, FLOOR_2, 0.6); // sofa
-  contact.patch(2.05, -0.76, 1.05, 0.55, FLOOR_2, 0.42); // coffee table
+  contact.patch(2.05, -0.98, 1.95, 0.9, FLOOR_2, 0.6); // sofa
+  contact.patch(2.05, -0.06, 1.05, 0.55, FLOOR_2, 0.42); // coffee table
   contact.under(deskGroup, FLOOR_2, 0.42);
   contact.under(execChair, FLOOR_2, 0.45);
-  contact.patch(4.35, -2.62, 1.85, 2.0, FLOOR_2, 0.62); // bed
+  contact.patch(4.52, -2.62, 1.85, 2.0, FLOOR_2, 0.62); // bed
   contact.patch(2.05, -3.38, 1.7, 0.5, FLOOR_2, 0.5); // credenza
   contact.alongWall(2.6, -3.63, 6.2, FLOOR_1);
   contact.alongWall(-0.55, 0.2, 6.2, FLOOR_1, Math.PI / 2);
