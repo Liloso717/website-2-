@@ -42,12 +42,18 @@ export const CLOSET = { x0: 3.3, x1: 5.62, z0: 5.32, z1: 7.64, floor: 3.6, heigh
 
 /** The tall hall at the front of the studio, open from its floor to the roof */
 export const TALL_HALL: Rect = { x0: -6.6, x1: -3.45, z0: 1.15, z1: 1.2 + DEEPER };
+/** The garage end of the studio, as tall as the hall it opens into. The truck's parked in it, nose to the door */
+export const GARAGE: Rect & { top: number } = { x0: -11.8, x1: -6.76, z0: -0.5, z1: TALL_HALL.z1, top: 6.55 };
+export const GARAGE_DOOR = { x0: -11.1, x1: -7.5, top: 3.0 };
+export const TRUCK = { x: -9.15, z: 3.35 };
 /**
  * The giant bowl of cereal he dives into, let into the tall hall's floor: `r` across half its rim, `rim` how high that
  * is, `milk` how high the milk comes. It's eight feet deep, so he goes right under. Nothing below the milk can be seen,
  * so nothing down there is drawn.
  */
 export const BOWL = { x: -5.46, z: 4.62, r: 1.08, rim: 1.0, milk: 0.62 };
+/** The tour globe, in the loft's front window. Its middle, how high up that is, and half how wide it is */
+export const GLOBE = { x: 1.5, z: 7.15, y: 4.78, r: 0.47 };
 /** The high dive over it. He stands on it at `y` and walks out to `tip` */
 export const DIVE = { x: BOWL.x, z: 1.95, y: 4.3, tip: 3.75 };
 
@@ -100,6 +106,8 @@ export function wallPieces(wall: Opening, openings: Opening[]): Opening[] {
   return pieces;
 }
 
+/** Where he sits on the edge of the roof, over the front of the house: the middle of the seat, and its edge */
+export const LEDGE = { x: -2.15, z: 2.3 + DEEPER, y: 7.16 };
 /** Up on the roof: the deck's floor, the hatch the steps come up through, and the steps from the loft */
 export const ROOF = {
   y: 7.18,

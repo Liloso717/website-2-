@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { buildEntryHall, type EntryHallHandle } from './buildEntryHall';
 import { buildCloset, type ClosetHandle } from './buildCloset';
 import { buildFrontRooms } from './buildFrontRooms';
+import { buildShopClock, type ShopClockHandle } from './buildShopClock';
+import { buildTourGlobe, type TourGlobeHandle } from './buildTourGlobe';
 import { buildRoofDeck } from './buildRoofDeck';
 import { buildBitcoinBoard, type BitcoinBoardHandle } from './buildBitcoinBoard';
 import type { VillaTextures } from './textures';
@@ -22,7 +24,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
 import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
@@ -51,6 +53,8 @@ export interface InteractiveZoneHit {
     | 'tv'
     | 'museumBench'
     | 'library'
+    | 'globe'
+    | 'clock'
     | 'jewelry'
     | 'ad'
     | 'mailbox'
@@ -93,6 +97,8 @@ export interface VillaArchitectureHandle {
   bookingFolder: THREE.Group;
   bioWall: BioWallHandle;
   scheduleWall: ScheduleWallHandle;
+  globe: TourGlobeHandle;
+  shopClock: ShopClockHandle;
   museum: MuseumHandle;
   cornerTv: CornerTvHandle;
   library: LibraryHandle;
@@ -317,6 +323,18 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Subtle brushed-gold gallery reveal accent tucked cleanly beneath the plinth overhang
   groundSlab(14.85, 0.022, 11.45 + DEEPER, brushedGoldMat, -0.3, -0.091, 0.95 + DEEPER / 2);
 
+  // The garage stands on more of the same, with its own bit of driveway and a strip of grass behind it
+  const beside = { x0: GARAGE.x0 - 0.62, x1: -7.6 };
+  const besideX = (beside.x0 + beside.x1) / 2;
+  const besideW = beside.x1 - beside.x0;
+  groundSlab(besideW, 0.56, 11.4 + DEEPER, concreteDarkPlinthMat, besideX, -0.32, 0.95 + DEEPER / 2);
+  groundSlab(besideW + 0.06, 0.08, 11.52 + DEEPER, concreteMidMat, besideX - 0.03, -0.04, 0.95 + DEEPER / 2);
+  groundSlab(besideW + 0.03, 0.022, 11.45 + DEEPER, brushedGoldMat, besideX - 0.015, -0.091, 0.95 + DEEPER / 2);
+  group.add(
+    shadowBox(besideW - 0.1, 0.04, 6.2, cobblestoneMat, besideX + 0.05, 0.01, 3.4 + DEEPER, false, true),
+    shadowBox(besideW - 0.1, 0.045, GARAGE.z0 + 4.4, lawnMat, besideX + 0.05, 0.012, (GARAGE.z0 - 4.9) / 2, false, true)
+  );
+
   // Main cobblestone driveway in front, and on round the side of the house
   const driveway = shadowBox(11.4, 0.04, 6, cobblestoneMat, -1.9, 0.01, 6.5 + DEEPER - 3, false, true);
   const sideDrive = shadowBox(0.9, 0.04, 11.1, cobblestoneMat, -7.15, 0.01, -4.6 + 5.55, false, true);
@@ -411,7 +429,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     ...wallPieces({ x0: -6.9, x1: -0.5, y0: 0.02, y1: 3.2 }, [BACK_WINDOWS.studio]).map((p) =>
       shadowBox(p.x1 - p.x0, p.y1 - p.y0, 0.32, concreteMidMat, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, -3.76)
     ),
-    shadowBox(0.32, 3.18, 5.2 + DEEPER, concreteMidMat, -6.76, 1.61, -1.2 + DEEPER / 2)
+    shadowBox(0.32, 3.18, GARAGE.z0 + 3.8, concreteMidMat, -6.76, 1.61, (GARAGE.z0 - 3.8) / 2) // the garage carries on from there
   );
   // The front of this wing is the UGC studio's glass, where the garage door used to be
 
@@ -1001,7 +1019,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // =========================================================
   const slab = (r: Rect) => shadowBox(r.x1 - r.x0, 0.35, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 3.375, (r.z0 + r.z1) / 2);
   // Left wing, over the hall and the man cave
-  around({ x0: -7.12, x1: -0.32, z0: -3.85, z1: 2.05 + DEEPER }, TALL_HALL)
+  [
+    { x0: -7.12, x1: -0.32, z0: -3.85, z1: GARAGE.z0 },
+    { x0: -6.62, x1: -0.32, z0: GARAGE.z0, z1: 2.05 + DEEPER },
+  ]
+    .flatMap((r) => around(r, { ...TALL_HALL, x0: -7.2 }))
     .flatMap((r) => around(r, STAIRWELL))
     .forEach((r) => group.add(slab(r)));
   // Right wing, over the shop
@@ -1030,7 +1052,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const entryHall = buildEntryHall({ black: mullionMat, gold: brushedGoldMat, glow: warmGlowMat, plaster: interiorWallMat });
   tagInteractable(entryHall.door, { action: 'frontDoor', label: 'Front door' }, interactables);
   const frontRooms = buildFrontRooms();
-  group.add(entryHall.group, frontRooms.group);
+  const globe = buildTourGlobe();
+  tagInteractable(globe.group, { action: 'globe', label: 'Tour globe' }, interactables);
+  const shopClock = buildShopClock();
+  tagInteractable(shopClock.group, { action: 'clock', label: 'Shop clock' }, interactables);
+  group.add(entryHall.group, frontRooms.group, globe.group, shopClock.group);
   const closet = buildCloset();
   tagInteractable(closet.mirror, { action: 'showroom', label: 'Closet mirror' }, interactables);
   tagInteractable(closet.rail.group, { action: 'showroom', label: 'Closet clothes' }, interactables);
@@ -1039,6 +1065,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const roofDeck = buildRoofDeck();
   tagInteractable(roofDeck.steps, { action: 'roof', label: 'Steps to the roof deck' }, interactables);
   tagInteractable(roofDeck.sofa, { action: 'roof', label: 'Roof deck' }, interactables);
+  tagInteractable(roofDeck.ledge, { action: 'roof', label: 'Roof ledge' }, interactables);
   tagInteractable(roofDeck.bar, { action: 'bar', label: 'Hydration bar' }, interactables);
   group.add(roofDeck.steps);
   cutawayRoofGroup.add(roofDeck.top);
@@ -1146,8 +1173,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, oakFloorMat, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
   );
   // Glass round the stairwell, open at the back where the stairs come up
+  // Clearer than the rest, since the dates under the tour map are read through it
+  const stairGlassMat = new THREE.MeshStandardMaterial({ color: 0xdfecee, roughness: 0.04, transparent: true, opacity: 0.09, envMapIntensity: 0.35, depthWrite: false });
   const guard = (w: number, d: number, x: number, z: number) => {
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, d), balconyGlassMat);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, d), stairGlassMat);
     pane.position.set(x, 4.02, z);
     group.add(pane, shadowBox(w + 0.02, 0.03, d + 0.02, brushedGoldMat, x, 4.455, z));
   };
@@ -1521,10 +1550,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     monitorMat,
     interactables,
     merchRack,
-    obstacles: [workTable, ficus, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, library.group, ...studio.obstacles],
+    obstacles: [workTable, ficus, globe.footprint, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, library.group, ...studio.obstacles],
     bookingFolder,
     bioWall,
     scheduleWall,
+    globe,
+    shopClock,
     museum,
     cornerTv,
     library,

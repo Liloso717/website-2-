@@ -6,8 +6,9 @@
 import ironMeridianUrl from '../assets/images/iron_meridian_tv.webp';
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
+import { buildGarage } from './buildGarage';
 import { standIn } from './detailedRooms';
-import { BACK_WAY, BACK_WINDOWS, BOWL, DIVE, HALL, HALL_DOORWAY, TALL_HALL, wallPieces } from './houseSize';
+import { BACK_WAY, BACK_WINDOWS, BOWL, DIVE, GARAGE, HALL, HALL_DOORWAY, TALL_HALL, wallPieces } from './houseSize';
 import type { MirrorSpec } from './mirrors';
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
@@ -67,8 +68,8 @@ export const STUDIO_ROOM = { x0: -6.58, x1: RIGHT_X, z0: BACK_Z, z1: TALL_HALL.z
 
 // Where the big things stand, shared with the moves he makes on them
 export const POOL = { x0: -6.52, x1: -4.3, z0: -3.55, z1: -1.95, rim: 0.6, water: 0.5 };
-/** The giant donut, against the outside wall */
-export const DONUT = { x: -6.31, z: 0.25 };
+/** The giant donut, against the garage's outside wall, by the door */
+export const DONUT = { x: GARAGE.x0 + 0.3, z: 5.9 };
 /** The man cave's sofa, looking at the TV on the wall it shares with the shop */
 export const CAVE_SOFA = { x: -1.94, z: 0.49 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
@@ -227,7 +228,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     box(p.x1 - p.x0, p.y1 - p.y0, 0.04, teal, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, BACK_Z, walls)
   );
   box(2.1, 3.1, 0.04, plaster, -1.87, 1.6, BACK_Z - 0.0, walls);
-  box(0.04, 3.1, 4.8, plaster, -6.6, 1.6, -1.2, walls);
+  box(0.04, 3.1, GARAGE.z0 + 3.6, plaster, -6.6, 1.6, (GARAGE.z0 - 3.6) / 2, walls);
   box(0.04, 3.1, 2.045 - BACK_WAY.z1, green, RIGHT_X, 1.6, (2.045 + BACK_WAY.z1) / 2, walls);
   box(0.04, 0.82, BACK_WAY.z1 + 3.625, green, RIGHT_X, 2.74, (BACK_WAY.z1 - 3.625) / 2, walls);
 
@@ -250,7 +251,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   hallWall(HALL_DOORWAY.z1, TALL_HALL.z1);
   hallWall(HALL_DOORWAY.z0, HALL_DOORWAY.z1, HALL_DOORWAY.top);
 
-  // Old brick up to the roof on the outside wall
+  // Old brick up to the roof, on the garage's outside wall
   const brickMap = printed(512, 512, (ctx) => {
     ctx.fillStyle = '#8f8577';
     ctx.fillRect(0, 0, 512, 512);
@@ -264,7 +265,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   });
   brickMap.wrapS = brickMap.wrapT = THREE.RepeatWrapping;
   brickMap.repeat.set(3.4, 3.6);
-  box(0.04, 6.5, TALL_HALL.z1 - TALL_HALL.z0, withMap(brickMap, { roughness: 0.95 }), -6.6, 3.3, (TALL_HALL.z0 + TALL_HALL.z1) / 2, walls);
+  const garage = buildGarage({ concrete: mats.concrete, black: mats.black, glass: mats.glass, brick: withMap(brickMap, { roughness: 0.95 }), floor: concreteFloor }, walls);
+  group.add(garage.group);
 
   // Steel holds the roof up, and big lamps hang from it
   [2.6, 4.2, 5.8].forEach((z) => {
@@ -278,7 +280,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     bulb.rotation.x = Math.PI / 2;
   });
 
-  // Factory windows, two storeys tall, where the garage door was
+  // Factory windows, two storeys tall, beside the garage door
   const front = add(new THREE.PlaneGeometry(3.3, 6.45), mats.glass, -4.93, 3.3, TALL_HALL.z1, walls);
   front.renderOrder = 2;
   [-6.6, -5.48, -4.38, -3.27].forEach((x) => box(0.08, 6.5, 0.09, mats.black, x, 3.3, TALL_HALL.z1, walls));
@@ -993,6 +995,12 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       ];
       const side = hits.indexOf(Math.min(...hits));
       const t = hits[side];
+      // Out through the garage, where there's no wall to land on
+      if (side === 0 && o.z + dz * t > GARAGE.z0) {
+        place.makeScale(0, 0, 0);
+        specks.setMatrixAt(i, place);
+        return;
+      }
       place.copy(flat[side]).setPosition(o.x + dx * t, o.y + y * t, o.z + dz * t);
       specks.setMatrixAt(i, place);
     });

@@ -215,7 +215,7 @@ export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials)
 
   // ---------- In the studio, on the wall by the pool ----------
   const banner = new THREE.Group();
-  banner.position.set(-6.565, 2.38, -1.2);
+  banner.position.set(-6.565, 2.38, -2.05);
   banner.rotation.y = Math.PI / 2;
   others.add(banner);
   const BANNER_W = 2.7;

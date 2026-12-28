@@ -5,11 +5,11 @@
 
 /** Everything on the hydration bar's menu, which is everything there is to do in the house. */
 export type HouseMenuId =
-  | 'smooth' | 'sofa' | 'billboard'
-  | 'bookme' | 'calendar' | 'map' | 'closet' | 'museum' | 'library' | 'bio' | 'pc'
+  | 'smooth' | 'sofa' | 'ledge' | 'billboard'
+  | 'bookme' | 'calendar' | 'map' | 'globe' | 'closet' | 'museum' | 'library' | 'bio' | 'pc'
   | 'shop' | 'lookbook' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
   | 'river' | 'runway' | 'daybed' | 'fire' | 'field'
-  | 'newsletter' | 'bitcoin';
+  | 'newsletter' | 'bitcoin' | 'garage' | 'clock';
 
 export interface HouseMenuSection {
   title: string;
@@ -24,6 +24,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
     items: [
       { id: 'smooth', name: 'Some Smooth', note: 'Shake it, open it, drink it for energy' },
       { id: 'sofa', name: 'Rooftop sofa', note: 'Sit by the fire, over the river' },
+      { id: 'ledge', name: 'Roof ledge', note: 'Sit over the city' },
       { id: 'billboard', name: 'Billboard', note: 'Put your brand up here' },
     ],
   },
@@ -33,6 +34,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
       { id: 'bookme', name: 'Book Me', note: 'Shows, collabs and sponsors' },
       { id: 'calendar', name: 'Live calendar', note: 'Open dates on his wall' },
       { id: 'map', name: 'Tour map', note: 'Ask for your city' },
+      { id: 'globe', name: 'Tour globe', note: 'Spin it to a city and book it' },
       { id: 'closet', name: 'Walk-in closet', note: 'Play dress up' },
       { id: 'museum', name: 'Museum', note: 'Photos and videos' },
       { id: 'library', name: 'Library', note: 'Courses by Biggs' },
@@ -45,8 +47,10 @@ export const HOUSE_MENU: HouseMenuSection[] = [
     items: [
       { id: 'shop', name: 'Showroom', note: 'Official merch on the rack' },
       { id: 'lookbook', name: 'Lookbook', note: 'Flip through the magazine' },
+      { id: 'clock', name: 'Shop clock', note: 'Nashville time and live site visits' },
       { id: 'cave', name: 'Man cave', note: 'Play Iron Meridian' },
       { id: 'dive', name: 'Giant cereal bowl', note: 'Off the high dive' },
+      { id: 'garage', name: 'Garage', note: 'The camo dually, under the neon smiley' },
       { id: 'donut', name: 'Giant donut', note: 'Take a selfie' },
       { id: 'gym', name: 'Gym', note: 'Run on the treadmill' },
       { id: 'pool', name: 'Indoor pool', note: 'Float a while' },

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildHydrationBar } from './buildHydrationBar';
-import { ROOF } from './houseSize';
+import { ROOF, LEDGE } from './houseSize';
 import { softBox } from './softBox';
 
 export interface RoofDeckHandle {
@@ -18,6 +18,8 @@ export interface RoofDeckHandle {
   sofa: THREE.Object3D;
   /** The hydration bar, for tapping */
   bar: THREE.Object3D;
+  /** The cushion on the front edge */
+  ledge: THREE.Object3D;
 }
 
 /** A deck on the roof with a big sofa facing the back, over the river and the field, a bar at the front, and steps up to it from the loft. */
@@ -86,6 +88,15 @@ export function buildRoofDeck(): RoofDeckHandle {
   couchMesh.castShadow = couchMesh.receiveShadow = true;
   sofa.add(couchMesh);
   top.add(sofa);
+  // A long cushion on the front edge, to sit and look out over the city from
+  const ledge = new THREE.Group();
+  const pad = new Joiner();
+  box(pad, 1.5, 0.07, 0.46, LEDGE.x, LEDGE.y + 0.035, LEDGE.z - 0.16, teal, 0.03);
+  [-0.5, 0, 0.5].forEach((dx) => box(pad, 0.012, 0.012, 0.47, LEDGE.x + dx, LEDGE.y + 0.07, LEDGE.z - 0.16, tint(0xf4c34a), 0));
+  const padMesh = new THREE.Mesh(pad.build(), paint);
+  padMesh.castShadow = padMesh.receiveShadow = true;
+  ledge.add(padMesh);
+  top.add(ledge);
   const bar = buildHydrationBar();
   top.add(bar);
 
@@ -156,5 +167,5 @@ export function buildRoofDeck(): RoofDeckHandle {
   finish(solid, paint, true);
   finish(green, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }), true);
   finish(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
-  return { top, steps, sofa, bar };
+  return { top, steps, sofa, bar, ledge };
 }

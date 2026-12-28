@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   BookOpen,
@@ -58,6 +58,7 @@ import {
 } from '../room3d/museumCatalog';
 import { fetchSocialMetrics } from '../services/socialStats';
 import { watchLiveSchedule } from '../services/liveSchedule';
+import { placeName, tourStops, type StickyNotePin } from './worldMapData';
 import { fetchWallVideos, type WallVideo } from '../services/villaMedia';
 import { COVER_COUNT } from '../room3d/videoCovers';
 import {
@@ -160,6 +161,7 @@ import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { BitcoinTipSheet } from './room/BitcoinTipSheet';
 import { VillaAdSheet } from './room/VillaAdSheet';
 import { HouseMenuSheet } from './room/HouseMenuSheet';
+import { GlobeSheet } from './room/GlobeSheet';
 import { LibrarySheet } from './room/LibrarySheet';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
@@ -203,6 +205,8 @@ const LookbookFigureThumb = lazyWithRetry(() =>
 const IRON_MERIDIAN_URL = 'https://liloso717.github.io/Liloso717-diff/';
 
 type BookDate = (dateKey: string, city?: string) => void;
+/** What Quick Booking has filled in when it opens */
+type QuickBookingStart = Pick<NonNullable<TourModalProps['quickBookingOnly']>, 'service' | 'city' | 'venue' | 'date'>;
 
 export interface BiggsRoom3DModalProps {
   onClose: () => void;
@@ -239,6 +243,8 @@ export interface BiggsRoom3DModalProps {
   renderSocialApp?: () => React.ReactNode;
   onSocialOpenChange?: (open: boolean) => void;
   onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
+  /** How many times the site's been visited, live. Left out until it's known */
+  siteVisits?: number;
   onSyncAudioMode?: (mode: 'ipod' | 'radio') => void;
   onRoomAudioActiveChange?: (active: boolean) => void;
   /** Dress up, a booking or a page is open over the villa, down to the bottom of the screen */
@@ -374,6 +380,7 @@ export function BiggsRoom3DModal({
   renderSocialApp,
   onSocialOpenChange,
   onOpenIpodWidget,
+  siteVisits,
   onSyncAudioMode,
   onRoomAudioActiveChange,
   onFullPanelChange,
@@ -433,6 +440,11 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setCourses(courses);
   }, [courses]);
+  const siteVisitsRef = useRef(siteVisits);
+  siteVisitsRef.current = siteVisits;
+  useEffect(() => {
+    controllerRef.current?.setVisits(siteVisits ?? null);
+  }, [siteVisits]);
   /** How many pages the course in his hands has, or null until he's got it open */
   const [bookPages, setBookPages] = useState<number | null>(null);
   const [bookPage, setBookPage] = useState(0);
@@ -441,6 +453,22 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setLibraryAt(null);
     controllerRef.current?.leaveLibrary();
+  };
+  /** The place the tour globe is turned to. Null when Biggs isn't at it */
+  const [globeAt, setGlobeAt] = useState<string | null>(null);
+  const [tourPins, setTourPins] = useState<StickyNotePin[]>([]);
+  const tourPinsRef = useRef(tourPins);
+  tourPinsRef.current = tourPins;
+  const setGlobeRoom = useCallback((room: number | null) => controllerRef.current?.setGlobeRoom(room), []);
+  const pickPlace = (id: string) => {
+    onTriggerHaptic?.(8);
+    setGlobeAt(id);
+    controllerRef.current?.showOnGlobe(id);
+  };
+  const leaveGlobe = () => {
+    onTriggerHaptic?.(6);
+    setGlobeAt(null);
+    controllerRef.current?.leaveGlobe();
   };
   const [btcPrice, setBtcPrice] = useState<BtcPrice | null>(null);
   const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
@@ -456,22 +484,36 @@ export function BiggsRoom3DModal({
   };
   // Quick Booking keeps the villa in view: Biggs writes down each answer as it's typed
   const [quickBooking, setQuickBooking] = useState(false);
-  const [quickService, setQuickService] = useState<BookMePresetItem | undefined>();
+  const [quickStart, setQuickStart] = useState<QuickBookingStart>({});
   const quickBookingSentRef = useRef(false);
+  const holdingFolderRef = useRef(false);
   /** The sent booking's card, for Biggs to put on his calendar and map once the form is closed */
   const sentCardRef = useRef<string | null>(null);
-  const startQuickBooking = (service?: BookMePresetItem) => {
+  const startQuickBooking = (start: QuickBookingStart = {}) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
     quickBookingSentRef.current = false;
     sentCardRef.current = null;
-    setQuickService(service);
+    quickWaitRef.current = null;
+    setQuickStart(start);
     controllerRef.current?.setWriting(true);
     setQuickBooking(true);
   };
+  /** What to fill in once he's got the folder out */
+  const quickWaitRef = useRef<QuickBookingStart | null>(null);
+  /** From anywhere in the house: Biggs pulls the folder out, and it's straight into Quick Booking */
+  const pullOutQuickBooking = (start: QuickBookingStart) => {
+    if (holdingFolderRef.current) return startQuickBooking(start);
+    quickWaitRef.current = start;
+    controllerRef.current?.showBookingFolder();
+    // He might be busy with something he can't put down. The form still opens
+    window.setTimeout(() => {
+      if (quickWaitRef.current === start) startQuickBooking(start);
+    }, 9000);
+  };
   const quickBookingHandlers = useMemo<NonNullable<TourModalProps['quickBookingOnly']>>(
     () => ({
-      service: quickService,
+      ...quickStart,
       onDraftChange: (draft) => {
         quickBookingSentRef.current = draft.sent;
         if (draft.cardId && draft.cardId !== sentCardRef.current) {
@@ -508,7 +550,7 @@ export function BiggsRoom3DModal({
         pushToast(taking ? 'Booking sent. Biggs is taking your card to the calendar.' : 'Booking sent. Find it in Book Me.');
       },
     }),
-    [quickService]
+    [quickStart]
   );
   const closeBooking = () => {
     onTriggerHaptic?.(8);
@@ -595,12 +637,12 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || squadBattleOpen || ironMeridianOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -1214,6 +1256,18 @@ export function BiggsRoom3DModal({
         setCameraPreset('library');
         setLibraryAt(index);
       },
+      onOpenGlobe: (placeId) => {
+        onTriggerHaptic?.(8);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setPlacesOpen(false);
+        setActiveAudioDevice(null);
+        setBiggsMenu(null);
+        setCameraPreset('globe');
+        const first = placeId ?? tourPinsRef.current[0]?.id ?? '';
+        setGlobeAt(first);
+        if (first) controllerRef.current?.showOnGlobe(first);
+      },
       onBookOpen: (pages) => {
         setBookPages(pages);
         setBookPage(0);
@@ -1336,6 +1390,7 @@ export function BiggsRoom3DModal({
     if (typeof ctrl.setShowroomCatalog === 'function') {
       ctrl.setShowroomCatalog(lockerJerseySpecsRef.current);
     }
+    ctrl.setVisits(siteVisitsRef.current ?? null);
     void fetchSocialMetrics().then((metrics) => {
       if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
     });
@@ -1351,7 +1406,9 @@ export function BiggsRoom3DModal({
     });
 
     const stopSchedule = watchLiveSchedule((schedule) => {
-      if (controllerRef.current === ctrl) ctrl.setSchedule(schedule);
+      if (controllerRef.current !== ctrl) return;
+      ctrl.setSchedule(schedule);
+      setTourPins(tourStops(schedule.pins));
     });
 
     // An ad past its last day comes down by itself
@@ -1401,6 +1458,11 @@ export function BiggsRoom3DModal({
   }, []);
 
   const holdingFolder = Boolean(snapshot.holdingBookingFolder);
+  holdingFolderRef.current = holdingFolder;
+  useLayoutEffect(() => {
+    if (holdingFolder && quickWaitRef.current) startQuickBooking(quickWaitRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holdingFolder]);
   useEffect(() => {
     if (!holdingFolder) setFolderTab(null);
   }, [holdingFolder]);
@@ -1586,6 +1648,14 @@ export function BiggsRoom3DModal({
       villa?.goToLibrary();
     } else if (id === 'sofa') {
       villa?.goToRoof('sit');
+    } else if (id === 'ledge' || id === 'garage') {
+      handleGoTo(id);
+    } else if (id === 'clock') {
+      setActivityMode('showroom');
+      villa?.goToClock();
+    } else if (id === 'globe') {
+      setActivityMode('window');
+      villa?.goToGlobe();
     } else if (id === 'smooth') {
       onTriggerHaptic?.(8);
       villa?.haveADrink();
@@ -1626,6 +1696,10 @@ export function BiggsRoom3DModal({
       setActivityMode('showroom');
       setCameraPreset('ugc');
       controllerRef.current?.goToStudio();
+    } else if (place === 'garage') {
+      setActivityMode('showroom');
+      setCameraPreset('truck');
+      controllerRef.current?.goToGarage();
     } else if (place === 'yard') {
       setActivityMode('showroom');
       setCameraPreset('patio');
@@ -1638,6 +1712,10 @@ export function BiggsRoom3DModal({
       setActivityMode('window');
       setCameraPreset('roof');
       controllerRef.current?.goToRoof('bar');
+    } else if (place === 'ledge') {
+      setActivityMode('window');
+      setCameraPreset('ledge');
+      controllerRef.current?.goToRoof('ledge');
     } else if (place === 'front') {
       setActivityMode('showroom');
       setCameraPreset('front-door');
@@ -1716,6 +1794,7 @@ export function BiggsRoom3DModal({
         else if (bitcoinOpen) setBitcoinOpen(false);
         else if (houseMenuOpen) setHouseMenuOpen(false);
         else if (libraryAt !== null) closeLibrary();
+        else if (globeAt !== null) leaveGlobe();
         else if (squadBattleOpen) closeSquadBattle();
         else if (ironMeridianOpen) closeIronMeridian();
         else closeDressUp();
@@ -2548,7 +2627,7 @@ export function BiggsRoom3DModal({
               playIpodSound('select');
               openFolderTab(id);
             }}
-            onPickService={startQuickBooking}
+            onPickService={(service) => startQuickBooking({ service })}
             onQuickBooking={() => startQuickBooking()}
             onPutAway={() => {
               onTriggerHaptic?.(6);
@@ -2708,6 +2787,7 @@ export function BiggsRoom3DModal({
           hudHidden ||
             snapshot.inYard ||
             libraryAt !== null ||
+            globeAt !== null ||
             dressUp ||
             booking ||
             quickBooking ||
@@ -2763,7 +2843,19 @@ export function BiggsRoom3DModal({
             onTriggerHaptic?.(10);
             window.open(href, '_blank', 'noopener,noreferrer');
           }}
-          onBook={renderBooking ? (placement) => openBooking('sponsorships', placement) : undefined}
+          onBook={
+            renderBooking
+              ? (space) => {
+                  setAdSpace(null);
+                  pullOutQuickBooking({
+                    service: { label: `${space.label} ad`, value: space.placement, detail: space.where, group: 'sponsorships' },
+                    city: 'Nashville, TN',
+                    venue: 'Biggs house',
+                  });
+                }
+              : undefined
+          }
+          onSendArtwork={renderBooking ? (placement) => openBooking('sponsorships', placement) : undefined}
           onClose={() => {
             onTriggerHaptic?.(6);
             setAdSpace(null);
@@ -2818,6 +2910,31 @@ export function BiggsRoom3DModal({
             controllerRef.current?.readCourse(index);
           }}
           onClose={closeLibrary}
+        />
+      )}
+
+      {/* THE TOUR GLOBE — a place on it, what's on there, and booking it */}
+      {globeAt !== null && !dayNote && (
+        <GlobeSheet
+          places={tourPins}
+          placeId={globeAt}
+          onPick={pickPlace}
+          onSpin={(dx, dy) => controllerRef.current?.spinGlobe(dx, dy)}
+          onTap={(x, y) => {
+            const id = controllerRef.current?.tapGlobe(x, y);
+            if (id) pickPlace(id);
+          }}
+          onRoom={setGlobeRoom}
+          onBook={
+            renderBooking
+              ? (place) => {
+                  leaveGlobe();
+                  pullOutQuickBooking({ city: placeName(place) });
+                }
+              : undefined
+          }
+          onShowDate={renderDayNote ? (dateKey) => setDayNote(dateKey) : undefined}
+          onClose={leaveGlobe}
         />
       )}
 

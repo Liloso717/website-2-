@@ -114,7 +114,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
 
   // Shell. The doorway to the loft is the gap at the back of the right-hand wall
   box(6.15, 3.05, 0.2, mats.concrete, -3.82, 5.08, -3.76, walls);
-  box(0.2, 3.05, 4.75 + DEEPER, mats.concrete, -6.8, 5.08, -1.35 + DEEPER / 2, walls);
+  box(0.2, 3.05, 4.78, mats.concrete, -6.8, 5.08, -1.335, walls);
   box(3.36, 2.98, 0.04, plaster, -5.12, 5.08, -3.63, walls);
   box(2.66, 2.98, 0.04, green, -2.12, 5.08, -3.63, walls);
   box(0.03, 2.98, 4.6, plaster, -6.685, 5.08, -1.35, walls);

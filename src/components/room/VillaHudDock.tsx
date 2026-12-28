@@ -33,11 +33,13 @@ const VIEWS: { id: VillaView; label: string; title: string; icon: LucideIcon }[]
 const PLACES: { id: VillaPlace; label: string }[] = [
   { id: 'shop', label: 'Showroom' },
   { id: 'studio', label: 'UGC studio' },
+  { id: 'garage', label: 'Garage' },
   { id: 'loft', label: 'Loft' },
   { id: 'closet', label: 'Walk-in closet' },
   { id: 'museum', label: 'Museum' },
   { id: 'yard', label: 'River & runway' },
   { id: 'roof', label: 'Rooftop bar' },
+  { id: 'ledge', label: 'Roof ledge' },
   { id: 'front', label: 'Front door' },
 ];
 

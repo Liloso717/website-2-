@@ -38,6 +38,7 @@ export type CameraPreset =
   | 'front-door'
   | 'hall'
   | 'roof'
+  | 'ledge'
   | 'closet'
   | 'studio-banner'
   | 'shop-tv'
@@ -56,6 +57,8 @@ export type CameraPreset =
   | 'videos'
   | 'library'
   | 'library-open'
+  | 'globe'
+  | 'clock'
   | 'museum-corner'
   | 'tv'
   | 'calendar'
@@ -91,7 +94,7 @@ export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 export type VillaView = 'behind' | 'facing' | 'eyes' | 'house';
 
 /** Rooms Biggs can be sent to */
-export type VillaPlace = 'shop' | 'studio' | 'loft' | 'museum' | 'yard' | 'front' | 'roof' | 'closet';
+export type VillaPlace = 'shop' | 'studio' | 'garage' | 'loft' | 'museum' | 'yard' | 'front' | 'roof' | 'ledge' | 'closet';
 
 export type VillaFloor = 'upstairs' | 'downstairs' | 'stairs';
 

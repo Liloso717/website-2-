@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildDually } from './buildDually';
+import { DEEPER, TRUCK } from './houseSize';
 import { standIn } from './detailedRooms';
 import { softBox } from './softBox';
 
@@ -309,11 +310,10 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   group.add(supercar);
 
   // =========================================================
-  // TRUCK: LIFTED DUALLY, parked by the UGC studio to shoot with, behind the lower cars so it hides neither
+  // TRUCK: LIFTED DUALLY, in the studio's garage, nose to the door
   // =========================================================
   const dually = buildDually({ glass: tintedGlassMat, chrome: chromeMat, head: mHeadMat, tail: mTailMat });
-  dually.position.set(-4.62, 0.02, 3.18);
-  dually.rotation.y = 0.52;
+  dually.position.set(TRUCK.x, 0.1, TRUCK.z - DEEPER); // all of the cars are that much further on
   carClickTargets.push(dually);
   group.add(dually);
 

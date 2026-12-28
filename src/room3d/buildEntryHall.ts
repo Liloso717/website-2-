@@ -56,7 +56,7 @@ const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: 
     { text: 'Loft', at: [-0.87, 6.12, landingZ], turn: LEFT },
     { text: 'Walk-in closet', at: [CLOSET.x0 - 0.03, CLOSET.floor + (CLOSET.height + CLOSET.door.top) / 2 - 0.01, (CLOSET.door.z0 + CLOSET.door.z1) / 2], turn: LEFT },
     // On the wall at the foot of the stairs, out of the way of the camera following him up
-    { text: 'Loft & Museum', at: [-0.53, 1.95, (STAIRS.foot + HALL_DOORWAY.z0) / 2], turn: RIGHT, wide: 0.74 },
+    { text: 'Loft & Museum', at: [-0.53, 1.68, (STAIRS.foot + HALL_DOORWAY.z0) / 2], turn: RIGHT, wide: 0.74 },
   ];
 })();
 const COLS = 2;
