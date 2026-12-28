@@ -28,6 +28,7 @@ import type { BookingAvailabilitySlot, UgcTransfer } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
 import type { CrumpleReceiptData } from '../CrumpleReceipt';
 import { formatShortDateKey, shiftDateKey, toLocalDateKey } from './bookingDates';
+import { cardHex } from './cardColors';
 import { BOOK_ME_GROUPS, BOOK_ME_PRESETS } from './bookingPresets';
 import type { BookingSubView, BookMeGroupId } from './types';
 
@@ -299,6 +300,10 @@ export interface QuickBookingDraft {
   name: string;
   notes: string;
   sent: boolean;
+  /** The colour of the card they've picked */
+  cardHex: string;
+  /** The saved card, once it's sent */
+  cardId: string | null;
 }
 
 export interface QuickBookingSheetProps {
@@ -495,8 +500,10 @@ export function QuickBookingSheet({
       name: contactName.trim(),
       notes: notes.trim(),
       sent: step === 'pay',
+      cardHex: cardHex(theme),
+      cardId: step === 'pay' ? (lockedBookingCard?.id ?? null) : null,
     });
-  }, [isOpen, service, date, time, budget, city, venue, contactName, notes, step]);
+  }, [isOpen, service, date, time, budget, city, venue, contactName, notes, step, theme, lockedBookingCard]);
 
   const handleShuffleIdea = () => {
     playIpodSound('click');

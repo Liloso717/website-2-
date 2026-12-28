@@ -8,6 +8,7 @@ import {
   ArrowDown,
   BookOpen,
   CalendarDays,
+  CupSoda,
   Camera,
   Check,
   ChevronLeft,
@@ -44,18 +45,14 @@ import type {
   RoomSceneStateSnapshot,
   ShopTvScreenProjection,
   ShowroomMerchSpec,
-  ShowroomPovMode,
+  VillaPlace,
+  VillaView,
   TimeOfDayMode,
   VillaPage,
   WeatherMode,
 } from '../room3d/types';
 import {
-  ALL_VILLA_CAMERA_SPOTS,
-  CORNER_CAMERA_PRESETS,
-  getLabelForCameraPreset,
-  getZoneForCameraPreset,
   MUSEUM_PHOTOS,
-  ROOM_CORNER_FOR_ZONE,
   type VillaExhibitSelection,
 } from '../room3d/museumCatalog';
 import { fetchSocialMetrics } from '../services/socialStats';
@@ -156,6 +153,8 @@ import {
 import { publishCareerToBoard } from '../services/careerLeaderboard';
 import { isVillaAdOver, watchVillaAds } from '../services/villaAds';
 import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
+import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
+import { BitcoinTipSheet } from './room/BitcoinTipSheet';
 import { VillaAdSheet } from './room/VillaAdSheet';
 import { playIpodSound } from '../utils/ipodSounds';
 import {
@@ -419,6 +418,8 @@ export function BiggsRoom3DModal({
   /** The billboard or sign that was tapped, and the sponsors' ads that are up */
   const [adSpace, setAdSpace] = useState<VillaAdSpaceId | null>(null);
   const [villaAds, setVillaAds] = useState<VillaAd[]>([]);
+  const [bitcoinOpen, setBitcoinOpen] = useState(false);
+  const [btcPrice, setBtcPrice] = useState<BtcPrice | null>(null);
   const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
@@ -434,10 +435,13 @@ export function BiggsRoom3DModal({
   const [quickBooking, setQuickBooking] = useState(false);
   const [quickService, setQuickService] = useState<BookMePresetItem | undefined>();
   const quickBookingSentRef = useRef(false);
+  /** The sent booking's card, for Biggs to put on his calendar and map once the form is closed */
+  const sentCardRef = useRef<string | null>(null);
   const startQuickBooking = (service?: BookMePresetItem) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
     quickBookingSentRef.current = false;
+    sentCardRef.current = null;
     setQuickService(service);
     controllerRef.current?.setWriting(true);
     setQuickBooking(true);
@@ -447,6 +451,10 @@ export function BiggsRoom3DModal({
       service: quickService,
       onDraftChange: (draft) => {
         quickBookingSentRef.current = draft.sent;
+        if (draft.cardId && draft.cardId !== sentCardRef.current) {
+          sentCardRef.current = draft.cardId;
+          controllerRef.current?.holdBookingCard(draft.cardId);
+        }
         controllerRef.current?.setBookingNotes(
           [
             { label: 'What', text: draft.service },
@@ -456,7 +464,8 @@ export function BiggsRoom3DModal({
             { label: 'Name', text: draft.name },
             ...(draft.notes ? [{ label: 'Notes', text: draft.notes }] : []),
           ],
-          draft.sent
+          draft.sent,
+          draft.cardHex
         );
       },
       onRoomChange: ({ top, above }) => {
@@ -468,7 +477,12 @@ export function BiggsRoom3DModal({
         if (mountRef.current) mountRef.current.style.transform = '';
         setQuickBooking(false);
         controllerRef.current?.setWriting(false);
-        if (quickBookingSentRef.current) pushToast('Booking sent. Find it in Book Me.');
+        if (!quickBookingSentRef.current) return;
+        const card = sentCardRef.current;
+        sentCardRef.current = null;
+        const taking = card ? controllerRef.current?.pinBookingCard(card) : false;
+        if (taking) setCameraPreset('calendar');
+        pushToast(taking ? 'Booking sent. Biggs is taking your card to the calendar.' : 'Booking sent. Find it in Book Me.');
       },
     }),
     [quickService]
@@ -558,12 +572,12 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || squadBattleOpen || ironMeridianOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -608,7 +622,7 @@ export function BiggsRoom3DModal({
     }
   }, [canProjectShopTv, shopTvOpen]);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
-  const [anglesOpen, setAnglesOpen] = useState(false);
+  const [placesOpen, setPlacesOpen] = useState(false);
   /** Where on screen Biggs was tapped, while his ring of choices is open */
   const [biggsMenu, setBiggsMenu] = useState<{ x: number; y: number } | null>(null);
   /** Closed without choosing: the camera goes back to where it was */
@@ -687,8 +701,8 @@ export function BiggsRoom3DModal({
   // The view follows him through the back door, so the room picker does too
   const { inYard } = snapshot;
   useEffect(() => {
-    if (inYard) setCameraPreset('backyard');
-    else setCameraPreset((prev) => (prev === 'backyard' ? 'showroom' : prev));
+    if (inYard) setCameraPreset('patio');
+    else setCameraPreset((prev) => (prev === 'backyard' || prev === 'patio' ? 'showroom' : prev));
   }, [inYard]);
 
   // Live Career computed values
@@ -767,7 +781,7 @@ export function BiggsRoom3DModal({
     setBagDrawerOpen(false);
     setCareerTab(null);
     setLookbookOpen(false);
-    setAnglesOpen(false);
+    setPlacesOpen(false);
     setActiveAudioDevice(null);
     setActiveExhibit({
       kind: 'video',
@@ -1133,7 +1147,7 @@ export function BiggsRoom3DModal({
         setBagDrawerOpen(false);
         setCareerTab(null);
         setLookbookOpen(false);
-        setAnglesOpen(false);
+        setPlacesOpen(false);
         setActiveAudioDevice(null);
         if (exhibit.kind === 'photo') {
           setCameraPreset(
@@ -1155,15 +1169,27 @@ export function BiggsRoom3DModal({
         setBagDrawerOpen(false);
         setCareerTab(null);
         setLookbookOpen(false);
-        setAnglesOpen(false);
+        setPlacesOpen(false);
         setActiveAudioDevice(null);
         setCameraPreset(spaceId);
         setAdSpace(spaceId);
+      },
+      onOpenBitcoin: () => {
+        onTriggerHaptic?.(10);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setPlacesOpen(false);
+        setActiveAudioDevice(null);
+        setCameraPreset('bitcoin');
+        setBitcoinOpen(true);
       },
       onOpenLink: (href) => {
         onTriggerHaptic?.(10);
         window.open(href, '_blank', 'noopener,noreferrer');
       },
+      onCardPinned: (part) =>
+        pushToast(part === 'calendar' ? 'Your card is on the Live Calendar.' : 'And on the tour map. Tap it to see your request.'),
       onMirrorReached: (heldItemId) => {
         onTriggerHaptic?.(10);
         setBagDrawerOpen(false);
@@ -1174,7 +1200,7 @@ export function BiggsRoom3DModal({
       },
       onBiggsTapped: (at) => {
         onTriggerHaptic?.(10);
-        setAnglesOpen(false);
+        setPlacesOpen(false);
         setBiggsMenu(at);
       },
       onPromptUpdate: (prompt) => {
@@ -1283,9 +1309,15 @@ export function BiggsRoom3DModal({
       if (controllerRef.current === ctrl) ctrl.setAds(up);
     });
 
+    const stopPrice = watchBtcPrice((price) => {
+      setBtcPrice(price);
+      if (controllerRef.current === ctrl) ctrl.setBtcPrice(price);
+    });
+
     return () => {
       stopSchedule();
       stopAds();
+      stopPrice();
       ctrl.dispose();
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1323,7 +1355,7 @@ export function BiggsRoom3DModal({
 
   // Keep clothing HUD strictly tied to active clothing interaction
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !anglesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !placesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const grabJoystick = useCallback(() => {
     setShowHint(false);
@@ -1430,45 +1462,6 @@ export function BiggsRoom3DModal({
     showCamera(preset);
   };
 
-  const handleStepCameraAngle = (delta: -1 | 1) => {
-    onTriggerHaptic?.(6);
-    const idx = ALL_VILLA_CAMERA_SPOTS.findIndex((s) => s.id === cameraPreset);
-    const baseIdx = idx >= 0 ? idx : 0;
-    const nextSpot =
-      ALL_VILLA_CAMERA_SPOTS[
-        (baseIdx + delta + ALL_VILLA_CAMERA_SPOTS.length) % ALL_VILLA_CAMERA_SPOTS.length
-      ];
-    if (!nextSpot) return;
-    showCamera(nextSpot.id);
-    pushToast(`Camera · ${nextSpot.label}`);
-  };
-
-  const handleCycleCornerAngle = () => {
-    onTriggerHaptic?.(6);
-    const cornerIdx = CORNER_CAMERA_PRESETS.findIndex((c) => c.id === cameraPreset);
-    let nextPreset: CameraPreset;
-    if (cornerIdx >= 0) {
-      nextPreset = CORNER_CAMERA_PRESETS[(cornerIdx + 1) % CORNER_CAMERA_PRESETS.length].id;
-    } else {
-      const zone = getZoneForCameraPreset(cameraPreset);
-      const roomCorner = ROOM_CORNER_FOR_ZONE[zone];
-      if (zone !== 'outside' && cameraPreset !== roomCorner) {
-        nextPreset = roomCorner;
-      } else {
-        nextPreset = CORNER_CAMERA_PRESETS[0].id;
-      }
-    }
-    setCameraPreset(nextPreset);
-    controllerRef.current?.setCameraPreset(nextPreset);
-    const cornerMeta = CORNER_CAMERA_PRESETS.find((c) => c.id === nextPreset);
-    pushToast(cornerMeta ? cornerMeta.label : `${getLabelForCameraPreset(nextPreset)}`);
-  };
-
-  const handleZoomCamera = (direction: 'in' | 'out') => {
-    onTriggerHaptic?.(5);
-    controllerRef.current?.zoomCamera(direction);
-  };
-
   const handleFloorToggle = () => {
     onTriggerHaptic?.(8);
     const targetFloor = snapshot.floor === 'downstairs' ? 'upstairs' : 'downstairs';
@@ -1504,18 +1497,37 @@ export function BiggsRoom3DModal({
     controllerRef.current?.holdUpShowroomItem(toShowroomMerchSpec(nextProduct), nextIdx);
   };
 
-  const handleSetPovMode = (mode: ShowroomPovMode) => {
+  const view = snapshot.view ?? 'house';
+  const handleSetView = (next: VillaView) => {
     onTriggerHaptic?.(8);
-    if (mode === 'first-person' || mode === 'second-person') {
-      controllerRef.current?.setPovMode(mode);
-      pushToast(
-        mode === 'first-person'
-          ? '1st-Person 360° POV · Drag to look 360° · WASD to walk'
-          : '2nd-Person 360° POV · Drag to orbit 360° around Biggs'
-      );
+    setPlacesOpen(false);
+    controllerRef.current?.setView(next);
+  };
+
+  const handleGoTo = (place: VillaPlace) => {
+    onTriggerHaptic?.(8);
+    setPlacesOpen(false);
+    setClothingHudActive(false);
+    if (place === 'shop') {
+      setActivityMode('showroom');
+      setCameraPreset('showroom');
+      controllerRef.current?.enterShowroomShop(0);
+    } else if (place === 'studio') {
+      setActivityMode('showroom');
+      setCameraPreset('ugc');
+      controllerRef.current?.goToStudio();
+    } else if (place === 'yard') {
+      setActivityMode('showroom');
+      setCameraPreset('patio');
+      controllerRef.current?.goToYard();
+    } else if (place === 'museum') {
+      setActivityMode('window');
+      setCameraPreset('photos');
+      controllerRef.current?.goToMuseum();
     } else {
-      controllerRef.current?.setPovMode('third-person');
-      pushToast('3rd-Person 360° Villa View');
+      setActivityMode('window');
+      setCameraPreset('upstairs');
+      controllerRef.current?.goToFloor('upstairs');
     }
   };
 
@@ -1579,6 +1591,7 @@ export function BiggsRoom3DModal({
         else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
         else if (adSpace) setAdSpace(null);
+        else if (bitcoinOpen) setBitcoinOpen(false);
         else if (squadBattleOpen) closeSquadBattle();
         else if (ironMeridianOpen) closeIronMeridian();
         else closeDressUp();
@@ -1586,9 +1599,9 @@ export function BiggsRoom3DModal({
       return;
     }
     if (e.key === 'Escape') {
-      if (anglesOpen) {
+      if (placesOpen) {
         e.preventDefault();
-        setAnglesOpen(false);
+        setPlacesOpen(false);
         return;
       }
       if (activeAudioDevice) {
@@ -1613,42 +1626,21 @@ export function BiggsRoom3DModal({
       onClose();
       return;
     }
-    if (e.key === '1') {
-      handleSetPovMode('first-person');
-      return;
-    }
-    if (e.key === '2') {
-      handleSetPovMode('second-person');
-      return;
-    }
-    if (e.key === '3') {
-      handleSetPovMode('third-person');
+    const views: VillaView[] = ['behind', 'facing', 'eyes', 'house'];
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      handleSetView(views[Number(e.key) - 1]);
       return;
     }
     if (e.key.toLowerCase() === 'v') {
-      const order: ShowroomPovMode[] = ['third-person', 'second-person', 'first-person'];
-      const curr = snapshot.povMode ?? 'third-person';
-      handleSetPovMode(order[(order.indexOf(curr) + 1) % order.length]);
-      return;
-    }
-    if (e.key.toLowerCase() === 'c') {
-      handleCycleCornerAngle();
-      return;
-    }
-    if (e.key === '[') {
-      handleStepCameraAngle(-1);
-      return;
-    }
-    if (e.key === ']') {
-      handleStepCameraAngle(1);
+      handleSetView(views[(views.indexOf(view) + 1) % views.length]);
       return;
     }
     if (e.key === '+' || e.key === '=') {
-      handleZoomCamera('in');
+      controllerRef.current?.zoomCamera('in');
       return;
     }
     if (e.key === '-' || e.key === '_') {
-      handleZoomCamera('out');
+      controllerRef.current?.zoomCamera('out');
       return;
     }
     if (e.key.toLowerCase() === 'h') {
@@ -1779,6 +1771,7 @@ export function BiggsRoom3DModal({
         ]
       : []),
     { id: 'music', label: 'Play music', icon: Music, onPick: () => controllerRef.current?.playMusic() },
+    { id: 'drink', label: 'Some Smooth', icon: CupSoda, onPick: () => controllerRef.current?.haveADrink() },
     ...(renderDressUp
       ? [{ id: 'dress', label: 'Dress up', icon: Shirt, onPick: () => controllerRef.current?.goToMirror() }]
       : []),
@@ -2012,7 +2005,7 @@ export function BiggsRoom3DModal({
             onOpenBag={() => handleOpenShowroomShop('bag')}
             onToggleHudHidden={() => {
               onTriggerHaptic?.(6);
-              setAnglesOpen(false);
+              setPlacesOpen(false);
               setHudHidden((prev) => !prev);
             }}
             onClose={() => {
@@ -2441,7 +2434,7 @@ export function BiggsRoom3DModal({
         ) : !hudHidden ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
-            {snapshot.inYard && !anglesOpen && (
+            {snapshot.inYard && !snapshot.studioSet && !placesOpen && (
               <button
                 type="button"
                 onClick={() => controllerRef.current?.playSquadBattle()}
@@ -2451,7 +2444,7 @@ export function BiggsRoom3DModal({
                 Play StarWarfare
               </button>
             )}
-            {onManCaveSofa && ironMeridianUp && !anglesOpen && (
+            {onManCaveSofa && ironMeridianUp && !placesOpen && (
               <button
                 type="button"
                 onClick={playIronMeridian}
@@ -2461,7 +2454,7 @@ export function BiggsRoom3DModal({
                 Play Iron Meridian
               </button>
             )}
-            {snapshot.studioSet && !anglesOpen && (
+            {snapshot.studioSet && !placesOpen && (
               <StudioCamera
                 onShoot={() => controllerRef.current?.takePhoto() ?? Promise.resolve(null)}
                 onLeave={() => {
@@ -2473,29 +2466,26 @@ export function BiggsRoom3DModal({
               />
             )}
             <VillaHudDock
-              povMode={snapshot.povMode ?? 'third-person'}
-              cameraPreset={cameraPreset}
-              anglesOpen={anglesOpen}
+              view={view}
+              place={
+                snapshot.inYard ? 'yard' : snapshot.place ?? (snapshot.floor === 'upstairs' ? 'loft' : 'shop')
+              }
+              placesOpen={placesOpen}
               isDarkSky={isDarkSky}
               glassSurface={glassSurface}
               pillIdle={pillIdle}
               pillActive={pillActive}
-              onToggleAngles={() => setAnglesOpen((open) => !open)}
-              onCloseAngles={() => setAnglesOpen(false)}
-              onSelectCameraPreset={(preset) => {
-                handleCameraPreset(preset);
+              onSelectView={handleSetView}
+              onTogglePlaces={() => {
+                onTriggerHaptic?.(6);
+                setPlacesOpen((open) => !open);
               }}
-              onStepCameraAngle={handleStepCameraAngle}
-              onCycleCornerAngle={handleCycleCornerAngle}
-              onZoomCamera={handleZoomCamera}
-              onSelectPovMode={handleSetPovMode}
-              onWalkToMuseum={() => {
-                setClothingHudActive(false);
-                setActivityMode('window');
-                setCameraPreset('photos');
-                controllerRef.current?.goToMuseum();
-              }}
-              onTriggerHaptic={onTriggerHaptic}
+              onGoTo={handleGoTo}
+                onTipBitcoin={() => {
+                  setPlacesOpen(false);
+                  handleCameraPreset('bitcoin');
+                  setBitcoinOpen(true);
+                }}
             />
           </>
         ) : null}
@@ -2617,6 +2607,17 @@ export function BiggsRoom3DModal({
           onClose={() => {
             onTriggerHaptic?.(6);
             setAdSpace(null);
+          }}
+        />
+      )}
+
+      {/* BITCOIN TIPS — from the billboard on the lawn */}
+      {bitcoinOpen && (
+        <BitcoinTipSheet
+          price={btcPrice}
+          onClose={() => {
+            onTriggerHaptic?.(6);
+            setBitcoinOpen(false);
           }}
         />
       )}

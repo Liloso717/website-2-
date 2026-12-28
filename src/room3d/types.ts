@@ -34,6 +34,7 @@ export type CameraPreset =
   | 'billboard'
   | 'street-sign'
   | 'mailbox'
+  | 'bitcoin'
   | 'studio-banner'
   | 'showroom'
   | 'shop-corner'
@@ -63,15 +64,25 @@ export type CameraPreset =
   | 'mancave'
   | 'game-tv'
   | 'truck'
-  | 'backyard';
+  | 'backyard'
+  | 'patio'
+  | 'daybed'
+  | 'fire-pit'
+  | 'stage';
 
-/** The props Biggs can shoot content on in the UGC studio */
-export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave';
+/** The props Biggs can shoot content on, in the UGC studio and out by the pool */
+export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave' | 'swim' | 'daybed' | 'fire' | 'stage';
 
 /** Parts of the site that open over the villa */
 export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter';
 
 export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
+
+/** The fixed cameras: behind Biggs, in front of him, through his eyes, or the house from outside */
+export type VillaView = 'behind' | 'facing' | 'eyes' | 'house';
+
+/** Rooms Biggs can be sent to */
+export type VillaPlace = 'shop' | 'studio' | 'loft' | 'museum' | 'yard';
 
 export type VillaFloor = 'upstairs' | 'downstairs' | 'stairs';
 
@@ -106,6 +117,7 @@ export interface RoomSceneStateSnapshot {
   shoppingSpotLabel?: string;
   baggedCount?: number;
   povMode?: ShowroomPovMode;
+  view?: VillaView;
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
   holdingBookingFolder?: boolean;
@@ -115,6 +127,8 @@ export interface RoomSceneStateSnapshot {
   studioSet?: StudioSet | null;
   /** He's out the back door, in the yard */
   inYard?: boolean;
+  /** The room he's in */
+  place?: VillaPlace;
   usingPhone?: boolean;
   phoneUnlocked?: boolean;
   writingBooking?: boolean;

@@ -1,0 +1,103 @@
+"""Moves furniture inside the packed room files, without going back to Blender.
+
+    python3 scripts/house/move_pieces.py public/assets/villa
+
+Each move picks the pieces whose middle is inside a box and turns and shifts them. A file remembers the moves it has
+had, so running this again only does the new ones. Bump ?v= in detailedRooms.ts afterwards.
+"""
+import json, struct, sys
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+# file, name of the move, box (low corner, high corner), quarter turns about a point (x, z), and how far to shift
+MOVES = [
+    # The man cave: the sofa faces its TV, with the dice either side of the view
+    ("studio.glb", "cave-sofa", (-2.36, 0.0, -0.75), (-0.9, 1.2, 0.05), 90, (-1.62, -0.38), (-0.32, 0, -0.38)),
+    ("studio.glb", "cave-die-near", (-2.4, 0.0, -1.1), (-1.8, 0.6, -0.9), 0, (0, 0), (0.88, 0, 0.6)),
+    ("studio.glb", "cave-dice-far", (-1.3, 0.0, -1.1), (-0.85, 1.0, -0.9), 0, (0, 0), (-0.12, 0, -0.32)),
+]
+TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+
+
+def load(path):
+    data = open(path, "rb").read()
+    n = struct.unpack("<I", data[12:16])[0]
+    return json.loads(data[20 : 20 + n]), bytearray(data[28 + n :])
+
+
+def save(path, doc, blob):
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    body = struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(blob), 0x004E4942) + bytes(blob)
+    open(path, "wb").write(b"glTF" + struct.pack("<II", 2, 12 + len(body)) + body)
+
+
+def view(doc, blob, i, width):
+    acc = doc["accessors"][i]
+    buf = doc["bufferViews"][acc["bufferView"]]
+    kind = np.dtype(TYPES[acc["componentType"]])
+    start = buf.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    return np.ndarray((acc["count"], width), kind, blob, start, (buf.get("byteStride", kind.itemsize * width), kind.itemsize))
+
+
+def pieces(points, faces):
+    """Which piece each point belongs to. Points in the same place count as joined."""
+    _, same = np.unique(np.round(points / 0.0005).astype(np.int64), axis=0, return_inverse=True)
+    same = same.ravel()
+    a = np.concatenate([same[faces[:, 0]], same[faces[:, 1]]])
+    b = np.concatenate([same[faces[:, 1]], same[faces[:, 2]]])
+    size = same.max() + 1
+    _, label = connected_components(coo_matrix((np.ones(len(a)), (a, b)), shape=(size, size)), directed=False)
+    return label[same]
+
+
+if __name__ == "__main__":
+    folder = sys.argv[1]
+    for name in sorted({m[0] for m in MOVES}):
+        path = f"{folder}/{name}"
+        doc, blob = load(path)
+        extras = doc["asset"].setdefault("extras", {})
+        done = extras.setdefault("moves", [])
+        todo = [m for m in MOVES if m[0] == name and m[1] not in done]
+        if not todo:
+            continue
+        for node in doc["nodes"]:
+            if "mesh" not in node:
+                continue
+            part = doc["meshes"][node["mesh"]]["primitives"][0]
+            stored = view(doc, blob, part["attributes"]["POSITION"], 3)
+            normal = view(doc, blob, part["attributes"]["NORMAL"], 3)
+            scale = np.array(node["scale"])
+            points = stored * scale
+            faces = view(doc, blob, part["indices"], 1).reshape(-1, 3).astype(int)
+            label = pieces(points, faces)
+            count = np.bincount(label)
+            low = np.full((len(count), 3), np.inf)
+            high = -low
+            np.minimum.at(low, label, points)
+            np.maximum.at(high, label, points)
+            middle = (low + high) / 2
+            shifted, turned = points.copy(), normal.astype(float)
+            for _, title, lo, hi, turn, (px, pz), shift in todo:
+                pick = ((middle >= lo) & (middle <= hi)).all(1)[label]
+                if not pick.any():
+                    continue
+                c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+                x, z = points[pick, 0] - px, points[pick, 2] - pz
+                shifted[pick, 0] = c * x + s * z + px + shift[0]
+                shifted[pick, 2] = -s * x + c * z + pz + shift[2]
+                shifted[pick, 1] += shift[1]
+                nx, nz = turned[pick, 0].copy(), turned[pick, 2].copy()
+                turned[pick, 0], turned[pick, 2] = c * nx + s * nz, -s * nx + c * nz
+                print(name, title, node["name"], int(pick.sum()), "points")
+            # A house this long can need a coarser step to fit in 16 bits
+            step = max(scale[0], np.abs(shifted).max() / 32000)
+            node["scale"] = [step] * 3
+            q = np.round(shifted / step)
+            stored[:] = q
+            normal[:] = np.round(turned)
+            acc = doc["accessors"][part["attributes"]["POSITION"]]
+            acc["min"], acc["max"] = q.min(0).tolist(), q.max(0).tolist()
+        done.extend(m[1] for m in todo)
+        save(path, doc, blob)

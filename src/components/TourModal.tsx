@@ -60,6 +60,7 @@ import {
   formatFlexibleDateSpan,
   mapDaysToSponsorTier,
 } from './tour/bookingDates';
+import { BOOKINGS_CHANGED } from './tour/cardColors';
 import { RADIO_PAYMENT_METHODS, VIRTUAL_CADENCE_META } from './tour/bookingPresets';
 import { MenuView } from './tour/MenuView';
 import { SimpleBookMeView } from './tour/SimpleBookMeView';
@@ -312,6 +313,7 @@ export function TourModal({
   useEffect(() => {
     try {
       window.localStorage.setItem(QUICK_BOOKING_STORAGE_KEY, JSON.stringify(savedBookings));
+      window.dispatchEvent(new Event(BOOKINGS_CHANGED));
     } catch {
       // Ignore storage quota errors
     }

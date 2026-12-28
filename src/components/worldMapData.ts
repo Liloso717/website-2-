@@ -4,6 +4,7 @@
  */
 
 import type { TourCityRequest } from '../types';
+import { cardHex } from './tour/cardColors';
 import type { SavedBookingCard } from './tour/QuickBookingSheet';
 
 export interface GlobeScheduledStop {
@@ -55,6 +56,8 @@ export interface StickyNotePin {
   requestCount?: number;
   bookings?: GlobeScheduledStop[];
   savedCards?: SavedBookingCard[];
+  /** This visitor's own request, in the card colour they picked */
+  cardHex?: string;
   requestedSongs?: string[];
   externalUrl?: string;
   externalLabel?: string;
@@ -122,6 +125,12 @@ export const STICKY_PALETTES: Record<StickyNoteTone, StickyNotePalette> = {
   },
 };
 
+/** A note's colours: its own card's if it's this visitor's request */
+export const notePalette = (note: Pick<StickyNotePin, 'tone' | 'cardHex'>): StickyNotePalette =>
+  note.cardHex
+    ? { paperHex: note.cardHex, borderHex: '#FFFFFF', inkHex: '#FFFFFF', mutedInkHex: '#FFFFFF', pinHex: '#C82333', label: 'Your request' }
+    : STICKY_PALETTES[note.tone];
+
 // Map world coordinate space on the 3D gallery wall (in meters/scene units)
 export const WORLD_HALF_W = 11.4;
 export const WORLD_HALF_H = 5.1;
@@ -176,7 +185,7 @@ export function polylineToPath(line: [number, number][]): string {
 }
 
 /** Deterministic light relaxation so enlarged sticky notes stay crisp and never obscure each other */
-export function computeNoteLayout(notes: StickyNotePin[], noteW = NOTE_W, noteH = NOTE_H): Map<string, { x: number; y: number }> {
+export function computeNoteLayout(notes: Pick<StickyNotePin, 'id' | 'wallX' | 'wallY'>[], noteW = NOTE_W, noteH = NOTE_H): Map<string, { x: number; y: number }> {
   const boxes = notes.map((note) => {
     const pt = wallToSvg(note.wallX, note.wallY);
     return {
@@ -962,6 +971,7 @@ export function buildStickyNotePins(
         tiltDeg: -2.4,
         dateKey: card.date,
         savedCards: [card],
+        cardHex: cardHex(card.theme),
       });
     }
   });

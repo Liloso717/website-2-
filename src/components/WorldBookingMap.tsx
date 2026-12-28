@@ -27,7 +27,7 @@ import {
   CONTINENT_POLYGONS,
   COUNTRY_BORDER_STENCILS,
   STATE_BORDER_STENCILS,
-  STICKY_PALETTES,
+  notePalette,
   type GlobeScheduledStop,
   type MapFilterMode,
   type StickyNotePin,
@@ -662,7 +662,7 @@ export function WorldBookingMap({
               {/* 6. Large, Crisp, De-Overlapped Pastel Book Me Sticky Notes */}
               <g>
                 {sortedNotes.map((note) => {
-                  const palette = STICKY_PALETTES[note.tone];
+                  const palette = notePalette(note);
                   const pos = notePositions.get(note.id);
                   const x = pos
                     ? pos.x
@@ -807,7 +807,7 @@ export function WorldBookingMap({
 
       {/* Selected Sticky Note Book Me Sheet Card */}
       {selectedNote && (() => {
-        const palette = STICKY_PALETTES[selectedNote.tone];
+        const palette = notePalette(selectedNote);
         return (
           <div
             className="rounded-[20px] p-4 sm:p-5 border shadow-[0_16px_36px_rgba(0,0,0,0.4)] animate-fadeIn"

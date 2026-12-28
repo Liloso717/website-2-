@@ -44,6 +44,7 @@ import { UPCOMING_TOUR_DATES } from '../data/tourSchedule';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 import { CalendarDayStickyPopup } from './CalendarDayStickyPopup';
 import { playIpodSound } from '../utils/ipodSounds';
+import { BOOKINGS_CHANGED, cardHex } from './tour/cardColors';
 import type { GlobeScheduledStop } from './WorldBookingMap';
 import {
   buildLocalIso,
@@ -338,6 +339,24 @@ export function LiveCalendarModal({
   const [stickyPopupDateKey, setStickyPopupDateKey] = useState<string | null>(
     dayNoteOnly?.dateKey ?? null
   );
+  // Their own Quick Booking requests, in the card colour they picked
+  const [ownRequests, setOwnRequests] = useState<Map<string, { service: string; hex: string }>>(() => new Map());
+  useEffect(() => {
+    let gone = false;
+    const read = () =>
+      void import('./tour/QuickBookingSheet')
+        .then(({ loadSavedBookings }) => {
+          if (gone) return;
+          setOwnRequests(new Map(loadSavedBookings().map((card) => [card.date, { service: card.service, hex: cardHex(card.theme) }])));
+        })
+        .catch(() => undefined);
+    read();
+    window.addEventListener(BOOKINGS_CHANGED, read);
+    return () => {
+      gone = true;
+      window.removeEventListener(BOOKINGS_CHANGED, read);
+    };
+  }, []);
   const [personalDayNotes, setPersonalDayNotes] = useState<Record<string, string>>(() => {
     return loadDayNotes();
   });
@@ -918,6 +937,7 @@ export function LiveCalendarModal({
                   isPast,
                   slot: availSlot,
                   personalNote: personalNoteText,
+                  ownRequest: ownRequests.get(cell.dateKey),
                 });
 
                 const noteTiltDeg = ((cell.day * 5) % 5) - 2;

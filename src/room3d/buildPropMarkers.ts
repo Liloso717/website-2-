@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 /** Small icons floating over the things you can use, always the same size on screen. */
-export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe' | 'camera' | 'waves' | 'balls' | 'dumbbell' | 'sofa' | 'gem' | 'mail' | 'gamepad' | 'swords' | 'door';
+export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe' | 'camera' | 'waves' | 'balls' | 'dumbbell' | 'sofa' | 'gem' | 'mail' | 'bitcoin' | 'gamepad' | 'swords' | 'door';
 
 export interface PropMarker {
   sprite: THREE.Sprite;
@@ -58,6 +58,7 @@ const ICONS: Record<PropIcon, string[]> = {
   book: [
     'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
   ],
+  bitcoin: ['M6 4h8a4 4 0 0 1 0 8H8', 'M8 12h7a4 4 0 0 1 0 8H6', 'M8 4v16', 'M10 2v2', 'M14 2v2', 'M10 20v2', 'M14 20v2'],
   mail: [
     'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
     'm22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',
