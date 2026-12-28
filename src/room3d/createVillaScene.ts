@@ -36,6 +36,7 @@ import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallSchedule } from '../services/liveSchedule';
 import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
+import type { ShopCourse } from '../services/shopifyShop';
 import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_SPOT } from './buildBackyard';
 import { DAYBED, PATIO, PATIO_TV, RIVER_STEPS, RUNWAY, STAGE, patioHeight } from './buildPatio';
 import { driftSpot, RIVER } from './buildRiver';
@@ -44,7 +45,7 @@ import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
+import { BAR, JEWELRY_CASE, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -157,6 +158,13 @@ export interface VillaSceneController {
   takePhoto: () => Promise<Blob | null>;
   /** Biggs walks to his museum, and the view follows */
   goToMuseum: () => void;
+  /** He walks over to the bookcase in the museum and picks up a course to read */
+  goToLibrary: () => void;
+  /** Which course he's holding */
+  readCourse: (index: number) => void;
+  leaveLibrary: () => void;
+  /** His courses from the shop, for the shelf */
+  setCourses: (courses: ShopCourse[]) => void;
   /** Biggs takes out his phone; onPhoneReady fires once it's open in his hand. */
   /** Opens his ring of choices, as if he'd been tapped */
   openChoices: () => void;
@@ -207,6 +215,8 @@ export interface VillaSceneOptions {
   onOpenAd?: (spaceId: VillaAdSpaceId) => void;
   /** The menu on the hydration bar was opened */
   onOpenHouseMenu?: () => void;
+  /** The library's list of courses, starting with this one */
+  onOpenLibrary?: (index: number) => void;
   /** Opens one of his socials */
   onOpenLink?: (href: string) => void;
   /** A day was tapped on his wall calendar */
@@ -342,6 +352,15 @@ const ART_STOP: PoseTarget = {
   facingY: -1.95,
   clip: 'showroom',
   label: 'In the art gallery',
+};
+
+// Beside the bookcase, half turned to whoever's come in by the doorway
+const LIBRARY_STOP: PoseTarget = {
+  floor: 'upstairs',
+  pos: new THREE.Vector3(LIBRARY.x + 0.72, UPPER_Y, LIBRARY.z + LIBRARY.wide / 2 + 0.3),
+  facingY: 1.75,
+  clip: 'showroom',
+  label: 'In the library',
 };
 
 const MUSEUM_VIDEO_STOP: PoseTarget = {
@@ -825,6 +844,20 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(-2.12, 5.16, -0.45),
     target: new THREE.Vector3(-2.12, 5.04, -3.6),
     fit: [2.55, 3.1],
+    inside: true,
+  },
+  // From the doorway, with room for Biggs beside the shelves
+  library: {
+    pos: new THREE.Vector3(-1.0, 5.05, LIBRARY.z + 0.4),
+    target: new THREE.Vector3(LIBRARY.x, 4.7, LIBRARY.z + 0.4),
+    fit: [2.9, 2.7],
+    inside: true,
+  },
+  // The list of courses is over the bottom of a phone, so the shelves and Biggs go above it
+  'library-open': {
+    pos: new THREE.Vector3(-1.0, 4.12, LIBRARY.z + 0.45),
+    target: new THREE.Vector3(LIBRARY.x, 3.77, LIBRARY.z + 0.45),
+    fit: [2.9, 3.4],
     inside: true,
   },
   'museum-corner': {
@@ -1902,6 +1935,66 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.bookingFolder.visible = true;
   }
 
+  /** At the library: on his way over, or with a course open in his hands */
+  let libraryVisit: 'soon' | 'now' | null = null;
+  let readingCourse = 0;
+  let bookOut = 0;
+  let readFrom: ShowroomPovMode | null = null;
+
+  function goToLibrary(index = 0) {
+    activityMode = 'window';
+    targetPose = 'window';
+    activePose = 'window';
+    const there = libraryVisit === 'now';
+    readingCourse = index;
+    if (there) villa.library.take(index);
+    else {
+      buildPathTo(LIBRARY_STOP);
+      libraryVisit = 'soon';
+    }
+    if (povMode === 'third-person') triggerCameraPreset(getAspect() < 0.8 ? 'library-open' : 'library');
+    options.onOpenLibrary?.(index);
+    emitStateSnapshot(true);
+  }
+
+  function putBookBack() {
+    if (libraryVisit === 'now') {
+      biggs.setHeldProp(null);
+      villa.library.take(null);
+    }
+    libraryVisit = null;
+  }
+
+  /** Once he's there he takes it off the shelf and opens it */
+  function updateReading(dt: number) {
+    if (!libraryVisit) return;
+    if (libraryVisit === 'soon') {
+      if (waypoints.length > 0) return;
+      libraryVisit = 'now';
+      bookOut = 0;
+      villa.library.take(readingCourse);
+      biggs.setHeldProp(villa.library.book, villa.library.bookGrip);
+      arrivalClip = 'holdUp';
+      biggs.playClip('holdUp', 0.26);
+      readFrom = null;
+      emitStateSnapshot(true);
+    }
+    if (readFrom !== povMode) {
+      readFrom = povMode;
+      if (povMode === 'first-person') fpTargetPitch = -0.3; // down at the page
+      else if (povMode === 'second-person') fpTargetPitch = 0.12;
+    }
+    // Through his own eyes it stays in front of him when you look round
+    if (povMode === 'first-person' && !fpDragActive) arrivalFacingY = fpTargetYaw;
+    bookOut = Math.min(1, bookOut + dt * 2);
+    const out = 1 - (1 - bookOut) ** 3;
+    const close = povMode === 'first-person';
+    const { book } = villa.library;
+    book.scale.setScalar(THREE.MathUtils.lerp(0.45, close ? 0.85 : 1.15, out));
+    book.position.set(0, THREE.MathUtils.lerp(-0.42, close ? -0.02 : -0.2, out), THREE.MathUtils.lerp(-0.2, close ? 0 : -0.09, out));
+    book.rotation.set(THREE.MathUtils.lerp(1.1, 0.42, out), 0, 0);
+  }
+
   function releasePhone() {
     phoneWait = null;
     if (!usingPhone) return;
@@ -2782,6 +2875,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (atSchedule && povMode === 'first-person') fpTargetFov = 64;
     atSchedule = null;
     releaseFolder(); // it goes back to its stand
+    putBookBack();
     releasePhone();
     mirrorWait = null; // any new destination cancels a mirror visit
     actComing = null;
@@ -3438,7 +3532,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (outFront()) return [-7.4, 6.8, (x > -3.2 && x < -0.6 ? 0.5 : 1.95) + DEEPER, 8.4 + DEEPER];
     if (inHall()) return [HALL.x0 + 0.12, HALL.x1 - 0.12, HALL.z0 + 0.45, HALL.z1 - 0.12];
     if (inStudio()) return z < 1.9 ? [STUDIO_ROOM.x0 + 0.1, STUDIO_ROOM.x1 - 0.12, STUDIO_ROOM.z0 + 0.1, x > -3.3 ? 1.9 : 4.6] : [STUDIO_ROOM.x0 + 0.1, -3.36, STUDIO_ROOM.z0 + 0.1, TALL_HALL.z1 - 0.12];
-    if (inMuseum()) return [x > -3.4 && z > 0.9 ? -3.38 : -6.55, -0.95, -3.5, x > -3.4 ? DEEPER - 0.42 : 0.9];
+    if (inMuseum()) return [x > -3.4 && z > 0.9 ? LIBRARY.x + LIBRARY.deep / 2 + 0.1 : -6.55, -0.95, -3.5, x > -3.4 ? DEEPER - 0.42 : 0.9];
     // In through the closet's open side
     if (inCloset()) return [1.2, CLOSET.x1 - 0.14, z > CLOSET.door.z0 && z < CLOSET.door.z1 ? CLOSET.door.z0 + 0.1 : CLOSET.z0 + 0.1, z > CLOSET.door.z0 && z < CLOSET.door.z1 ? CLOSET.door.z1 - 0.1 : CLOSET.z1 - 0.1];
     // The front is glass, so it can look in from outside
@@ -3721,6 +3815,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.77, UPPER_Y, 0.88), [3.87, 4.86, 1.54]],
       ['gem', 'Jewelry Display Case', 'See the jewelry', new THREE.Vector3(JEWELRY_CASE.x, LOWER_Y, JEWELRY_CASE.z - 0.93), [JEWELRY_CASE.x + 0.43, 1.42, JEWELRY_CASE.z]],
       ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
+      ['magazine', 'Library', 'See the courses', new THREE.Vector3(LIBRARY.x + 0.95, UPPER_Y, LIBRARY.z), [LIBRARY.x + 0.24, UPPER_Y + LIBRARY.high + 0.12, LIBRARY.z]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
       ['book', 'Booking folder', 'Book Me', new THREE.Vector3(5.12, UPPER_Y, 0.98), [5.01, 4.99, 1.50]],
       ['sofa', 'Steps to the roof deck', 'Up to the roof deck', studioStand('roof'), [ROOF.steps.x + 0.1, 5.55, ROOF.steps.foot - 0.3]],
@@ -3781,6 +3876,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const handsFree =
       !holdingFolder &&
       !fetchingFolder &&
+      libraryVisit !== 'now' &&
       !pendingPickup &&
       !biggs.isReaching() &&
       !usingPhone &&
@@ -4151,6 +4247,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'bar'
         | 'tv'
         | 'museumBench'
+        | 'library'
         | 'studio'
         | 'yard'
         | 'patio';
@@ -4352,6 +4449,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         emitStateSnapshot(true);
         return true;
       }
+      if (rawAction === 'library') {
+        goToLibrary(typeof hit.userData.course === 'number' ? hit.userData.course : 0);
+        return true;
+      }
       if (rawAction === 'museumBench') {
         const zone = obj.userData.villaTo === 'videos' ? 'videos' : 'photos';
         villa.museum.hangPhotos();
@@ -4481,6 +4582,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       waypoints.length > 0 &&
       !actComing &&
       !fetchingFolder &&
+      libraryVisit !== 'now' &&
       !pendingPickup &&
       !biggs.isReaching() &&
       phoneWait === null &&
@@ -5902,6 +6004,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.closet.rail.load();
       villa.closet.rail.update(elapsed);
     }
+    updateReading(dt);
     villa.scheduleWall.update(dt);
     villa.studio.update(dt, elapsed, cutawayEnabled || studioInView());
     villa.cornerTv.rooms.cave.visible = act?.set !== 'cave'; // the game's on it while he's playing
@@ -5936,6 +6039,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !steering &&
       !holdingItemSpec &&
       !holdingFolder &&
+      !libraryVisit &&
       !pendingPickup &&
       !biggs.isReaching() &&
       !usingPhone &&
@@ -6134,7 +6238,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         markUserCameraNav(350);
       }
 
-      const showingYou = holdingFolder || Boolean(holdingItemSpec) || usingPhone || Boolean(activeAudioInteraction);
+      const showingYou = holdingFolder || libraryVisit === 'now' || Boolean(holdingItemSpec) || usingPhone || Boolean(activeAudioInteraction);
       // He's got something to show you, so it comes round to that first. You can still turn it from there
       if (showingYou && !wasShowingYou) freeLook = false;
       wasShowingYou = showingYou;
@@ -6932,6 +7036,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (povMode === 'third-person') triggerCameraPreset('photos');
       emitStateSnapshot(true);
     },
+    goToLibrary: () => goToLibrary(0),
+    readCourse: (index) => {
+      readingCourse = index;
+      if (libraryVisit === 'now') villa.library.take(index);
+    },
+    leaveLibrary: () => {
+      if (!libraryVisit) return;
+      if (povMode === 'third-person') triggerCameraPreset('library');
+      const had = libraryVisit === 'now';
+      putBookBack();
+      if (!had) return; // still on his way: he carries on over there
+      arrivalClip = 'window';
+      biggs.playClip('window', 0.28);
+      emitStateSnapshot(true);
+    },
+    setCourses: villa.library.setCourses,
     takeOutPhone,
     putAwayPhone: () => {
       if (!usingPhone && phoneWait === null) return;

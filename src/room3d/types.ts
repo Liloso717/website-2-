@@ -54,6 +54,8 @@ export type CameraPreset =
   | 'art'
   | 'jewelry'
   | 'videos'
+  | 'library'
+  | 'library-open'
   | 'museum-corner'
   | 'tv'
   | 'calendar'

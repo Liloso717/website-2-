@@ -1743,6 +1743,8 @@ interface ShopProduct {
   images: ShopProductImage[];
   productUrl?: string;
   variants: ShopVariant[];
+  /** Set for his courses, which go in the 3D house's library and never on the clothes rack */
+  course?: { about: string; lessons: { title: string; note: string }[] };
 }
 interface ShopCatalog {
   storeUrl: string;
@@ -1866,6 +1868,7 @@ interface ShopProductNode {
   handle: string;
   title: string;
   description?: string | null;
+  descriptionHtml?: string | null;
   productType?: string | null;
   onlineStoreUrl?: string | null;
   featuredImage?: { url?: string | null; altText?: string | null } | null;
@@ -1888,6 +1891,43 @@ interface SiteMerchQueryData {
   products?: { nodes?: (ShopProductNode | null)[] } | null;
 }
 
+/** Plain words from a bit of a product's description */
+function plainWords(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s*(?:&rarr;|→)\s*/g, ', then ')
+    .replace(/&deg;/g, '°')
+    .replace(/&ndash;/g, '–')
+    .replace(/&mdash;/g, '—')
+    .replace(/&rsquo;|&lsquo;/g, '’')
+    .replace(/&[lr]dquo;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#(\d{1,6});/g, (_all, code) => String.fromCodePoint(Number(code)))
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** A course is any product whose type says so ("Digital Course", "Class", "Ebook"), or with no type, that calls itself one */
+export function readCourse(title: string, productType: string, html: string): ShopProduct['course'] {
+  if (!/\b(courses?|class(?:es)?|masterclass|lessons?|workshops?|e-?books?)\b/i.test(productType) && (productType || !/\b(course|masterclass|e-?book)\b/i.test(title))) return undefined;
+  // What's in it: each line of the list, with the part in bold as its name
+  const lessons = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
+    .map(([, line]) => {
+      const bold = line.match(/^\s*(?:<p[^>]*>)?\s*<(strong|b)[^>]*>([\s\S]*?)<\/\1>/i);
+      const name = plainWords(bold ? bold[2] : line).replace(/[:–—-]\s*$/, '').trim();
+      const note = bold ? plainWords(line.slice(line.indexOf(bold[0]) + bold[0].length)).replace(/^[:–—-]\s*/, '') : '';
+      return { title: name.slice(0, 120), note: note.slice(0, 400) };
+    })
+    .filter((lesson) => lesson.title)
+    .slice(0, 40);
+  const first = html.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? html.split(/<(?:ul|ol|h\d)\b/i)[0];
+  return { about: plainWords(first).slice(0, 600), lessons };
+}
+
 async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: string): Promise<ShopCatalog> {
   if (shopCache && shopCache.domain === domain && Date.now() - shopCache.at < maxAgeMs) {
     return shopCache.catalog;
@@ -1901,6 +1941,7 @@ async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: strin
           handle
           title
           description
+          descriptionHtml
           productType
           onlineStoreUrl
           featuredImage { url altText }
@@ -1969,6 +2010,7 @@ async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: strin
 
     const cleanDescription = (node.description || '').replace(/\s+/g, ' ').trim();
     const cleanProductType = (node.productType || '').trim();
+    const course = readCourse(node.title, cleanProductType, node.descriptionHtml || '');
 
     return [
       {
@@ -1976,6 +2018,7 @@ async function loadShopCatalog(domain: string, maxAgeMs: number, buyerIp?: strin
         title: node.title,
         ...(cleanDescription ? { description: cleanDescription.slice(0, 600) } : {}),
         ...(cleanProductType ? { productType: cleanProductType.slice(0, 60) } : {}),
+        ...(course ? { course } : {}),
         imageUrl: curatedImages[0]?.url,
         backImageUrl,
         images: curatedImages,
@@ -2666,7 +2709,11 @@ async function startServer() {
       const maxAgeMs = wantsRefresh ? SHOP_REFRESH_COOLDOWN_MS : SHOP_CACHE_MS;
       const catalog = await loadShopCatalog(domain, maxAgeMs, req.ip);
       res.setHeader('Cache-Control', wantsRefresh ? 'no-store' : 'public, max-age=60');
-      res.json({ storeUrl: catalog.storeUrl, products: catalog.products });
+      res.json({
+        storeUrl: catalog.storeUrl,
+        products: catalog.products.filter((product) => !product.course),
+        courses: catalog.products.filter((product) => product.course),
+      });
     } catch (error) {
       console.warn('[shop] products:', error instanceof Error ? error.message : error);
       res.setHeader('Cache-Control', 'no-store');

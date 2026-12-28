@@ -64,6 +64,7 @@ import {
   findShopVariant,
   formatShopPrice,
   shopProductToWardrobeItem,
+  useShopCourses,
   useShopProducts,
   type ShopLine,
   type ShopProduct,
@@ -159,6 +160,7 @@ import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { BitcoinTipSheet } from './room/BitcoinTipSheet';
 import { VillaAdSheet } from './room/VillaAdSheet';
 import { HouseMenuSheet } from './room/HouseMenuSheet';
+import { LibrarySheet } from './room/LibrarySheet';
 import type { HouseMenuId } from '../room3d/houseMenu';
 import { playIpodSound } from '../utils/ipodSounds';
 import {
@@ -425,6 +427,19 @@ export function BiggsRoom3DModal({
   const [bitcoinOpen, setBitcoinOpen] = useState(false);
   /** The menu on the rooftop bar */
   const [houseMenuOpen, setHouseMenuOpen] = useState(false);
+  /** Which course is open in the library, or null when it's shut */
+  const [libraryAt, setLibraryAt] = useState<number | null>(null);
+  const courses = useShopCourses();
+  const coursesRef = useRef(courses);
+  coursesRef.current = courses;
+  useEffect(() => {
+    controllerRef.current?.setCourses(courses);
+  }, [courses]);
+  const closeLibrary = () => {
+    onTriggerHaptic?.(6);
+    setLibraryAt(null);
+    controllerRef.current?.leaveLibrary();
+  };
   const [btcPrice, setBtcPrice] = useState<BtcPrice | null>(null);
   const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
     onTriggerHaptic?.(8);
@@ -578,12 +593,12 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || squadBattleOpen || ironMeridianOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -1191,6 +1206,16 @@ export function BiggsRoom3DModal({
         setBiggsMenu(null);
         setHouseMenuOpen(true);
       },
+      onOpenLibrary: (index) => {
+        onTriggerHaptic?.(8);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setPlacesOpen(false);
+        setActiveAudioDevice(null);
+        setBiggsMenu(null);
+        setCameraPreset('library');
+        setLibraryAt(index);
+      },
       onOpenAd: (spaceId) => {
         onTriggerHaptic?.(10);
         setBagDrawerOpen(false);
@@ -1310,6 +1335,7 @@ export function BiggsRoom3DModal({
     }
     controllerRef.current = ctrl;
     ctrl.setCareerEnergyRatio?.(careerEnergyRatio);
+    ctrl.setCourses(coursesRef.current);
 
     // Populate the 3D Glass Jewelry-Case Lockers strictly with live Shopify jersey cutouts
     if (typeof ctrl.setShowroomCatalog === 'function') {
@@ -1555,6 +1581,10 @@ export function BiggsRoom3DModal({
       villa?.goToStudio(set);
     } else if (id === 'shop' || id === 'closet' || id === 'museum') {
       handleGoTo(id);
+    } else if (id === 'library') {
+      onTriggerHaptic?.(8);
+      setActivityMode('window');
+      villa?.goToLibrary();
     } else if (id === 'sofa') {
       villa?.goToRoof('sit');
     } else if (id === 'smooth') {
@@ -1686,6 +1716,7 @@ export function BiggsRoom3DModal({
         else if (adSpace) setAdSpace(null);
         else if (bitcoinOpen) setBitcoinOpen(false);
         else if (houseMenuOpen) setHouseMenuOpen(false);
+        else if (libraryAt !== null) closeLibrary();
         else if (squadBattleOpen) closeSquadBattle();
         else if (ironMeridianOpen) closeIronMeridian();
         else closeDressUp();
@@ -2677,6 +2708,7 @@ export function BiggsRoom3DModal({
         suppressMiniVisual={Boolean(
           hudHidden ||
             snapshot.inYard ||
+            libraryAt !== null ||
             dressUp ||
             booking ||
             quickBooking ||
@@ -2764,6 +2796,20 @@ export function BiggsRoom3DModal({
             onTriggerHaptic?.(6);
             setHouseMenuOpen(false);
           }}
+        />
+      )}
+
+      {/* THE LIBRARY — his courses on Shopify, from the bookcase in the museum */}
+      {libraryAt !== null && (
+        <LibrarySheet
+          courses={courses}
+          index={libraryAt}
+          onPick={(index) => {
+            onTriggerHaptic?.(8);
+            setLibraryAt(index);
+            controllerRef.current?.readCourse(index);
+          }}
+          onClose={closeLibrary}
         />
       )}
 

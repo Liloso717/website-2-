@@ -37,9 +37,14 @@ export interface ShopProduct {
   productUrl?: string;
   variants: ShopVariant[];
 }
+/** One of his courses. They're kept apart from the clothes, so one never turns up on a rack or in the dress-up game */
+export interface ShopCourse extends ShopProduct {
+  course: { about: string; lessons: { title: string; note: string }[] };
+}
 export interface ShopCatalog {
   storeUrl: string | null;
   products: ShopProduct[];
+  courses: ShopCourse[];
 }
 export interface ShopLine {
   itemId: string;
@@ -47,7 +52,7 @@ export interface ShopLine {
   qty: number;
 }
 
-const EMPTY_CATALOG: ShopCatalog = { storeUrl: null, products: [] };
+const EMPTY_CATALOG: ShopCatalog = { storeUrl: null, products: [], courses: [] };
 let currentCatalog: ShopCatalog = EMPTY_CATALOG;
 let request: Promise<ShopCatalog> | null = null;
 const listeners = new Set<(catalog: ShopCatalog) => void>();
@@ -77,10 +82,11 @@ function fetchCatalog(forceRefresh = false): Promise<ShopCatalog> {
   const endpoint = forceRefresh ? '/api/shop/products?refresh=1' : '/api/shop/products';
   request ??= fetch(endpoint)
     .then((res) => (res.ok ? res.json() : EMPTY_CATALOG))
-    .then((body: { storeUrl?: unknown; products?: ShopProduct[] }) => {
+    .then((body: { storeUrl?: unknown; products?: ShopProduct[]; courses?: ShopCourse[] }) => {
       const next: ShopCatalog = {
         storeUrl: isSafeHttpsUrl(body.storeUrl) ? body.storeUrl : null,
         products: Array.isArray(body.products) ? body.products : [],
+        courses: Array.isArray(body.courses) ? body.courses : [],
       };
       notifyListeners(next);
       return next;
@@ -127,6 +133,11 @@ export function useShopCatalog(): ShopCatalog {
 /** Shopify products on sale. Empty until the store is connected. */
 export function useShopProducts(): ShopProduct[] {
   return useShopCatalog().products;
+}
+
+/** His courses on Shopify, newest first */
+export function useShopCourses(): ShopCourse[] {
+  return useShopCatalog().courses;
 }
 
 /** Live Shopify storefront URL, or null when not connected. */

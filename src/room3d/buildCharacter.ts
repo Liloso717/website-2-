@@ -42,6 +42,8 @@ export interface HandGrip {
   penAt?: number;
   /** Held in his lap while he's sitting back */
   seated?: boolean;
+  /** Something he's reading, so he looks down at it */
+  reads?: boolean;
 }
 
 export interface HeldGarmentRenderSpec {
@@ -2424,7 +2426,7 @@ export function buildBiggsCharacter(
       }
       // Looks down at what he's writing
       const penAt = currentClip === 'holdUp' ? heldGrip?.penAt : undefined;
-      penGaze = THREE.MathUtils.damp(penGaze, penAt === undefined ? 0 : 1, 5, dt);
+      penGaze = THREE.MathUtils.damp(penGaze, penAt === undefined && !heldGrip?.reads ? 0 : 1, 5, dt);
       if (penGaze > 0.01) {
         head.rotation.x += 0.24 * penGaze;
         head.rotation.y += ((penAt ?? 0.5) - 0.5) * 0.36 * penGaze;

@@ -6,7 +6,7 @@
 /** Everything on the hydration bar's menu, which is everything there is to do in the house. */
 export type HouseMenuId =
   | 'smooth' | 'sofa' | 'billboard'
-  | 'bookme' | 'calendar' | 'map' | 'closet' | 'museum' | 'bio' | 'pc'
+  | 'bookme' | 'calendar' | 'map' | 'closet' | 'museum' | 'library' | 'bio' | 'pc'
   | 'shop' | 'lookbook' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
   | 'river' | 'runway' | 'daybed' | 'fire' | 'field'
   | 'newsletter' | 'bitcoin';
@@ -35,6 +35,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
       { id: 'map', name: 'Tour map', note: 'Ask for your city' },
       { id: 'closet', name: 'Walk-in closet', note: 'Play dress up' },
       { id: 'museum', name: 'Museum', note: 'Photos and videos' },
+      { id: 'library', name: 'Library', note: 'Courses by Biggs' },
       { id: 'bio', name: 'Artist bio', note: 'Who Biggs is' },
       { id: 'pc', name: 'Studio PC', note: 'W Club on the big monitor' },
     ],

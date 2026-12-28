@@ -16,6 +16,7 @@ import { BACK_DOOR, buildBackyard, SQUAD_BATTLE, wallWithDoorway, type BackyardH
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
 import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
+import { buildLibrary, type LibraryHandle } from './buildLibrary';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
 import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall';
 import { buildStorefrontSign } from './buildStorefrontSign';
@@ -48,6 +49,7 @@ export interface InteractiveZoneHit {
     | 'exhibit'
     | 'tv'
     | 'museumBench'
+    | 'library'
     | 'jewelry'
     | 'ad'
     | 'mailbox'
@@ -92,6 +94,7 @@ export interface VillaArchitectureHandle {
   scheduleWall: ScheduleWallHandle;
   museum: MuseumHandle;
   cornerTv: CornerTvHandle;
+  library: LibraryHandle;
   studio: UgcStudioHandle;
   /** Out the back door, where he plays Star Struck */
   backyard: BackyardHandle;
@@ -1102,7 +1105,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Nothing to see: it's what the museum's floating icon opens, bringing Biggs into the museum
   const gallery = new THREE.Object3D();
   tagInteractable(gallery, { action: 'exhibit', label: 'Museum', to: 'media' }, interactables);
-  group.add(museum.group, gallery);
+  const library = buildLibrary();
+  tagInteractable(library.group, { action: 'library', label: 'Library' }, interactables);
+  group.add(museum.group, gallery, library.group);
   const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel);
   tagInteractable(cornerTv.group, { action: 'tv', label: 'Shop TVs', to: 'media' }, interactables);
   tagInteractable(cornerTv.rooms.museum, { action: 'tv', label: 'Museum TV', to: 'museum' }, interactables);
@@ -1537,12 +1542,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     monitorMat,
     interactables,
     merchRack,
-    obstacles: [workTable, ficus, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, ...studio.obstacles],
+    obstacles: [workTable, ficus, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, library.group, ...studio.obstacles],
     bookingFolder,
     bioWall,
     scheduleWall,
     museum,
     cornerTv,
+    library,
     studio,
     backyard,
     videoReel,
