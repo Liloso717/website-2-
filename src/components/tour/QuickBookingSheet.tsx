@@ -330,6 +330,8 @@ export interface QuickBookingSheetProps {
   onDraftChange?: (draft: QuickBookingDraft) => void;
   /** Leaves the page behind in view, and keeps the form to the lower half (or the right side) */
   seeThrough?: boolean;
+  /** See-through on a phone: how far iOS has scrolled for the keyboard, and how much is in sight above the form while answering */
+  onRoomChange?: (room: { top: number; above: number | null }) => void;
 }
 
 export function QuickBookingSheet({
@@ -343,9 +345,57 @@ export function QuickBookingSheet({
   onBookingCreated,
   onDraftChange,
   seeThrough = false,
+  onRoomChange,
 }: QuickBookingSheetProps) {
   const isOpen = Boolean(launch);
   const [step, setStep] = useState<EditorStep>('overview');
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  /** What the phone's keyboard leaves of the screen, while it's up */
+  const [aboveKeyboard, setAboveKeyboard] = useState<{ top: number; height: number } | null>(null);
+
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!seeThrough || !isOpen || !view) return;
+    const look = () => {
+      const up = window.innerWidth < 640 && window.innerHeight - view.height > 130;
+      setAboveKeyboard((was) => {
+        if (!up) return null;
+        const next = { top: Math.round(view.offsetTop), height: Math.round(view.height) };
+        return was && was.top === next.top && was.height === next.height ? was : next;
+      });
+    };
+    look();
+    view.addEventListener('resize', look);
+    view.addEventListener('scroll', look);
+    return () => {
+      view.removeEventListener('resize', look);
+      view.removeEventListener('scroll', look);
+    };
+  }, [seeThrough, isOpen]);
+
+  const answering = step !== 'overview' && step !== 'pay';
+  useEffect(() => {
+    if (!onRoomChange || !isOpen) return;
+    const card = cardRef.current;
+    const top = aboveKeyboard?.top ?? 0;
+    const tell = () => {
+      const narrow = window.innerWidth < 640;
+      const above = card && narrow && answering ? Math.round(card.getBoundingClientRect().top - top) : null;
+      onRoomChange({ top, above: above && above > 60 ? above : null });
+    };
+    tell();
+    if (!card || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(tell);
+    watch.observe(card);
+    return () => watch.disconnect();
+  }, [onRoomChange, isOpen, answering, aboveKeyboard]);
+
+  // Keep the box being typed in in sight once the form has shrunk to fit above the keyboard
+  useEffect(() => {
+    if (!aboveKeyboard) return;
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && cardRef.current?.contains(field)) field.scrollIntoView({ block: 'nearest' });
+  }, [aboveKeyboard]);
 
   const defaultDate = useMemo(() => {
     if (tourBookingForm.date && /^\d{4}-\d{2}-\d{2}$/.test(tourBookingForm.date)) {
@@ -658,19 +708,21 @@ export function QuickBookingSheet({
               : 'justify-center bg-black/55 backdrop-blur-[3px]'
           }`}
           onClick={seeThrough ? undefined : onClose}
+          style={aboveKeyboard ? { top: aboveKeyboard.top, bottom: 'auto', height: aboveKeyboard.height } : undefined}
         >
           <motion.div
+            ref={cardRef}
             initial={{ y: 48, opacity: 0.92 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 48, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
             className={`pointer-events-auto w-full sm:max-w-[460px] bg-white text-[#141311] rounded-t-[28px] sm:rounded-[28px] shadow-[0_24px_64px_rgba(0,0,0,0.34)] flex flex-col overflow-hidden ${
-              seeThrough ? 'max-h-[54dvh] sm:max-h-[88dvh]' : 'max-h-[88dvh]'
+              aboveKeyboard ? 'max-h-[48%]' : seeThrough ? 'max-h-[54dvh] sm:max-h-[88dvh]' : 'max-h-[88dvh]'
             }`}
           >
             {/* Grab Handle + Compact Top Row */}
-            <div className="pt-3 px-5 pb-2 flex items-center justify-between shrink-0">
+            <div className={`px-5 flex ${seeThrough ? 'pt-1 sm:pt-3 sm:pb-2' : 'pt-3 pb-2'} items-center justify-between shrink-0`}>
               {step !== 'overview' && step !== 'pay' ? (
                 <button
                   type="button"
@@ -705,7 +757,7 @@ export function QuickBookingSheet({
             </div>
 
             {/* Scrollable Sheet Body */}
-            <div className={`px-5 sm:px-6 sm:pb-6 pt-1 overflow-y-auto flex-1 ${seeThrough ? 'pb-6' : 'pb-20'}`}>
+            <div className={`px-5 sm:px-6 sm:pb-6 overflow-y-auto flex-1 ${seeThrough ? 'pb-[max(1rem,env(safe-area-inset-bottom))] sm:pt-1' : 'pt-1 pb-20'}`}>
               {hintMessage && (
                 <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-[#FEF3C7] text-[#92400E] text-xs font-semibold">
                   {hintMessage}
@@ -714,8 +766,15 @@ export function QuickBookingSheet({
 
               {/* STEP 0: CONVERSATIONAL SENTENCE OVERVIEW */}
               {step === 'overview' && (
-                <div className="space-y-4">
-                  <div className="space-y-3 py-2 text-[22px] sm:text-[24px] leading-[1.45] font-semibold tracking-tight text-[#8C877F]">
+                <div className={seeThrough ? 'max-sm:space-y-2.5 sm:space-y-4' : 'space-y-4'}>
+                  <div
+                    className={`font-semibold tracking-tight text-[#8C877F] ${
+                      seeThrough
+                        ? // Runs on like a sentence on a phone, so Biggs stays in sight above it
+                          'max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2.5 max-sm:gap-y-0.5 max-sm:text-[18px] max-sm:leading-tight max-sm:[&_button]:py-1.5 sm:space-y-3 sm:py-2 sm:text-[24px] sm:leading-[1.45]'
+                        : 'space-y-3 py-2 text-[22px] sm:text-[24px] leading-[1.45]'
+                    }`}
+                  >
                     {/* Line 1: Service */}
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span>Book</span>
@@ -830,7 +889,7 @@ export function QuickBookingSheet({
 
                   {/* Contact summary hint if missing email */}
                   {!(contactEmail.trim() || currentUser?.email) && (
-                    <p className="text-xs text-[#78716C]">
+                    <p className={`text-xs text-[#78716C] ${seeThrough ? 'max-sm:hidden' : ''}`}>
                       Tap <strong className="text-[#141311]">Add city &amp; contact</strong> above to enter your name &amp; email, or press Send and we’ll prompt you.
                     </p>
                   )}

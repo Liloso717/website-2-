@@ -33,6 +33,7 @@ export type CameraPreset =
   | 'cars'
   | 'billboard'
   | 'street-sign'
+  | 'mailbox'
   | 'studio-banner'
   | 'showroom'
   | 'shop-corner'
@@ -66,7 +67,7 @@ export type CameraPreset =
 export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave';
 
 /** Parts of the site that open over the villa */
-export type VillaPage = 'bio' | 'media' | 'calendar';
+export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter';
 
 export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 
@@ -106,6 +107,8 @@ export interface RoomSceneStateSnapshot {
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
   holdingBookingFolder?: boolean;
+  /** The calendar or tour map on his wall fills the view */
+  readingWall?: boolean;
   /** The studio prop he's on, ready to be photographed */
   studioSet?: StudioSet | null;
   usingPhone?: boolean;

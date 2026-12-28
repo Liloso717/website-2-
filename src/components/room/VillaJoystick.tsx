@@ -7,6 +7,8 @@ import React, { useCallback, useEffect, useRef } from 'react';
 
 interface VillaJoystickProps {
   isDarkSky: boolean;
+  /** Shrinks into the corner, clear of what's being read, but still works */
+  small?: boolean;
   /** x is right and y is up, each -1 to 1. (0, 0) when it's let go. */
   onMove: (x: number, y: number) => void;
   onGrab?: () => void;
@@ -19,7 +21,7 @@ const REACH = 36;
  * Left thumb stick that walks Biggs. It moves its own knob and talks straight to the villa, so
  * nothing on the page re-renders while he walks.
  */
-export const VillaJoystick = React.memo(function VillaJoystick({ isDarkSky, onMove, onGrab }: VillaJoystickProps) {
+export const VillaJoystick = React.memo(function VillaJoystick({ isDarkSky, small = false, onMove, onGrab }: VillaJoystickProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const knobRef = useRef<HTMLDivElement | null>(null);
   const pointerRef = useRef<number | null>(null);
@@ -97,7 +99,9 @@ export const VillaJoystick = React.memo(function VillaJoystick({ isDarkSky, onMo
       }}
       onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-      className={`pointer-events-auto absolute bottom-full left-4 mb-3 w-[116px] h-[116px] rounded-full border-2 flex items-center justify-center select-none cursor-grab active:cursor-grabbing ${
+      className={`pointer-events-auto absolute bottom-full left-4 w-[116px] h-[116px] rounded-full border-2 flex items-center justify-center select-none cursor-grab active:cursor-grabbing origin-bottom-left transition-transform duration-200 ${
+        small ? 'scale-[0.4] mb-1.5' : 'mb-3'
+      } ${
         isDarkSky ? 'bg-black/30 border-white/35' : 'bg-white/35 border-white/80 shadow-[0_4px_18px_rgba(0,0,0,0.18)]'
       }`}
     >

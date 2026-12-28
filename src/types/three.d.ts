@@ -363,6 +363,9 @@ declare module 'three' {
     constructor(...args: any[]);
   }
 
+  export class ShapeGeometry extends BufferGeometry {
+    constructor(shapes?: Shape | Shape[], curveSegments?: number);
+  }
   export class ExtrudeGeometry extends BufferGeometry {
     constructor(...args: any[]);
   }

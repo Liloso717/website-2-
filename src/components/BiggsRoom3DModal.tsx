@@ -68,7 +68,6 @@ import {
   type ShopLine,
   type ShopProduct,
 } from '../services/shopifyShop';
-import { LookbookCover } from './LookbookCover';
 import { VillaPanel } from './room/VillaPanel';
 import { VillaTopHud } from './room/VillaTopHud';
 import { VillaJoystick } from './room/VillaJoystick';
@@ -163,6 +162,9 @@ import {
   type VillaAudioDeviceMode,
 } from './room/VillaAudioDeck';
 
+const LookbookMagazine = lazyWithRetry(() =>
+  import('./LookbookMagazine').then((m) => ({ default: m.LookbookMagazine }))
+);
 const LookbookStudio = lazyWithRetry(() =>
   import('../dressup/components/LookbookStudio').then((m) => ({
     default: m.LookbookStudio,
@@ -220,6 +222,8 @@ export interface BiggsRoom3DModalProps {
   onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
   onSyncAudioMode?: (mode: 'ipod' | 'radio') => void;
   onRoomAudioActiveChange?: (active: boolean) => void;
+  /** Dress up, a booking or a page is open over the villa, down to the bottom of the screen */
+  onFullPanelChange?: (open: boolean) => void;
   isIpodWidgetExpanded?: boolean;
   memberHandle?: string;
   memberDisplayName?: string;
@@ -266,6 +270,7 @@ const PAGES: Record<VillaPage, { title: string; className: string }> = {
   bio: { title: 'Artist Bio', className: 'chrome-bio-modal text-[#F4F7FC]' },
   media: { title: 'Photo & Visuals', className: 'visuals-3d-modal text-[#181A2C]' },
   calendar: { title: 'Live Calendar', className: 'lg-calendar-modal text-[#11151E]' },
+  newsletter: { title: 'Newsletter', className: 'editorial-modal-surface text-white' },
 };
 
 function formatSizeLabel(itemId: string, size: string): string {
@@ -355,6 +360,7 @@ export function BiggsRoom3DModal({
   onOpenIpodWidget,
   onSyncAudioMode,
   onRoomAudioActiveChange,
+  onFullPanelChange,
   isIpodWidgetExpanded = false,
   memberHandle,
   memberDisplayName,
@@ -431,7 +437,13 @@ export function BiggsRoom3DModal({
           draft.sent
         );
       },
+      onRoomChange: ({ top, above }) => {
+        // iOS scrolls the page up for the keyboard. The villa goes with it, so Biggs is still there to watch
+        if (mountRef.current) mountRef.current.style.transform = top ? `translateY(${top}px)` : '';
+        controllerRef.current?.setWritingRoom(above);
+      },
       onClose: () => {
+        if (mountRef.current) mountRef.current.style.transform = '';
         setQuickBooking(false);
         controllerRef.current?.setWriting(false);
         if (quickBookingSentRef.current) pushToast('Booking sent. Find it in Book Me.');
@@ -514,6 +526,12 @@ export function BiggsRoom3DModal({
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
+  // The site's music bar would sit on top of their last buttons
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen;
+  useEffect(() => {
+    onFullPanelChange?.(fullPanelOpen);
+    return () => onFullPanelChange?.(false);
+  }, [fullPanelOpen, onFullPanelChange]);
   const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen;
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
@@ -1235,7 +1253,7 @@ export function BiggsRoom3DModal({
 
   // Keep clothing HUD strictly tied to active clothing interaction
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !biggsMenu && !anglesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !anglesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const grabJoystick = useCallback(() => {
     setShowHint(false);
@@ -1864,6 +1882,7 @@ export function BiggsRoom3DModal({
           setCareerTab(tab);
         };
 
+        if (quickBooking) return null; // the form has its own way out, and this would sit on his head
         return (
           <VillaTopHud
             statusText={snapshot.statusText}
@@ -1949,6 +1968,7 @@ export function BiggsRoom3DModal({
         {joystickShown && (
           <VillaJoystick
             isDarkSky={isDarkSky}
+            small={snapshot.readingWall}
             onMove={moveBiggs}
             onGrab={grabJoystick}
           />
@@ -2419,6 +2439,8 @@ export function BiggsRoom3DModal({
             dressUp ||
             booking ||
             quickBooking ||
+            snapshot.holdingBookingFolder ||
+            snapshot.readingWall ||
             lookbookOpen ||
             careerTab ||
             bagDrawerOpen ||
@@ -2651,19 +2673,31 @@ export function BiggsRoom3DModal({
           <div
             aria-hidden="true"
             onClick={() => setLookbookOpen(false)}
-            className={`absolute inset-0 ${lookbookOnCover ? 'bg-[#1B1815]/80' : 'bg-[#1B1815]/55'}`}
+            className={`absolute inset-0 ${lookbookOnCover ? 'bg-[#121110]/92' : 'bg-[#1B1815]/55'}`}
           />
           {lookbookOnCover ? (
-            <LookbookCover
-              onOpenInside={() => {
-                onTriggerHaptic?.(8);
-                setLookbookOnCover(false);
-              }}
-              onClose={() => {
-                onTriggerHaptic?.(6);
-                setLookbookOpen(false);
-              }}
-            />
+            <Suspense fallback={null}>
+              <LookbookMagazine
+                onTurn={() => onTriggerHaptic?.(5)}
+                onOpenFanFits={() => {
+                  onTriggerHaptic?.(8);
+                  setLookbookOnCover(false);
+                }}
+                onDressUp={
+                  renderDressUp
+                    ? () => {
+                        onTriggerHaptic?.(8);
+                        setLookbookOpen(false);
+                        openDressUp(null);
+                      }
+                    : undefined
+                }
+                onClose={() => {
+                  onTriggerHaptic?.(6);
+                  setLookbookOpen(false);
+                }}
+              />
+            </Suspense>
           ) : (
           <section
             role="dialog"

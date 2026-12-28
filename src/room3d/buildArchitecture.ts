@@ -4,6 +4,8 @@ import { softBox } from './softBox';
 import { createContactShadows } from './contactShadows';
 import { buildBookingFolder } from './buildBookingFolder';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
+import crewCoverUrl from '../assets/images/lookbook/crew-small.webp';
+import issueCoverUrl from '../assets/images/lookbook/cover-small.webp';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
@@ -15,6 +17,7 @@ import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
+import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
 import { createVideoCovers } from './videoCovers';
@@ -40,6 +43,7 @@ export interface InteractiveZoneHit {
     | 'museumBench'
     | 'jewelry'
     | 'ad'
+    | 'mailbox'
     | 'studio';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
@@ -82,6 +86,7 @@ export interface VillaArchitectureHandle {
   jewelry: JewelryHandle;
   /** Billboards and signs for sponsors */
   adSpaces: AdSpacesHandle;
+  mailbox: MailboxHandle;
   /** The glass of the mirrors in the showroom and the gym */
   mirrors: MirrorSpec[];
   stairwayConfig: {
@@ -676,31 +681,34 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(rackGroup);
 
   // Interactive Lookbook Editorial Magazine Shelf (prominent inside 1F storefront!)
-  const lookbookCoverMat = new THREE.MeshStandardMaterial({
-    color: 0xd9d7d3,
-    roughness: 0.32,
-    metalness: 0.02,
-  });
-  let lookbookMatDisposed = false;
-  lookbookCoverMat.addEventListener('dispose', () => {
-    lookbookMatDisposed = true;
-  });
-  new THREE.TextureLoader().load(lookbookCoverUrl, (tex: THREE.Texture) => {
-    if (lookbookMatDisposed) {
-      tex.dispose();
-      return;
-    }
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    lookbookCoverMat.color.set(0xffffff);
-    lookbookCoverMat.map = tex;
-    // A little self-light keeps the cover readable inside the room
-    lookbookCoverMat.emissive.set(0xffffff);
-    lookbookCoverMat.emissiveMap = tex;
-    lookbookCoverMat.emissiveIntensity = 0.22;
-    lookbookCoverMat.needsUpdate = true;
-    lookbookCoverMat.addEventListener('dispose', () => tex.dispose());
-  });
+  const magazineCover = (url: string) => {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd9d7d3, roughness: 0.32, metalness: 0.02 });
+    let gone = false;
+    mat.addEventListener('dispose', () => {
+      gone = true;
+    });
+    new THREE.TextureLoader().load(url, (tex: THREE.Texture) => {
+      if (gone) {
+        tex.dispose();
+        return;
+      }
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      mat.color.set(0xffffff);
+      mat.map = tex;
+      // A little self-light keeps the cover readable inside the room
+      mat.emissive.set(0xffffff);
+      mat.emissiveMap = tex;
+      mat.emissiveIntensity = 0.22;
+      mat.needsUpdate = true;
+      mat.addEventListener('dispose', () => tex.dispose());
+    });
+    return mat;
+  };
+  /** The issue you can open, and two others under it */
+  const issueCoverMat = magazineCover(issueCoverUrl);
+  const lookbookCoverMat = magazineCover(lookbookCoverUrl);
+  const crewCoverMat = magazineCover(crewCoverUrl);
   const lookbookPagesMat = new THREE.MeshStandardMaterial({
     color: 0xf7f1e3,
     roughness: 0.72,
@@ -740,15 +748,15 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.5, 0.022, 0.16, brushedGoldMat, 0, -0.32, -0.02, false, false),
     shadowBox(0.03, 0.5, 0.02, brushedGoldMat, 0, -0.06, -0.04, false, false)
   );
-  // Landscape 4:3 issue, matching the cover art so nothing is cropped
+  // Same shape as the cover art, so nothing is cropped
   const heroMagBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.82, 0.615, 0.03),
+    new THREE.BoxGeometry(0.5, 0.667, 0.03),
     [
       lookbookPagesMat, // right page edge
       lookbookSpineMat, // left spine
       lookbookPagesMat, // top
       lookbookPagesMat, // bottom
-      lookbookCoverMat, // front glossy cover
+      issueCoverMat, // front glossy cover
       lookbookSpineMat, // back cover
     ]
   );
@@ -766,8 +774,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   midMag1.rotation.x = -0.18;
   midMag1.rotation.y = 0.08;
   const midMag2 = new THREE.Mesh(
-    new THREE.BoxGeometry(0.4, 0.3, 0.026),
-    [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, lookbookCoverMat, lookbookSpineMat]
+    new THREE.BoxGeometry(0.225, 0.3, 0.026),
+    [lookbookPagesMat, lookbookSpineMat, lookbookPagesMat, lookbookPagesMat, crewCoverMat, lookbookSpineMat]
   );
   midMag2.position.set(0.21, 0.82, 0.02);
   midMag2.rotation.x = -0.18;
@@ -998,6 +1006,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
   cutawayRoofGroup.add(adSpaces.billboard);
   group.add(adSpaces.others);
+
+  // At the curb, clear of the shop window and the cars
+  const mailbox = buildMailbox({ metal: mullionMat, gold: brushedGoldMat, concrete: concreteMidMat });
+  mailbox.group.position.set(2.5, 0.03, 5.55);
+  mailbox.group.rotation.y = -0.3;
+  mailbox.group.userData.navPassable = true;
+  tagInteractable(mailbox.group, { action: 'mailbox', label: 'Newsletter Mailbox' }, interactables);
+  group.add(mailbox.group);
 
   // Crisp cantilevered concrete eyebrow trim along front & right edges (IMG_4312!)
   group.add(
@@ -1450,6 +1466,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     lockerBays,
     jewelry,
     adSpaces,
+    mailbox,
     mirrors: [
       { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
       { mesh: sideMirrorGlass, x0: -0.34, x1: 0.34, y0: -0.86, y1: 0.86, z: 0 },
