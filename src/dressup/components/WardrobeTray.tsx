@@ -43,8 +43,8 @@ import {
 } from '../utils/pieceDrag';
 import { collapseVariants, getVariantSiblings, hasColorOptions, swatchBackground } from '../utils/variants';
 import { isOfficialMerchItem, isRealIrlProduct } from '../data/productArt';
-import { getWearableMerch } from '../../room3d/biggsMerch';
-import { shopProductToWardrobeItem, useShopCatalog } from '../../services/shopifyShop';
+import { wearableShopMerch } from '../data/shopMerch';
+import { useShopCatalog } from '../../services/shopifyShop';
 import { ColorwayPicker } from './ColorwayPicker';
 import { TailorHangerIllustration } from './AtelierIllustrations';
 import {
@@ -500,17 +500,7 @@ export const WardrobeTray: React.FC<WardrobeTrayProps> = ({
   }, [activeCategory]);
 
   const { products: shopProducts } = useShopCatalog();
-  const shopMerch = useMemo(
-    () =>
-      shopProducts
-        .filter((p) => getWearableMerch(p) !== null)
-        .map((p) => {
-          const item = getItemById(p.itemId) ?? shopProductToWardrobeItem(p);
-          // The bandana is worn as a headband in 3D
-          return getWearableMerch(p)?.part === 'head' ? { ...item, category: 'headwear' as const, slot: 'hat' as const } : item;
-        }),
-    [shopProducts]
-  );
+  const shopMerch = useMemo(() => wearableShopMerch(shopProducts), [shopProducts]);
   // If the shop can't be reached, the usual closet is better than an empty one
   const shopMerchOnly = wantsShopMerch && shopMerch.length > 0;
   useEffect(() => {

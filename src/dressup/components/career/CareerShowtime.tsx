@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Zap } from 'lucide-react';
+import { useRoomAbove } from '../../../components/room/useRoomAbove';
 import {
   POSE_HIT_BONUS,
   POSE_ROUNDS,
@@ -17,8 +18,12 @@ import {
 
 interface CareerShowtimeProps {
   job: CareerJob;
-  /** The player's avatar in the fit they're wearing */
-  figure: React.ReactNode;
+  /** The player's avatar in the fit they're wearing. Left out when Biggs himself is on stage behind this */
+  figure?: React.ReactNode;
+  /** Each pose as it's struck */
+  onStrike?: (hit: boolean) => void;
+  /** Pixels of a phone's screen left above the controls, for whoever's on stage behind this */
+  onRoom?: (room: number | null) => void;
   /** Pays the job. Null when it can't be done (for example, energy ran out). */
   onFinish: (poseHits: number) => JobResult | null;
   onTapFeedback: (hit: boolean) => void;
@@ -75,6 +80,8 @@ const CountUp: React.FC<{ value: number; format: (n: number) => string }> = ({ v
 export const CareerShowtime: React.FC<CareerShowtimeProps> = ({
   job,
   figure,
+  onStrike,
+  onRoom,
   onFinish,
   onTapFeedback,
   onAgain,
@@ -92,6 +99,8 @@ export const CareerShowtime: React.FC<CareerShowtimeProps> = ({
   const finishedRef = useRef(false);
   const timerRef = useRef(0);
   const mainButtonRef = useRef<HTMLButtonElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  useRoomAbove(controlsRef, onRoom);
 
   const hits = marks.filter(Boolean).length;
   const lastMark = marks.length > 0 ? marks[marks.length - 1] : null;
@@ -139,6 +148,7 @@ export const CareerShowtime: React.FC<CareerShowtimeProps> = ({
   const strike = () => {
     if (lockedRef.current || finishedRef.current) return;
     if (calm) {
+      onStrike?.(true);
       finish(POSE_ROUNDS);
       return;
     }
@@ -147,6 +157,7 @@ export const CareerShowtime: React.FC<CareerShowtimeProps> = ({
     const next = [...marks, hit];
     setMarks(next);
     onTapFeedback(hit);
+    onStrike?.(hit);
     timerRef.current = window.setTimeout(() => {
       if (next.length >= POSE_ROUNDS) {
         finish(next.filter(Boolean).length);
@@ -177,40 +188,55 @@ export const CareerShowtime: React.FC<CareerShowtimeProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={result ? `${job.title} results` : `${job.title}: hit the pose`}
-      className="career-fade-in absolute inset-0 z-[74] flex flex-col overflow-hidden bg-[#1C1033] text-white"
+      className={`career-fade-in absolute inset-0 z-[74] flex flex-col overflow-hidden text-white ${figure ? 'bg-[#1C1033]' : ''}`}
     >
-      <div aria-hidden="true" className="career-stage-lights absolute inset-0 pointer-events-none" />
+      {figure ? (
+        <div aria-hidden="true" className="career-stage-lights absolute inset-0 pointer-events-none" />
+      ) : (
+        lastMark && <div key={marks.length} aria-hidden="true" className="studio-flash absolute inset-0 bg-white pointer-events-none" />
+      )}
 
-      <div className="relative shrink-0 flex items-start justify-between gap-2 p-3">
-        <div className="min-w-0">
+      <div className={`relative shrink-0 flex items-start justify-between gap-2 p-3 ${figure ? '' : 'sm:absolute sm:inset-x-0 sm:top-0'}`}>
+        {/* On the real stage it sits over a sponsor's screen, so it needs a backing of its own */}
+        <div className={`min-w-0 ${figure ? '' : 'rounded-2xl bg-[#0C3A3D]/92 border border-white/20 px-3.5 py-1.5'}`}>
           <p className="text-[13px] font-bold text-[#FFD23F]">{job.tier}-List job</p>
           <h2 className="font-display font-extrabold text-xl leading-tight">{job.title}</h2>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={result ? 'Close results' : 'Leave job without using energy'}
-          className="shrink-0 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {(figure || !result) && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={result ? 'Close results' : 'Leave job without using energy'}
+            className={`shrink-0 w-11 h-11 rounded-full flex items-center justify-center cursor-pointer ${
+              figure ? 'bg-white/15 hover:bg-white/25' : 'bg-[#0C3A3D]/92 hover:bg-[#0C3A3D] border border-white/25'
+            }`}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* Stage */}
-      <div className="relative flex-1 min-h-0 flex items-end justify-center">
-        <div aria-hidden="true" className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[72%] h-7 rounded-[50%] bg-[#FF94B4]/35" />
-        <div
-          key={marks.length}
-          className={`relative h-full w-full pb-2 ${
-            lastMark === null ? '' : lastMark ? 'career-pose-hit' : 'career-pose-miss'
-          }`}
-        >
-          {figure}
-        </div>
+      <div className={`relative flex-1 min-h-0 flex items-end justify-center ${figure ? '' : 'sm:pr-[480px]'}`}>
+        {figure && (
+          <>
+            <div aria-hidden="true" className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[72%] h-7 rounded-[50%] bg-[#FF94B4]/35" />
+            <div
+              key={marks.length}
+              className={`relative h-full w-full pb-2 ${
+                lastMark === null ? '' : lastMark ? 'career-pose-hit' : 'career-pose-miss'
+              }`}
+            >
+              {figure}
+            </div>
+          </>
+        )}
         {!result && waiting && (
           <p
             key={`call-${marks.length}`}
             className={`career-callout absolute bottom-[14%] font-display font-extrabold text-4xl ${
+              figure ? '' : 'drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]'
+            } ${
               lastMark ? 'text-[#FFD23F]' : 'text-white'
             }`}
           >
@@ -234,7 +260,12 @@ export const CareerShowtime: React.FC<CareerShowtimeProps> = ({
       </div>
 
       {/* Controls */}
-      <div className="relative shrink-0 rounded-t-3xl bg-[#FAF3E1] text-[#1B1815] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div
+        ref={controlsRef}
+        className={`relative shrink-0 rounded-t-3xl bg-[#FAF3E1] text-[#1B1815] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${
+          figure ? '' : 'sm:self-end sm:w-[448px] sm:max-h-[calc(100%-2rem)] sm:overflow-y-auto sm:mr-4 sm:mb-4 sm:rounded-3xl'
+        }`}
+      >
         <p className="sr-only" aria-live="polite">
           {result
             ? `${headline} Earned ${formatMoney(result.payout.pay)}, ${result.payout.fans} followers, ${result.payout.xp} XP and ${result.payout.ws} W's.`

@@ -64,6 +64,7 @@ import { CrayonSvgDefs, CrayonTileButton } from './components/CrayonTileButton';
 import { StudioTooltip, dismissAllStudioTooltips } from './components/StudioTooltip';
 import { ContextNavTip } from './components/ContextNavTip';
 import { shopProductToWardrobeItem, useShopProducts } from '../services/shopifyShop';
+import { getSavedFit } from '../room3d/biggsMerch';
 import { soundEngine } from './utils/sound';
 import { useHaptics } from './hooks/useHaptics';
 import {
@@ -1145,6 +1146,19 @@ export function DressUpStudio({
       soundEngine.playEquip();
     }
   };
+
+  // Biggs starts in what he has on in his house. Read once, before anything here changes it
+  const houseFitRef = useRef<string[]>(initialSharedFit ? [] : getSavedFit());
+  useEffect(() => {
+    const worn: string[] = houseFitRef.current;
+    if (worn.length === 0 || liveShopProducts.length === 0) return;
+    houseFitRef.current = [];
+    const items = worn.flatMap((id) => {
+      const product = liveShopProducts.find((p) => p.itemId === id);
+      return product ? getItemById(id) ?? shopProductToWardrobeItem(product) : [];
+    });
+    setEquippedItems((prev) => (prev.length > 0 ? prev : items.map((item, idx) => buildEquippedItem(item, 'spin360', idx + 1))));
+  }, [liveShopProducts]);
 
   // Auto-equip an item handed off from the 1F Villa Showroom ("Full Dress-Up")
   useEffect(() => {

@@ -2,6 +2,8 @@ import type { HeldClothes } from './heldClothes';
 import * as THREE from 'three';
 import { loadBiggsBody, mouthAt, type BiggsBody } from './biggsBody';
 import { createMerchDresser, findWearable, getSavedFit, onFitChange, saveFit, type MerchDresser } from './biggsMerch';
+import { createPoser, type Poser } from '../dressup/utils/poses3D';
+import type { ModelPoseId } from '../dressup/types/wardrobe';
 import { buildSlidePhone } from './buildSlidePhone';
 import type { BiggsPost } from './socialScreens';
 import { buildHandProps, GRIP_TO_CAP, GRIP_TO_LIP, type HandItem } from './buildHandProps';
@@ -135,6 +137,10 @@ export interface BiggsCharacterHandle {
   setPlumbobEnergyRatio: (ratio: number) => void;
   playClip: (clip: BiggsClipName, fadeDuration?: number) => void;
   getCurrentClip: () => BiggsClipName;
+  /** One of the dress-up game's poses, held until the next one. Null lets go of it. Returns how far it turns him round */
+  strikePose: (pose: ModelPoseId | null) => number;
+  /** Called with the pieces he ended up in, each time he's changed clothes */
+  onDressed: (then: (itemIds: string[]) => void) => void;
   updateSecondaryMotion: (
     elapsed: number,
     isSleeping: boolean,
@@ -1535,11 +1541,12 @@ export function buildBiggsCharacter(
   const eyeLocalOffset = new THREE.Vector3(0, 0.145, 0.08);
   const lookLocalOffset = new THREE.Vector3(0, 0.02, 1.35);
 
+  let plumbobOn = true;
   const setFirstPersonMode = (enabled: boolean) => {
     firstPersonMode = enabled;
     head.visible = !enabled;
     if (body) body.head.visible = !enabled;
-    plumbobPivot.visible = !enabled;
+    plumbobPivot.visible = plumbobOn && !enabled;
   };
 
   const getEyeWorldAnchor = (outEye: THREE.Vector3, outLookTarget: THREE.Vector3) => {
@@ -1707,11 +1714,15 @@ export function buildBiggsCharacter(
     void wearFit(getSavedFit());
   });
 
+  let changes = 0;
+  let whenDressed: ((itemIds: string[]) => void) | null = null;
   const wearFit = async (itemIds: string[]) => {
+    const mine = ++changes;
     const items = await findWearable(itemIds);
     if (!dresser || bodyDisposed) return;
-    await dresser.wear(items);
+    const worn = await dresser.wear(items);
     dress();
+    if (mine === changes && !bodyDisposed) whenDressed?.(worn);
   };
   const stopFitChanges = onFitChange((itemIds) => void wearFit(itemIds));
 
@@ -2616,6 +2627,82 @@ export function buildBiggsCharacter(
     snapshotProceduralAfter();
   };
 
+  // ---------- The dress-up game's poses, over whatever clip he's in ----------
+  const poseJoints: Record<string, THREE.Object3D> = {
+    Pelvis: pelvis,
+    Torso: torso,
+    Head: head,
+    ArmL: armL,
+    ForearmL: forearmL,
+    WristL: handL.wrist,
+    LegL: legL,
+    ShinL: shinL,
+    ArmR: armR,
+    ForearmR: forearmR,
+    WristR: handR.wrist,
+    LegR: legR,
+    ShinR: shinR,
+    ...fingerJoints('L', handL),
+    ...fingerJoints('R', handR),
+  };
+  const poseLayer = Object.values(poseJoints).map((joint) => ({
+    joint,
+    clip: new THREE.Quaternion(),
+    before: new THREE.Euler(),
+    after: new THREE.Euler(),
+  }));
+  const pelvisBefore = new THREE.Vector3();
+  const pelvisAfter = new THREE.Vector3();
+  const posedTurn = new THREE.Quaternion();
+  let poser: Poser | null = null;
+  let posed = false;
+  let poseIn = 0;
+  let poseShown = false;
+
+  const strikePose = (pose: ModelPoseId | null): number => {
+    posed = pose !== null;
+    if (!pose) return 0;
+    if (!poser) {
+      const { y } = pelvis.position;
+      pelvis.position.y = 0.82; // measured from how high he stands
+      poser = createPoser(poseJoints);
+      pelvis.position.y = y;
+    }
+    poser.strike(pose, poseIn < 0.05);
+    return poser.turn();
+  };
+  /** Puts every joint back how the clip had it, except where the clip has moved it since */
+  const undoPose = () => {
+    if (!poseShown) return;
+    poseShown = false;
+    poseLayer.forEach(({ joint, before, after }) => {
+      (['x', 'y', 'z'] as const).forEach((axis) => {
+        if (joint.rotation[axis] === after[axis]) joint.rotation[axis] = before[axis];
+      });
+    });
+    (['x', 'y'] as const).forEach((axis) => {
+      if (pelvis.position[axis] === pelvisAfter[axis]) pelvis.position[axis] = pelvisBefore[axis];
+    });
+  };
+  const applyPose = (dt: number, elapsed: number) => {
+    poseIn = THREE.MathUtils.clamp(poseIn + (posed ? dt : -dt) * 2.8, 0, 1);
+    if (!poser || poseIn === 0) return;
+    const share = THREE.MathUtils.smoothstep(poseIn, 0, 1);
+    poseLayer.forEach((entry) => {
+      entry.clip.copy(entry.joint.quaternion);
+      entry.before.copy(entry.joint.rotation);
+    });
+    pelvisBefore.copy(pelvis.position);
+    poser.step(dt, elapsed, 1);
+    poseLayer.forEach(({ joint, clip, after }) => {
+      if (share < 1) joint.quaternion.copy(clip.slerp(posedTurn.copy(joint.quaternion), share));
+      after.copy(joint.rotation);
+    });
+    pelvis.position.lerpVectors(pelvisBefore, pelvis.position, share);
+    pelvisAfter.copy(pelvis.position);
+    poseShown = true;
+  };
+
   const updateSecondaryMotion = (
     elapsed: number,
     isSleeping: boolean,
@@ -2624,6 +2711,7 @@ export function buildBiggsCharacter(
   ) => {
     // Restore procedural channels before layering this frame's secondary motion & IK,
     // then snapshot clean AnimationMixer baseline so unkeyframed channels never accumulate drift.
+    undoPose();
     undoProceduralPose();
     snapshotProceduralBefore();
 
@@ -3091,6 +3179,7 @@ export function buildBiggsCharacter(
 
     // Apply reach-and-grab IK + locomotion banking BEFORE positioning held garment pull-in!
     applyReachAndQualityPose(dt, elapsed, isSleeping);
+    applyPose(dt, elapsed);
 
     // Held garment smooth 180-degree front/back flip, pull-in from grasp point & subtle hand sway
     if (heldGarmentPivot.visible) {
@@ -3152,7 +3241,7 @@ export function buildBiggsCharacter(
     }
 
     // Floating 3D faceted jade-emerald crystal (Plumbob) hovering cleanly above Biggs's head
-    plumbobPivot.visible = !firstPersonMode && !isSleeping;
+    plumbobPivot.visible = plumbobOn && !firstPersonMode && !isSleeping;
     if (plumbobPivot.visible) {
       const bob = Math.sin(elapsed * 2.6) * 0.045;
       plumbobPivot.position.set(0, 2.02 + bob, 0);
@@ -3208,6 +3297,7 @@ export function buildBiggsCharacter(
     isReaching,
     setMotionHints,
     setPlumbobVisible: (visible) => {
+      plumbobOn = visible;
       plumbobPivot.visible = visible && !firstPersonMode;
     },
     setHeldGarmentFlipped,
@@ -3236,6 +3326,10 @@ export function buildBiggsCharacter(
     setPlumbobEnergyRatio,
     playClip,
     getCurrentClip: () => currentClip,
+    strikePose,
+    onDressed: (then) => {
+      whenDressed = then;
+    },
     updateSecondaryMotion,
     dispose,
   };
