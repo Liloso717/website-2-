@@ -21,7 +21,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { around, BACK_WINDOWS, DEEPER, FRONT_DOOR, HALL_DOORWAY, LANDING_DOORWAY, PIT, ROOF, TALL_HALL, wallPieces } from './houseSize';
+import { around, BACK_WINDOWS, DEEPER, FRONT_DOOR, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
@@ -305,11 +305,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // =========================================================
   // 1. ARCHITECTURAL DIORAMA PLINTH & LANDSCAPING (y <= 0)
   // =========================================================
-  /** A slab of the ground with the ball pit's hole cut in it */
   const groundSlab = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number) =>
-    around({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }, PIT).forEach((r) =>
-      group.add(shadowBox(r.x1 - r.x0, h, r.z1 - r.z0, mat, (r.x0 + r.x1) / 2, y, (r.z0 + r.z1) / 2, false, true))
-    );
+    group.add(shadowBox(w, h, d, mat, x, y, z, false, true));
   groundSlab(14.8, 0.56, 11.4 + DEEPER, concreteDarkPlinthMat, -0.3, -0.32, 0.95 + DEEPER / 2);
   groundSlab(14.92, 0.08, 11.52 + DEEPER, concreteMidMat, -0.3, -0.04, 0.95 + DEEPER / 2);
   // Subtle brushed-gold gallery reveal accent tucked cleanly beneath the plinth overhang

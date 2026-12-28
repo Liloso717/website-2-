@@ -213,7 +213,7 @@ export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials)
   signFaces.position.y = 0.36 + SIGN_H / 2;
   sign.add(signFaces);
 
-  // ---------- In the studio, above the ball pit ----------
+  // ---------- In the studio, on the wall by the pool ----------
   const banner = new THREE.Group();
   banner.position.set(-6.565, 2.38, -1.2);
   banner.rotation.y = Math.PI / 2;

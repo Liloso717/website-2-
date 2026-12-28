@@ -7,7 +7,7 @@ import ironMeridianUrl from '../assets/images/iron_meridian_tv.webp';
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { standIn } from './detailedRooms';
-import { around, BACK_WINDOWS, DIVE, HALL, HALL_DOORWAY, PIT, TALL_HALL, wallPieces } from './houseSize';
+import { BACK_WINDOWS, BOWL, DIVE, HALL, HALL_DOORWAY, TALL_HALL, wallPieces } from './houseSize';
 import type { MirrorSpec } from './mirrors';
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
@@ -50,7 +50,7 @@ export interface UgcStudioHandle {
   float: THREE.Object3D;
   /** The gym's wall of mirrors */
   mirror: MirrorSpec;
-  /** Balls fly up from here */
+  /** Milk and cereal fly up from here */
   splash: (x: number, z: number) => void;
   /** Bends the diving board, 1 is all the way down */
   bendBoard: (amount: number) => void;
@@ -67,9 +67,6 @@ export const STUDIO_ROOM = { x0: -6.58, x1: RIGHT_X, z0: BACK_Z, z1: TALL_HALL.z
 
 // Where the big things stand, shared with the moves he makes on them
 export const POOL = { x0: -6.52, x1: -4.3, z0: -3.55, z1: -1.95, rim: 0.6, water: 0.5 };
-/** The bowl's drawn at this spot, then grown and moved out into the open */
-const BOWL_DRAWN = { x: -2.98, z: -0.62 };
-export const BOWL = { x: -5.25, z: 0.05, r: 0.87, grown: 1.5 };
 /** The man cave's sofa, looking at the TV on the wall it shares with the shop */
 export const CAVE_SOFA = { x: -1.94, z: -0.76 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
@@ -77,8 +74,10 @@ export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 /** The wall of mirrors: what they span */
 export const MIRRORS = { x0: -4.15, x1: -1.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
 
-const BALL_R = 0.13;
-const BALL_COLORS = [0x17a6a0, 0xf4d482, 0xffffff, 0xff7a59, 0x0f6b52, 0xf59bb4];
+/** A piece of cereal: how far round, and how fat */
+const LOOP_R = 0.105;
+const LOOP_FAT = 0.047;
+const CEREAL_COLORS = [0xff7a59, 0xf4c84a, 0x17a6a0, 0xf59bb4, 0xa883e0, 0x7cc46a];
 
 /** A picture painted once for a lit surface */
 function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
@@ -157,8 +156,8 @@ function buildDumbbell(length: number, plates: number, mats: { chrome: THREE.Mat
 export const IRON_MERIDIAN = 'Iron Meridian';
 
 /**
- * The UGC studio under the museum: a room of oversized props to shoot content with. A pool, a ball pit
- * with a diving board, a mirror gym, a donut and a cereal bowl big enough to sit in, and a man cave.
+ * The UGC studio under the museum: a room of oversized props to shoot content with. A pool, a bowl of
+ * cereal deep enough to dive into off a high board, a mirror gym, a donut, and a man cave.
  */
 export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): UgcStudioHandle {
   const group = new THREE.Group();
@@ -238,7 +237,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     mesh.receiveShadow = true;
   };
   const OLD_FRONT = 1.325;
-  around({ x0: -6.62, x1: -3.2, z0: OLD_FRONT, z1: TALL_HALL.z1 }, PIT).forEach((r) => lay(r.x0, r.x1, r.z0, r.z1, concreteFloor));
+  lay(-6.62, -3.2, OLD_FRONT, TALL_HALL.z1, concreteFloor);
   lay(-3.2, RIGHT_X, OLD_FRONT, HALL.z0 - 0.05, concreteFloor);
   add(new THREE.BoxGeometry(2.6, 0.04, 0.9), plaster, -2.0, CEILING, 1.7, walls);
   box(2.5, 3.1, 0.06, plaster, -2.03, 1.6, HALL.z0 - 0.07, walls);
@@ -405,44 +404,75 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   add(new THREE.TorusGeometry(0.4, 0.15, 16, 40), floatSkin, 0, 0, 0, float).rotation.x = Math.PI / 2;
 
   // =========================================================
-  // BALL PIT & DIVING BOARD
+  // GIANT BOWL OF CEREAL, WITH A HIGH DIVE INTO IT
   // =========================================================
-  const pit = setPiece('dive', 'Ball pit and diving board');
-  const bw = PIT.x1 - PIT.x0;
-  const bd = PIT.z1 - PIT.z0;
-  const bx = (PIT.x0 + PIT.x1) / 2;
-  const bz = (PIT.z0 + PIT.z1) / 2;
-  const pad = 0.14;
-  const pink = glowing(0xf7b3c4, 0.16, { roughness: 0.6 });
-  // A soft kerb round the hole, and padded walls down to the bottom. Only their insides are drawn.
-  const kerb = PIT.rim - FLOOR;
-  [PIT.z0 + pad / 2, PIT.z1 - pad / 2].forEach((z) => soft(bw, kerb, pad, 0.05, pink, bx, FLOOR + kerb / 2, z, pit));
-  [PIT.x0 + pad / 2, PIT.x1 - pad / 2].forEach((x) => soft(pad, kerb, bd, 0.05, pink, x, FLOOR + kerb / 2, bz, pit));
-  const depthMap = printed(512, 256, (ctx, w, h) => {
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 2 ? '#f7b3c4' : '#ffffff';
-      ctx.fillRect((i * w) / 8, 0, w / 8, h);
-      ctx.fillStyle = 'rgba(0,0,0,0.1)';
-      ctx.fillRect((i * w) / 8, 0, 3, h);
-    }
-    ctx.fillStyle = '#0f3732';
-    ctx.font = `800 72px ${HEADING}`;
-    ctx.textAlign = 'center';
-    ctx.fillText('8 FT DEEP', w / 2, 130);
-  });
-  const padded = withMap(depthMap, { roughness: 0.7, emissive: 0xffffff, emissiveMap: depthMap, emissiveIntensity: 0.12 });
-  const down = FLOOR + 0.02 - PIT.deep;
-  const lining = (w: number, x: number, z: number, turn: number) => {
-    const mesh = add(new THREE.PlaneGeometry(w, down), padded, x, PIT.deep + down / 2, z, pit);
+  const pit = setPiece('dive', 'Giant cereal bowl');
+  const bowlAt = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, turn = 0) => {
+    const mesh = add(geo, mat, BOWL.x, y, BOWL.z, pit);
     mesh.rotation.y = turn;
+    return mesh;
   };
-  lining(bw, bx, PIT.z0 + 0.004, 0);
-  lining(bw, bx, PIT.z1 - 0.004, Math.PI);
-  lining(bd, PIT.x0 + 0.004, bz, Math.PI / 2);
-  lining(bd, PIT.x1 - 0.004, bz, -Math.PI / 2);
-  add(new THREE.PlaneGeometry(bw, bd), teal, bx, PIT.balls - 0.13, bz, pit).rotation.x = -Math.PI / 2;
+  const skin = (draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) => {
+    const map = printed(2048, 256, draw);
+    return withMap(map, { roughness: 0.22, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 });
+  };
+  const depthText = (ctx: CanvasRenderingContext2D, x: number, y: number, px: number) => {
+    ctx.fillStyle = '#0c3a3d';
+    ctx.font = `800 ${px}px ${HEADING}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('8 FT DEEP', x, y);
+  };
+  const outside = skin((ctx, w, h) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#17938e';
+    const stripes = 32;
+    for (let i = 0; i < stripes; i++) {
+      // Stripes that hang from the rim and climb from the floor by turns
+      const x = (i * w) / stripes;
+      const tip = i % 2 ? h * 0.16 : h * 0.88;
+      const root = i % 2 ? h : 0;
+      ctx.beginPath();
+      ctx.moveTo(x + 6, root);
+      ctx.quadraticCurveTo(x + 14, (root + tip) / 2, x + 34, tip);
+      ctx.quadraticCurveTo(x + 46, (root + tip) / 2, x + 52, root);
+      ctx.fill();
+    }
+    ctx.fillRect(0, 0, w, 20);
+    // How deep it is, on the side you walk up to
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#d8b15a';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - 206, h * 0.27, 412, h * 0.48, 40);
+    ctx.fill();
+    ctx.stroke();
+    depthText(ctx, w / 2, h * 0.52, 74);
+  });
+  const lining = skin((ctx, w, h) => {
+    ctx.fillStyle = '#fbfaf6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#d8b15a';
+    ctx.fillRect(0, 22, w, 9);
+  });
+  const { rim, milk: milkY } = BOWL;
+  const profile = [
+    [0.8, FLOOR],
+    [0.93, 0.2],
+    [0.975, 0.42],
+    [0.995, 0.7],
+    [1, rim],
+  ].map(([k, y]) => new THREE.Vector2(BOWL.r * k, y));
+  const facing = Math.PI + 0.3; // its label looks towards the way in
+  bowlAt(new THREE.LatheGeometry(profile, 72), outside, 0, facing).castShadow = true;
+  bowlAt(new THREE.LatheGeometry(profile.slice(2).map((p) => new THREE.Vector2(p.x - 0.045, p.y)), 72), lining, 0);
+  bowlAt(new THREE.TorusGeometry(BOWL.r - 0.022, 0.034, 12, 96).rotateX(Math.PI / 2), glowing(0xffffff, 0.12, { roughness: 0.2 }), rim);
+  // It's let into the floor, with a brass ring where it goes in
+  bowlAt(new THREE.TorusGeometry(BOWL.r * 0.8 + 0.03, 0.03, 8, 72).rotateX(Math.PI / 2).scale(1, 0.5, 1), mats.gold, FLOOR + 0.008);
+  bowlAt(new THREE.CircleGeometry(BOWL.r - 0.05, 64).rotateX(-Math.PI / 2), glowing(0xfffaf0, 0.3, { roughness: 0.18 }), milkY);
 
-  interface Ball {
+  interface Bit {
     x: number;
     y: number;
     z: number;
@@ -452,43 +482,66 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     vx: number;
     vy: number;
     vz: number;
+    /** Which way up it is, and how fast it's tumbling */
+    tilt: number;
+    roll: number;
+    spin: number;
+    /** A drop of milk, which goes under and stays there */
+    drop: boolean;
   }
-  const balls: Ball[] = [];
-  const gap = BALL_R * 1.86;
-  const inside = { x0: PIT.x0 + pad + BALL_R, x1: PIT.x1 - pad - BALL_R, z0: PIT.z0 + pad + BALL_R, z1: PIT.z1 - pad - BALL_R };
-  let row = 0;
-  // Repeatable scatter, so the pit looks the same every visit
+  const bits: Bit[] = [];
+  const reach = BOWL.r - 0.075 - LOOP_R - LOOP_FAT;
+  // Repeatable scatter, so it looks the same every visit
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let z = inside.z0; z <= inside.z1; z += gap * 0.88, row++)
-    for (let x = inside.x0 + (row % 2 ? gap / 2 : 0); x <= inside.x1; x += gap) {
-      const hy = PIT.balls + rand() * 0.05;
-      balls.push({ x, y: hy, z, hx: x, hy, hz: z, vx: 0, vy: 0, vz: 0 });
-      if (rand() < 0.36) {
-        const top = hy + BALL_R * 1.25;
-        const tx = Math.min(inside.x1, x + gap / 2);
-        balls.push({ x: tx, y: top, z, hx: tx, hy: top, hz: z, vx: 0, vy: 0, vz: 0 });
-      }
-    }
-  // One batch for each color
-  const ballGeo = new THREE.SphereGeometry(BALL_R, 10, 7);
+  const float1 = (x: number, y: number, z: number, drop = false) =>
+    bits.push({ x, y, z, hx: x, hy: y, hz: z, vx: 0, vy: 0, vz: 0, tilt: (rand() - 0.5) * 0.7, roll: rand() * 6.3, spin: 0, drop });
+  const LOOPS = 84;
+  for (let i = 0; i < LOOPS; i++) {
+    const out = reach * Math.sqrt((i + 0.5) / LOOPS);
+    const a = i * 2.39996;
+    float1(BOWL.x + Math.cos(a) * out, milkY + 0.018 + rand() * 0.035 + (i % 4 === 0 ? 0.06 : 0), BOWL.z + Math.sin(a) * out);
+  }
+  const DROPS = 22;
+  for (let i = 0; i < DROPS; i++) {
+    const out = reach * 0.6 * Math.sqrt((i + 0.5) / DROPS);
+    float1(BOWL.x + Math.cos(i * 2.39996) * out, milkY - 0.16, BOWL.z + Math.sin(i * 2.39996) * out, true);
+  }
+  // One batch for each color, and one for the milk
   const place = new THREE.Matrix4();
-  const byColor = BALL_COLORS.map((color, c) => {
-    const mine = balls.filter((_, i) => (i * 5 + (i % 7)) % BALL_COLORS.length === c);
-    const mesh = new THREE.InstancedMesh(ballGeo, glowing(color, 0.14, { roughness: 0.32 }), mine.length);
+  const loopGeo = new THREE.TorusGeometry(LOOP_R, LOOP_FAT, 8, 18).rotateX(Math.PI / 2);
+  const dropGeo = new THREE.SphereGeometry(0.045, 8, 6);
+  const batch = (geo: THREE.BufferGeometry, color: number, mine: Bit[], roughness: number) => {
+    const mesh = new THREE.InstancedMesh(geo, glowing(color, 0.18, { roughness }), mine.length);
     // Room for them to fly up without vanishing
-    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(bx, 0.2, bz), 3);
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(BOWL.x, 1.2, BOWL.z), 3);
     pit.add(mesh);
     moving.push(mesh);
     return { mesh, mine };
-  });
-  const layBalls = () =>
-    byColor.forEach(({ mesh, mine }) => {
-      mine.forEach((b, i) => mesh.setMatrixAt(i, place.makeTranslation(b.x, b.y, b.z)));
+  };
+  const batches = [
+    ...CEREAL_COLORS.map((color, c) => batch(loopGeo, color, bits.filter((b, i) => !b.drop && (i * 5 + (i % 7)) % CEREAL_COLORS.length === c), 0.8)),
+    batch(dropGeo, 0xfffaf0, bits.filter((b) => b.drop), 0.2),
+  ];
+  const lean = new THREE.Euler();
+  const layBits = () =>
+    batches.forEach(({ mesh, mine }) => {
+      mine.forEach((b, i) => {
+        place.makeRotationFromEuler(lean.set(b.tilt, b.roll, b.tilt * 0.6));
+        mesh.setMatrixAt(i, place.setPosition(b.x, b.y, b.z));
+      });
       mesh.instanceMatrix.needsUpdate = true;
     });
-  layBalls();
-  let ballsLoose = false;
+  layBits();
+  let bitsLoose = false;
+
+  // A spoon taller than he is, leaning on the rim
+  const spoon = new THREE.Group();
+  spoon.position.set(BOWL.x + BOWL.r * 0.72, milkY - 0.06, BOWL.z - 0.52);
+  spoon.rotation.set(-0.06, 0.4, -0.2);
+  pit.add(spoon);
+  soft(0.1, 1.9, 0.045, 0.02, mats.gold, 0, 0.95, 0, spoon);
+  add(new THREE.SphereGeometry(0.13, 24, 16), mats.gold, 0, 1.95, 0, spoon).scale.set(1, 1.5, 0.24);
 
   // The high dive: a steel tower up against the museum's window, with a ladder on the room side
   const tower = pit;
@@ -682,70 +735,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
 
   standIn('studio', treat);
 
-  // =========================================================
-  // BIG BOWL OF CEREAL
-  // =========================================================
-  const cereal = setPiece('cereal', 'Giant cereal bowl');
-  cereal.scale.setScalar(BOWL.grown);
-  cereal.position.set(BOWL.x - BOWL_DRAWN.x * BOWL.grown, FLOOR - FLOOR * BOWL.grown, BOWL.z - BOWL_DRAWN.z * BOWL.grown);
-  const bowlSkin = withMap(printed(1024, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#17938e';
-    for (let i = 0; i < 16; i++) {
-      // Stripes that hang from the rim and climb from the foot by turns
-      const x = (i * w) / 16;
-      const tip = i % 2 ? h * 0.2 : h * 0.86;
-      const root = i % 2 ? h : 0;
-      ctx.beginPath();
-      ctx.moveTo(x + 6, root);
-      ctx.quadraticCurveTo(x + 14, (root + tip) / 2, x + 34, tip);
-      ctx.quadraticCurveTo(x + 42, (root + tip) / 2, x + 46, root);
-      ctx.fill();
-    }
-    ctx.fillRect(0, 0, w, 26);
-  }), { roughness: 0.25, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0.08 });
-  const profile = [
-    [0.36, 0],
-    [0.38, 0.03],
-    [0.53, 0.07],
-    [0.59, 0.18],
-    [0.61, 0.38],
-    [0.6, 0.56],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  const bowl = add(new THREE.LatheGeometry(profile, 48), bowlSkin, BOWL_DRAWN.x, FLOOR, BOWL_DRAWN.z, cereal);
-  bowl.castShadow = true;
-  const milk = glowing(0xfffaf0, 0.3, { roughness: 0.3 });
-  const milkY = FLOOR + 0.44;
-  add(new THREE.CircleGeometry(0.565, 40), milk, BOWL_DRAWN.x, milkY, BOWL_DRAWN.z, cereal).rotation.x = -Math.PI / 2;
-  const loop = new THREE.TorusGeometry(0.062, 0.027, 8, 16);
-  [0xff8a5c, 0xf4c84a, 0x62c7a0, 0xb08be0].forEach((color, c) => {
-    const n = 15;
-    const mesh = new THREE.InstancedMesh(loop, glowing(color, 0.18, { roughness: 0.75 }), n);
-    mesh.frustumCulled = false;
-    for (let i = 0; i < n; i++) {
-      const k = i * 4 + c;
-      const r = 0.12 + 0.33 * Math.sqrt((k + 0.5) / (n * 4));
-      const a = k * 2.39996;
-      place.makeRotationFromEuler(new THREE.Euler(Math.PI / 2 + (rand() - 0.5) * 0.9, (rand() - 0.5) * 0.8, rand() * 3));
-      place.setPosition(BOWL_DRAWN.x + Math.cos(a) * r, milkY + 0.02 + rand() * 0.03, BOWL_DRAWN.z + Math.sin(a) * r);
-      mesh.setMatrixAt(i, place);
-    }
-    cereal.add(mesh);
-    details.push(mesh);
-  });
-  // A spoon as long as his leg
-  const spoon = new THREE.Group();
-  spoon.position.set(BOWL_DRAWN.x + 0.3, milkY + 0.02, BOWL_DRAWN.z - 0.36);
-  spoon.rotation.set(-0.1, 0, -0.5);
-  cereal.add(spoon);
-  soft(0.055, 0.86, 0.02, 0.009, mats.chrome, 0, 0.45, 0, spoon);
-  const scoop = add(new THREE.SphereGeometry(0.12, 18, 12), mats.chrome, 0, -0.03, 0, spoon);
-  scoop.scale.set(0.8, 1.2, 0.3);
-
-  standIn('studio', ...cereal.children.filter((part) => part.material !== milk));
-
-  // Ring light with a phone in the middle, aimed at the ball pit
+  // Ring light with a phone in the middle, aimed at the bowl
   const stand = new THREE.Group();
   stand.position.set(-3.7, FLOOR, 6.72);
   stand.rotation.y = Math.atan2(-5.55 + 4.0, -0.32 - 0.9);
@@ -1108,15 +1098,16 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     float,
     mirror: { mesh: mirrorMesh, x0: MIRRORS.x0, x1: MIRRORS.x1, y0: MIRRORS.y0, y1: MIRRORS.y1, z: BACK_Z + 0.067 },
     splash: (x, z) => {
-      ballsLoose = true;
-      balls.forEach((b) => {
+      bitsLoose = true;
+      bits.forEach((b) => {
         const dx = b.x - x;
         const dz = b.z - z;
         const d = Math.hypot(dx, dz) + 0.05;
-        const kick = Math.max(0, 1.15 - d);
+        const kick = Math.max(0, 1.15 - d) * (b.drop ? 1.5 : 1);
         b.vy += kick * (2 + rand() * 1.7);
-        b.vx += (dx / d) * kick * (0.7 + rand());
-        b.vz += (dz / d) * kick * (0.7 + rand());
+        b.vx += (dx / d) * kick * (0.5 + rand());
+        b.vz += (dz / d) * kick * (0.5 + rand());
+        b.spin = kick * (rand() - 0.5) * 16;
       });
     },
     bendBoard: (amount) => {
@@ -1131,33 +1122,38 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
           paintReadout(ran);
         }
       }
-      if (ballsLoose) {
-        ballsLoose = false;
-        balls.forEach((b) => {
+      if (bitsLoose) {
+        bitsLoose = false;
+        bits.forEach((b) => {
           b.vy -= 6.5 * dt;
           b.x += b.vx * dt;
           b.y += b.vy * dt;
           b.z += b.vz * dt;
-          if (b.x < inside.x0 || b.x > inside.x1) {
-            b.x = THREE.MathUtils.clamp(b.x, inside.x0, inside.x1);
-            b.vx *= -0.5;
-          }
-          if (b.z < inside.z0 || b.z > inside.z1) {
-            b.z = THREE.MathUtils.clamp(b.z, inside.z0, inside.z1);
-            b.vz *= -0.5;
+          b.tilt += b.spin * dt;
+          b.roll += b.spin * 0.4 * dt;
+          // Round the inside of the bowl
+          const dx = b.x - BOWL.x;
+          const dz = b.z - BOWL.z;
+          const out = Math.hypot(dx, dz);
+          if (out > reach) {
+            b.x = BOWL.x + (dx / out) * reach;
+            b.z = BOWL.z + (dz / out) * reach;
+            b.vx *= -0.4;
+            b.vz *= -0.4;
           }
           if (b.y < b.hy) {
             b.y = b.hy;
-            b.vy = b.vy < -0.5 ? -b.vy * 0.42 : 0;
-            // Rolls back to its place once it's down
+            b.vy = !b.drop && b.vy < -0.5 ? -b.vy * 0.3 : 0;
+            // Floats back to its place once it's down
             const settle = Math.min(1, dt * 5);
-            b.vx = b.vz = 0;
+            b.vx = b.vz = b.spin = 0;
             b.x += (b.hx - b.x) * settle;
             b.z += (b.hz - b.z) * settle;
+            b.tilt += (((b.tilt + 0.35) % Math.PI) - 0.35 - b.tilt) * settle;
           }
-          if (b.y > b.hy + 0.002 || Math.abs(b.vy) > 0.05 || Math.abs(b.x - b.hx) + Math.abs(b.z - b.hz) > 0.004) ballsLoose = true;
+          if (b.y > b.hy + 0.002 || Math.abs(b.vy) > 0.05 || Math.abs(b.x - b.hx) + Math.abs(b.z - b.hz) > 0.004) bitsLoose = true;
         });
-        layBalls();
+        layBits();
       }
       if (seen !== detailed) {
         detailed = seen;

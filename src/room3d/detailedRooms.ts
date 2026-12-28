@@ -15,7 +15,7 @@ const FILES = {
   loft: '/assets/villa/furniture.glb?v=1',
   showroom: '/assets/villa/showroom.glb?v=2',
   outside: '/assets/villa/outside.glb?v=3',
-  studio: '/assets/villa/studio.glb?v=3',
+  studio: '/assets/villa/studio.glb?v=4',
   museum: '/assets/villa/museum.glb?v=2',
 };
 export type DetailArea = keyof typeof FILES;

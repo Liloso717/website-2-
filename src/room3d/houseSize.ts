@@ -30,10 +30,14 @@ export const CLOSET = { x0: 3.3, x1: 5.62, z0: 5.32, z1: 7.64, floor: 3.6, heigh
 
 /** The tall hall at the front of the studio, open from its floor to the roof */
 export const TALL_HALL: Rect = { x0: -6.6, x1: -3.45, z0: 1.15, z1: 1.2 + DEEPER };
-/** The ball pit, sunk into the tall hall's floor. `balls` is how high they come, `deep` how far down its walls are drawn */
-export const PIT = { x0: -6.42, x1: -4.42, z0: 2.75, z1: 6.45, rim: 0.36, balls: -0.9, deep: -1.06 };
+/**
+ * The giant bowl of cereal he dives into, let into the tall hall's floor: `r` across half its rim, `rim` how high that
+ * is, `milk` how high the milk comes. It's eight feet deep, so he goes right under. Nothing below the milk can be seen,
+ * so nothing down there is drawn.
+ */
+export const BOWL = { x: -5.3, z: 4.62, r: 1.25, rim: 1.0, milk: 0.62 };
 /** The high dive over it. He stands on it at `y` and walks out to `tip` */
-export const DIVE = { x: -5.42, z: 1.95, y: 4.15, tip: 3.75 };
+export const DIVE = { x: BOWL.x, z: 1.95, y: 4.3, tip: 3.75 };
 
 /** What's left of a floor once a hole is cut out of it */
 export function around(whole: Rect, hole: Rect): Rect[] {

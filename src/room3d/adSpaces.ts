@@ -38,7 +38,7 @@ export const VILLA_AD_SPACES: VillaAdSpace[] = [
     id: 'studio-banner',
     label: 'Studio Banner',
     placement: 'Villa Studio Banner',
-    where: 'On the UGC studio wall, above the ball pit and pool.',
+    where: 'On the UGC studio wall, above the pool.',
     width: 1280,
     height: 480,
   },

@@ -26,6 +26,8 @@ MOVES = [
     ("outside.glb", "tuft-mid", (0.7, 0.0, 2.6), (1.5, 0.7, 3.3), 0, (0, 0), (0.5, 0, 0)),
     ("outside.glb", "supercar", (-2.1, 0.0, 2.95), (0.5, 1.1, 6.2), 0, (0, 0), (1.32, 0, 0.1)),
     ("studio.glb", "cave-dice-far", (-1.3, 0.0, -1.1), (-0.85, 1.0, -0.9), 0, (0, 0), (-0.12, 0, -0.32)),
+    # The bowl and the pit are one thing now, drawn in buildUgcStudio.ts
+    ("studio.glb", "bowl-gone", (-6.3, -0.04, -0.95), (-4.2, 1.95, 1.05), "drop", None, None),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 

@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, PIT, ROOF } from './houseSize';
+import { BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -44,7 +44,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [FRONT_DOOR.x + FRONT_DOOR.width / 2 - 0.02, -0.5, FRONT_DOOR.z - 0.26, FRONT_DOOR.z + 0.06],
     [-6.9, -3.2, 1.12 + DEEPER, 1.32 + DEEPER], // tall hall's windows
     [-0.86, 6.2, 1.66 + DEEPER, 1.92 + DEEPER], // shop windows
-    [PIT.x0 - 0.05, PIT.x1 + 0.05, PIT.z0 - 0.05, PIT.z1 + 0.05],
+    [BOWL.x - BOWL.r, BOWL.x + BOWL.r, BOWL.z - BOWL.r, BOWL.z + BOWL.r], // giant bowl of cereal
     [DIVE.x - 0.6, DIVE.x + 0.75, DIVE.z - 0.65, DIVE.z + 0.55], // high dive
     // Out front: planters, cars, mailbox and signs
     [-3.06, -2.58, 0.96 + DEEPER, 1.44 + DEEPER],

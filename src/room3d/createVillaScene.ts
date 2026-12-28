@@ -40,8 +40,8 @@ import type { HandItem } from './buildHandProps';
 import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
-import { BOWL, CAVE_SOFA, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, PIT, ROOF, TALL_HALL } from './houseSize';
+import { CAVE_SOFA, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
+import { BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -403,8 +403,8 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
   },
   dive: {
     stand: [-4.02, 1.72],
-    label: 'In the ball pit',
-    preset: 'ballpit',
+    label: 'In the giant cereal bowl',
+    preset: 'high-dive',
     toast: 'Up to the high dive',
     moves: [
       { to: [DIVE.x + 0.93, 0.06, DIVE.z - 0.24], yaw: -Math.PI / 2, seconds: 0.5, clip: 'walk' },
@@ -412,9 +412,9 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
       { to: [DIVE.x, DIVE.y + 0.02, DIVE.z], yaw: 0, seconds: 0.7, clip: 'walk' },
       { to: [DIVE.x, DIVE.y + 0.03, DIVE.tip - 0.2], yaw: 0, seconds: 1.3, clip: 'walk' },
       { to: [DIVE.x, DIVE.y + 0.03, DIVE.tip - 0.18], yaw: 0, seconds: 0.6, clip: 'holdUp', hop: 0.14 },
-      // A drop of fifteen feet
-      { to: [DIVE.x, PIT.balls - 0.9, 4.75], yaw: 0, seconds: 1.05, clip: 'holdUp', hop: 0.55 },
-      { to: [DIVE.x, PIT.balls - 0.56, 4.75], yaw: 0, seconds: 0.55, clip: 'dance' },
+      // Twelve feet down, right under the milk, and back up to his chest
+      { to: [BOWL.x, BOWL.milk - 2.3, BOWL.z], yaw: 0, seconds: 1.05, clip: 'holdUp', hop: 0.55 },
+      { to: [BOWL.x, BOWL.milk - 1.02, BOWL.z], yaw: 0, seconds: 0.8, clip: 'dance' },
     ],
     clip: 'dance',
   },
@@ -460,17 +460,6 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
     toast: 'Selfie at the giant donut',
     moves: [],
     clip: 'holdUp',
-  },
-  cereal: {
-    stand: [BOWL.x + 1.38, BOWL.z + 0.2],
-    label: 'Sitting in a giant bowl of cereal',
-    preset: 'cereal',
-    toast: 'Breakfast is served',
-    moves: [
-      { to: [BOWL.x + 0.72, 0.92, BOWL.z], yaw: -Math.PI / 2, seconds: 0.75, clip: 'climb', hop: 0.12 },
-      { to: [BOWL.x - 0.12, 0.42, BOWL.z], yaw: Math.PI / 2, seconds: 0.7, clip: 'lounge', hop: 0.14 },
-    ],
-    clip: 'lounge',
   },
   cave: {
     stand: [-1.75, -1.72],
@@ -840,10 +829,11 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   // In the studio, each view starts just in front of its prop, past anything that would be in the way
+  // The length of it, from the bowl of cereal back to the pool
   ugc: {
-    pos: new THREE.Vector3(-2.3, 1.75, -1.2),
-    target: new THREE.Vector3(-5, 1.38, -1.2),
-    fit: [4.5, 3.3],
+    pos: new THREE.Vector3(-4.57, 3.37, 4.95), // past the windows
+    target: new THREE.Vector3(-4.75, 1.7, 1.6),
+    fit: [4.2, 5.6],
     inside: true,
   },
   'studio-corner': {
@@ -858,18 +848,18 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [2.35, 2.4],
     inside: true,
   },
-  // The whole drop, from the high dive to the balls
-  ballpit: {
-    pos: new THREE.Vector3(-4.5, 3.65, TALL_HALL.z1 - 1.2),
-    target: new THREE.Vector3(-5, 2.5, 2.6),
-    fit: [3.5, 9.3],
+  // The whole drop, from the high dive to the cereal
+  'high-dive': {
+    pos: new THREE.Vector3(-4.88, 4.17, 5.28), // past the windows
+    target: new THREE.Vector3(BOWL.x, 3.25, BOWL.z - 1),
+    fit: [3.5, 8],
     inside: true,
   },
-  // Down in the balls with him, once he's landed
-  'in-pit': {
-    pos: new THREE.Vector3(-4.6, 3.1, PIT.z1 + 0.3),
-    target: new THREE.Vector3(DIVE.x, 0.1, 4.6),
-    fit: [2.5, 3.3],
+  // In the bowl with him, once he's landed
+  'in-bowl': {
+    pos: new THREE.Vector3(-5.05, 1.79, 5.47), // past the windows and the ring light
+    target: new THREE.Vector3(BOWL.x, 0.95, BOWL.z),
+    fit: [3.1, 3.1],
     inside: true,
   },
   // Over his shoulder height, out across the pool and the field
@@ -913,12 +903,6 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(-2.04, 1.1, -2.12),
     target: new THREE.Vector3(-1.0, 1.05, -2.12),
     fit: [1.65, 2.3],
-    inside: true,
-  },
-  cereal: {
-    pos: new THREE.Vector3(BOWL.x + 1.9, 1.75, BOWL.z + 0.5),
-    target: new THREE.Vector3(BOWL.x, 1.2, BOWL.z),
-    fit: [2.3, 3.1],
     inside: true,
   },
   mancave: {
@@ -2256,9 +2240,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (act.t < 1) return;
       if (act.set === 'dive' && act.step === 5) {
         villa.studio.splash(root.position.x, root.position.z);
-        if (povMode === 'third-person') triggerCameraPreset('in-pit');
       }
       act.step += 1;
+      // Down with him as he jumps
+      if (act.set === 'dive' && act.step === 5 && povMode === 'third-person') triggerCameraPreset('in-bowl');
       act.t = 0;
       act.from.copy(root.position);
       act.fromYaw = root.rotation.y;
@@ -2280,7 +2265,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     } else if (act.set === 'swim') {
       root.position.y = moves[1].to[1] + villa.backyard.patio.float.position.y - (SWIM.water + 0.04);
     } else if (act.set === 'dive') {
-      // He keeps kicking the balls about
+      // He keeps splashing about
       if (act.since > 2.4) {
         act.since = 0;
         villa.studio.splash(root.position.x + Math.sin(elapsed * 3) * 0.5, root.position.z + Math.cos(elapsed * 2) * 0.4);
@@ -3001,7 +2986,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       drop = Math.max(26, WALL_BOARD_HALF * pixelsPerMetre + PHONE_BUTTONS - viewH / 2) / pixelsPerMetre;
     }
     // The tip panel comes up over the lower half, so the price goes in the upper one
-    if (preset === 'in-pit' && getAspect() < 0.8) drop = ((camera.top - camera.bottom) / zoom) * 0.12;
+    if (preset === 'in-bowl' && getAspect() < 0.8) drop = ((camera.top - camera.bottom) / zoom) * 0.12;
     if (preset === 'bitcoin' && getAspect() < 0.8) drop = ((camera.top - camera.bottom) / zoom) * 0.17;
     // The whole house doesn't fit across a phone. Lean right, to where the billboard is
     const aside = preset === 'hero' && getAspect() < 0.8 ? 2.7 : 0;
@@ -3088,6 +3073,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** 2nd person normally faces Biggs. At a mirror that spot is inside the wall, so look over his shoulder. */
   const watchingBig = () => act?.set === 'swim' || act?.set === 'daybed' || act?.set === 'roof';
+  /** Chest-deep in the cereal, with the bowl's rim all round him */
+  const inBowl = () => act?.set === 'dive' && biggs.root.position.y < 0.2;
   function secondPersonYaw(): number {
     const atMirror =
       Object.values(MIRROR_STOPS).some(
@@ -3107,7 +3094,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (act?.set === 'stage') return 0;
     if (atMirror || atSchedule || (atDesk && !activeAudioInteraction)) return Math.PI + 0.45;
     // Lying down or sitting back, there's a sofa or a wall behind him
-    const settled = act !== null || ((activePose === 'sleep' || activePose === 'lounge') && waypoints.length === 0);
+    const settled = (act !== null && act.set !== 'dive') || ((activePose === 'sleep' || activePose === 'lounge') && waypoints.length === 0);
     return closeSide === 'facing' || settled ? 0 : Math.PI;
   }
 
@@ -3151,7 +3138,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** The outside view of whichever room he's in */
   const houseView = (): CameraPreset =>
     act
-      ? act.set === 'dive' && biggs.root.position.y < 0 ? 'in-pit' : STUDIO_SETS[act.set].preset
+      ? inBowl() ? 'in-bowl' : STUDIO_SETS[act.set].preset
       : inYard()
       ? onField()
         ? 'backyard'
@@ -3410,11 +3397,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['mail', 'Newsletter Mailbox', 'Get the newsletter', new THREE.Vector3(2.1, LOWER_Y, 5.6 + DEEPER), [2.5, 1.62, 5.55 + DEEPER]],
       ['door', 'Front door', 'Front door', new THREE.Vector3(FRONT_DOOR.x, LOWER_Y, 0.95 + DEEPER), [FRONT_DOOR.x - 0.1, 1.75, FRONT_DOOR.z + 0.25]],
       ['waves', 'Indoor pool', 'Hop in the pool', studioStand('pool'), [-5.4, 1.75, -3.1]],
-      ['balls', 'Ball pit and diving board', 'Dive off the high board', studioStand('dive'), [DIVE.x, 0.95, PIT.z0 + 0.5]],
+      ['balls', 'Giant cereal bowl', 'Dive into the cereal', studioStand('dive'), [BOWL.x, 1.55, BOWL.z]],
       ['dumbbell', 'Treadmill', 'Run on the treadmill', studioStand('treadmill'), [-3.55, 1.72, -2.3]],
       ['dumbbell', 'Giant dumbbell', 'Lift the giant dumbbell', studioStand('lift'), [-2.6, 0.98, -2.5]],
       ['camera', 'Giant donut', 'Selfie at the donut', studioStand('selfie'), [-1.05, 1.86, -2.16]],
-      ['camera', 'Giant cereal bowl', 'Sit in the cereal', studioStand('cereal'), [BOWL.x, 1.75, BOWL.z]],
       ['sofa', 'Man cave', 'Chill in the man cave', studioStand('cave'), [CAVE_SOFA.x, 1.42, CAVE_SOFA.z]],
       ['door', BACK_DOOR, 'Go out back', new THREE.Vector3(0.12, LOWER_Y, -3.25), [0.12, 1.75, -3.5]],
       ['swords', SQUAD_BATTLE, 'Play Star Struck', YARD_STOP.pos, [YARD_STOP.pos.x, 3.15, -7.15 - PATIO]],
@@ -5662,6 +5648,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         fpTargetYaw = showingYou ? 0 : secondPersonYaw();
         fpTargetYaw += roomToSee(biggs.root.rotation.y + fpTargetYaw, spOrbitDist);
         if (watchingBig()) fpTargetPitch = 0.02; // low, to see up to the screen
+        else if (inBowl()) fpTargetPitch = 0.78; // over the rim
         else if (!showingYou) fpTargetPitch = CLOSE_VIEW[Math.abs(fpTargetYaw) < 1.2 ? 'facing' : 'behind'].pitch;
       }
       const overHisShoulder = !handled && Math.abs(fpTargetYaw) > 1.9;
@@ -5733,11 +5720,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const orbitZ = spSmoothedPivot.z + Math.cos(orbitAngle) * dist * cosPitch;
       const desiredZ = inYard() ? Math.min(-4.25, orbitZ) : Math.max(-3.55, orbitZ);
       spCamPos.set(desiredX, desiredY, desiredZ);
-      if (inStudio() && spOrbitDist < 3.1) {
-        // Inside the studio's walls when zoomed in close
-        spCamPos.x = THREE.MathUtils.clamp(spCamPos.x, STUDIO_ROOM.x0 + 0.1, STUDIO_ROOM.x1 - 0.12);
-        spCamPos.z = THREE.MathUtils.clamp(spCamPos.z, STUDIO_ROOM.z0 + 0.1, spCamPos.x > -3.35 ? -0.1 : 1.05);
-      }
       // Kept inside the room he's in. With less room behind him it looks down on him instead of through him
       const walls = currentFloor === 'stairs' ? null : closeWalls();
       if (walls) {
