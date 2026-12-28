@@ -7,6 +7,7 @@ import type { BiggsPost } from './socialScreens';
 import { buildHandProps, GRIP_TO_CAP, GRIP_TO_LIP, type HandItem } from './buildHandProps';
 import { buildDrinkBursts, CAP_OFF, CHARGED, drinkPose, newDrinkPose } from './drinkMoves';
 import { softBox } from './softBox';
+import { gradientColors, type IpodColorTheme } from '../utils/ipodColors';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
 
@@ -23,6 +24,9 @@ export type BiggsClipName =
   | 'walk'
   | 'climb'
   | 'sitFloor'
+  | 'barSit'
+  | 'recline'
+  | 'feetUp'
   | 'sleep';
 
 export type BiggsAudioHandGesture = 'tune' | 'press' | 'scroll';
@@ -114,6 +118,7 @@ export interface BiggsCharacterHandle {
   ipodScreen: THREE.Texture;
   /** The lit screen of the iPod in his hand, so the camera can look at it */
   ipodFace: THREE.Object3D;
+  setIpodColor: (color: IpodColorTheme) => void;
   /** Turns the iPod in his hand to face whoever is looking */
   showIpodTo: (viewer: THREE.Vector3 | null) => void;
   triggerAudioHandGesture: (kind: BiggsAudioHandGesture) => void;
@@ -870,54 +875,58 @@ export function buildBiggsCharacter(
   redrawHeldIpodScreen({ title: 'WCLUB RADIO', artist: 'mrbiggs717o', isPlaying: false, percent: 38 });
 
   // Printed Click Wheel CanvasTexture (shows crisp MENU / ⏮ / ⏭ / ⏯ markings in 1st-person POV!)
-  const createClickWheelTexture = (): THREE.CanvasTexture => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 768;
-    const ctx = c.getContext('2d');
-    if (ctx) {
-      ctx.scale(3, 3);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(0, 0, 256, 256);
-      const rad = ctx.createRadialGradient(128, 128, 36, 128, 128, 126);
-      rad.addColorStop(0, '#e2e8f0');
-      rad.addColorStop(0.28, '#ffffff');
-      rad.addColorStop(0.95, '#eef2f6');
-      rad.addColorStop(1, '#cbd5e1');
-      ctx.fillStyle = rad;
+  const wheelCanvas = document.createElement('canvas');
+  wheelCanvas.width = wheelCanvas.height = 768;
+  const handheldWheelTex = new THREE.CanvasTexture(wheelCanvas);
+  handheldWheelTex.colorSpace = THREE.SRGBColorSpace;
+  handheldWheelTex.anisotropy = 8;
+  const paintClickWheel = (light: string, dark: string, marks: string) => {
+    const ctx = wheelCanvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(3, 0, 0, 3, 0, 0);
+    const shade = ctx.createLinearGradient(30, 10, 226, 246);
+    shade.addColorStop(0, light);
+    shade.addColorStop(1, dark);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, 256, 256);
+    // A soft edge, and a dip where the button is
+    [
+      [126, 'rgba(15,23,42,0.16)', 3],
+      [50, 'rgba(15,23,42,0.22)', 2.5],
+    ].forEach(([radius, color, wide]) => {
+      ctx.strokeStyle = String(color);
+      ctx.lineWidth = Number(wide);
       ctx.beginPath();
-      ctx.arc(128, 128, 126, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(128, 128, Number(radius), 0, Math.PI * 2);
+      ctx.stroke();
+    });
 
-      ctx.fillStyle = '#64748b';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '800 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText('MENU', 128, 40);
-      // Drawn, since phones show these characters as coloured emoji
-      const arrow = (x: number, y: number, way: 1 | -1, size = 8) => {
-        ctx.beginPath();
-        ctx.moveTo(x - way * size * 0.75, y - size);
-        ctx.lineTo(x + way * size * 0.75, y);
-        ctx.lineTo(x - way * size * 0.75, y + size);
-        ctx.fill();
-      };
-      const bar = (x: number, y: number) => ctx.fillRect(x - 1.5, y - 8, 3, 16);
-      arrow(40, 128, -1);
-      arrow(51, 128, -1);
-      bar(31, 128);
-      arrow(205, 128, 1);
-      arrow(216, 128, 1);
-      bar(225, 128);
-      arrow(119, 216, 1);
-      bar(132, 216);
-      bar(139, 216);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    return tex;
+    ctx.fillStyle = marks;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText('MENU', 128, 40);
+    // Drawn, since phones show these characters as coloured emoji
+    const arrow = (x: number, y: number, way: 1 | -1, size = 8) => {
+      ctx.beginPath();
+      ctx.moveTo(x - way * size * 0.75, y - size);
+      ctx.lineTo(x + way * size * 0.75, y);
+      ctx.lineTo(x - way * size * 0.75, y + size);
+      ctx.fill();
+    };
+    const bar = (x: number, y: number) => ctx.fillRect(x - 1.5, y - 8, 3, 16);
+    arrow(40, 128, -1);
+    arrow(51, 128, -1);
+    bar(31, 128);
+    arrow(205, 128, 1);
+    arrow(216, 128, 1);
+    bar(225, 128);
+    arrow(119, 216, 1);
+    bar(132, 216);
+    bar(139, 216);
+    handheldWheelTex.needsUpdate = true;
   };
-  const handheldWheelTex = createClickWheelTexture();
+  paintClickWheel('#FFFFFF', '#ECEFF4', '#64748B');
 
   const handheldIpodAlumMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
@@ -1004,13 +1013,13 @@ export function buildBiggsCharacter(
   heldIpodPivot.add(heldIpodScreenBezel, heldIpodScreenFace);
 
   const heldIpodWheel = new THREE.Mesh(
-    new THREE.CircleGeometry(0.041, 28),
+    new THREE.CircleGeometry(0.041, 72),
     handheldWheelMat
   );
   heldIpodWheel.position.set(0, -0.044, 0.0118);
 
   const heldIpodCenterBtn = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.015, 0.006, 18),
+    new THREE.CylinderGeometry(0.015, 0.015, 0.006, 40),
     handheldCenterMat
   );
   heldIpodCenterBtn.rotation.x = Math.PI / 2;
@@ -1302,7 +1311,7 @@ export function buildBiggsCharacter(
   /** Puts the item where it belongs this moment, and his arm on it */
   const poseHandItem = (dt: number, elapsed: number) => {
     const busy = activeReach || heldProp || heldClothes || phoneOut || phoneStowing;
-    const clipFits = ['showroom', 'window', 'walk', 'climb', 'lounge', 'dance', 'holdUp', 'fitCheck'].includes(currentClip);
+    const clipFits = ['showroom', 'window', 'walk', 'climb', 'lounge', 'barSit', 'recline', 'feetUp', 'dance', 'holdUp', 'fitCheck'].includes(currentClip);
     const wanted = !busy && clipFits ? handItem : null;
     if (wanted !== handShown && handIn <= 0.02) {
       if (handShown) handProps[handShown].visible = false;
@@ -1823,6 +1832,62 @@ export function buildBiggsCharacter(
     numTrack('ShinR.rotation[x]', [0, 2, 4], [1.5, 1.48, 1.5]),
   ]);
 
+  // Up at a bar: his feet back on the stool's ring and his arms on the counter
+  const clipBarSit = new THREE.AnimationClip('barSit', 4.4, [
+    numTrack('Pelvis.position[y]', [0, 2.2, 4.4], [0.573, 0.58, 0.573]),
+    numTrack('Pelvis.rotation[x]', [0, 4.4], [0.04, 0.04]),
+    numTrack('Torso.rotation[x]', [0, 2.2, 4.4], [0.13, 0.17, 0.13]),
+    numTrack('Torso.rotation[y]', [0, 1.5, 3, 4.4], [0.04, -0.07, 0.06, 0.04]),
+    numTrack('Head.rotation[x]', [0, 1.5, 3, 4.4], [-0.04, 0.04, -0.08, -0.04]),
+    numTrack('Head.rotation[y]', [0, 1.5, 3, 4.4], [-0.24, 0.26, 0.05, -0.24]),
+    numTrack('ArmL.rotation[x]', [0, 2.2, 4.4], [-0.86, -0.83, -0.86]),
+    numTrack('ArmL.rotation[z]', [0, 4.4], [0.2, 0.2]),
+    numTrack('ForearmL.rotation[x]', [0, 2.2, 4.4], [-0.98, -1.02, -0.98]),
+    numTrack('ForearmL.rotation[z]', [0, 4.4], [-0.34, -0.34]),
+    numTrack('ArmR.rotation[x]', [0, 2.2, 4.4], [-0.82, -0.86, -0.82]),
+    numTrack('ArmR.rotation[z]', [0, 4.4], [-0.22, -0.22]),
+    numTrack('ForearmR.rotation[x]', [0, 2.2, 4.4], [-1.0, -0.96, -1.0]),
+    numTrack('ForearmR.rotation[z]', [0, 4.4], [0.3, 0.3]),
+    numTrack('LegL.rotation[x]', [0, 4.4], [-1.16, -1.16]),
+    numTrack('LegL.rotation[z]', [0, 4.4], [-0.16, -0.16]),
+    numTrack('ShinL.rotation[x]', [0, 4.4], [1.57, 1.57]),
+    numTrack('LegR.rotation[x]', [0, 4.4], [-1.16, -1.16]),
+    numTrack('LegR.rotation[z]', [0, 4.4], [0.16, 0.16]),
+    numTrack('ShinR.rotation[x]', [0, 4.4], [1.57, 1.57]),
+  ]);
+
+  // Legs out in front of him with one knee up, leaning back this far from upright
+  type ArmPose = { swing: number; inward: number; bend: number; turn?: number };
+  const legsOut = (name: BiggsClipName, back: number, left: ArmPose, right: ArmPose) => {
+    const hips = -back * 0.41;
+    return new THREE.AnimationClip(name, 5.2, [
+      numTrack('Pelvis.position[y]', [0, 2.6, 5.2], [0.125, 0.13, 0.125]),
+      numTrack('Pelvis.rotation[x]', [0, 5.2], [hips, hips]),
+      numTrack('Torso.rotation[x]', [0, 2.6, 5.2], [-back * 0.59, -back * 0.59 + 0.03, -back * 0.59]),
+      numTrack('Torso.rotation[y]', [0, 5.2], [0, 0]),
+      numTrack('Head.rotation[x]', [0, 2.6, 5.2], [back * 0.5, back * 0.5 - 0.06, back * 0.5]),
+      numTrack('Head.rotation[y]', [0, 1.8, 3.6, 5.2], [-0.12, 0.16, 0.02, -0.12]),
+      numTrack('ArmL.rotation[x]', [0, 2.6, 5.2], [left.swing, left.swing + 0.03, left.swing]),
+      numTrack('ArmL.rotation[z]', [0, 5.2], [left.inward, left.inward]),
+      numTrack('ForearmL.rotation[x]', [0, 5.2], [left.bend, left.bend]),
+      numTrack('ForearmL.rotation[z]', [0, 5.2], [left.turn ?? 0, left.turn ?? 0]),
+      numTrack('ArmR.rotation[x]', [0, 2.6, 5.2], [right.swing, right.swing + 0.03, right.swing]),
+      numTrack('ArmR.rotation[z]', [0, 5.2], [-right.inward, -right.inward]),
+      numTrack('ForearmR.rotation[x]', [0, 5.2], [right.bend, right.bend]),
+      numTrack('ForearmR.rotation[z]', [0, 5.2], [0, 0]),
+      numTrack('LegL.rotation[x]', [0, 5.2], [-1.55 - hips, -1.55 - hips]),
+      numTrack('LegL.rotation[z]', [0, 5.2], [-0.08, -0.08]),
+      numTrack('ShinL.rotation[x]', [0, 5.2], [0.04, 0.04]),
+      numTrack('LegR.rotation[x]', [0, 2.6, 5.2], [-2 - hips, -1.97 - hips, -2 - hips]),
+      numTrack('LegR.rotation[z]', [0, 5.2], [0.1, 0.1]),
+      numTrack('ShinR.rotation[x]', [0, 2.6, 5.2], [1.1, 1.06, 1.1]),
+    ]);
+  };
+  // Stretched out on a lounger, and back against the cushions of the daybed
+  // One hand on his stomach, the other along the edge of it
+  const clipRecline = legsOut('recline', 0.85, { swing: -0.02, inward: -0.2, bend: -1.62, turn: 0.85 }, { swing: 0.3, inward: -0.3, bend: -0.3 });
+  const clipFeetUp = legsOut('feetUp', 0.42, { swing: -0.12, inward: 0.4, bend: -0.6 }, { swing: -0.16, inward: 0.4, bend: -0.68 });
+
   // 4. SHOWROOM POSE (Downstairs actively browsing hangers on left hand, holding WClub bag on right!)
   const clipShowroom = new THREE.AnimationClip('showroom', 3.6, [
     numTrack('Pelvis.position[y]', [0, 1.8, 3.6], [0.82, 0.842, 0.82]),
@@ -2095,6 +2160,9 @@ export function buildBiggsCharacter(
     climb: mixer.clipAction(clipClimb),
     sleep: mixer.clipAction(clipSleep),
     sitFloor: mixer.clipAction(clipSitFloor),
+    barSit: mixer.clipAction(clipBarSit),
+    recline: mixer.clipAction(clipRecline),
+    feetUp: mixer.clipAction(clipFeetUp),
   };
 
   Object.values(actions).forEach((act) => {
@@ -2616,7 +2684,7 @@ export function buildBiggsCharacter(
     if (musicGroove && !isDancing) {
       head.rotation.x += beatPulse * 0.095;
       torso.rotation.z += Math.sin(beatPhase * 0.5) * 0.032;
-      if (currentClip !== 'lounge' && currentClip !== 'work') {
+      if (!['lounge', 'work', 'sitFloor', 'barSit', 'recline', 'feetUp'].includes(currentClip)) {
         pelvis.position.y -= beatPulse * 0.016;
       }
     }
@@ -3147,6 +3215,12 @@ export function buildBiggsCharacter(
     updateHeldIpodTrack: redrawHeldIpodScreen,
     ipodScreen: handheldIpodScreenTex,
     ipodFace: heldIpodScreenFace,
+    setIpodColor: ({ shellBg, wheelBg, wheelIconColor, centerBg }) => {
+      const wheel = gradientColors(wheelBg);
+      paintClickWheel(wheel[0], wheel[wheel.length - 1], wheelIconColor);
+      handheldIpodAlumMat.color.set(gradientColors(shellBg)[1] ?? gradientColors(shellBg)[0]);
+      handheldCenterMat.color.set(gradientColors(centerBg)[0]);
+    },
     showIpodTo: (viewer) => {
       ipodViewer = viewer;
     },

@@ -155,6 +155,7 @@ export function buildFrontRooms(): FrontRoomsHandle {
       join.add(place(new THREE.CylinderGeometry(0.17, 0.17, 0.07, 22), 0.72, U + 0.72, barZ + dz), orange);
       join.add(place(new THREE.CylinderGeometry(0.02, 0.02, 0.68, 10), 0.72, U + 0.36, barZ + dz), ink);
       join.add(place(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 22), 0.72, U + 0.02, barZ + dz), ink);
+      join.add(place(new THREE.TorusGeometry(0.15, 0.012, 6, 28).rotateX(Math.PI / 2), 0.72, U + 0.28, barZ + dz), brass);
     });
   });
   [-0.75, -0.6, -0.45, 0.62].forEach((dz, i) => {

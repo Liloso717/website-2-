@@ -99,6 +99,8 @@ export interface VillaArchitectureHandle {
   scheduleWall: ScheduleWallHandle;
   globe: TourGlobeHandle;
   shopClock: ShopClockHandle;
+  /** The stairs' glass and rail, and where the rail runs, so it can get out of the camera's way */
+  stairRail: { group: THREE.Group; foot: THREE.Vector3; end: THREE.Vector3 };
   museum: MuseumHandle;
   cornerTv: CornerTvHandle;
   library: LibraryHandle;
@@ -998,10 +1000,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const stairLen = Math.hypot(STAIRS.foot - STAIRS.head, stairwayConfig.topY - stairwayConfig.bottomY);
   const stairPitch = Math.atan2(stairwayConfig.topY - stairwayConfig.bottomY, STAIRS.foot - STAIRS.head);
   /** Something running up alongside the stairs, from the bottom to that far up them */
-  const alongStairs = (w: number, h: number, mat: THREE.Material, x: number, over: number, upTo = 1) => {
+  const alongStairs = (w: number, h: number, mat: THREE.Material, x: number, over: number, upTo = 1, to: THREE.Object3D = stairGroup) => {
     const mesh = shadowBox(w, h, stairLen * upTo, mat, x, THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, upTo / 2) + over, THREE.MathUtils.lerp(STAIRS.foot, STAIRS.head, upTo / 2));
     mesh.rotation.x = stairPitch;
-    stairGroup.add(mesh);
+    to.add(mesh);
     return mesh;
   };
   // One steel spine down the middle holds them up
@@ -1010,12 +1012,17 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // calendar, the tour map or the dates on the wall upstairs
   const RAIL_TO = 0.72;
   const railX = STAIRS.x + side + 0.02;
-  alongStairs(0.014, 0.7, stairGlassMat, railX, 0.4, RAIL_TO).castShadow = false;
-  alongStairs(0.028, 0.028, brushedGoldMat, railX, 0.8, RAIL_TO);
+  const rail = new THREE.Group();
+  alongStairs(0.014, 0.7, stairGlassMat, railX, 0.4, RAIL_TO, rail).castShadow = false;
+  alongStairs(0.028, 0.028, brushedGoldMat, railX, 0.8, RAIL_TO, rail);
+  const upStairs = (t: number, over: number) =>
+    new THREE.Vector3(railX, THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, t) + over, THREE.MathUtils.lerp(STAIRS.foot, STAIRS.head, t));
   [0.02, RAIL_TO - 0.01].forEach((t) => {
-    const y = THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, t);
-    stairGroup.add(shadowBox(0.026, 0.84, 0.026, brushedGoldMat, railX, y + 0.38, THREE.MathUtils.lerp(STAIRS.foot, STAIRS.head, t)));
+    const { x, y, z } = upStairs(t, 0.38);
+    rail.add(shadowBox(0.026, 0.84, 0.026, brushedGoldMat, x, y, z));
   });
+  stairGroup.add(rail);
+  const stairRail = { group: rail, foot: upStairs(0, 0.8), end: upStairs(RAIL_TO, 0.8) };
   // Along the wall, a line of light to go up by
   alongStairs(0.012, 0.022, warmGlowMat, -0.535, 0.62, RAIL_TO).castShadow = false;
   group.add(stairGroup);
@@ -1561,6 +1568,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     scheduleWall,
     globe,
     shopClock,
+    stairRail,
     museum,
     cornerTv,
     library,

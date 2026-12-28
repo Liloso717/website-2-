@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gradientColors, type IpodColorTheme } from '../utils/ipodColors';
 import { softBox } from './softBox';
 
 export interface VillaAudioPropsHandle {
@@ -6,6 +7,7 @@ export interface VillaAudioPropsHandle {
   ipodShowroomGroup: THREE.Group;
   ipodStudioGroup: THREE.Group;
   setIpodPickedUp: (location: 'showroom' | 'studio' | null) => void;
+  setIpodColor: (color: IpodColorTheme) => void;
   pulseRadioKnob: (direction?: number) => void;
   /** The lit tuning dial, so the camera can look at it */
   dialFace: THREE.Object3D;
@@ -291,6 +293,8 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     emissiveIntensity: 0.45,
     roughness: 0.2,
   });
+  const ipodShellMat = brushedAluminumMat.clone();
+  const ipodButtonMat = brushedAluminumMat.clone();
   const clickWheelMat = new THREE.MeshStandardMaterial({
     color: 0xf8fafc,
     roughness: 0.52,
@@ -330,7 +334,7 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     ipodPivot.position.set(0, 0.064, -0.01);
     ipodPivot.rotation.x = -0.22;
 
-    const ipodBody = new THREE.Mesh(softBox(0.155, 0.255, 0.028), brushedAluminumMat);
+    const ipodBody = new THREE.Mesh(softBox(0.155, 0.255, 0.028), ipodShellMat);
     ipodBody.position.set(0, 0.128, 0);
     ipodBody.castShadow = true;
     ipodPivot.add(ipodBody);
@@ -346,7 +350,7 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.006, 24), clickWheelMat);
     wheel.rotation.x = Math.PI / 2;
     wheel.position.set(0, 0.068, 0.015);
-    const centerBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 18), brushedAluminumMat);
+    const centerBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.008, 18), ipodButtonMat);
     centerBtn.rotation.x = Math.PI / 2;
     centerBtn.position.set(0, 0.068, 0.016);
     ipodPivot.add(wheel, centerBtn);
@@ -448,6 +452,12 @@ export function buildVillaAudioProps(): VillaAudioPropsHandle {
     ipodShowroomGroup,
     ipodStudioGroup,
     setIpodPickedUp,
+    setIpodColor: ({ shellBg, wheelBg, centerBg }: IpodColorTheme) => {
+      const shell = gradientColors(shellBg);
+      ipodShellMat.color.set(shell[1] ?? shell[0]);
+      clickWheelMat.color.set(gradientColors(wheelBg)[0]);
+      ipodButtonMat.color.set(gradientColors(centerBg)[0]);
+    },
     pulseRadioKnob,
     dialFace,
     setIpodScreen,
