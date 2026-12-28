@@ -6,6 +6,7 @@ import { SORTED_FOLDER_SECTIONS } from '../components/tour/bookingTabs';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import type { BookMeGroupId } from '../components/tour/types';
 import { buildPropMarker, MARKER_PX, type PropIcon } from './buildPropMarkers';
+import { roomBehind } from './cameraWalls';
 import { createVillaNav, type NavFloor, type NavPoint } from './villaNav';
 import { createMirrors } from './mirrors';
 import { makeHeldClothes, type HeldClothes } from './heldClothes';
@@ -1464,6 +1465,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let wasShowingYou = false;
   /** Sent across the floor by a tap: the house view keeps him in the picture */
   let followWalk = false;
+  /** The house view has been turned by hand */
+  let houseTurned = false;
   let spCurrentWorldYaw = 0;
   let spWorldYawInitialized = false;
   const spSmoothedPivot = new THREE.Vector3();
@@ -3293,7 +3296,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const lean = new THREE.Vector3(p.pos.x - p.target.x, 0, p.pos.z - p.target.z).normalize();
     lean.set(lean.z * aside, 0, -lean.x * aside);
     setViewInside(false);
-    followWalk = false;
+    followWalk = houseTurned = false;
     camTransition = {
       startPos: camera.position.clone(),
       endPos: p.pos.clone().setY(p.pos.y - drop).add(lean),
@@ -3408,6 +3411,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   let closeAside = 1;
+  /** How far back the close camera is right now */
+  let spReach = 2.2;
+  const camOff = new THREE.Vector3();
+  const camOffLast = new THREE.Vector3();
+  const camGlide = new THREE.Vector3();
+  let camOffReady = false;
   let settledIn = false;
   /** Where the close camera may go in the room he's in: x from and to, z from and to */
   function closeWalls(): [number, number, number, number] | null {
@@ -3662,6 +3671,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (povMode !== 'third-person' || fpPendingEnter || camTransition) return;
     if (orbitDragging || activePointers.size > 0 || performance.now() - lastWheelAt < 300) {
       controlsMovedDuringPress = true;
+      if (orbitDragging) houseTurned = true;
       markUserCameraNav(420);
       // Restore full orthographic near plane once zooming out freely from an inside room preset
       if (camera.near > 0 && camera.zoom < 2.0) {
@@ -5364,7 +5374,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const cam = isPerspectivePov() ? fpCamera : camera;
       steerForward.set(0, 0, -1).applyQuaternion(cam.quaternion);
       if (Math.hypot(steerForward.x, steerForward.z) < 0.25) steerForward.set(0, 1, 0).applyQuaternion(cam.quaternion);
-      steerYaw = povMode === 'first-person' ? fpYawOffset : Math.atan2(steerForward.x, steerForward.z);
+      // Up close it goes by the angle you're looking from, not by where a wall has pushed the camera to
+      steerYaw =
+        povMode === 'first-person'
+          ? fpYawOffset
+          : povMode === 'second-person' && spWorldYawInitialized
+          ? spCurrentWorldYaw + Math.PI
+          : Math.atan2(steerForward.x, steerForward.z);
       steerStickAngle = stickAngle;
       steerYawHeld = true;
     }
@@ -5435,6 +5451,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     steerFrom.set(x, y + 0.95, z).sub(controls.target).multiplyScalar(1 - Math.exp(-pace * dt));
     controls.target.add(steerFrom);
     camera.position.add(steerFrom);
+  }
+
+  /** Inside the house, following him or turned by hand, the house view cuts away whatever's in front of him, like a doll's house */
+  function openUpInFront(dt: number) {
+    if (povMode !== 'third-person' || camTransition || camera.near <= 0 || !(steering || followWalk || houseTurned)) return;
+    promptVec.copy(biggs.root.position).setY(biggs.root.position.y + 0.95);
+    steerForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const deep = steerFrom.subVectors(promptVec, camera.position).dot(steerForward);
+    promptVec.project(camera);
+    if (Math.abs(promptVec.x) > 1.1 || Math.abs(promptVec.y) > 1.1) return; // looking at something else
+    camera.near = THREE.MathUtils.damp(camera.near, Math.max(0.01, deep - 1.9), 7, dt);
+    camera.updateProjectionMatrix();
   }
 
   let shadowAge = 0;
@@ -5848,6 +5876,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     followSteering(dt);
+    openUpInFront(dt);
 
     // 3b. Gentle motion on illuminated Glass Locker bays & padded rolling Merch Rack
     if (villa.lockerBays.length > 0) {
@@ -6163,6 +6192,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (!spPivotInitialized) {
         spSmoothedPivot.copy(spLookTarget);
         spPivotInitialized = true;
+        camOffReady = false;
+        camGlide.set(0, 0, 0);
       } else {
         spSmoothedPivot.lerp(spLookTarget, 1 - Math.exp(-9 * dt));
       }
@@ -6180,18 +6211,41 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.root.position.y + 0.35,
         spSmoothedPivot.y + 0.1 + Math.sin(fpPitchOffset) * dist
       );
-      // Stay clear of the solid rear concrete wall while allowing wide zoom-out in 2nd-person
-      const orbitZ = spSmoothedPivot.z + Math.cos(orbitAngle) * dist * cosPitch;
-      const desiredZ = inYard() ? Math.min(-4.25, orbitZ) : onRoof() ? orbitZ : Math.max(-3.55, orbitZ);
-      spCamPos.set(desiredX, desiredY, desiredZ);
-      // Kept inside the room he's in. With less room behind him it looks down on him instead of through him
-      const walls = currentFloor === 'stairs' ? null : closeWalls();
-      if (walls) {
-        spCamPos.x = THREE.MathUtils.clamp(spCamPos.x, walls[0], walls[1]);
-        spCamPos.z = THREE.MathUtils.clamp(spCamPos.z, walls[2], walls[3]);
+      const roaming = freeLook || steering || waypoints.length > 0 || onSteps !== null;
+      if (roaming) {
+        // On the move, or at an angle you've picked: it holds that angle, and comes in closer when there's a wall behind it
+        const bounds: [number, number, number, number] | null = inYard()
+          ? [-7.3, 6.7, YARD_EDGE_Z - 0.4, 99]
+          : onRoof()
+          ? [-6.5, 8.6, -6.4, 4.6 + DEEPER]
+          : outFront()
+          ? [-7.6, 7, -99, 8.4 + DEEPER]
+          : null;
+        const back = roomBehind(spSmoothedPivot.x, spSmoothedPivot.y, spSmoothedPivot.z, orbitAngle, dist * cosPitch, bounds);
+        spReach = THREE.MathUtils.damp(spReach, back, back < spReach ? 16 : 4, dt);
+        spCamPos.set(spSmoothedPivot.x + Math.sin(orbitAngle) * spReach, desiredY, spSmoothedPivot.z + Math.cos(orbitAngle) * spReach);
+      } else {
+        // Stay clear of the solid rear concrete wall while allowing wide zoom-out in 2nd-person
+        const orbitZ = spSmoothedPivot.z + Math.cos(orbitAngle) * dist * cosPitch;
+        const desiredZ = inYard() ? Math.min(-4.25, orbitZ) : onRoof() ? orbitZ : Math.max(-3.55, orbitZ);
+        spCamPos.set(desiredX, desiredY, desiredZ);
+        // Kept inside the room he's in. With less room behind him it looks down on him instead of through him
+        const walls = currentFloor === 'stairs' ? null : closeWalls();
+        if (walls) {
+          spCamPos.x = THREE.MathUtils.clamp(spCamPos.x, walls[0], walls[1]);
+          spCamPos.z = THREE.MathUtils.clamp(spCamPos.z, walls[2], walls[3]);
+        }
+        spReach = Math.hypot(spCamPos.x - spSmoothedPivot.x, spCamPos.z - spSmoothedPivot.z);
       }
       const gap = Math.hypot(spCamPos.x - spSmoothedPivot.x, spCamPos.z - spSmoothedPivot.z);
       if (gap < 1.5) spCamPos.y = Math.min(biggs.root.position.y + 2.5, spCamPos.y + (1.5 - gap) * 0.8);
+      // Whatever moves it all at once (a new room, him stopping or setting off), it glides there
+      camOff.subVectors(spCamPos, spSmoothedPivot);
+      if (camOffReady && camOff.distanceTo(camOffLast) > 0.24) camGlide.add(camOffLast).sub(camOff);
+      camOffLast.copy(camOff);
+      camOffReady = true;
+      camGlide.multiplyScalar(Math.exp(-6.5 * dt));
+      spCamPos.add(camGlide);
 
       // Come in close on what he's using
       const device = watchDevice && !writing ? deviceInUse() : null;
