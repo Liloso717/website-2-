@@ -1,0 +1,443 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from '../squads/shapes';
+import { softBox } from './softBox';
+
+/** The game in the yard, by the name its gate is tapped under */
+export const SQUAD_BATTLE = 'StarWarfare';
+export const BACK_DOOR = 'Back door';
+
+/** The way out: a doorway in the back wall, behind the stairs */
+export const DOOR = { x0: -0.42, x1: 0.66, top: 2.35 };
+const DOOR_X = (DOOR.x0 + DOOR.x1) / 2;
+
+/** The whole plot, from the back of the house to the far fence */
+const YARD = { x0: -7.7, x1: 7.1, z0: -19.2, z1: -4.75 };
+const MID_X = (YARD.x0 + YARD.x1) / 2;
+const MID_Z = -11.9;
+const GROUND = 0.055;
+
+/** Just past the orange gate, looking down the field */
+export const YARD_SPOT: [number, number] = [DOOR_X, -8.35];
+/** As far back as he can walk */
+export const YARD_EDGE_Z = -18.4;
+/** Past this he's outside */
+export const OUTSIDE_Z = -3.8;
+
+/** The house's back wall either side of the door, and the cover out in the yard: x0, x1, z0, z1 */
+export const YARD_SOLID: [number, number, number, number][] = [
+  [-7.9, DOOR.x0, -4.05, -3.52],
+  [DOOR.x1, 7.3, -4.05, -3.52],
+];
+
+interface Cover {
+  kind: 'wall' | 'planter' | 'speakers' | 'lamp';
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+}
+/** One half of the yard's cover. The other half is the same, turned round. */
+const HALF: Cover[] = [
+  { kind: 'wall', x: 2.6, z: 2.5, w: 1.9, d: 0.3 },
+  { kind: 'planter', x: -3, z: 3.1, w: 1.8, d: 0.55 },
+  { kind: 'speakers', x: -1.55, z: 1.15, w: 0.72, d: 0.56 },
+  { kind: 'lamp', x: 4.6, z: 1.1, w: 0.4, d: 0.4 },
+  { kind: 'wall', x: -5, z: 0.9, w: 0.3, d: 1.7 },
+];
+const COVER: Cover[] = HALF.flatMap((c) => [c, { ...c, x: -c.x, z: -c.z }]).map((c) => ({
+  ...c,
+  x: c.x + MID_X,
+  z: c.z + MID_Z,
+}));
+const GATES = [
+  { z: -7.15, hex: TEAM_HEX.orange, bright: 1.9 },
+  { z: -16.65, hex: TEAM_HEX.purple, bright: 2.2 },
+];
+const GATE_R = 1.25;
+COVER.forEach(({ x, z, w, d }) => YARD_SOLID.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]));
+GATES.forEach(({ z }) =>
+  [-1, 1].forEach((side) => {
+    const x = DOOR_X + side * GATE_R;
+    YARD_SOLID.push([x - 0.17, x + 0.17, z - 0.17, z + 0.17]);
+  })
+);
+// The blaster rack
+YARD_SOLID.push([-4.05, -2.55, -6.55, -6.1]);
+
+/**
+ * The back wall of the shop, with the doorway cut out of it. Keeps the pattern on the wall lined up,
+ * as if it was still one piece.
+ */
+export function wallWithDoorway(mat: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number): THREE.Mesh[] {
+  const left = x - w / 2;
+  const right = x + w / 2;
+  const bottom = y - h / 2;
+  const top = y + h / 2;
+  return [
+    [left, DOOR.x0, bottom, top],
+    [DOOR.x1, right, bottom, top],
+    [DOOR.x0, DOOR.x1, DOOR.top, top],
+  ].map(([x0, x1, y0, y1]) => {
+    const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, d);
+    const uv = geo.getAttribute('uv');
+    // Front and back faces are the last two of six, four corners each
+    for (let i = 16; i < 24; i++) {
+      const u = i < 20 ? uv.getX(i) : 1 - uv.getX(i);
+      const across = (x0 + u * (x1 - x0) - left) / w;
+      uv.setXY(i, i < 20 ? across : 1 - across, (y0 + uv.getY(i) * (y1 - y0) - bottom) / h);
+    }
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, z);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  });
+}
+
+function paintGround(): HTMLCanvasElement {
+  const w = YARD.x1 - YARD.x0;
+  const l = YARD.z1 - YARD.z0;
+  const px = 68;
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * px);
+  c.height = Math.round(l * px);
+  const g = c.getContext('2d');
+  if (!g) return c;
+  const rand = seeded(91);
+  const X = (x: number) => (x - YARD.x0) * px;
+  const Z = (z: number) => (z - YARD.z0) * px;
+  // Patio slabs, showing by the house and as a path round the edge
+  g.fillStyle = '#857d72';
+  g.fillRect(0, 0, c.width, c.height);
+  const slab = px * 0.62;
+  for (let r = 0; r * slab < c.height; r++)
+    for (let k = -1; k * slab * 1.6 < c.width; k++) {
+      g.fillStyle = `hsl(${30 + rand() * 10} ${8 + rand() * 5}% ${62 + rand() * 8}%)`;
+      g.fillRect(k * slab * 1.6 + (r % 2 ? slab * 0.8 : 0) + 1, r * slab + 1, slab * 1.6 - 2, slab - 2);
+    }
+  // Turf, orange by the house and purple at the far end
+  const x0 = X(YARD.x0 + 0.95);
+  const tw = X(YARD.x1 - 1.5) - x0;
+  const z0 = Z(YARD.z0 + 0.8);
+  const th = Z(-6.2) - z0;
+  g.save();
+  g.beginPath();
+  g.roundRect(x0, z0, tw, th, px * 0.8);
+  g.clip();
+  for (let i = 0; i < 12; i++) {
+    g.fillStyle = i % 2 ? '#3f8a45' : '#4f9d50';
+    g.fillRect(x0, z0 + (i * th) / 12, tw, th / 12 + 1);
+  }
+  const zone = (from: number, to: number, color: string) => {
+    const fade = g.createLinearGradient(0, from, 0, to);
+    fade.addColorStop(0, color);
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fade;
+    g.fillRect(x0, Math.min(from, to), tw, Math.abs(to - from));
+  };
+  zone(z0 + th, z0 + th - px * 3.6, 'rgba(255,116,20,0.88)');
+  zone(z0, z0 + px * 3.6, 'rgba(126,48,255,0.85)');
+  for (let i = 0; i < 15000; i++) {
+    g.fillStyle = rand() < 0.5 ? 'rgba(18,58,24,0.18)' : 'rgba(214,240,150,0.13)';
+    g.fillRect(x0 + rand() * tw, z0 + rand() * th, 1.3, 2 + rand() * 4);
+  }
+  g.strokeStyle = 'rgba(255,255,255,0.88)';
+  g.lineWidth = px * 0.07;
+  [-3.1, 0, 3.1].forEach((dz) => {
+    g.beginPath();
+    g.moveTo(x0, Z(MID_Z + dz));
+    g.lineTo(x0 + tw, Z(MID_Z + dz));
+    g.stroke();
+  });
+  g.restore();
+  g.beginPath();
+  g.roundRect(x0, z0, tw, th, px * 0.8);
+  g.stroke();
+  // Center ring, read from the far fence, which is where the yard is seen from
+  g.save();
+  g.translate(X(MID_X), Z(MID_Z));
+  g.rotate(Math.PI);
+  g.fillStyle = 'rgba(12,58,61,0.94)';
+  g.beginPath();
+  g.arc(0, 0, px * 1.05, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = g.fillStyle = '#f4d482';
+  g.lineWidth = px * 0.07;
+  g.stroke();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `900 ${px * 0.92}px "Arial Black", Arial, sans-serif`;
+  g.fillText('717', 0, px * 0.05);
+  g.restore();
+  return c;
+}
+
+export interface BackyardHandle {
+  group: THREE.Group;
+  /** The back of the house. Goes away with the walls */
+  facade: THREE.Group;
+  /** Tapping it sends Biggs out into the yard */
+  door: THREE.Object3D;
+  /** Tapping it starts the game */
+  gate: THREE.Object3D;
+}
+
+/**
+ * Biggs's backyard, where he plays StarWarfare: a fenced turf field through the back door, with an orange
+ * gate by the house, a purple one at the far end and cover between them. Joined into a few meshes.
+ */
+export function buildBackyard(): BackyardHandle {
+  const group = new THREE.Group();
+  const facade = new THREE.Group();
+  const rand = seeded(717);
+  const solid = new Joiner();
+  const green = new Joiner();
+  const glow = new Joiner();
+  const back = new Joiner();
+  const backGlow = new Joiner();
+
+  const black = tint(0x1b1f26);
+  const cream = tint(0xe9dfcb);
+  const teal = tint(0x0f5257);
+  const box = (to: Joiner, w: number, h: number, d: number, x: number, y: number, z: number, color: Tint, round = 0.02) =>
+    to.add(place(softBox(w, h, d, Math.min(round, w / 3, h / 3, d / 3), 1), x, y, z), color);
+  const team = (z: number, k = 1) => (z > MID_Z ? tint(TEAM_HEX.orange, 1.9 * k) : tint(TEAM_HEX.purple, 2.2 * k));
+
+  // ---------- the ground, carrying on from the house's own base ----------
+  const w = YARD.x1 - YARD.x0;
+  const l = YARD.z1 - YARD.z0;
+  const midZ = (YARD.z0 + YARD.z1) / 2;
+  box(solid, w, 0.56, l, MID_X, -0.32, midZ, tint(0x363940), 0);
+  box(solid, w + 0.12, 0.08, l + 0.06, MID_X, -0.04, midZ - 0.03, tint(0xc2beb6), 0);
+  box(solid, w, 0.05, l, MID_X, 0.02, midZ, tint(0x857d72), 0);
+  const art = paintGround();
+  const map = new THREE.CanvasTexture(art);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const groundMat = new THREE.MeshStandardMaterial({ map, roughness: 0.94 });
+  groundMat.addEventListener('dispose', () => {
+    map.dispose();
+    art.width = art.height = 0;
+  });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), groundMat);
+  ground.position.set(MID_X, GROUND, midZ);
+  ground.receiveShadow = true;
+  group.add(ground);
+
+  // ---------- wood fence, with string lights over it ----------
+  const FENCE_H = 1.45;
+  const fence = (ax: number, az: number, bx: number, bz: number, bays: number) => {
+    const along = Math.abs(bx - ax) > Math.abs(bz - az);
+    const len = Math.hypot(bx - ax, bz - az) / bays;
+    for (let i = 0; i <= bays; i++) {
+      const t = i / bays;
+      const x = ax + (bx - ax) * t;
+      const z = az + (bz - az) * t;
+      box(solid, 0.13, FENCE_H + 0.08, 0.13, x, FENCE_H / 2 + 0.05, z, black);
+      if (i === bays) continue;
+      const mx = x + (bx - ax) / bays / 2;
+      const mz = z + (bz - az) / bays / 2;
+      for (let k = 0; k < 6; k++)
+        box(solid, along ? len - 0.12 : 0.05, 0.19, along ? 0.05 : len - 0.12, mx, 0.2 + k * 0.225, mz, tint(0xa06f45, 0.82 + rand() * 0.36), 0.012);
+      box(solid, along ? len : 0.12, 0.05, along ? 0.12 : len, mx, FENCE_H + 0.09, mz, black, 0.01);
+    }
+  };
+  const LEFT = YARD.x0 + 0.16;
+  const RIGHT = YARD.x1 - 0.16;
+  const FAR = YARD.z0 + 0.16;
+  fence(LEFT, YARD.z1, LEFT, FAR, 8);
+  fence(RIGHT, YARD.z1, RIGHT, FAR, 8);
+  fence(LEFT, FAR, RIGHT, FAR, 8);
+
+  const POLE = 3.1;
+  const poles: [number, number][] = [
+    [LEFT, -5.2], [LEFT, MID_Z], [LEFT, FAR], [RIGHT, FAR], [RIGHT, MID_Z], [RIGHT, -5.2],
+  ];
+  poles.forEach(([x, z]) => solid.add(place(new THREE.CylinderGeometry(0.035, 0.045, POLE, 10), x, POLE / 2, z), black));
+  const string = (a: [number, number], b: [number, number], bulbs: number) => {
+    const at = (t: number) =>
+      new THREE.Vector3(a[0] + (b[0] - a[0]) * t, POLE - 0.04 - 4 * t * (1 - t) * 0.5, a[1] + (b[1] - a[1]) * t);
+    solid.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 20, 0.01, 4), black);
+    for (let i = 0; i < bulbs; i++) {
+      const p = at((i + 0.5) / bulbs);
+      glow.add(place(new THREE.SphereGeometry(0.055, 8, 6), p.x, p.y - 0.06, p.z), tint(p.z > MID_Z ? 0xffc07a : 0xcba6ff, 1.6));
+    }
+  };
+  for (let i = 0; i < poles.length - 1; i++) string(poles[i], poles[i + 1], 13);
+  string(poles[1], poles[4], 24);
+
+  // ---------- a gate for each team ----------
+  GATES.forEach(({ z, hex, bright }) => {
+    const color = tint(hex);
+    // Air-filled arch, in chunky rings
+    const legs = 1.25;
+    for (let i = 0; i <= 22; i++) {
+      const s = i / 22;
+      const run = legs * 2 + Math.PI * GATE_R;
+      const d = s * run;
+      let x: number;
+      let y: number;
+      if (d < legs) [x, y] = [-GATE_R, d];
+      else if (d > run - legs) [x, y] = [GATE_R, run - d];
+      else {
+        const a = Math.PI - (d - legs) / GATE_R;
+        [x, y] = [Math.cos(a) * GATE_R, legs + Math.sin(a) * GATE_R];
+      }
+      solid.add(place(new THREE.SphereGeometry(0.2, 14, 10), DOOR_X + x, y + 0.12, z), i % 5 === 0 ? tint(0xffffff, 0.95) : color, (gy) => 0.8 + gy * 0.09);
+    }
+    const strip = new THREE.TorusGeometry(GATE_R - 0.21, 0.022, 6, 36, Math.PI);
+    glow.add(place(strip, DOOR_X, legs + 0.12, z), tint(hex, bright));
+  });
+
+  // ---------- cover ----------
+  COVER.forEach(({ kind, x, z, w: cw, d: cd }) => {
+    const long = Math.max(cw, cd);
+    const turn = cd > cw ? Math.PI / 2 : 0;
+    const deep = Math.min(cw, cd);
+    const part = (pw: number, ph: number, pd: number, y: number, color: Tint, round = 0.03, out = 0, to = solid) =>
+      to.add(place(softBox(pw, ph, pd, Math.min(round, pw / 3, ph / 3, pd / 3), 1).translate(0, 0, out), x, y, z, turn), color);
+    if (kind === 'wall') {
+      part(long, 0.72, deep, 0.4, cream, 0.05);
+      part(long + 0.1, 0.09, deep + 0.1, 0.79, teal);
+      [-1, 1].forEach((side) => part(long - 0.3, 0.035, 0.014, 0.6, team(z), 0.004, side * (deep / 2 + 0.006), glow));
+    } else if (kind === 'planter') {
+      part(long, 0.36, deep, 0.22, tint(0xb9684a), 0.05);
+      for (let i = 0; i < 6; i++) {
+        const lx = x + -long / 2 + 0.22 + (i * (long - 0.44)) / 5;
+        green.add(place(leaves(rand, 0.25 + rand() * 0.06, 2, 46), lx, 0.56 + rand() * 0.06, z), tint(rand() < 0.5 ? 0x4f9440 : 0x3d7f3b, 0.9 + rand() * 0.4), (y) => 0.5 + y * 0.8);
+      }
+    } else if (kind === 'speakers') {
+      [0, 0.62].forEach((up, i) => {
+        const h = i ? 0.46 : 0.62;
+        part(cw, h - 0.02, cd, 0.06 + up + h / 2, tint(0x23262d), 0.04);
+        [-1, 1].forEach((side) =>
+          (i ? [-0.17, 0.17] : [0]).forEach((dx) => {
+            const r = i ? 0.13 : 0.24;
+            const cone = new THREE.CylinderGeometry(r, r * 0.8, 0.03, 24).rotateX(Math.PI / 2);
+            const ring = new THREE.TorusGeometry(r, 0.014, 6, 24);
+            solid.add(place(cone, x + dx, 0.06 + up + h / 2, z + side * (cd / 2 + 0.01)), tint(0x6b7280));
+            solid.add(place(ring, x + dx, 0.06 + up + h / 2, z + side * (cd / 2 + 0.02)), tint(0xc99a3c));
+          })
+        );
+      });
+    } else {
+      solid.add(place(new THREE.CylinderGeometry(0.2, 0.22, 0.14, 20), x, 0.12, z), teal);
+      solid.add(place(new THREE.CylinderGeometry(0.11, 0.13, 1.3, 16), x, 0.8, z), cream);
+      solid.add(place(new THREE.CylinderGeometry(0.17, 0.12, 0.08, 20), x, 1.48, z), teal);
+      glow.add(place(new THREE.SphereGeometry(0.13, 16, 12), x, 1.64, z), z > MID_Z ? tint(0xffb066, 1.6) : tint(0xb58aff, 1.7));
+    }
+  });
+
+  // ---------- blasters on a rack by the house, one for each of his squad ----------
+  box(solid, 1.5, 0.07, 0.4, -3.3, 0.62, -6.32, black);
+  box(solid, 1.5, 0.07, 0.4, -3.3, 0.12, -6.32, black);
+  [-4, -2.6].forEach((x) => box(solid, 0.07, 1.1, 0.4, x, 0.6, -6.32, black));
+  for (let i = 0; i < 4; i++) {
+    const x = -3.82 + i * 0.35;
+    box(solid, 0.09, 0.62, 0.12, x, 0.95, -6.36, cream, 0.03);
+    box(solid, 0.1, 0.2, 0.13, x, 0.86, -6.36, tint(TEAM_HEX.orange), 0.03);
+    box(solid, 0.07, 0.08, 0.2, x, 0.78, -6.28, black);
+    glow.add(place(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 10), x, 1.29, -6.36), tint(TEAM_HEX.orange, 1.9));
+  }
+
+  // ---------- somewhere to watch from, and palms ----------
+  [0, 1].forEach((row) => {
+    const x = 6.05 + row * 0.45;
+    const y = 0.38 + row * 0.36;
+    box(solid, 0.4, 0.07, 6.4, x, y, MID_Z, tint(0xa06f45));
+    [-3, -1, 1, 3].forEach((dz) => box(solid, 0.3, y - 0.03, 0.08, x, y / 2 + 0.03, MID_Z + dz, black));
+  });
+  [[LEFT + 0.4, -17.9, 3.7], [RIGHT - 0.4, -17.7, 4.1], [LEFT + 0.4, -6.4, 3.4], [RIGHT - 0.4, -6.2, 3.6]].forEach(([x, z, h]) =>
+    palm(rand, solid, green, x, z, h, 0.5)
+  );
+
+  // ---------- the back of the house ----------
+  const WALL_Z = -3.95;
+  const skin = (x0: number, x1: number, y0: number, y1: number, color: Tint) =>
+    box(back, x1 - x0, y1 - y0, 0.06, (x0 + x1) / 2, (y0 + y1) / 2, WALL_Z, color, 0);
+  const stucco = tint(0xcfc8bb);
+  skin(-6.92, DOOR.x0, 0.03, 3.2, stucco);
+  skin(DOOR.x1, 5.92, 0.03, 3.2, stucco);
+  skin(DOOR.x0, DOOR.x1, DOOR.top, 3.2, stucco);
+  skin(-6.92, 5.92, 3.2, 3.55, tint(0x3a3d45));
+  skin(-6.92, 5.92, 3.55, 6.6, tint(0xe6e0d4));
+  // Lit windows
+  const pane = (x: number, y: number, pw: number, ph: number, cells: number) => {
+    box(back, pw + 0.14, ph + 0.14, 0.06, x, y, WALL_Z - 0.05, black, 0.01);
+    for (let i = 0; i < cells; i++) {
+      const cw = pw / cells;
+      backGlow.add(
+        place(new THREE.PlaneGeometry(cw - 0.06, ph - 0.05).rotateY(Math.PI), x - pw / 2 + cw * (i + 0.5), y, WALL_Z - 0.09),
+        tint(0xffcf94, 0.95),
+        (gy) => 0.45 + 0.5 * THREE.MathUtils.clamp((gy - y + ph / 2) / ph, 0, 1)
+      );
+    }
+  };
+  pane(3.5, 1.75, 3.2, 1.25, 3);
+  pane(-3.6, 1.75, 4, 1.25, 4);
+  pane(4.75, 5, 1.5, 1.5, 2);
+  pane(-5.75, 5, 1.5, 1.5, 2);
+  // Door frame, awning and lamps
+  [DOOR.x0 - 0.04, DOOR.x1 + 0.04].forEach((x) => box(back, 0.1, DOOR.top + 0.06, 0.42, x, DOOR.top / 2 + 0.03, -3.82, black, 0.01));
+  box(back, DOOR.x1 - DOOR.x0 + 0.18, 0.1, 0.42, DOOR_X, DOOR.top + 0.04, -3.82, black, 0.01);
+  box(back, 2.1, 0.09, 0.95, DOOR_X, DOOR.top + 0.28, -4.4, black);
+  backGlow.add(place(softBox(1.96, 0.025, 0.03, 0.008, 1), DOOR_X, DOOR.top + 0.22, -4.83), tint(TEAM_HEX.orange, 2));
+  [-0.92, 1.16].forEach((x) => {
+    box(back, 0.1, 0.34, 0.12, x, 1.85, -4.04, black);
+    backGlow.add(place(new THREE.SphereGeometry(0.075, 12, 10), x, 1.85, -4.14), tint(0xffb066, 1.6));
+  });
+  // A step down to the patio
+  box(back, 1.5, 0.05, 0.75, DOOR_X, 0.045, -4.32, tint(0xb9b2a6));
+
+  // ---------- the sign, on the house and on the far fence ----------
+  const signArt = paintGameSign();
+  const signMap = new THREE.CanvasTexture(signArt);
+  signMap.colorSpace = THREE.SRGBColorSpace;
+  signMap.anisotropy = 4;
+  const signMat = new THREE.MeshStandardMaterial({ map: signMap, emissive: 0xffffff, emissiveMap: signMap, emissiveIntensity: 0.5, roughness: 0.45 });
+  signMat.addEventListener('dispose', () => {
+    signMap.dispose();
+    signArt.width = signArt.height = 0;
+  });
+  box(back, 6.5, 1.32, 0.08, 0.4, 5.05, WALL_Z - 0.06, black);
+  const houseSign = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 1.18).rotateY(Math.PI), signMat);
+  houseSign.position.set(0.4, 5.05, WALL_Z - 0.115);
+  facade.add(houseSign);
+  box(solid, 4.7, 0.98, 0.04, MID_X, 0.86, FAR + 0.09, black);
+  const farSign = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.844), signMat);
+  farSign.position.set(MID_X, 0.86, FAR + 0.12);
+  group.add(farSign);
+
+  const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.05 });
+  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide });
+  const lit = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const finish = (joiner: Joiner, mat: THREE.Material, to: THREE.Group, shadow: boolean) => {
+    const mesh = new THREE.Mesh(joiner.build(), mat);
+    mesh.castShadow = mesh.receiveShadow = shadow;
+    to.add(mesh);
+  };
+  finish(solid, wood, group, true);
+  finish(green, leaf, group, true);
+  finish(glow, lit, group, false);
+  finish(back, wood, facade, true);
+  finish(backGlow, lit, facade, false);
+
+  // Nothing to see: just the shapes a finger lands on
+  const touch = (tw: number, th: number, td: number, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(tw, th, td),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+    );
+    mesh.position.set(x, y, z);
+    mesh.userData.navPassable = true;
+    group.add(mesh);
+    return mesh;
+  };
+  const door = touch(DOOR.x1 - DOOR.x0, DOOR.top, 0.3, DOOR_X, DOOR.top / 2, -3.76);
+  const gate = touch(GATE_R * 2 + 0.4, 2.7, 0.5, DOOR_X, 1.35, GATES[0].z);
+  return { group, facade, door, gate };
+}

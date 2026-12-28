@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import ironMeridianUrl from '../assets/images/iron_meridian_tv.webp';
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { standIn } from './detailedRooms';
@@ -38,6 +39,11 @@ export interface UgcStudioHandle {
   dumbbell: THREE.Group;
   dumbbellGrip: { left: THREE.Vector3; right: THREE.Vector3 };
   setLifting: (lifting: boolean) => void;
+  /** The orange controller, for his hands, and where they go on it */
+  controller: THREE.Object3D;
+  controllerGrip: { left: THREE.Vector3; right: THREE.Vector3; seated: boolean };
+  /** Takes it off the shelf, or puts it back */
+  setGaming: (gaming: boolean) => void;
   setRunning: (running: boolean) => void;
   /** Where the float is, and how it bobs, while he's on it */
   float: THREE.Object3D;
@@ -143,6 +149,9 @@ function buildDumbbell(length: number, plates: number, mats: { chrome: THREE.Mat
   });
   return g;
 }
+
+/** The game on the man cave's screen, by the name its shelf is tapped under */
+export const IRON_MERIDIAN = 'Iron Meridian';
 
 /**
  * The UGC studio under the museum: a room of oversized props to shoot content with. A pool, a ball pit
@@ -714,8 +723,75 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const facingBack = (x: number, y: number, out: number) => new THREE.Matrix4().makeRotationY(Math.PI).setPosition(x, y, 0.008 - out);
   group.add(quads(stripes, [{ width: 1.62, height: 3.08, at: facingBack(-1.64, 1.6, 0.002) }]));
   soft(0.05, 0.84, 1.36, 0.012, mats.black, RIGHT_X - 0.05, 1.62, -0.76, cave);
-  // Crops the tall reel to the middle for a wide screen
-  cave.add(quads(reel.material, [{ width: 1.28, height: 0.76, at: facingLeft(1.62, -0.76, 0.055), crop: [0, 0.08, 1, 0.48] }]));
+  // Iron Meridian is always on this one
+  const gamePicture = new THREE.MeshBasicMaterial({ color: 0x0a0b0c, toneMapped: false });
+  let pictureGone = false;
+  gamePicture.addEventListener('dispose', () => {
+    pictureGone = true;
+    gamePicture.map?.dispose();
+  });
+  new THREE.TextureLoader().load(ironMeridianUrl, (tex: THREE.Texture) => {
+    if (pictureGone) {
+      tex.dispose();
+      return;
+    }
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    gamePicture.map = tex;
+    gamePicture.color.set(0xffffff);
+    gamePicture.needsUpdate = true;
+  });
+  cave.add(quads(gamePicture, [{ width: 1.28, height: 0.76, at: facingLeft(1.62, -0.76, 0.055) }]));
+
+  // Iron Meridian, the game on that screen: its sign, the console and two controllers on a shelf below
+  const versus = setPiece('cave', IRON_MERIDIAN, false);
+  const gameSign = withMap(printed(640, 112, (ctx, w, h) => {
+    ctx.fillStyle = '#0a0b0c';
+    ctx.fillRect(0, 0, w, h);
+    const sides = ctx.createLinearGradient(w * 0.08, 0, w * 0.92, 0);
+    sides.addColorStop(0.3, '#ff8a2a');
+    sides.addColorStop(0.7, '#a970ff');
+    ctx.fillStyle = sides;
+    ctx.fillRect(0, 0, w, 7);
+    ctx.fillRect(0, h - 7, w, 7);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 78px ${BODY}`;
+    ctx.fillText('IRON MERIDIAN', w / 2, h * 0.55, w * 0.92);
+  }), { roughness: 0.4 });
+  gameSign.emissive.set(0xffffff);
+  gameSign.emissiveMap = gameSign.map; // lit like a sign, in its own colors
+  gameSign.emissiveIntensity = 0.6;
+  versus.add(quads(gameSign, [{ width: 1.2, height: 0.21, at: facingLeft(1.07, -0.76, 0.03) }]));
+  soft(0.22, 0.035, 1.2, 0.012, mats.black, RIGHT_X - 0.11, 0.86, -0.76, versus);
+  soft(0.16, 0.05, 0.3, 0.018, white, RIGHT_X - 0.11, 0.903, -0.76, versus);
+  const pads: [number, THREE.Material][] = [
+    [-1.12, new THREE.MeshStandardMaterial({ color: 0x8b3dff, roughness: 0.4 })],
+    [-0.4, new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4 })],
+  ];
+  const buildPad = (color: THREE.Material) => {
+    const pad = new THREE.Group();
+    soft(0.075, 0.03, 0.13, 0.014, color, 0, 0, 0, pad);
+    [-1, 1].forEach((side) => {
+      soft(0.085, 0.032, 0.036, 0.015, color, -0.022, 0, side * 0.056, pad).rotation.y = side * 0.28;
+      add(new THREE.SphereGeometry(0.011, 12, 8), mats.black, -0.008, 0.018, side * 0.03, pad);
+    });
+    return pad;
+  };
+  const [, shelfPad] = pads.map(([z, color]) => {
+    const pad = buildPad(color);
+    pad.position.set(RIGHT_X - 0.12, 0.9, z);
+    versus.add(pad);
+    return pad;
+  });
+  // The orange one leaves the shelf when he picks it up. The one in his hands has its own turn, top towards him
+  moving.push(shelfPad);
+  const controller = new THREE.Group();
+  const inHands = buildPad(pads[1][1]);
+  inHands.rotation.set(0.5, Math.PI / 2, 0, 'YXZ');
+  inHands.scale.setScalar(1.25);
+  controller.add(inHands);
+  controller.position.set(0, -0.36, -0.1);
 
   // Dice as footrests
   const die = withMap(printed(256, 384, (ctx) => {
@@ -926,6 +1002,11 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     moving,
     dumbbell,
     dumbbellGrip: { left: new THREE.Vector3(-0.17, 0, -0.01), right: new THREE.Vector3(0.17, 0, -0.01) },
+    controller,
+    controllerGrip: { left: new THREE.Vector3(-0.085, 0, -0.03), right: new THREE.Vector3(0.085, 0, -0.03), seated: true },
+    setGaming: (gaming) => {
+      shelfPad.visible = !gaming;
+    },
     setLifting: (lifting) => {
       onFloor.visible = !lifting;
     },
