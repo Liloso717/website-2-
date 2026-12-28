@@ -116,8 +116,8 @@ export function buildFrontRooms(): FrontRoomsHandle {
   // LOFT: a pool table with room to walk all the way round, and a bar on the wall
   // =========================================================
   const U = 3.6;
-  const tableX = 2.25;
-  const tableZ = 3.85;
+  const tableX = 2.5;
+  const tableZ = 4.0;
   piece((box, join) => {
     [-0.95, 0.95].forEach((dz) => [-0.48, 0.48].forEach((dx) => box(0.16, 0.62, 0.16, tableX + dx, U + 0.31, tableZ + dz, ink, 0.02)));
     box(1.36, 0.2, 2.5, tableX, U + 0.7, tableZ, walnut, 0.04);
@@ -164,21 +164,6 @@ export function buildFrontRooms(): FrontRoomsHandle {
     bottle.userData.navPassable = true;
     group.add(bottle);
   });
-  // A chair looking out of the front window, beside the closet
-  [1.95].forEach((x, i) =>
-    piece((box) => {
-      const turn = i ? -0.22 : 0.22;
-      const at = (dx: number, dz: number): [number, number] => [x + dx * Math.cos(turn) + dz * Math.sin(turn), 6.85 - dx * Math.sin(turn) + dz * Math.cos(turn)];
-      const put = (w: number, h: number, d: number, dx: number, y: number, dz: number, color: Tint, round = 0.05) => {
-        const [px, pz] = at(dx, dz);
-        box(w, h, d, px, U + y, pz, color, round, turn);
-      };
-      put(0.74, 0.1, 0.7, 0, 0.12, 0, ink, 0.02);
-      put(0.72, 0.24, 0.68, 0, 0.3, 0.02, teal, 0.08);
-      put(0.72, 0.56, 0.17, 0, 0.6, -0.31, teal, 0.08);
-      [-0.36, 0.36].forEach((dx) => put(0.15, 0.32, 0.68, dx, 0.44, 0, teal, 0.07));
-    })
-  );
   plant(5.22, U, 4.15, 1.1);
 
   // ---------- steel beams under both ceilings ----------

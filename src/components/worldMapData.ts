@@ -687,6 +687,32 @@ export function extractShortCityName(cityLabel: string): string {
   return firstPart || cityLabel || 'City';
 }
 
+/** "Atlanta, GA" or "Tokyo, Japan": the city with its state, or its country when there isn't one */
+export function placeName(pin: Pick<StickyNotePin, 'city' | 'shortCity' | 'country' | 'tone'>): string {
+  if (pin.tone === 'livestream') return 'Live on Twitch';
+  const city = pin.city.trim();
+  if (/,\s*\S/.test(city)) return city;
+  return pin.country && !city.toLowerCase().includes(pin.country.toLowerCase()) ? `${city || pin.shortCity}, ${pin.country}` : city || pin.shortCity;
+}
+
+/** When he's there and how it stands: "Dec 30, 2026, booked" */
+export function stopLine(pin: Pick<StickyNotePin, 'dateLabel' | 'tone' | 'requestCount' | 'bookings'>): string {
+  if (pin.tone === 'confirmed' || pin.tone === 'pending') {
+    const more = (pin.bookings?.length ?? 1) - 1;
+    const day = more > 0 ? `${formatBookingDateLong(pin.bookings!.map((stop) => stop.dateKey).sort()[0])} and ${more} more` : pin.dateLabel;
+    return `${day}, ${pin.tone === 'confirmed' ? 'booked' : 'on hold'}`;
+  }
+  if (pin.tone === 'livestream') return `${pin.dateLabel}, past stream`;
+  if (pin.tone === 'request') return pin.requestCount && pin.requestCount > 1 ? `${pin.requestCount} fans want a show` : 'A fan wants a show';
+  return 'Open to book';
+}
+
+/** The places on his tour: dates first, soonest on top, then where fans want him, then anywhere he's open to */
+export function tourStops(pins: StickyNotePin[]): StickyNotePin[] {
+  const rank: Record<StickyNoteTone, number> = { confirmed: 0, pending: 0, request: 1, 'book-me-warm': 2, 'book-me-yellow': 2, livestream: 3 };
+  return [...pins].sort((a, b) => rank[a.tone] - rank[b.tone] || (a.dateKey ?? '9').localeCompare(b.dateKey ?? '9'));
+}
+
 export function formatBookingDateLong(dateKey: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey;
   const [y, m, d] = dateKey.split('-').map(Number);

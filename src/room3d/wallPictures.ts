@@ -38,6 +38,33 @@ export function drawCover(
   ctx.drawImage(img, (iw - sw) / 2, (ih - sh) * lean, sw, sh, x, y, w, h);
 }
 
+/** Cuts a line of text to fit, with an ellipsis */
+export function fitText(ctx: CanvasRenderingContext2D, text: string, width: number): string {
+  if (ctx.measureText(text).width <= width) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
+
+/** Breaks words over as many lines as they need, and stops at `most` */
+export function wrapText(ctx: CanvasRenderingContext2D, words: string, width: number, most: number): string[] {
+  const lines: string[] = [];
+  let line = '';
+  words.split(' ').forEach((word) => {
+    const longer = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(longer).width > width) {
+      lines.push(line);
+      line = word;
+    } else line = longer;
+  });
+  if (line) lines.push(line);
+  if (lines.length > most) {
+    lines.length = most;
+    lines[most - 1] = `${lines[most - 1].replace(/[\s,.:&-]+$/, '')}…`;
+  }
+  return lines;
+}
+
 export interface DrawnSurface {
   material: THREE.MeshBasicMaterial;
   /** Repaints the surface. Does nothing once the scene is gone. */

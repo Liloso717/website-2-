@@ -5290,6 +5290,7 @@ export default function App() {
                       dayNoteOnly={{ dateKey, onClose, onDayChange, onRequestDate }}
                     />
                   )}
+                  siteVisits={totalSiteVisits > 1 ? totalSiteVisits : undefined}
                   onPrefillBooking={(date, city) =>
                     setTourBookingForm((prev) => ({ ...prev, date, ...(city ? { city } : {}) }))
                   }

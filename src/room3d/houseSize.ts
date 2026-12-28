@@ -19,6 +19,14 @@ export const BACK_WAY = { z1: -1.95 };
 export const FRONT_DOOR = { x: -1.9, z: 0.3 + DEEPER, width: 1.8, top: 2.6 };
 /** The pots out front, either side of the walkway */
 export const FRONT_POTS = { x: [-3.22, -0.54], z: 2.1 + DEEPER };
+/** The stairs from the shop to the loft: the middle of them, how wide they are, and where they start and stop */
+export const STAIRS = { x: 0.305, wide: 1.45, foot: 1.9, head: -2.0 };
+/** The hole in the loft's floor they come up through. The floor behind it, to the back wall, is the landing */
+export const STAIRWELL: Rect = { x0: -0.56, x1: 1.1, z0: -2.2, z1: 1.9 };
+/** Upstairs, the way through from that landing to the museum, from the back wall to here */
+export const LANDING_WAY = { z1: -2.5 };
+/** The Live Calendar and the tour map, on the wall over the stairs. The middles of each */
+export const SCHEDULE_WALL = { x: -0.556, y: 5.25, z: -0.295, calendarZ: 0.625, mapZ: -1.31 };
 /** Upstairs, a second way through from the loft to the museum */
 export const LANDING_DOORWAY = { z0: 3.1, z1: 5.0 };
 
@@ -34,12 +42,18 @@ export const CLOSET = { x0: 3.3, x1: 5.62, z0: 5.32, z1: 7.64, floor: 3.6, heigh
 
 /** The tall hall at the front of the studio, open from its floor to the roof */
 export const TALL_HALL: Rect = { x0: -6.6, x1: -3.45, z0: 1.15, z1: 1.2 + DEEPER };
+/** The garage end of the studio, as tall as the hall it opens into. The truck's parked in it, nose to the door */
+export const GARAGE: Rect & { top: number } = { x0: -11.8, x1: -6.76, z0: -0.5, z1: TALL_HALL.z1, top: 6.55 };
+export const GARAGE_DOOR = { x0: -11.1, x1: -7.5, top: 3.0 };
+export const TRUCK = { x: -9.15, z: 3.35 };
 /**
  * The giant bowl of cereal he dives into, let into the tall hall's floor: `r` across half its rim, `rim` how high that
  * is, `milk` how high the milk comes. It's eight feet deep, so he goes right under. Nothing below the milk can be seen,
  * so nothing down there is drawn.
  */
-export const BOWL = { x: -5.3, z: 4.62, r: 1.25, rim: 1.0, milk: 0.62 };
+export const BOWL = { x: -5.46, z: 4.62, r: 1.08, rim: 1.0, milk: 0.62 };
+/** The tour globe, in the loft's front window. Its middle, how high up that is, and half how wide it is */
+export const GLOBE = { x: 1.5, z: 7.15, y: 4.78, r: 0.47 };
 /** The high dive over it. He stands on it at `y` and walks out to `tip` */
 export const DIVE = { x: BOWL.x, z: 1.95, y: 4.3, tip: 3.75 };
 
@@ -92,6 +106,8 @@ export function wallPieces(wall: Opening, openings: Opening[]): Opening[] {
   return pieces;
 }
 
+/** Where he sits on the edge of the roof, over the front of the house: the middle of the seat, and its edge */
+export const LEDGE = { x: -2.15, z: 2.3 + DEEPER, y: 7.16 };
 /** Up on the roof: the deck's floor, the hatch the steps come up through, and the steps from the loft */
 export const ROOF = {
   y: 7.18,
@@ -109,7 +125,7 @@ export const ROOF = {
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
 
 /** The glass case with his jewelry in it, out in the middle of the shop */
-export const JEWELRY_CASE = { x: 2.15, z: 2.35 };
+export const JEWELRY_CASE = { x: 2.3, z: 3.0 };
 /** The Lookbook's shelf, flat against the wall by the front window, clear of the stairs. It faces into the shop */
 export const LOOKBOOK_SHELF = { x: -0.34, z: 5.95, turn: Math.PI / 2 };
 /** The clothes rack in the shop: its middle, and how far it reaches either side */

@@ -10,7 +10,7 @@ import type { HandGrip } from './buildCharacter';
 import { LIBRARY } from './houseSize';
 import { quads } from './quads';
 import { softBox } from './softBox';
-import { BODY, drawCover, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
+import { BODY, drawCover, drawnSurface, HEADING, loadPicture, siteFonts, wrapText } from './wallPictures';
 
 /** How many stand face out on the shelf. Any more than this are still in the list that opens */
 const ON_SHELF = 5;
@@ -32,27 +32,79 @@ export interface LibraryHandle {
   /** The one Biggs holds open while he reads */
   book: THREE.Group;
   bookGrip: HandGrip;
-  /** Takes a course off the shelf and puts its cover on the book in his hands, or puts it back */
-  take: (index: number | null) => void;
+  /** Takes a course off the shelf and puts its cover and its pages on the book in his hands, or puts it back. Returns how many pages it has */
+  take: (index: number | null) => number;
+  /** Turns to a page. Even ones are on the left */
+  turnTo: (page: number) => void;
+  update: (dt: number) => void;
+  /** The left page, the right page and the two together, each facing whoever's reading, and how big they are */
+  spots: { left: THREE.Object3D; right: THREE.Object3D; both: THREE.Object3D };
+  pageSize: { w: number; h: number };
+  /** Told when the number of pages changes, once the site's own lettering has loaded */
+  onPages: (then: (pages: number) => void) => void;
 }
 
-/** Breaks a title over as many lines as it needs */
-function wrap(ctx: CanvasRenderingContext2D, words: string, width: number, most: number): string[] {
-  const lines: string[] = [];
-  let line = '';
-  words.split(' ').forEach((word) => {
-    const longer = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(longer).width > width) {
-      lines.push(line);
-      line = word;
-    } else line = longer;
-  });
-  if (line) lines.push(line);
-  if (lines.length > most) {
-    lines.length = most;
-    lines[most - 1] = `${lines[most - 1].replace(/[\s,.:&-]+$/, '')}…`;
+/** A page of the open book, in the picture it's painted on */
+const PAGE = { w: 764, h: 1024, side: 62, top: 58, foot: 84 };
+const PAGE_W = COVER.w * 0.56;
+const PAGE_H = (PAGE_W * PAGE.h) / PAGE.w;
+
+interface Line {
+  text: string;
+  y: number;
+  font: string;
+  color: string;
+}
+
+/** Sets a course's own words, straight from the shop, over as many pages as they need */
+function setPages(ctx: CanvasRenderingContext2D, course: ShopCourse | undefined, size = 1): Line[][] {
+  const pages: Line[][] = [[]];
+  const width = PAGE.w - PAGE.side * 2;
+  const last = PAGE.h - PAGE.foot;
+  let y = PAGE.top;
+  const block = (words: string, weight: number, px: number, face: string, color: string, tall: number, before: number, keep = 1) => {
+    if (!words) return;
+    const font = `${weight} ${px * size}px ${face}`;
+    const step = tall * size;
+    ctx.font = font;
+    const lines = wrapText(ctx, words, width, 400);
+    if (pages[pages.length - 1].length > 0) y += before;
+    // Never leaves a heading, or a single line, stranded at the foot of a page
+    if (y + step * Math.min(keep, lines.length + 2) > last && pages[pages.length - 1].length > 0) {
+      pages.push([]);
+      y = PAGE.top;
+    }
+    lines.forEach((text, i) => {
+      // And if a paragraph has to go over, at least two lines of it do
+      const over = lines.length - i === 2 && lines.length > 2 && y + step * 2 > last;
+      if (y + step > last || over) {
+        pages.push([]);
+        y = PAGE.top;
+      }
+      y += step;
+      pages[pages.length - 1].push({ text, y, font, color });
+    });
+  };
+  if (!course) {
+    block('New courses land here', 800, 60, HEADING, '#0c3a3d', 66, 0);
+    block("They show up on this shelf as soon as they're in the shop.", 500, 34, BODY, '#2f2a22', 48, 26);
+  } else {
+    const [big, small] = splitTitle(course.title);
+    block(big, 800, 58, HEADING, '#0c3a3d', 64, 0);
+    block(small, 700, 34, BODY, '#7a3a14', 44, 16);
+    block(course.course.about, 500, 33, BODY, '#2f2a22', 46, 26, 2);
+    if (course.course.lessons.length > 0) block("What's inside", 800, 44, HEADING, '#7a3a14', 54, 40, 5);
+    course.course.lessons.forEach(({ title, note }) => {
+      block(title, 800, 34, BODY, '#0c3a3d', 44, 28, 3);
+      block(note, 500, 32, BODY, '#2f2a22', 45, 4, 2);
+    });
   }
-  return lines;
+  // A few words left over for a page of their own fit on the one before, set a little smaller
+  if (size > 0.9 && pages.length > 1 && y < PAGE.h * 0.4) {
+    const tighter = setPages(ctx, course, size - 0.04);
+    if (tighter.length < pages.length) return tighter;
+  }
+  return pages;
 }
 
 /** The part of a title before its colon goes big on the cover, and the rest under it */
@@ -193,12 +245,12 @@ export function buildLibrary(): LibraryHandle {
     let lines: string[] = [];
     do {
       ctx.font = `800 ${size}px ${HEADING}`;
-      lines = wrap(ctx, big, w - 88, 5);
+      lines = wrapText(ctx, big, w - 88, 5);
       size -= 3;
     } while ((lines.length > 4 || lines.some((line) => ctx.measureText(line).width > w - 88)) && size > 26);
     const step = size * 1.16;
     ctx.font = `600 25px ${BODY}`;
-    const under = small ? wrap(ctx, small, w - 88, 3) : [];
+    const under = small ? wrapText(ctx, small, w - 88, 3) : [];
     const bottom = y + CELL_H - 100;
     under.forEach((line, k) => {
       ctx.fillStyle = ink;
@@ -254,13 +306,55 @@ export function buildLibrary(): LibraryHandle {
   // ---------- the open one in his hands: pages towards him, cover towards you ----------
   const book = new THREE.Group();
   const cloth = new THREE.MeshStandardMaterial({ color: 0x0f4f4a, roughness: 0.7 });
-  const lines = drawnSurface(256, 340);
-  lines.paint((ctx) => {
-    ctx.fillStyle = '#f6eedb';
-    ctx.fillRect(0, 0, 256, 340);
-    ctx.fillStyle = '#b9ac92';
-    for (let i = 0; i < 17; i++) ctx.fillRect(26, 34 + i * 16.5, i % 6 === 5 ? 120 : 204, 4);
-  });
+  // [left, right], as he sees them
+  const sheets = [drawnSurface(PAGE.w, PAGE.h), drawnSurface(PAGE.w, PAGE.h)];
+  const spots = { left: new THREE.Object3D(), right: new THREE.Object3D(), both: new THREE.Object3D() };
+  const ruler = document.createElement('canvas').getContext('2d');
+  let set: Line[][] = [[]];
+  let page = 0;
+  let tellPages: ((pages: number) => void) | null = null;
+  const paintSheet = (side: number, n: number) =>
+    sheets[side].paint((ctx, w, h) => {
+      ctx.fillStyle = '#f8f0de';
+      ctx.fillRect(0, 0, w, h);
+      // Darker into the fold
+      const fold = ctx.createLinearGradient(side ? 0 : w, 0, side ? 90 : w - 90, 0);
+      fold.addColorStop(0, 'rgba(92, 66, 30, 0.3)');
+      fold.addColorStop(1, 'rgba(92, 66, 30, 0)');
+      ctx.fillStyle = fold;
+      ctx.fillRect(0, 0, w, h);
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'center';
+      if (!set[n]) {
+        // The last page, when there's nothing left to go on it
+        ctx.fillStyle = '#b98a3a';
+        ctx.font = `800 52px ${HEADING}`;
+        ctx.fillText('The W Club Biggs', w / 2, h / 2);
+        return;
+      }
+      ctx.fillStyle = '#8b7a58';
+      ctx.font = `600 27px ${BODY}`;
+      ctx.fillText(String(n + 1), w / 2, h - 34);
+      ctx.textAlign = 'left';
+      set[n].forEach(({ text, y, font, color }) => {
+        ctx.fillStyle = color;
+        ctx.font = font;
+        ctx.fillText(text, PAGE.side, y);
+      });
+    });
+  const openAt = (n: number) => {
+    paintSheet(0, n - (n % 2));
+    paintSheet(1, n - (n % 2) + 1);
+  };
+  const typeset = () => {
+    if (!ruler) return;
+    const had = set.length;
+    set = setPages(ruler, courses[taken ?? 0]);
+    page = Math.min(page, set.length - 1);
+    openAt(page);
+    if (set.length !== had) tellPages?.(set.length);
+  };
+
   [-1, 1].forEach((side) => {
     const half = new THREE.Group();
     half.rotation.y = side * 0.3;
@@ -269,16 +363,39 @@ export function buildLibrary(): LibraryHandle {
     board.castShadow = true;
     const leaf = new THREE.Mesh(softBox(COVER.w * 0.59, COVER.h * 0.58, 0.016, 0.005, 1), pages);
     leaf.position.set(side * COVER.w * 0.3, 0, -0.012);
-    half.add(board, leaf, quads(lines.material, [{ width: COVER.w * 0.56, height: COVER.h * 0.55, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(side * COVER.w * 0.3, 0, -0.0208) }]));
+    // His left page is on the +x side, because the book faces him
+    half.add(board, leaf, quads(sheets[side > 0 ? 0 : 1].material, [{ width: PAGE_W, height: PAGE_H, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(side * COVER.w * 0.3, 0, -0.0208) }]));
+    const spot = side > 0 ? spots.left : spots.right;
+    spot.position.set(side * COVER.w * 0.3, 0, -0.0208);
+    spot.rotation.y = Math.PI;
+    half.add(spot);
     book.add(half);
   });
+  spots.both.position.set(0, 0, -0.05);
+  spots.both.rotation.y = Math.PI;
+  book.add(spots.both);
+  // The leaf that goes over when a page is turned. It's only there while it's moving
+  const turning = new THREE.Group();
+  const loose = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W, PAGE_H), new THREE.MeshStandardMaterial({ color: 0xf8f0de, roughness: 0.9, side: THREE.DoubleSide }));
+  loose.position.set(COVER.w * 0.3, 0, 0);
+  turning.add(loose);
+  turning.position.z = -0.026;
+  turning.visible = false;
+  book.add(turning);
+  let flip: { t: number; to: number; ahead: boolean } | null = null;
   const front = new THREE.Group();
   front.rotation.y = 0.3;
   book.add(front);
-  const bookGrip: HandGrip = { left: new THREE.Vector3(-0.19, -0.075, -0.03), right: new THREE.Vector3(0.19, -0.075, -0.03), reads: true };
+  const bookGrip: HandGrip = { left: new THREE.Vector3(-0.2, -0.185, -0.005), right: new THREE.Vector3(0.2, -0.185, -0.005), reads: true };
 
-  function take(index: number | null) {
+  function take(index: number | null): number {
+    const other = index !== taken;
     taken = index;
+    if (index !== null && other) {
+      page = 0;
+      flip = null;
+      turning.visible = false;
+    }
     slots.forEach((slot, i) => {
       slot.visible = i !== index;
     });
@@ -286,21 +403,58 @@ export function buildLibrary(): LibraryHandle {
       old.geometry.dispose();
       front.remove(old);
     });
-    if (index === null) return;
+    if (index === null) return 0;
+    typeset();
     const i = Math.min(index, ON_SHELF - 1);
     cloth.color.set(CLOTH[i % CLOTH.length][0]);
     front.add(quads(covers.material, [{ width: COVER.w * 0.62, height: COVER.h * 0.62, at: new THREE.Matrix4().makeTranslation(COVER.w * 0.31, 0, 0.0045), crop: cell(i) }]));
+    return set.length;
   }
 
   stock();
   paint();
-  void siteFonts().then(paint, () => undefined);
+  void siteFonts().then(
+    () => {
+      paint();
+      typeset();
+    },
+    () => undefined
+  );
 
   return {
     group,
     book,
     bookGrip,
     take,
+    spots,
+    pageSize: { w: PAGE_W, h: PAGE_H },
+    onPages: (then) => {
+      tellPages = then;
+    },
+    turnTo: (n) => {
+      const to = THREE.MathUtils.clamp(n, 0, set.length - 1);
+      const from = page;
+      page = to;
+      if (Math.floor(to / 2) === Math.floor(from / 2)) return; // the page across from it
+      if (flip) openAt(flip.to);
+      flip = { t: 0, to, ahead: to > from };
+      // What's under the leaf is there already when it lifts
+      if (flip.ahead) paintSheet(1, to - (to % 2) + 1);
+      else paintSheet(0, to - (to % 2));
+      turning.visible = true;
+    },
+    update: (dt) => {
+      if (!flip) return;
+      flip.t = Math.min(1, flip.t + dt * 2.3);
+      const eased = flip.t * flip.t * (3 - 2 * flip.t);
+      // From his right-hand page, up past his face, to his left
+      const over = flip.ahead ? eased : 1 - eased;
+      turning.rotation.y = THREE.MathUtils.lerp(Math.PI - 0.3, 0.3, over);
+      if (flip.t < 1) return;
+      openAt(flip.to);
+      turning.visible = false;
+      flip = null;
+    },
     setCourses: (next) => {
       const same = next.length === courses.length && next.every((course, i) => course.itemId === courses[i].itemId && course.title === courses[i].title);
       courses = next;
@@ -308,6 +462,7 @@ export function buildLibrary(): LibraryHandle {
       pictures = [];
       stock();
       paint();
+      typeset();
       next.slice(0, ON_SHELF).forEach((course, i) => {
         // Through our own server, because a 3D surface can't show a picture from another site
         const url = course.images?.[0]?.proxyUrl;

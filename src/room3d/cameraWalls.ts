@@ -4,17 +4,21 @@
  */
 
 import { DOOR } from './buildBackyard';
-import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, LIBRARY } from './houseSize';
+import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, LIBRARY } from './houseSize';
 
 type Box = [x0: number, x1: number, z0: number, z1: number];
 
 /** The solid walls, with their doorways left open. Glass isn't one: the camera can look in through it. */
 const EVERYWHERE: Box[] = [
-  [-7.1, -6.6, -4.1, 7.4],
   [5.7, 6.3, -4.1, 8.2],
+  // Round the garage
+  [GARAGE.x0 - 0.3, GARAGE.x0, GARAGE.z0 - 0.3, GARAGE.z1 + 0.3],
+  [GARAGE.x0 - 0.3, GARAGE.x1, GARAGE.z0 - 0.3, GARAGE.z0],
+  [GARAGE.x0 - 0.3, GARAGE.x1, GARAGE.z1 - 0.1, GARAGE.z1 + 0.14],
 ];
 const DOWNSTAIRS: Box[] = [
   ...EVERYWHERE,
+  [-7.1, -6.6, -4.1, GARAGE.z0],
   [-7.9, DOOR.x0, -4.05, -3.55],
   [DOOR.x1, 7.3, -4.05, -3.55],
   [-0.8, -0.52, BACK_WAY.z1, HALL_DOORWAY.z0],
@@ -27,8 +31,9 @@ const DOWNSTAIRS: Box[] = [
 ];
 const UPSTAIRS: Box[] = [
   ...EVERYWHERE,
+  [-7.1, -6.6, -4.1, 1.1],
   [-7.9, 7.3, -4.05, -3.6],
-  [-0.82, -0.55, -2.78, LANDING_DOORWAY.z0],
+  [-0.82, -0.55, LANDING_WAY.z1, LANDING_DOORWAY.z0],
   [-0.82, -0.55, LANDING_DOORWAY.z1, 1.6 + DEEPER],
   [-3.5, -3.4, -3.7, -2.96],
   [LIBRARY.x - LIBRARY.deep / 2, LIBRARY.x + LIBRARY.deep / 2, LIBRARY.z - LIBRARY.wide / 2, LIBRARY.z + LIBRARY.wide / 2],

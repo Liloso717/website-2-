@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
 import { ART_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
-import { DEEPER, LANDING_DOORWAY } from './houseSize';
+import { DEEPER, LANDING_DOORWAY, LANDING_WAY } from './houseSize';
 import { standIn } from './detailedRooms';
 import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
 import { gridCrop, quads, type Quad } from './quads';
@@ -67,9 +67,9 @@ const SCREENS: { size: [number, number]; at: [number, number, number]; turn: num
   { size: [0.94, 1.4], at: [-2.12, 5.12, BACK_Z], turn: 0 },
   { size: [0.6, 1.066], at: [-2.97, 5.05, BACK_Z], turn: 0 },
   { size: [0.6, 1.066], at: [-1.27, 5.05, BACK_Z], turn: 0 },
-  { size: [0.6, 1.066], at: [RIGHT_X, 5.05, -2.38], turn: FACING_LEFT },
-  { size: [0.6, 1.066], at: [RIGHT_X, 5.05, -1.6], turn: FACING_LEFT },
-  { size: [0.6, 1.066], at: [RIGHT_X, 5.05, -0.82], turn: FACING_LEFT },
+  { size: [0.6, 1.066], at: [RIGHT_X, 5.05, -2.08], turn: FACING_LEFT },
+  { size: [0.6, 1.066], at: [RIGHT_X, 5.05, -1.36], turn: FACING_LEFT },
+  { size: [0.6, 1.066], at: [RIGHT_X, 5.05, -0.64], turn: FACING_LEFT },
 ];
 
 const CARD_W = 0.46;
@@ -114,19 +114,19 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
 
   // Shell. The doorway to the loft is the gap at the back of the right-hand wall
   box(6.15, 3.05, 0.2, mats.concrete, -3.82, 5.08, -3.76, walls);
-  box(0.2, 3.05, 4.75 + DEEPER, mats.concrete, -6.8, 5.08, -1.35 + DEEPER / 2, walls);
+  box(0.2, 3.05, 4.78, mats.concrete, -6.8, 5.08, -1.335, walls);
   box(3.36, 2.98, 0.04, plaster, -5.12, 5.08, -3.63, walls);
   box(2.66, 2.98, 0.04, green, -2.12, 5.08, -3.63, walls);
   box(0.03, 2.98, 4.6, plaster, -6.685, 5.08, -1.35, walls);
-  box(0.05, 2.98, 2.9 + LANDING_DOORWAY.z0, green, -0.825, 5.08, (LANDING_DOORWAY.z0 - 2.9) / 2, walls);
+  box(0.05, 2.98, LANDING_DOORWAY.z0 - LANDING_WAY.z1, green, -0.825, 5.08, (LANDING_DOORWAY.z0 + LANDING_WAY.z1) / 2, walls);
   box(0.05, 2.98, -0.28 + DEEPER - LANDING_DOORWAY.z1, green, -0.825, 5.08, (-0.28 + DEEPER + LANDING_DOORWAY.z1) / 2, walls);
   box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, green, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
-  box(0.05, 0.84, 0.72, green, -0.825, 6.15, -3.26, walls);
+  box(0.05, 0.84, 3.62 + LANDING_WAY.z1, green, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
   box(0.1, 2.98, 0.75, plaster, -3.45, 5.08, -3.3, walls);
   box(3.3, 0.05, 4.65, mats.oak, -5.12, 3.575, -1.35);
   box(2.75, 0.05, 3.35 + DEEPER, mats.oak, -2.14, 3.575, -2.0 + DEEPER / 2);
   box(0.42, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, mats.oak, -0.58, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
-  box(0.42, 0.05, 0.82, mats.oak, -0.58, 3.575, -3.35);
+  box(0.42, 0.05, 3.76 + LANDING_WAY.z1, mats.oak, -0.58, 3.575, (LANDING_WAY.z1 - 3.76) / 2);
   add(new THREE.BoxGeometry(6.1, 0.05, 4.7 + DEEPER), plaster, -3.8, 6.57, -1.35 + DEEPER / 2, walls);
 
   // Front glass, in step with the loft's

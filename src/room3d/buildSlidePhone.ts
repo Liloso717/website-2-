@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { drawPhoneFeed, type BiggsPost } from './socialScreens';
 import { softBox } from './softBox';
 
 /**
@@ -12,6 +13,8 @@ import { softBox } from './softBox';
  * normal rectangular WClubBiggs VIP Social display, and dual rear camera lenses.
  */
 export interface SlidePhoneHandle {
+  /** What's on its screen */
+  setPosts: (posts: BiggsPost[]) => void;
   group: THREE.Group;
   /** Front display assembly */
   top: THREE.Group;
@@ -25,81 +28,6 @@ export interface SlidePhoneHandle {
 const W = 0.088;
 const H = 0.178;
 const D = 0.011;
-
-function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  if (ctx) draw(ctx, w, h);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-const font = (px: number, weight = 800) => `${weight} ${px}px "Plus Jakarta Sans", -apple-system, Arial, sans-serif`;
-
-function drawReferencePhoneScreen(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  // Clean warm cream WClubBiggs VIP Social display inside crisp rectangular screen
-  ctx.fillStyle = '#faf3e1';
-  ctx.fillRect(0, 0, w, h);
-
-  // Dark starry top status bar matching reference (time left, weather/VIP right)
-  ctx.fillStyle = '#0e1318';
-  ctx.fillRect(0, 0, w, 28);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = font(12, 700);
-  ctx.fillText('10:40 am', 10, 19);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#f4d482';
-  ctx.fillText('83° · VIP', w - 10, 19);
-  ctx.textAlign = 'left';
-
-  // WClubBiggs VIP Social header
-  ctx.fillStyle = '#17757a';
-  ctx.fillRect(0, 28, w, 46);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = font(19);
-  ctx.fillText('WClubBiggs VIP', 14, 57);
-  ctx.fillStyle = '#ffd23f';
-  ctx.beginPath();
-  ctx.roundRect(w - 54, 40, 42, 22, 11);
-  ctx.fill();
-  ctx.fillStyle = '#1b1815';
-  ctx.font = font(11, 900);
-  ctx.textAlign = 'center';
-  ctx.fillText('VIP', w - 33, 55);
-  ctx.textAlign = 'left';
-
-  // Feed & VIP Lounge cards
-  const card = (x: number, y: number, bw: number, color: string, lines: number[]) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x, y, bw, 24 + lines.length * 16, 13);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(27,24,21,0.12)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = color === '#ffffff' ? '#1b1815' : '#ffffff';
-    ctx.globalAlpha = 0.78;
-    lines.forEach((lw, i) => ctx.fillRect(x + 14, y + 15 + i * 16, lw, 6));
-    ctx.globalAlpha = 1;
-  };
-  card(12, 86, 188, '#ffffff', [144, 102]);
-  card(56, 154, 188, '#248f60', [140, 92]);
-  card(12, 222, 174, '#ffffff', [124, 86]);
-  card(74, 290, 170, '#17757a', [122]);
-
-  // Bottom social navigation bar
-  ctx.fillStyle = '#0c3a3d';
-  ctx.fillRect(0, h - 42, w, 42);
-  ctx.fillStyle = '#f4d482';
-  ctx.font = font(15, 800);
-  ctx.textAlign = 'center';
-  ctx.fillText('Feed   Fits   Chat', w / 2, h - 16);
-  ctx.textAlign = 'left';
-}
 
 export function buildSlidePhone(): SlidePhoneHandle {
   const group = new THREE.Group();
@@ -173,15 +101,28 @@ export function buildSlidePhone(): SlidePhoneHandle {
   // Bottom pill home/speaker sensor on the pearl-white chin bezel
   add(top, new THREE.BoxGeometry(0.012, 0.0028, 0.0012), darkSlot, 0, -H / 2 + 0.0095, D / 2 + 0.0008);
 
-  const screenTex = printed(256, 390, drawReferencePhoneScreen);
-  const screenMat = new THREE.MeshStandardMaterial({
-    map: screenTex,
-    emissive: 0xffffff,
-    emissiveMap: screenTex,
-    emissiveIntensity: 0.35,
-    roughness: 0.14,
+  // The W Club feed, with his real posts once they've loaded
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 585;
+  const ctx = canvas.getContext('2d');
+  const screenTex = new THREE.CanvasTexture(canvas);
+  screenTex.colorSpace = THREE.SRGBColorSpace;
+  screenTex.anisotropy = 4;
+  let gone = false;
+  const setPosts = (posts: BiggsPost[]) => {
+    if (!ctx || gone) return;
+    ctx.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    drawPhoneFeed(ctx, 256, 390, posts);
+    screenTex.needsUpdate = true;
+  };
+  setPosts([]);
+  // Lit from inside, so its colours don't change with the room's light
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false });
+  screenMat.addEventListener('dispose', () => {
+    gone = true;
+    screenTex.dispose();
   });
-  screenMat.addEventListener('dispose', () => screenTex.dispose());
   add(top, new THREE.PlaneGeometry(W - 0.01, H - 0.036), screenMat, 0, 0.001, D / 2 + 0.0011);
 
   // Generous invisible collider for effortless raycast picking
@@ -204,5 +145,6 @@ export function buildSlidePhone(): SlidePhoneHandle {
       screenMat.emissiveIntensity = 0.22 + currentOpen * 0.85;
     },
     getOpen: () => currentOpen,
+    setPosts,
   };
 }

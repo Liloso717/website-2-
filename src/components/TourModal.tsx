@@ -138,7 +138,14 @@ export function TourModal({
   const [quickBookingLaunch, setQuickBookingLaunch] =
     useState<QuickBookingLaunchPayload | null>(() =>
       quickBookingOnly
-        ? { nonce: Date.now(), service: quickBookingOnly.service?.label, group: quickBookingOnly.service?.group }
+        ? {
+            nonce: Date.now(),
+            service: quickBookingOnly.service?.label,
+            group: quickBookingOnly.service?.group,
+            city: quickBookingOnly.city,
+            venue: quickBookingOnly.venue,
+            date: quickBookingOnly.date,
+          }
         : null
     );
   const [quickBookingReceipt, setQuickBookingReceipt] =

@@ -9,19 +9,22 @@ import {
   CONTINENT_POLYGONS,
   COUNTRY_BORDER_STENCILS,
   lonLatToSvg,
+  placeName,
   polylineToPath,
   ringToPath,
   STATE_BORDER_STENCILS,
   STICKY_PALETTES,
+  stopLine,
   SVG_H,
   SVG_W,
+  tourStops,
   type StickyNotePin,
 } from '../components/worldMapData';
 import { EDITORIAL_MONTH_THEMES, toDateKey, type WallCard, type WallSchedule } from '../services/liveSchedule';
 import { buildBookingCards, CARD_SHAPE, MAX_CARDS } from './buildBookingCards';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
-import { BODY, drawCover, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
+import { BODY, drawCover, drawnSurface, fitText, HEADING, loadPicture, siteFonts } from './wallPictures';
 
 // Biggs's Live Calendar and tour map, hung side by side on a wall that faces +Z.
 // Same months, days, colours and sticky notes as the Live Calendar page.
@@ -50,6 +53,13 @@ const TURN = 150;
 const PHOTO_LEAN = [0.29, 0.34, 0.29, 0.5];
 const TODAY = { x: PAGE_W - 224, y: PHOTO_H - 92, w: 196, h: 68 };
 
+// ---------- The list of cities under the map ----------
+const DATES_H = 1.12;
+const DATES_PX = 1600;
+const DATES_HEAD = 104;
+const DATES_COLS = 2;
+const DATES_ROWS = 5;
+
 // ---------- Sticky notes on the map, in the map's units ----------
 const NOTE_W = 172;
 const NOTE_H = 84;
@@ -64,6 +74,8 @@ export type ScheduleTap =
   | { kind: 'day'; dateKey: string }
   | { kind: 'turned' }
   | { kind: 'note'; id: string }
+  /** A city on the list under the map */
+  | { kind: 'place'; id: string }
   | { kind: 'map' }
   | null;
 
@@ -109,14 +121,6 @@ const layoutOf = ({ year, month }: Month) => {
   const rows = Math.ceil((lead + days) / 7);
   return { lead, days, rows, rowH: (PAGE_H - DAYS_TOP - 18) / rows };
 };
-
-/** Cuts a line of text to fit, with an ellipsis */
-function fitText(ctx: CanvasRenderingContext2D, text: string, width: number): string {
-  if (ctx.measureText(text).width <= width) return text;
-  let cut = text;
-  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > width) cut = cut.slice(0, -1);
-  return `${cut.trimEnd()}…`;
-}
 
 export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
   const group = new THREE.Group();
@@ -400,6 +404,52 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
   const board = drawnSurface(1600, Math.round(SVG_H * PX) + BAR_PX);
   add(new THREE.PlaneGeometry(MAP.w, MAP_TOTAL), board.material, 0, 0, 0.0515, map);
 
+  // ---------- every city and its dates, written out under the map ----------
+  const datesY = -MAP_TOTAL / 2 - 0.09 - DATES_H / 2;
+  add(softBox(MAP.w + 0.09, DATES_H + 0.06, 0.04, 0.012, 2), frame, 0, datesY, 0.02, map).castShadow = true;
+  const datesBoard = drawnSurface(DATES_PX, Math.round((DATES_PX * DATES_H) / MAP.w));
+  add(new THREE.PlaneGeometry(MAP.w, DATES_H), datesBoard.material, 0, datesY, 0.0415, map);
+  let listed: StickyNotePin[] = [];
+  const paintDates = () => {
+    listed = tourStops(schedule.pins).slice(0, DATES_COLS * DATES_ROWS);
+    datesBoard.paint((ctx, width, height) => {
+      const k = width / DATES_PX;
+      ctx.scale(k, k);
+      const [w, h] = [width / k, height / k];
+      ctx.fillStyle = '#efece4';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#1a1815';
+      ctx.fillRect(0, 0, w, DATES_HEAD);
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 50px ${HEADING}`;
+      ctx.fillText('Cities and dates', 34, DATES_HEAD / 2 + 2);
+      const cellW = w / DATES_COLS;
+      const cellH = (h - DATES_HEAD) / DATES_ROWS;
+      listed.forEach((pin, i) => {
+        const x = (i % DATES_COLS) * cellW;
+        const y = DATES_HEAD + Math.floor(i / DATES_COLS) * cellH;
+        ctx.fillStyle = 'rgba(26,24,21,0.14)';
+        if (i >= DATES_COLS) ctx.fillRect(x + 28, y, cellW - 56, 2);
+        ctx.fillStyle = STICKY_PALETTES[pin.tone].borderHex;
+        ctx.beginPath();
+        ctx.arc(x + 52, y + cellH * 0.36, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1a1815';
+        ctx.font = `800 46px ${BODY}`;
+        ctx.fillText(fitText(ctx, placeName(pin), cellW - 120), x + 88, y + cellH * 0.36);
+        ctx.fillStyle = '#5b5346';
+        ctx.font = `600 37px ${BODY}`;
+        ctx.fillText(fitText(ctx, stopLine(pin), cellW - 120), x + 88, y + cellH * 0.72);
+      });
+      if (listed.length > 0) return;
+      ctx.fillStyle = '#5b5346';
+      ctx.font = `600 44px ${BODY}`;
+      ctx.fillText('No dates yet. Ask for your city.', 40, DATES_HEAD + cellH / 2);
+    });
+  };
+
   const notesPrint = drawnSurface(NOTE_COLS * NOTE_W * NOTE_PX, NOTE_ROWS * NOTE_H * NOTE_PX);
   notesPrint.material.side = THREE.DoubleSide;
   let notesMesh = quads(notesPrint.material, []);
@@ -617,6 +667,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
 
   paintPage();
   paintMap();
+  paintDates();
   const paintCards = () => cardMaker.paint(cards);
   void siteFonts()
     .then(() => document.fonts?.load?.("700 50px 'Caveat'"))
@@ -624,6 +675,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     .then(() => {
       paintPage();
       paintMap();
+      paintDates();
       paintCards();
     });
 
@@ -642,7 +694,10 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
         paintCards();
       }
       paintPage();
-      if (newPins) paintMap();
+      if (newPins) {
+        paintMap();
+        paintDates();
+      }
     },
     showDay: (dateKey) => {
       if (dateKey === circled) return;
@@ -674,6 +729,14 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
         const day = Math.floor((y - DAYS_TOP) / rowH) * 7 + col - lead + 1;
         if (day < 1 || day > days) return null;
         return { kind: 'day', dateKey: toDateKey(shown.year, shown.month, day) };
+      }
+      const below = MAP.y + datesY + DATES_H / 2 - at.y;
+      if (below > 0) {
+        const headH = (DATES_HEAD / DATES_PX) * MAP.w;
+        const row = Math.floor((below - headH) / ((DATES_H - headH) / DATES_ROWS));
+        const col = THREE.MathUtils.clamp(Math.floor(((at.x - MAP.x) / MAP.w + 0.5) * DATES_COLS), 0, DATES_COLS - 1);
+        const pin = row < 0 ? undefined : listed[row * DATES_COLS + col];
+        return pin ? { kind: 'place', id: pin.id } : { kind: 'map' };
       }
       const mx = (at.x - MAP.x) / UNIT + SVG_W / 2;
       const my = (MAP_TOTAL / 2 - MAP_BAR - (at.y - MAP.y)) / UNIT;

@@ -286,6 +286,7 @@ export interface QuickBookingLaunchPayload {
   nonce: number;
   service?: string;
   city?: string;
+  venue?: string;
   date?: string;
   group?: BookMeGroupId;
   routeTo?: BookingSubView;
@@ -459,7 +460,7 @@ export function QuickBookingSheet({
     setTime(tourBookingForm.time || '20:00');
     setBudget('');
     setCity(launch.city || '');
-    setVenue('');
+    setVenue(launch.venue || '');
     setNotes('');
     setTheme(launch.group ? GROUP_TO_CARD_THEME[launch.group] : 'emerald');
     setServiceGroupTab(launch.group || 'all');

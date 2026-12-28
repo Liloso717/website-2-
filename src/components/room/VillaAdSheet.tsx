@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { ArrowUpRight, Megaphone, X } from 'lucide-react';
-import { VILLA_AD_SPACES, type VillaAd, type VillaAdSpaceId } from '../../room3d/adSpaces';
+import { VILLA_AD_SPACES, type VillaAd, type VillaAdSpace, type VillaAdSpaceId } from '../../room3d/adSpaces';
 
 interface VillaAdSheetProps {
   spaceId: VillaAdSpaceId;
@@ -13,13 +13,15 @@ interface VillaAdSheetProps {
   ads: VillaAd[];
   onSelect: (spaceId: VillaAdSpaceId) => void;
   onVisit: (href: string) => void;
-  /** Opens the sponsor form with this space already picked */
-  onBook?: (placement: string) => void;
+  /** Biggs pulls his folder out and takes the booking down, with this space already filled in */
+  onBook?: (space: VillaAdSpace) => void;
+  /** The longer sponsor form, which takes a logo and a website */
+  onSendArtwork?: (placement: string) => void;
   onClose: () => void;
 }
 
 /** Opens when a billboard or sign is tapped: who's on it, and how to rent it. The view stays live above it. */
-export const VillaAdSheet: React.FC<VillaAdSheetProps> = ({ spaceId, ads, onSelect, onVisit, onBook, onClose }) => {
+export const VillaAdSheet: React.FC<VillaAdSheetProps> = ({ spaceId, ads, onSelect, onVisit, onBook, onSendArtwork, onClose }) => {
   const space = VILLA_AD_SPACES.find((s) => s.id === spaceId) ?? VILLA_AD_SPACES[0];
   const ad = ads.find((a) => a.spaceId === space.id);
 
@@ -79,7 +81,7 @@ export const VillaAdSheet: React.FC<VillaAdSheetProps> = ({ spaceId, ads, onSele
         {onBook && (
           <button
             type="button"
-            onClick={() => onBook(space.placement)}
+            onClick={() => onBook(space)}
             className={`flex-1 min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer ${
               ad?.websiteUrl
                 ? 'border-2 border-[#0C3A3D] text-[#0C3A3D] hover:bg-white'
@@ -91,6 +93,15 @@ export const VillaAdSheet: React.FC<VillaAdSheetProps> = ({ spaceId, ads, onSele
           </button>
         )}
       </div>
+      {onSendArtwork && (
+        <button
+          type="button"
+          onClick={() => onSendArtwork(space.placement)}
+          className="mt-1 w-full min-h-[44px] text-sm font-bold text-[#0C3A3D] underline underline-offset-4 cursor-pointer"
+        >
+          Got a logo ready? Send it with the full form
+        </button>
+      )}
     </section>
   );
 };

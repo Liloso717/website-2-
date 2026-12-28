@@ -50,6 +50,15 @@ MOVES = [
     ("studio.glb", "cave-sofa-about", (-2.36, 0.0, -0.35), (-1.53, 1.2, 1.3), 180, (-1.94, 0.49), (0, 0, 0)),
     # The Lookbook's shelf was at the foot of the stairs. It's flat on the wall by the front window now
     ("showroom.glb", "lookbook-shelf-window", (-0.4, 0.0, 1.35), (0.9, 1.9, 2.4), 76.25, (0.3, 1.85), (-0.64, 0, 4.1)),
+    # Wider, gentler stairs are drawn in buildArchitecture.ts. These are the old ones, round the plant that stays under them
+    ("showroom.glb", "stairs-gone-low", (-0.26, -0.3, -0.98), (0.8, 3.2, 1.0), "drop", None, None),
+    ("showroom.glb", "stairs-gone-high", (-0.26, 1.62, -3.0), (0.8, 3.7, -0.9), "drop", None, None),
+    # Room to walk between things: the case nearer the front, the loft's sofa at the foot of the bed
+    ("showroom.glb", "case-forward", (1.5, 0.0, 1.9), (2.85, 1.3, 2.8), 0, (0, 0), (0.15, 0, 0.65)),
+    ("furniture.glb", "lounge-by-bed", (0.8, 3.5, -1.8), (3.34, 4.6, 0.5), 0, (0, 0), (1.35, 0, 0.10)),
+    ("furniture.glb", "velvet-chair-corner", (4.3, 0.0, 4.5), (5.55, 1.0, 5.8), 0, (0, 0), (0.10, 0, 0.20)),
+    # The studio opens into a garage where its outside wall was, and the donut goes against the new one
+    ("studio.glb", "donut-garage", (-6.75, 0.0, -0.6), (-5.95, 1.7, 1.1), 0, (0, 0), (-5.19, 0, 5.65)),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
