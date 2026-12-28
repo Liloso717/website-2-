@@ -21,7 +21,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
@@ -675,7 +675,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Glass Jewelry Display Vitrine Case (front-left of showroom, matching IMG_4312)
   const jewelryCase = new THREE.Group();
-  jewelryCase.position.set(1.55, 0.06, 0.48);
+  jewelryCase.position.set(JEWELRY_CASE.x, 0.06, JEWELRY_CASE.z);
   const darkMarbleMat = new THREE.MeshStandardMaterial({
     color: 0x1e2026,
     roughness: 0.25,
@@ -701,7 +701,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Boutique shopping rack hung with real Shopify merch (framed neatly along front-right glass to leave wide open center lanes)
   const merchRack = buildMerchRack();
   const rackGroup = merchRack.group;
-  rackGroup.position.set(3.52, 0.06, 1.08);
+  rackGroup.position.set(SHOP_RACK_AT.x, 0.06, SHOP_RACK_AT.z);
   rackGroup.rotation.y = -0.06;
   tagInteractable(rackGroup, { action: 'showroom', label: 'the merch rack' }, interactables);
   group.add(rackGroup);

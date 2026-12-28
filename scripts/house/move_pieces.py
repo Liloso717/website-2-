@@ -36,6 +36,8 @@ MOVES = [
     ("studio.glb", "donut", (-1.45, 0.0, -2.95), (-0.8, 1.6, -1.4), 180, (-1.1, -2.155), (-5.21, 0, 2.405)),
     # That first turn left the sofa's back to the TV. Now its seats face the screen
     ("studio.glb", "cave-sofa-about", (-2.36, 0.0, -1.6), (-1.53, 1.2, 0.05), 180, (-1.94, -0.76), (0, 0, 0)),
+    # The jewelry case stood right by the foot of the stairs. It's by the front glass now
+    ("showroom.glb", "jewelry-case", (0.9, 0.0, 0.12), (2.2, 1.3, 0.85), 0, (0, 0), (3.05, 0, 5.37)),
     ("showroom.glb", "plant", (-0.2, 0.05, -2.05), (0.65, 1.62, -1.3), 0, (0, 0), (0, 0, 0.4)),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}

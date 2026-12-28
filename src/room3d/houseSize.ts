@@ -108,5 +108,10 @@ export const ROOF = {
  */
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
 
+/** The glass case with his jewelry in it, at the front of the shop, well away from the stairs */
+export const JEWELRY_CASE = { x: 4.6, z: 5.85 };
+/** The clothes rack in the shop: its middle, and how far it reaches either side */
+export const SHOP_RACK_AT = { x: 3.52, z: 1.08, half: 1.0 };
+
 /** The billboard, on the roof over the front of the shop */
 export const BILLBOARD = { x: 0.75, z: 0.35 + DEEPER, turn: -0.4 };

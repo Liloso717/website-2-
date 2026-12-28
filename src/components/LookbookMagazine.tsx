@@ -25,8 +25,6 @@ import raceWalk from '../assets/images/lookbook/race-walk.webp';
 import shortsGym from '../assets/images/lookbook/shorts-gym.webp';
 import shortsTan from '../assets/images/lookbook/shorts-tan.webp';
 import shortsTeal from '../assets/images/lookbook/shorts-teal.webp';
-import sixLeft from '../assets/images/lookbook/six-left.webp';
-import sixRight from '../assets/images/lookbook/six-right.webp';
 import snakeCrop from '../assets/images/lookbook/snake-crop.webp';
 import snakeFur from '../assets/images/lookbook/snake-fur.webp';
 import snakeTee from '../assets/images/lookbook/snake-tee.webp';
@@ -85,14 +83,6 @@ const Boxed: React.FC<{ title: string; boxes: { src: string; alt: string; label:
         <img src={box.src} alt={box.alt} draggable={false} decoding="async" className="absolute inset-0 w-full h-full object-contain p-[1.5cqw]" />
       </figure>
     ))}
-  </div>
-);
-
-/** A wide picture across the page, with room above it */
-const Row: React.FC<{ src: string; alt: string; children?: React.ReactNode }> = ({ src, alt, children }) => (
-  <div className="absolute inset-0 flex flex-col justify-end" style={{ background: '#F1F0EC', color: INK }}>
-    <h3 className="flex-1 flex items-center px-[5cqw] font-extrabold uppercase text-[13cqw] leading-none tracking-[-0.04em]">{children}</h3>
-    <img src={src} alt={alt} draggable={false} decoding="async" className="block w-full" />
   </div>
 );
 
@@ -205,8 +195,6 @@ export function LookbookMagazine({ onClose, onOpenFanFits, onDressUp, onTurn }: 
     { page: <Photo src={creamWhite} alt="Biggs in a cream long sleeve and white wide-leg jeans" /> },
     { page: <Photo src={creamBlue} alt="Biggs in a cream long sleeve and blue baggy jeans" /> },
     { page: <Photo src={creamWashed} alt="Biggs in a cream long sleeve and washed paneled jeans with a wallet chain" /> },
-    { page: <Row src={sixLeft} alt="Three Biggs side by side: two in red plaid shirts, one in a black vest">Six fits</Row>, starts: 'Six Fits' },
-    { page: <Row src={sixRight} alt="Three more Biggs side by side: one shirtless in navy denim, two in shaggy fur shirts">One pendant</Row> },
     { page: <Photo src={shortsTeal} alt="Biggs in a white tank and teal tiger shorts with a W Club Biggs belt buckle" label="Shorts" />, starts: 'Short Shorts' },
     { page: <Photo src={shortsTan} alt="Biggs in a white tank and tan shorts with a utility belt" /> },
     { page: <Photo src={shortsGym} alt="Biggs shirtless in tan shorts with a utility belt" /> },
