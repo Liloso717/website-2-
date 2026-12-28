@@ -97,6 +97,8 @@ export interface VillaSceneController {
   putAwayBookingFolder: () => void;
   /** Swaps the folder for a clipboard so he can take a booking down, and back again. */
   setWriting: (writing: boolean) => void;
+  /** Pixels of the villa left in sight above the form while an answer is typed, or null for the usual view */
+  setWritingRoom: (room: number | null) => void;
   setBookingNotes: (notes: BookingNote[], sent: boolean) => void;
   /** The numbers on the plaques in his bedroom */
   setSocialStats: (metrics: BioSocialMetrics) => void;
@@ -1487,8 +1489,57 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       endZoom: zoom,
       t: 0,
       speed: 2.5,
-      onComplete: () => setViewInside(true),
+      onComplete: () => setViewInside(true, 0.45), // past the front glass, which would haze him over
     };
+  }
+
+  /** Pixels of the screen left above the form while an answer is typed on a phone */
+  let writingRoom: number | null = null;
+  /** The view to go back to: he's watched over his shoulder while he writes, whichever view it was */
+  let povBeforeWriting: ShowroomPovMode | null = null;
+  const padSpot = new THREE.Vector3();
+  const padFrom = new THREE.Vector3();
+  const padRight = new THREE.Vector3();
+  const padUp = new THREE.Vector3();
+  let padLineY = 0;
+  /** The camera leans its head too, so his words don't slope as much */
+  const SHOULDER_TILT = -0.34;
+
+  /** Behind and above his right shoulder, looking down at the page, with his writing hand on the far side */
+  function overShoulder(dt: number) {
+    const phoneScreen = getAspect() < 0.8;
+    // The whole page while there's room for it, or the line he's on
+    padLineY = THREE.MathUtils.damp(padLineY, writingRoom ? bookingPad.lineY() - 0.015 : 0.01, 5, dt);
+    padSpot.set(0, padLineY, 0);
+    bookingPad.group.updateWorldMatrix(true, false);
+    bookingPad.group.localToWorld(padSpot);
+    padFrom.set(-0.52, 0.8, -0.34).normalize().applyAxisAngle(fpRotAxisY, biggs.root.rotation.y);
+    const room = phoneScreen ? (writingRoom ?? viewH * 0.54) : viewH;
+    const seen = writingRoom ? Math.min(0.42, writingRoom / 780) : 0.58; // metres of page, top to bottom
+    const pixelsPerMetre = Math.min((room * 0.86) / seen, viewW / 0.42);
+    const lens = 2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2));
+    const away = Math.max(0.62, viewH / (pixelsPerMetre * lens));
+    // The form is under him on a phone, and to the right on a wide screen
+    padRight.copy(padFrom).negate().cross(fpRotAxisY).normalize();
+    padUp.copy(padFrom).negate().cross(padRight).negate();
+    padUp.multiplyScalar(Math.cos(SHOULDER_TILT)).addScaledVector(padRight, -Math.sin(SHOULDER_TILT));
+    const metres = (away * lens) / viewH;
+    spLookTarget
+      .copy(padSpot)
+      .addScaledVector(padUp, phoneScreen ? -(viewH / 2 - room / 2) * metres : 0)
+      .addScaledVector(padRight, phoneScreen ? 0 : viewW * 0.14 * metres);
+    spCamPos.copy(spLookTarget).addScaledVector(padFrom, away);
+  }
+
+  function setWritingRoom(room: number | null) {
+    writingRoom = room;
+  }
+
+  function endWritingView() {
+    if (!povBeforeWriting) return;
+    const back = povBeforeWriting;
+    povBeforeWriting = null;
+    applyPovMode(back, false);
   }
 
   function setWriting(next: boolean) {
@@ -1497,17 +1548,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (writing) {
       bookingPad.setNotes([], false);
       biggs.setHeldProp(bookingPad.group, bookingPad.grip);
-      // The form takes the lower half of a phone, or the right side of a wide screen
-      if (povMode === 'third-person') {
-        if (getAspect() < 0.8) focusOnHeld(0.98, 0.3);
-        else focusOnHeld(2.5, 0.5, 0.5);
-      } else if (povMode === 'first-person') {
-        fpTargetPitch = getAspect() < 0.8 ? -0.72 : -0.42;
-      } else {
-        fpTargetPitch = 0.3; // from a little above, so the clipboard is under his face
-      }
+      writingRoom = null;
+      padLineY = 0;
+      povBeforeWriting = povMode;
+      applyPovMode('second-person', false);
+      // Starts a little further back and glides in
+      overShoulder(0);
+      fpCamera.position.copy(spCamPos).addScaledVector(padFrom, 0.5);
     } else {
       biggs.setHeldProp(heldFolder);
+      endWritingView();
       if (povMode === 'third-person') focusOnHeld(getAspect() < 0.8 ? 1.3 : 3.4, getAspect() < 0.8 ? 0.33 : 0.42);
       else fpTargetPitch = povMode === 'first-person' ? -0.2 : 0.2;
     }
@@ -1517,6 +1567,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function releaseFolder() {
     fetchingFolder = false;
     writing = false;
+    endWritingView();
     if (!holdingFolder) return;
     holdingFolder = false;
     biggs.setHeldProp(null);
@@ -2634,8 +2685,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   /** Normally the camera also draws what's behind it, which from inside a room would be the wall. */
-  function setViewInside(inside: boolean) {
-    camera.near = inside ? 0.01 : -40;
+  function setViewInside(inside: boolean, from = 0.01) {
+    camera.near = inside ? from : -40;
     camera.updateProjectionMatrix();
   }
 
@@ -4693,13 +4744,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         }
       }
       if (holdingFolder) {
-        const close = povMode === 'first-person';
         if (writing) {
-          // Tipped back like a real clipboard, and turned to his own eyes in first person
-          const faced = povMode === 'second-person';
-          bookingPad.group.position.set(-0.02, close ? -0.1 : faced ? -0.27 : -0.2, close ? -0.08 : -0.1);
-          bookingPad.group.rotation.set(close ? 0.5 : -0.42, close ? Math.PI : 0, 0);
-          bookingPad.group.scale.setScalar(close ? 0.56 : faced ? 0.86 : 1.05);
+          // Held low and tipped back like a real clipboard, with the page turned to his own eyes
+          bookingPad.group.position.set(0, -0.3, -0.08);
+          bookingPad.group.rotation.set(0.85, Math.PI, 0);
+          bookingPad.group.scale.setScalar(0.92);
           bookingPad.update(dt, elapsed);
         }
       }
@@ -5001,7 +5050,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       fpPitchOffset = THREE.MathUtils.damp(fpPitchOffset, fpTargetPitch, 10, dt);
 
       const besideForm =
-        writing || (activeAudioInteraction && audioWidgetOpen)
+        activeAudioInteraction && audioWidgetOpen
           ? getAspect() < 0.8
             ? 'above'
             : 'left'
@@ -5009,9 +5058,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const lookY =
         biggs.root.position.y +
         (besideForm === 'above'
-          ? writing
-            ? 0.96
-            : 0.86
+          ? 0.86
           : activeAudioInteraction
           ? 1.18
           : holdingItemSpec
@@ -5032,9 +5079,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         spSmoothedPivot.lerp(spLookTarget, 1 - Math.exp(-9 * dt));
       }
 
-      const dist = writing
-        ? Math.min(spOrbitDist, getAspect() < 0.8 ? 2.1 : 1.65)
-        : activeAudioInteraction
+      const dist = activeAudioInteraction
         ? Math.min(spOrbitDist, 1.55)
         : spOrbitDist;
       const cosPitch = Math.cos(fpPitchOffset);
@@ -5063,6 +5108,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         spLookTarget.set(-0.55, 5.24, z + aside);
         spCamPos.set(narrow && schedulePart === 'map' ? 4.7 : 3.78, 5.36, z + aside);
       }
+      if (writing) {
+        useDirectArc = false;
+        overShoulder(dt);
+      }
       if (device) {
         useDirectArc = false;
         device.screen.getWorldPosition(spLookTarget);
@@ -5079,6 +5128,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       } else {
         fpCamera.position.lerp(spCamPos, 1 - Math.exp(-8 * dt));
         fpCamera.lookAt(spLookTarget);
+        if (writing) fpCamera.rotateZ(SHOULDER_TILT);
       }
 
       const targetFov = device ? 40 : holdingItemSpec ? 48 : 52;
@@ -5117,7 +5167,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     // 6. Project world-anchored overhead player HUD coordinates (cached viewport + diffed DOM writes!)
     if (options.onPlayerOverheadUpdate) {
-      const isHidden = povMode === 'first-person' || readingWall() || (activePose === 'sleep' && waypoints.length === 0);
+      const isHidden = povMode === 'first-person' || readingWall() || writing || (activePose === 'sleep' && waypoints.length === 0);
       if (isHidden) {
         if (lastOverheadVisible) {
           lastOverheadVisible = false;
@@ -5633,6 +5683,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     goToMirror: () => walkToMirror('main'),
     showBookingFolder: takeOutFolder,
     setWriting,
+    setWritingRoom,
     setBookingNotes: (notes, sent) => bookingPad.setNotes(notes, sent),
     openChoices: () => tapBiggs(),
     usePrompt: () => {

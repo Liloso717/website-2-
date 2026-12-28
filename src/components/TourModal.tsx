@@ -449,6 +449,7 @@ export function TourModal({
       }}
       onDraftChange={quickBookingOnly?.onDraftChange}
       seeThrough={Boolean(quickBookingOnly)}
+      onRoomChange={quickBookingOnly?.onRoomChange}
       availabilityByDate={availabilityByDate}
       currentUser={currentUser}
       navigateSubView={navigateSubView}

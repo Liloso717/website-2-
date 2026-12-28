@@ -36,6 +36,8 @@ export interface HandGrip {
   left?: THREE.Vector3;
   /** His left hand, on the right as you face him */
   right?: THREE.Vector3;
+  /** Holding a pen in his left hand: how far across the page it is, 0 to 1. His eyes go to it. */
+  penAt?: number;
 }
 
 export interface HeldGarmentRenderSpec {
@@ -1189,6 +1191,7 @@ export function buildBiggsCharacter(
 
   let heldProp: THREE.Object3D | null = null;
   let heldGrip: HandGrip | null = null;
+  let penGaze = 0;
   const setHeldGarment = (spec: HeldGarmentRenderSpec | null) => {
     if (heldClothes && heldClothes !== spec?.clothes) heldSpinGroup.remove(heldClothes.object);
     heldClothes = spec?.clothes ?? null;
@@ -2294,6 +2297,13 @@ export function buildBiggsCharacter(
       if (Math.abs(smoothedHeadLead) > 0.001) {
         head.rotation.y += smoothedHeadLead;
       }
+      // Looks down at what he's writing
+      const penAt = currentClip === 'holdUp' ? heldGrip?.penAt : undefined;
+      penGaze = THREE.MathUtils.damp(penGaze, penAt === undefined ? 0 : 1, 5, dt);
+      if (penGaze > 0.01) {
+        head.rotation.x += 0.24 * penGaze;
+        head.rotation.y += ((penAt ?? 0.5) - 0.5) * 0.36 * penGaze;
+      }
     }
 
     // 2) Full-body lean, pelvis dip, head gaze & 2-bone arm IK while reaching for an item!
@@ -2719,6 +2729,7 @@ export function buildBiggsCharacter(
         rightHandPose.ringCurl = 0.42 + breath;
         rightHandPose.pinkyCurl = 0.5 + breath;
       } else {
+        const holdsPen = heldGrip?.penAt !== undefined;
         // Gripping the wooden merch hanger shoulders / booking folder cleanly with two hands
         leftHandPose.wx = 0.1;
         leftHandPose.wy = 0.3;
@@ -2730,7 +2741,6 @@ export function buildBiggsCharacter(
         leftHandPose.middleCurl = 0.78;
         leftHandPose.ringCurl = 0.82;
         leftHandPose.pinkyCurl = 0.85;
-
         rightHandPose.wx = 0.1;
         rightHandPose.wy = -0.3;
         rightHandPose.wz = 0;
@@ -2741,6 +2751,15 @@ export function buildBiggsCharacter(
         rightHandPose.middleCurl = 0.78;
         rightHandPose.ringCurl = 0.82;
         rightHandPose.pinkyCurl = 0.85;
+        if (holdsPen) {
+          // Pinched between thumb and first finger, the rest tucked under
+          rightHandPose.thumbZ = 0.72;
+          rightHandPose.thumbTipZ = 0.55;
+          rightHandPose.indexCurl = 0.98;
+          rightHandPose.middleCurl = 1.12;
+          rightHandPose.ringCurl = 1.25;
+          rightHandPose.pinkyCurl = 1.3;
+        }
       }
     } else if (currentClip === 'work') {
       // Typing / producing beats on the 2F studio desk keyboard!

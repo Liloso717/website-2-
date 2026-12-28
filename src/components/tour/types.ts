@@ -68,6 +68,8 @@ export interface TourModalProps {
   /** Shows only the Quick Booking form, over whatever is behind it */
   quickBookingOnly?: {
     onDraftChange: (draft: QuickBookingDraft) => void;
+    /** How far the keyboard has scrolled the page, and the pixels in sight above the form while answering */
+    onRoomChange?: (room: { top: number; above: number | null }) => void;
     onClose: () => void;
   };
   renderCollabsStudio?: (tab: StudioTab) => React.ReactNode;

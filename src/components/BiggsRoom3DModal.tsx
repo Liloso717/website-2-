@@ -434,7 +434,13 @@ export function BiggsRoom3DModal({
           draft.sent
         );
       },
+      onRoomChange: ({ top, above }) => {
+        // iOS scrolls the page up for the keyboard. The villa goes with it, so Biggs is still there to watch
+        if (mountRef.current) mountRef.current.style.transform = top ? `translateY(${top}px)` : '';
+        controllerRef.current?.setWritingRoom(above);
+      },
       onClose: () => {
+        if (mountRef.current) mountRef.current.style.transform = '';
         setQuickBooking(false);
         controllerRef.current?.setWriting(false);
         if (quickBookingSentRef.current) pushToast('Booking sent. Find it in Book Me.');
@@ -1873,6 +1879,7 @@ export function BiggsRoom3DModal({
           setCareerTab(tab);
         };
 
+        if (quickBooking) return null; // the form has its own way out, and this would sit on his head
         return (
           <VillaTopHud
             statusText={snapshot.statusText}
