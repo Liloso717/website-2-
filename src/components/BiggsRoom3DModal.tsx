@@ -220,6 +220,8 @@ export interface BiggsRoom3DModalProps {
   onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
   onSyncAudioMode?: (mode: 'ipod' | 'radio') => void;
   onRoomAudioActiveChange?: (active: boolean) => void;
+  /** Dress up, a booking or a page is open over the villa, down to the bottom of the screen */
+  onFullPanelChange?: (open: boolean) => void;
   isIpodWidgetExpanded?: boolean;
   memberHandle?: string;
   memberDisplayName?: string;
@@ -355,6 +357,7 @@ export function BiggsRoom3DModal({
   onOpenIpodWidget,
   onSyncAudioMode,
   onRoomAudioActiveChange,
+  onFullPanelChange,
   isIpodWidgetExpanded = false,
   memberHandle,
   memberDisplayName,
@@ -514,6 +517,12 @@ export function BiggsRoom3DModal({
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
+  // The site's music bar would sit on top of their last buttons
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null;
+  useEffect(() => {
+    onFullPanelChange?.(fullPanelOpen);
+    return () => onFullPanelChange?.(false);
+  }, [fullPanelOpen, onFullPanelChange]);
   const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen;
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
@@ -1235,7 +1244,7 @@ export function BiggsRoom3DModal({
 
   // Keep clothing HUD strictly tied to active clothing interaction
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !biggsMenu && !anglesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !anglesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const grabJoystick = useCallback(() => {
     setShowHint(false);
@@ -1949,6 +1958,7 @@ export function BiggsRoom3DModal({
         {joystickShown && (
           <VillaJoystick
             isDarkSky={isDarkSky}
+            small={snapshot.readingWall}
             onMove={moveBiggs}
             onGrab={grabJoystick}
           />
@@ -2419,6 +2429,8 @@ export function BiggsRoom3DModal({
             dressUp ||
             booking ||
             quickBooking ||
+            snapshot.holdingBookingFolder ||
+            snapshot.readingWall ||
             lookbookOpen ||
             careerTab ||
             bagDrawerOpen ||

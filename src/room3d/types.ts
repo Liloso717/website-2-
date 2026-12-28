@@ -106,6 +106,8 @@ export interface RoomSceneStateSnapshot {
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
   holdingBookingFolder?: boolean;
+  /** The calendar or tour map on his wall fills the view */
+  readingWall?: boolean;
   /** The studio prop he's on, ready to be photographed */
   studioSet?: StudioSet | null;
   usingPhone?: boolean;
