@@ -28,6 +28,13 @@ MOVES = [
     ("studio.glb", "cave-dice-far", (-1.3, 0.0, -1.1), (-0.85, 1.0, -0.9), 0, (0, 0), (-0.12, 0, -0.32)),
     # The bowl and the pit are one thing now, drawn in buildUgcStudio.ts
     ("studio.glb", "bowl-gone", (-6.3, -0.04, -0.95), (-4.2, 1.95, 1.05), "drop", None, None),
+    # Wider ways through: the lights and pots stand back from a pair of front doors, and the donut leaves the back one
+    ("outside.glb", "door-light-left", (-2.82, 1.88, 0.27), (-2.64, 2.3, 0.43), 0, (0, 0), (-0.2, 0, 0)),
+    ("outside.glb", "door-light-right", (-1.16, 1.88, 0.27), (-0.98, 2.3, 0.43), 0, (0, 0), (0.2, 0, 0)),
+    ("outside.glb", "pot-left", (-3.3, 0.1, 0.7), (-2.3, 1.2, 1.75), 0, (0, 0), (-0.4, -0.11, 0.9)),
+    ("outside.glb", "pot-right", (-1.4, 0.1, 0.7), (-0.4, 1.2, 1.75), 0, (0, 0), (0.42, -0.11, 0.9)),
+    ("studio.glb", "donut", (-1.45, 0.0, -2.95), (-0.8, 1.6, -1.4), 180, (-1.1, -2.155), (-5.21, 0, 2.405)),
+    ("showroom.glb", "plant", (-0.2, 0.05, -2.05), (0.65, 1.62, -1.3), 0, (0, 0), (0, 0, 0.4)),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 

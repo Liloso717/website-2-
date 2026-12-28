@@ -21,7 +21,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { around, BACK_WINDOWS, DEEPER, FRONT_DOOR, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
+import { around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
@@ -416,7 +416,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Entry vestibule + dark front door + welcome mat + 2 tall dark planters
   group.add(
     shadowBox(2.3, 0.14, 1.7, concreteMidMat, -1.9, 0.07, 0.95 + DEEPER, true, true), // Entry step
-    shadowBox(0.88, 0.025, 0.52, new THREE.MeshStandardMaterial({ color: 0x9c7651, roughness: 0.95 }), -1.9, 0.155, 0.98 + DEEPER, false, true)
+    shadowBox(1.5, 0.025, 0.56, new THREE.MeshStandardMaterial({ color: 0x9c7651, roughness: 0.95 }), -1.9, 0.155, 0.98 + DEEPER, false, true)
   );
   cutawayWallsGroup.add(
     // Dark entry facade, either side of the front door and over it
@@ -426,10 +426,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     }),
     shadowBox(FRONT_DOOR.width, 3.2 - FRONT_DOOR.top, 0.22, darkMetalMat, FRONT_DOOR.x, (3.2 + FRONT_DOOR.top) / 2, 0.18 + DEEPER)
   );
-  // Two tall matte-black cylindrical planters flanking the front door
-  [-2.82, -0.96].forEach((px, idx) => {
+  // Two tall matte-black cylindrical planters either side of the walkway
+  FRONT_POTS.x.forEach((px, idx) => {
     const planter = new THREE.Group();
-    planter.position.set(px, 0.14, 1.2 + DEEPER);
+    planter.position.set(px, 0.03, FRONT_POTS.z);
     const pot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.19, 0.68, 16),
       mullionMat
@@ -458,10 +458,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   cutawayWallsGroup.add(shadowBox(0.45, 3.18, 0.52, concreteMidMat, -0.62, 1.61, 1.62 + DEEPER));
   // With a doorway behind the stairs to the UGC studio, right under the museum's
   cutawayWallsGroup.add(
-    shadowBox(0.26, 3.18, 2.9 + HALL_DOORWAY.z0, interiorWallMat, -0.68, 1.61, (HALL_DOORWAY.z0 - 2.9) / 2),
+    shadowBox(0.26, 3.18, HALL_DOORWAY.z0 - BACK_WAY.z1, interiorWallMat, -0.68, 1.61, (HALL_DOORWAY.z0 + BACK_WAY.z1) / 2),
     shadowBox(0.26, 3.18, 1.5 + DEEPER - HALL_DOORWAY.z1, interiorWallMat, -0.68, 1.61, (1.5 + DEEPER + HALL_DOORWAY.z1) / 2),
     shadowBox(0.26, 3.2 - HALL_DOORWAY.top, HALL_DOORWAY.z1 - HALL_DOORWAY.z0, interiorWallMat, -0.68, (3.2 + HALL_DOORWAY.top) / 2, (HALL_DOORWAY.z0 + HALL_DOORWAY.z1) / 2),
-    shadowBox(0.26, 0.85, 0.85, interiorWallMat, -0.68, 2.775, -3.3)
+    shadowBox(0.26, 0.85, BACK_WAY.z1 + 3.725, interiorWallMat, -0.68, 2.775, (BACK_WAY.z1 - 3.725) / 2)
   );
 
   // =========================================================
@@ -901,7 +901,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Potted Indoor Ficus Tree under the high end of the stairs
   const ficus = new THREE.Group();
-  ficus.position.set(0.24, 0.06, -1.68);
+  ficus.position.set(0.24, 0.06, -1.28); // tucked under the stairs, clear of the back door
   ficus.scale.setScalar(0.92);
   const ficusPot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.46, 14), concreteMidMat);
   ficusPot.position.y = 0.23;

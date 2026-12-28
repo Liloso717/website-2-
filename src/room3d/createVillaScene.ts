@@ -40,7 +40,7 @@ import type { HandItem } from './buildHandProps';
 import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
-import { CAVE_SOFA, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
+import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
@@ -454,7 +454,7 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
     clip: 'holdUp',
   },
   selfie: {
-    stand: [-1.57, -2.14],
+    stand: [DONUT.x + 0.52, DONUT.z],
     label: 'Selfie at the giant donut',
     preset: 'selfie',
     toast: 'Selfie at the giant donut',
@@ -882,7 +882,7 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [3.6, 4.4],
   },
   hall: {
-    pos: new THREE.Vector3(-1.95, 2.25, HALL.z1 - 0.1),
+    pos: new THREE.Vector3(-1.96, 2.08, HALL.z1 - 0.8), // past the front doors
     target: new THREE.Vector3(-2.0, 1.35, HALL.z0),
     fit: [2.6, 3.4],
     inside: true,
@@ -900,8 +900,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   selfie: {
-    pos: new THREE.Vector3(-2.04, 1.1, -2.12),
-    target: new THREE.Vector3(-1.0, 1.05, -2.12),
+    pos: new THREE.Vector3(DONUT.x + 1.6, 1.1, DONUT.z + 0.02),
+    target: new THREE.Vector3(DONUT.x, 1.05, DONUT.z + 0.02),
     fit: [1.65, 2.3],
     inside: true,
   },
@@ -3105,7 +3105,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const { x, z } = biggs.root.position;
     if (inYard()) return [-7.3, 6.7, YARD_EDGE_Z - 0.4, -4.25];
     // Along the strip of floor behind the stairs, through the doorways
-    if (z < -2.8 && x > -1.3 && x < 0.9) return [-6.4, 5.6, -3.5, -3];
+    const below = biggs.root.position.y < 1.85;
+    if (z < (below ? -2.1 : -2.8) && x > -1.3 && x < 0.9) return [-6.4, 5.6, -3.5, below ? -2.15 : -3];
     if (act?.set === 'roof') return [-3.4, 6.4, -4.6, 7.6];
     if (outFront()) return [-7.4, 6.8, (x > -3.2 && x < -0.6 ? 0.5 : 1.95) + DEEPER, 8.4 + DEEPER];
     if (inHall()) return [HALL.x0 + 0.12, HALL.x1 - 0.12, HALL.z0 + 0.45, HALL.z1 - 0.12];
@@ -3400,7 +3401,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['balls', 'Giant cereal bowl', 'Dive into the cereal', studioStand('dive'), [BOWL.x, 1.55, BOWL.z]],
       ['dumbbell', 'Treadmill', 'Run on the treadmill', studioStand('treadmill'), [-3.55, 1.72, -2.3]],
       ['dumbbell', 'Giant dumbbell', 'Lift the giant dumbbell', studioStand('lift'), [-2.6, 0.98, -2.5]],
-      ['camera', 'Giant donut', 'Selfie at the donut', studioStand('selfie'), [-1.05, 1.86, -2.16]],
+      ['camera', 'Giant donut', 'Selfie at the donut', studioStand('selfie'), [DONUT.x + 0.05, 1.86, DONUT.z]],
       ['sofa', 'Man cave', 'Chill in the man cave', studioStand('cave'), [CAVE_SOFA.x, 1.42, CAVE_SOFA.z]],
       ['door', BACK_DOOR, 'Go out back', new THREE.Vector3(0.12, LOWER_Y, -3.25), [0.12, 1.75, -3.5]],
       ['swords', SQUAD_BATTLE, 'Play Star Struck', YARD_STOP.pos, [YARD_STOP.pos.x, 3.15, -7.15 - PATIO]],

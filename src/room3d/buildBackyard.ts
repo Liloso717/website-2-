@@ -14,7 +14,7 @@ export const SQUAD_BATTLE = 'Star Struck';
 export const BACK_DOOR = 'Back door';
 
 /** The way out: a doorway in the back wall, behind the stairs */
-export const DOOR = { x0: -0.42, x1: 0.66, top: 2.35 };
+export const DOOR = { x0: -0.53, x1: 0.68, top: 2.35 };
 const DOOR_X = (DOOR.x0 + DOOR.x1) / 2;
 
 /** The whole plot, from the back of the house to the far fence */

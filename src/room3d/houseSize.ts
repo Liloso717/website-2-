@@ -12,11 +12,15 @@ export const DEEPER = 6;
 /** The entry hall between the shop and the studio, behind the front door: x0, x1, z0, z1 */
 export const HALL = { x0: -3.19, x1: -0.81, z0: 2.1, z1: 6.07 };
 /** The doorways from the hall into the shop and the studio, across from each other */
-export const HALL_DOORWAY = { z0: 3.45, z1: 4.75, top: 2.35 };
-/** The front door, and the doorway it stands in */
-export const FRONT_DOOR = { x: -1.9, z: 0.3 + DEEPER, width: 1.12, top: 2.6 };
+export const HALL_DOORWAY = { z0: 2.85, z1: 5.25, top: 2.6 };
+/** Downstairs, the way through behind the stairs, from the back wall to here */
+export const BACK_WAY = { z1: -1.95 };
+/** The front door, a pair of them, and the doorway they stand in */
+export const FRONT_DOOR = { x: -1.9, z: 0.3 + DEEPER, width: 1.8, top: 2.6 };
+/** The pots out front, either side of the walkway */
+export const FRONT_POTS = { x: [-3.22, -0.54], z: 2.1 + DEEPER };
 /** Upstairs, a second way through from the loft to the museum */
-export const LANDING_DOORWAY = { z0: 3.1, z1: 4.4 };
+export const LANDING_DOORWAY = { z0: 3.1, z1: 5.0 };
 
 export interface Rect {
   x0: number;
@@ -26,7 +30,7 @@ export interface Rect {
 }
 
 /** Biggs's walk-in closet, in the front corner of the loft. You go in on the left, through `door`, and the mirror's at the other end */
-export const CLOSET = { x0: 3.3, x1: 5.62, z0: 5.32, z1: 7.64, floor: 3.6, height: 2.44, door: { z0: 5.98, z1: 7.18, top: 2.14 }, mirrorZ: 6.56 };
+export const CLOSET = { x0: 3.3, x1: 5.62, z0: 5.32, z1: 7.64, floor: 3.6, height: 2.44, door: { z0: 5.72, z1: 7.4, top: 2.2 }, mirrorZ: 6.56 };
 
 /** The tall hall at the front of the studio, open from its floor to the roof */
 export const TALL_HALL: Rect = { x0: -6.6, x1: -3.45, z0: 1.15, z1: 1.2 + DEEPER };

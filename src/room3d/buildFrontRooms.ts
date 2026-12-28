@@ -165,7 +165,7 @@ export function buildFrontRooms(): FrontRoomsHandle {
     group.add(bottle);
   });
   // A chair looking out of the front window, beside the closet
-  [2.35].forEach((x, i) =>
+  [1.6].forEach((x, i) =>
     piece((box) => {
       const turn = i ? -0.22 : 0.22;
       const at = (dx: number, dz: number): [number, number] => [x + dx * Math.cos(turn) + dz * Math.sin(turn), 6.75 - dx * Math.sin(turn) + dz * Math.cos(turn)];

@@ -23,7 +23,7 @@ export interface GalleryLamp {
 
 const LAMP_Y = 6.36;
 /** Where the big pictures hang along the new half of the museum's side wall */
-export const FRONT_PICTURES_Z = [0.95, 2.35, 5.05];
+export const FRONT_PICTURES_Z = [0.62, 1.6, 2.58];
 const back = (x: number, y: number, spread: number, power: number, fromX = x): GalleryLamp => ({
   from: [fromX, LAMP_Y, -2.4],
   to: [x, y, -3.61],
@@ -54,7 +54,7 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
     ([fromZ, z]): GalleryLamp => ({ from: [-1.95, LAMP_Y, fromZ], to: [-0.85, 5.2, z], spread: 0.32, power: 1.3, wall: 'side' })
   ),
   // Big pictures along the new half
-  ...FRONT_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.42, power: 1.55, wall: 'front' })),
+  ...FRONT_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })),
 ];
 
 const glsl = (n: number) => n.toFixed(4);
