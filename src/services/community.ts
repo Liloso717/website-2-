@@ -64,6 +64,7 @@ import {
   SiteSponsorTier,
   SongRatingMap,
   TipPaymentMethod,
+  TourCityContact,
   TourCityRequest,
   StoredDailyActivityRecord,
   SuggestionCategory,
@@ -2554,6 +2555,46 @@ export async function submitTourCityRequest(params: {
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `tour_city_requests/${requestId}`);
   }
+}
+
+/**
+ * Saves the private email/phone a fan left with their city vote. This goes in
+ * its own `tour_city_contacts` collection (admin-read-only in firestore.rules),
+ * never in the public `tour_city_requests` doc, so contact details are never
+ * exposed by the public city-request feed.
+ */
+export async function submitTourCityContact(params: {
+  requestId: string;
+  city: string;
+  stateOrCountry?: string;
+  contact: string;
+}): Promise<TourCityContact> {
+  const contact = params.contact.trim().slice(0, 160);
+  if (!contact) {
+    throw new Error('No contact provided');
+  }
+  const contactId = `contact_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const nowIso = new Date().toISOString().slice(0, 40);
+  const record: Record<string, unknown> = {
+    contactId,
+    requestId: params.requestId,
+    city: params.city.trim().slice(0, 80),
+    contact,
+    createdAt: nowIso,
+  };
+  if (params.stateOrCountry && params.stateOrCountry.trim()) {
+    record.stateOrCountry = params.stateOrCountry.trim().slice(0, 60);
+  }
+  // No handleFirestoreError here: it logs auth details, and this write carries PII.
+  await setDoc(doc(db, 'tour_city_contacts', contactId), record);
+  return {
+    contactId,
+    requestId: params.requestId,
+    city: record.city as string,
+    stateOrCountry: record.stateOrCountry as string | undefined,
+    contact,
+    createdAt: nowIso,
+  };
 }
 
 export function subscribeTourCityRequests(

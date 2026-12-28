@@ -165,6 +165,7 @@ import {
 import type { TourModalProps } from './components/tour/types';
 import { TopHeader } from './components/TopHeader';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { BiggsLiveBanner } from './components/BiggsLiveBanner';
 import { SiteSponsorFrameSlot } from './components/SiteSponsorFrameSlot';
 import {
   addBonusWsToVirtualWallet,
@@ -4740,6 +4741,9 @@ export default function App() {
         onOpenOwnerInbox={handleHeaderOpenOwnerInbox}
         onTriggerHaptic={triggerHaptic}
       />
+
+      {/* BIGGS IS LIVE — site-wide banner while his stream is on */}
+      <BiggsLiveBanner />
 
       {/* MAIN PAGE TOP FRAME SLOT — OFFICIAL SITE SPONSORS */}
       <SiteSponsorFrameSlot

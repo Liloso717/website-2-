@@ -572,6 +572,20 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
 
+    // Entity Validation: TourCityContact (private email/phone left with a city vote — PII, never public)
+    function isValidTourCityContact(data) {
+      return data.keys().hasAll(['contactId', 'requestId', 'city', 'contact', 'createdAt']) &&
+             data.keys().hasOnly(['contactId', 'requestId', 'city', 'stateOrCountry', 'contact', 'createdAt']) &&
+             isValidId(data.contactId) &&
+             isValidId(data.requestId) &&
+             data.city is string && data.city.size() > 0 && data.city.size() <= 80 &&
+             (!('stateOrCountry' in data) || (data.stateOrCountry is string && data.stateOrCountry.size() <= 60)) &&
+             data.contact is string && data.contact.size() >= 3 && data.contact.size() <= 160 &&
+             (data.contact.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') ||
+              data.contact.matches('^[+0-9][0-9\\s\\-\\(\\).]{6,31}$')) &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
     // Entity Validation: MemberEnrollment
     function isValidMembership(data) {
       return data.keys().hasAll(['memberId', 'fullName', 'email', 'handle', 'tier', 'status', 'createdAt']) &&
@@ -1588,6 +1602,15 @@ service cloud.firestore {
                     incoming().requestId == requestId &&
                     isValidTourCityRequest(incoming());
       allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Private contacts left with a tour city vote (PII: create-only for fans, admin read/delete only).
+    // Kept out of the public tour_city_requests docs so the public feed never exposes contact details.
+    match /tour_city_contacts/{contactId} {
+      allow create: if isValidId(contactId) &&
+                    incoming().contactId == contactId &&
+                    isValidTourCityContact(incoming());
+      allow read, delete: if isAdmin();
     }
 
     // Official Member Sign Ups (PII protected: owner or admin read only)
