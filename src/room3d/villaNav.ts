@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF, BAR, BILLBOARD } from './houseSize';
+import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -33,7 +33,7 @@ const LOFT_X = 0.9;
 /** Walls, glass and gaps in the floor: x0, x1, z0, z1 */
 const SOLID: Record<NavFloor, [number, number, number, number][]> = {
   downstairs: [
-    [-0.4, 0.62, -1.25, 0.74], // stairs, up to where he can walk under them
+    [-0.56, STAIRS.x + STAIRS.wide / 2 + 0.05, -0.3, STAIRS.foot], // stairs, up to where he can walk under them
     // Wall between the shop, and the studio and entry hall, with a doorway at the back and one further on
     [-0.80, -0.52, BACK_WAY.z1 + 0.04, HALL_DOORWAY.z0],
     [-0.80, -0.52, HALL_DOORWAY.z1, 1.85 + DEEPER],
@@ -59,12 +59,12 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     ...YARD_SOLID, // back wall, and the cover in the yard
   ],
   upstairs: [
-    [-0.35, 0.82, -2.82, 0.44], // stairwell, leaving a wide open aisle beside the loft sofa
-    [-0.80, -0.56, -2.78, LANDING_DOORWAY.z0], // wall between loft and museum, with a doorway at the back and one further on
+    [STAIRWELL.x0, STAIRWELL.x1, STAIRWELL.z0, STAIRWELL.z1], // stairwell
+    [-0.80, -0.56, LANDING_WAY.z1, LANDING_DOORWAY.z0], // wall between loft and museum, with a doorway at the back and one further on
     [-0.80, -0.56, LANDING_DOORWAY.z1, 1.6 + DEEPER],
     [-3.52, -0.56, -0.38 + DEEPER, 1.6 + DEEPER], // balcony
     [-6.9, -3.42, 0.94, 1.6 + DEEPER], // museum windows, and the drop into the tall hall beyond them
-    [-0.6, 0.55, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
+    [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
     [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror

@@ -4,7 +4,7 @@
  */
 
 import { DOOR } from './buildBackyard';
-import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, LIBRARY } from './houseSize';
+import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, LIBRARY } from './houseSize';
 
 type Box = [x0: number, x1: number, z0: number, z1: number];
 
@@ -28,7 +28,7 @@ const DOWNSTAIRS: Box[] = [
 const UPSTAIRS: Box[] = [
   ...EVERYWHERE,
   [-7.9, 7.3, -4.05, -3.6],
-  [-0.82, -0.55, -2.78, LANDING_DOORWAY.z0],
+  [-0.82, -0.55, LANDING_WAY.z1, LANDING_DOORWAY.z0],
   [-0.82, -0.55, LANDING_DOORWAY.z1, 1.6 + DEEPER],
   [-3.5, -3.4, -3.7, -2.96],
   [LIBRARY.x - LIBRARY.deep / 2, LIBRARY.x + LIBRARY.deep / 2, LIBRARY.z - LIBRARY.wide / 2, LIBRARY.z + LIBRARY.wide / 2],

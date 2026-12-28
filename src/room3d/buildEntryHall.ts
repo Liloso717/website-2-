@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { DOOR } from './buildBackyard';
-import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY } from './houseSize';
+import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, STAIRS } from './houseSize';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { drawnSurface, HEADING, siteFonts } from './wallPictures';
@@ -50,13 +50,13 @@ const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: 
     { text: 'Showroom', at: [-0.86, 2.6, backZ], turn: LEFT },
     { text: 'River & field', at: [(DOOR.x0 + DOOR.x1) / 2, 2.6, -3.62], turn: 0 },
     // Upstairs
-    { text: 'Museum', at: [-0.54, 5.99, -3.36], turn: RIGHT, wide: 0.66 },
-    { text: 'Loft', at: [-0.87, 5.99, -3.28], turn: LEFT, wide: 0.66 },
+    { text: 'Museum', at: [-0.54, 5.99, (LANDING_WAY.z1 - 3.63) / 2], turn: RIGHT },
+    { text: 'Loft', at: [-0.87, 5.99, (LANDING_WAY.z1 - 3.63) / 2], turn: LEFT },
     { text: 'Museum', at: [-0.54, 6.12, landingZ], turn: RIGHT },
     { text: 'Loft', at: [-0.87, 6.12, landingZ], turn: LEFT },
     { text: 'Walk-in closet', at: [CLOSET.x0 - 0.03, CLOSET.floor + (CLOSET.height + CLOSET.door.top) / 2 - 0.01, (CLOSET.door.z0 + CLOSET.door.z1) / 2], turn: LEFT },
-    // Hanging at the foot of the stairs
-    { text: 'Loft & Museum', at: [0.24, 2.72, 0.98], turn: 0, wide: 1.1 },
+    // On the wall at the foot of the stairs, out of the way of the camera following him up
+    { text: 'Loft & Museum', at: [-0.53, 1.95, (STAIRS.foot + HALL_DOORWAY.z0) / 2], turn: RIGHT, wide: 0.74 },
   ];
 })();
 const COLS = 2;

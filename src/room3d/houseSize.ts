@@ -19,6 +19,14 @@ export const BACK_WAY = { z1: -1.95 };
 export const FRONT_DOOR = { x: -1.9, z: 0.3 + DEEPER, width: 1.8, top: 2.6 };
 /** The pots out front, either side of the walkway */
 export const FRONT_POTS = { x: [-3.22, -0.54], z: 2.1 + DEEPER };
+/** The stairs from the shop to the loft: the middle of them, how wide they are, and where they start and stop */
+export const STAIRS = { x: 0.305, wide: 1.45, foot: 1.9, head: -2.0 };
+/** The hole in the loft's floor they come up through. The floor behind it, to the back wall, is the landing */
+export const STAIRWELL: Rect = { x0: -0.56, x1: 1.1, z0: -2.2, z1: 1.9 };
+/** Upstairs, the way through from that landing to the museum, from the back wall to here */
+export const LANDING_WAY = { z1: -2.5 };
+/** The Live Calendar and the tour map, on the wall over the stairs. The middles of each */
+export const SCHEDULE_WALL = { x: -0.556, y: 5.25, z: -0.295, calendarZ: 0.625, mapZ: -1.31 };
 /** Upstairs, a second way through from the loft to the museum */
 export const LANDING_DOORWAY = { z0: 3.1, z1: 5.0 };
 
@@ -39,7 +47,7 @@ export const TALL_HALL: Rect = { x0: -6.6, x1: -3.45, z0: 1.15, z1: 1.2 + DEEPER
  * is, `milk` how high the milk comes. It's eight feet deep, so he goes right under. Nothing below the milk can be seen,
  * so nothing down there is drawn.
  */
-export const BOWL = { x: -5.3, z: 4.62, r: 1.25, rim: 1.0, milk: 0.62 };
+export const BOWL = { x: -5.46, z: 4.62, r: 1.08, rim: 1.0, milk: 0.62 };
 /** The high dive over it. He stands on it at `y` and walks out to `tip` */
 export const DIVE = { x: BOWL.x, z: 1.95, y: 4.3, tip: 3.75 };
 
@@ -109,7 +117,7 @@ export const ROOF = {
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
 
 /** The glass case with his jewelry in it, out in the middle of the shop */
-export const JEWELRY_CASE = { x: 2.15, z: 2.35 };
+export const JEWELRY_CASE = { x: 2.3, z: 3.0 };
 /** The Lookbook's shelf, flat against the wall by the front window, clear of the stairs. It faces into the shop */
 export const LOOKBOOK_SHELF = { x: -0.34, z: 5.95, turn: Math.PI / 2 };
 /** The clothes rack in the shop: its middle, and how far it reaches either side */

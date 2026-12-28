@@ -22,7 +22,8 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
@@ -868,7 +869,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Plush Round Navy Velvet Accent Armchair with Gold Ring Base (front-right showroom lounge corner)
   const velvetChair = new THREE.Group();
-  velvetChair.position.set(4.92, 0.06, 5.15);
+  velvetChair.position.set(5.02, 0.06, 5.35);
   velvetChair.rotation.y = -2.35;
   const velvetMat = new THREE.MeshStandardMaterial({ color: 0x24344d, roughness: 0.88, metalness: 0.04 });
   const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.45, 0.07, 20), brushedGoldMat);
@@ -958,73 +959,53 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
 
   // =========================================================
-  // 4. FLOATING OAK INTERIOR STAIRCASE (CONNECTING FLOORS!)
-  //    xCenter = 0.24, z = +0.75 (ground) -> -2.75 (upper)
+  // 4. THE STAIRS UP TO THE LOFT, wide enough to pass somebody on
   // =========================================================
-  const stairwayConfig = {
-    xCenter: 0.24,
-    bottomZ: 0.72,
-    topZ: -2.62,
-    bottomY: 0.06,
-    topY: 3.56,
-  };
-  const stepCount = 14;
+  const stairwayConfig = { xCenter: STAIRS.x, bottomZ: STAIRS.foot, topZ: STAIRS.head, bottomY: 0.06, topY: 3.56 };
   const stairGroup = new THREE.Group();
+  const stepCount = 16;
+  const rise = (stairwayConfig.topY - stairwayConfig.bottomY) / stepCount;
+  const going = (STAIRS.foot - STAIRS.head) / stepCount;
+  const side = STAIRS.wide / 2;
   for (let i = 0; i < stepCount; i++) {
-    const t = (i + 0.5) / stepCount;
-    const sy = THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, t);
-    const sz = THREE.MathUtils.lerp(stairwayConfig.bottomZ, stairwayConfig.topZ, t);
-    const tread = shadowBox(0.92, 0.065, 0.27, walnutMat, stairwayConfig.xCenter, sy, sz, true, true);
-    stairGroup.add(tread);
+    const top = stairwayConfig.bottomY + rise * (i + 0.5);
+    const z = STAIRS.foot - going * (i + 0.5);
+    stairGroup.add(
+      shadowBox(STAIRS.wide, 0.06, going + 0.07, walnutMat, STAIRS.x, top - 0.03, z),
+      shadowBox(STAIRS.wide - 0.02, 0.012, 0.014, brushedGoldMat, STAIRS.x, top - 0.014, z + going / 2 + 0.036, false)
+    );
   }
-  // Diagonal sleek black steel central stringer beam
-  const stairLen = Math.hypot(
-    stairwayConfig.topZ - stairwayConfig.bottomZ,
-    stairwayConfig.topY - stairwayConfig.bottomY
-  );
-  const stairPitch = Math.atan2(
-    stairwayConfig.topY - stairwayConfig.bottomY,
-    stairwayConfig.bottomZ - stairwayConfig.topZ
-  );
-  const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, stairLen), mullionMat);
-  stringer.position.set(
-    stairwayConfig.xCenter,
-    (stairwayConfig.bottomY + stairwayConfig.topY) * 0.5 - 0.1,
-    (stairwayConfig.bottomZ + stairwayConfig.topZ) * 0.5
-  );
-  stringer.rotation.x = stairPitch;
-  stringer.castShadow = true;
-  stairGroup.add(stringer);
-
-  standIn('showroom', ...stairGroup.children);
-
-  // Frameless glass stair rail on right side of stairs
-  const stairRail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.78, stairLen), balconyGlassMat);
-  stairRail.position.set(
-    stairwayConfig.xCenter + 0.48,
-    (stairwayConfig.bottomY + stairwayConfig.topY) * 0.5 + 0.42,
-    (stairwayConfig.bottomZ + stairwayConfig.topZ) * 0.5
-  );
-  stairRail.rotation.x = stairPitch;
-  stairGroup.add(stairRail);
+  const stairLen = Math.hypot(STAIRS.foot - STAIRS.head, stairwayConfig.topY - stairwayConfig.bottomY);
+  const stairPitch = Math.atan2(stairwayConfig.topY - stairwayConfig.bottomY, STAIRS.foot - STAIRS.head);
+  /** Something running up alongside the steps, this far over them */
+  const alongStairs = (w: number, h: number, mat: THREE.Material, x: number, over: number, long = stairLen) => {
+    const mesh = shadowBox(w, h, long, mat, x, (stairwayConfig.bottomY + stairwayConfig.topY) / 2 + over, (STAIRS.foot + STAIRS.head) / 2);
+    mesh.rotation.x = stairPitch;
+    stairGroup.add(mesh);
+    return mesh;
+  };
+  [-0.42, 0.42].forEach((x) => alongStairs(0.06, 0.2, mullionMat, STAIRS.x + x, -0.2));
+  // A glass side and a wooden rail on the shop side. The other side's the wall
+  const railX = STAIRS.x + side + 0.02;
+  alongStairs(0.02, 0.66, balconyGlassMat, railX, 0.42).castShadow = false;
+  alongStairs(0.05, 0.05, walnutMat, railX, 0.86);
+  [0.04, 0.35, 0.66, 0.96].forEach((t) => {
+    const y = THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, t);
+    stairGroup.add(shadowBox(0.03, 0.9, 0.03, brushedGoldMat, railX, y + 0.4, THREE.MathUtils.lerp(STAIRS.foot, STAIRS.head, t)));
+  });
+  alongStairs(0.045, 0.045, walnutMat, -0.5, 0.86);
   group.add(stairGroup);
 
   // =========================================================
   // 5. MID-LEVEL CONCRETE SLAB (y = 3.20 .. 3.55) WITH STAIRWELL CUTOUT
   // =========================================================
-  // Left wing mid slab (balcony floor)
-  around({ x0: -7.12, x1: -0.32, z0: -3.85, z1: 2.05 + DEEPER }, TALL_HALL).forEach((r) =>
-    group.add(shadowBox(r.x1 - r.x0, 0.35, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 3.375, (r.z0 + r.z1) / 2))
-  );
-  // Right wing mid slab built around the stairwell opening (x: -0.35..0.82, z: -2.95..+0.45)
-  group.add(
-    // Main right floor slab (x: 0.82 .. 6.08)
-    shadowBox(5.26, 0.35, 5.95 + DEEPER, concreteLightMat, 3.45, 3.375, -0.88 + DEEPER / 2),
-    // Front cantilever strip in front of stairwell (x: -0.35 .. 0.82, z: +0.45 .. +2.10)
-    shadowBox(1.18, 0.35, 1.65 + DEEPER, concreteLightMat, 0.24, 3.375, 1.27 + DEEPER / 2),
-    // Back strip behind stairwell (x: -0.35 .. 0.82, z: -3.86 .. -2.95)
-    shadowBox(1.18, 0.35, 0.92, concreteLightMat, 0.24, 3.375, -3.4)
-  );
+  const slab = (r: Rect) => shadowBox(r.x1 - r.x0, 0.35, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 3.375, (r.z0 + r.z1) / 2);
+  // Left wing, over the hall and the man cave
+  around({ x0: -7.12, x1: -0.32, z0: -3.85, z1: 2.05 + DEEPER }, TALL_HALL)
+    .flatMap((r) => around(r, STAIRWELL))
+    .forEach((r) => group.add(slab(r)));
+  // Right wing, over the shop
+  around({ x0: -0.32, x1: 6.08, z0: -3.85, z1: 2.1 + DEEPER }, STAIRWELL).forEach((r) => group.add(slab(r)));
   // The W Club Biggs logo sign over the shopfront glass, fixed to the ledge between floors
   const storefrontSign = buildStorefrontSign();
   storefrontSign.position.set(2.95, 3.5, 2.32 + DEEPER);
@@ -1154,26 +1135,24 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       shadowBox(p.x1 - p.x0, p.y1 - p.y0, 0.26, interiorWallMat, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, -3.76)
     ),
     // Left divider wall, with a doorway to the museum at the back
-    shadowBox(0.24, 3.05, 2.95 + LANDING_DOORWAY.z0, interiorWallMat, -0.68, 5.08, (LANDING_DOORWAY.z0 - 2.95) / 2),
+    shadowBox(0.24, 3.05, LANDING_DOORWAY.z0 - LANDING_WAY.z1, interiorWallMat, -0.68, 5.08, (LANDING_DOORWAY.z0 + LANDING_WAY.z1) / 2),
     shadowBox(0.24, 3.05, 1.6 + DEEPER - LANDING_DOORWAY.z1, interiorWallMat, -0.68, 5.08, (1.6 + DEEPER + LANDING_DOORWAY.z1) / 2),
     shadowBox(0.24, 0.72, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, interiorWallMat, -0.68, 6.245, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2),
-    shadowBox(0.24, 0.86, 0.85, interiorWallMat, -0.68, 6.175, -3.375),
+    shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
-  // Warm oak floor panels upstairs around stairwell cutout
-  group.add(
-    shadowBox(5.0, 0.05, 5.5 + DEEPER, oakFloorMat, 3.3, 3.575, -0.95 + DEEPER / 2, false, true),
-    shadowBox(1.22, 0.05, 1.42 + DEEPER, oakFloorMat, 0.22, 3.575, 1.09 + DEEPER / 2, false, true),
-    shadowBox(1.22, 0.05, 0.82, oakFloorMat, 0.22, 3.575, -3.35, false, true)
+  // Warm oak floor upstairs, round the stairwell
+  around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
+    group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, oakFloorMat, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
   );
-  // Glass stairwell safety guard upstairs along x = 0.82
-  const stairGuard = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.85, 3.25), balconyGlassMat);
-  stairGuard.position.set(0.82, 4.02, -1.3);
-  group.add(stairGuard);
-  // and across the front of the stairwell
-  const stairGuardFront = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.85, 0.04), balconyGlassMat);
-  stairGuardFront.position.set(0.24, 4.02, 0.42);
-  group.add(stairGuardFront);
+  // Glass round the stairwell, open at the back where the stairs come up
+  const guard = (w: number, d: number, x: number, z: number) => {
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, d), balconyGlassMat);
+    pane.position.set(x, 4.02, z);
+    group.add(pane, shadowBox(w + 0.02, 0.03, d + 0.02, brushedGoldMat, x, 4.455, z));
+  };
+  guard(0.04, STAIRWELL.z1 - STAIRWELL.z0, STAIRWELL.x1, (STAIRWELL.z0 + STAIRWELL.z1) / 2);
+  guard(STAIRWELL.x1 - STAIRWELL.x0, 0.04, (STAIRWELL.x0 + STAIRWELL.x1) / 2, STAIRWELL.z1);
 
   // Structural white cylindrical corner column upstairs (IMG_4312!)
   const ufCornerCol = new THREE.Mesh(
@@ -1290,7 +1269,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // 7B. Cozy Modern Linen Sofa + Plush Rug + Low Travertine Coffee Table (Center-Back)
   const loungeGroup = new THREE.Group();
-  loungeGroup.position.set(2.05, 3.6, -0.98);
+  loungeGroup.position.set(3.4, 3.6, -0.88);
   const rugMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.96 });
   const sofaMat = new THREE.MeshStandardMaterial({ color: 0xf1ece3, roughness: 0.9 });
   const tealPillowMat = new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 });
@@ -1357,7 +1336,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // His Live Calendar and tour map, on the big wall across the stairs
   const scheduleWall = buildScheduleWall(mullionMat);
-  scheduleWall.group.position.set(-0.556, 5.25, -0.675);
+  scheduleWall.group.position.set(SCHEDULE_WALL.x, SCHEDULE_WALL.y, SCHEDULE_WALL.z);
   scheduleWall.group.rotation.y = Math.PI / 2;
   scheduleWall.group.userData.navPassable = true;
   tagInteractable(scheduleWall.calendar, { action: 'schedule', label: 'Live Calendar', to: 'calendar' }, interactables);
@@ -1517,8 +1496,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   contact.under(mannequin, FLOOR_1, 0.5);
   contact.under(rackGroup, FLOOR_1, 0.3);
   contact.patch(ficus.position.x, ficus.position.z, 0.55, 0.55, FLOOR_1, 0.55);
-  contact.patch(2.05, -0.98, 1.95, 0.9, FLOOR_2, 0.6); // sofa
-  contact.patch(2.05, -0.06, 1.05, 0.55, FLOOR_2, 0.42); // coffee table
+  contact.patch(3.4, -0.88, 1.95, 0.9, FLOOR_2, 0.6); // sofa
+  contact.patch(3.4, 0.04, 1.05, 0.55, FLOOR_2, 0.42); // coffee table
   contact.under(deskGroup, FLOOR_2, 0.42);
   contact.under(execChair, FLOOR_2, 0.45);
   contact.patch(4.52, -2.62, 1.85, 2.0, FLOOR_2, 0.62); // bed

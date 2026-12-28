@@ -2631,9 +2631,10 @@ export function buildBiggsCharacter(
         THREE.MathUtils.lerp(pocketZ, targetZ, drawT)
       );
       phone.group.rotation.set(
-        THREE.MathUtils.lerp(0.65, firstPersonMode ? 0.32 : -0.14, drawT),
-        THREE.MathUtils.lerp(0.55, firstPersonMode ? Math.PI - 0.14 : 0.16, drawT),
-        THREE.MathUtils.lerp(-0.22, firstPersonMode ? 0.04 : -0.06, drawT)
+        // The screen's turned up to his face, whoever's looking
+        THREE.MathUtils.lerp(0.65, firstPersonMode ? 0.32 : 0.5, drawT),
+        THREE.MathUtils.lerp(0.55, Math.PI - (firstPersonMode ? 0.14 : 0.3), drawT),
+        THREE.MathUtils.lerp(-0.22, 0.04, drawT)
       );
       phone.group.scale.setScalar(firstPersonMode ? 0.96 : 1.16);
     }

@@ -45,7 +45,7 @@ import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, JEWELRY_CASE, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
+import { BAR, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -335,15 +335,15 @@ const PHONE_STOPS: Record<'upstairs' | 'downstairs', PoseTarget> = {
 // In his room, looking across the stairs at the calendar or the map
 const scheduleStop = (z: number, lookZ: number, label: string): PoseTarget => ({
   floor: 'upstairs',
-  pos: new THREE.Vector3(1.16, UPPER_Y, z),
-  facingY: Math.atan2(-1.7, lookZ - z),
+  pos: new THREE.Vector3(STAIRWELL.x1 + 0.36, UPPER_Y, z),
+  facingY: Math.atan2(-2, lookZ - z),
   clip: 'window',
   label,
 });
 const FLAT_SPIN = new THREE.Vector3(0, 0, 1);
 const SCHEDULE_STOPS = {
-  calendar: scheduleStop(-0.66, 0.25, 'Checking the live calendar'),
-  map: scheduleStop(-0.36, -1.69, 'Looking over the tour map'),
+  calendar: scheduleStop(-0.28, SCHEDULE_WALL.calendarZ, 'Checking the live calendar'),
+  map: scheduleStop(0.02, SCHEDULE_WALL.mapZ, 'Looking over the tour map'),
 };
 
 const MUSEUM_STOP: PoseTarget = {
@@ -597,7 +597,7 @@ const FRONT_STOP: PoseTarget = {
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   window: {
     floor: 'upstairs',
-    pos: new THREE.Vector3(1.9, UPPER_Y, 1.05 + DEEPER),
+    pos: new THREE.Vector3(2.7, UPPER_Y, 1.05 + DEEPER),
     facingY: 0,
     clip: 'window',
     label: 'Looking out the upstairs glass',
@@ -611,7 +611,7 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   },
   lounge: {
     floor: 'upstairs',
-    pos: new THREE.Vector3(2.05, UPPER_Y, -0.88),
+    pos: new THREE.Vector3(3.4, UPPER_Y, -0.78),
     facingY: 0,
     clip: 'lounge',
     label: 'Chilling on the loft sofa',
@@ -819,14 +819,14 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   calendar: {
-    pos: new THREE.Vector3(2.6, 5.36, 0.21),
-    target: new THREE.Vector3(-0.55, 5.36, 0.21),
+    pos: new THREE.Vector3(2.6, 5.36, SCHEDULE_WALL.calendarZ - 0.035),
+    target: new THREE.Vector3(-0.55, 5.36, SCHEDULE_WALL.calendarZ - 0.035),
     fit: [1.66, 2.3],
     inside: true,
   },
   map: {
-    pos: new THREE.Vector3(2.6, 5.33, -1.69),
-    target: new THREE.Vector3(-0.55, 5.33, -1.69),
+    pos: new THREE.Vector3(2.6, 5.33, SCHEDULE_WALL.mapZ),
+    target: new THREE.Vector3(-0.55, 5.33, SCHEDULE_WALL.mapZ),
     fit: [2.5, 2.1],
     inside: true,
   },
@@ -2171,7 +2171,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** The museum is left of this, through the doorway behind the stairs */
   const MUSEUM_EDGE_X = -0.6;
   /** Top of the stairs, on the way to that doorway */
-  const LANDING = { x: 0.24, z: -3.25 };
+  const LANDING = { x: STAIRS.x, z: STAIRWELL.z0 - 0.6 };
+  /** And on the way into the loft */
+  const INTO_LOFT = { x: STAIRWELL.x1 + 0.4, z: STAIRWELL.z0 - 0.45 };
   /** Out on top of the house, over all the rooms */
   const onRoof = () => biggs.root.position.y > ROOF.y - 0.3;
   const inMuseum = () => currentFloor === 'upstairs' && !onRoof() && biggs.root.position.x < MUSEUM_EDGE_X;
@@ -2923,8 +2925,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     new THREE.Vector3(ROOF.steps.x, ROOF.y, ROOF.steps.head),
     new THREE.Vector3(ROOF.hatch.x1 + 0.28, ROOF.y - 0.01, ROOF.steps.head)
   );
-  /** On a flight of steps by the joystick, and how far up it he is */
-  let onSteps: { way: Steps; at: number } | null = null;
+  /** On a flight of steps by the joystick, how far up it he is, and how far from the middle of it */
+  let onSteps: { way: Steps; at: number; lane: number } | null = null;
+  /** The house's stairs are wide enough to walk up either side of */
+  const STAIR_LANE = STAIRS.wide / 2 - 0.28;
 
   /** On the roof, just off the steps */
   const ROOF_HATCH: NavPoint = { x: ROOF.hatch.x1 + 0.28, z: ROOF.steps.head };
@@ -2977,7 +2981,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         .path(startFloor, { x: start.x, z: start.z }, { x: destination.pos.x, z: destination.pos.z })
         .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     } else if (startFloor === 'upstairs' && destination.floor === 'downstairs') {
-      const topEntry = start.x < MUSEUM_EDGE_X ? LANDING : { x: 1.06, z: -2.92 };
+      const topEntry = start.x < MUSEUM_EDGE_X ? LANDING : INTO_LOFT;
       nav
         .path('upstairs', { x: start.x, z: start.z }, topEntry)
         .forEach(({ x, z }) => path.push({ x, y: UPPER_Y, z }));
@@ -2995,7 +2999,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         .forEach(({ x, z }) => path.push({ x, y: LOWER_Y, z }));
       path.push({ x: sx, y: sby, z: sbz + 0.25 });
       path.push({ x: sx, y: sty, z: stz - 0.35, isStair: true });
-      const topExit = destination.pos.x < MUSEUM_EDGE_X ? LANDING : { x: 1.06, z: -2.92 };
+      const topExit = destination.pos.x < MUSEUM_EDGE_X ? LANDING : INTO_LOFT;
       path.push({ x: topExit.x, y: UPPER_Y, z: topExit.z });
       nav
         .path('upstairs', topExit, { x: destination.pos.x, z: destination.pos.z })
@@ -3253,7 +3257,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   const PATROL_STOPS: { floor: 'upstairs' | 'downstairs'; pos: THREE.Vector3; facingY: number; clip: BiggsClipName }[] = [
-    { floor: 'upstairs', pos: new THREE.Vector3(1.9, UPPER_Y, 1.05 + DEEPER), facingY: 0, clip: 'window' },
+    { floor: 'upstairs', pos: new THREE.Vector3(2.7, UPPER_Y, 1.05 + DEEPER), facingY: 0, clip: 'window' },
     { floor: 'downstairs', pos: SHOWROOM_SHOP_STOPS[0].pos.clone(), facingY: SHOWROOM_SHOP_STOPS[0].facingY, clip: 'showroom' },
     { floor: 'downstairs', pos: SHOWROOM_SHOP_STOPS[1].pos.clone(), facingY: SHOWROOM_SHOP_STOPS[1].facingY, clip: 'showroom' },
     { floor: 'upstairs', pos: new THREE.Vector3(1.75, UPPER_Y, 4.2), facingY: 1.4, clip: 'window' },
@@ -3588,7 +3592,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     // Along the strip of floor behind the stairs, through the doorways
     const below = biggs.root.position.y < 1.85;
-    if (z < (below ? -2.1 : -2.8) && x > -1.3 && x < 0.9) return [-6.4, 5.6, -3.5, below ? -2.15 : -3];
+    if (z < (below ? -2.1 : LANDING_WAY.z1 - 0.05) && x > -1.3 && x < -0.3) return [-6.4, 5.6, -3.5, below ? -2.15 : LANDING_WAY.z1 - 0.1];
     if (outFront()) return [-7.4, 6.8, (x > -3.2 && x < -0.6 ? 0.5 : 1.95) + DEEPER, 8.4 + DEEPER];
     if (inHall()) return [HALL.x0 + 0.12, HALL.x1 - 0.12, HALL.z0 + 0.45, HALL.z1 - 0.12];
     if (inStudio()) return z < 1.9 ? [STUDIO_ROOM.x0 + 0.1, STUDIO_ROOM.x1 - 0.12, STUDIO_ROOM.z0 + 0.1, x > -3.3 ? 1.9 : 4.6] : [STUDIO_ROOM.x0 + 0.1, -3.36, STUDIO_ROOM.z0 + 0.1, TALL_HALL.z1 - 0.12];
@@ -3598,7 +3602,37 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // The front is glass, so it can look in from outside
     const upstairs = currentFloor === 'upstairs';
     // Clear of the lockers downstairs and the sideboard upstairs
-    return [x < 0.75 || z > 1.2 ? -0.45 : 0.85, 5.6, upstairs ? -3.2 : -2.9, 4.2 + DEEPER];
+    return [upstairs || x < 1 || z > STAIRS.foot ? -0.45 : 1.15, 5.6, upstairs ? -3.4 : -2.9, 4.2 + DEEPER];
+  }
+
+  /**
+   * On the stairs the loft's floor can get between him and the camera behind him. It stays down under the floor while
+   * he's low, comes in close as he goes up through the opening, and coming down it keeps clear of the steps above him.
+   */
+  function upTheStairwell(back: number, wantedY: number): [number, number] {
+    const { x, y, z } = spSmoothedPivot;
+    const [dx, dz] = [Math.sin(spCurrentWorldYaw), Math.cos(spCurrentWorldYaw)];
+    const up = THREE.MathUtils.smoothstep(y, 2.65, 3.15);
+    const heightFor = (r: number) => {
+      const at = z + dz * r;
+      const step = at < STAIRWELL.z0 ? UPPER_Y : THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(at, stz, sbz), sbz, stz, sby, sty);
+      return Math.max(at > z ? THREE.MathUtils.lerp(Math.min(wantedY, 3.02), wantedY, up) : wantedY, step + 0.8);
+    };
+    const open = (r: number) => {
+      const camY = heightFor(r);
+      // On this side of the glass round the opening, until he's up in the loft
+      if (camY > 3.1 && y < 4.4 && z + dz * r > STAIRWELL.z1 - 0.12) return false;
+      return [3.2, UPPER_Y].every((edge) => {
+        const t = (edge - y) / (camY - y || 1e-6);
+        if (t <= 0 || t >= 1) return true;
+        const at = z + dz * r * t;
+        const across = x + dx * r * t;
+        return at > STAIRWELL.z0 + 0.06 && at < STAIRWELL.z1 - 0.1 && across < STAIRWELL.x1 + 0.1;
+      });
+    };
+    let r = back;
+    while (r > 0.7 && !open(r)) r -= 0.1;
+    return [r, heightFor(r)];
   }
 
   /** How far round to swing from `yaw` to get a clear metre and a half between the walls */
@@ -3881,8 +3915,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Steps to the roof deck', 'Up to the roof deck', studioStand('roof'), [ROOF.steps.x + 0.1, 5.55, ROOF.steps.foot - 0.3]],
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
-      ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, -0.24]],
-      ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.36, -1.69]],
+      ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, SCHEDULE_WALL.calendarZ - 0.485]],
+      ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.36, SCHEDULE_WALL.mapZ]],
       ['bitcoin', 'Bitcoin Billboard', 'Tip in Bitcoin', new THREE.Vector3(BITCOIN_BOARD.x, LOWER_Y, BITCOIN_BOARD.z), [BITCOIN_BOARD.x, 0.6, BITCOIN_BOARD.z]],
       ['mail', 'Newsletter Mailbox', 'Get the newsletter', new THREE.Vector3(2.1, LOWER_Y, 5.6 + DEEPER), [2.5, 1.62, 5.55 + DEEPER]],
       ['door', 'Front door', 'Front door', new THREE.Vector3(FRONT_DOOR.x, LOWER_Y, 0.95 + DEEPER), [FRONT_DOOR.x - 0.1, 1.75, FRONT_DOOR.z + 0.25]],
@@ -4229,11 +4263,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       buildPathTo(stop);
     } else {
       // Further back, so it fits in his view
-      const spot = part === 'calendar' ? nav.nearest('upstairs', 2.05, 0.24) : nav.nearest('upstairs', 3.3, -0.55);
+      const spot = part === 'calendar' ? nav.nearest('upstairs', 2.05, 0.9) : nav.nearest('upstairs', 1.75, -0.4);
       buildPathTo({
         ...stop,
         pos: new THREE.Vector3(spot.x, UPPER_Y, spot.z),
-        facingY: Math.atan2(-0.55 - spot.x, (part === 'calendar' ? 0.25 : -1.69) - spot.z),
+        facingY: Math.atan2(-0.55 - spot.x, (part === 'calendar' ? SCHEDULE_WALL.calendarZ : SCHEDULE_WALL.mapZ) - spot.z),
       });
     }
     atSchedule = 'coming';
@@ -5345,13 +5379,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const north = -Math.cos(yaw);
     if (onRoof()) {
       const hatch = ROOF_STEPS.points[ROOF_STEPS.points.length - 1];
-      return x < hatch.x + 0.1 && Math.abs(z - hatch.z) < 0.4 && Math.sin(yaw) < -0.7 ? { way: ROOF_STEPS, at: ROOF_STEPS.length } : null;
+      return x < hatch.x + 0.1 && Math.abs(z - hatch.z) < 0.4 && Math.sin(yaw) < -0.7 ? { way: ROOF_STEPS, at: ROOF_STEPS.length, lane: 0 } : null;
     }
-    const foot = currentFloor === 'downstairs' ? HOUSE_STAIRS : ROOF_STEPS;
-    const first = foot.points[0];
+    const lane = x - sx;
+    const onLane = THREE.MathUtils.clamp(lane, -STAIR_LANE, STAIR_LANE);
+    if (currentFloor === 'downstairs') {
+      const reached = HOUSE_STAIRS.points[0].z - z;
+      return Math.abs(lane) < STAIRS.wide / 2 && reached > 0.08 && reached < 0.7 && north > 0.55 ? { way: HOUSE_STAIRS, at: reached, lane: onLane } : null;
+    }
+    if (currentFloor !== 'upstairs') return null;
+    if (Math.abs(lane) < STAIRS.wide / 2 && z > stz - 0.75 && z < stz - 0.1 && north < -0.55) return { way: HOUSE_STAIRS, at: HOUSE_STAIRS.length, lane: onLane };
+    const first = ROOF_STEPS.points[0];
     const reached = first.z - z;
-    if (currentFloor !== 'stairs' && Math.abs(x - first.x) < 0.4 && reached > (foot === HOUSE_STAIRS ? 0.08 : 0.03) && reached < 0.6 && north > 0.7) return { way: foot, at: reached };
-    if (currentFloor === 'upstairs' && Math.abs(x - sx) < 0.4 && z < stz - 0.15 && north < -0.7) return { way: HOUSE_STAIRS, at: HOUSE_STAIRS.length };
+    if (Math.abs(x - first.x) < 0.5 && reached > 0.03 && reached < 0.6 && north > 0.65) return { way: ROOF_STEPS, at: reached, lane: 0 };
     return null;
   }
 
@@ -5377,12 +5417,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const wanted = moving ? 1.55 * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85)) : 0;
     walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, 11, dt);
     onSteps.at += Math.sign(along) * walkSpeedCurrent * dt;
+    // Pushed to the side he goes to that side of them
+    if (way === HOUSE_STAIRS) onSteps.lane = THREE.MathUtils.clamp(onSteps.lane + Math.sin(yaw) * push * 1.1 * dt, -STAIR_LANE, STAIR_LANE);
 
     const at = THREE.MathUtils.clamp(onSteps.at, 0, way.length);
     leg = 0;
     while (leg < points.length - 2 && at > starts[leg + 1]) leg += 1;
     const t = (at - starts[leg]) / Math.max(0.001, (leg < starts.length - 1 ? starts[leg + 1] : way.length) - starts[leg]);
     steerFrom.lerpVectors(points[leg], points[leg + 1], t);
+    steerFrom.x += onSteps.lane;
     const ease = 1 - Math.exp(-14 * dt);
     root.position.set(root.position.x + (steerFrom.x - root.position.x) * ease, steerFrom.y, root.position.z + (steerFrom.z - root.position.z) * ease);
     currentFloor = 'stairs';
@@ -5487,7 +5530,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       // Already climbing: he gets to the end of the stairs first
       const { x, y, z } = biggs.root.position;
       const midClimb = y > LOWER_Y + 0.05 && y < UPPER_Y - 0.05;
-      const inStairwell = Math.abs(x - sx) < 0.6 && !nav.isOpen(y > 1.85 ? 'upstairs' : 'downstairs', x, z);
+      const inStairwell = Math.abs(x - sx) < STAIRS.wide / 2 + 0.1 && !nav.isOpen(y > 1.85 ? 'upstairs' : 'downstairs', x, z);
       const comingOffRoof = y > UPPER_Y + 0.15 && act?.set !== 'dive';
       if (waypoints.length > 0 && (currentFloor === 'stairs' || midClimb || inStairwell || comingOffRoof)) return false;
       if (fpPendingEnter || biggs.isReaching()) return false;
@@ -6378,9 +6421,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const now = roomBehind(x, y, z, orbitAngle, dist * cosPitch, bounds);
         // Where he'll be in a moment counts too, so it starts coming in before he's in the doorway
         const soon = roomBehind(x + spMoving.x * 0.3, y, z + spMoving.z * 0.3, orbitAngle, dist * cosPitch, bounds);
-        const back = Math.min(now, soon);
+        let back = Math.min(now, soon);
+        let camY = desiredY;
+        if (currentFloor === 'stairs' && y < ROOF.y && Math.abs(biggs.root.position.x - sx) < STAIRS.wide) [back, camY] = upTheStairwell(back, camY);
         spReach = THREE.MathUtils.damp(spReach, back, spReach > now ? 18 : back < spReach ? 8 : 3.5, dt);
-        spCamPos.set(spSmoothedPivot.x + Math.sin(orbitAngle) * spReach, desiredY, spSmoothedPivot.z + Math.cos(orbitAngle) * spReach);
+        spCamPos.set(spSmoothedPivot.x + Math.sin(orbitAngle) * spReach, camY, spSmoothedPivot.z + Math.cos(orbitAngle) * spReach);
       } else {
         // Stay clear of the solid rear concrete wall while allowing wide zoom-out in 2nd-person
         const orbitZ = spSmoothedPivot.z + Math.cos(orbitAngle) * dist * cosPitch;

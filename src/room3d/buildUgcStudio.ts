@@ -539,6 +539,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
 
   // A spoon taller than he is, leaning on the rim
   const spoon = new THREE.Group();
+  spoon.userData.navPassable = true; // it leans out over his head
   spoon.position.set(BOWL.x + BOWL.r * 0.72, milkY - 0.06, BOWL.z - 0.52);
   spoon.rotation.set(-0.06, 0.4, -0.2);
   pit.add(spoon);
