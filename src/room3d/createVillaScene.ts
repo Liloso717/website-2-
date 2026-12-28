@@ -33,7 +33,7 @@ import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallSchedule } from '../services/liveSchedule';
 import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
-import { BOARD, BOWL, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
+import { BOARD, BOWL, POOL, SQUAD_BATTLE, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -119,6 +119,8 @@ export interface VillaSceneController {
   goToSchedule: (part: 'calendar' | 'map') => void;
   /** Biggs heads into the UGC studio, or straight to one of its props */
   goToStudio: (set?: StudioSet) => void;
+  /** Sits him down in the man cave with a controller; onPickGame fires once he's on the sofa */
+  playGames: () => void;
   /** Off whatever prop he's on */
   leaveStudioSet: () => void;
   /** A picture of what's on screen now, without the icons, ready to save. Null if it can't be taken. */
@@ -163,6 +165,8 @@ export interface VillaSceneOptions {
   onOpenPage?: (page: VillaPage, item?: string) => void;
   /** Opens the sleek in-room Museum / W Club TV viewer right over the live 3D villa */
   onOpenExhibit?: (exhibit: VillaExhibitSelection) => void;
+  /** Biggs is on the man cave's sofa with a controller, ready for a game */
+  onPickGame?: () => void;
   /** Someone tapped a billboard or sign */
   onOpenAd?: (spaceId: VillaAdSpaceId) => void;
   /** Opens one of his socials */
@@ -1274,6 +1278,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let folderOut = 0;
   /** On his way to a prop in the studio */
   let actComing: StudioSet | null = null;
+  /** He's on his way to the sofa to play a game */
+  let gameNext = false;
   /** What he's doing on it: `step` counts through its moves, then stays at the end */
   let act: { set: StudioSet; step: number; t: number; from: THREE.Vector3; fromYaw: number; since: number } | null = null;
   let atSchedule: 'coming' | 'there' | null = null;
@@ -1743,6 +1749,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     emitStateSnapshot(true);
   }
 
+  function pickUpController() {
+    biggs.setHeldProp(villa.studio.gamePad, villa.studio.gamePadGrip);
+    villa.studio.setGaming(true);
+    options.onPickGame?.();
+  }
+
+  function playGames() {
+    if (act?.set === 'cave' && !STUDIO_SETS.cave.moves[act.step]) {
+      pickUpController();
+      return;
+    }
+    goToStudio('cave');
+    gameNext = true;
+  }
+
   /** Puts down whatever the act had him holding or running. He's still on the prop until he walks off. */
   function endAct() {
     if (!act) return;
@@ -1751,6 +1772,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (set === 'lift') {
       biggs.setHeldProp(null);
       villa.studio.setLifting(false);
+    }
+    if (set === 'cave') {
+      biggs.setHeldProp(null);
+      villa.studio.setGaming(false);
     }
     if (set === 'selfie') biggs.setPhoneOut(false);
     if (set === 'treadmill') villa.studio.setRunning(false);
@@ -1806,6 +1831,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (!next) {
         if (act.set === 'treadmill') villa.studio.setRunning(true);
         emitStateSnapshot(true);
+        if (gameNext) {
+          gameNext = false;
+          pickUpController();
+        }
       }
       return;
     }
@@ -2044,6 +2073,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     releasePhone();
     mirrorWait = null; // any new destination cancels a mirror visit
     actComing = null;
+    gameNext = false;
     const path: Waypoint[] = [];
     const stepOff = act ? STUDIO_SETS[act.set].stand : null;
     endAct();
@@ -2955,6 +2985,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['camera', 'Giant donut', 'Selfie at the donut', studioStand('selfie'), [-1.05, 1.86, -2.16]],
       ['camera', 'Giant cereal bowl', 'Sit in the cereal', studioStand('cereal'), [BOWL.x, 1.25, BOWL.z]],
       ['sofa', 'Man cave', 'Chill in the man cave', studioStand('cave'), [-1.62, 1.42, -0.3]],
+      ['gamepad', SQUAD_BATTLE, 'Play games', new THREE.Vector3(-1.28, LOWER_Y, -1.62), [-0.98, 2.24, -0.76]],
       ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.15, 5.18, 0.44]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
   ).flatMap(([icon, name, label, stand, at]) => {
@@ -3393,6 +3424,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return true;
       }
       if (rawAction === 'studio') {
+        if (label === SQUAD_BATTLE) {
+          playGames();
+          return true;
+        }
         goToStudio(obj.userData.villaTo as StudioSet);
         return true;
       }
@@ -5748,6 +5783,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     showScheduleDay: villa.scheduleWall.showDay,
     goToSchedule,
     goToStudio,
+    playGames,
     leaveStudioSet,
     takePhoto,
     goToMuseum: () => {

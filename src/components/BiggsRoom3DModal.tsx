@@ -12,6 +12,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Gamepad2,
   Minus,
   Monitor,
   Music2,
@@ -82,6 +83,7 @@ import {
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
+import { IRON_MERIDIAN_URL, VillaGamePicker } from './room/VillaGamePicker';
 import { BiggsSocialDeviceOverlay, type VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
 import { GlassStarLoader } from './GlassStarLoader';
 import type { BookMeGroupId, BookMePresetItem, TourModalProps } from './tour/types';
@@ -169,6 +171,10 @@ const LookbookStudio = lazyWithRetry(() =>
   import('../dressup/components/LookbookStudio').then((m) => ({
     default: m.LookbookStudio,
   }))
+);
+
+const SquadBattleGame = lazyWithRetry(() =>
+  import('./room/SquadBattleGame').then((m) => ({ default: m.SquadBattleGame }))
 );
 
 const JobOutfitPicker = lazyWithRetry(() =>
@@ -531,17 +537,25 @@ export function BiggsRoom3DModal({
   }, [onTriggerHaptic]);
   const [studioPhotoOpen, setStudioPhotoOpen] = useState(false);
   const [lookbookOpen, setLookbookOpen] = useState(false);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null;
+  /** Orange vs Purple, played from the man cave's sofa */
+  const [squadBattleOpen, setSquadBattleOpen] = useState(false);
+  /** He's on the sofa with the controller, picking what to play */
+  const [gamePickerOpen, setGamePickerOpen] = useState(false);
+  const closeSquadBattle = useCallback(() => {
+    onTriggerHaptic?.(6);
+    setSquadBattleOpen(false);
+  }, [onTriggerHaptic]);
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || squadBattleOpen || gamePickerOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen || squadBattleOpen || gamePickerOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
   }, [fullPanelOpen, onFullPanelChange]);
-  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen;
+  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen || squadBattleOpen;
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
   }, [pauseVillaScene]);
@@ -1060,6 +1074,16 @@ export function BiggsRoom3DModal({
         setActiveAudioDevice(null);
         setPage({ id, item });
       },
+      onPickGame: () => {
+        onTriggerHaptic?.(12);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setActiveExhibit(null);
+        setActiveAudioDevice(null);
+        setBiggsMenu(null);
+        setGamePickerOpen(true);
+      },
       onOpenDay: (dateKey) => {
         onTriggerHaptic?.(8);
         playIpodSound('select');
@@ -1511,6 +1535,8 @@ export function BiggsRoom3DModal({
         else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
         else if (adSpace) setAdSpace(null);
+        else if (squadBattleOpen) closeSquadBattle();
+        else if (gamePickerOpen) setGamePickerOpen(false);
         else closeDressUp();
       }
       return;
@@ -1652,6 +1678,17 @@ export function BiggsRoom3DModal({
         setLookbookOpen(false);
         setCareerNotice(null);
         setCareerTab('jobs');
+      },
+    },
+    {
+      id: 'games',
+      label: 'Play games',
+      icon: Gamepad2,
+      onPick: () => {
+        setClothingHudActive(false);
+        setActivityMode('showroom');
+        setCameraPreset('mancave');
+        controllerRef.current?.playGames();
       },
     },
     {
@@ -2360,6 +2397,16 @@ export function BiggsRoom3DModal({
         ) : !hudHidden ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
+            {snapshot.studioSet === 'cave' && !anglesOpen && (
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.playGames()}
+                className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
+              >
+                <Gamepad2 className="w-5 h-5" />
+                Play games
+              </button>
+            )}
             {snapshot.studioSet && !anglesOpen && (
               <StudioCamera
                 onShoot={() => controllerRef.current?.takePhoto() ?? Promise.resolve(null)}
@@ -2627,6 +2674,34 @@ export function BiggsRoom3DModal({
               }}
             />
           </div>
+        </div>
+      )}
+
+      {/* PICK A GAME: BIGGS IS ON THE SOFA WITH THE CONTROLLER */}
+      {gamePickerOpen && (
+        <VillaGamePicker
+          onStarWarfare={() => {
+            onTriggerHaptic?.(10);
+            setGamePickerOpen(false);
+            setSquadBattleOpen(true);
+          }}
+          onIronMeridian={() => {
+            onTriggerHaptic?.(10);
+            window.location.assign(IRON_MERIDIAN_URL);
+          }}
+          onClose={() => {
+            onTriggerHaptic?.(6);
+            setGamePickerOpen(false);
+          }}
+        />
+      )}
+
+      {/* STARWARFARE: ORANGE VS PURPLE, FROM THE MAN CAVE'S SOFA */}
+      {squadBattleOpen && (
+        <div className="fixed inset-0 z-50">
+          <Suspense fallback={<div className="w-full h-full bg-[#2A1B4A]" />}>
+            <SquadBattleGame onTriggerHaptic={onTriggerHaptic} onClose={closeSquadBattle} />
+          </Suspense>
         </div>
       )}
 

@@ -38,6 +38,8 @@ export interface HandGrip {
   right?: THREE.Vector3;
   /** Holding a pen in his left hand: how far across the page it is, 0 to 1. His eyes go to it. */
   penAt?: number;
+  /** He keeps hold of it sitting down too, like a game controller */
+  seated?: boolean;
 }
 
 export interface HeldGarmentRenderSpec {
@@ -2217,7 +2219,7 @@ export function buildBiggsCharacter(
     const isMoving = currentClip === 'walk' || currentClip === 'climb';
     const isPhoneActive = phoneOut || phoneStowing;
     const wantedPropReach =
-      (heldProp || heldClothes) && heldGrip && (currentClip === 'holdUp' || phoneStowing || (isMoving && heldClothes)) ? 1 : 0;
+      (heldProp || heldClothes) && heldGrip && (currentClip === 'holdUp' || (heldGrip.seated && currentClip === 'lounge') || phoneStowing || (isMoving && heldClothes)) ? 1 : 0;
 
     // Smooth ease-in AND ease-out (eliminates hard arm snap when releasing props!)
     if (wantedPropReach) {

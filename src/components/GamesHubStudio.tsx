@@ -3,18 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Suspense, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Brain,
   Building2,
   ChevronRight,
+  Gamepad2,
   Gift,
   ListOrdered,
   Shirt,
+  Swords,
   TrendingUp,
   Zap,
 } from 'lucide-react';
 import { ListenerProfile, ModalType } from '../types';
 import { CLUB_QUESTS, LISTENER_TASKS } from '../services/community';
+import { IRON_MERIDIAN_URL } from './room/VillaGamePicker';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const SquadBattleGame = lazyWithRetry(() =>
+  import('./room/SquadBattleGame').then((m) => ({ default: m.SquadBattleGame }))
+);
 
 export type GamesStudioSection = 'tasks' | 'race' | 'trivia' | 'top10';
 
@@ -40,6 +50,7 @@ export function GamesHubStudio({
   onNavigateModal,
   onTriggerHaptic,
 }: GamesHubStudioProps) {
+  const [starWarfareOpen, setStarWarfareOpen] = useState(false);
   const tasksFill = Math.min(
     100,
     Math.round((completedTaskCount / Math.max(1, LISTENER_TASKS.length)) * 100)
@@ -141,6 +152,69 @@ export function GamesHubStudio({
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 transition-colors shrink-0" />
           </div>
         </button>
+
+        {/* StarWarfare: the same game Biggs plays in the 3D House */}
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(8);
+            setStarWarfareOpen(true);
+          }}
+          className="group sm:col-span-2 rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+              style={{ background: 'linear-gradient(135deg, #FF7A1A 0%, #FF7A1A 38%, #8B3DFF 62%, #8B3DFF 100%)' }}
+            >
+              <Swords className="w-5 h-5" strokeWidth={2.4} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                StarWarfare
+              </h3>
+              <p className="text-xs text-slate-500 truncate">
+                Lead Biggs and the Orange squads against Purple
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden min-[400px]:inline text-[13px] font-bold text-violet-700">
+              Play Now
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-violet-700 transition-colors shrink-0" />
+          </div>
+        </button>
+
+        {/* Iron Meridian: its own page, because it's a big game */}
+        <a
+          href={IRON_MERIDIAN_URL}
+          onClick={() => onTriggerHaptic(8)}
+          className="group sm:col-span-2 rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+              style={{ background: 'linear-gradient(145deg, #2F5F80 0%, #0F1D2C 100%)' }}
+            >
+              <Gamepad2 className="w-5 h-5" strokeWidth={2.4} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                Iron Meridian
+              </h3>
+              <p className="text-xs text-slate-500 truncate">
+                Fly, fight and lead your squads. Best sideways
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden min-[400px]:inline text-[13px] font-bold text-sky-800">
+              Play Now
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-sky-800 transition-colors shrink-0" />
+          </div>
+        </a>
 
         {/* Tasks */}
         <button
@@ -304,6 +378,23 @@ export function GamesHubStudio({
           </div>
         </button>
       </div>
+
+      {/* Fills the screen, over the club window and the music bar */}
+      {starWarfareOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[200]" onClick={(e) => e.stopPropagation()}>
+            <Suspense fallback={<div className="w-full h-full bg-[#2A1B4A]" />}>
+              <SquadBattleGame
+                onTriggerHaptic={onTriggerHaptic}
+                onClose={() => {
+                  onTriggerHaptic(6);
+                  setStarWarfareOpen(false);
+                }}
+              />
+            </Suspense>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
