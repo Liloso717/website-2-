@@ -69,6 +69,8 @@ export const POOL = { x0: -6.52, x1: -4.3, z0: -3.55, z1: -1.95, rim: 0.6, water
 export const PIT = { x0: -6.52, x1: -4.72, z0: -0.95, z1: 0.95, rim: 0.6, balls: 0.42 };
 export const BOARD = { x: -4.35, z: 0.3, y: 1.17, tip: -5.35 };
 export const BOWL = { x: -2.98, z: -0.62, r: 0.58 };
+/** The man cave's sofa, looking at the TV on the wall it shares with the shop */
+export const CAVE_SOFA = { x: -1.94, z: -0.76 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 
 /** The wall of mirrors: what they span */
@@ -697,10 +699,10 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const rug = add(new THREE.PlaneGeometry(1.42, 1.12), turf, -1.6, FLOOR + 0.008, -0.98, cave);
   rug.rotation.x = -Math.PI / 2;
   rug.receiveShadow = true;
-  // Sofa along the front wall, facing the room, with the screen beside it
+  // Sofa facing the screen
   const sofa = new THREE.Group();
-  sofa.position.set(-1.62, FLOOR, -0.38);
-  sofa.rotation.y = Math.PI;
+  sofa.position.set(CAVE_SOFA.x, FLOOR, CAVE_SOFA.z);
+  sofa.rotation.y = Math.PI / 2;
   cave.add(sofa);
   soft(1.3, 0.2, 0.68, 0.05, leather, 0, 0.16, 0, sofa);
   [-0.27, 0.27].forEach((x) => {
@@ -838,9 +840,9 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
       )
     );
   };
-  throwDie(0.42, -2.12, FLOOR + 0.21, -0.98, 0.3, 4);
-  throwDie(0.42, -1.07, FLOOR + 0.21, -0.98, -0.3, 2);
-  throwDie(0.3, -1.08, FLOOR + 0.57, -0.98, 0.5, 5);
+  throwDie(0.42, -1.24, FLOOR + 0.21, -0.38, 0.3, 4);
+  throwDie(0.42, -1.19, FLOOR + 0.21, -1.3, -0.3, 2);
+  throwDie(0.3, -1.2, FLOOR + 0.57, -1.3, 0.5, 5);
 
   // =========================================================
   // DISCO BALL
