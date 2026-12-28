@@ -46,7 +46,7 @@ const START: SquadHud = {
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const TONE: Record<Team, string> = { orange: 'text-[#FFB072]', purple: 'text-[#CDB0FF]' };
 
-/** StarWarfare: Orange vs Purple on the man cave's screen, with Biggs leading Orange. */
+/** StarWarfare: Orange vs Purple in Biggs's backyard, with Biggs leading Orange. */
 export const SquadBattleGame: React.FC<SquadBattleGameProps> = ({ onTriggerHaptic, onClose }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<SquadBattle | null>(null);
@@ -330,7 +330,7 @@ export const SquadBattleGame: React.FC<SquadBattleGameProps> = ({ onTriggerHapti
                   <p className="mt-2.5 text-[15px] font-semibold text-white/90">
                     {phase === 'failed'
                       ? 'The game couldn’t start on this device. Close it and try again.'
-                      : `Orange squads against Purple squads, and Biggs leads Orange. First to ${WIN_SCORE} takedowns wins.`}
+                      : `Orange against Purple in the backyard, and Biggs leads Orange. First to ${WIN_SCORE} takedowns wins.`}
                   </p>
                 </>
               )}

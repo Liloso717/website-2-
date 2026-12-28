@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { buildBiggsJoints, loadBiggsBody } from '../room3d/biggsBody';
 import { softBox } from '../room3d/softBox';
-import { Joiner } from './arena';
+import { Joiner } from './shapes';
 
 export type Team = 'orange' | 'purple';
 

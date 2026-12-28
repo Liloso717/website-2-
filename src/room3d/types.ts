@@ -61,7 +61,8 @@ export type CameraPreset =
   | 'selfie'
   | 'cereal'
   | 'mancave'
-  | 'truck';
+  | 'truck'
+  | 'backyard';
 
 /** The props Biggs can shoot content on in the UGC studio */
 export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave';
@@ -111,6 +112,8 @@ export interface RoomSceneStateSnapshot {
   readingWall?: boolean;
   /** The studio prop he's on, ready to be photographed */
   studioSet?: StudioSet | null;
+  /** He's out the back door, in the yard */
+  inYard?: boolean;
   usingPhone?: boolean;
   phoneUnlocked?: boolean;
   writingBooking?: boolean;

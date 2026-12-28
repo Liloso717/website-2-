@@ -33,7 +33,8 @@ import type { BioSocialMetrics } from '../services/socialStats';
 import type { WallSchedule } from '../services/liveSchedule';
 import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
-import { BOARD, BOWL, POOL, SQUAD_BATTLE, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
+import { BACK_DOOR, OUTSIDE_Z, SQUAD_BATTLE, YARD_EDGE_Z, YARD_SPOT } from './buildBackyard';
+import { BOARD, BOWL, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -119,7 +120,7 @@ export interface VillaSceneController {
   goToSchedule: (part: 'calendar' | 'map') => void;
   /** Biggs heads into the UGC studio, or straight to one of its props */
   goToStudio: (set?: StudioSet) => void;
-  /** Sits him down in the man cave for StarWarfare; onOpenSquadBattle fires once he's on the sofa */
+  /** Walks him out the back door for StarWarfare; onOpenSquadBattle fires once he's on the field. Again on the way there: no wait */
   playSquadBattle: () => void;
   /** Off whatever prop he's on */
   leaveStudioSet: () => void;
@@ -165,7 +166,7 @@ export interface VillaSceneOptions {
   onOpenPage?: (page: VillaPage, item?: string) => void;
   /** Opens the sleek in-room Museum / W Club TV viewer right over the live 3D villa */
   onOpenExhibit?: (exhibit: VillaExhibitSelection) => void;
-  /** Biggs is on the man cave's sofa, ready to play StarWarfare */
+  /** Biggs is out on the field, ready to play StarWarfare */
   onOpenSquadBattle?: () => void;
   /** Someone tapped a billboard or sign */
   onOpenAd?: (spaceId: VillaAdSpaceId) => void;
@@ -433,6 +434,15 @@ const STUDIO_STOP: PoseTarget = {
   facingY: 0.1,
   clip: 'showroom',
   label: 'In the UGC studio',
+};
+
+/** Out the back door and through the orange gate, looking down the field */
+const YARD_STOP: PoseTarget = {
+  floor: 'downstairs',
+  pos: new THREE.Vector3(YARD_SPOT[0], LOWER_Y, YARD_SPOT[1]),
+  facingY: Math.PI,
+  clip: 'showroom',
+  label: 'Out back in the yard',
 };
 
 const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
@@ -763,6 +773,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     target: new THREE.Vector3(-4.52, 1.0, 3.16),
     fit: [3.5, 3],
   },
+  // From over the far fence, with the back of the house behind the field
+  backyard: {
+    pos: new THREE.Vector3(-4.6, 9.6, -27),
+    target: new THREE.Vector3(-0.2, 1.7, -9.2),
+    fit: [10.6, 9.4],
+  },
   hero: {
     pos: new THREE.Vector3(-12.2, 9.6, 15.8),
     target: new THREE.Vector3(-0.2, 2.35, 0.55),
@@ -1036,7 +1052,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   sunLight.shadow.bias = -0.0004;
   sunLight.shadow.normalBias = 0.02;
   sunLight.shadow.radius = 2.5;
-  scene.add(sunLight);
+  scene.add(sunLight, sunLight.target);
+  /** Where the shadows are drawn: round the house, or out over the backyard */
+  let sunOver = 0;
 
   const rimLight = new THREE.DirectionalLight(0xdbeaff, 0.48);
   rimLight.position.set(14, 10, -12);
@@ -1278,8 +1296,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let folderOut = 0;
   /** On his way to a prop in the studio */
   let actComing: StudioSet | null = null;
-  /** He's on his way to the sofa to play StarWarfare */
+  /** He's on his way out back to play StarWarfare */
   let squadBattleNext = false;
+  let wasInYard = false;
   /** What he's doing on it: `step` counts through its moves, then stays at the end */
   let act: { set: StudioSet; step: number; t: number; from: THREE.Vector3; fromYaw: number; since: number } | null = null;
   let atSchedule: 'coming' | 'there' | null = null;
@@ -1714,7 +1733,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const inMuseum = () => currentFloor === 'upstairs' && biggs.root.position.x < MUSEUM_EDGE_X;
   /** The studio is left of this, through the doorway behind the stairs */
   const STUDIO_EDGE_X = -0.55;
-  const inStudio = () => biggs.root.position.y < 1.85 && biggs.root.position.x < STUDIO_EDGE_X;
+  /** Out the back door */
+  const inYard = () => biggs.root.position.y < 1.85 && biggs.root.position.z < OUTSIDE_Z;
+  const inStudio = () => biggs.root.position.y < 1.85 && biggs.root.position.x < STUDIO_EDGE_X && !inYard();
 
   /** Sends him to one of the studio's props, where he climbs on, jumps in or picks it up. */
   function goToStudio(set?: StudioSet) {
@@ -1750,12 +1771,42 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   function playSquadBattle() {
-    if (act?.set === 'cave' && !STUDIO_SETS.cave.moves[act.step]) {
-      options.onOpenSquadBattle?.();
+    if (squadBattleNext) {
+      // Asked again on the way there: he's on the field already
+      waypoints = [];
+      currentFloor = arrivalFloor = 'downstairs';
+      biggs.root.position.copy(YARD_STOP.pos);
+      biggs.root.rotation.y = arrivalFacingY = YARD_STOP.facingY;
+      biggs.playClip(YARD_STOP.clip, 0.1);
+      openSquadBattle();
       return;
     }
-    goToStudio('cave');
+    goToYard();
     squadBattleNext = true;
+    emitStateSnapshot(true);
+  }
+
+  function openSquadBattle() {
+    squadBattleNext = false;
+    emitStateSnapshot(true);
+    options.onOpenSquadBattle?.();
+  }
+
+  /** Sends him through the shop and out the back door */
+  function goToYard() {
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    restoreTakenLockerBay();
+    holdingItemSpec = null;
+    holdingItemFlipped = false;
+    inspectedItemLabel = null;
+    highlightedLockerBayIndex = -1;
+    biggs.setHeldGarment(null);
+    activityMode = 'showroom';
+    targetPose = 'showroom';
+    activePose = 'showroom';
+    buildPathTo(YARD_STOP);
+    if (povMode === 'third-person') triggerCameraPreset('backyard');
+    emitStateSnapshot(true);
   }
 
   /** Puts down whatever the act had him holding or running. He's still on the prop until he walks off. */
@@ -1821,10 +1872,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (!next) {
         if (act.set === 'treadmill') villa.studio.setRunning(true);
         emitStateSnapshot(true);
-        if (squadBattleNext) {
-          squadBattleNext = false;
-          options.onOpenSquadBattle?.();
-        }
       }
       return;
     }
@@ -2411,6 +2458,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (atSchedule === 'there') return 'Checking the live calendar';
     if (act) return STUDIO_SETS[act.set].label;
     if (waypoints.length === 0 && inStudio()) return STUDIO_STOP.label;
+    if (squadBattleNext) return 'Heading out back for StarWarfare';
+    if (inYard()) return YARD_STOP.label;
     if (waypoints.length > 0) {
       if (pendingPickup) {
         return `Walking over to grab ${pendingPickup.label}`;
@@ -2480,13 +2529,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       holdingBookingFolder: holdingFolder,
       readingWall: readingWall(),
       studioSet: act && !STUDIO_SETS[act.set].moves[act.step] ? act.set : null,
+      inYard: inYard(),
       usingPhone,
       writingBooking: writing,
       tryingOnItemId,
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.povMode}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.inYard}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -2602,6 +2652,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return;
     }
 
+    // The yard is a walk away, through the back door
+    if (preset === 'backyard') {
+      if (!inYard()) goToYard();
+      return;
+    }
+
     // 2. Room, spot, and room-corner presets reframe cleanly inside 1st or 2nd POV
     const p: CameraView =
       preset === 'showroom' && getAspect() < 0.8 ? SHOWROOM_PHONE_VIEW : CAMERA_PRESETS[preset];
@@ -2615,6 +2671,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const needsRelocate =
         currentFloor !== targetFloor ||
         presetInLeftWing !== biggsInLeftWing ||
+        inYard() ||
         Math.hypot(biggs.root.position.x - p.target.x, biggs.root.position.z - p.target.z) > 4.2;
 
       if (needsRelocate) {
@@ -2802,7 +2859,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const bz = biggs.root.position.z;
         camTransition = {
           startPos: camera.position.clone(),
-          endPos: new THREE.Vector3(bx + 0.6, by + 2.2, bz + 4.8),
+          endPos: new THREE.Vector3(bx + 0.6, by + 2.2, bz + (inYard() ? -4.8 : 4.8)),
           startTarget: controls.target.clone(),
           endTarget: new THREE.Vector3(bx, by + 1.38, bz + 0.2),
           startZoom: camera.zoom,
@@ -2853,7 +2910,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const bz = biggs.root.position.z;
         camTransition = {
           startPos: camera.position.clone(),
-          endPos: new THREE.Vector3(bx + 0.85, by + 2.05, bz + 5.2),
+          endPos: new THREE.Vector3(bx + 0.85, by + 2.05, bz + (inYard() ? -5.2 : 5.2)),
           startTarget: controls.target.clone(),
           endTarget: new THREE.Vector3(bx, by + 1.15, bz),
           startZoom: camera.zoom,
@@ -2952,6 +3009,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** The billboard goes with the roof, and can't be tapped while that's hidden */
   const tappable = () =>
     cutawayEnabled ? villa.interactables.filter((o) => o !== villa.adSpaces.billboard) : villa.interactables;
+  /** Out back, the house's own things are behind a wall */
+  const inReach = () =>
+    yardInView() ? tappable().filter((o) => o.userData.villaAction === 'yard') : tappable();
   const prop = (label: string) => villa.interactables.find((o) => o.userData.villaLabel === label);
   const studioStand = (set: StudioSet) => new THREE.Vector3(STUDIO_SETS[set].stand[0], LOWER_Y, STUDIO_SETS[set].stand[1]);
   const markers = (
@@ -2975,7 +3035,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['camera', 'Giant donut', 'Selfie at the donut', studioStand('selfie'), [-1.05, 1.86, -2.16]],
       ['camera', 'Giant cereal bowl', 'Sit in the cereal', studioStand('cereal'), [BOWL.x, 1.25, BOWL.z]],
       ['sofa', 'Man cave', 'Chill in the man cave', studioStand('cave'), [-1.62, 1.42, -0.3]],
-      ['gamepad', SQUAD_BATTLE, 'Play StarWarfare', new THREE.Vector3(-1.28, LOWER_Y, -1.62), [-0.98, 2.24, -0.76]],
+      ['door', BACK_DOOR, 'Go out back', new THREE.Vector3(0.12, LOWER_Y, -3.25), [0.12, 1.75, -3.5]],
+      ['swords', SQUAD_BATTLE, 'Play StarWarfare', YARD_STOP.pos, [YARD_STOP.pos.x, 3.15, -7.15]],
       ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.15, 5.18, 0.44]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
   ).flatMap(([icon, name, label, stand, at]) => {
@@ -3050,16 +3111,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     const closeEnough = isPerspectivePov() || markersZoomShown;
     const reading = readingWall();
+    const yardShown = yardInView();
     markers.forEach((m, i) => {
       const { sprite } = m;
       const sameFloor = m.stand.y > 1.8 === biggs.root.position.y > 1.8;
       // The studio is full of them, so they only show from inside it
       const forStudio = m.target.userData.villaAction === 'studio';
+      const forYard = m.target.userData.villaLabel === SQUAD_BATTLE;
       const shown =
         !reading &&
         !navigatingCam &&
         handsFree &&
-        closeEnough &&
+        (closeEnough || (forYard && yardShown)) &&
+        forYard === yardShown &&
         (!isPerspectivePov() || sameFloor) &&
         forStudio === studioInView();
       sprite.material.opacity = THREE.MathUtils.lerp(sprite.material.opacity, shown ? 0.92 : 0, Math.min(1, dt * 8));
@@ -3305,6 +3369,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const studioInView = () => {
     if (isPerspectivePov()) return inStudio();
     const { x, y, z } = controls.target;
+    if (yardInView()) return (studioVisHold = false);
     if (studioVisHold) {
       studioVisHold = x < STUDIO_EDGE_X + 0.5 && y < 2.9 && z < 1.9 && camera.zoom > 1.1;
     } else {
@@ -3312,6 +3377,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     return studioVisHold;
   };
+
+  /** The view is out in the backyard */
+  const yardInView = () =>
+    isPerspectivePov() ? inYard() : controls.target.z < -5 || (inYard() && camera.position.z < controls.target.z);
 
   /** The same for the museum upstairs (with smooth hysteresis) */
   const museumInView = () => {
@@ -3356,7 +3425,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'mailbox'
         | 'tv'
         | 'museumBench'
-        | 'studio';
+        | 'studio'
+        | 'yard';
       const label = String(obj.userData.villaLabel || 'Showroom');
       if (rawAction === 'pc') {
         openStudioPc();
@@ -3414,11 +3484,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return true;
       }
       if (rawAction === 'studio') {
-        if (label === SQUAD_BATTLE) {
-          playSquadBattle();
-          return true;
-        }
         goToStudio(obj.userData.villaTo as StudioSet);
+        return true;
+      }
+      if (rawAction === 'yard') {
+        if (label === SQUAD_BATTLE) playSquadBattle();
+        else goToYard();
         return true;
       }
       if (rawAction === 'exhibit') {
@@ -3693,10 +3764,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // There's a wall between the shop and the studio, so a tap in one can't reach the other
     const inRoom = studioInView();
     const shopSide = isPerspectivePov() || controls.target.x > 0;
+    const outBack = yardInView();
     const furnHit = raycaster
-      .intersectObjects(tappable(), true)
+      .intersectObjects(inReach(), true)
       .find(({ point }: { point: THREE.Vector3 }) =>
-        point.y > 3.3 || (point.x < STUDIO_EDGE_X ? inRoom || !shopSide : !inRoom)
+        outBack || point.y > 3.3 || (point.x < STUDIO_EDGE_X ? inRoom || !shopSide : !inRoom)
       );
     const biggsHit = povMode === 'first-person' ? undefined : raycaster.intersectObject(biggs.root, true)[0];
     if (biggsHit && (!furnHit || biggsHit.distance < furnHit.distance + 0.6)) {
@@ -3908,7 +3980,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     targetSunColor.setHex(pal.sunColor);
     sunLight.color.lerp(targetSunColor, lerpRate);
     sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, pal.sunIntensity * weatherDim, lerpRate);
+    const over = yardInView() ? -10.5 : 0;
+    if (over !== sunOver) {
+      sunLight.position.z += over - sunOver;
+      sunLight.target.position.z = sunOver = over;
+      if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
+    }
     targetSunPos.set(...pal.sunPos);
+    targetSunPos.z += sunOver;
     sunLight.position.lerp(targetSunPos, lerpRate);
 
     targetRimColor.setHex(pal.rimColor);
@@ -4277,7 +4356,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const floor: NavFloor = currentFloor === 'downstairs' ? 'downstairs' : 'upstairs';
     const stuck = !nav.isOpen(floor, at.x, at.z);
     const x = THREE.MathUtils.clamp(nextX, -6.45, 5.2);
-    const z = THREE.MathUtils.clamp(nextZ, -3.4, 1.35);
+    const z = THREE.MathUtils.clamp(nextZ, floor === 'downstairs' ? YARD_EDGE_Z : -3.4, 1.35);
     if (stuck ? x > 0.9 || nav.isOpen(floor, x, z) : nav.isOpen(floor, x, z)) {
       at.x = x;
       at.z = z;
@@ -4304,7 +4383,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     for (const bend of [0, 0.45, -0.45, 0.85, -0.85]) {
       const reach = step * Math.cos(bend);
       const x = THREE.MathUtils.clamp(at.x + Math.sin(yaw + bend) * reach, -6.45, 5.2);
-      const z = THREE.MathUtils.clamp(at.z + Math.cos(yaw + bend) * reach, -3.4, 1.35);
+      const z = THREE.MathUtils.clamp(at.z + Math.cos(yaw + bend) * reach, floor === 'downstairs' ? YARD_EDGE_Z : -3.4, 1.35);
       // Through his own eyes he stops a step short, or the wall fills the screen
       const ahead = povMode === 'first-person' ? 0.3 : 0;
       const clear = !ahead || nav.isOpen(floor, x + Math.sin(yaw + bend) * ahead, z + Math.cos(yaw + bend) * ahead);
@@ -4497,8 +4576,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // Screens that play the reel. It only runs while one of them is in sight
   const reelScreens = [
     { at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum, isShopTv: false },
-    { at: new THREE.Vector3(4.92, 2.62, -2.62), inRoom: () => currentFloor === 'downstairs' && !inStudio(), isShopTv: true }, // right shop TV
-    { at: new THREE.Vector3(1.38, 2.62, -2.58), inRoom: () => currentFloor === 'downstairs' && !inStudio(), isShopTv: true }, // left shop TV
+    { at: new THREE.Vector3(4.92, 2.62, -2.62), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // right shop TV
+    { at: new THREE.Vector3(1.38, 2.62, -2.58), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // left shop TV
     { at: new THREE.Vector3(-0.9, 1.62, -0.76), inRoom: inStudio, isShopTv: false }, // the man cave's
   ];
   const reelSpot = new THREE.Vector3();
@@ -4673,7 +4752,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         // Keep free-panning anchored around the villa compound so the house never flies offscreen
         const cx = THREE.MathUtils.clamp(controls.target.x, -9.5, 9.5);
         const cy = THREE.MathUtils.clamp(controls.target.y, 0.35, 7.6);
-        const cz = THREE.MathUtils.clamp(controls.target.z, -7.5, 8.5);
+        const cz = THREE.MathUtils.clamp(controls.target.z, -17, 8.5);
         targetClampDelta.set(cx - controls.target.x, cy - controls.target.y, cz - controls.target.z);
         if (targetClampDelta.lengthSq() > 1e-8) {
           controls.target.add(targetClampDelta);
@@ -4783,6 +4862,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       updatePc(dt);
       updateFolder(dt);
       updateAct(dt, elapsed);
+      if (squadBattleNext && Math.abs(diff) < 0.2) openSquadBattle();
       if (atSchedule && scheduleViewChanged && !fpPendingEnter) goToSchedule(schedulePart);
       if (atSchedule === 'coming' && waypoints.length === 0) {
         atSchedule = 'there';
@@ -4833,6 +4913,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         activityMode === 'showroom' &&
         currentFloor === 'downstairs' &&
         !inStudio() &&
+        !inYard() &&
         !holdingItemSpec &&
         !holdingFolder &&
         !pendingPickup &&
@@ -4852,6 +4933,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           }
         }
       }
+    }
+
+    // Through the back door either way, the view goes round to the side he's on
+    if (inYard() !== wasInYard) {
+      wasInYard = !wasInYard;
+      const behind = camera.position.z < controls.target.z;
+      if (povMode === 'third-person' && !camTransition && behind !== wasInYard) {
+        triggerCameraPreset(wasInYard ? 'backyard' : 'showroom');
+      }
+      emitStateSnapshot();
     }
 
     followSteering(dt);
@@ -4966,7 +5057,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const nextX = biggs.root.position.x + Math.sin(fpYawOffset) * walkStep;
         const nextZ = biggs.root.position.z + Math.cos(fpYawOffset) * walkStep;
         // The shop is open plan. Anywhere else, or on the way out of it, he goes round things
-        const toStudio = nextX < 0.95 && (nextZ < -2.75 || biggs.root.position.x < 0.75);
+        const toStudio = inYard() || nextX < 0.95 && (nextZ < -2.75 || biggs.root.position.x < 0.75);
         if (currentFloor === 'downstairs' && !toStudio) {
           biggs.root.position.x = THREE.MathUtils.clamp(nextX, 0.75, 5.25);
           biggs.root.position.z = THREE.MathUtils.clamp(nextZ, nextX < 1.1 ? -3.4 : -2.75, 1.35);
@@ -5018,7 +5109,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         .normalize();
 
       fpEyePos.add(povPanOffset);
-      fpEyePos.z = Math.max(fpEyePos.z, -3.55);
+      // His face stays out of the back wall, unless he's in its doorway or past it
+      if (biggs.root.position.z > -3.42) fpEyePos.z = Math.max(fpEyePos.z, -3.55);
 
       fpCamera.position.lerp(fpEyePos, 1 - Math.exp(-14 * dt));
       fpEyeTarget.copy(fpCamera.position).addScaledVector(fpLookDir, 2.5);
@@ -5037,7 +5129,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (fpFocusProbeTimer >= 0.125) {
         fpFocusProbeTimer = 0;
         raycaster.setFromCamera(centerNdc, fpCamera);
-        const hits = raycaster.intersectObjects(tappable(), true);
+        const hits = raycaster.intersectObjects(inReach(), true);
         let nextLabel: string | null = null;
         if (hits.length > 0 && hits[0].distance < 4.8) {
           let o: THREE.Object3D | null = hits[0].object;
@@ -5149,7 +5241,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         spSmoothedPivot.y + 0.1 + Math.sin(fpPitchOffset) * dist
       );
       // Stay clear of the solid rear concrete wall while allowing wide zoom-out in 2nd-person
-      const desiredZ = Math.max(-3.55, spSmoothedPivot.z + Math.cos(orbitAngle) * dist * cosPitch);
+      const orbitZ = spSmoothedPivot.z + Math.cos(orbitAngle) * dist * cosPitch;
+      const desiredZ = inYard() ? Math.min(-4.25, orbitZ) : Math.max(-3.55, orbitZ);
       spCamPos.set(desiredX, desiredY, desiredZ);
       if (inStudio() && spOrbitDist < 3.1) {
         // Inside the studio's walls when zoomed in close
@@ -5262,7 +5355,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // 7. Project nearest visible 3D Shop TV screen into exact CSS matrix3d for 100% synced live TV video
     if (options.onShopTvScreenUpdate) {
       const canSeeShowroomTv = isPerspectivePov()
-        ? currentFloor === 'downstairs' && !inStudio()
+        ? currentFloor === 'downstairs' && !inStudio() && !inYard()
         : (controls.target.y < 3.25 || cutawayEnabled) && camera.position.z > -2.35;
 
       let bestArea = 0;
@@ -5469,7 +5562,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setPovMode: (mode) => {
       if (atSchedule && mode !== povMode) scheduleViewChanged = true;
       applyPovMode(mode, true);
-      if (mode === 'third-person' && inStudio()) triggerCameraPreset(act ? STUDIO_SETS[act.set].preset : 'ugc');
+      if (mode === 'third-person' && inYard()) triggerCameraPreset('backyard');
+      else if (mode === 'third-person' && inStudio()) triggerCameraPreset(act ? STUDIO_SETS[act.set].preset : 'ugc');
     },
     setShowroomCatalog: (items) => {
       const gen = ++lockerCatalogGen;
@@ -5816,7 +5910,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (waypoints.length === 0) biggs.playClip(arrivalClip, 0.28);
       showroomFocusHoldTimer = 10;
       if (povMode === 'third-person') {
-        triggerCameraPreset(inMuseum() ? 'photos' : inStudio() ? 'ugc' : currentFloor === 'downstairs' ? 'showroom' : 'upstairs');
+        triggerCameraPreset(inYard() ? 'backyard' : inMuseum() ? 'photos' : inStudio() ? 'ugc' : currentFloor === 'downstairs' ? 'showroom' : 'upstairs');
       }
       emitStateSnapshot(true);
     },

@@ -12,7 +12,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Gamepad2,
+  Swords,
   Minus,
   Monitor,
   Music2,
@@ -536,7 +536,7 @@ export function BiggsRoom3DModal({
   }, [onTriggerHaptic]);
   const [studioPhotoOpen, setStudioPhotoOpen] = useState(false);
   const [lookbookOpen, setLookbookOpen] = useState(false);
-  /** Orange vs Purple, played from the man cave's sofa */
+  /** Orange vs Purple, played out in the backyard */
   const [squadBattleOpen, setSquadBattleOpen] = useState(false);
   const closeSquadBattle = useCallback(() => {
     onTriggerHaptic?.(6);
@@ -655,6 +655,12 @@ export function BiggsRoom3DModal({
     holdingItemFlipped: false,
     tryingOnItemId: null,
   });
+  // The view follows him through the back door, so the room picker does too
+  const { inYard } = snapshot;
+  useEffect(() => {
+    if (inYard) setCameraPreset('backyard');
+    else setCameraPreset((prev) => (prev === 'backyard' ? 'showroom' : prev));
+  }, [inYard]);
 
   // Live Career computed values
   const careerLive = useMemo(() => regenEnergy(career, careerNow), [career, careerNow]);
@@ -1679,11 +1685,11 @@ export function BiggsRoom3DModal({
     {
       id: 'squads',
       label: 'StarWarfare',
-      icon: Gamepad2,
+      icon: Swords,
       onPick: () => {
         setClothingHudActive(false);
         setActivityMode('showroom');
-        setCameraPreset('mancave');
+        setCameraPreset('backyard');
         controllerRef.current?.playSquadBattle();
       },
     },
@@ -2393,13 +2399,13 @@ export function BiggsRoom3DModal({
         ) : !hudHidden ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
-            {snapshot.studioSet === 'cave' && !anglesOpen && (
+            {snapshot.inYard && !anglesOpen && (
               <button
                 type="button"
                 onClick={() => controllerRef.current?.playSquadBattle()}
                 className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
               >
-                <Gamepad2 className="w-5 h-5" />
+                <Swords className="w-5 h-5" />
                 Play StarWarfare
               </button>
             )}
@@ -2500,6 +2506,7 @@ export function BiggsRoom3DModal({
         projectedScreenRef={shopTvProjectedElRef}
         suppressMiniVisual={Boolean(
           hudHidden ||
+            snapshot.inYard ||
             dressUp ||
             booking ||
             quickBooking ||
@@ -2673,7 +2680,7 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
-      {/* STARWARFARE: ORANGE VS PURPLE, FROM THE MAN CAVE'S SOFA */}
+      {/* STARWARFARE: ORANGE VS PURPLE, OUT IN THE BACKYARD */}
       {squadBattleOpen && (
         <div className="fixed inset-0 z-50">
           <Suspense fallback={<div className="w-full h-full bg-[#2A1B4A]" />}>

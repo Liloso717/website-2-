@@ -5,12 +5,12 @@
 
 import * as THREE from 'three';
 import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
-import { buildArena, FIELD, TEAM_HEX } from './arena';
+import { buildArena, FIELD } from './arena';
 import { createFieldNav } from './fieldNav';
 import { loadFighterKit, type FighterKit, type FighterModel, type Team } from './fighters';
 
 /**
- * StarWarfare: three orange squads against three purple squads, four to a squad, with Biggs leading
+ * StarWarfare, in Biggs's backyard: three orange squads against three purple squads, four to a squad, with Biggs leading
  * Orange A. First side to WIN_SCORE takedowns wins, or whoever is ahead when the clock runs out.
  */
 
@@ -817,4 +817,3 @@ export function createSquadBattle({ container, onHud, onCall, onHaptic }: SquadB
   };
 }
 
-export { TEAM_HEX };

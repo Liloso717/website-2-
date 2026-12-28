@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -19,8 +20,8 @@ const CELL = 0.12;
 /** Half of Biggs's width, comfortable clearance without artificially sealing wide walkways */
 const BODY = 0.13;
 const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; y: number }> = {
-  // The shop, plus the UGC studio on the left, reached by the strip of floor behind the stairs
-  downstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4, y: 0.06 },
+  // The shop, plus the UGC studio on the left and the backyard, reached by the strip of floor behind the stairs
+  downstairs: { x0: -6.45, x1: 5.25, z0: YARD_EDGE_Z, z1: 1.4, y: 0.06 },
   // The loft, plus the museum on the left, reached by the strip of floor behind the stairs
   upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4, y: 3.6 },
 };
@@ -33,6 +34,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-0.80, -0.52, -2.72, 1.55], // wall between shop and studio, with wide rear doorway
     [-3.3, -0.52, -0.04, 1.55], // front door recess
     [-6.9, -3.2, 1.12, 1.55], // studio front glass
+    ...YARD_SOLID, // back wall, and the cover in the yard
   ],
   upstairs: [
     [-0.35, 0.72, -2.82, 1.55], // stairwell, leaving a wide open aisle beside the loft sofa

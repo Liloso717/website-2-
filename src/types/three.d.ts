@@ -1,5 +1,6 @@
 declare module 'three' {
   export class Object3D {
+    static DEFAULT_UP: Vector3;
     [key: string]: any;
     position: Vector3;
     rotation: any;
@@ -34,6 +35,8 @@ declare module 'three' {
     material: TMaterial;
     isMesh: boolean;
   }
+
+  export class Bone extends Object3D {}
 
   export class Skeleton {
     constructor(bones: Object3D[], boneInverses?: Matrix4[]);
@@ -233,6 +236,7 @@ declare module 'three' {
   export class TextureLoader {
     constructor(...args: any[]);
     setCrossOrigin(crossOrigin: string): this;
+    loadAsync(url: string): Promise<any>;
     load(
       url: string,
       onLoad?: (texture: Texture) => void,
@@ -340,6 +344,7 @@ declare module 'three' {
   export class BufferGeometry {
     [key: string]: any;
     constructor(...args: any[]);
+    dispose(): void;
   }
 
   export class BoxGeometry extends BufferGeometry {
@@ -414,6 +419,7 @@ declare module 'three' {
   export const ClampToEdgeWrapping: any;
   export const LinearFilter: any;
   export const LinearMipmapLinearFilter: any;
+  export const PCFShadowMap: any;
   export const PCFSoftShadowMap: any;
   export const RGBAFormat: any;
   export const UnsignedByteType: any;

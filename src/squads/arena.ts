@@ -5,15 +5,17 @@
 
 import * as THREE from 'three';
 import { softBox } from '../room3d/softBox';
+import { Joiner, lathe, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from './shapes';
 
 /**
- * The field for StarWarfare: a turf pitch between two stages, orange at the near end and purple at the
- * far end, with festival speakers, planters and low walls to fight around. Everything that stands still is
+ * The field for StarWarfare, out back at Biggs's house: a turf pitch with the house behind the orange end and
+ * a stage at the purple end, fenced in down both sides, with festival speakers, planters and low walls to fight around. Everything that stands still is
  * merged into a few meshes so a phone draws it in a handful of calls.
  */
 
+const _c = new THREE.Color();
+
 export const FIELD = { w: 32, l: 54 };
-export const TEAM_HEX = { orange: 0xff7a1a, purple: 0x8b3dff } as const;
 
 /** Something you can't walk or shoot through. `r` makes it round. */
 export interface Block {
@@ -30,103 +32,6 @@ export interface Arena {
   /** Light from the sky, for shiny things */
   skyScene: THREE.Scene;
   dispose: () => void;
-}
-
-type Tint = [number, number, number];
-
-const _c = new THREE.Color();
-const tint = (hex: number, k = 1): Tint => {
-  _c.set(hex);
-  return [_c.r * k, _c.g * k, _c.b * k];
-};
-
-/** Same numbers every visit, so the field never changes shape */
-function seeded(seed: number): () => number {
-  let s = seed;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
-/** Collects shapes with their own color and joins them into one geometry */
-export class Joiner {
-  private parts: { geo: THREE.BufferGeometry; color: Tint; shade?: (y: number) => number }[] = [];
-
-  add(geo: THREE.BufferGeometry, color: Tint, shade?: (y: number) => number): void {
-    this.parts.push({ geo: geo.index ? geo.toNonIndexed() : geo, color, shade });
-    if (geo.index) geo.dispose();
-  }
-
-  build(): THREE.BufferGeometry {
-    const total = this.parts.reduce((n, p) => n + p.geo.getAttribute('position').count, 0);
-    const pos = new Float32Array(total * 3);
-    const nor = new Float32Array(total * 3);
-    const col = new Float32Array(total * 3);
-    let o = 0;
-    this.parts.forEach(({ geo, color, shade }) => {
-      const p = geo.getAttribute('position');
-      pos.set(p.array as Float32Array, o * 3);
-      nor.set(geo.getAttribute('normal').array as Float32Array, o * 3);
-      for (let i = 0; i < p.count; i++) {
-        const k = shade ? shade(p.getY(i)) : 1;
-        col[(o + i) * 3] = color[0] * k;
-        col[(o + i) * 3 + 1] = color[1] * k;
-        col[(o + i) * 3 + 2] = color[2] * k;
-      }
-      o += p.count;
-      geo.dispose();
-    });
-    this.parts = [];
-    const out = new THREE.BufferGeometry();
-    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    return out;
-  }
-}
-
-const lathe = (points: [number, number][], seg = 24) =>
-  new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), seg);
-
-/** A soft, uneven clump covered in small pointed leaves */
-function leaves(rand: () => number, r: number, detail = 3, cover = 150): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(r, detail);
-  const p = geo.getAttribute('position');
-  const v = new THREE.Vector3();
-  const a = rand() * 9;
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    const bump =
-      Math.sin(v.x * 9 + a) * Math.cos(v.y * 8 - a) * 0.09 + Math.sin(v.z * 17 + v.x * 13 + a) * Math.sin(v.y * 19 + a) * 0.08;
-    v.multiplyScalar(r * (1 + bump) * 0.93);
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  // Rounded shading underneath, then the leaves on top
-  const pos = Array.from(p.array as Float32Array);
-  const nor = Array.from(geo.getAttribute('normal').array as Float32Array);
-  const n = new THREE.Vector3();
-  const side = new THREE.Vector3();
-  const tip = new THREE.Vector3();
-  const mid = new THREE.Vector3();
-  for (let i = 0; i < cover; i++) {
-    n.set(rand() * 2 - 1, rand() * 1.5 - 0.5, rand() * 2 - 1).normalize();
-    side.set(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).cross(n).normalize();
-    tip.crossVectors(n, side).addScaledVector(n, 0.55 + rand() * 0.6).normalize();
-    const len = r * (0.22 + rand() * 0.14);
-    v.copy(n).multiplyScalar(r * 0.92);
-    mid.copy(v).addScaledVector(tip, len * 0.45);
-    const end = v.clone().addScaledVector(tip, len);
-    const a1 = mid.clone().addScaledVector(side, len * 0.24);
-    const b1 = mid.clone().addScaledVector(side, -len * 0.24);
-    [v, a1, end, v, end, b1].forEach((q) => pos.push(q.x, q.y, q.z));
-    for (let k = 0; k < 6; k++) nor.push(n.x + side.x * (k < 3 ? 0.35 : -0.35), n.y + 0.2, n.z + side.z * (k < 3 ? 0.35 : -0.35));
-  }
-  geo.dispose();
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
-  return out;
 }
 
 function paintTurf(ground: { w: number; l: number }, seal: number): HTMLCanvasElement {
@@ -254,8 +159,6 @@ export function buildArena(lite: boolean): Arena {
   const teal = tint(0x0f5257);
   const gold = tint(0xc99a3c);
   const dark = tint(0x1b1d22);
-  const place = (geo: THREE.BufferGeometry, x: number, y: number, z: number, turn = 0) =>
-    geo.applyMatrix4(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
   const lay = (x: number, z: number, turn: number, dx: number, dz: number): [number, number] => [
     x + Math.cos(turn) * dx + Math.sin(turn) * dz,
     z - Math.sin(turn) * dx + Math.cos(turn) * dz,
@@ -364,8 +267,8 @@ export function buildArena(lite: boolean): Arena {
   both((x, z) => column(x, z), 12.4, 18.4);
   half.forEach((make) => make());
 
-  // ---------- a stage at each end ----------
-  [1, -1].forEach((side) => {
+  // ---------- a stage at the purple end ----------
+  [-1].forEach((side) => {
     const z = side * (FIELD.l / 2 + 6.4);
     const color = side > 0 ? tint(TEAM_HEX.orange, 1.9) : tint(TEAM_HEX.purple, 2.2);
     solid.add(place(softBox(18, 0.9, 5, 0.12, 3), 0, 0.45, z), dark);
@@ -400,6 +303,72 @@ export function buildArena(lite: boolean): Arena {
       }
   });
 
+  // ---------- Biggs's house behind the orange end, seen from the back ----------
+  const hz = FIELD.l / 2 + 5.4;
+  const stucco = tint(0xcfc8bb);
+  const slate = tint(0x3a3d45);
+  const frame = tint(0x1b1f26);
+  const lit = tint(0xffc987, 1.05);
+  const slab = (w: number, h: number, d: number, x: number, y: number, z: number, color: Tint, to = solid) =>
+    to.add(place(softBox(w, h, d, Math.min(w, h, d) * 0.2, 1), x, y, z), color);
+  slab(25, 0.3, 4.4, 0, 0.12, hz - 1.6, tint(0xb9b2a6)); // patio
+  slab(22, 5, 7, 0, 2.6, hz + 3.5, stucco);
+  slab(22, 4.6, 6.8, 0, 7.7, hz + 3.6, tint(0xe3ddd1));
+  slab(22.8, 0.5, 8, 0, 5.15, hz + 3.2, slate);
+  slab(23.4, 0.4, 8.6, 0, 10.15, hz + 3.2, slate);
+  /** Lit glass in a dark frame. x runs left to right as you face the house */
+  const glazing = (x: number, y: number, w: number, h: number, panes: number) => {
+    slab(w + 0.3, h + 0.3, 0.16, x, y, hz - 0.02, frame);
+    const pw = w / panes;
+    for (let i = 0; i < panes; i++) {
+      const px = x - w / 2 + pw * (i + 0.5);
+      glow.add(place(new THREE.PlaneGeometry(pw - 0.12, h - 0.12).rotateY(Math.PI), px, y, hz - 0.12), lit, (gy) => 0.42 + 0.5 * THREE.MathUtils.clamp((gy - (y - h / 2)) / h, 0, 1));
+      // Curtains and a rail, so it reads as a room
+      slab(0.16, h - 0.16, 0.05, px - pw / 2 + 0.2, y, hz - 0.14, tint(0x8d6a4a));
+    }
+    slab(w, 0.07, 0.07, x, y - h * 0.08, hz - 0.16, frame);
+  };
+  glazing(0, 2.05, 4.4, 3.3, 3); // the back door
+  glazing(-7, 2.5, 5, 2.1, 3);
+  glazing(7, 2.5, 5, 2.1, 3);
+  glazing(-7.6, 7.3, 4.2, 2.4, 2);
+  glazing(7.6, 7.3, 4.2, 2.4, 2);
+  slab(6, 0.18, 1.7, 0, 4.1, hz - 0.8, frame); // awning
+  glow.add(place(softBox(5.6, 0.05, 0.05, 0.02, 1), 0, 3.99, hz - 1.6), tint(TEAM_HEX.orange, 2));
+  [-3.3, 3.3].forEach((x) => {
+    slab(0.22, 0.7, 0.22, x, 2.7, hz - 0.14, frame);
+    glow.add(place(new THREE.SphereGeometry(0.17, 14, 10), x, 2.7, hz - 0.3), tint(0xffb066, 1.7));
+  });
+  const signArt = paintGameSign();
+  const signMap = new THREE.CanvasTexture(signArt);
+  signMap.colorSpace = THREE.SRGBColorSpace;
+  signMap.anisotropy = 4;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.86).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: signMap }));
+  sign.position.set(0, 5.2, hz - 1.02);
+  slab(4.8, 1.04, 0.2, 0, 5.2, hz - 0.9, frame);
+  group.add(sign);
+
+  // ---------- wood fence with string lights down both sides ----------
+  for (const side of [-1, 1]) {
+    const x = side * (FIELD.w / 2 + 2.3);
+    const from = -FIELD.l / 2 - 5;
+    const bays = 16;
+    const bay = (FIELD.l + 10) / bays;
+    for (let i = 0; i <= bays; i++) {
+      const z = from + i * bay;
+      slab(0.24, 2.5, 0.24, x, 1.25, z, frame);
+      if (i % 4 === 0) slab(0.12, 4.6, 0.12, x, 2.3, z, frame);
+      if (i === bays) continue;
+      for (let k = 0; k < 7; k++) slab(0.09, 0.28, bay - 0.2, x, 0.3 + k * 0.33, z + bay / 2, tint(0x9a6b43, 0.82 + rand() * 0.36));
+    }
+    for (let span = 0; span < bays / 4; span++)
+      for (let k = 0; k < 14; k++) {
+        const t = (k + 0.5) / 14;
+        const z = from + (span + t) * bay * 4;
+        glow.add(place(new THREE.SphereGeometry(0.1, 8, 6), x, 4.5 - 4 * t * (1 - t) * 0.9, z), tint(z > 0 ? 0xffc07a : 0xc9a2ff, 1.7));
+      }
+  }
+
   // ---------- hedge and palms round the outside ----------
   for (const side of [-1, 1]) {
     for (let z = -FIELD.l / 2; z <= FIELD.l / 2; z += 0.95) {
@@ -409,45 +378,7 @@ export function buildArena(lite: boolean): Arena {
     for (let i = 0; i < 6; i++) {
       const x = side * (FIELD.w / 2 + 3.4 + rand() * 1.6);
       const z = -FIELD.l / 2 + 3 + (i * (FIELD.l - 6)) / 5 + (rand() - 0.5) * 3;
-      const h = 6.4 + rand() * 2.4;
-      const lean = (rand() - 0.5) * 1.6;
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(x, 0, z),
-        new THREE.Vector3(x + lean * 0.2, h * 0.4, z),
-        new THREE.Vector3(x + lean, h, z + lean * 0.3),
-      ]);
-      const trunk = new THREE.TubeGeometry(curve, 26, 0.2, 10);
-      const tp = trunk.getAttribute('position');
-      for (let k = 0; k < tp.count; k++) tp.setY(k, tp.getY(k) + Math.sin(Math.floor(k / 11) * 2.1) * 0.03);
-      trunk.computeVertexNormals();
-      solid.add(trunk, tint(0x8a6a4a), (y) => 0.7 + 0.3 * Math.abs(Math.sin(y * 6)));
-      const top = curve.getPoint(1);
-      const fronds = 13;
-      for (let f = 0; f < fronds; f++) {
-        const a = (f / fronds) * Math.PI * 2 + rand() * 0.3;
-        const len = 2.7 + rand() * 0.7;
-        const rise = 0.5 + rand() * 0.6;
-        const verts: number[] = [];
-        const steps = 13;
-        const at = (t: number) => new THREE.Vector3(Math.cos(a) * len * t, rise * Math.sin(t * 2.2) - t * t * 1.9, Math.sin(a) * len * t).add(top);
-        const across = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-        for (let s = 1; s < steps; s++) {
-          const p = at(s / steps);
-          const q = at(Math.min(1, (s + 1.5) / steps));
-          const wide = Math.sin(Math.min(1, (s / steps) * 1.15) * Math.PI) * 0.62 + 0.08;
-          [-1, 1].forEach((d) => {
-            const tip = q.clone().addScaledVector(across, d * wide).add(new THREE.Vector3(0, -wide * 0.45, 0));
-            const root2 = at((s + 0.7) / steps);
-            const tri = d > 0 ? [p, tip, root2] : [p, root2, tip];
-            tri.forEach((v) => verts.push(v.x, v.y, v.z));
-          });
-        }
-        const frond = new THREE.BufferGeometry();
-        frond.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
-        frond.computeVertexNormals();
-        green.add(frond, tint(0x5a9a45, 0.8 + rand() * 0.4));
-      }
-      for (let n = 0; n < 4; n++) solid.add(place(new THREE.SphereGeometry(0.13, 10, 8), top.x + Math.cos(n * 1.6) * 0.22, top.y - 0.16, top.z + Math.sin(n * 1.6) * 0.22), tint(0x6b4a2c));
+      palm(rand, solid, green, x, z, 6.4 + rand() * 2.4, 1);
     }
   }
 
@@ -607,7 +538,8 @@ export function buildArena(lite: boolean): Arena {
       grass.dispose();
       seen.forEach((x) => x.dispose());
       turf.dispose();
-      art.width = art.height = 0;
+      signMap.dispose();
+      art.width = art.height = signArt.width = signArt.height = 0;
     },
   };
 }

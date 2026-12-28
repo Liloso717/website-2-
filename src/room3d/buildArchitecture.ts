@@ -7,6 +7,7 @@ import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
 import crewCoverUrl from '../assets/images/lookbook/crew-small.webp';
 import issueCoverUrl from '../assets/images/lookbook/cover-small.webp';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
+import { BACK_DOOR, buildBackyard, SQUAD_BATTLE, wallWithDoorway, type BackyardHandle } from './buildBackyard';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
 import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
@@ -44,7 +45,8 @@ export interface InteractiveZoneHit {
     | 'jewelry'
     | 'ad'
     | 'mailbox'
-    | 'studio';
+    | 'studio'
+    | 'yard';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
   to?: string;
@@ -80,6 +82,8 @@ export interface VillaArchitectureHandle {
   museum: MuseumHandle;
   cornerTv: CornerTvHandle;
   studio: UgcStudioHandle;
+  /** Out the back door, where he plays StarWarfare */
+  backyard: BackyardHandle;
   videoReel: VideoReelHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
@@ -447,8 +451,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(showroomFloor);
 
   // Back wall: Iconic Navy "Biggs" Monogram Feature Wall!
-  const backShowroomWall = shadowBox(6.4, 3.18, 0.24, monogramWallMat, 2.6, 1.61, -3.76, true, true);
-  cutawayWallsGroup.add(backShowroomWall);
+  // With the back door in it, behind the stairs
+  cutawayWallsGroup.add(...wallWithDoorway(monogramWallMat, 2.6, 1.61, -3.76, 6.4, 3.18, 0.24));
   // Right-back partial concrete corner wall (matches right pillar in IMG_4312)
   cutawayWallsGroup.add(shadowBox(0.32, 3.18, 1.25, concreteMidMat, 5.76, 1.61, -3.15));
 
@@ -1073,6 +1077,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     tagInteractable(object, { action: 'studio', label, to: set }, interactables)
   );
   group.add(studio.group);
+  const backyard = buildBackyard();
+  tagInteractable(backyard.door, { action: 'yard', label: BACK_DOOR }, interactables);
+  tagInteractable(backyard.gate, { action: 'yard', label: SQUAD_BATTLE }, interactables);
+  group.add(backyard.group);
+  cutawayWallsGroup.add(backyard.facade);
   // Concrete side cheek wall framing balcony & upstairs glass
   cutawayWallsGroup.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));
   // Frameless glass balcony balustrade (matching IMG_4312!)
@@ -1461,6 +1470,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     museum,
     cornerTv,
     studio,
+    backyard,
     videoReel,
     audioProps,
     lockerBays,

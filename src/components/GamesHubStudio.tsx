@@ -172,7 +172,7 @@ export function GamesHubStudio({
                 StarWarfare
               </h3>
               <p className="text-xs text-slate-500 truncate">
-                Lead Biggs and the Orange squads against Purple
+                Orange against Purple in Biggs’s backyard
               </p>
             </div>
           </div>

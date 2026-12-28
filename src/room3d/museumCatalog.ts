@@ -467,6 +467,7 @@ export const VILLA_CAMERA_ZONES: VillaZoneGroup[] = [
       { id: 'front', label: 'Front', zone: 'outside' },
       { id: 'above', label: 'Above', zone: 'outside' },
       { id: 'cars', label: 'Driveway', zone: 'outside' },
+      { id: 'backyard', label: 'Backyard', zone: 'outside' },
       { id: 'billboard', label: 'Billboard', zone: 'outside' },
       { id: 'street-sign', label: 'Street Sign', zone: 'outside' },
       { id: 'mailbox', label: 'Mailbox', zone: 'outside' },
