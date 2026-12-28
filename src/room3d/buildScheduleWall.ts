@@ -74,8 +74,7 @@ export const CARD_WIDTH = { calendar: 0.205, map: 0.33 };
 export type ScheduleTap =
   | { kind: 'day'; dateKey: string }
   | { kind: 'turned' }
-  | { kind: 'note'; id: string }
-  /** A city on the list under the map */
+  /** A city's note or pin on the map, or its line in the list under it */
   | { kind: 'place'; id: string }
   | { kind: 'map' }
   | null;
@@ -91,6 +90,12 @@ export interface ScheduleWallHandle {
   showDay: (dateKey: string | null) => void;
   /** What was tapped at this point in the world. Taps on the arrows turn the page. */
   tap: (point: THREE.Vector3) => ScheduleTap;
+  /** The city at this point of the map. Null between them, and off the map */
+  cityAt: (point: THREE.Vector3) => string | null;
+  /** Rings a city's pin and outlines its note. Null clears it */
+  showCity: (id: string | null) => void;
+  /** Where to look to see a city's pin and note, in the world, and how much of the wall that takes. The whole map for null */
+  cityView: (id: string | null, middle: THREE.Vector3) => { wide: number; tall: number };
   /** Keeps a card off the wall until Biggs has put it up. It can be asked before the card exists. */
   holdCard: (id: string) => void;
   /** A copy of the card for him to carry, `width` metres across. Null if there's no such card. */
@@ -462,13 +467,49 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
   mapNotes.add(notesMesh, pinHeads);
   map.add(mapNotes);
 
+  // Round the city that's being looked at
+  const picked = new THREE.Group();
+  picked.visible = false;
+  const pickedMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, side: THREE.DoubleSide });
+  const pickedRing = new THREE.Mesh(new THREE.RingGeometry(0.024, 0.034, 36), pickedMat);
+  const pickedEdge = new THREE.Mesh(new THREE.PlaneGeometry(NOTE_W * UNIT + 0.03, NOTE_H * UNIT + 0.03), pickedMat);
+  pickedEdge.matrixAutoUpdate = false;
+  picked.add(pickedRing, pickedEdge);
+  map.add(picked);
+  let pickedCity: string | null = null;
+  let pickedFor = 0;
+
   /** Map units to metres on the map */
   const toMap = (x: number, y: number) => ({ x: (x - SVG_W / 2) * UNIT, y: MAP_TOTAL / 2 - MAP_BAR - y * UNIT });
   const land = CONTINENT_POLYGONS.map((p) => new Path2D(ringToPath(p.ring)));
   const borders = COUNTRY_BORDER_STENCILS.map((line) => new Path2D(polylineToPath(line)));
   const states = STATE_BORDER_STENCILS.map((line) => new Path2D(polylineToPath(line)));
   /** Notes as they hang now, the last one on top */
-  let hung: { id: string; x: number; y: number; pin: { x: number; y: number } }[] = [];
+  let hung: { id: string; x: number; y: number; pin: { x: number; y: number }; at?: THREE.Matrix4 }[] = [];
+  const markCity = () => {
+    const note = hung.find((n) => n.id === pickedCity);
+    picked.visible = Boolean(note);
+    if (!note) return;
+    const pin = toMap(note.pin.x, note.pin.y);
+    pickedRing.position.set(pin.x, pin.y, 0.0605);
+    pickedEdge.visible = Boolean(note.at);
+    if (!note.at) return;
+    pickedEdge.matrix.copy(note.at).multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.0004));
+  };
+  const cityNear = (x: number, y: number, reach: number) =>
+    [...hung].reverse().find((n) => x > n.x - 4 && x < n.x + NOTE_W + 4 && y > n.y - 4 && y < n.y + NOTE_H + 4) ??
+    [...hung].sort((a, b) => Math.hypot(x - a.pin.x, y - a.pin.y) - Math.hypot(x - b.pin.x, y - b.pin.y)).find((n) => Math.hypot(x - n.pin.x, y - n.pin.y) < reach);
+  /** The city at a spot on the map or the list under it, in metres from the middle of the map */
+  const cityOn = (x: number, y: number, reach: number): string | null => {
+    const below = datesY + DATES_H / 2 - y;
+    if (below > 0) {
+      const headH = (DATES_HEAD / DATES_PX) * MAP.w;
+      const row = Math.floor((below - headH) / ((DATES_H - headH) / DATES_ROWS));
+      const col = THREE.MathUtils.clamp(Math.floor((x / MAP.w + 0.5) * DATES_COLS), 0, DATES_COLS - 1);
+      return (row < 0 ? undefined : listed[row * DATES_COLS + col])?.id ?? null;
+    }
+    return cityNear(x / UNIT + SVG_W / 2, (MAP_TOTAL / 2 - MAP_BAR - y) / UNIT, reach)?.id || null;
+  };
 
   // This visitor's own cards. The ones Biggs is still carrying aren't up yet.
   const cardMaker = buildBookingCards();
@@ -646,6 +687,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
       place.makeTranslation(mid.x, mid.y, 0.066 + i * 0.0006);
       place.multiply(turnBy.makeRotationZ(THREE.MathUtils.degToRad(-pins[i].tiltDeg * 0.7)));
       place.multiply(turnBy.makeRotationX(-0.09));
+      hung[i].at = place.clone();
       return { width: NOTE_W * UNIT, height: NOTE_H * UNIT, at: place.clone(), crop: gridCrop(i, NOTE_COLS, NOTE_ROWS) };
     });
     mapNotes.remove(notesMesh);
@@ -663,6 +705,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     pinHeads.count = strung.length * 2;
     pinHeads.instanceMatrix.needsUpdate = true;
     hung = strung; // cards can be tapped like the notes
+    markCity();
     hangCards();
   };
 
@@ -685,7 +728,7 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     group,
     calendar,
     map,
-    moving: [pageMesh, sheet, mapNotes, dayCards, mapCards],
+    moving: [pageMesh, sheet, mapNotes, picked, dayCards, mapCards],
     setSchedule: (next) => {
       const newCards = JSON.stringify(next.cards.slice(0, MAX_CARDS)) !== JSON.stringify(cards);
       const newPins = newCards || JSON.stringify(next.pins) !== JSON.stringify(schedule.pins);
@@ -731,20 +774,38 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
         if (day < 1 || day > days) return null;
         return { kind: 'day', dateKey: toDateKey(shown.year, shown.month, day) };
       }
-      const below = MAP.y + datesY + DATES_H / 2 - at.y;
-      if (below > 0) {
-        const headH = (DATES_HEAD / DATES_PX) * MAP.w;
-        const row = Math.floor((below - headH) / ((DATES_H - headH) / DATES_ROWS));
-        const col = THREE.MathUtils.clamp(Math.floor(((at.x - MAP.x) / MAP.w + 0.5) * DATES_COLS), 0, DATES_COLS - 1);
-        const pin = row < 0 ? undefined : listed[row * DATES_COLS + col];
-        return pin ? { kind: 'place', id: pin.id } : { kind: 'map' };
+      const id = cityOn(at.x - MAP.x, at.y - MAP.y, 40);
+      return id ? { kind: 'place', id } : { kind: 'map' };
+    },
+    cityAt: (point) => {
+      map.worldToLocal(at.copy(point));
+      return Math.abs(at.x) > MAP.w / 2 + 0.05 ? null : cityOn(at.x, at.y, 60);
+    },
+    showCity: (id) => {
+      pickedCity = id;
+      pickedFor = 0;
+      markCity();
+    },
+    cityView: (id, middle) => {
+      const note = hung.find((n) => n.id === id);
+      if (!note) {
+        middle.set(0, 0, 0.05);
+        map.localToWorld(middle);
+        return { wide: MAP.w + 0.1, tall: MAP_TOTAL + 0.1 };
       }
-      const mx = (at.x - MAP.x) / UNIT + SVG_W / 2;
-      const my = (MAP_TOTAL / 2 - MAP_BAR - (at.y - MAP.y)) / UNIT;
-      const note =
-        [...hung].reverse().find((n) => mx > n.x - 4 && mx < n.x + NOTE_W + 4 && my > n.y - 4 && my < n.y + NOTE_H + 4) ??
-        hung.find((n) => Math.hypot(mx - n.pin.x, my - n.pin.y) < 26);
-      return note ? { kind: 'note', id: note.id } : { kind: 'map' };
+      const from = toMap(Math.min(note.x, note.pin.x), Math.min(note.y, note.pin.y));
+      const to = toMap(Math.max(note.x + NOTE_W, note.pin.x), Math.max(note.y + NOTE_H, note.pin.y));
+      const wide = Math.max(1.05, to.x - from.x + 0.22);
+      const tall = Math.max(0.6, from.y - to.y + 0.2);
+      // Not past the edges of the map
+      const [reachX, reachY] = [(MAP.w - wide) / 2, (MAP_TOTAL - tall) / 2];
+      middle.set(
+        reachX > 0 ? THREE.MathUtils.clamp((from.x + to.x) / 2, -reachX, reachX) : 0,
+        reachY > 0 ? THREE.MathUtils.clamp((from.y + to.y) / 2, -reachY, reachY) : 0,
+        0.05
+      );
+      map.localToWorld(middle);
+      return { wide, tall };
     },
     holdCard: (id) => {
       held.calendar.add(id);
@@ -776,6 +837,10 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
       else showCards();
     },
     update: (dt) => {
+      if (picked.visible) {
+        pickedFor += dt;
+        pickedRing.scale.setScalar(1.12 + Math.sin(pickedFor * 4.6) * 0.2);
+      }
       if (!turn) return;
       turn.t = Math.min(1, turn.t + dt / 0.75);
       const ease = turn.t * turn.t * (3 - 2 * turn.t);

@@ -196,6 +196,17 @@ export interface VillaSceneController {
   /** Pixels of the screen left above the panel, or null when it isn't over the globe */
   setGlobeRoom: (room: number | null) => void;
   leaveGlobe: () => void;
+  /** In on a city on his tour map, or back to the whole map for null */
+  showOnMap: (placeId: string | null) => void;
+  /** Pushed along by a finger, in pixels */
+  moveMap: (dx: number, dy: number) => void;
+  /** Closer in above 1, further out below it */
+  zoomMap: (factor: number) => void;
+  /** The city at that spot on the screen, or null */
+  tapMap: (x: number, y: number) => string | null;
+  /** Pixels of the screen left above the panel, or null when it isn't over the map */
+  setMapRoom: (room: number | null) => void;
+  leaveMap: () => void;
   /** His courses from the shop, for the shelf */
   setCourses: (courses: ShopCourse[]) => void;
   /** Biggs takes out his phone; onPhoneReady fires once it's open in his hand. */
@@ -254,6 +265,8 @@ export interface VillaSceneOptions {
   onOpenLibrary?: (index: number) => void;
   /** Biggs is going to the tour globe, to that place on it if one was picked */
   onOpenGlobe?: (placeId: string | null) => void;
+  /** A city was tapped on his tour map, or the map itself */
+  onOpenMap?: (placeId: string | null) => void;
   /** The course is open in his hands, and has this many pages. Null once it's back on the shelf */
   onBookOpen?: (pages: number | null) => void;
   /** Opens one of his socials */
@@ -2220,6 +2233,117 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     spLookTarget.set(x - (viewW - across) / 2 / pixelsPerMetre, GLOBE.y + 0.05 - (viewH / 2 - (top + tall / 2)) / pixelsPerMetre, GLOBE.z);
   }
 
+  /** Up close to the tour map on his wall: the city it's in on, or null for all of it */
+  let mapVisit: { place: string | null; moved: boolean } | null = null;
+  let mapRoom: number | null = null;
+  /** What's in the middle of the part of the screen that's free, and how many pixels a metre of the wall is */
+  const mapNow = { y: 0, z: 0, scale: 160, tilt: 0 };
+  const mapMiddle = new THREE.Vector3();
+  const mapRay = new THREE.Vector3();
+  const mapPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
+  /** The close cameras glide there and back, from wherever they were */
+  const glide = { from: new THREE.Vector3(), turn: new THREE.Quaternion(), to: new THREE.Quaternion(), t: 1 };
+  function glideFromHere() {
+    glide.from.copy(fpCamera.position);
+    glide.turn.copy(fpCamera.quaternion);
+    glide.t = 0;
+  }
+  function updateGlide(dt: number) {
+    if (glide.t >= 1 || !isPerspectivePov()) return;
+    glide.t = Math.min(1, glide.t + dt * 2);
+    const t = glide.t * glide.t * (3 - 2 * glide.t);
+    glide.to.copy(fpCamera.quaternion);
+    fpCamera.position.lerpVectors(glide.from, fpCamera.position, t);
+    fpCamera.quaternion.copy(glide.turn).slerp(glide.to, t);
+  }
+
+  function openMap(placeId: string | null) {
+    if (!atSchedule || schedulePart !== 'map') goToSchedule('map');
+    if (!mapVisit) {
+      if (isPerspectivePov()) glideFromHere();
+      else {
+        // The house's camera goes in from the view it has now
+        camTransition = null;
+        controls.enabled = false;
+        setViewInside(true);
+        mapNow.y = controls.target.y;
+        mapNow.z = controls.target.z;
+        mapNow.scale = (viewH * camera.zoom) / (camera.top - camera.bottom);
+        mapNow.tilt = camera.position.y - controls.target.y;
+      }
+      mapVisit = { place: placeId, moved: false };
+      if (isPerspectivePov()) frameMap(9);
+    }
+    mapVisit.place = placeId;
+    mapVisit.moved = false;
+    villa.scheduleWall.showCity(placeId);
+    // Through his own eyes he'd be standing in front of it
+    biggs.root.visible = povMode !== 'first-person';
+    options.onOpenMap?.(placeId);
+    emitStateSnapshot(true);
+  }
+
+  function letGoOfMap() {
+    if (!mapVisit) return;
+    mapVisit = null;
+    mapRoom = null;
+    villa.scheduleWall.showCity(null);
+    biggs.root.visible = true;
+    if (isPerspectivePov()) glideFromHere();
+    else controls.enabled = true;
+  }
+
+  /** The part of the screen that's free for the map */
+  function mapSpace() {
+    const phoneScreen = getAspect() < 0.8;
+    const top = phoneScreen ? 64 : 84;
+    const room = phoneScreen ? Math.max(mapRoom ?? viewH * 0.5, viewH * 0.32) : viewH;
+    return { across: phoneScreen ? viewW : Math.max(420, viewW - 480), top, tall: Math.max(150, room - top - 8) };
+  }
+  /** As far out as it goes: the whole map */
+  const wholeMapScale = () => {
+    const { across, tall } = mapSpace();
+    const { wide, tall: high } = villa.scheduleWall.cityView(null, mapMiddle);
+    return Math.min(across / wide, tall / high);
+  };
+  /** Never off the edge of the map */
+  function keepOnMap() {
+    const { across, tall } = mapSpace();
+    const { wide, tall: high } = villa.scheduleWall.cityView(null, mapMiddle);
+    const [z, y] = [(wide - across / mapNow.scale) / 2, (high - tall / mapNow.scale) / 2].map((reach) => Math.max(0, reach));
+    mapNow.z = THREE.MathUtils.clamp(mapNow.z, mapMiddle.z - z, mapMiddle.z + z);
+    mapNow.y = THREE.MathUtils.clamp(mapNow.y, mapMiddle.y - y, mapMiddle.y + y);
+  }
+
+  /** Square on to the map, with the city as big as it goes in the room above the panel */
+  function frameMap(dt: number) {
+    if (!mapVisit) return;
+    const { across, top, tall } = mapSpace();
+    const ease = 1 - Math.exp(-6.5 * dt);
+    if (!mapVisit.moved) {
+      const { wide, tall: high } = villa.scheduleWall.cityView(mapVisit.place, mapMiddle);
+      mapNow.scale = THREE.MathUtils.lerp(mapNow.scale, Math.min(across / wide, tall / high), ease);
+      mapNow.y = THREE.MathUtils.lerp(mapNow.y, mapMiddle.y, ease);
+      mapNow.z = THREE.MathUtils.lerp(mapNow.z, mapMiddle.z, ease);
+    }
+    mapNow.tilt *= 1 - ease;
+    // Looking at the wall, right on the screen is back along it
+    const y = mapNow.y - (viewH / 2 - (top + tall / 2)) / mapNow.scale;
+    const z = mapNow.z - (viewW - across) / 2 / mapNow.scale;
+    if (isPerspectivePov()) {
+      const lens = 2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2));
+      fpCamera.position.set(mapMiddle.x + viewH / (mapNow.scale * lens), y, z);
+      fpCamera.lookAt(mapMiddle.x, y, z);
+      return;
+    }
+    const { pos, target } = CAMERA_PRESETS.map;
+    camera.position.set(pos.x, y + mapNow.tilt, z);
+    controls.target.set(target.x, y, z);
+    camera.lookAt(controls.target);
+    camera.zoom = (mapNow.scale * (camera.top - camera.bottom)) / viewH;
+    camera.updateProjectionMatrix();
+  }
+
   function releasePhone() {
     phoneWait = null;
     if (!usingPhone) return;
@@ -3130,6 +3254,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     releaseFolder(); // it goes back to its stand
     putBookBack();
     letGoOfGlobe();
+    letGoOfMap();
     releasePhone();
     mirrorWait = null; // any new destination cancels a mirror visit
     actComing = null;
@@ -3662,10 +3787,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const spCamPos = new THREE.Vector3();
   const spLookTarget = new THREE.Vector3();
 
-  /** Half the height of the calendar, the taller of the two boards on his wall */
-  const WALL_BOARD_HALF = 0.92;
-  /** What the music bar, the view buttons and the small joystick take up at the bottom of a phone */
-  const PHONE_BUTTONS = 174;
+  /** The calendar, and the map with its list of cities under it: how high the middle of each is, and half its height */
+  const WALL_BOARDS = { calendar: [5.35, 0.94], map: [4.95, 1.38] };
+  /** What's along the top and the bottom of the screen, in pixels. On a phone that's the music bar, the view buttons and the small joystick */
+  const PHONE_BARS = [68, 174];
+  const WIDE_BARS = [48, 88];
 
   /** How far in the last indoor view was. Zoomed out past that, the walls come back. */
   let insideZoom = 1.9;
@@ -3679,14 +3805,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const p: CameraView = CAMERA_PRESETS[preset];
     // The two big rooms are wider than a phone, so it looks at the part he's most likely in
     const wide = getAspect() < 0.8 && (preset === 'showroom' || preset === 'upstairs') ? 0.6 : 1;
-    const zoom = p.fit
+    let zoom = p.fit
       ? Math.min((camera.right - camera.left) / (p.fit[0] * wide), (camera.top - camera.bottom) / p.fit[1])
       : (p.zoom ?? 1) * (preset === 'hero' && getAspect() < 0.8 ? 0.94 : 1);
-    // On a phone the calendar and map sit between the top bar and the buttons, with no day or city under them
+    // The calendar and map sit between the top bar and the buttons, with no day or city under them
     let drop = 0;
-    if ((preset === 'calendar' || preset === 'map') && getAspect() < 0.8) {
-      const pixelsPerMetre = viewH / ((camera.top - camera.bottom) / zoom);
-      drop = Math.max(26, WALL_BOARD_HALF * pixelsPerMetre + PHONE_BUTTONS - viewH / 2) / pixelsPerMetre;
+    if (preset === 'calendar' || preset === 'map') {
+      const phoneScreen = getAspect() < 0.8;
+      const [middle, half] = WALL_BOARDS[preset];
+      const [above, below] = phoneScreen ? PHONE_BARS : WIDE_BARS;
+      const pixelsPerMetre = () => (viewH * zoom) / (camera.top - camera.bottom);
+      zoom *= THREE.MathUtils.clamp((viewH - above - below) / (half * 2 * pixelsPerMetre()), phoneScreen ? 0.9 : 0.8, 1);
+      drop = p.target.y - middle + Math.max(phoneScreen ? 26 : 0, half * pixelsPerMetre() + below - viewH / 2) / pixelsPerMetre();
     }
     // The tip panel comes up over the lower half, so the price goes in the upper one
     if (preset === 'in-bowl' && getAspect() < 0.8) drop = ((camera.top - camera.bottom) / zoom) * 0.12;
@@ -4265,6 +4395,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !fetchingFolder &&
       libraryVisit !== 'now' &&
       !globeVisit &&
+      !mapVisit &&
       !pendingPickup &&
       !biggs.isReaching() &&
       !usingPhone &&
@@ -4534,7 +4665,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** The calendar and map are big enough on screen to tap a day or a city */
   const canReadSchedule = () => {
-    if (isPerspectivePov()) return currentFloor === 'upstairs' && fpCamera.position.x > -0.5 && fpCamera.position.x < 3.4;
+    if (isPerspectivePov()) {
+      // Behind and Facing stand back to fit the wall in, further than he'd be able to read it from on his own
+      if (atSchedule === 'there' && watchDevice) return true;
+      return currentFloor === 'upstairs' && fpCamera.position.x > -0.5 && fpCamera.position.x < 3.4;
+    }
     const facing = Math.abs(camera.position.x - controls.target.x) > Math.abs(camera.position.z - controls.target.z);
     return facing && (camera.right - camera.left) / camera.zoom < Math.max(4.6, 5.4 * getAspect());
   };
@@ -4694,8 +4829,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const tapped = villa.scheduleWall.tap(at);
         if (tapped?.kind === 'turned') options.onPageTurn?.();
         else if (tapped?.kind === 'day') options.onOpenDay?.(tapped.dateKey);
-        else if (tapped?.kind === 'place') goToGlobe(tapped.id);
-        else if (tapped) options.onOpenPage?.('calendar', tapped.kind === 'note' ? `note:${tapped.id}` : 'map');
+        else if (tapped) openMap(tapped.kind === 'place' ? tapped.id : null);
         return true;
       }
       if (rawAction === 'studio') {
@@ -6558,7 +6692,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           const turn = arrivalFacingY - fpTargetYaw;
           fpTargetYaw += Math.atan2(Math.sin(turn), Math.cos(turn));
           fpTargetPitch = 0.02;
-          if (schedulePart === 'map' && getAspect() < 0.8) fpTargetFov = 78; // wide enough for the whole map
+          if (schedulePart === 'map' && getAspect() < 0.8) {
+            // Wide enough for the whole map, and down enough for the cities under it
+            fpTargetFov = 78;
+            fpTargetPitch = -0.13;
+          }
         } else if (povMode === 'second-person') {
           fpTargetYaw = secondPersonYaw();
         }
@@ -7097,6 +7235,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         fpCamera.updateProjectionMatrix();
       }
     }
+
+    frameMap(dt);
+    updateGlide(dt);
 
     // 5. Update day-night lighting, weather, and throttled HUD snapshot
     updateEnvironment(dt, elapsed);
@@ -7700,6 +7841,45 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (!had) return; // still on his way: he carries on over there
       arrivalClip = 'window';
       biggs.playClip('window', 0.28);
+      emitStateSnapshot(true);
+    },
+    showOnMap: (placeId) => {
+      if (!mapVisit) return openMap(placeId);
+      mapVisit.place = placeId;
+      mapVisit.moved = false;
+      villa.scheduleWall.showCity(placeId);
+    },
+    moveMap: (dx, dy) => {
+      if (!mapVisit) return;
+      mapVisit.moved = true;
+      mapNow.z += dx / mapNow.scale;
+      mapNow.y += dy / mapNow.scale;
+      keepOnMap();
+    },
+    zoomMap: (factor) => {
+      if (!mapVisit) return;
+      mapVisit.moved = true;
+      const whole = wholeMapScale();
+      mapNow.scale = THREE.MathUtils.clamp(mapNow.scale * factor, whole, whole * 4);
+      keepOnMap();
+    },
+    tapMap: (x, y) => {
+      if (!mapVisit) return null;
+      raycaster.setFromCamera(ndc.set((x / viewW) * 2 - 1, 1 - (y / viewH) * 2), isPerspectivePov() ? fpCamera : camera);
+      mapPlane.constant = -mapMiddle.x;
+      const at = raycaster.ray.intersectPlane(mapPlane, mapRay);
+      return at && villa.scheduleWall.cityAt(at);
+    },
+    setMapRoom: (room) => {
+      mapRoom = room;
+    },
+    leaveMap: () => {
+      if (!mapVisit) return;
+      letGoOfMap();
+      if (povMode === 'third-person') {
+        triggerCameraPreset('map');
+        setViewInside(true); // it never leaves the room
+      }
       emitStateSnapshot(true);
     },
     setAds: villa.adSpaces.setAds,
