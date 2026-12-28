@@ -46,7 +46,7 @@ export const VILLA_AD_SPACES: VillaAdSpace[] = [
     id: 'shop-tv',
     label: 'TV Ad',
     placement: 'Villa TV Ad',
-    where: 'On the shop TVs and the big screen by the pool, right before the show starts.',
+    where: 'On the shop TVs and the big screen by the river, right before the show starts.',
     width: 960,
     height: 540,
   },

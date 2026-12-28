@@ -35,7 +35,8 @@ import type { WallSchedule } from '../services/liveSchedule';
 import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
 import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_EDGE_Z, YARD_SPOT } from './buildBackyard';
-import { DAYBED, PATIO, PATIO_TV, STAGE, patioHeight, SWIM } from './buildPatio';
+import { DAYBED, PATIO, PATIO_TV, RIVER_STEPS, RUNWAY, STAGE, patioHeight } from './buildPatio';
+import { driftSpot, RIVER } from './buildRiver';
 import type { HandItem } from './buildHandProps';
 import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
@@ -395,6 +396,8 @@ interface StudioAct {
   /** He gets on it from the loft, not the ground floor */
   fromLoft?: boolean;
 }
+/** From the middle of the stage to the square at the end of the runway, where he poses */
+const RUNWAY_WALK = { back: -12.1, end: (RUNWAY.end.z0 + RUNWAY.end.z1) / 2 };
 const STUDIO_SETS: Record<StudioSet, StudioAct> = {
   pool: {
     stand: [-4.75, -1.44],
@@ -479,13 +482,13 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
     clip: 'lounge',
   },
   swim: {
-    stand: [-1.2, -8],
-    label: 'Floating in the pool, watching TV',
+    stand: [-1.34, -8.95],
+    label: 'Floating down the lazy river',
     preset: 'patio',
-    toast: 'Pool time',
+    toast: 'River time. Kick back',
     moves: [
-      { to: [SWIM.x1 - 0.12, SWIM.rim + 0.02, -8.1], yaw: -Math.PI / 2, seconds: 0.7, clip: 'climb', hop: 0.12 },
-      { to: [-4.38, 0.02, -8.72], yaw: Math.PI, seconds: 1, clip: 'lounge', hop: 0.45 },
+      { to: [RIVER_STEPS.edge[0], 0.1, RIVER_STEPS.edge[1]], yaw: -Math.PI / 2, seconds: 0.6, clip: 'climb', hop: 0.08 },
+      { to: [RIVER_STEPS.on[0], RIVER.water - 0.25, RIVER_STEPS.on[1]], yaw: 0, seconds: 1, clip: 'lounge', hop: 0.45 },
     ],
     clip: 'lounge',
     holds: 'drink',
@@ -512,16 +515,15 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
     holds: 'drink',
   },
   stage: {
-    stand: [-4.38, -11.85],
-    label: 'Performing on the poolside stage',
+    stand: [RUNWAY.x, RUNWAY_WALK.back],
+    label: 'Walking the runway',
     preset: 'stage',
-    toast: 'Showtime',
-    moves: [],
-    clip: 'dance',
-    holds: 'mic',
+    toast: 'Runway time',
+    moves: [{ to: [RUNWAY.x, STAGE.top, RUNWAY_WALK.end], yaw: 0, seconds: 2.9, clip: 'walk' }],
+    clip: 'fitCheck',
   },
 };
-/** Sets out by the pool, which is a different way home from the studio's */
+/** Sets out by the river, which is a different way home from the studio's */
 const POOLSIDE: StudioSet[] = ['swim', 'daybed', 'fire', 'stage'];
 /** Just inside, by the middle of the room */
 const STUDIO_STOP: PoseTarget = {
@@ -532,13 +534,13 @@ const STUDIO_STOP: PoseTarget = {
   label: 'In the UGC studio',
 };
 
-/** Out the back door, with the pool on his right */
+/** Out the back door, with the river on his right */
 const PATIO_STOP: PoseTarget = {
   floor: 'downstairs',
   pos: new THREE.Vector3(PATIO_SPOT[0], LOWER_Y, PATIO_SPOT[1]),
   facingY: Math.PI + 0.62,
   clip: 'showroom',
-  label: 'Out on the pool patio',
+  label: 'Out by the lazy river',
 };
 
 /** Out the back door and through the orange gate, looking down the field */
@@ -945,15 +947,17 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
   },
   // From just over the back door, across the water to the big screen
   patio: {
-    pos: new THREE.Vector3(-2.7, 2.75, -8.4),
-    target: new THREE.Vector3(-2.9, 0, -10.5),
-    fit: [7, 7],
+    // Nearly overhead, clear of the house, so it can go along with him down the river
+    pos: new THREE.Vector3(-1.9, 12.5, -5.1),
+    target: new THREE.Vector3(-4.3, 0.3, -9.9),
+    fit: [7.6, 8.4],
     inside: true,
   },
+  // From the front row, looking up the runway at the big screen
   stage: {
-    pos: new THREE.Vector3(-3.7, 2.7, -7.6),
-    target: new THREE.Vector3(PATIO_TV.x, 2.45, -12),
-    fit: [5.4, 5.2],
+    pos: new THREE.Vector3(-2.9, 2.35, -6.7),
+    target: new THREE.Vector3(PATIO_TV.x, 1.95, -11),
+    fit: [4.6, 5.2],
     inside: true,
   },
   daybed: {
@@ -1528,7 +1532,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let squadBattleNext = false;
   let wasInYard = false;
   /** What he's doing on it: `step` counts through its moves, then stays at the end */
-  let act: { set: StudioSet; step: number; t: number; from: THREE.Vector3; fromYaw: number; since: number } | null = null;
+  let act: { set: StudioSet; step: number; t: number; from: THREE.Vector3; fromYaw: number; since: number; /** How far down the river */ drifted?: number } | null = null;
   /** On the roof and on his feet, free to walk about: where he's been sent, if anywhere, and whether he sits down there */
   let roofWalk: { route: NavPoint[]; then: 'stand' | 'sit' | 'bar' } | null = null;
   /** What he does once he's up the steps */
@@ -2241,8 +2245,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     emitStateSnapshot(true);
   }
 
+  /** Out of the river: the closest spot on dry land that he can walk from */
+  const nearestBank = () => nav.nearest('downstairs', biggs.root.position.x, biggs.root.position.z);
+
   function leaveStudioSet() {
     if (!act) return;
+    if (act.set === 'swim') {
+      const bank = nearestBank();
+      const byField = bank.z < FIELD_EDGE_Z;
+      buildPathTo({
+        floor: 'downstairs',
+        pos: new THREE.Vector3(bank.x, groundAt('downstairs', bank.x, bank.z), bank.z),
+        facingY: biggs.root.rotation.y,
+        clip: 'showroom',
+        label: (byField ? YARD_STOP : PATIO_STOP).label,
+      });
+      if (povMode === 'third-person') triggerCameraPreset(byField ? 'backyard' : 'patio');
+      emitStateSnapshot(true);
+      return;
+    }
     const { set } = act;
     const { stand: [x, z], fromLoft } = STUDIO_SETS[set];
     if (fromLoft) {
@@ -2375,6 +2396,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         villa.studio.setLifting(true);
         biggs.setHeldProp(villa.studio.dumbbell, villa.studio.dumbbellGrip);
       }
+      if (set === 'swim') villa.backyard.patio.setFloat(...RIVER_STEPS.on, 0, 0);
       if (set === 'selfie') biggs.setPhoneOut(true);
       if (set === 'cave') {
         villa.studio.setGaming(true);
@@ -2435,7 +2457,32 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       root.position.y = moves[1].to[1] + villa.studio.float.position.y - (POOL.water + 0.05);
       arrivalFacingY = 0.75 + Math.sin(elapsed * 0.35) * 0.22;
     } else if (act.set === 'swim') {
-      root.position.y = moves[1].to[1] + villa.backyard.patio.float.position.y - (SWIM.water + 0.04);
+      // Off with the current, round the end of the runway and then the field, for as long as he likes
+      const pace = 0.85 * THREE.MathUtils.smoothstep(act.drifted ?? 0, -1.2, 1.5);
+      act.drifted = (act.drifted ?? 0) + pace * dt;
+      const yaw = driftSpot(act.drifted, root.position);
+      root.position.y = moves[1].to[1] + Math.sin(elapsed * 1.3) * 0.02;
+      root.rotation.y += shortestAngleDelta(root.rotation.y, yaw) * Math.min(1, dt * 2);
+      arrivalFacingY = root.rotation.y;
+      villa.backyard.patio.setFloat(root.position.x, root.position.z, root.rotation.y, Math.sin(elapsed * 1.3) * 0.02);
+    } else if (act.set === 'stage') {
+      // Holds his pose, walks back, turns, and comes down again
+      const { back, end } = RUNWAY_WALK;
+      const leg = Math.abs(back - end) / 1.35;
+      const t = act.since;
+      const walking = (from: number, to: number, k: number, yaw: number) => {
+        root.position.set(RUNWAY.x, STAGE.top, THREE.MathUtils.lerp(from, to, k));
+        arrivalFacingY = yaw;
+        biggs.playClip('walk', 0.22);
+        biggs.setMotionHints(0.64, 0);
+      };
+      if (t < 3.4) biggs.playClip('fitCheck', 0.3);
+      else if (t < 3.4 + leg) walking(end, back, (t - 3.4) / leg, Math.PI);
+      else if (t < 4.6 + leg) {
+        arrivalFacingY = 0;
+        biggs.playClip('showroom', 0.25);
+      } else if (t < 4.6 + leg * 2) walking(back, end, (t - 4.6 - leg) / leg, 0);
+      else act.since = 0;
     } else if (act.set === 'dive') {
       // He keeps splashing about
       if (act.since > 2.4) {
@@ -2728,6 +2775,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const path: Waypoint[] = [];
     const stepOff = act ? STUDIO_SETS[act.set].stand : null;
     const offLoft = Boolean(act && STUDIO_SETS[act.set].fromLoft);
+    const inRiver = act?.set === 'swim' ? nearestBank() : null;
     const offRoof = onRoof();
     const onRoofSteps = act?.set !== 'dive' && !offRoof && biggs.root.position.y > UPPER_Y + 0.15 && Math.abs(biggs.root.position.x - ROOF.steps.x) < 0.5;
     endAct();
@@ -2748,8 +2796,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       off.forEach(({ x, y, z }) => path.push({ x, y, z, isStair: true }));
       start.copy(off[off.length - 1]);
     } else if (stepOff) {
-      // Off the prop first, back to where he got on
-      start.set(stepOff[0], groundAt(offLoft ? 'upstairs' : 'downstairs', ...stepOff), stepOff[1]);
+      // Off the prop first, back to where he got on, or out of the river onto the nearest bank
+      const [ox, oz] = inRiver ? [inRiver.x, inRiver.z] : stepOff;
+      start.set(ox, groundAt(offLoft ? 'upstairs' : 'downstairs', ox, oz), oz);
       path.push({ x: start.x, y: start.y, z: start.z });
     }
     onSteps = null;
@@ -3322,7 +3371,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   /** 2nd person normally faces Biggs. At a mirror that spot is inside the wall, so look over his shoulder. */
-  const watchingBig = () => act?.set === 'swim' || act?.set === 'daybed' || (act?.set === 'roof' && !roofWalk);
+  const watchingBig = () => act?.set === 'daybed' || (act?.set === 'roof' && !roofWalk);
   /** Chest-deep in the cereal, with the bowl's rim all round him */
   const inBowl = () => act?.set === 'dive' && biggs.root.position.y < 0.2;
   function secondPersonYaw(): number {
@@ -3341,10 +3390,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // The big screen's in front of him
     if (watchingBig()) return closeSide === 'facing' ? 0 : Math.PI;
     // Up on stage you're in the crowd, whichever side you picked
-    if (act?.set === 'stage') return 0;
+    // He turns at each end of the runway. The view stays with the crowd, or backstage
+    if (act?.set === 'stage') return (closeSide === 'facing' ? 0 : Math.PI) - biggs.root.rotation.y;
     if (atMirror || atSchedule || (atDesk && !activeAudioInteraction)) return Math.PI + 0.45;
     // Lying down or sitting back, there's a sofa or a wall behind him
-    const settled = (act !== null && act.set !== 'dive' && !roofWalk) || ((activePose === 'sleep' || activePose === 'lounge') && waypoints.length === 0);
+    const settled = (act !== null && act.set !== 'dive' && act.set !== 'swim' && !roofWalk) || ((activePose === 'sleep' || activePose === 'lounge') && waypoints.length === 0);
     return closeSide === 'facing' || settled ? 0 : Math.PI;
   }
 
@@ -3353,7 +3403,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Where the close camera may go in the room he's in: x from and to, z from and to */
   function closeWalls(): [number, number, number, number] | null {
     const { x, z } = biggs.root.position;
-    if (inYard()) return [-7.3, 6.7, YARD_EDGE_Z - 0.4, -4.25];
+    if (inYard()) return [-9.3, 9, act?.set === 'stage' ? STAGE.z0 + 0.6 : -30.7, -4.25];
     // Nothing in the way up on the roof, and it can hang out over the edge
     if (onRoof()) {
       const atCounter = x > 2.6 && x < BAR.x && Math.abs(z - BAR.z) < BAR.long / 2 + 0.7;
@@ -3665,9 +3715,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Man cave', 'Chill in the man cave', studioStand('cave'), [CAVE_SOFA.x, 1.42, CAVE_SOFA.z]],
       ['door', BACK_DOOR, 'Go out back', new THREE.Vector3(0.12, LOWER_Y, -3.25), [0.12, 1.75, -3.5]],
       ['swords', SQUAD_BATTLE, 'Play Star Struck', YARD_STOP.pos, [YARD_STOP.pos.x, 3.15, -7.15 - PATIO]],
-      ['waves', 'Outdoor pool', 'Get in the pool', studioStand('swim'), [-5.6, 0.95, -8.2]],
-      ['sofa', 'Poolside daybed', 'Watch the big screen', studioStand('daybed'), [DAYBED.x, 2.62, DAYBED.z]],
-      ['music', 'Poolside stage', 'Perform on stage', studioStand('stage'), [-4.38, 1.55, -11.4]],
+      ['waves', 'Lazy river', 'Float down the river', studioStand('swim'), [-2.6, 0.95, -8.9]],
+      ['sofa', 'Riverside daybed', 'Watch the big screen', studioStand('daybed'), [DAYBED.x, 2.62, DAYBED.z]],
+      ['star', 'Runway', 'Walk the runway', studioStand('stage'), [RUNWAY.x, 1.6, -10.2]],
       ['sofa', 'Fire pit lounge', 'Sit by the fire', studioStand('fire'), [4.2, 1.45, -9.35]],
       ['gamepad', IRON_MERIDIAN, 'Play Iron Meridian', new THREE.Vector3(-1.28, LOWER_Y, -0.37), [-0.98, 2.24, 0.49]],
       ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.40, 5.18, 1.84]],
@@ -4145,7 +4195,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         else if (villa.cornerTv.adOn()) options.onOpenAd?.('shop-tv');
         else {
           askToHold('remote', 40);
-          options.onOpenExhibit?.({ kind: 'video', videoId: 'cable99', title: 'Poolside TV · Cable 99', source: 'shop-tv' });
+          options.onOpenExhibit?.({ kind: 'video', videoId: 'cable99', title: 'Riverside TV · Cable 99', source: 'shop-tv' });
         }
         return true;
       }
@@ -5352,7 +5402,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
    */
   function followSteering(dt: number) {
     if (povMode !== 'third-person' || camTransition || fpPendingEnter) return;
-    const sent = followWalk && (waypoints.length > 0 || Boolean(roofWalk?.route.length));
+    const sent = (followWalk && (waypoints.length > 0 || Boolean(roofWalk?.route.length))) || (act?.set === 'swim' && Boolean(act.drifted));
     if (!steering && !sent) return;
     const { x, y, z } = biggs.root.position;
     let pace = 5;
@@ -5390,7 +5440,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     { at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum, isShopTv: false },
     { at: new THREE.Vector3(4.92, 2.62, -2.62), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // right shop TV
     { at: new THREE.Vector3(1.38, 2.62, -2.58), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // left shop TV
-    { at: new THREE.Vector3(PATIO_TV.x, PATIO_TV.y, PATIO_TV.z), inRoom: inYard, isShopTv: true }, // by the pool
+    { at: new THREE.Vector3(PATIO_TV.x, PATIO_TV.y, PATIO_TV.z), inRoom: inYard, isShopTv: true }, // by the river
   ];
   const reelSpot = new THREE.Vector3();
   let reelCheck = 0;
@@ -6249,7 +6299,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
         for (let i = 0; i < villa.cornerTv.screenQuads.length; i += 1) {
           const q = villa.cornerTv.screenQuads[i];
-          // The last one is by the pool, the others are in the shop
+          // The last one is by the river, the others are in the shop
           if ((i === villa.cornerTv.screenQuads.length - 1) !== outBack) continue;
           if (isOrtho) {
             // Front-face check for orthographic camera (camera looks along tvCamFwd)

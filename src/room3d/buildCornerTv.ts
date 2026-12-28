@@ -28,7 +28,7 @@ export interface CornerTvScreenQuad {
 
 export interface CornerTvHandle {
   group: THREE.Group;
-  /** The big one by the pool */
+  /** The big one by the river */
   outside: THREE.Group;
   screenQuads: CornerTvScreenQuad[];
   setNowPlaying: (label: string) => void;
@@ -49,11 +49,11 @@ export interface CornerTvHandle {
 interface TvPlacement {
   pos: [number, number, number];
   rotY: number;
-  /** Standing outside by the pool, this many times bigger */
+  /** Standing outside by the river, this many times bigger */
   outside?: number;
 }
 
-/** Two ceiling-hung TVs in the back corners of the shop, and the big screen by the pool, all on the same channel */
+/** Two ceiling-hung TVs in the back corners of the shop, and the big screen by the river, all on the same channel */
 const SHOP_TV_PLACEMENTS: TvPlacement[] = [
   { pos: [4.92, 2.62, -2.62], rotY: -0.62 },
   { pos: [1.38, 2.62, -2.58], rotY: 0.58 },

@@ -1129,7 +1129,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   backyard.patio.spots.forEach(({ object, set, label }) =>
     tagInteractable(object, { action: 'patio', label, to: set }, interactables)
   );
-  tagInteractable(cornerTv.outside, { action: 'patio', label: 'Poolside TV · Cable 99', to: 'tv' }, interactables);
+  tagInteractable(cornerTv.outside, { action: 'patio', label: 'Riverside TV · Cable 99', to: 'tv' }, interactables);
   group.add(backyard.group, cornerTv.outside);
   cutawayWallsGroup.add(backyard.facade);
   // Concrete side cheek wall framing balcony & upstairs glass

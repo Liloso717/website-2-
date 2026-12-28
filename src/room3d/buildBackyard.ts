@@ -5,8 +5,9 @@
 
 import * as THREE from 'three';
 import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from '../squads/shapes';
-import { around, BACK_WINDOWS, wallPieces } from './houseSize';
-import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, SWIM_HOLE, type PatioHandle } from './buildPatio';
+import { BACK_WINDOWS, wallPieces } from './houseSize';
+import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, type PatioHandle } from './buildPatio';
+import { groundShapes, RIVER } from './buildRiver';
 import { softBox } from './softBox';
 
 /** The game in the yard, by the name its gate is tapped under */
@@ -18,17 +19,19 @@ export const DOOR = { x0: -0.53, x1: 0.68, top: 2.35 };
 const DOOR_X = (DOOR.x0 + DOOR.x1) / 2;
 
 /** The whole plot, from the back of the house to the far fence */
-const YARD = { x0: -7.7, x1: 7.1, z0: -19.2 - PATIO, z1: PATIO_Z.near };
-const MID_X = (YARD.x0 + YARD.x1) / 2;
+const YARD = { x0: -9.6, x1: 9.3, z0: -31.05, z1: PATIO_Z.near };
+/** The field, an island in the river */
+const TURF = { x0: -6.75, x1: 5.6, z0: -28.2, z1: -6.2 - PATIO };
+const MID_X = -0.3;
 const MID_Z = -11.9 - PATIO;
 const GROUND = 0.055;
 
 /** Just past the orange gate, looking down the field */
 export const YARD_SPOT: [number, number] = [DOOR_X, -8.35 - PATIO];
-/** Out of the back door, by the pool */
+/** Out of the back door, by the river */
 export const PATIO_SPOT: [number, number] = [DOOR_X + 0.1, -7.1];
 /** The field starts here, past the patio */
-export const FIELD_EDGE_Z = PATIO_Z.far - 0.3;
+export const FIELD_EDGE_Z = RIVER.near[0];
 /** As far back as he can walk */
 export const YARD_EDGE_Z = -18.4 - PATIO;
 /** Past this he's outside */
@@ -124,10 +127,10 @@ function paintGround(): HTMLCanvasElement {
       g.fillRect(k * slab * 1.6 + (r % 2 ? slab * 0.8 : 0) + 1, r * slab + 1, slab * 1.6 - 2, slab - 2);
     }
   // Turf, orange by the house and purple at the far end
-  const x0 = X(YARD.x0 + 0.95);
-  const tw = X(YARD.x1 - 1.5) - x0;
-  const z0 = Z(YARD.z0 + 0.8);
-  const th = Z(-6.2 - PATIO) - z0;
+  const x0 = X(TURF.x0);
+  const tw = X(TURF.x1) - x0;
+  const z0 = Z(TURF.z0);
+  const th = Z(TURF.z1) - z0;
   g.save();
   g.beginPath();
   g.roundRect(x0, z0, tw, th, px * 0.8);
@@ -216,15 +219,14 @@ export function buildBackyard(): BackyardHandle {
   // ---------- the ground, carrying on from the house's own base ----------
   const w = YARD.x1 - YARD.x0;
   const l = YARD.z1 - YARD.z0;
-  // With the pool dug out of it
+  // With the river dug out of it
   const plot = { x0: YARD.x0, x1: YARD.x1, z0: YARD.z0, z1: YARD.z1 };
-  const slab = (grow: number, h: number, y: number, color: Tint) =>
-    around({ x0: plot.x0 - grow, x1: plot.x1 + grow, z0: plot.z0 - grow, z1: plot.z1 }, SWIM_HOLE).forEach((r) =>
-      box(solid, r.x1 - r.x0, h, r.z1 - r.z0, (r.x0 + r.x1) / 2, y, (r.z0 + r.z1) / 2, color, 0)
-    );
-  slab(0, 0.56, -0.32, tint(0x363940));
-  slab(0.06, 0.08, -0.04, tint(0xc2beb6));
-  slab(0, 0.05, 0.02, tint(0x857d72));
+  const shapes = groundShapes(plot);
+  solid.add(new THREE.ExtrudeGeometry(shapes, { depth: 0.65, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.6, 0), tint(0x363940));
+  const strip = (sw: number, sd: number, x: number, z: number) => box(solid, sw, 0.08, sd, x, -0.04, z, tint(0xc2beb6), 0);
+  strip(0.1, l + 0.1, YARD.x0 - 0.01, (YARD.z0 + YARD.z1) / 2);
+  strip(0.1, l + 0.1, YARD.x1 + 0.01, (YARD.z0 + YARD.z1) / 2);
+  strip(w + 0.12, 0.1, (YARD.x0 + YARD.x1) / 2, YARD.z0 - 0.01);
   const art = paintGround();
   const map = new THREE.CanvasTexture(art);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -234,17 +236,14 @@ export function buildBackyard(): BackyardHandle {
     map.dispose();
     art.width = art.height = 0;
   });
-  around(plot, SWIM_HOLE).forEach((r) => {
-    const geo = new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2);
-    const at = geo.getAttribute('position');
-    const uv = geo.getAttribute('uv');
-    const [cx, cz] = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (cx + at.getX(i) - plot.x0) / w, 1 - (cz + at.getZ(i) - plot.z0) / l);
-    const ground = new THREE.Mesh(geo, groundMat);
-    ground.position.set(cx, GROUND, cz);
-    ground.receiveShadow = true;
-    group.add(ground);
-  });
+  const top = new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2);
+  const spot = top.getAttribute('position');
+  const uv = top.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (spot.getX(i) - plot.x0) / w, 1 - (spot.getZ(i) - plot.z0) / l);
+  const ground = new THREE.Mesh(top, groundMat);
+  ground.position.y = GROUND;
+  ground.receiveShadow = true;
+  group.add(ground);
 
   // ---------- wood fence, with string lights over it ----------
   const FENCE_H = 1.45;
@@ -267,9 +266,9 @@ export function buildBackyard(): BackyardHandle {
   const LEFT = YARD.x0 + 0.16;
   const RIGHT = YARD.x1 - 0.16;
   const FAR = YARD.z0 + 0.16;
-  fence(LEFT, YARD.z1, LEFT, FAR, 12);
-  fence(RIGHT, YARD.z1, RIGHT, FAR, 12);
-  fence(LEFT, FAR, RIGHT, FAR, 8);
+  fence(LEFT, YARD.z1, LEFT, FAR, 13);
+  fence(RIGHT, YARD.z1, RIGHT, FAR, 13);
+  fence(LEFT, FAR, RIGHT, FAR, 10);
 
   const POLE = 3.1;
   const poles: [number, number][] = [
@@ -369,7 +368,8 @@ export function buildBackyard(): BackyardHandle {
     box(solid, 0.4, 0.07, 6.4, x, y, MID_Z, tint(0xa06f45));
     [-3, -1, 1, 3].forEach((dz) => box(solid, 0.3, y - 0.03, 0.08, x, y / 2 + 0.03, MID_Z + dz, black));
   });
-  [[LEFT + 0.4, -17.9, 3.7], [RIGHT - 0.4, -17.7, 4.1], [LEFT + 0.4, -6.4, 3.4], [RIGHT - 0.4, -6.2, 3.6]].map(([x, z, h]) => [x, z - PATIO, h]).forEach(([x, z, h]) =>
+  // Leaning out over the water from the fence, and on the field's corners
+  [[LEFT + 0.14, -10.6, 3.9], [LEFT + 0.14, -17.4, 3.5], [LEFT + 0.14, -25.2, 4.2], [RIGHT - 0.14, -15.8, 3.6], [RIGHT - 0.14, -21.4, 4.1], [RIGHT - 0.14, -27.6, 3.6], [-6.95, -16.0, 3.3], [6.75, -28.35, 3.5]].forEach(([x, z, h]) =>
     palm(rand, solid, green, x, z, h, 0.5)
   );
 
