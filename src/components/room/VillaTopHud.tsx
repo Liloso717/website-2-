@@ -171,7 +171,7 @@ export const VillaTopHud = React.memo(function VillaTopHud({
           type="button"
           onClick={() => onOpenCareer('ladder')}
           title={`${careerTierId}-List · Level ${careerLevel} (${careerXpPct}% XP) · ${energyTooltip}`}
-          className={`relative min-h-[36px] sm:min-h-[32px] flex items-center gap-2 px-2.5 rounded-full transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+          className={`relative min-h-[44px] sm:min-h-[32px] flex items-center gap-2 px-2.5 rounded-full transition-colors cursor-pointer shrink-0 ${pillIdle}`}
         >
           <span
             aria-hidden="true"
@@ -224,7 +224,7 @@ export const VillaTopHud = React.memo(function VillaTopHud({
         <button
           type="button"
           onClick={() => onOpenCareer('jobs')}
-          className="min-h-[36px] sm:min-h-[32px] px-3 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-[11px] font-extrabold tracking-tight whitespace-nowrap transition-transform cursor-pointer shrink-0"
+          className="min-h-[44px] sm:min-h-[32px] px-3 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-[11px] font-extrabold tracking-tight whitespace-nowrap transition-transform cursor-pointer shrink-0"
         >
           Quests
         </button>

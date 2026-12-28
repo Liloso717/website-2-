@@ -7891,6 +7891,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       releaseCanvas(skyCanvas);
       reflections.dispose();
       renderer.dispose();
+      // Hand the GPU context back right away: iOS Safari caps live WebGL
+      // contexts, and reopening the house (plus dress-up/shop viewers)
+      // can exhaust them if old ones linger until GC.
+      (renderer as unknown as { forceContextLoss?: () => void }).forceContextLoss?.();
       releaseCanvas(renderer.domElement);
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

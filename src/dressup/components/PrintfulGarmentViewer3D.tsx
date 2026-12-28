@@ -16,6 +16,7 @@ import {
   getMerchCutout,
 } from '../utils/merchCutouts';
 import { createAfterDraw } from '../../utils/glFrameSync';
+import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
 
 interface PrintfulGarmentViewer3DProps {
   item: WardrobeItem;
@@ -382,12 +383,13 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    const isMobile = isMobileOrLowMemDevice();
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isMobile,
         alpha: true,
-        powerPreference: 'high-performance',
+        powerPreference: isMobile ? 'default' : 'high-performance',
       });
     } catch {
       setWebglFailed(true);
@@ -402,7 +404,7 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
     }
 
     const softwareGL = isSoftwareWebGL(glCtx);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, softwareGL ? 1 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, softwareGL ? 1 : isMobile ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;

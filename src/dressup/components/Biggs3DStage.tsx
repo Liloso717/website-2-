@@ -75,7 +75,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     try {
       renderer = new THREE.WebGLRenderer({
         alpha: true,
-        antialias: !isSoftware,
+        antialias: !isSoftware && !isMobile,
         preserveDrawingBuffer: true,
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
@@ -91,7 +91,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     renderer.shadowMap.enabled = !isMobile && !isSoftware;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setPixelRatio(
-      isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2)
+      isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2)
     );
     const canvas = renderer.domElement;
     canvas.dataset[BIGGS_3D_CANVAS] = '';

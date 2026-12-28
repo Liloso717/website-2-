@@ -704,6 +704,7 @@ export function BiggsRoom3DModal({
   const [promptLabel, setPromptLabel] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
   const [webglRetrySeq, setWebglRetrySeq] = useState(0);
   const [showHint, setShowHint] = useState(true);
 
@@ -1123,6 +1124,12 @@ export function BiggsRoom3DModal({
     const container = mountRef.current;
     if (!container) return;
 
+    // Let the loading overlay paint before the synchronous scene build
+    // blocks the main thread — on a phone that build is the long pole,
+    // and a frozen black screen reads as a crash.
+    setSceneReady(false);
+    let innerCleanup: (() => void) | undefined;
+    const initScene = () => {
     setWebglUnavailable(false);
     let ctrl: VillaSceneController;
     try {
@@ -1448,6 +1455,15 @@ export function BiggsRoom3DModal({
       ctrl.dispose();
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+    };
+    const startTimer = window.setTimeout(() => {
+      innerCleanup = initScene();
+      setSceneReady(true);
+    }, 30);
+    return () => {
+      window.clearTimeout(startTimer);
+      innerCleanup?.();
     };
     // Mount once (or on explicit retry); subsequent updates flow via controller methods below
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2067,6 +2083,18 @@ export function BiggsRoom3DModal({
         aria-label="Interactive 3D Biggs Architectural Villa"
       />
 
+      {!sceneReady && !webglUnavailable && (
+        <div
+          role="status"
+          aria-label="Loading Biggs's 3D house"
+          className="pointer-events-none fixed inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0B2325] text-white"
+        >
+          <div aria-hidden="true" className="w-10 h-10 rounded-full border-2 border-white/20 border-t-[#F4D482] animate-spin motion-reduce:animate-none" />
+          <p className="text-sm font-bold tracking-wide">Building Biggs&apos;s house…</p>
+          <p className="text-xs text-white/60 px-8 text-center">First load pulls the 3D rooms in — a few seconds on phone data.</p>
+        </div>
+      )}
+
       {webglUnavailable && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/92 px-6 text-center text-white">
           <div className="max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-6 shadow-2xl space-y-3">
@@ -2109,7 +2137,7 @@ export function BiggsRoom3DModal({
           type="button"
           onClick={() => controllerRef.current?.openChoices()}
           title="What should Biggs do?"
-          className={`-translate-x-1/2 -translate-y-full flex flex-col items-center gap-0.5 px-2 py-0.5 rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.18)] active:scale-95 transition-transform cursor-pointer ${
+          className={`-translate-x-1/2 -translate-y-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.18)] active:scale-95 transition-transform cursor-pointer ${
             isDarkSky
               ? 'bg-slate-950/85 text-white border-emerald-400/35 hover:bg-slate-900/95'
               : 'bg-white/88 text-slate-900 border-emerald-600/25 hover:bg-white'
@@ -2192,7 +2220,7 @@ export function BiggsRoom3DModal({
             onTriggerHaptic?.(8);
             controllerRef.current?.usePrompt();
           }}
-          className="pointer-events-auto -translate-x-1/2 translate-y-[17px] min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-xl bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
+          className="pointer-events-auto -translate-x-1/2 translate-y-[17px] min-h-[44px] sm:min-h-[32px] px-3.5 py-1 rounded-xl bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
         >
           <kbd className="hidden md:inline-flex w-4 h-4 items-center justify-center rounded bg-[#0C3A3D] text-white text-[10px] font-bold">
             E
@@ -2358,7 +2386,7 @@ export function BiggsRoom3DModal({
                     );
                   }}
                   aria-label="Previous track"
-                  className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                  className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
                 >
                   <SkipBack className="w-3.5 h-3.5 fill-current" />
                 </button>
@@ -2371,7 +2399,7 @@ export function BiggsRoom3DModal({
                     controllerRef.current?.triggerAudioGesture?.('press');
                   }}
                   aria-label={audio.isPlaying ? 'Pause music' : 'Play music'}
-                  className="w-9 h-9 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer active:scale-95 transition-transform shrink-0"
+                  className="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer active:scale-95 transition-transform shrink-0"
                 >
                   {audio.isPlaying ? (
                     <Pause className="w-3.5 h-3.5 fill-current" />
@@ -2390,7 +2418,7 @@ export function BiggsRoom3DModal({
                     );
                   }}
                   aria-label="Next track"
-                  className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                  className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
                 >
                   <SkipForward className="w-3.5 h-3.5 fill-current" />
                 </button>
@@ -2454,7 +2482,7 @@ export function BiggsRoom3DModal({
               <button
                 type="button"
                 onClick={() => setBagDrawerOpen(false)}
-                className={`p-1 rounded-lg cursor-pointer ${pillIdle}`}
+                className={`min-w-[44px] min-h-[44px] -my-1.5 rounded-lg flex items-center justify-center cursor-pointer ${pillIdle}`}
                 aria-label="Close bag"
               >
                 <X className="w-3.5 h-3.5" />
@@ -2495,7 +2523,7 @@ export function BiggsRoom3DModal({
                           <button
                             type="button"
                             onClick={() => setBagItems(updateStorefrontBagItemQty(entry.key, -1))}
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer ${pillIdle}`}
+                            className={`w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer ${pillIdle}`}
                             aria-label="Decrease quantity"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -2506,7 +2534,7 @@ export function BiggsRoom3DModal({
                           <button
                             type="button"
                             onClick={() => setBagItems(updateStorefrontBagItemQty(entry.key, 1))}
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer ${pillIdle}`}
+                            className={`w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer ${pillIdle}`}
                             aria-label="Increase quantity"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -2514,7 +2542,7 @@ export function BiggsRoom3DModal({
                           <button
                             type="button"
                             onClick={() => setBagItems(removeStorefrontBagItem(entry.key))}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer text-rose-500 hover:bg-rose-500/10"
+                            className="w-11 h-11 rounded-lg flex items-center justify-center cursor-pointer text-rose-500 hover:bg-rose-500/10"
                             aria-label="Remove item"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
