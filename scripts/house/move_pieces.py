@@ -34,6 +34,8 @@ MOVES = [
     ("outside.glb", "pot-left", (-3.3, 0.1, 0.7), (-2.3, 1.2, 1.75), 0, (0, 0), (-0.4, -0.11, 0.9)),
     ("outside.glb", "pot-right", (-1.4, 0.1, 0.7), (-0.4, 1.2, 1.75), 0, (0, 0), (0.42, -0.11, 0.9)),
     ("studio.glb", "donut", (-1.45, 0.0, -2.95), (-0.8, 1.6, -1.4), 180, (-1.1, -2.155), (-5.21, 0, 2.405)),
+    # That first turn left the sofa's back to the TV. Now its seats face the screen
+    ("studio.glb", "cave-sofa-about", (-2.36, 0.0, -1.6), (-1.53, 1.2, 0.05), 180, (-1.94, -0.76), (0, 0, 0)),
     ("showroom.glb", "plant", (-0.2, 0.05, -2.05), (0.65, 1.62, -1.3), 0, (0, 0), (0, 0, 0.4)),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -92,13 +94,15 @@ if __name__ == "__main__":
             faces = view(doc, blob, part["indices"], 1).reshape(-1, 3).astype(int)
             label = pieces(points, faces)
             count = np.bincount(label)
-            low = np.full((len(count), 3), np.inf)
-            high = -low
-            np.minimum.at(low, label, points)
-            np.maximum.at(high, label, points)
-            middle = (low + high) / 2
             shifted, turned = points.copy(), normal.astype(float)
             for _, title, lo, hi, turn, pivot, shift in todo:
+                # Where things are after the moves before this one
+                points = shifted.copy()
+                low = np.full((len(count), 3), np.inf)
+                high = -low
+                np.minimum.at(low, label, points)
+                np.maximum.at(high, label, points)
+                middle = (low + high) / 2
                 px, pz = pivot if isinstance(pivot, tuple) and len(pivot) == 2 else (pivot, None)
                 pick = ((middle >= lo) & (middle <= hi)).all(1)[label]
                 if not pick.any():
