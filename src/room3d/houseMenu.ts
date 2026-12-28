@@ -23,7 +23,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
     title: 'On the roof',
     items: [
       { id: 'smooth', name: 'Some Smooth', note: 'Hand Biggs a cold bottle' },
-      { id: 'sofa', name: 'Rooftop sofa', note: 'Sit by the fire, over the pool' },
+      { id: 'sofa', name: 'Rooftop sofa', note: 'Sit by the fire, over the river' },
       { id: 'billboard', name: 'Billboard', note: 'Put your brand up here' },
     ],
   },
@@ -54,8 +54,8 @@ export const HOUSE_MENU: HouseMenuSection[] = [
   {
     title: 'Out back',
     items: [
-      { id: 'river', name: 'Outdoor pool', note: 'Float by the big screen' },
-      { id: 'runway', name: 'Stage', note: 'Put on a show' },
+      { id: 'river', name: 'Lazy river', note: 'Float all the way round the field' },
+      { id: 'runway', name: 'Runway', note: 'Walk the show' },
       { id: 'daybed', name: 'Big screen', note: 'Watch from the daybed' },
       { id: 'fire', name: 'Fire pit', note: 'Sit by the fire' },
       { id: 'field', name: 'Star Struck', note: 'Play on the field' },

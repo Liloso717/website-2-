@@ -33,7 +33,7 @@ export interface CornerTvScreenQuad {
 
 export interface CornerTvHandle {
   group: THREE.Group;
-  /** The big one by the pool */
+  /** The big one by the river */
   outside: THREE.Group;
   /** The ones in the museum, in his room, and over the game on the man cave's screen */
   rooms: Record<'cave' | 'museum' | 'loft', THREE.Group>;
@@ -67,7 +67,7 @@ interface TvPlacement {
 
 /**
  * Two ceiling-hung TVs in the back corners of the shop, one in the corner of the museum and one over his bed, the big
- * screen by the pool, and the man cave's. All of them are on the same channel.
+ * screen by the river, and the man cave's. All of them are on the same channel.
  */
 const TVS: TvPlacement[] = [
   { room: 'shop', pos: [4.92, 2.62, -2.62], rotY: -0.62, hungFrom: 3.2 },
