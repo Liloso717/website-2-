@@ -107,6 +107,8 @@ import {
   upsertListenerProfileInFirestore,
   withFeaturedSiteSponsor,
 } from './services/community';
+import { stopStation, useStation } from './services/stationPlayer';
+import { StationPlayer } from './components/music/StationPlayer';
 import {
   normalizeProfileSlug,
   parseProfileSlugFromLocation,
@@ -2684,6 +2686,7 @@ export default function App() {
   const scPlaybackCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scErrorFallbackTriedRef = useRef<Set<string>>(new Set());
   const [scPlaybackBlocked, setScPlaybackBlocked] = useState<boolean>(false);
+  const musicRestartsRef = useRef<number[]>([]);
   const appleAudioARef = useRef<HTMLAudioElement | null>(null);
   const scDurationMsRef = useRef<number>(initialTrackObj.durationMs || 120000);
   const trackPlayTokenRef = useRef<number>(0);
@@ -3226,6 +3229,21 @@ export default function App() {
         }
         isPlayingRef.current = false;
         setIsPlaying(false);
+        // Nobody asked it to stop: something else on the phone did. It picks up where it was, a couple of times at most
+        if (userPausedMusicRef.current) return;
+        const now = Date.now();
+        const tries = musicRestartsRef.current.filter((at) => now - at < 30000);
+        if (tries.length >= 2) return;
+        const token = trackPlayTokenRef.current;
+        window.setTimeout(() => {
+          if (userPausedMusicRef.current || isPlayingRef.current || trackPlayTokenRef.current !== token || document.hidden) return;
+          musicRestartsRef.current = [...tries, now];
+          try {
+            widget.isPaused((paused: boolean) => {
+              if (paused && !userPausedMusicRef.current && trackPlayTokenRef.current === token) widget.play();
+            });
+          } catch {}
+        }, 900);
       });
 
       widget.bind(scGlobal.Widget.Events.FINISH, () => {
@@ -3280,6 +3298,29 @@ export default function App() {
       clearInterval(checkInterval);
     };
   }, [bindSoundCloudWidget, scIframeSrc]);
+
+  /** Stops the music for good, for something else with sound */
+  const pauseMusic = useCallback(() => {
+    userPausedMusicRef.current = true;
+    clearScPlaybackWatchdog();
+    try {
+      appleAudioARef.current?.pause();
+    } catch {}
+    try {
+      scWidgetRef.current?.pause();
+    } catch {}
+    isPlayingRef.current = false;
+    setIsPlaying(false);
+  }, [clearScPlaybackWatchdog]);
+
+  // The music or a radio station, whichever was turned on last
+  const { station: radioStation } = useStation();
+  useEffect(() => {
+    if (radioStation && isPlayingRef.current) pauseMusic();
+  }, [radioStation, pauseMusic]);
+  useEffect(() => {
+    if (isPlaying) stopStation();
+  }, [isPlaying]);
 
   const togglePlayMusic = useCallback(
     (e?: React.MouseEvent | React.TouchEvent) => {
@@ -5514,15 +5555,7 @@ export default function App() {
                   onSkipRadioAd={() => handleSpendWsSkipAd('single', 'radio')}
                   onActivateAdFreePass={() => handleSpendWsSkipAd('24h', 'radio')}
                   scPlaybackBlocked={scPlaybackBlocked}
-                  onPauseBackgroundAudio={() => {
-                    if (scWidgetRef.current) {
-                      try {
-                        scWidgetRef.current.pause();
-                      } catch {}
-                    }
-                    isPlayingRef.current = false;
-                    setIsPlaying(false);
-                  }}
+                  onPauseBackgroundAudio={pauseMusic}
                 />
               )}
 
@@ -5740,6 +5773,7 @@ export default function App() {
         exploreAllAction={gooeyExploreAction}
         items={gooeyMenuItems}
       />
+      <StationPlayer inHouse={activeModal === 'room'} />
       {/* FLOATING CLASSIC IPOD PLAYER PINNED TO BOTTOM OF SCREEN (LAZY-LOADED AFTER FIRST SCREEN) */}
       {ipodDeferredReady && (
         <React.Suspense fallback={null}>

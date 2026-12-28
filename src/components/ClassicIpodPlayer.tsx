@@ -49,6 +49,8 @@ import {
 import type { IpodFmRulerDialHandle, RadioBand } from './IpodFmRulerDial';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
+import { StationList } from './music/StationList';
+
 const FmRadioWidgetBody = lazyWithRetry(() =>
   import('./IpodFmRulerDial').then((m) => ({ default: m.FmRadioWidgetBody }))
 );
@@ -2998,6 +3000,11 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
       ) : (
         renderIpodNanoBody(isMobileOverlay)
       )}
+
+      {/* The stations, for either one */}
+      <div className={`mt-1.5 ${deckWidthClass} rounded-2xl bg-[#0C3A3D] p-1.5`}>
+        <StationList onPick={() => onTriggerHaptic?.(8)} />
+      </div>
 
       {/* COMPACT QUICK ACTIONS + FINISH SWATCHES TRAY */}
       <div

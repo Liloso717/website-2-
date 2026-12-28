@@ -262,6 +262,8 @@ export interface VillaSceneOptions {
   /** What he can do where he's standing, or null. Called every frame. */
   onPromptUpdate?: (prompt: { label: string; x: number; y: number } | null) => void;
   onOpenAudioDevice?: (device: 'radio' | 'ipod') => void;
+  /** Where the screen of the iPod in his hand is, in pixels: its middle and how wide. Null when it's put away */
+  onIpodPlace?: (at: { x: number; y: number; width: number } | null) => void;
   onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
   onShopTvScreenUpdate?: (projection: ShopTvScreenProjection) => void;
 }
@@ -3207,6 +3209,32 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return deviceDir.set(Math.sin(turn), 0.16, Math.cos(turn)).normalize();
   }
 
+  /** The view to go back to once the iPod's put away: you use it up close, whichever view it was */
+  let povBeforeIpod: ShowroomPovMode | null = null;
+  const ipodEdge = new THREE.Vector3();
+  let ipodPlaced = false;
+  let ipodSteady = 0;
+
+  /** Keeps the iPod's own screen and wheel on the one he's holding */
+  function placeIpod() {
+    const showing = povBeforeIpod !== null && povMode === 'second-person' && deviceInUse()?.kind === 'ipod' && fpCamera.position.distanceTo(spCamPos) < 0.2;
+    if (!showing) {
+      if (ipodPlaced) options.onIpodPlace?.(null);
+      ipodPlaced = false;
+      return;
+    }
+    ipodPlaced = true;
+    const [half, y] = [0.046, 0];
+    biggs.ipodFace.localToWorld(ipodEdge.set(-half, y, 0)).project(fpCamera);
+    const [ax, ay] = [ipodEdge.x, ipodEdge.y];
+    biggs.ipodFace.localToWorld(ipodEdge.set(half, y, 0)).project(fpCamera);
+    options.onIpodPlace?.({
+      x: ((ax + ipodEdge.x) / 4 + 0.5) * viewW,
+      y: (0.5 - (ay + ipodEdge.y) / 4) * viewH,
+      width: 1.015 * Math.hypot(((ax - ipodEdge.x) / 2) * viewW, ((ay - ipodEdge.y) / 2) * viewH),
+    });
+  }
+
   /** Third person: fills the screen's width with the device, higher up when the player panel is open. */
   function focusOnDevice() {
     const device = deviceInUse();
@@ -3237,6 +3265,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function frameAudioInteraction() {
     if (!activeAudioInteraction) return;
     watchDevice = true;
+    if (activeAudioInteraction === 'ipod' && !povBeforeIpod) {
+      povBeforeIpod = povMode;
+      if (povMode !== 'second-person') applyPovMode('second-person', false);
+    }
     if (povMode === 'third-person') frameDeviceIn = 0.45; // once his hands have settled
   }
 
@@ -3252,6 +3284,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       audioWidgetOpen = false;
       villa.audioProps.setIpodPickedUp(null);
       biggs.setAudioInteractionMode(null);
+      if (povBeforeIpod) {
+        const back = povBeforeIpod;
+        povBeforeIpod = null;
+        if (back !== povMode) applyPovMode(back, false);
+      }
       if (wasAudio && (biggs.getCurrentClip() === 'useIpod' || biggs.getCurrentClip() === 'useRadio')) {
         arrivalClip = currentFloor === 'upstairs' ? 'window' : 'showroom';
         biggs.playClip(arrivalClip, 0.32);
@@ -3273,6 +3310,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     activeAudioInteraction = device;
+    povBeforeIpod = null;
     showroomFocusHoldTimer = 24;
 
     if (device === 'radio') {
@@ -6641,7 +6679,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       spCamPos.add(camGlide);
 
       // Come in close on what he's using
-      const device = watchDevice && !writing ? deviceInUse() : null;
+      const device = (watchDevice || povBeforeIpod) && !writing ? deviceInUse() : null;
       let useDirectArc = true;
       if (atSchedule === 'there' && watchDevice) {
         useDirectArc = false;
@@ -6664,17 +6702,26 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         useDirectArc = false;
         device.screen.getWorldPosition(spLookTarget);
         const tall = 2 * Math.tan(THREE.MathUtils.degToRad(20));
-        const share = device.kind === 'radio' ? 0.85 : 0.42;
-        const away = Math.max(0.55, device.width / (share * tall * Math.min(1, fpCamera.aspect)));
+        // The iPod's as big as fits, so its rows and wheel can be used with a thumb
+        const share = device.kind === 'radio' ? 0.85 : Math.min(0.84, 300 / viewW);
+        const away = device.kind === 'radio' ? Math.max(0.55, device.width / (share * tall * Math.min(1, fpCamera.aspect))) : Math.max(0.36, device.width / (share * tall * fpCamera.aspect), (0.192 * viewH) / (tall * Math.max(300, viewH - 268)));
         spCamPos.copy(spLookTarget).addScaledVector(deviceViewFrom(device.kind), away);
         if (audioWidgetOpen && getAspect() < 0.8) spLookTarget.y -= away * tall * 0.24;
+        else if (device.kind === 'ipod') {
+          // The screen's near the top of it, so the middle of the whole iPod is a bit lower. The buttons and player go under it
+          const lower = 0.042 + ((audioWidgetOpen ? 0 : 58) * away * tall) / viewH;
+          spLookTarget.y -= lower;
+          spCamPos.y -= lower;
+        }
       }
       if (useDirectArc) {
         // Direct spherical arc placement around smoothed pivot eliminates rubbery double-damping
         fpCamera.position.copy(spCamPos);
         fpCamera.lookAt(spSmoothedPivot);
       } else {
-        fpCamera.position.lerp(spCamPos, 1 - Math.exp(-8 * dt));
+        // Once it's there it goes along with the iPod, so his breathing doesn't move it from under your thumb
+        ipodSteady = device?.kind === 'ipod' && fpCamera.position.distanceTo(spCamPos) < 0.12 ? Math.min(1, ipodSteady + dt * 1.4) : device?.kind === 'ipod' ? ipodSteady : 0;
+        fpCamera.position.lerp(spCamPos, THREE.MathUtils.lerp(1 - Math.exp(-8 * dt), 1, ipodSteady ** 2));
         fpCamera.lookAt(spLookTarget);
         if (writing) fpCamera.rotateZ(writeRoll);
       }
@@ -6699,6 +6746,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     const activeCam = isPerspectivePov() ? fpCamera : camera;
+    placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
     rooms.show({
       loft: true,
