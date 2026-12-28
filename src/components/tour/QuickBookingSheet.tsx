@@ -404,7 +404,7 @@ export function QuickBookingSheet({
     return shiftDateKey(toLocalDateKey(new Date()), 7);
   }, [tourBookingForm.date]);
 
-  const [service, setService] = useState('');
+  const [service, setService] = useState(launch?.service || '');
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState(tourBookingForm.time || '20:00');
   const [budget, setBudget] = useState('');
