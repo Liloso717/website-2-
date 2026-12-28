@@ -153,6 +153,8 @@ import {
 import { publishCareerToBoard } from '../services/careerLeaderboard';
 import { isVillaAdOver, watchVillaAds } from '../services/villaAds';
 import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
+import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
+import { BitcoinTipSheet } from './room/BitcoinTipSheet';
 import { VillaAdSheet } from './room/VillaAdSheet';
 import { playIpodSound } from '../utils/ipodSounds';
 import {
@@ -416,6 +418,8 @@ export function BiggsRoom3DModal({
   /** The billboard or sign that was tapped, and the sponsors' ads that are up */
   const [adSpace, setAdSpace] = useState<VillaAdSpaceId | null>(null);
   const [villaAds, setVillaAds] = useState<VillaAd[]>([]);
+  const [bitcoinOpen, setBitcoinOpen] = useState(false);
+  const [btcPrice, setBtcPrice] = useState<BtcPrice | null>(null);
   const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
     onTriggerHaptic?.(8);
     playIpodSound('select');
@@ -568,12 +572,12 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || squadBattleOpen || ironMeridianOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -1170,6 +1174,16 @@ export function BiggsRoom3DModal({
         setCameraPreset(spaceId);
         setAdSpace(spaceId);
       },
+      onOpenBitcoin: () => {
+        onTriggerHaptic?.(10);
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setPlacesOpen(false);
+        setActiveAudioDevice(null);
+        setCameraPreset('bitcoin');
+        setBitcoinOpen(true);
+      },
       onOpenLink: (href) => {
         onTriggerHaptic?.(10);
         window.open(href, '_blank', 'noopener,noreferrer');
@@ -1295,9 +1309,15 @@ export function BiggsRoom3DModal({
       if (controllerRef.current === ctrl) ctrl.setAds(up);
     });
 
+    const stopPrice = watchBtcPrice((price) => {
+      setBtcPrice(price);
+      if (controllerRef.current === ctrl) ctrl.setBtcPrice(price);
+    });
+
     return () => {
       stopSchedule();
       stopAds();
+      stopPrice();
       ctrl.dispose();
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -1571,6 +1591,7 @@ export function BiggsRoom3DModal({
         else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
         else if (adSpace) setAdSpace(null);
+        else if (bitcoinOpen) setBitcoinOpen(false);
         else if (squadBattleOpen) closeSquadBattle();
         else if (ironMeridianOpen) closeIronMeridian();
         else closeDressUp();
@@ -2460,6 +2481,11 @@ export function BiggsRoom3DModal({
                 setPlacesOpen((open) => !open);
               }}
               onGoTo={handleGoTo}
+                onTipBitcoin={() => {
+                  setPlacesOpen(false);
+                  handleCameraPreset('bitcoin');
+                  setBitcoinOpen(true);
+                }}
             />
           </>
         ) : null}
@@ -2581,6 +2607,17 @@ export function BiggsRoom3DModal({
           onClose={() => {
             onTriggerHaptic?.(6);
             setAdSpace(null);
+          }}
+        />
+      )}
+
+      {/* BITCOIN TIPS — from the billboard on the lawn */}
+      {bitcoinOpen && (
+        <BitcoinTipSheet
+          price={btcPrice}
+          onClose={() => {
+            onTriggerHaptic?.(6);
+            setBitcoinOpen(false);
           }}
         />
       )}

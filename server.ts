@@ -1051,6 +1051,44 @@ async function refreshSocialStatsInBackground(): Promise<SocialStatsPayload> {
   return socialStatsInFlight;
 }
 
+const BTC_TTL_MS = 20_000;
+const BTC_STALE_MS = 5 * 60_000;
+interface BtcPriceNow {
+  usd: number;
+  change24h: number | null;
+  at: number;
+}
+let btcPrice: BtcPriceNow | null = null;
+let btcInFlight: Promise<BtcPriceNow> | null = null;
+
+/** Last trade and 24-hour change from Coinbase's public market data, which needs no key */
+async function getBtcPrice(): Promise<BtcPriceNow> {
+  if (btcPrice && Date.now() - btcPrice.at < BTC_TTL_MS) return btcPrice;
+  btcInFlight ??= (async () => {
+    const res = await fetch('https://api.exchange.coinbase.com/products/BTC-USD/stats', {
+      headers: { Accept: 'application/json', 'User-Agent': 'thewclubbiggs' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`Coinbase answered ${res.status}`);
+    const stats = (await res.json()) as { last?: string; open?: string };
+    const usd = Number(stats.last);
+    const open = Number(stats.open);
+    if (!(usd > 0)) throw new Error('No price');
+    const now = { usd, change24h: open > 0 ? ((usd - open) / open) * 100 : null, at: Date.now() };
+    btcPrice = now;
+    return now;
+  })().finally(() => {
+    btcInFlight = null;
+  });
+  try {
+    return await btcInFlight;
+  } catch (error) {
+    // The last one will do for a few minutes
+    if (btcPrice && Date.now() - btcPrice.at < BTC_STALE_MS) return btcPrice;
+    throw error;
+  }
+}
+
 async function getSocialStats(forceRefresh = false): Promise<SocialStatsPayload> {
   const now = Date.now();
   const withinTtl = cachedPayload && now - cachedAtMs < CACHE_TTL_MS;
@@ -2276,6 +2314,17 @@ async function startServer() {
         error: 'Unable to fetch social stats',
         message: error instanceof Error ? error.message : 'Unknown error',
       });
+    }
+  });
+
+  // The Bitcoin price on the billboard outside the 3D villa. Everyone shares one lookup every 20 seconds
+  app.get('/api/btc-price', async (_req, res) => {
+    try {
+      const price = await getBtcPrice();
+      res.setHeader('Cache-Control', 'public, max-age=15');
+      res.json(price);
+    } catch {
+      res.status(502).json({ error: 'No Bitcoin price right now' });
     }
   });
 

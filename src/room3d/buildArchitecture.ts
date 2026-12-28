@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildBitcoinBoard, type BitcoinBoardHandle } from './buildBitcoinBoard';
 import type { VillaTextures } from './textures';
 import { softBox } from './softBox';
 import { createContactShadows } from './contactShadows';
@@ -45,6 +46,7 @@ export interface InteractiveZoneHit {
     | 'jewelry'
     | 'ad'
     | 'mailbox'
+    | 'bitcoin'
     | 'studio'
     | 'yard'
     | 'patio';
@@ -91,6 +93,7 @@ export interface VillaArchitectureHandle {
   jewelry: JewelryHandle;
   /** Billboards and signs for sponsors */
   adSpaces: AdSpacesHandle;
+  bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
   /** The glass of the mirrors in the showroom and the gym */
   mirrors: MirrorSpec[];
@@ -1020,6 +1023,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(mailbox.group, { action: 'mailbox', label: 'Newsletter Mailbox' }, interactables);
   group.add(mailbox.group);
 
+  const bitcoinBoard = buildBitcoinBoard({ metal: mullionMat, gold: brushedGoldMat, concrete: concreteMidMat });
+  bitcoinBoard.group.userData.navPassable = true;
+  tagInteractable(bitcoinBoard.group, { action: 'bitcoin', label: 'Bitcoin Billboard' }, interactables);
+  group.add(bitcoinBoard.group);
+
   // Crisp cantilevered concrete eyebrow trim along front & right edges (IMG_4312!)
   group.add(
     shadowBox(10.0, 0.14, 0.28, concreteLightMat, 1.15, 3.34, 2.02),
@@ -1481,6 +1489,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     lockerBays,
     jewelry,
     adSpaces,
+    bitcoinBoard,
     mailbox,
     mirrors: [
       { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },

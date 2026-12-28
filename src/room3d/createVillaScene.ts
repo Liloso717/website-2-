@@ -37,6 +37,8 @@ import type { WallVideo } from '../services/villaMedia';
 import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_EDGE_Z, YARD_SPOT } from './buildBackyard';
 import { DAYBED, PATIO, PATIO_TV, STAGE, SWIM } from './buildPatio';
 import type { HandItem } from './buildHandProps';
+import { BITCOIN_BOARD } from './buildBitcoinBoard';
+import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
 import { BOARD, BOWL, CAVE_SOFA, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
@@ -126,6 +128,8 @@ export interface VillaSceneController {
   setShopTvState: (state: ShopTvVisualState) => void;
   /** What's on the wall calendar and tour map */
   setSchedule: (schedule: WallSchedule) => void;
+  /** The live price on the billboard outside. Null when there isn't one. */
+  setBtcPrice: (price: BtcPrice | null) => void;
   /** The sponsors' ads that are up now */
   setAds: (ads: VillaAd[]) => void;
   /** Circles a day on the wall calendar, or clears it */
@@ -173,6 +177,8 @@ export interface VillaSceneOptions {
   runtimeSync: RoomRuntimeSync;
   onStateChange?: (snapshot: RoomSceneStateSnapshot) => void;
   onToast?: (message: string) => void;
+  /** The Bitcoin billboard was tapped */
+  onOpenBitcoin?: () => void;
   /** A sent booking's card has landed on the calendar, or on the tour map */
   onCardPinned?: (part: 'calendar' | 'map') => void;
   onOpenShowroomShop?: (spotLabel: string, slotIndex?: number, merchItemId?: string) => void;
@@ -914,6 +920,11 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     target: new THREE.Vector3(5.5, 1.05, 3.3),
     fit: [2.2, 2.7],
   },
+  bitcoin: {
+    pos: new THREE.Vector3(BITCOIN_BOARD.x + Math.sin(BITCOIN_BOARD.turn) * 7, 3.1, BITCOIN_BOARD.z + Math.cos(BITCOIN_BOARD.turn) * 7),
+    target: new THREE.Vector3(BITCOIN_BOARD.x, BITCOIN_BOARD.middle + 0.05, BITCOIN_BOARD.z),
+    fit: [3.1, 3.9],
+  },
   mailbox: {
     pos: new THREE.Vector3(1.2, 2.2, 10.2),
     target: new THREE.Vector3(2.5, 0.86, 5.55),
@@ -936,7 +947,7 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
 /** What can be tapped from the backyard */
 const OUT_BACK = ['yard', 'patio'];
 /** Spots with nowhere for Biggs to stand */
-const AWAY_FROM_HIM: CameraPreset[] = ['billboard', 'street-sign', 'studio-banner', 'mailbox', 'hero'];
+const AWAY_FROM_HIM: CameraPreset[] = ['billboard', 'street-sign', 'studio-banner', 'mailbox', 'bitcoin', 'hero'];
 
 const SHOWROOM_PHONE_VIEW = {
   pos: new THREE.Vector3(3.85, 3.6, 13.8),
@@ -2856,19 +2867,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       preset === 'showroom' && getAspect() < 0.8 ? SHOWROOM_PHONE_VIEW : CAMERA_PRESETS[preset];
     const zoom = p.fit
       ? Math.min((camera.right - camera.left) / p.fit[0], (camera.top - camera.bottom) / p.fit[1])
-      : p.zoom ?? 1;
+      : (p.zoom ?? 1) * (preset === 'hero' && getAspect() < 0.8 ? 0.94 : 1);
     // On a phone the calendar and map sit between the top bar and the buttons, with no day or city under them
     let drop = 0;
     if ((preset === 'calendar' || preset === 'map') && getAspect() < 0.8) {
       const pixelsPerMetre = viewH / ((camera.top - camera.bottom) / zoom);
       drop = Math.max(26, WALL_BOARD_HALF * pixelsPerMetre + PHONE_BUTTONS - viewH / 2) / pixelsPerMetre;
     }
+    // The tip panel comes up over the lower half, so the price goes in the upper one
+    if (preset === 'bitcoin' && getAspect() < 0.8) drop = ((camera.top - camera.bottom) / zoom) * 0.17;
+    // The whole house doesn't fit across a phone. Lean right, to where the billboard is
+    const aside = preset === 'hero' && getAspect() < 0.8 ? 2.7 : 0;
+    const lean = new THREE.Vector3(p.pos.x - p.target.x, 0, p.pos.z - p.target.z).normalize();
+    lean.set(lean.z * aside, 0, -lean.x * aside);
     setViewInside(false);
     camTransition = {
       startPos: camera.position.clone(),
-      endPos: p.pos.clone().setY(p.pos.y - drop),
+      endPos: p.pos.clone().setY(p.pos.y - drop).add(lean),
       startTarget: controls.target.clone(),
-      endTarget: p.target.clone().setY(p.target.y - drop),
+      endTarget: p.target.clone().setY(p.target.y - drop).add(lean),
       startZoom: camera.zoom,
       endZoom: zoom,
       t: 0,
@@ -3246,6 +3263,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['book', 'Booking folder', 'Book Me', new THREE.Vector3(4.95, UPPER_Y, -0.42), [4.76, 4.99, 0.1]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, -0.24]],
       ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.36, -1.69]],
+      ['bitcoin', 'Bitcoin Billboard', 'Tip in Bitcoin', new THREE.Vector3(BITCOIN_BOARD.x, LOWER_Y, BITCOIN_BOARD.z), [BITCOIN_BOARD.x, 0.95, BITCOIN_BOARD.z]],
       ['mail', 'Newsletter Mailbox', 'Get the newsletter', new THREE.Vector3(2.5, LOWER_Y, 5.55), [2.5, 1.62, 5.55]],
       ['waves', 'Indoor pool', 'Hop in the pool', studioStand('pool'), [-5.4, 1.75, -3.1]],
       ['balls', 'Ball pit and diving board', 'Dive in the ball pit', studioStand('dive'), [-5.75, 1.45, 0.1]],
@@ -3658,6 +3676,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'jewelry'
         | 'ad'
         | 'mailbox'
+        | 'bitcoin'
         | 'tv'
         | 'museumBench'
         | 'studio'
@@ -3779,6 +3798,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const spaceId = obj.userData.villaTo as VillaAdSpaceId;
         if (povMode === 'third-person') triggerCameraPreset(spaceId);
         options.onOpenAd?.(spaceId);
+        return true;
+      }
+      if (rawAction === 'bitcoin') {
+        if (povMode === 'third-person') triggerCameraPreset('bitcoin');
+        options.onOpenBitcoin?.();
         return true;
       }
       if (rawAction === 'mailbox') {
@@ -4437,6 +4461,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.merchRack.group,
     villa.bookingFolder,
     villa.mailbox.group,
+    villa.bitcoinBoard.coin,
     ...villa.scheduleWall.moving,
     ...villa.studio.moving,
     ...villa.backyard.patio.moving,
@@ -5223,6 +5248,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     biggs.setHandItem(inHand());
     villa.audioProps.update(elapsed, runtimeSync.isPlayingMusic);
     villa.mailbox.update(dt);
+    villa.bitcoinBoard.update(elapsed);
     if (mailboxOpens !== null) {
       mailboxOpens -= dt;
       if (mailboxOpens <= 0) {
@@ -6173,6 +6199,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setShopTvState: villa.cornerTv.setTvState,
     setSchedule: villa.scheduleWall.setSchedule,
     setAds: villa.adSpaces.setAds,
+    setBtcPrice: villa.bitcoinBoard.setPrice,
     showScheduleDay: villa.scheduleWall.showDay,
     goToSchedule,
     goToStudio,

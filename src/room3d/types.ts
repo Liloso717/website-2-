@@ -34,6 +34,7 @@ export type CameraPreset =
   | 'billboard'
   | 'street-sign'
   | 'mailbox'
+  | 'bitcoin'
   | 'studio-banner'
   | 'showroom'
   | 'shop-corner'

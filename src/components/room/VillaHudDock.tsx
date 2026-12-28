@@ -19,6 +19,8 @@ interface VillaHudDockProps {
   onSelectView: (view: VillaView) => void;
   onTogglePlaces: () => void;
   onGoTo: (place: VillaPlace) => void;
+  /** Shows the Bitcoin billboard outside */
+  onTipBitcoin: () => void;
 }
 
 const VIEWS: { id: VillaView; label: string; title: string; icon: LucideIcon }[] = [
@@ -48,6 +50,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
   onSelectView,
   onTogglePlaces,
   onGoTo,
+  onTipBitcoin,
 }: VillaHudDockProps) {
   return (
     <>
@@ -71,6 +74,14 @@ export const VillaHudDock = React.memo(function VillaHudDock({
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={onTipBitcoin}
+            className={`min-h-[44px] px-4 rounded-full text-[13px] font-bold whitespace-nowrap cursor-pointer transition-colors ${pillIdle}`}
+          >
+            Bitcoin billboard
+          </button>
         </div>
       )}
 
