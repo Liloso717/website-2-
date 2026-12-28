@@ -33,9 +33,9 @@ GLBs in `public/assets` are committed uncompressed so they stay editable
 with the scripts in `scripts/`. Compression happens at build time:
 `npm run build` runs `scripts/compress-models.mjs` after Vite, which
 meshopt-compresses (`EXT_meshopt_compression`) every `.glb` in
-`dist/assets` in place — 9.0MB → 3.5MB total, so the 3D house and
-dress-up download far fewer bytes on phones. `body.glb` textures are
-also capped at 1024px. The script dequantizes before meshopt (running
+`dist/assets` in place — 9.0MB → 4.1MB total, so the 3D house and
+dress-up download far fewer bytes on phones. Textures stay at full
+resolution. The script dequantizes before meshopt (running
 meshopt directly collapses the pre-quantized villa geometry), skips
 already-compressed models, and fails the build loudly on error.
 
