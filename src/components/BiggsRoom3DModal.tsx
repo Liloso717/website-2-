@@ -68,7 +68,6 @@ import {
   type ShopLine,
   type ShopProduct,
 } from '../services/shopifyShop';
-import { LookbookCover } from './LookbookCover';
 import { VillaPanel } from './room/VillaPanel';
 import { VillaTopHud } from './room/VillaTopHud';
 import { VillaJoystick } from './room/VillaJoystick';
@@ -163,6 +162,9 @@ import {
   type VillaAudioDeviceMode,
 } from './room/VillaAudioDeck';
 
+const LookbookMagazine = lazyWithRetry(() =>
+  import('./LookbookMagazine').then((m) => ({ default: m.LookbookMagazine }))
+);
 const LookbookStudio = lazyWithRetry(() =>
   import('../dressup/components/LookbookStudio').then((m) => ({
     default: m.LookbookStudio,
@@ -525,7 +527,7 @@ export function BiggsRoom3DModal({
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -2671,19 +2673,31 @@ export function BiggsRoom3DModal({
           <div
             aria-hidden="true"
             onClick={() => setLookbookOpen(false)}
-            className={`absolute inset-0 ${lookbookOnCover ? 'bg-[#1B1815]/80' : 'bg-[#1B1815]/55'}`}
+            className={`absolute inset-0 ${lookbookOnCover ? 'bg-[#121110]/92' : 'bg-[#1B1815]/55'}`}
           />
           {lookbookOnCover ? (
-            <LookbookCover
-              onOpenInside={() => {
-                onTriggerHaptic?.(8);
-                setLookbookOnCover(false);
-              }}
-              onClose={() => {
-                onTriggerHaptic?.(6);
-                setLookbookOpen(false);
-              }}
-            />
+            <Suspense fallback={null}>
+              <LookbookMagazine
+                onTurn={() => onTriggerHaptic?.(5)}
+                onOpenFanFits={() => {
+                  onTriggerHaptic?.(8);
+                  setLookbookOnCover(false);
+                }}
+                onDressUp={
+                  renderDressUp
+                    ? () => {
+                        onTriggerHaptic?.(8);
+                        setLookbookOpen(false);
+                        openDressUp(null);
+                      }
+                    : undefined
+                }
+                onClose={() => {
+                  onTriggerHaptic?.(6);
+                  setLookbookOpen(false);
+                }}
+              />
+            </Suspense>
           ) : (
           <section
             role="dialog"

@@ -4,6 +4,7 @@ import { softBox } from './softBox';
 import { createContactShadows } from './contactShadows';
 import { buildBookingFolder } from './buildBookingFolder';
 import { buildMerchRack, type MerchRackHandle } from './buildMerchRack';
+import issueCoverUrl from '../assets/images/lookbook/cover-small.webp';
 import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
@@ -679,31 +680,33 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(rackGroup);
 
   // Interactive Lookbook Editorial Magazine Shelf (prominent inside 1F storefront!)
-  const lookbookCoverMat = new THREE.MeshStandardMaterial({
-    color: 0xd9d7d3,
-    roughness: 0.32,
-    metalness: 0.02,
-  });
-  let lookbookMatDisposed = false;
-  lookbookCoverMat.addEventListener('dispose', () => {
-    lookbookMatDisposed = true;
-  });
-  new THREE.TextureLoader().load(lookbookCoverUrl, (tex: THREE.Texture) => {
-    if (lookbookMatDisposed) {
-      tex.dispose();
-      return;
-    }
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    lookbookCoverMat.color.set(0xffffff);
-    lookbookCoverMat.map = tex;
-    // A little self-light keeps the cover readable inside the room
-    lookbookCoverMat.emissive.set(0xffffff);
-    lookbookCoverMat.emissiveMap = tex;
-    lookbookCoverMat.emissiveIntensity = 0.22;
-    lookbookCoverMat.needsUpdate = true;
-    lookbookCoverMat.addEventListener('dispose', () => tex.dispose());
-  });
+  const magazineCover = (url: string) => {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd9d7d3, roughness: 0.32, metalness: 0.02 });
+    let gone = false;
+    mat.addEventListener('dispose', () => {
+      gone = true;
+    });
+    new THREE.TextureLoader().load(url, (tex: THREE.Texture) => {
+      if (gone) {
+        tex.dispose();
+        return;
+      }
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      mat.color.set(0xffffff);
+      mat.map = tex;
+      // A little self-light keeps the cover readable inside the room
+      mat.emissive.set(0xffffff);
+      mat.emissiveMap = tex;
+      mat.emissiveIntensity = 0.22;
+      mat.needsUpdate = true;
+      mat.addEventListener('dispose', () => tex.dispose());
+    });
+    return mat;
+  };
+  /** The issue you can open, and the Fall/Winter one before it */
+  const issueCoverMat = magazineCover(issueCoverUrl);
+  const lookbookCoverMat = magazineCover(lookbookCoverUrl);
   const lookbookPagesMat = new THREE.MeshStandardMaterial({
     color: 0xf7f1e3,
     roughness: 0.72,
@@ -743,15 +746,15 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.5, 0.022, 0.16, brushedGoldMat, 0, -0.32, -0.02, false, false),
     shadowBox(0.03, 0.5, 0.02, brushedGoldMat, 0, -0.06, -0.04, false, false)
   );
-  // Landscape 4:3 issue, matching the cover art so nothing is cropped
+  // Same shape as the cover art, so nothing is cropped
   const heroMagBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.82, 0.615, 0.03),
+    new THREE.BoxGeometry(0.5, 0.667, 0.03),
     [
       lookbookPagesMat, // right page edge
       lookbookSpineMat, // left spine
       lookbookPagesMat, // top
       lookbookPagesMat, // bottom
-      lookbookCoverMat, // front glossy cover
+      issueCoverMat, // front glossy cover
       lookbookSpineMat, // back cover
     ]
   );
