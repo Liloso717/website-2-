@@ -37,6 +37,10 @@ export interface UgcStudioHandle {
   /** The oversized dumbbell, for his hands. The one on the floor hides while he has it. */
   dumbbell: THREE.Group;
   dumbbellGrip: { left: THREE.Vector3; right: THREE.Vector3 };
+  /** A game controller, for his hands. The orange one on the shelf goes while he has it. */
+  gamePad: THREE.Group;
+  gamePadGrip: { left: THREE.Vector3; right: THREE.Vector3; seated: boolean };
+  setGaming: (gaming: boolean) => void;
   setLifting: (lifting: boolean) => void;
   setRunning: (running: boolean) => void;
   /** Where the float is, and how it bobs, while he's on it */
@@ -746,16 +750,30 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     [-1.12, new THREE.MeshStandardMaterial({ color: 0x8b3dff, roughness: 0.4 })],
     [-0.4, new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4 })],
   ];
-  pads.forEach(([z, color]) => {
+  const buildPad = (color: THREE.Material) => {
     const pad = new THREE.Group();
-    pad.position.set(RIGHT_X - 0.12, 0.9, z);
-    versus.add(pad);
     soft(0.075, 0.03, 0.13, 0.014, color, 0, 0, 0, pad);
     [-1, 1].forEach((side) => {
       soft(0.085, 0.032, 0.036, 0.015, color, -0.022, 0, side * 0.056, pad).rotation.y = side * 0.28;
       add(new THREE.SphereGeometry(0.011, 12, 8), mats.black, -0.008, 0.018, side * 0.03, pad);
     });
+    return pad;
+  };
+  const [, shelfPad] = pads.map(([z, color]) => {
+    const pad = buildPad(color);
+    pad.position.set(RIGHT_X - 0.12, 0.9, z);
+    versus.add(pad);
+    return pad;
   });
+  moving.push(shelfPad);
+  // The one he plays with: handles toward him, tipped up so he can see the sticks
+  const gamePad = new THREE.Group();
+  const heldPad = buildPad(pads[1][1]);
+  heldPad.rotation.y = -Math.PI / 2;
+  heldPad.scale.setScalar(1.35);
+  gamePad.add(heldPad);
+  gamePad.position.set(0, -0.23, -0.12);
+  gamePad.rotation.x = 0.55;
 
   // Dice as footrests
   const die = withMap(printed(256, 384, (ctx) => {
@@ -966,6 +984,11 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     moving,
     dumbbell,
     dumbbellGrip: { left: new THREE.Vector3(-0.17, 0, -0.01), right: new THREE.Vector3(0.17, 0, -0.01) },
+    gamePad,
+    gamePadGrip: { left: new THREE.Vector3(-0.085, 0, -0.035), right: new THREE.Vector3(0.085, 0, -0.035), seated: true },
+    setGaming: (gaming) => {
+      shelfPad.visible = !gaming;
+    },
     setLifting: (lifting) => {
       onFloor.visible = !lifting;
     },

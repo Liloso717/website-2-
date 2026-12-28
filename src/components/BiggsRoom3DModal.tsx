@@ -83,6 +83,7 @@ import {
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
+import { IRON_MERIDIAN_URL, VillaGamePicker } from './room/VillaGamePicker';
 import { BiggsSocialDeviceOverlay, type VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
 import { GlassStarLoader } from './GlassStarLoader';
 import type { BookMeGroupId, BookMePresetItem, TourModalProps } from './tour/types';
@@ -538,16 +539,18 @@ export function BiggsRoom3DModal({
   const [lookbookOpen, setLookbookOpen] = useState(false);
   /** Orange vs Purple, played from the man cave's sofa */
   const [squadBattleOpen, setSquadBattleOpen] = useState(false);
+  /** He's on the sofa with the controller, picking what to play */
+  const [gamePickerOpen, setGamePickerOpen] = useState(false);
   const closeSquadBattle = useCallback(() => {
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || squadBattleOpen;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || squadBattleOpen || gamePickerOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen || squadBattleOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || lookbookOpen || squadBattleOpen || gamePickerOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -1071,7 +1074,7 @@ export function BiggsRoom3DModal({
         setActiveAudioDevice(null);
         setPage({ id, item });
       },
-      onOpenSquadBattle: () => {
+      onPickGame: () => {
         onTriggerHaptic?.(12);
         setBagDrawerOpen(false);
         setCareerTab(null);
@@ -1079,7 +1082,7 @@ export function BiggsRoom3DModal({
         setActiveExhibit(null);
         setActiveAudioDevice(null);
         setBiggsMenu(null);
-        setSquadBattleOpen(true);
+        setGamePickerOpen(true);
       },
       onOpenDay: (dateKey) => {
         onTriggerHaptic?.(8);
@@ -1533,6 +1536,7 @@ export function BiggsRoom3DModal({
         else if (booking) closeBooking();
         else if (adSpace) setAdSpace(null);
         else if (squadBattleOpen) closeSquadBattle();
+        else if (gamePickerOpen) setGamePickerOpen(false);
         else closeDressUp();
       }
       return;
@@ -1677,14 +1681,14 @@ export function BiggsRoom3DModal({
       },
     },
     {
-      id: 'squads',
-      label: 'StarWarfare',
+      id: 'games',
+      label: 'Play games',
       icon: Gamepad2,
       onPick: () => {
         setClothingHudActive(false);
         setActivityMode('showroom');
         setCameraPreset('mancave');
-        controllerRef.current?.playSquadBattle();
+        controllerRef.current?.playGames();
       },
     },
     {
@@ -2396,11 +2400,11 @@ export function BiggsRoom3DModal({
             {snapshot.studioSet === 'cave' && !anglesOpen && (
               <button
                 type="button"
-                onClick={() => controllerRef.current?.playSquadBattle()}
+                onClick={() => controllerRef.current?.playGames()}
                 className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
               >
                 <Gamepad2 className="w-5 h-5" />
-                Play StarWarfare
+                Play games
               </button>
             )}
             {snapshot.studioSet && !anglesOpen && (
@@ -2671,6 +2675,25 @@ export function BiggsRoom3DModal({
             />
           </div>
         </div>
+      )}
+
+      {/* PICK A GAME: BIGGS IS ON THE SOFA WITH THE CONTROLLER */}
+      {gamePickerOpen && (
+        <VillaGamePicker
+          onStarWarfare={() => {
+            onTriggerHaptic?.(10);
+            setGamePickerOpen(false);
+            setSquadBattleOpen(true);
+          }}
+          onIronMeridian={() => {
+            onTriggerHaptic?.(10);
+            window.location.assign(IRON_MERIDIAN_URL);
+          }}
+          onClose={() => {
+            onTriggerHaptic?.(6);
+            setGamePickerOpen(false);
+          }}
+        />
       )}
 
       {/* STARWARFARE: ORANGE VS PURPLE, FROM THE MAN CAVE'S SOFA */}

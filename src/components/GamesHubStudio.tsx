@@ -9,6 +9,7 @@ import {
   Brain,
   Building2,
   ChevronRight,
+  Gamepad2,
   Gift,
   ListOrdered,
   Shirt,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ListenerProfile, ModalType } from '../types';
 import { CLUB_QUESTS, LISTENER_TASKS } from '../services/community';
+import { IRON_MERIDIAN_URL } from './room/VillaGamePicker';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
 const SquadBattleGame = lazyWithRetry(() =>
@@ -183,6 +185,36 @@ export function GamesHubStudio({
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-violet-700 transition-colors shrink-0" />
           </div>
         </button>
+
+        {/* Iron Meridian: its own page, because it's a big game */}
+        <a
+          href={IRON_MERIDIAN_URL}
+          onClick={() => onTriggerHaptic(8)}
+          className="group sm:col-span-2 rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+              style={{ background: 'linear-gradient(145deg, #2F5F80 0%, #0F1D2C 100%)' }}
+            >
+              <Gamepad2 className="w-5 h-5" strokeWidth={2.4} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                Iron Meridian
+              </h3>
+              <p className="text-xs text-slate-500 truncate">
+                Fly, fight and lead your squads. Best sideways
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden min-[400px]:inline text-[13px] font-bold text-sky-800">
+              Play Now
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-sky-800 transition-colors shrink-0" />
+          </div>
+        </a>
 
         {/* Tasks */}
         <button
