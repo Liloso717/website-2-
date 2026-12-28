@@ -139,6 +139,10 @@ export interface RoomSceneStateSnapshot {
   studioSet?: StudioSet | null;
   /** Walking about on the roof */
   roamingRoof?: boolean;
+  /** Standing somewhere he could sit down on the floor */
+  canSit?: boolean;
+  /** Sitting on the floor */
+  sittingDown?: boolean;
   /** He's out the back door, in the yard */
   inYard?: boolean;
   /** The room he's in */

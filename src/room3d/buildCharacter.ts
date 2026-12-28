@@ -22,6 +22,7 @@ export type BiggsClipName =
   | 'dance'
   | 'walk'
   | 'climb'
+  | 'sitFloor'
   | 'sleep';
 
 export type BiggsAudioHandGesture = 'tune' | 'press' | 'scroll';
@@ -871,10 +872,10 @@ export function buildBiggsCharacter(
   // Printed Click Wheel CanvasTexture (shows crisp MENU / ⏮ / ⏭ / ⏯ markings in 1st-person POV!)
   const createClickWheelTexture = (): THREE.CanvasTexture => {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = c.height = 768;
     const ctx = c.getContext('2d');
     if (ctx) {
+      ctx.scale(3, 3);
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(0, 0, 256, 256);
       const rad = ctx.createRadialGradient(128, 128, 36, 128, 128, 126);
@@ -890,17 +891,30 @@ export function buildBiggsCharacter(
       ctx.fillStyle = '#64748b';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 24px system-ui, -apple-system, sans-serif';
-      ctx.fillText('MENU', 128, 42);
-      ctx.font = 'bold 26px system-ui, sans-serif';
-      ctx.fillText('⏮', 42, 128);
-      ctx.fillText('⏭', 214, 128);
-      ctx.fillText('▶❚❚', 128, 214);
+      ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText('MENU', 128, 40);
+      // Drawn, since phones show these characters as coloured emoji
+      const arrow = (x: number, y: number, way: 1 | -1, size = 8) => {
+        ctx.beginPath();
+        ctx.moveTo(x - way * size * 0.75, y - size);
+        ctx.lineTo(x + way * size * 0.75, y);
+        ctx.lineTo(x - way * size * 0.75, y + size);
+        ctx.fill();
+      };
+      const bar = (x: number, y: number) => ctx.fillRect(x - 1.5, y - 8, 3, 16);
+      arrow(40, 128, -1);
+      arrow(51, 128, -1);
+      bar(31, 128);
+      arrow(205, 128, 1);
+      arrow(216, 128, 1);
+      bar(225, 128);
+      arrow(119, 216, 1);
+      bar(132, 216);
+      bar(139, 216);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
+    tex.anisotropy = 8;
     return tex;
   };
   const handheldWheelTex = createClickWheelTexture();
@@ -1785,6 +1799,30 @@ export function buildBiggsCharacter(
     numTrack('ShinR.rotation[x]', [0, 1.6, 3.2], [1.14, 1.26, 1.14]),
   ]);
 
+  // Sitting on the floor, one knee up higher than the other and his arms over them
+  const clipSitFloor = new THREE.AnimationClip('sitFloor', 4.0, [
+    numTrack('Pelvis.position[y]', [0, 2, 4], [0.15, 0.158, 0.15]),
+    numTrack('Pelvis.rotation[x]', [0, 4], [-0.1, -0.1]),
+    numTrack('Torso.rotation[x]', [0, 2, 4], [0.24, 0.29, 0.24]),
+    numTrack('Torso.rotation[y]', [0, 2, 4], [0.03, -0.04, 0.03]),
+    numTrack('Head.rotation[x]', [0, 1.4, 2.8, 4], [-0.1, -0.02, -0.14, -0.1]),
+    numTrack('Head.rotation[y]', [0, 1.4, 2.8, 4], [-0.16, 0.2, 0.04, -0.16]),
+    numTrack('ArmL.rotation[x]', [0, 2, 4], [-0.98, -0.94, -0.98]),
+    numTrack('ArmL.rotation[z]', [0, 4], [0.16, 0.16]),
+    numTrack('ForearmL.rotation[x]', [0, 2, 4], [-0.42, -0.46, -0.42]),
+    numTrack('ForearmL.rotation[z]', [0, 4], [0, 0]),
+    numTrack('ArmR.rotation[x]', [0, 2, 4], [-0.86, -0.82, -0.86]),
+    numTrack('ArmR.rotation[z]', [0, 4], [-0.18, -0.18]),
+    numTrack('ForearmR.rotation[x]', [0, 2, 4], [-0.36, -0.4, -0.36]),
+    numTrack('ForearmR.rotation[z]', [0, 4], [0, 0]),
+    numTrack('LegL.rotation[x]', [0, 4], [-2.36, -2.36]),
+    numTrack('LegL.rotation[z]', [0, 4], [-0.2, -0.2]),
+    numTrack('ShinL.rotation[x]', [0, 4], [2.12, 2.12]),
+    numTrack('LegR.rotation[x]', [0, 2, 4], [-2.1, -2.08, -2.1]),
+    numTrack('LegR.rotation[z]', [0, 4], [0.24, 0.24]),
+    numTrack('ShinR.rotation[x]', [0, 2, 4], [1.5, 1.48, 1.5]),
+  ]);
+
   // 4. SHOWROOM POSE (Downstairs actively browsing hangers on left hand, holding WClub bag on right!)
   const clipShowroom = new THREE.AnimationClip('showroom', 3.6, [
     numTrack('Pelvis.position[y]', [0, 1.8, 3.6], [0.82, 0.842, 0.82]),
@@ -2056,6 +2094,7 @@ export function buildBiggsCharacter(
     walk: mixer.clipAction(clipWalk),
     climb: mixer.clipAction(clipClimb),
     sleep: mixer.clipAction(clipSleep),
+    sitFloor: mixer.clipAction(clipSitFloor),
   };
 
   Object.values(actions).forEach((act) => {

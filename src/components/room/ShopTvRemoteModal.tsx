@@ -174,6 +174,40 @@ const PowerGlyph = ({ className = 'w-4 h-4' }: { className?: string }) => (
 /** On his channel while he's streaming */
 const LiveTag = () => <span className="shrink-0 px-1.5 rounded bg-[#E11D2E] text-[10px] leading-4 font-extrabold text-white">LIVE</span>;
 
+const OWN_SECTION = "Biggs's channels";
+
+/** One channel in the guide: its number, what's on it and how far through that is */
+const GuideRow: React.FC<{ number: string; name: string; note: string; live?: boolean; through?: number; on: boolean; onPick: () => void }> = ({
+  number,
+  name,
+  note,
+  live,
+  through,
+  on,
+  onPick,
+}) => (
+  <button
+    type="button"
+    aria-current={on || undefined}
+    onClick={onPick}
+    className={`w-full min-h-[60px] -mx-2 px-2 py-2 flex items-center gap-3 rounded-lg text-left cursor-pointer ${on ? 'bg-[#123D42]' : 'hover:bg-white/8'}`}
+    style={{ width: 'calc(100% + 1rem)' }}
+  >
+    <span className="w-10 shrink-0 text-lg font-extrabold tabular-nums text-[#78FF9B]">{number}</span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-[15px] font-bold leading-snug truncate">{name}</span>
+      <span className="block text-[13px] leading-snug text-[#A8C9CC] truncate">{note}</span>
+      {through !== undefined && (
+        <span aria-hidden="true" className="block mt-1.5 h-[3px] rounded-full bg-white/15 overflow-hidden">
+          <span className="block h-full bg-[#78FF9B]" style={{ width: `${Math.round(Math.max(0, Math.min(1, through)) * 100)}%` }} />
+        </span>
+      )}
+    </span>
+    {live && <LiveTag />}
+    {on && <span className="shrink-0 text-[13px] font-bold text-[#78FF9B]">On now</span>}
+  </button>
+);
+
 /**
  * Persistent Live Television + Tactile Remote Control for the 3D House.
  * Keeps a single uninterrupted 640×360 YT.Player / video node mounted at hardware-decodable
@@ -1028,6 +1062,30 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     });
   }, [channels, featuredChannels, guideCat, guideSearch]);
 
+  /** His own channels first, then each kind together */
+  const guideSections = useMemo(() => {
+    const own = filteredChannels.filter((c) => c.own);
+    const kinds = new Map<string, Cable99Channel[]>();
+    filteredChannels.filter((c) => !c.own).forEach((c) => kinds.set(c.cat, [...(kinds.get(c.cat) ?? []), c]));
+    const rest = [...kinds].map(([title, list]) => ({ title, list }));
+    return own.length > 0 || (guideCat === 'All' && !guideSearch.trim()) ? [{ title: OWN_SECTION, list: own }, ...rest] : rest;
+  }, [filteredChannels, guideCat, guideSearch]);
+  const guideListRef = useRef<HTMLDivElement>(null);
+  const openGuide = () => {
+    setGuideCat('All');
+    setGuideSearch('');
+    setGuideOpen(true);
+  };
+  // Opens at what's on, and keeps the times right while it's up
+  useEffect(() => {
+    if (!guideOpen) return;
+    const list = guideListRef.current;
+    const on = list?.querySelector<HTMLElement>('[aria-current="true"]')?.closest('li');
+    if (list && on) list.scrollTop = Math.max(0, on.offsetTop - 60);
+    const timer = window.setInterval(() => setClockTick((t) => t + 1), 20000);
+    return () => window.clearInterval(timer);
+  }, [guideOpen]);
+
   const handleTogglePower = useCallback(() => {
     onTriggerHaptic?.(10);
     blinkIr();
@@ -1177,23 +1235,27 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     showVolOsd();
   }, [applySoundState, blinkIr, onTriggerHaptic, onTvStateChange, showVolOsd]);
 
-  // Opening the TV turns its sound on. Closing it goes back to how it was, unless they changed it on the remote
-  const quietBefore = useRef<boolean | null>(null);
+  // Opening the TV turns its sound on, and closing it leaves the show going on the TVs in the house, sound and all.
+  // If the sound never came on, it goes back to quiet instead of asking for a tap that can't be made from there
   useEffect(() => {
     if (open) {
       if (!tvStateRef.current.muted) return;
-      quietBefore.current = true;
       onTvStateChange({ ...tvStateRef.current, muted: false });
       if (soundBlocked.current) setNeedsSoundTap(true);
       else applySoundState(false, volumeRef.current);
-    } else if (quietBefore.current) {
-      quietBefore.current = null;
-      if (tvStateRef.current.muted) return;
+    } else if (soundTapRef.current && !tvStateRef.current.muted) {
       onTvStateChange({ ...tvStateRef.current, muted: true });
       applySoundState(true, volumeRef.current);
       setNeedsSoundTap(false);
     }
   }, [open, applySoundState, onTvStateChange]);
+
+  // Turned quiet from outside, when his music comes on
+  useEffect(() => {
+    if (!tvState.muted) return;
+    applySoundState(true, volumeRef.current);
+    setNeedsSoundTap(false);
+  }, [applySoundState, tvState.muted]);
 
   const handleToggleMute = useCallback(() => {
     onTriggerHaptic?.(6);
@@ -1985,11 +2047,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             onClick={() => {
               onTriggerHaptic?.(6);
               if (!tvState.powered) handleTogglePower();
-              else setGuideOpen(true);
+              else openGuide();
             }}
             aria-haspopup="dialog"
-            className="min-h-[36px] flex items-center gap-1.5 text-[11px] font-bold cursor-pointer pr-1"
-            title={tvState.powered ? 'See all channels' : 'Turn TV On'}
+            className="min-h-[40px] flex items-center gap-1.5 text-[13px] font-bold cursor-pointer pr-1"
+            title={tvState.powered ? 'Open the TV guide' : 'Turn TV On'}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -2000,10 +2062,15 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               {tvState.powered ? `CH ${formatChannelNumber(tvState.channelNumber)}` : 'TV OFF'}
             </span>
             {tvState.powered && tvState.live && <LiveTag />}
-            {tvState.powered && <List aria-hidden="true" className="w-3.5 h-3.5 text-[#F4D482]" />}
             {tvState.powered && (
               <span className="hidden sm:inline text-white/80 max-w-[92px] truncate font-sans font-semibold">
                 {tvState.callSign}
+              </span>
+            )}
+            {tvState.powered && (
+              <span className="min-h-[32px] px-2.5 rounded-full bg-[#D8B15A] text-[#07191C] inline-flex items-center gap-1.5 font-sans">
+                <List aria-hidden="true" className="w-3.5 h-3.5" />
+                Guide
               </span>
             )}
           </button>
@@ -2012,28 +2079,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             <>
               <button
                 type="button"
-                onClick={() => handleStepChannel(-1)}
-                aria-label="Previous channel"
-                title="CH -"
-                className="w-7 h-7 rounded-full hover:bg-white/12 text-white/85 flex items-center justify-center cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStepChannel(1)}
-                aria-label="Next channel"
-                title="CH +"
-                className="w-7 h-7 rounded-full hover:bg-white/12 text-white/85 flex items-center justify-center cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
                 onClick={needsSoundTap && soundBlocked.current ? onOpen : needsSoundTap ? handleUnmuteTap : handleToggleMute}
                 aria-label={tvState.muted || needsSoundTap ? 'Unmute TV' : 'Mute TV'}
                 title={needsSoundTap ? 'Tap for TV Sound' : tvState.muted ? 'Unmute' : 'Mute'}
-                className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer ${
+                className={`w-10 h-10 rounded-full flex items-center justify-center cursor-pointer ${
                   needsSoundTap
                     ? 'bg-[#D8B15A] text-[#07191C]'
                     : tvState.muted
@@ -2058,45 +2107,45 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             }}
             aria-label="Open Shop TV Remote"
             title="Open TV & Remote"
-            className="h-7 px-2.5 rounded-full bg-[#D8B15A] hover:bg-[#E5C372] text-[#07191C] text-[10px] font-extrabold flex items-center gap-1 cursor-pointer"
+            className="min-h-[36px] px-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-[13px] font-bold flex items-center gap-1.5 cursor-pointer"
           >
-            <Tv className="w-3 h-3" />
+            <Tv className="w-3.5 h-3.5" />
             <span>Remote</span>
           </button>
         </div>
       </div>
     )}
 
-    {/* ALL CHANNELS — from the channel number in the house, or Guide on the remote */}
+    {/* THE TV GUIDE — every channel and what's on it now, from the bar in the house or Guide on the remote. The show stays in sight over it */}
     {guideOpen && tvState.powered && (
       <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={(e) => e.stopPropagation()}>
-        <div aria-hidden="true" onClick={() => setGuideOpen(false)} className="absolute inset-0 bg-black/60" />
+        <div aria-hidden="true" onClick={() => setGuideOpen(false)} className={`absolute inset-0 ${open ? 'bg-black/60' : ''}`} />
         <section
           role="dialog"
           aria-modal="true"
-          aria-label="All TV channels"
-          className="relative w-full max-w-2xl h-[84dvh] sm:h-[80dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden bg-[#071A1E] text-white border border-[#D8B15A]/45 shadow-[0_-14px_44px_rgba(0,0,0,0.5)]"
+          aria-label="TV guide"
+          className={`relative w-full max-w-2xl sm:h-[80dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden bg-[#071A1E] text-white border border-[#D8B15A]/45 shadow-[0_-14px_44px_rgba(0,0,0,0.5)] ${open ? 'h-[84dvh]' : 'h-[62dvh]'}`}
         >
-          <div className="shrink-0 pl-4 pr-2 pt-2.5 pb-2 flex items-center justify-between gap-3">
-            <h2 className="text-base font-extrabold">Choose a channel</h2>
+          <div className="shrink-0 pl-4 pr-2 pt-2 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold">TV guide</h2>
             <button
               type="button"
               onClick={() => setGuideOpen(false)}
-              aria-label="Close channel list"
+              aria-label="Close the guide"
               className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/16 flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="shrink-0 px-4 relative">
-            <Search className="w-4 h-4 text-white/50 absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="shrink-0 px-4 pt-1 relative">
+            <Search className="w-4 h-4 text-white/60 absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={guideSearch}
               onChange={(e) => setGuideSearch(e.target.value)}
               placeholder="Search channels"
               aria-label="Search channels"
-              className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-white/8 border border-white/12 text-base text-white placeholder:text-white/50 focus:outline-none focus:border-[#D8B15A]"
+              className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-white/8 border border-white/12 text-base text-white placeholder:text-white/60 focus:outline-none focus:border-[#D8B15A]"
             />
           </div>
           <div className="shrink-0 px-4 py-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -2106,7 +2155,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 type="button"
                 aria-pressed={guideCat === cat}
                 onClick={() => setGuideCat(cat)}
-                className={`min-h-[40px] px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   guideCat === cat ? 'bg-[#D8B15A] text-[#07191C]' : 'bg-white/8 text-white/85 hover:bg-white/14'
                 }`}
               >
@@ -2114,45 +2163,37 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               </button>
             ))}
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] grid grid-cols-1 sm:grid-cols-2 gap-1.5 content-start">
-            {guideCat === 'All' && !guideSearch.trim() && (
-              <button
-                type="button"
-                onClick={tuneWClubTv}
-                className={`min-h-[56px] flex items-center gap-3 px-3 py-2 rounded-xl border text-left cursor-pointer ${
-                  tvState.mode === 'wclub' ? 'bg-[#123D42] border-[#D8B15A]' : 'bg-white/5 border-white/10 hover:bg-white/10'
-                }`}
-              >
-                <span className="w-9 shrink-0 text-lg font-extrabold tabular-nums text-[#F4D482]">0</span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold truncate">W Club TV</span>
-                  <span className="block text-xs text-[#A8C9CC] truncate">360° reveal</span>
-                </span>
-              </button>
-            )}
-            {filteredChannels.map((ch) => {
-              const on = tvState.mode === 'cable99-channel' && tvState.channelNumber === ch.ch;
-              return (
-                <button
-                  key={ch.ch}
-                  type="button"
-                  aria-current={on || undefined}
-                  onClick={() => tuneCableChannel(ch)}
-                  className={`min-h-[56px] flex items-center gap-3 px-3 py-2 rounded-xl border text-left cursor-pointer ${
-                    on ? 'bg-[#123D42] border-[#78FF9B]' : 'bg-white/5 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  <span className="w-9 shrink-0 text-lg font-extrabold tabular-nums text-[#78FF9B]">{ch.ch}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold truncate">{ch.name}</span>
-                    <span className="block text-xs text-[#A8C9CC] truncate">{ch.own ? ch.note : `${ch.call}, ${ch.cat}`}</span>
-                  </span>
-                  {ch.live && <LiveTag />}
-                  {on && <span className="shrink-0 text-xs font-bold text-[#78FF9B]">On now</span>}
-                </button>
-              );
-            })}
-            {filteredChannels.length === 0 && <p className="py-8 text-center text-sm text-[#A8C9CC] sm:col-span-2">No channel matches that. Try another word.</p>}
+          <div ref={guideListRef} className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {guideSections.map(({ title, list }) => (
+              <div key={title}>
+                <h3 className="sticky top-0 z-10 -mx-4 px-4 py-1.5 bg-[#071A1E] text-[13px] font-bold text-[#F4D482]">{title}</h3>
+                <ul className="divide-y divide-white/10">
+                  {title === OWN_SECTION && guideCat === 'All' && !guideSearch.trim() && (
+                    <li>
+                      <GuideRow number="0" name="W Club TV" note="360° reveal" on={tvState.mode === 'wclub'} onPick={tuneWClubTv} />
+                    </li>
+                  )}
+                  {list.map((ch) => {
+                    const timed = !ch.live && !ch.mix && !ch.own;
+                    const left = timed ? Math.max(1, Math.ceil((ch.dur - getCable99LiveOffset(ch)) / 60)) : 0;
+                    return (
+                      <li key={ch.ch}>
+                        <GuideRow
+                          number={String(ch.ch)}
+                          name={ch.name}
+                          note={ch.own ? ch.note ?? '' : `${ch.call}, ${left} min left`}
+                          live={ch.live}
+                          through={timed ? getCable99ProgramProgress(ch) : undefined}
+                          on={tvState.mode === 'cable99-channel' && tvState.channelNumber === ch.ch}
+                          onPick={() => tuneCableChannel(ch)}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            {filteredChannels.length === 0 && <p className="py-8 text-center text-sm text-[#A8C9CC]">No channel matches that. Try another word.</p>}
           </div>
         </section>
       </div>

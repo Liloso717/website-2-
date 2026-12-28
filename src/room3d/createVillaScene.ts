@@ -100,6 +100,8 @@ export interface VillaSceneController {
   goToFrontDoor: () => void;
   /** Hands him a bottle of Some Smooth: he shakes it, opens it and drinks up */
   haveADrink: () => void;
+  /** Sits down on the floor wherever he is, or gets back up */
+  sitHere: () => void;
   setShowroomCatalog: (items: ShowroomMerchSpec[]) => void;
   holdUpShowroomItem: (spec: ShowroomMerchSpec, slotIndex?: number) => void;
   putDownShowroomItem: () => void;
@@ -262,6 +264,8 @@ export interface VillaSceneOptions {
   /** What he can do where he's standing, or null. Called every frame. */
   onPromptUpdate?: (prompt: { label: string; x: number; y: number } | null) => void;
   onOpenAudioDevice?: (device: 'radio' | 'ipod') => void;
+  /** Where the screen of the iPod in his hand is, in pixels: its middle and how wide. Null when it's put away */
+  onIpodPlace?: (at: { x: number; y: number; width: number } | null) => void;
   onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
   onShopTvScreenUpdate?: (projection: ShopTvScreenProjection) => void;
 }
@@ -364,7 +368,7 @@ const scheduleStop = (z: number, lookZ: number, label: string): PoseTarget => ({
 const FLAT_SPIN = new THREE.Vector3(0, 0, 1);
 const SCHEDULE_STOPS = {
   calendar: scheduleStop(-0.28, SCHEDULE_WALL.calendarZ, 'Checking the live calendar'),
-  map: scheduleStop(0.02, SCHEDULE_WALL.mapZ, 'Looking over the tour map'),
+  map: scheduleStop(0.36, SCHEDULE_WALL.mapZ, 'Looking over the tour map'),
 };
 
 const MUSEUM_STOP: PoseTarget = {
@@ -878,8 +882,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   map: {
-    pos: new THREE.Vector3(2.3, 5.6, SCHEDULE_WALL.mapZ), // over the rail along the stairs, so the dates can be read
-    target: new THREE.Vector3(-0.55, 4.94, SCHEDULE_WALL.mapZ),
+    pos: new THREE.Vector3(2.3, 5.45, SCHEDULE_WALL.mapZ), // over the glass round the stairs
+    target: new THREE.Vector3(-0.55, 5.0, SCHEDULE_WALL.mapZ),
     fit: [2.5, 2.75],
     inside: true,
   },
@@ -2345,6 +2349,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
   /** On the high dive he's as high up as the loft, but still in the studio */
   const inStudio = () => act?.set === 'dive' || (biggs.root.position.y < 1.85 && biggs.root.position.x < STUDIO_EDGE_X && !inYard() && !inHall() && !outFront());
+  const inGarage = () => inStudio() && act === null && biggs.root.position.x < GARAGE.x1 && biggs.root.position.z > GARAGE.z0;
   /** The ground under him: the patio's stage and steps are higher than the rest */
   const groundAt = (floor: NavFloor, x: number, z: number) =>
     floor === 'upstairs' ? UPPER_Y : floor === 'roof' ? roofHeight(x, z) : z < OUTSIDE_Z ? patioHeight(x, z) : LOWER_Y;
@@ -3207,6 +3212,32 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return deviceDir.set(Math.sin(turn), 0.16, Math.cos(turn)).normalize();
   }
 
+  /** The view to go back to once the iPod's put away: you use it up close, whichever view it was */
+  let povBeforeIpod: ShowroomPovMode | null = null;
+  const ipodEdge = new THREE.Vector3();
+  let ipodPlaced = false;
+  let ipodSteady = 0;
+
+  /** Keeps the iPod's own screen and wheel on the one he's holding */
+  function placeIpod() {
+    const showing = povBeforeIpod !== null && povMode === 'second-person' && deviceInUse()?.kind === 'ipod' && fpCamera.position.distanceTo(spCamPos) < 0.2;
+    if (!showing) {
+      if (ipodPlaced) options.onIpodPlace?.(null);
+      ipodPlaced = false;
+      return;
+    }
+    ipodPlaced = true;
+    const [half, y] = [0.046, 0];
+    biggs.ipodFace.localToWorld(ipodEdge.set(-half, y, 0)).project(fpCamera);
+    const [ax, ay] = [ipodEdge.x, ipodEdge.y];
+    biggs.ipodFace.localToWorld(ipodEdge.set(half, y, 0)).project(fpCamera);
+    options.onIpodPlace?.({
+      x: ((ax + ipodEdge.x) / 4 + 0.5) * viewW,
+      y: (0.5 - (ay + ipodEdge.y) / 4) * viewH,
+      width: 1.015 * Math.hypot(((ax - ipodEdge.x) / 2) * viewW, ((ay - ipodEdge.y) / 2) * viewH),
+    });
+  }
+
   /** Third person: fills the screen's width with the device, higher up when the player panel is open. */
   function focusOnDevice() {
     const device = deviceInUse();
@@ -3237,6 +3268,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function frameAudioInteraction() {
     if (!activeAudioInteraction) return;
     watchDevice = true;
+    if (activeAudioInteraction === 'ipod' && !povBeforeIpod) {
+      povBeforeIpod = povMode;
+      if (povMode !== 'second-person') applyPovMode('second-person', false);
+    }
     if (povMode === 'third-person') frameDeviceIn = 0.45; // once his hands have settled
   }
 
@@ -3252,6 +3287,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       audioWidgetOpen = false;
       villa.audioProps.setIpodPickedUp(null);
       biggs.setAudioInteractionMode(null);
+      if (povBeforeIpod) {
+        const back = povBeforeIpod;
+        povBeforeIpod = null;
+        if (back !== povMode) applyPovMode(back, false);
+      }
       if (wasAudio && (biggs.getCurrentClip() === 'useIpod' || biggs.getCurrentClip() === 'useRadio')) {
         arrivalClip = currentFloor === 'upstairs' ? 'window' : 'showroom';
         biggs.playClip(arrivalClip, 0.32);
@@ -3273,6 +3313,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     activeAudioInteraction = device;
+    povBeforeIpod = null;
     showroomFocusHoldTimer = 24;
 
     if (device === 'radio') {
@@ -3546,15 +3587,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       readingWall: readingWall(),
       studioSet: act && !roofWalk && !STUDIO_SETS[act.set].moves[act.step] ? act.set : null,
       roamingRoof: roofWalk !== null,
+      canSit: canSitHere(),
+      sittingDown: satDown,
       inYard: inYard(),
-      place: act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inStudio() ? (biggs.root.position.x < GARAGE.x1 && biggs.root.position.z > GARAGE.z0 ? 'garage' : 'studio') : currentFloor === 'upstairs' ? 'loft' : 'shop',
+      place: act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
       usingPhone,
       writingBooking: writing,
       tryingOnItemId,
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -3835,6 +3878,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ? 'photos'
       : inCloset()
       ? 'closet'
+      : inGarage()
+      ? 'truck'
       : inStudio()
       ? 'ugc'
       : currentFloor === 'upstairs'
@@ -3888,7 +3933,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const fromSecondPerson = povMode === 'second-person';
       // From his usual spot by the glass he strolls in to the clothes, with the view following
       const byGlass =
-        !holdingFolder && !usingPhone && biggs.root.position.distanceTo(OPEN_SPOT) < 0.5;
+        !holdingFolder && !usingPhone && !satDown && biggs.root.position.distanceTo(OPEN_SPOT) < 0.5;
       const initialYaw = byGlass ? 2.3 : biggs.root.rotation.y;
       const strollIn = () => {
         if (!byGlass) return;
@@ -4086,7 +4131,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, SCHEDULE_WALL.calendarZ - 0.485]],
       ['globe', 'Tour globe', 'Spin the tour globe', new THREE.Vector3(GLOBE.x + 0.86, UPPER_Y, GLOBE.z - 0.6), [GLOBE.x, GLOBE.y + GLOBE.r + 0.26, GLOBE.z]],
-      ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.36, SCHEDULE_WALL.mapZ]],
+      ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.5, SCHEDULE_WALL.mapZ]],
       ['bitcoin', 'Bitcoin Billboard', 'Tip in Bitcoin', new THREE.Vector3(BITCOIN_BOARD.x, LOWER_Y, BITCOIN_BOARD.z), [BITCOIN_BOARD.x, 0.6, BITCOIN_BOARD.z]],
       ['mail', 'Newsletter Mailbox', 'Get the newsletter', new THREE.Vector3(2.1, LOWER_Y, 5.6 + DEEPER), [2.5, 1.62, 5.55 + DEEPER]],
       ['door', 'Front door', 'Front door', new THREE.Vector3(FRONT_DOOR.x, LOWER_Y, 0.95 + DEEPER), [FRONT_DOOR.x - 0.1, 1.75, FRONT_DOOR.z + 0.25]],
@@ -5642,6 +5687,50 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     emitStateSnapshot(true);
   }
 
+  /** Sitting on the floor, wherever he happened to be */
+  let satDown = false;
+  function canSitHere(): boolean {
+    return (
+      (act === null || (roofWalk !== null && roofWalk.route.length === 0)) &&
+      waypoints.length === 0 &&
+      !actComing &&
+      currentFloor !== 'stairs' &&
+      onSteps === null &&
+      !['sleep', 'lounge', 'work'].includes(activePose) &&
+      !holdingFolder &&
+      !fetchingFolder &&
+      !holdingItemSpec &&
+      !usingPhone &&
+      !usingPc &&
+      !activeAudioInteraction &&
+      !pendingPickup &&
+      !libraryVisit &&
+      !globeVisit &&
+      phoneWait === null &&
+      pcWait === null &&
+      mirrorWait === null &&
+      !biggs.isReaching()
+    );
+  }
+  function sitHere() {
+    if (satDown || !canSitHere()) return;
+    satDown = true;
+    activityMode = currentFloor === 'downstairs' ? 'showroom' : 'window';
+    targetPose = activePose = activityMode;
+    arrivalFacingY = biggs.root.rotation.y;
+    arrivalClip = 'sitFloor';
+    biggs.playClip('sitFloor', 0.6);
+    emitStateSnapshot(true);
+  }
+  function getUp() {
+    if (!satDown) return;
+    satDown = false;
+    showroomFocusHoldTimer = 30;
+    arrivalClip = currentFloor === 'downstairs' ? 'showroom' : 'window';
+    biggs.playClip(arrivalClip, 0.5);
+    emitStateSnapshot(true);
+  }
+
   /** He stops what he's doing and the joystick has him. */
   function startSteering() {
     const { position: at } = biggs.root;
@@ -5864,7 +5953,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Whether a TV in that room could be in the view */
   const tvInView = (room: TvRoom): boolean => {
-    if (room === 'yard') return yardInView();
+    // The big screen's on from anywhere it can be seen: out back, up on the roof, or through the back windows
+    if (room === 'yard') return isPerspectivePov() || yardInView();
     if (yardInView()) return false;
     if (room === 'cave') return studioInView() && villa.cornerTv.rooms.cave.visible;
     if (room === 'museum') return museumInView();
@@ -6276,6 +6366,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     updateReading(dt);
     updateGlobe(dt);
+    if (satDown) {
+      // Up again as soon as he does anything else, and he won't wander off till then
+      if (biggs.getCurrentClip() !== 'sitFloor') satDown = false;
+      showroomFocusHoldTimer = 30;
+    }
     villa.shopClock.update(dt);
     villa.scheduleWall.update(dt);
     villa.studio.update(dt, elapsed, cutawayEnabled || studioInView());
@@ -6556,6 +6651,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           ? 1.18
           : holdingItemSpec
           ? 1.16
+          : satDown
+          ? 0.6
           : 1.06);
       spLookTarget.set(biggs.root.position.x, lookY, biggs.root.position.z).add(povPanOffset);
 
@@ -6641,16 +6738,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       spCamPos.add(camGlide);
 
       // Come in close on what he's using
-      const device = watchDevice && !writing ? deviceInUse() : null;
+      const device = (watchDevice || povBeforeIpod) && !writing ? deviceInUse() : null;
       let useDirectArc = true;
+      let wholeScreen = false;
       if (atSchedule === 'there' && watchDevice) {
         useDirectArc = false;
         const z = CAMERA_PRESETS[schedulePart].target.z;
         const narrow = getAspect() < 0.8;
         const aside = narrow && schedulePart === 'map' ? 0 : Math.sign(biggs.root.position.z - z) * (narrow ? 0.18 : 0.3);
-        spLookTarget.set(-0.55, schedulePart === 'map' ? 4.98 : 5.24, z + aside);
-        // The dates are low on the wall, so that one's from higher up, over the rail along the stairs
-        spCamPos.set(narrow && schedulePart === 'map' ? 4.7 : 3.78, schedulePart === 'map' ? 5.8 : 5.36, z + aside);
+        spLookTarget.set(-0.55, schedulePart === 'map' ? 4.94 : 5.24, z + aside);
+        // The dates are low on the wall, so that one's from higher up, over the glass round the stairs
+        spCamPos.set(narrow && schedulePart === 'map' ? 4.7 : 3.78, schedulePart === 'map' ? 5.7 : 5.36, z + aside);
       }
       if (writing) {
         useDirectArc = false;
@@ -6660,26 +6758,43 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         useDirectArc = false;
         frameGlobe();
       }
+      if (act?.set === 'daybed' && closeSide === 'behind' && !handled && waypoints.length === 0) {
+        // Under the daybed's roof with him, just over his head: from further back the roof's in front of the screen
+        useDirectArc = false;
+        const { x, y, z } = biggs.root.position;
+        spCamPos.set(x + 0.1, y + 1.42, z + 0.62);
+        spLookTarget.set(PATIO_TV.x, PATIO_TV.y - 0.95, PATIO_TV.z);
+        wholeScreen = getAspect() < 0.8;
+      }
       if (device) {
         useDirectArc = false;
         device.screen.getWorldPosition(spLookTarget);
         const tall = 2 * Math.tan(THREE.MathUtils.degToRad(20));
-        const share = device.kind === 'radio' ? 0.85 : 0.42;
-        const away = Math.max(0.55, device.width / (share * tall * Math.min(1, fpCamera.aspect)));
+        // The iPod's as big as fits, so its rows and wheel can be used with a thumb
+        const share = device.kind === 'radio' ? 0.85 : Math.min(0.84, 300 / viewW);
+        const away = device.kind === 'radio' ? Math.max(0.55, device.width / (share * tall * Math.min(1, fpCamera.aspect))) : Math.max(0.36, device.width / (share * tall * fpCamera.aspect), (0.192 * viewH) / (tall * Math.max(300, viewH - 268)));
         spCamPos.copy(spLookTarget).addScaledVector(deviceViewFrom(device.kind), away);
         if (audioWidgetOpen && getAspect() < 0.8) spLookTarget.y -= away * tall * 0.24;
+        else if (device.kind === 'ipod') {
+          // The screen's near the top of it, so the middle of the whole iPod is a bit lower. The buttons and player go under it
+          const lower = 0.042 + ((audioWidgetOpen ? 0 : 58) * away * tall) / viewH;
+          spLookTarget.y -= lower;
+          spCamPos.y -= lower;
+        }
       }
       if (useDirectArc) {
         // Direct spherical arc placement around smoothed pivot eliminates rubbery double-damping
         fpCamera.position.copy(spCamPos);
         fpCamera.lookAt(spSmoothedPivot);
       } else {
-        fpCamera.position.lerp(spCamPos, 1 - Math.exp(-8 * dt));
+        // Once it's there it goes along with the iPod, so his breathing doesn't move it from under your thumb
+        ipodSteady = device?.kind === 'ipod' && fpCamera.position.distanceTo(spCamPos) < 0.12 ? Math.min(1, ipodSteady + dt * 1.4) : device?.kind === 'ipod' ? ipodSteady : 0;
+        fpCamera.position.lerp(spCamPos, THREE.MathUtils.lerp(1 - Math.exp(-8 * dt), 1, ipodSteady ** 2));
         fpCamera.lookAt(spLookTarget);
         if (writing) fpCamera.rotateZ(writeRoll);
       }
 
-      const targetFov = device || globeVisit === 'now' ? 40 : holdingItemSpec ? 48 : 52;
+      const targetFov = wholeScreen ? 70 : device || globeVisit === 'now' ? 40 : holdingItemSpec ? 48 : 52;
       if (Math.abs(fpCamera.fov - targetFov) > 0.05) {
         fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 8, dt);
         fpCamera.updateProjectionMatrix();
@@ -6699,6 +6814,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     const activeCam = isPerspectivePov() ? fpCamera : camera;
+    placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
     rooms.show({
       loft: true,
@@ -6791,7 +6907,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           if (maxX < 8 || minX > viewW - 8 || maxY < 8 || minY > viewH - 8) continue;
           const [x0, y0, x1, y1, x2, y2, x3, y3] = tvPts;
           const area = 0.5 * ((x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) + (x2 - x3) * (y1 - y3) - (y2 - y3) * (x1 - x3));
-          if (area < 700) continue;
+          if (area < 260) continue;
           // With two in sight it stays on the one it's on, until the other's clearly the one being watched
           const worth = i === tvOn ? area * 1.5 : area;
           if (worth > bestArea) {
@@ -6910,6 +7026,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot(true);
     },
     goToFrontDoor,
+    sitHere: () => {
+      if (satDown) getUp();
+      else sitHere();
+    },
     haveADrink: () => {
       if (inHand() === 'drink') biggs.freshBottle();
       askToHold('drink', 60);

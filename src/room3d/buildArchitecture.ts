@@ -985,33 +985,39 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const rise = (stairwayConfig.topY - stairwayConfig.bottomY) / stepCount;
   const going = (STAIRS.foot - STAIRS.head) / stepCount;
   const side = STAIRS.wide / 2;
+  const stairGlassMat = new THREE.MeshStandardMaterial({ color: 0xdfecee, roughness: 0.04, transparent: true, opacity: 0.12, envMapIntensity: 0.4, depthWrite: false });
+  // Thick walnut treads that look like they float, each with a warm light tucked under its front
   for (let i = 0; i < stepCount; i++) {
     const top = stairwayConfig.bottomY + rise * (i + 0.5);
     const z = STAIRS.foot - going * (i + 0.5);
     stairGroup.add(
-      shadowBox(STAIRS.wide, 0.06, going + 0.07, walnutMat, STAIRS.x, top - 0.03, z),
-      shadowBox(STAIRS.wide - 0.02, 0.012, 0.014, brushedGoldMat, STAIRS.x, top - 0.014, z + going / 2 + 0.036, false)
+      shadowBox(STAIRS.wide, 0.085, going + 0.05, walnutMat, STAIRS.x, top - 0.0425, z),
+      shadowBox(STAIRS.wide - 0.12, 0.01, 0.022, warmGlowMat, STAIRS.x, top - 0.09, z + going / 2 - 0.02, false, false)
     );
   }
   const stairLen = Math.hypot(STAIRS.foot - STAIRS.head, stairwayConfig.topY - stairwayConfig.bottomY);
   const stairPitch = Math.atan2(stairwayConfig.topY - stairwayConfig.bottomY, STAIRS.foot - STAIRS.head);
-  /** Something running up alongside the steps, this far over them */
-  const alongStairs = (w: number, h: number, mat: THREE.Material, x: number, over: number, long = stairLen) => {
-    const mesh = shadowBox(w, h, long, mat, x, (stairwayConfig.bottomY + stairwayConfig.topY) / 2 + over, (STAIRS.foot + STAIRS.head) / 2);
+  /** Something running up alongside the stairs, from the bottom to that far up them */
+  const alongStairs = (w: number, h: number, mat: THREE.Material, x: number, over: number, upTo = 1) => {
+    const mesh = shadowBox(w, h, stairLen * upTo, mat, x, THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, upTo / 2) + over, THREE.MathUtils.lerp(STAIRS.foot, STAIRS.head, upTo / 2));
     mesh.rotation.x = stairPitch;
     stairGroup.add(mesh);
     return mesh;
   };
-  [-0.42, 0.42].forEach((x) => alongStairs(0.06, 0.2, mullionMat, STAIRS.x + x, -0.2));
-  // A glass side and a wooden rail on the shop side. The other side's the wall
+  // One steel spine down the middle holds them up
+  alongStairs(0.17, 0.2, mullionMat, STAIRS.x, -0.24);
+  // Clear glass and a slim gold rail on the open side. They stop under the loft's floor, so nothing's in front of the
+  // calendar, the tour map or the dates on the wall upstairs
+  const RAIL_TO = 0.72;
   const railX = STAIRS.x + side + 0.02;
-  alongStairs(0.02, 0.66, balconyGlassMat, railX, 0.42).castShadow = false;
-  alongStairs(0.05, 0.05, walnutMat, railX, 0.86);
-  [0.04, 0.35, 0.66, 0.96].forEach((t) => {
+  alongStairs(0.014, 0.7, stairGlassMat, railX, 0.4, RAIL_TO).castShadow = false;
+  alongStairs(0.028, 0.028, brushedGoldMat, railX, 0.8, RAIL_TO);
+  [0.02, RAIL_TO - 0.01].forEach((t) => {
     const y = THREE.MathUtils.lerp(stairwayConfig.bottomY, stairwayConfig.topY, t);
-    stairGroup.add(shadowBox(0.03, 0.9, 0.03, brushedGoldMat, railX, y + 0.4, THREE.MathUtils.lerp(STAIRS.foot, STAIRS.head, t)));
+    stairGroup.add(shadowBox(0.026, 0.84, 0.026, brushedGoldMat, railX, y + 0.38, THREE.MathUtils.lerp(STAIRS.foot, STAIRS.head, t)));
   });
-  alongStairs(0.045, 0.045, walnutMat, -0.5, 0.86);
+  // Along the wall, a line of light to go up by
+  alongStairs(0.012, 0.022, warmGlowMat, -0.535, 0.62, RAIL_TO).castShadow = false;
   group.add(stairGroup);
 
   // =========================================================
@@ -1172,16 +1178,15 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
     group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, oakFloorMat, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
   );
-  // Glass round the stairwell, open at the back where the stairs come up
-  // Clearer than the rest, since the dates under the tour map are read through it
-  const stairGlassMat = new THREE.MeshStandardMaterial({ color: 0xdfecee, roughness: 0.04, transparent: true, opacity: 0.09, envMapIntensity: 0.35, depthWrite: false });
+  // Low glass round the stairwell, open at the back where the stairs come up. From across the room everything on the
+  // wall behind it is above it
   const guard = (w: number, d: number, x: number, z: number) => {
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, d), stairGlassMat);
-    pane.position.set(x, 4.02, z);
-    group.add(pane, shadowBox(w + 0.02, 0.03, d + 0.02, brushedGoldMat, x, 4.455, z));
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(w, 0.42, d), stairGlassMat);
+    pane.position.set(x, 3.81, z);
+    group.add(pane, shadowBox(w + 0.03, 0.035, d + 0.03, mullionMat, x, 3.612, z));
   };
-  guard(0.04, STAIRWELL.z1 - STAIRWELL.z0, STAIRWELL.x1, (STAIRWELL.z0 + STAIRWELL.z1) / 2);
-  guard(STAIRWELL.x1 - STAIRWELL.x0, 0.04, (STAIRWELL.x0 + STAIRWELL.x1) / 2, STAIRWELL.z1);
+  guard(0.024, STAIRWELL.z1 - STAIRWELL.z0, STAIRWELL.x1, (STAIRWELL.z0 + STAIRWELL.z1) / 2);
+  guard(STAIRWELL.x1 - STAIRWELL.x0, 0.024, (STAIRWELL.x0 + STAIRWELL.x1) / 2, STAIRWELL.z1);
 
   // Structural white cylindrical corner column upstairs (IMG_4312!)
   const ufCornerCol = new THREE.Mesh(
