@@ -27,6 +27,24 @@ Requires Node.js.
 2. Copy `.env.example` to `.env.local` and set `GEMINI_API_KEY`
 3. `npm run dev`
 
+## 3D models
+
+GLBs in `public/assets` are committed uncompressed so they stay editable
+with the scripts in `scripts/`. Compression happens at build time:
+`npm run build` runs `scripts/compress-models.mjs` after Vite, which
+meshopt-compresses (`EXT_meshopt_compression`) every `.glb` in
+`dist/assets` in place — 9.0MB → 3.5MB total, so the 3D house and
+dress-up download far fewer bytes on phones. `body.glb` textures are
+also capped at 1024px. The script dequantizes before meshopt (running
+meshopt directly collapses the pre-quantized villa geometry), skips
+already-compressed models, and fails the build loudly on error.
+
+Models must be loaded through `createGltfLoader()` in
+`src/utils/gltfLoader.ts`, which attaches the meshopt decoder. The
+decoder also loads plain GLBs, so `npm run dev` serving the
+uncompressed originals works unchanged. Bump a model's `?v=` in code
+whenever it is rebuilt, so phones skip the cached copy.
+
 ## Firebase setup notes
 
 - **Anonymous sign-in must be enabled** (Firebase Console → Authentication → Sign-in method → Anonymous).

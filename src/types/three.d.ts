@@ -430,9 +430,18 @@ declare module 'three' {
   export const EquirectangularReflectionMapping: any;
 }
 
+declare module 'three/addons/libs/meshopt_decoder.module.js' {
+  export const MeshoptDecoder: {
+    ready: Promise<void>;
+    supported: boolean;
+    decodeGltfBufferAsync: (...args: any[]) => Promise<any>;
+  };
+}
+
 declare module 'three/addons/loaders/GLTFLoader.js' {
   import type { Object3D } from 'three';
   export class GLTFLoader {
+    setMeshoptDecoder(decoder: unknown): GLTFLoader;
     load(
       url: string,
       onLoad: (gltf: { scene: Object3D }) => void,

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGltfLoader } from '../utils/gltfLoader';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 
 /**
@@ -8,7 +8,7 @@ import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePe
  */
 
 // Bump ?v= whenever body.glb is rebuilt, so phones skip the cached copy.
-const BODY_URL = '/assets/biggs-3d/body.glb?v=3';
+const BODY_URL = '/assets/biggs-3d/body.glb?v=4';
 
 export type BodyArea = 'Belly' | 'Chest' | 'Deltoid' | 'Arm' | 'Shorts' | 'Leg' | 'Shoe';
 
@@ -106,7 +106,7 @@ export function loadBiggsBody(
   const anisotropy = isMobile ? 4 : 8;
 
   return new Promise((resolve) => {
-    new GLTFLoader().load(
+    createGltfLoader().load(
       BODY_URL,
       (gltf) => {
         const createdCanvases: HTMLCanvasElement[] = [];

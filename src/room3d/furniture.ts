@@ -4,11 +4,11 @@
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGltfLoader } from '../utils/gltfLoader';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 // Modelled in Blender, packed by scripts/house/pack_furniture.py. Bump ?v= whenever it is rebuilt.
-const FURNITURE_URL = '/assets/villa/furniture.glb?v=1';
+const FURNITURE_URL = '/assets/villa/furniture.glb?v=2';
 
 /**
  * Swaps the simple loft sofa, bed, desk and chairs for the detailed ones once they have loaded.
@@ -55,7 +55,7 @@ export function loadFurniture(
     });
     pieces = [];
   };
-  new GLTFLoader().load(
+  createGltfLoader().load(
     FURNITURE_URL,
     (gltf) => {
       loadedScene = gltf.scene;
