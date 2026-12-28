@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import { softBox } from './softBox';
 
-/** Cut-outs of the three chains and the watch, side by side */
-const PICTURE = '/assets/villa/jewelry.webp?v=2';
+/** Cut-outs of the two chains and the watch, side by side */
+const PICTURE = '/assets/villa/jewelry.webp?v=3';
 
 interface Piece {
   /** Where it is in the picture: left, top, right, bottom, from 0 to 1 */
@@ -24,12 +24,11 @@ interface Piece {
 }
 
 const PIECES: Piece[] = [
-  { crop: [0.0059, 0.0117, 0.1963, 0.9883], shape: 0.39, tall: 0.36, x: -0.446, bulge: 0.028, from: 0.54 },
-  { crop: [0.208, 0.0117, 0.4053, 0.9883], shape: 0.404, tall: 0.36, x: -0.232, bulge: 0.028, from: 0.44 },
-  { crop: [0.7178, 0.0117, 0.96, 0.9883], shape: 0.497, tall: 0.36, x: 0.001, bulge: 0.028, from: 0.63 },
-  { crop: [0.4365, 0.0117, 0.7061, 0.9883], shape: 0.551, tall: 0.27, x: 0.236, bulge: 0.018, from: 0 },
+  { crop: [0.208, 0.0117, 0.4053, 0.9883], shape: 0.404, tall: 0.36, x: -0.37, bulge: 0.028, from: 0.44 },
+  { crop: [0.7178, 0.0117, 0.96, 0.9883], shape: 0.497, tall: 0.36, x: -0.11, bulge: 0.028, from: 0.63 },
+  { crop: [0.4365, 0.0117, 0.7061, 0.9883], shape: 0.551, tall: 0.27, x: 0.15, bulge: 0.018, from: 0 },
 ];
-const RING_X = 0.449;
+const RING_X = 0.385;
 /** How far the boards lean back */
 const LEAN = 0.27;
 

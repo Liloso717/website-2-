@@ -25,7 +25,6 @@ import tigerAirportUrl from '../assets/images/lookbook/tiger-airport.webp';
 import flameAirportUrl from '../assets/images/lookbook/flame-airport.webp';
 import blackWhiteUrl from '../assets/images/lookbook/black-white.webp';
 import figureUrl from '../assets/images/lookbook/figure.webp';
-import jewelBustUrl from '../assets/images/art/jewel-bust.webp';
 import jewelCrownUrl from '../assets/images/art/jewel-crown.webp';
 import jewelPendantUrl from '../assets/images/art/jewel-pendant.webp';
 import jewelRingUrl from '../assets/images/art/jewel-ring.webp';
@@ -341,7 +340,6 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
 
 /** What's in the glass jewelry case in the showroom */
 export const JEWELRY_PIECES: Pick<MuseumPhotoSpec, 'item' | 'url' | 'title' | 'note'>[] = [
-  { item: 'mrbiggs-bust-chain', url: jewelBustUrl, title: 'Mrbiggs Bust Cuban', note: 'Chain' },
   { item: 'iced-gold-pendant', url: jewelPendantUrl, title: 'Custom Gold Pendant', note: 'Chain' },
   { item: 'diamond-crown-chain', url: jewelCrownUrl, title: 'Diamond Crown Biggs Cuban', note: 'Chain' },
   { item: 'gold-diamond-watch', url: jewelWatchUrl, title: 'Gold Diamond Watch', note: 'Watch' },
