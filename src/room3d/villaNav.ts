@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { DEEPER, DIVE, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, PIT, ROOF } from './houseSize';
+import { CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, PIT, ROOF } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -66,6 +66,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-0.6, 0.55, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
+    [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror
   ],
 };
 

@@ -33,6 +33,14 @@ export interface CornerTvHandle {
   screenQuads: CornerTvScreenQuad[];
   setNowPlaying: (label: string) => void;
   setTvState: (next: ShopTvVisualState) => void;
+  /** The picture for the ad break */
+  setAd: (picture: THREE.Material) => void;
+  /** An ad is on instead of the show */
+  adOn: () => boolean;
+  /** Plays the ad again, for at least this many seconds */
+  showAd: (seconds: number) => void;
+  /** Counts the ad down. Only while a TV is in sight, so it's never over before anyone's seen it */
+  watch: (seconds: number) => void;
   setPaused: (paused: boolean) => void;
   setVisibleInView: (visible: boolean) => void;
   dispose: () => void;
@@ -51,6 +59,9 @@ const SHOP_TV_PLACEMENTS: TvPlacement[] = [
   { pos: [1.38, 2.62, -2.58], rotY: 0.58 },
   { pos: [PATIO_TV.x, PATIO_TV.y, PATIO_TV.z], rotY: 0, outside: PATIO_TV.width / 1.343 },
 ];
+
+/** How long the ad is up before the TV plays */
+const AD_SECONDS = 7;
 
 /**
  * The shop's twin ceiling-hung TVs, tuned live to CABLE 99 (cable99.live) with a toggleable
@@ -202,6 +213,16 @@ export function buildCornerTv(
 
   const paintBar = () => {
     bar.paint((ctx, width, height) => {
+      if (adOn()) {
+        ctx.fillStyle = '#0c3a3d';
+        ctx.fillRect(0, 0, width, height);
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 28px ${BODY}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(`TV starts in ${Math.ceil(adLeft)}`, width - 20, height / 2 + 1);
+        return;
+      }
       ctx.fillStyle = tvState.powered ? '#0c3a3d' : '#12171b';
       ctx.fillRect(0, 0, width, height);
       ctx.textBaseline = 'middle';
@@ -221,17 +242,29 @@ export function buildCornerTv(
     });
   };
 
+  // ---------- The ad before the show ----------
+  let adPicture: THREE.Material | null = null;
+  let adLeft = 0;
+  const adOn = () => adPicture !== null && adLeft > 0 && tvState.powered;
+  const startAd = (seconds: number) => {
+    adLeft = Math.max(adLeft, seconds);
+    refreshLayerVisibility();
+    paintBar();
+  };
+
   const cableScreenMeshes: THREE.Mesh[] = [];
   const wclubPanels: THREE.Group[] = [];
   const screenQuads: CornerTvScreenQuad[] = [];
 
   const refreshLayerVisibility = () => {
-    const showWclub = tvState.powered && tvState.mode === 'wclub';
+    const ad = adOn();
+    const showWclub = tvState.powered && tvState.mode === 'wclub' && !ad;
     wclubPanels.forEach((panel) => {
       panel.visible = showWclub;
     });
     cableScreenMeshes.forEach((mesh) => {
       mesh.visible = !showWclub;
+      mesh.material = ad ? adPicture! : screenSurface.material;
     });
   };
 
@@ -394,12 +427,27 @@ export function buildCornerTv(
       ) {
         return;
       }
+      const turnedOn = next.powered && !tvState.powered;
       const channelChanged =
         next.channelNumber !== tvState.channelNumber ||
         next.mode !== tvState.mode ||
         (next.powered && !tvState.powered);
       tvState = { ...next };
+      if (turnedOn) adLeft = AD_SECONDS;
       syncVisuals(channelChanged);
+    },
+    setAd: (picture) => {
+      adPicture = picture;
+      startAd(AD_SECONDS);
+    },
+    adOn,
+    showAd: startAd,
+    watch: (seconds) => {
+      if (!adOn()) return;
+      const before = Math.ceil(adLeft);
+      adLeft = Math.max(0, adLeft - seconds);
+      if (adLeft === 0) syncVisuals(true); // static, then the show
+      else if (Math.ceil(adLeft) !== before) paintBar();
     },
     setPaused: (nextPaused: boolean) => {
       paused = nextPaused;

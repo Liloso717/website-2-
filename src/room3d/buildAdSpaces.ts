@@ -17,7 +17,7 @@ const GOLD = '#f4d482';
 const PAPER = '#fbf6ea';
 
 /** Biggs in the corner of the ads for the empty spaces */
-const PHOTOS: Partial<Record<VillaAdSpaceId, string>> = { billboard: boardPhotoUrl, 'street-sign': signPhotoUrl };
+const PHOTOS: Partial<Record<VillaAdSpaceId, string>> = { billboard: boardPhotoUrl, 'street-sign': signPhotoUrl, 'shop-tv': boardPhotoUrl };
 
 export interface AdSpacesHandle {
   /** The billboard. It stands on the roof, so it comes off with it. */
@@ -26,6 +26,8 @@ export interface AdSpacesHandle {
   others: THREE.Group;
   /** Each space, for tapping */
   spaces: { id: VillaAdSpaceId; label: string; object: THREE.Object3D }[];
+  /** What the TVs show before the show */
+  tvAd: THREE.Material;
   /** What's up now. Spaces without an ad go back to saying they're for rent. */
   setAds: (ads: VillaAd[]) => void;
   /** Fetches the pictures. Kept back so the rest of the house appears first. */
@@ -111,8 +113,9 @@ function paintForRent(ctx: CanvasRenderingContext2D, space: VillaAdSpace, photo:
   if (photo) drawCover(ctx, photo, w - side, 0, side, h, 0.1);
   else ctx.fillRect(w - side, 0, side, h);
   ctx.fillStyle = GREEN;
-  const end = headline(ctx, 'Your brand here', 56, 60, w - side - 100, h * 0.62, 190);
-  pill(ctx, 'Rent this billboard', 56, Math.min(end + 26, h - 130), 40, GREEN, PAPER);
+  const tv = id === 'shop-tv';
+  const end = headline(ctx, tv ? 'Advertise your brand here' : 'Your brand here', 56, 60, w - side - 100, h * 0.62, tv ? 120 : 190);
+  pill(ctx, tv ? 'Tap the TV to book it' : 'Rent this billboard', 56, Math.min(end + 26, h - 130), 40, GREEN, PAPER);
 }
 
 function paintAd(ctx: CanvasRenderingContext2D, space: VillaAdSpace, ad: VillaAd, art: HTMLImageElement | null) {
@@ -132,7 +135,7 @@ function paintAd(ctx: CanvasRenderingContext2D, space: VillaAdSpace, ad: VillaAd
   pill(ctx, 'Sponsored', px * 0.8, h - px * 2.9, px, 'rgba(12,20,22,0.72)', '#ffffff');
 }
 
-/** A rooftop billboard, a street sign on the lawn and a banner in the studio, all for rent. */
+/** A rooftop billboard, a street sign on the lawn, a banner in the studio and the TVs' ad break, all for rent. */
 export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials): AdSpacesHandle {
   const billboard = new THREE.Group();
   const others = new THREE.Group();
@@ -233,6 +236,7 @@ export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials)
       { id: 'street-sign', label: 'Street Sign', object: sign },
       { id: 'studio-banner', label: 'Studio Banner', object: banner },
     ],
+    tvAd: board('shop-tv').surface.material,
     setAds: (ads) =>
       boards.forEach((b) => {
         const ad = ads.find((a) => a.spaceId === b.space.id) ?? null;

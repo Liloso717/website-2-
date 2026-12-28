@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildEntryHall, type EntryHallHandle } from './buildEntryHall';
+import { buildCloset, type ClosetHandle } from './buildCloset';
 import { buildFrontRooms } from './buildFrontRooms';
 import { buildRoofDeck } from './buildRoofDeck';
 import { buildBitcoinBoard, type BitcoinBoardHandle } from './buildBitcoinBoard';
@@ -100,6 +101,7 @@ export interface VillaArchitectureHandle {
   /** Billboards and signs for sponsors */
   adSpaces: AdSpacesHandle;
   entryHall: EntryHallHandle;
+  closet: ClosetHandle;
   bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
   /** The glass of the mirrors in the showroom and the gym */
@@ -1047,6 +1049,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(entryHall.door, { action: 'frontDoor', label: 'Front door' }, interactables);
   const frontRooms = buildFrontRooms();
   group.add(entryHall.group, frontRooms.group);
+  const closet = buildCloset();
+  tagInteractable(closet.mirror, { action: 'showroom', label: 'Closet mirror' }, interactables);
+  tagInteractable(closet.rail.group, { action: 'showroom', label: 'Closet clothes' }, interactables);
+  group.add(closet.group);
   cutawayRoofGroup.add(frontRooms.overhead);
   const roofDeck = buildRoofDeck();
   tagInteractable(roofDeck.steps, { action: 'roof', label: 'Steps to the roof deck' }, interactables);
@@ -1101,6 +1107,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel, 3.2);
   tagInteractable(cornerTv.group, { action: 'tv', label: 'Shop TVs · Cable 99', to: 'media' }, interactables);
   group.add(cornerTv.group);
+  cornerTv.setAd(adSpaces.tvAd);
   const studio = buildUgcStudio(
     {
       concrete: concreteMidMat,
@@ -1528,7 +1535,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     monitorMat,
     interactables,
     merchRack,
-    obstacles: [workTable, ficus, ...frontRooms.obstacles, ...museum.obstacles, ...studio.obstacles],
+    obstacles: [workTable, ficus, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, ...studio.obstacles],
     bookingFolder,
     bioWall,
     scheduleWall,
@@ -1541,6 +1548,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     lockerBays,
     jewelry,
     adSpaces,
+    closet,
     entryHall,
     bitcoinBoard,
     mailbox,
@@ -1548,6 +1556,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
       { mesh: sideMirrorGlass, x0: -0.34, x1: 0.34, y0: -0.86, y1: 0.86, z: 0 },
       studio.mirror,
+      closet.mirrorGlass,
     ],
     stairwayConfig,
   };

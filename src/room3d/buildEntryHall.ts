@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { DOOR } from './buildBackyard';
-import { DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY } from './houseSize';
+import { CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY } from './houseSize';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { drawnSurface, HEADING, siteFonts } from './wallPictures';
@@ -52,6 +52,7 @@ const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: 
     { text: 'Loft', at: [-0.87, 5.99, -3.28], turn: LEFT, wide: 0.66 },
     { text: 'Museum', at: [-0.54, 6.12, landingZ], turn: RIGHT },
     { text: 'Loft', at: [-0.87, 6.12, landingZ], turn: LEFT },
+    { text: 'Walk-in closet', at: [CLOSET.x0 - 0.03, CLOSET.floor + (CLOSET.height + CLOSET.door.top) / 2 - 0.01, (CLOSET.door.z0 + CLOSET.door.z1) / 2], turn: LEFT },
     // Hanging at the foot of the stairs
     { text: 'Loft & Museum', at: [0.24, 2.72, 0.98], turn: 0, wide: 1.1 },
   ];

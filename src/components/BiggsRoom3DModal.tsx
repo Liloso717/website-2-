@@ -1520,6 +1520,10 @@ export function BiggsRoom3DModal({
       setActivityMode('showroom');
       setCameraPreset('patio');
       controllerRef.current?.goToYard();
+    } else if (place === 'closet') {
+      setActivityMode('window');
+      setCameraPreset('closet');
+      controllerRef.current?.goToCloset();
     } else if (place === 'roof') {
       setActivityMode('window');
       setCameraPreset('roof');
@@ -2452,6 +2456,16 @@ export function BiggsRoom3DModal({
                 Play Star Struck
               </button>
             )}
+            {snapshot.place === 'closet' && !snapshot.isMoving && !placesOpen && (
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.goToCloset()}
+                className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
+              >
+                <Shirt className="w-5 h-5" />
+                Dress up
+              </button>
+            )}
             {onManCaveSofa && ironMeridianUp && !placesOpen && (
               <button
                 type="button"
@@ -2502,7 +2516,7 @@ export function BiggsRoom3DModal({
       {/* DRESS-UP GAME — opens on the spot at the showroom mirror, or from Try On at the rack */}
       {dressUp && renderDressUp && (
         <VillaPanel
-          title="Dress up at the mirror"
+          title="Biggs's closet"
           label="Dress-Up Game"
           fullscreen={dressUpFullscreen}
           onClose={closeDressUp}

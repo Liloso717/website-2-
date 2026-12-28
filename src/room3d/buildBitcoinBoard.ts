@@ -11,8 +11,13 @@ import { quads } from './quads';
 import { softBox } from './softBox';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
-/** Where the billboard stands: the front corner of the lawn */
-export const BITCOIN_BOARD = { x: 5.95, z: 5.85 + DEEPER, turn: -0.5, middle: 2.05 };
+/**
+ * Where the billboard stands: the front corner of the lawn. It's drawn at `size`, so it stays smaller and lower than
+ * the ad spaces and never stands in front of them. `middle` is before that, `eye` after.
+ */
+const SIZE = 0.34;
+const MIDDLE = 1.5;
+export const BITCOIN_BOARD = { x: 6.22, z: 6.2 + DEEPER, turn: -0.3, size: SIZE, middle: MIDDLE, eye: 0.035 + MIDDLE * SIZE };
 const BOARD_W = 2.6;
 const BOARD_H = 1.44;
 const PX_W = 1300;
@@ -38,6 +43,7 @@ export function buildBitcoinBoard({ metal, gold, concrete }: BoardMaterials): Bi
   const group = new THREE.Group();
   group.position.set(BITCOIN_BOARD.x, 0.035, BITCOIN_BOARD.z);
   group.rotation.y = BITCOIN_BOARD.turn;
+  group.scale.setScalar(BITCOIN_BOARD.size);
   const add = (to: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);

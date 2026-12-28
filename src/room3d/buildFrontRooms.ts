@@ -116,8 +116,8 @@ export function buildFrontRooms(): FrontRoomsHandle {
   // LOFT: a pool table with room to walk all the way round, and a bar on the wall
   // =========================================================
   const U = 3.6;
-  const tableX = 3.15;
-  const tableZ = 4.2;
+  const tableX = 2.95;
+  const tableZ = 3.45;
   piece((box, join) => {
     [-0.95, 0.95].forEach((dz) => [-0.48, 0.48].forEach((dx) => box(0.16, 0.62, 0.16, tableX + dx, U + 0.31, tableZ + dz, ink, 0.02)));
     box(1.36, 0.2, 2.5, tableX, U + 0.7, tableZ, walnut, 0.04);
@@ -164,8 +164,8 @@ export function buildFrontRooms(): FrontRoomsHandle {
     bottle.userData.navPassable = true;
     group.add(bottle);
   });
-  // Two chairs looking out of the front window
-  [3.0, 4.6].forEach((x, i) =>
+  // A chair looking out of the front window, beside the closet
+  [2.35].forEach((x, i) =>
     piece((box) => {
       const turn = i ? -0.22 : 0.22;
       const at = (dx: number, dz: number): [number, number] => [x + dx * Math.cos(turn) + dz * Math.sin(turn), 6.75 - dx * Math.sin(turn) + dz * Math.cos(turn)];
@@ -190,9 +190,9 @@ export function buildFrontRooms(): FrontRoomsHandle {
       [-0.13, 0.13].forEach((dy) => join.add(place(new THREE.BoxGeometry(long, 0.035, 0.17), mid, y + dy, z), ink));
       join.add(place(new THREE.BoxGeometry(long, 0.26, 0.035), mid, y, z), ink);
     });
-    // and a fat round air duct along the side
-    join.add(place(new THREE.CylinderGeometry(0.17, 0.17, 9.6, 24).rotateX(Math.PI / 2), 5.2, y - 0.06, 2.6), tint(0xaab2b8));
-    for (let i = 0; i < 6; i++) join.add(place(new THREE.TorusGeometry(0.175, 0.012, 6, 26), 5.2, y - 0.06, -1.6 + i * 1.7), tint(0x8d969d));
+    // and a fat round air duct along the side, stopping short of the corner TV
+    join.add(place(new THREE.CylinderGeometry(0.17, 0.17, 7.6, 24).rotateX(Math.PI / 2), 5.2, y - 0.06, 3.6), tint(0xaab2b8));
+    for (let i = 0; i < 5; i++) join.add(place(new THREE.TorusGeometry(0.175, 0.012, 6, 26), 5.2, y - 0.06, 0.1 + i * 1.7), tint(0x8d969d));
     const mesh = new THREE.Mesh(join.build(), paint);
     mesh.castShadow = true;
     mesh.userData.navPassable = true;
