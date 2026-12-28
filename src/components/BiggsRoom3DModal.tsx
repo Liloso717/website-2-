@@ -2479,13 +2479,37 @@ export function BiggsRoom3DModal({
             {snapshot.studioSet && !placesOpen && (
               <StudioCamera
                 onShoot={() => controllerRef.current?.takePhoto() ?? Promise.resolve(null)}
+                leaveLabel={snapshot.studioSet === 'roof' ? 'Walk around' : undefined}
                 onLeave={() => {
                   onTriggerHaptic?.(6);
-                  controllerRef.current?.leaveStudioSet();
+                  if (snapshot.studioSet === 'roof') controllerRef.current?.walkRoof();
+                  else controllerRef.current?.leaveStudioSet();
                 }}
                 onPhotoOpenChange={setStudioPhotoOpen}
                 onToast={pushToast}
               />
+            )}
+            {snapshot.roamingRoof && !snapshot.isMoving && !placesOpen && (
+              <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#0b2a2c]/95 border border-[#D3B062]/45 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
+                {(
+                  [
+                    ['Sit down', () => controllerRef.current?.sitOnRoof()],
+                    ['Go inside', () => controllerRef.current?.leaveStudioSet()],
+                  ] as const
+                ).map(([label, go]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic?.(6);
+                      go();
+                    }}
+                    className="min-h-[44px] px-4 rounded-full bg-white/12 hover:bg-white/20 text-white text-sm font-bold whitespace-nowrap cursor-pointer"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             )}
             <VillaHudDock
               view={view}

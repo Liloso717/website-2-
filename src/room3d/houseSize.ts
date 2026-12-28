@@ -101,3 +101,6 @@ export const ROOF = {
   /** Where he sits, looking out over the pool and the field */
   seat: { x: 3.7, z: 0.35 },
 };
+
+/** The billboard, on the roof over the front of the shop */
+export const BILLBOARD = { x: 0.75, z: 0.35 + DEEPER, turn: -0.4 };

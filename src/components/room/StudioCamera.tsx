@@ -12,6 +12,7 @@ interface StudioCameraProps {
   onShoot: () => Promise<Blob | null>;
   /** Biggs gets off the prop */
   onLeave: () => void;
+  leaveLabel?: string;
   onPhotoOpenChange: (open: boolean) => void;
   onToast: (message: string) => void;
 }
@@ -22,7 +23,7 @@ interface Shot {
 }
 
 /** The shutter that comes up while Biggs is on a studio prop, and the photo it takes. */
-export function StudioCamera({ onShoot, onLeave, onPhotoOpenChange, onToast }: StudioCameraProps) {
+export function StudioCamera({ onShoot, onLeave, leaveLabel = 'Hop off', onPhotoOpenChange, onToast }: StudioCameraProps) {
   const [shot, setShot] = useState<Shot | null>(null);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState(0);
@@ -111,7 +112,7 @@ export function StudioCamera({ onShoot, onLeave, onPhotoOpenChange, onToast }: S
           onClick={onLeave}
           className="min-h-[44px] px-4 rounded-full bg-white/12 hover:bg-white/20 text-white text-sm font-bold whitespace-nowrap cursor-pointer"
         >
-          Hop off
+          {leaveLabel}
         </button>
       </div>
 

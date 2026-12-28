@@ -6,7 +6,7 @@ import { SORTED_FOLDER_SECTIONS } from '../components/tour/bookingTabs';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import type { BookMeGroupId } from '../components/tour/types';
 import { buildPropMarker, MARKER_PX, type PropIcon } from './buildPropMarkers';
-import { createVillaNav, type NavFloor } from './villaNav';
+import { createVillaNav, type NavFloor, type NavPoint } from './villaNav';
 import { createMirrors } from './mirrors';
 import { makeHeldClothes, type HeldClothes } from './heldClothes';
 import { detailedRooms, findStandIns } from './detailedRooms';
@@ -146,6 +146,10 @@ export interface VillaSceneController {
   playSquadBattle: () => void;
   /** Off whatever prop he's on */
   leaveStudioSet: () => void;
+  /** Up off the roof sofa, to walk about up there */
+  walkRoof: () => void;
+  /** Back to the roof sofa */
+  sitOnRoof: () => void;
   /** A picture of what's on screen now, without the icons, ready to save. Null if it can't be taken. */
   takePhoto: () => Promise<Blob | null>;
   /** Biggs walks to his museum, and the view follows */
@@ -869,6 +873,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [4.4, 5],
     inside: true, // past the billboard
   },
+  // Looking down on the whole roof while he walks about on it, over the billboard
+  'roof-walk': {
+    pos: new THREE.Vector3(0.6, 14.6, 8),
+    target: new THREE.Vector3(2.6, 7.9, 0.2),
+    fit: [6, 6.4],
+  },
   // From the doorway's near side, across the rail to the mirror
   closet: {
     pos: new THREE.Vector3(CLOSET.x0 + 0.1, 5.3, CLOSET.z1 - 0.3),
@@ -1502,6 +1512,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let wasInYard = false;
   /** What he's doing on it: `step` counts through its moves, then stays at the end */
   let act: { set: StudioSet; step: number; t: number; from: THREE.Vector3; fromYaw: number; since: number } | null = null;
+  /** On the roof and on his feet, free to walk about: where he's been sent, if anywhere, and whether he sits down there */
+  let roofWalk: { route: NavPoint[]; thenSit: boolean } | null = null;
   let atSchedule: 'coming' | 'there' | null = null;
   let schedulePart: 'calendar' | 'map' = 'calendar';
   /** The view was switched while he's there, and each view needs its own spot */
@@ -1869,7 +1881,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     inspectedItemLabel = null;
     highlightedLockerBayIndex = -1;
     biggs.setHeldGarment(null);
-    if (act) leaveStudioSet();
+    if (roofWalk) roofWalk.route = [];
+    if (act && !roofWalk) leaveStudioSet();
     // Pull straight out of his pocket right where he's standing (only finish stairs if mid-climb)
     else if (currentFloor !== 'stairs') {
       waypoints = [];
@@ -1962,12 +1975,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const MUSEUM_EDGE_X = -0.6;
   /** Top of the stairs, on the way to that doorway */
   const LANDING = { x: 0.24, z: -3.25 };
-  const inMuseum = () => currentFloor === 'upstairs' && biggs.root.position.x < MUSEUM_EDGE_X;
+  /** Out on top of the house, over all the rooms */
+  const onRoof = () => biggs.root.position.y > ROOF.y - 0.3;
+  const inMuseum = () => currentFloor === 'upstairs' && !onRoof() && biggs.root.position.x < MUSEUM_EDGE_X;
   /** The studio is left of this, through the doorway behind the stairs */
   const STUDIO_EDGE_X = -0.55;
   /** Out the back door */
   const inYard = () => biggs.root.position.y < 1.85 && biggs.root.position.z < OUTSIDE_Z;
-  const inCloset = () => currentFloor === 'upstairs' && act?.set !== 'roof' && biggs.root.position.x > CLOSET.x0 - 0.1 && biggs.root.position.z > CLOSET.z0;
+  const inCloset = () => currentFloor === 'upstairs' && act?.set !== 'roof' && !onRoof() && biggs.root.position.x > CLOSET.x0 - 0.1 && biggs.root.position.z > CLOSET.z0;
   const onField = () => inYard() && biggs.root.position.z < FIELD_EDGE_Z;
   /** In the entry hall, behind the front door */
   const inHall = () => {
@@ -1982,11 +1997,24 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** On the high dive he's as high up as the loft, but still in the studio */
   const inStudio = () => act?.set === 'dive' || (biggs.root.position.y < 1.85 && biggs.root.position.x < STUDIO_EDGE_X && !inYard() && !inHall() && !outFront());
   /** The ground under him: the patio's stage and steps are higher than the rest */
-  const groundAt = (floor: NavFloor, x: number, z: number) => (floor === 'upstairs' ? UPPER_Y : z < OUTSIDE_Z ? patioHeight(x, z) : LOWER_Y);
+  const groundAt = (floor: NavFloor, x: number, z: number) =>
+    floor === 'upstairs' ? UPPER_Y : floor === 'roof' ? roofHeight(x, z) : z < OUTSIDE_Z ? patioHeight(x, z) : LOWER_Y;
+  /** The deck and the path to it stand a little proud of the gravel */
+  const roofHeight = (x: number, z: number) => {
+    const { deck, hatch, steps } = ROOF;
+    const onDeck = x > deck.x0 - 0.05 && x < deck.x1 && z > deck.z0 && z < deck.z1;
+    const onPath = x > hatch.x0 && x <= deck.x0 && Math.abs(z - steps.head) < 0.45;
+    return onDeck ? ROOF.y : onPath ? ROOF.y - 0.01 : ROOF.y - 0.055;
+  };
+  /** The floor he's walking on */
+  const floorUnder = (): NavFloor => (onRoof() ? 'roof' : currentFloor === 'downstairs' ? 'downstairs' : 'upstairs');
 
   /** Sends him to one of the studio's props, where he climbs on, jumps in or picks it up. */
   function goToStudio(set?: StudioSet) {
-    if (set && act?.set === set) return;
+    if (set && act?.set === set) {
+      if (roofWalk) walkRoofTo(ROOF_SEAT_SIDE, true);
+      return;
+    }
     if (activeAudioInteraction) applyAudioInteraction(null);
     restoreTakenLockerBay();
     holdingItemSpec = null;
@@ -2068,6 +2096,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!act) return;
     const { set } = act;
     act = null;
+    roofWalk = null;
     if (set === 'lift') {
       biggs.setHeldProp(null);
       villa.studio.setLifting(false);
@@ -2079,6 +2108,76 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     if (set === 'treadmill') villa.studio.setRunning(false);
     villa.studio.bendBoard(0);
+  }
+
+  /** Beside the roof sofa, where he sits down from */
+  const ROOF_SEAT_SIDE: NavPoint = { x: ROOF.seat.x - 0.25, z: ROOF.seat.z - 0.62 };
+
+  /** Gets him on his feet up on the roof, to be walked anywhere on it. He stays up there until he takes the hatch or is sent somewhere else. */
+  function standOnRoof() {
+    if (act?.set !== 'roof' || !onRoof()) return;
+    if (roofWalk) {
+      roofWalk.route = [];
+      roofWalk.thenSit = false;
+      return;
+    }
+    roofWalk = { route: [], thenSit: false };
+    arrivalFacingY = biggs.root.rotation.y;
+    arrivalClip = 'window';
+    biggs.playClip('window', 0.3);
+    if (povMode === 'third-person') triggerCameraPreset('roof-walk');
+    emitStateSnapshot(true);
+  }
+
+  function walkRoofTo(spot: NavPoint, thenSit = false) {
+    standOnRoof();
+    if (!roofWalk) return;
+    cancelPendingPickup();
+    releaseFolder();
+    releasePhone();
+    const { x, z } = biggs.root.position;
+    const from = nav.nearest('roof', x, z);
+    roofWalk.route = [...(Math.hypot(from.x - x, from.z - z) > 0.05 ? [from] : []), ...nav.path('roof', from, spot)];
+    roofWalk.thenSit = thenSit;
+    emitStateSnapshot(true);
+  }
+
+  /** One frame of walking to where he was sent on the roof */
+  function updateRoofWalk(dt: number) {
+    if (!act || !roofWalk || roofWalk.route.length === 0) return;
+    const { root } = biggs;
+    const { x, z } = roofWalk.route[0];
+    const last = roofWalk.route.length === 1;
+    const gap = Math.hypot(x - root.position.x, z - root.position.z);
+    const step = (last ? THREE.MathUtils.clamp(gap * 4, 0.7, 2.15) : 2.15) * dt;
+    if (gap > step + 0.02) {
+      const yaw = Math.atan2(x - root.position.x, z - root.position.z);
+      root.position.x += Math.sin(yaw) * step;
+      root.position.z += Math.cos(yaw) * step;
+      root.position.y = groundAt('roof', root.position.x, root.position.z);
+      root.rotation.y += shortestAngleDelta(root.rotation.y, yaw) * Math.min(1, dt * 9.5);
+      arrivalFacingY = root.rotation.y;
+      biggs.playClip('walk', 0.2);
+      biggs.setMotionHints(1, 0);
+      return;
+    }
+    root.position.set(x, groundAt('roof', x, z), z);
+    roofWalk.route.shift();
+    if (roofWalk.route.length > 0) return;
+    if (roofWalk.thenSit) {
+      // The last of his moves up here is sitting down
+      const { moves } = STUDIO_SETS.roof;
+      roofWalk = null;
+      act.step = moves.length - 1;
+      act.t = 0;
+      act.from.copy(root.position);
+      act.fromYaw = root.rotation.y;
+      biggs.playClip(moves[act.step].clip, 0.25);
+      if (povMode === 'third-person') triggerCameraPreset('roof');
+    } else {
+      biggs.playClip('window', 0.28);
+    }
+    emitStateSnapshot(true);
   }
 
   function leaveStudioSet() {
@@ -2106,7 +2205,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
   const inHand = (): HandItem | null => {
     if (cardTrip) return 'card';
-    if (act) return act.step >= STUDIO_SETS[act.set].moves.length ? STUDIO_SETS[act.set].holds ?? null : null;
+    if (act && !roofWalk) return act.step >= STUDIO_SETS[act.set].moves.length ? STUDIO_SETS[act.set].holds ?? null : null;
     return asked && performance.now() < askedUntil && currentFloor !== 'stairs' ? asked : null;
   };
 
@@ -2224,6 +2323,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot(true);
     }
     if (!act) return;
+    if (roofWalk) {
+      updateRoofWalk(dt);
+      return;
+    }
     const { moves, clip } = STUDIO_SETS[act.set];
     const move = moves[act.step];
     if (move) {
@@ -2296,7 +2399,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     highlightedLockerBayIndex = -1;
     biggs.setHeldGarment(null);
     // On the stairs he finishes the climb first
-    if (currentFloor !== 'stairs') {
+    if (roofWalk) {
+      roofWalk.route = [];
+      arrivalClip = 'holdUp';
+    } else if (currentFloor !== 'stairs') {
       const settled = act !== null || activePose === 'sleep' || activePose === 'lounge' || activePose === 'work';
       activityMode = currentFloor === 'downstairs' ? 'showroom' : 'window';
       targetPose = activityMode;
@@ -2325,7 +2431,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Turns him to you if there's room in front of him there, or to the clearest side. */
   function facingWithRoom(): number {
     const { x, z } = biggs.root.position;
-    const floor: NavFloor = currentFloor === 'upstairs' ? 'upstairs' : 'downstairs';
+    const floor = floorUnder();
     const toYou = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
     const hasRoom = (yaw: number) =>
       [0.5, 0.8, 1.1].every((d) => {
@@ -2492,6 +2598,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const STAIR_FOOT = { x: sx, z: sbz + 0.62 };
   const STAIR_TOP = { x: 1.06, z: -2.92 };
 
+  /** On the roof, just off the steps */
+  const ROOF_HATCH: NavPoint = { x: ROOF.hatch.x1 + 0.28, z: ROOF.steps.head };
+
   function buildPathTo(destination: PoseTarget) {
     cancelPendingPickup();
     userLookedDuringWalk = false;
@@ -2505,14 +2614,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const path: Waypoint[] = [];
     const stepOff = act ? STUDIO_SETS[act.set].stand : null;
     const offLoft = Boolean(act && STUDIO_SETS[act.set].fromLoft);
-    const offRoof = act?.set === 'roof' && biggs.root.position.y > UPPER_Y + 1;
+    const offRoof = onRoof();
+    const onRoofSteps = act?.set !== 'dive' && !offRoof && biggs.root.position.y > UPPER_Y + 0.15 && Math.abs(biggs.root.position.x - ROOF.steps.x) < 0.5;
     endAct();
     const start = biggs.root.position.clone();
-    if (stepOff) {
+    if (offRoof || onRoofSteps) {
+      // In by the hatch first, and down the steps to the loft
+      if (offRoof) {
+        const from = nav.nearest('roof', start.x, start.z);
+        [from, ...nav.path('roof', from, ROOF_HATCH)].forEach(({ x, z }) => path.push({ x, y: groundAt('roof', x, z), z }));
+        path.push({ x: ROOF.steps.x, y: ROOF.y, z: ROOF.steps.head });
+      }
+      start.set(STUDIO_SETS.roof.stand[0], UPPER_Y, STUDIO_SETS.roof.stand[1]);
+      path.push({ x: start.x, y: start.y, z: start.z, isStair: true });
+    } else if (stepOff) {
       // Off the prop first, back to where he got on
       start.set(stepOff[0], groundAt(offLoft ? 'upstairs' : 'downstairs', ...stepOff), stepOff[1]);
-      if (offRoof) path.push({ x: ROOF.deck.x0 + 0.4, y: ROOF.y, z: ROOF.seat.z - 0.6 }, { x: ROOF.steps.x, y: ROOF.y, z: ROOF.steps.head });
-      path.push({ x: start.x, y: start.y, z: start.z, isStair: offRoof });
+      path.push({ x: start.x, y: start.y, z: start.z });
     }
     const startFloor: 'upstairs' | 'downstairs' = start.y > 1.85 ? 'upstairs' : 'downstairs';
 
@@ -2847,6 +2965,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     if (waypoints.length === 0 && inMuseum()) return MUSEUM_STOP.label;
     if (atSchedule === 'there') return 'Checking the live calendar';
+    if (roofWalk) return 'Out on the roof';
     if (act) return STUDIO_SETS[act.set].label;
     if (waypoints.length === 0 && inStudio()) return STUDIO_STOP.label;
     if (squadBattleNext) return 'Heading out back for Star Struck';
@@ -2909,7 +3028,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const snap: RoomSceneStateSnapshot = {
       resolvedPose: activePose,
       floor: currentFloor,
-      isMoving: waypoints.length > 0,
+      isMoving: waypoints.length > 0 || Boolean(roofWalk?.route.length),
       resolvedTimeSlot,
       statusText: computeStatusText(),
       shoppingSpotLabel: SHOWROOM_SHOP_STOPS[showroomStopIndex % SHOWROOM_SHOP_STOPS.length].label,
@@ -2920,7 +3039,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       holdingItemFlipped,
       holdingBookingFolder: holdingFolder,
       readingWall: readingWall(),
-      studioSet: act && !STUDIO_SETS[act.set].moves[act.step] ? act.set : null,
+      studioSet: act && !roofWalk && !STUDIO_SETS[act.set].moves[act.step] ? act.set : null,
+      roamingRoof: roofWalk !== null,
       inYard: inYard(),
       place: act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
       usingPhone,
@@ -2929,7 +3049,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -3072,7 +3192,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   /** 2nd person normally faces Biggs. At a mirror that spot is inside the wall, so look over his shoulder. */
-  const watchingBig = () => act?.set === 'swim' || act?.set === 'daybed' || act?.set === 'roof';
+  const watchingBig = () => act?.set === 'swim' || act?.set === 'daybed' || (act?.set === 'roof' && !roofWalk);
   /** Chest-deep in the cereal, with the bowl's rim all round him */
   const inBowl = () => act?.set === 'dive' && biggs.root.position.y < 0.2;
   function secondPersonYaw(): number {
@@ -3094,7 +3214,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (act?.set === 'stage') return 0;
     if (atMirror || atSchedule || (atDesk && !activeAudioInteraction)) return Math.PI + 0.45;
     // Lying down or sitting back, there's a sofa or a wall behind him
-    const settled = (act !== null && act.set !== 'dive') || ((activePose === 'sleep' || activePose === 'lounge') && waypoints.length === 0);
+    const settled = (act !== null && act.set !== 'dive' && !roofWalk) || ((activePose === 'sleep' || activePose === 'lounge') && waypoints.length === 0);
     return closeSide === 'facing' || settled ? 0 : Math.PI;
   }
 
@@ -3104,10 +3224,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function closeWalls(): [number, number, number, number] | null {
     const { x, z } = biggs.root.position;
     if (inYard()) return [-7.3, 6.7, YARD_EDGE_Z - 0.4, -4.25];
+    // Nothing in the way up on the roof, and it can hang out over the edge
+    if (onRoof()) return [-6.5, 8.6, -6.4, 4.6 + DEEPER];
     // Along the strip of floor behind the stairs, through the doorways
     const below = biggs.root.position.y < 1.85;
     if (z < (below ? -2.1 : -2.8) && x > -1.3 && x < 0.9) return [-6.4, 5.6, -3.5, below ? -2.15 : -3];
-    if (act?.set === 'roof') return [-3.4, 6.4, -4.6, 7.6];
     if (outFront()) return [-7.4, 6.8, (x > -3.2 && x < -0.6 ? 0.5 : 1.95) + DEEPER, 8.4 + DEEPER];
     if (inHall()) return [HALL.x0 + 0.12, HALL.x1 - 0.12, HALL.z0 + 0.45, HALL.z1 - 0.12];
     if (inStudio()) return z < 1.9 ? [STUDIO_ROOM.x0 + 0.1, STUDIO_ROOM.x1 - 0.12, STUDIO_ROOM.z0 + 0.1, x > -3.3 ? 1.9 : 4.6] : [STUDIO_ROOM.x0 + 0.1, -3.36, STUDIO_ROOM.z0 + 0.1, TALL_HALL.z1 - 0.12];
@@ -3139,7 +3260,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** The outside view of whichever room he's in */
   const houseView = (): CameraPreset =>
     act
-      ? inBowl() ? 'in-bowl' : STUDIO_SETS[act.set].preset
+      ? roofWalk ? 'roof-walk' : inBowl() ? 'in-bowl' : STUDIO_SETS[act.set].preset
       : inYard()
       ? onField()
         ? 'backyard'
@@ -3374,7 +3495,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     cutawayEnabled ? villa.interactables.filter((o) => o !== villa.adSpaces.billboard) : villa.interactables;
   /** Out back, the house's own things are behind a wall */
   const inReach = () =>
-    yardInView()
+    onRoof() && act?.set === 'roof'
+      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck') // the rooms are under his feet
+      : yardInView()
       ? tappable().filter((o) => OUT_BACK.includes(o.userData.villaAction as string))
       : tappable().filter((o) => o.userData.villaAction !== 'patio');
   const prop = (label: string) => villa.interactables.find((o) => o.userData.villaLabel === label);
@@ -3392,6 +3515,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
       ['book', 'Booking folder', 'Book Me', new THREE.Vector3(4.95, UPPER_Y, -0.42), [4.76, 4.99, 0.1]],
       ['sofa', 'Steps to the roof deck', 'Up to the roof deck', studioStand('roof'), [ROOF.steps.x + 0.1, 5.55, ROOF.steps.foot - 0.3]],
+      ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, -0.24]],
       ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.36, -1.69]],
       ['bitcoin', 'Bitcoin Billboard', 'Tip in Bitcoin', new THREE.Vector3(BITCOIN_BOARD.x, LOWER_Y, BITCOIN_BOARD.z), [BITCOIN_BOARD.x, 0.6, BITCOIN_BOARD.z]],
@@ -3454,7 +3578,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       !usingPc &&
       pcWait === null &&
       !holdingItemSpec &&
-      !act &&
+      (!act || roofWalk !== null) &&
+      !roofWalk?.route.length &&
       !actComing &&
       !activeAudioInteraction;
     const still = waypoints.length === 0 && currentFloor !== 'stairs' && activePose !== 'sleep';
@@ -3487,7 +3612,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const yardShown = yardInView();
     markers.forEach((m, i) => {
       const { sprite } = m;
-      const sameFloor = m.stand.y > 1.8 === biggs.root.position.y > 1.8;
+      const sameFloor = m.stand.y > 1.8 === biggs.root.position.y > 1.8 && m.stand.y > ROOF.y - 0.3 === onRoof();
       // The studio is full of them, so they only show from inside it
       const forStudio = m.target.userData.villaAction === 'studio';
       const forYard = m.target.userData.villaLabel === SQUAD_BATTLE || m.target.userData.villaAction === 'patio';
@@ -3498,7 +3623,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         !(inCloset() && m.target === villa.closet.mirror) && // he has a button for it there
         (closeEnough || (forYard && yardShown)) &&
         forYard === yardShown &&
-        (!isPerspectivePov() || sameFloor) &&
+        (!(isPerspectivePov() || onRoof()) || sameFloor) &&
         forStudio === studioInView();
       sprite.material.opacity = THREE.MathUtils.lerp(sprite.material.opacity, shown ? 0.92 : 0, Math.min(1, dt * 8));
       sprite.visible = sprite.material.opacity > 0.05;
@@ -4077,8 +4202,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const walkToTap = (): boolean => {
     const { origin, direction } = raycaster.ray;
     if (direction.y >= -0.02 || currentFloor === 'stairs') return false;
+    if (onRoof()) {
+      const t = (ROOF.y - origin.y) / direction.y;
+      const x = origin.x + direction.x * t;
+      const z = origin.z + direction.z * t;
+      if (act?.set !== 'roof' || t <= 0 || !nav.contains('roof', x, z)) return false;
+      const spot = nav.nearest('roof', x, z);
+      walkRoofTo(spot);
+      tapRing.position.set(spot.x, groundAt('roof', spot.x, spot.z) + 0.035, spot.z);
+      tapRingAge = 0;
+      return true;
+    }
     // Seen from outside, the loft floor is in front of the shop floor
-    const floors: NavFloor[] = isPerspectivePov() ? [currentFloor] : ['upstairs', 'downstairs'];
+    const floors: ('upstairs' | 'downstairs')[] = isPerspectivePov() ? [currentFloor] : ['upstairs', 'downstairs'];
     for (const floor of floors) {
       const y = floor === 'upstairs' ? UPPER_Y : LOWER_Y;
       const t = (y - origin.y) / direction.y;
@@ -4522,7 +4658,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     rooms.sway(elapsed, windAmp);
 
     const showShell = !cutawayEnabled;
-    villa.cutawayRoofGroup.visible = showShell || act?.set === 'roof';
+    villa.cutawayRoofGroup.visible = showShell || act?.set === 'roof' || onRoof();
     villa.cutawayWallsGroup.visible = showShell;
     villa.museum.walls.visible = showShell;
     villa.studio.walls.visible = showShell;
@@ -4781,12 +4917,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Slides him along whatever is in the way. If he's up against something already, lets him step off it. */
   function slideTo(nextX: number, nextZ: number) {
     const { position: at } = biggs.root;
-    const floor: NavFloor = currentFloor === 'downstairs' ? 'downstairs' : 'upstairs';
+    const floor = floorUnder();
     const stuck = !nav.isOpen(floor, at.x, at.z);
     const edge = nav.bounds(floor);
     const x = THREE.MathUtils.clamp(nextX, edge.x0, edge.x1 - 0.05);
     const z = THREE.MathUtils.clamp(nextZ, edge.z0, edge.z1 - 0.05);
-    if (stuck ? x > 0.9 || nav.isOpen(floor, x, z) : nav.isOpen(floor, x, z)) {
+    if (stuck ? (x > 0.9 && floor !== 'roof') || nav.isOpen(floor, x, z) : nav.isOpen(floor, x, z)) {
       at.x = x;
       at.z = z;
     } else if (nav.isOpen(floor, x, at.z)) {
@@ -4799,7 +4935,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** One step of the joystick. Goes round corners he only just catches, instead of stopping dead. */
   function steerStep(yaw: number, step: number) {
     const { position: at } = biggs.root;
-    const floor: NavFloor = currentFloor === 'downstairs' ? 'downstairs' : 'upstairs';
+    const floor = floorUnder();
     if (!nav.isOpen(floor, at.x, at.z)) {
       // Left leaning on something: ease him to the nearest clear floor
       const spot = nav.nearest(floor, at.x, at.z);
@@ -4827,7 +4963,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   /** Walked into the stairs from their open end */
-  function stairsAhead(yaw: number): NavFloor | null {
+  function stairsAhead(yaw: number): 'upstairs' | 'downstairs' | null {
     const { x, z } = biggs.root.position;
     if (currentFloor === 'downstairs') {
       // Anywhere near the bottom step, heading roughly for it
@@ -4838,11 +4974,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return Math.abs(x - sx) < 0.75 && z < stz && Math.cos(yaw) > 0.4 ? 'downstairs' : null;
   }
 
+  /** Walked at the steps to the roof from the loft, or back at the hatch from the roof */
+  function roofStepsAhead(yaw: number): 'up' | 'in' | null {
+    const { x, z } = biggs.root.position;
+    if (onRoof()) return x < ROOF.hatch.x1 + 0.42 && Math.abs(z - ROOF.steps.head) < 0.4 && Math.sin(yaw) < -0.6 ? 'in' : null;
+    const { foot, x: middle } = ROOF.steps;
+    return currentFloor === 'upstairs' && Math.abs(x - middle) < 0.42 && z > foot && z < foot + 0.5 && Math.cos(yaw) < -0.65 ? 'up' : null;
+  }
+
   /** He stops what he's doing and the joystick has him. */
   function startSteering() {
     const { position: at } = biggs.root;
     // Everything he climbs on is on the ground floor
-    const floor: NavFloor = (act ? STUDIO_SETS[act.set].fromLoft : at.y > 1.85) ? 'upstairs' : 'downstairs';
+    const floor = (act ? STUDIO_SETS[act.set].fromLoft : at.y > 1.85) ? 'upstairs' : 'downstairs';
     const settled = act !== null || activePose === 'sleep' || activePose === 'lounge' || activePose === 'work';
     if (activeAudioInteraction) applyAudioInteraction(null);
     releasePc();
@@ -4863,6 +5007,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     } else {
       waypoints = [];
     }
+    takeTheStick();
+  }
+
+  function takeTheStick() {
     tapRingAge = 9;
     steering = true;
     steerYawHeld = false;
@@ -4895,7 +5043,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function updateSteering(dt: number): boolean {
     const push = Math.hypot(joystick.x, joystick.y);
     if (steerWaiting) {
-      if (waypoints.length > 0) return false;
+      if (waypoints.length > 0 || actComing === 'roof') return false;
       steerWaiting = false;
     }
     if (push < 0.16) {
@@ -4903,16 +5051,28 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return false;
     }
     // Sent somewhere else by a tap: the stick still has him
-    if (steering && waypoints.length > 0) steering = false;
+    if (steering && (waypoints.length > 0 || (act && !roofWalk) || roofWalk?.route.length)) steering = false;
     if (!steering) {
       // Already climbing: he gets to the end of the stairs first
       const { x, y, z } = biggs.root.position;
       const midClimb = y > LOWER_Y + 0.05 && y < UPPER_Y - 0.05;
       const inStairwell = Math.abs(x - sx) < 0.6 && !nav.isOpen(y > 1.85 ? 'upstairs' : 'downstairs', x, z);
-      if (waypoints.length > 0 && (currentFloor === 'stairs' || midClimb || inStairwell)) return false;
+      const comingOffRoof = y > UPPER_Y + 0.15 && act?.set !== 'dive';
+      if (waypoints.length > 0 && (currentFloor === 'stairs' || midClimb || inStairwell || comingOffRoof)) return false;
       if (fpPendingEnter || biggs.isReaching()) return false;
-      startSteering();
-      if (steerWaiting) return false;
+      if (act?.set === 'roof') {
+        if (act.step === 0) return false; // up the steps first
+        // On his feet, and out on the roof with him
+        if (activeAudioInteraction) applyAudioInteraction(null);
+        cancelPendingPickup();
+        releaseFolder();
+        releasePhone();
+        standOnRoof();
+        takeTheStick();
+      } else {
+        startSteering();
+        if (steerWaiting) return false;
+      }
     }
 
     // Second person: the view stays where it is and he turns in it
@@ -4931,7 +5091,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     const yaw = steerYaw - stickAngle;
 
-    const stairs = stairsAhead(yaw);
+    const roofSteps = roofStepsAhead(yaw);
+    if (roofSteps) {
+      if (roofSteps === 'up') goToStudio('roof');
+      else {
+        const [x, z] = STUDIO_SETS.roof.stand;
+        buildPathTo({ floor: 'upstairs', pos: new THREE.Vector3(x, UPPER_Y, z), facingY: 0.3, clip: 'window', label: 'Back in the loft' });
+        if (povMode === 'third-person') triggerCameraPreset('upstairs');
+        emitStateSnapshot(true);
+      }
+      steerWaiting = true;
+      return false;
+    }
+
+    const stairs = onRoof() ? null : stairsAhead(yaw);
     if (stairs) {
       const end = stairs === 'upstairs' ? STAIR_TOP : STAIR_FOOT;
       activityMode = stairs === 'upstairs' ? 'window' : 'showroom';
@@ -4960,7 +5133,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, 9, dt);
     steerFrom.copy(root.position);
     steerStep(yaw, walkSpeedCurrent * dt);
-    root.position.y = groundAt(currentFloor === 'upstairs' ? 'upstairs' : 'downstairs', root.position.x, root.position.z);
+    root.position.y = groundAt(floorUnder(), root.position.x, root.position.z);
     const went = Math.hypot(root.position.x - steerFrom.x, root.position.z - steerFrom.z) / Math.max(dt, 0.001);
 
     const facing = povMode === 'first-person' ? fpYawOffset : yaw;
@@ -5193,7 +5366,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (!camTransition && povMode === 'third-person') {
         // Keep free-panning anchored around the villa compound so the house never flies offscreen
         const cx = THREE.MathUtils.clamp(controls.target.x, -9.5, 9.5);
-        const cy = THREE.MathUtils.clamp(controls.target.y, 0.35, 7.6);
+        const cy = THREE.MathUtils.clamp(controls.target.y, 0.35, onRoof() ? 8.6 : 7.6);
         const cz = THREE.MathUtils.clamp(controls.target.z, -17 - PATIO, 8.5 + DEEPER);
         targetClampDelta.set(cx - controls.target.x, cy - controls.target.y, cz - controls.target.z);
         if (targetClampDelta.lengthSq() > 1e-8) {
@@ -5507,16 +5680,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const moveFwd =
         (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) -
         (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0);
-      if (moveFwd !== 0 && act) leaveStudioSet();
+      if (moveFwd !== 0 && act?.set === 'roof' && onRoof()) standOnRoof();
+      else if (moveFwd !== 0 && act) leaveStudioSet();
       if (moveFwd !== 0 && waypoints.length === 0 && !steering) {
+        if (roofWalk) roofWalk.route = [];
         const walkStep = moveFwd * 2.15 * dt;
         const nextX = biggs.root.position.x + Math.sin(fpYawOffset) * walkStep;
         const nextZ = biggs.root.position.z + Math.cos(fpYawOffset) * walkStep;
         slideTo(nextX, nextZ);
-        if (currentFloor !== 'stairs') biggs.root.position.y = groundAt(currentFloor, biggs.root.position.x, biggs.root.position.z);
+        if (currentFloor !== 'stairs') biggs.root.position.y = groundAt(floorUnder(), biggs.root.position.x, biggs.root.position.z);
         biggs.playClip('walk', 0.18);
         biggs.setMotionHints(1, 0);
-      } else if (waypoints.length === 0 && !act && !steering && biggs.getCurrentClip() === 'walk') {
+      } else if (waypoints.length === 0 && (!act || (roofWalk && roofWalk.route.length === 0)) && !steering && biggs.getCurrentClip() === 'walk') {
         biggs.playClip(currentFloor === 'upstairs' ? 'window' : 'showroom', 0.25);
       }
 
@@ -5600,7 +5775,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         let mirrorGap = Infinity;
         for (let i = 0; i < MIRROR_STOP_LIST.length; i += 1) {
           const stop = MIRROR_STOP_LIST[i];
-          if (stop.floor !== currentFloor) continue;
+          if (stop.floor !== currentFloor || onRoof()) continue;
           const d = Math.hypot(biggs.root.position.x - stop.pos.x, biggs.root.position.z - stop.pos.z);
           if (d < mirrorGap) mirrorGap = d;
         }
@@ -5719,7 +5894,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       );
       // Stay clear of the solid rear concrete wall while allowing wide zoom-out in 2nd-person
       const orbitZ = spSmoothedPivot.z + Math.cos(orbitAngle) * dist * cosPitch;
-      const desiredZ = inYard() ? Math.min(-4.25, orbitZ) : Math.max(-3.55, orbitZ);
+      const desiredZ = inYard() ? Math.min(-4.25, orbitZ) : onRoof() ? orbitZ : Math.max(-3.55, orbitZ);
       spCamPos.set(desiredX, desiredY, desiredZ);
       // Kept inside the room he's in. With less room behind him it looks down on him instead of through him
       const walls = currentFloor === 'stairs' ? null : closeWalls();
@@ -6371,6 +6546,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     goToStudio,
     playSquadBattle,
     leaveStudioSet,
+    walkRoof: () => standOnRoof(),
+    sitOnRoof: () => {
+      if (roofWalk) walkRoofTo(ROOF_SEAT_SIDE, true);
+    },
     takePhoto,
     goToMuseum: () => {
       activityMode = 'window';
@@ -6391,7 +6570,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.playClip(idleClip, 0.28);
       showroomFocusHoldTimer = 10;
       if (povMode === 'third-person') {
-        triggerCameraPreset(currentFloor === 'downstairs' ? 'showroom' : 'upstairs');
+        triggerCameraPreset(roofWalk ? 'roof-walk' : currentFloor === 'downstairs' ? 'showroom' : 'upstairs');
       }
       emitStateSnapshot(true);
     },

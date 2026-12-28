@@ -63,6 +63,7 @@ export type CameraPreset =
   | 'pool'
   | 'high-dive'
   | 'in-bowl'
+  | 'roof-walk'
   | 'gym'
   | 'run'
   | 'selfie'
@@ -130,6 +131,8 @@ export interface RoomSceneStateSnapshot {
   readingWall?: boolean;
   /** The studio prop he's on, ready to be photographed */
   studioSet?: StudioSet | null;
+  /** Walking about on the roof */
+  roamingRoof?: boolean;
   /** He's out the back door, in the yard */
   inYard?: boolean;
   /** The room he's in */
