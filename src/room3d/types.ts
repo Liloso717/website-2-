@@ -64,6 +64,7 @@ export type CameraPreset =
   | 'high-dive'
   | 'in-bowl'
   | 'roof-walk'
+  | 'bar'
   | 'gym'
   | 'run'
   | 'selfie'

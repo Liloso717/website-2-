@@ -1,0 +1,71 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/** Everything on the hydration bar's menu, which is everything there is to do in the house. */
+export type HouseMenuId =
+  | 'smooth' | 'sofa' | 'billboard'
+  | 'bookme' | 'calendar' | 'map' | 'closet' | 'museum' | 'bio' | 'pc'
+  | 'shop' | 'lookbook' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
+  | 'river' | 'runway' | 'daybed' | 'fire' | 'field'
+  | 'newsletter' | 'bitcoin';
+
+export interface HouseMenuSection {
+  title: string;
+  items: { id: HouseMenuId; name: string; note: string }[];
+}
+
+export const BAR_NAME = 'TheWclubbiggs Hydration Bar';
+
+export const HOUSE_MENU: HouseMenuSection[] = [
+  {
+    title: 'On the roof',
+    items: [
+      { id: 'smooth', name: 'Some Smooth', note: 'Hand Biggs a cold bottle' },
+      { id: 'sofa', name: 'Rooftop sofa', note: 'Sit by the fire, over the river' },
+      { id: 'billboard', name: 'Billboard', note: 'Put your brand up here' },
+    ],
+  },
+  {
+    title: 'Second floor',
+    items: [
+      { id: 'bookme', name: 'Book Me', note: 'Shows, collabs and sponsors' },
+      { id: 'calendar', name: 'Live calendar', note: 'Open dates on his wall' },
+      { id: 'map', name: 'Tour map', note: 'Ask for your city' },
+      { id: 'closet', name: 'Walk-in closet', note: 'Play dress up' },
+      { id: 'museum', name: 'Museum', note: 'Photos and videos' },
+      { id: 'bio', name: 'Artist bio', note: 'Who Biggs is' },
+      { id: 'pc', name: 'Studio PC', note: 'W Club on the big monitor' },
+    ],
+  },
+  {
+    title: 'First floor',
+    items: [
+      { id: 'shop', name: 'Showroom', note: 'Official merch on the rack' },
+      { id: 'lookbook', name: 'Lookbook', note: 'Flip through the magazine' },
+      { id: 'cave', name: 'Man cave', note: 'Play Iron Meridian' },
+      { id: 'dive', name: 'Giant cereal bowl', note: 'Off the high dive' },
+      { id: 'donut', name: 'Giant donut', note: 'Take a selfie' },
+      { id: 'gym', name: 'Gym', note: 'Run on the treadmill' },
+      { id: 'pool', name: 'Indoor pool', note: 'Float a while' },
+    ],
+  },
+  {
+    title: 'Out back',
+    items: [
+      { id: 'river', name: 'Lazy river', note: 'Float all the way round the field' },
+      { id: 'runway', name: 'Runway', note: 'Walk the show' },
+      { id: 'daybed', name: 'Big screen', note: 'Watch from the daybed' },
+      { id: 'fire', name: 'Fire pit', note: 'Sit by the fire' },
+      { id: 'field', name: 'Star Struck', note: 'Play on the field' },
+    ],
+  },
+  {
+    title: 'Out front',
+    items: [
+      { id: 'newsletter', name: 'Mailbox', note: 'Get the newsletter' },
+      { id: 'bitcoin', name: 'Bitcoin board', note: 'Live price and tips' },
+    ],
+  },
+];

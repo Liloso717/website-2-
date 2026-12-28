@@ -54,6 +54,7 @@ export interface InteractiveZoneHit {
     | 'bitcoin'
     | 'frontDoor'
     | 'roof'
+    | 'bar'
     | 'studio'
     | 'yard'
     | 'patio';
@@ -1054,6 +1055,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const roofDeck = buildRoofDeck();
   tagInteractable(roofDeck.steps, { action: 'roof', label: 'Steps to the roof deck' }, interactables);
   tagInteractable(roofDeck.sofa, { action: 'roof', label: 'Roof deck' }, interactables);
+  tagInteractable(roofDeck.bar, { action: 'bar', label: 'Hydration bar' }, interactables);
   group.add(roofDeck.steps);
   cutawayRoofGroup.add(roofDeck.top);
 

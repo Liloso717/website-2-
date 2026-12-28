@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF, BILLBOARD } from './houseSize';
+import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF, BAR, BILLBOARD } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -77,6 +77,10 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [ROOF.deck.x0 + 0.05, ROOF.deck.x0 + 0.65, ROOF.deck.z0 + 0.1, ROOF.deck.z0 + 0.7], // planters
     [ROOF.deck.x1 - 0.7, ROOF.deck.x1 - 0.1, ROOF.deck.z1 - 0.72, ROOF.deck.z1 - 0.1],
     [ROOF.deck.x0 + 0.06, ROOF.deck.x0 + 0.14, ROOF.deck.z1 - 0.16, ROOF.deck.z1 - 0.08], // light post
+    // The hydration bar: counter, shelves and stools
+    [BAR.x - 0.36, 5.9, BAR.z - BAR.long / 2 - 0.1, BAR.z + BAR.long / 2 + 0.1],
+    ...BAR.stools.map((z): [number, number, number, number] => [BAR.stoolX - 0.16, BAR.stoolX + 0.3, z - 0.18, z + 0.18]),
+    [BAR.back - 0.25, 5.9, BAR.z - BAR.long / 2 - 0.65, BAR.z + BAR.long / 2 + 0.65],
     // The billboard, at its angle
     ...[-1.5, -1, -0.5, 0, 0.5, 1, 1.5].map((along): [number, number, number, number] => {
       const x = BILLBOARD.x + Math.cos(BILLBOARD.turn) * along;

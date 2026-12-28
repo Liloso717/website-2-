@@ -45,6 +45,7 @@ import type {
   RoomSceneStateSnapshot,
   ShopTvScreenProjection,
   ShowroomMerchSpec,
+  StudioSet,
   VillaPlace,
   VillaView,
   TimeOfDayMode,
@@ -156,6 +157,8 @@ import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
 import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { BitcoinTipSheet } from './room/BitcoinTipSheet';
 import { VillaAdSheet } from './room/VillaAdSheet';
+import { HouseMenuSheet } from './room/HouseMenuSheet';
+import type { HouseMenuId } from '../room3d/houseMenu';
 import { playIpodSound } from '../utils/ipodSounds';
 import {
   VillaAudioDeck,
@@ -419,6 +422,8 @@ export function BiggsRoom3DModal({
   const [adSpace, setAdSpace] = useState<VillaAdSpaceId | null>(null);
   const [villaAds, setVillaAds] = useState<VillaAd[]>([]);
   const [bitcoinOpen, setBitcoinOpen] = useState(false);
+  /** The menu on the rooftop bar */
+  const [houseMenuOpen, setHouseMenuOpen] = useState(false);
   const [btcPrice, setBtcPrice] = useState<BtcPrice | null>(null);
   const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
     onTriggerHaptic?.(8);
@@ -572,12 +577,12 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || squadBattleOpen || ironMeridianOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -1164,6 +1169,16 @@ export function BiggsRoom3DModal({
         }
         setActiveExhibit(exhibit);
       },
+      onOpenHouseMenu: () => {
+        onTriggerHaptic?.(10);
+        playIpodSound('select');
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setPlacesOpen(false);
+        setActiveAudioDevice(null);
+        setBiggsMenu(null);
+        setHouseMenuOpen(true);
+      },
       onOpenAd: (spaceId) => {
         onTriggerHaptic?.(10);
         setBagDrawerOpen(false);
@@ -1504,6 +1519,60 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setView(next);
   };
 
+  /** Picked off the bar's menu: Biggs goes there, or it opens */
+  const handleHouseMenu = (id: HouseMenuId) => {
+    setHouseMenuOpen(false);
+    playIpodSound('select');
+    const villa = controllerRef.current;
+    const prop: Partial<Record<HouseMenuId, StudioSet>> = {
+      cave: 'cave',
+      dive: 'dive',
+      donut: 'selfie',
+      gym: 'treadmill',
+      pool: 'pool',
+      river: 'swim',
+      runway: 'stage',
+      daybed: 'daybed',
+      fire: 'fire',
+    };
+    const set = prop[id];
+    if (set) {
+      onTriggerHaptic?.(8);
+      setClothingHudActive(false);
+      setActivityMode('showroom');
+      villa?.goToStudio(set);
+    } else if (id === 'shop' || id === 'closet' || id === 'museum') {
+      handleGoTo(id);
+    } else if (id === 'sofa') {
+      villa?.goToRoof('sit');
+    } else if (id === 'smooth') {
+      onTriggerHaptic?.(8);
+      villa?.haveADrink();
+    } else if (id === 'bookme') {
+      villa?.showBookingFolder();
+    } else if (id === 'calendar' || id === 'map') {
+      onTriggerHaptic?.(8);
+      setActivityMode('window');
+      villa?.goToSchedule(id);
+    } else if (id === 'pc') {
+      villa?.openStudioPc();
+    } else if (id === 'bio' || id === 'newsletter') {
+      setPage({ id });
+    } else if (id === 'lookbook') {
+      setLookbookOnCover(true);
+      setLookbookOpen(true);
+    } else if (id === 'field') {
+      setActivityMode('showroom');
+      villa?.playSquadBattle();
+    } else if (id === 'billboard') {
+      handleCameraPreset('billboard');
+      setAdSpace('billboard');
+    } else {
+      handleCameraPreset('bitcoin');
+      setBitcoinOpen(true);
+    }
+  };
+
   const handleGoTo = (place: VillaPlace) => {
     onTriggerHaptic?.(8);
     setPlacesOpen(false);
@@ -1527,7 +1596,7 @@ export function BiggsRoom3DModal({
     } else if (place === 'roof') {
       setActivityMode('window');
       setCameraPreset('roof');
-      controllerRef.current?.goToStudio('roof');
+      controllerRef.current?.goToRoof('bar');
     } else if (place === 'front') {
       setActivityMode('showroom');
       setCameraPreset('front-door');
@@ -1604,6 +1673,7 @@ export function BiggsRoom3DModal({
         else if (booking) closeBooking();
         else if (adSpace) setAdSpace(null);
         else if (bitcoinOpen) setBitcoinOpen(false);
+        else if (houseMenuOpen) setHouseMenuOpen(false);
         else if (squadBattleOpen) closeSquadBattle();
         else if (ironMeridianOpen) closeIronMeridian();
         else closeDressUp();
@@ -2493,7 +2563,7 @@ export function BiggsRoom3DModal({
               <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#0b2a2c]/95 border border-[#D3B062]/45 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
                 {(
                   [
-                    ['Sit down', () => controllerRef.current?.sitOnRoof()],
+                    ['Sit down', () => controllerRef.current?.goToRoof('sit')],
                     ['Go inside', () => controllerRef.current?.leaveStudioSet()],
                   ] as const
                 ).map(([label, go]) => (
@@ -2664,6 +2734,23 @@ export function BiggsRoom3DModal({
           onClose={() => {
             onTriggerHaptic?.(6);
             setBitcoinOpen(false);
+          }}
+        />
+      )}
+
+      {/* THE MENU — from the hydration bar on the roof */}
+      {houseMenuOpen && (
+        <HouseMenuSheet
+          hidden={[
+            ...(renderBooking ? [] : (['bookme'] as const)),
+            ...(renderDayNote ? [] : (['calendar', 'map'] as const)),
+            ...(renderPage ? [] : (['bio', 'newsletter'] as const)),
+            ...(renderDressUp ? [] : (['closet'] as const)),
+          ]}
+          onPick={handleHouseMenu}
+          onClose={() => {
+            onTriggerHaptic?.(6);
+            setHouseMenuOpen(false);
           }}
         />
       )}
