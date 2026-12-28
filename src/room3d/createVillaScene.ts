@@ -6545,7 +6545,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         standPos = new THREE.Vector3(spot.x, LOWER_Y, spot.z);
         reachTarget = new THREE.Vector3(THREE.MathUtils.lerp(spot.x, SHOP_RACK_AT.x, 0.2), 1.34, SHOP_RACK_AT.z + side * 0.52);
         faceBeforeYaw = Math.atan2(reachTarget.x - standPos.x, reachTarget.z - standPos.z);
-        faceAfterYaw = inFront ? 0.2 : -0.85;
+        // Behind the rack he turns his back to it, so you see him and not the clothes. From outside he steps out to the side
+        faceAfterYaw = inFront ? 0.2 : povMode === 'third-person' ? -0.85 : Math.PI + (along > SHOP_RACK_AT.x ? 0.3 : -0.3);
       }
 
       targetPose = 'showroom';
