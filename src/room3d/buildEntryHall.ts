@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { DOOR } from './buildBackyard';
-import { CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY } from './houseSize';
+import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY } from './houseSize';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { drawnSurface, HEADING, siteFonts } from './wallPictures';
@@ -30,6 +30,8 @@ interface HallMaterials {
 
 /** Room names over the doorways: what's through it, where, and which way the sign faces (0 is the driveway) */
 const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: number }[] = (() => {
+  const backZ = (BACK_WAY.z1 - 3.6) / 2;
+  const over = HALL_DOORWAY.top + 0.26;
   const hallZ = (HALL_DOORWAY.z0 + HALL_DOORWAY.z1) / 2;
   const landingZ = (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2;
   const LEFT = -Math.PI / 2;
@@ -37,15 +39,15 @@ const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: 
   const BACK = Math.PI;
   return [
     // In the entry hall
-    { text: 'Showroom', at: [-0.83, 2.62, hallZ], turn: LEFT },
-    { text: 'UGC Studio', at: [-3.17, 2.62, hallZ], turn: RIGHT },
+    { text: 'Showroom', at: [-0.83, over, hallZ], turn: LEFT },
+    { text: 'UGC Studio', at: [-3.17, over, hallZ], turn: RIGHT },
     { text: 'Front door', at: [FRONT_DOOR.x, 2.86, HALL.z1 - 0.02], turn: BACK },
     // Coming back the other way
-    { text: 'Entry hall', at: [-0.53, 2.62, hallZ], turn: RIGHT },
-    { text: 'Entry hall', at: [-3.31, 2.62, hallZ], turn: LEFT },
+    { text: 'Entry hall', at: [-0.53, over, hallZ], turn: RIGHT },
+    { text: 'Entry hall', at: [-3.31, over, hallZ], turn: LEFT },
     // Behind the stairs
-    { text: 'UGC Studio', at: [-0.53, 2.6, -3.28], turn: RIGHT, wide: 0.66 },
-    { text: 'Showroom', at: [-0.86, 2.6, -3.28], turn: LEFT, wide: 0.66 },
+    { text: 'UGC Studio', at: [-0.53, 2.6, backZ], turn: RIGHT },
+    { text: 'Showroom', at: [-0.86, 2.6, backZ], turn: LEFT },
     { text: 'Pool & yard', at: [(DOOR.x0 + DOOR.x1) / 2, 2.6, -3.62], turn: 0 },
     // Upstairs
     { text: 'Museum', at: [-0.54, 5.99, -3.36], turn: RIGHT, wide: 0.66 },
@@ -90,8 +92,8 @@ export function buildEntryHall({ black, gold, glow, plaster }: HallMaterials): E
     }
   add(new THREE.BoxGeometry(HALL.x1 - HALL.x0, 3.1, 0.05), plaster, midX, 1.6, HALL.z0 - 0.02);
   // A long runner from the door
-  box(1.12, 0.014, 3.3, FRONT_DOOR.x, 0.068, 4.1, tint(0x0f3732), 0.004);
-  [-0.5, 0.5].forEach((dx) => box(0.05, 0.016, 3.3, FRONT_DOOR.x + dx, 0.069, 4.1, brass, 0));
+  box(1.5, 0.014, 3.3, FRONT_DOOR.x, 0.068, 4.1, tint(0x0f3732), 0.004);
+  [-0.69, 0.69].forEach((dx) => box(0.05, 0.016, 3.3, FRONT_DOOR.x + dx, 0.069, 4.1, brass, 0));
   // A narrow table at the end of it, with a round mirror over it and a lamp
   box(1.35, 0.05, 0.34, midX, 0.86, HALL.z0 + 0.22, tint(0x6a452b));
   [-0.58, 0.58].forEach((dx) => box(0.05, 0.8, 0.28, midX + dx, 0.45, HALL.z0 + 0.22, ink));
@@ -100,10 +102,10 @@ export function buildEntryHall({ black, gold, glow, plaster }: HallMaterials): E
   lit.add(place(new THREE.SphereGeometry(0.12, 20, 14), midX + 0.48, 1.24, HALL.z0 + 0.22), tint(0xffd9a0, 1.25));
   const mirror = new THREE.MeshStandardMaterial({ color: 0xdfeaf0, roughness: 0.05, metalness: 0.95, envMapIntensity: 1.3 });
   add(new THREE.CircleGeometry(0.43, 40), mirror, midX, 1.78, HALL.z0 + 0.025);
-  // One tall plant, out of the way
-  solid.add(place(new THREE.CylinderGeometry(0.2, 0.15, 0.42, 20), HALL.x0 + 0.34, 0.27, HALL.z1 - 0.42), ink);
+  // One tall plant, in the far corner, clear of the doors and the doorways
+  solid.add(place(new THREE.CylinderGeometry(0.2, 0.15, 0.42, 20), HALL.x0 + 0.27, 0.27, HALL.z0 + 0.3), ink);
   const green = new Joiner();
-  [0.9, 1.3, 1.7].forEach((y, i) => green.add(place(leaves(rand, 0.3 - i * 0.05, 2, 70), HALL.x0 + 0.34, y, HALL.z1 - 0.42), tint(0x3f7048, 0.85 + i * 0.12)));
+  [0.9, 1.3, 1.7].forEach((y, i) => green.add(place(leaves(rand, 0.26 - i * 0.04, 2, 70), HALL.x0 + 0.27, y, HALL.z0 + 0.3), tint(0x3f7048, 0.85 + i * 0.12)));
   // Two steel lamps
   [3.1, 5.1].forEach((z) => {
     solid.add(place(new THREE.CylinderGeometry(0.01, 0.01, 0.36, 6), midX, 2.98, z), ink);
@@ -118,31 +120,37 @@ export function buildEntryHall({ black, gold, glow, plaster }: HallMaterials): E
   };
   frame(-0.68, HALL_DOORWAY.z0, HALL_DOORWAY.z1, 0.05, HALL_DOORWAY.top, 0.3);
   frame(-3.24, HALL_DOORWAY.z0, HALL_DOORWAY.z1, 0.05, HALL_DOORWAY.top, 0.14);
+  frame(-0.68, -3.58, BACK_WAY.z1, 0.05, 2.35, 0.3);
   frame(-0.7, LANDING_DOORWAY.z0, LANDING_DOORWAY.z1, 3.6, 5.88, 0.32);
 
-  // ---------- the front door ----------
+  // ---------- the front doors, a pair that open from the middle ----------
   const { x: doorX, z: doorZ, width, top } = FRONT_DOOR;
   [-1, 1].forEach((side) => box(0.07, top - 0.1, 0.26, doorX + side * (width / 2 + 0.01), (top + 0.1) / 2, doorZ - 0.12, ink, 0.01));
   box(width + 0.09, 0.07, 0.26, doorX, top, doorZ - 0.12, ink, 0.01);
-  const hinge = new THREE.Group();
-  hinge.position.set(doorX - width / 2 + 0.03, 0.14, doorZ - 0.06);
-  group.add(hinge);
-  const leaf = new Joiner();
-  const wide = width - 0.07;
-  const tall = top - 0.2;
-  const planks = 7;
-  box(wide, tall, 0.05, wide / 2, tall / 2, 0, tint(0x3a2416), 0.01, leaf);
-  for (let i = 0; i < planks; i++)
-    [-0.03, 0.03].forEach((z) => box(wide / planks - 0.008, tall - 0.04, 0.014, ((i + 0.5) * wide) / planks, tall / 2, z, tint(0x8a5530, 0.88 + rand() * 0.26), 0.004, leaf));
-  // A long brass pull on each side, and a letter plate
-  [-0.095, 0.095].forEach((z) => {
-    leaf.add(place(new THREE.CylinderGeometry(0.018, 0.018, 1.25, 14), wide - 0.13, tall * 0.5, z), brass);
-    [-0.5, 0.5].forEach((dy) => leaf.add(place(new THREE.CylinderGeometry(0.01, 0.01, 0.07, 8).rotateX(Math.PI / 2), wide - 0.13, tall * 0.5 + dy, z * 0.66), brass));
-  });
   const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.08 });
-  const leafMesh = new THREE.Mesh(leaf.build(), wood);
-  leafMesh.castShadow = leafMesh.receiveShadow = true;
-  hinge.add(leafMesh);
+  const wide = width / 2 - 0.035;
+  const tall = top - 0.2;
+  // `side` is -1 for the left one, hung on the left, and 1 for the right
+  const hinges = [-1, 1].map((side) => {
+    const hinge = new THREE.Group();
+    hinge.position.set(doorX + side * (width / 2 - 0.03), 0.14, doorZ - 0.06);
+    group.add(hinge);
+    const leaf = new Joiner();
+    const planks = 6;
+    box(wide, tall, 0.05, (-side * wide) / 2, tall / 2, 0, tint(0x3a2416), 0.01, leaf);
+    for (let i = 0; i < planks; i++)
+      [-0.03, 0.03].forEach((z) => box(wide / planks - 0.008, tall - 0.04, 0.014, (-side * (i + 0.5) * wide) / planks, tall / 2, z, tint(0x8a5530, 0.88 + rand() * 0.26), 0.004, leaf));
+    // A long brass pull on each face, by the middle
+    const pull = -side * (wide - 0.12);
+    [-0.095, 0.095].forEach((z) => {
+      leaf.add(place(new THREE.CylinderGeometry(0.018, 0.018, 1.25, 14), pull, tall * 0.5, z), brass);
+      [-0.5, 0.5].forEach((dy) => leaf.add(place(new THREE.CylinderGeometry(0.01, 0.01, 0.07, 8).rotateX(Math.PI / 2), pull, tall * 0.5 + dy, z * 0.66), brass));
+    });
+    const leafMesh = new THREE.Mesh(leaf.build(), wood);
+    leafMesh.castShadow = leafMesh.receiveShadow = true;
+    hinge.add(leafMesh);
+    return hinge;
+  });
   // Nothing to see: what a finger lands on, whether it's open or not
   const door = new THREE.Mesh(
     new THREE.BoxGeometry(width + 0.1, top, 0.3),
@@ -156,9 +164,9 @@ export function buildEntryHall({ black, gold, glow, plaster }: HallMaterials): E
   const curb = 6.62 + DEEPER;
   const wayStart = 1.86 + DEEPER;
   const slab = 0.62;
-  for (let z = wayStart; z < curb - 0.1; z += slab) box(1.5, 0.05, slab - 0.05, doorX, 0.045, z + slab / 2, tint(0xd9d3c7, 0.95 + rand() * 0.08), 0.012);
+  for (let z = wayStart; z < curb - 0.1; z += slab) box(1.85, 0.05, slab - 0.05, doorX, 0.045, z + slab / 2, tint(0xd9d3c7, 0.95 + rand() * 0.08), 0.012);
   // Light along both edges, broken where the seal is set into the stone
-  [-0.8, 0.8].forEach((dx) => {
+  [-0.97, 0.97].forEach((dx) => {
     box(0.05, 0.03, curb - wayStart, doorX + dx, 0.04, (curb + wayStart) / 2, stone, 0);
     box(0.025, 0.012, curb - wayStart, doorX + dx, 0.061, (curb + wayStart) / 2, tint(0xffdca8, 1.25), 0, lit);
   });
@@ -221,14 +229,14 @@ export function buildEntryHall({ black, gold, glow, plaster }: HallMaterials): E
   return {
     group,
     door,
-    moving: [hinge],
+    moving: hinges,
     update: (dt, near) => {
       const want = near < 1.7 ? 1 : near > 2.1 ? 0 : open > 0.5 ? 1 : 0;
       if (Math.abs(open - want) < 0.001) return;
       open = THREE.MathUtils.damp(open, want, 5, dt);
       if (Math.abs(open - want) < 0.002) open = want;
-      // Swings in, back against the hall's plant side
-      hinge.rotation.y = open * 1.72;
+      // Both swing in, back against the hall's walls
+      hinges.forEach((hinge, i) => (hinge.rotation.y = (i ? -1 : 1) * open * 1.55));
     },
   };
 }

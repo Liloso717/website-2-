@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF } from './houseSize';
+import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -33,12 +33,12 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
   downstairs: [
     [-0.4, 0.62, -1.25, 0.74], // stairs, up to where he can walk under them
     // Wall between the shop, and the studio and entry hall, with a doorway at the back and one further on
-    [-0.80, -0.52, -2.72, HALL_DOORWAY.z0],
+    [-0.80, -0.52, BACK_WAY.z1 + 0.04, HALL_DOORWAY.z0],
     [-0.80, -0.52, HALL_DOORWAY.z1, 1.85 + DEEPER],
     [-3.3, -0.7, HALL.z0 - 0.14, HALL.z0 + 0.42], // back of the entry hall, and its table
     [-3.31, -3.17, HALL.z0 - 0.1, HALL_DOORWAY.z0],
     [-3.31, -3.17, HALL_DOORWAY.z1, 1.3 + DEEPER],
-    [-3.2, -2.62, HALL.z1 - 0.72, HALL.z1], // the hall's plant
+    [-3.2, -2.68, HALL.z0, HALL.z0 + 0.6], // the hall's plant
     // Either side of the front door
     [-3.3, FRONT_DOOR.x - FRONT_DOOR.width / 2 + 0.02, FRONT_DOOR.z - 0.26, FRONT_DOOR.z + 0.06],
     [FRONT_DOOR.x + FRONT_DOOR.width / 2 - 0.02, -0.5, FRONT_DOOR.z - 0.26, FRONT_DOOR.z + 0.06],
@@ -47,8 +47,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [BOWL.x - BOWL.r, BOWL.x + BOWL.r, BOWL.z - BOWL.r, BOWL.z + BOWL.r], // giant bowl of cereal
     [DIVE.x - 0.6, DIVE.x + 0.75, DIVE.z - 0.65, DIVE.z + 0.55], // high dive
     // Out front: planters, cars, mailbox and signs
-    [-3.06, -2.58, 0.96 + DEEPER, 1.44 + DEEPER],
-    [-1.2, -0.72, 0.96 + DEEPER, 1.44 + DEEPER],
+    ...FRONT_POTS.x.map((x): [number, number, number, number] => [x - 0.24, x + 0.24, FRONT_POTS.z - 0.24, FRONT_POTS.z + 0.24]),
     [-7.6, -4.85, 2.6 + DEEPER, 5.95 + DEEPER],
     [-5.75, -3.55, 1.5 + DEEPER, 4.9 + DEEPER],
     [-0.75, 1.85, 3.1 + DEEPER, 6.3 + DEEPER],

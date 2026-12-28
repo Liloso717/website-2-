@@ -102,7 +102,7 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
       url,
       title,
       note,
-      size: [0.93, 1.24],
+      size: [0.78, 1.04],
       at: [-0.85, 5.1, FRONT_PICTURES_Z[i]],
       turn: -Math.PI / 2,
     })

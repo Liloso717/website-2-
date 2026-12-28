@@ -7,7 +7,7 @@ import ironMeridianUrl from '../assets/images/iron_meridian_tv.webp';
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { standIn } from './detailedRooms';
-import { BACK_WINDOWS, BOWL, DIVE, HALL, HALL_DOORWAY, TALL_HALL, wallPieces } from './houseSize';
+import { BACK_WAY, BACK_WINDOWS, BOWL, DIVE, HALL, HALL_DOORWAY, TALL_HALL, wallPieces } from './houseSize';
 import type { MirrorSpec } from './mirrors';
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
@@ -67,6 +67,8 @@ export const STUDIO_ROOM = { x0: -6.58, x1: RIGHT_X, z0: BACK_Z, z1: TALL_HALL.z
 
 // Where the big things stand, shared with the moves he makes on them
 export const POOL = { x0: -6.52, x1: -4.3, z0: -3.55, z1: -1.95, rim: 0.6, water: 0.5 };
+/** The giant donut, against the outside wall */
+export const DONUT = { x: -6.31, z: 0.25 };
 /** The man cave's sofa, looking at the TV on the wall it shares with the shop */
 export const CAVE_SOFA = { x: -1.94, z: -0.76 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
@@ -226,8 +228,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   );
   box(2.1, 3.1, 0.04, plaster, -1.87, 1.6, BACK_Z - 0.0, walls);
   box(0.04, 3.1, 4.8, plaster, -6.6, 1.6, -1.2, walls);
-  box(0.04, 3.1, 2.95 + 1.97, green, RIGHT_X + 0.0, 1.6, -1.4 + 1.97 / 2, walls);
-  box(0.04, 0.82, 0.75, green, RIGHT_X + 0.0, 2.74, -3.25, walls);
+  box(0.04, 3.1, 2.045 - BACK_WAY.z1, green, RIGHT_X, 1.6, (2.045 + BACK_WAY.z1) / 2, walls);
+  box(0.04, 0.82, BACK_WAY.z1 + 3.625, green, RIGHT_X, 2.74, (BACK_WAY.z1 - 3.625) / 2, walls);
 
   // ---------- on to the back of the entry hall, and out into the tall hall ----------
   const concreteFloor = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.42, metalness: 0.02 });
@@ -686,8 +688,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   // =========================================================
   const donut = setPiece('selfie', 'Giant donut');
   const treat = new THREE.Group();
-  treat.position.set(RIGHT_X - 0.27, 0.8, -2.16);
-  treat.rotation.set(0, -Math.PI / 2, 0);
+  treat.position.set(DONUT.x, 0.8, DONUT.z);
+  treat.rotation.set(0, Math.PI / 2, 0);
   donut.add(treat);
   const dough = glowing(0xdf9f58, 0.14, { roughness: 0.85 });
   const icing = glowing(0xf686ad, 0.22, { roughness: 0.28 });

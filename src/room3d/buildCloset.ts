@@ -66,9 +66,8 @@ export function buildCloset(): ClosetHandle {
   });
 
   // ---------- Steel frame, open in the middle ----------
-  piece((box) => {
-    [z0, door.z0, door.z1, z1].forEach((z) => box(0.06, H, 0.06, x0, U + H / 2, z, ink, 0.004));
-  });
+  // One piece, so for walking it's the glass either side that counts, not this
+  piece((box) => [z0, door.z0, door.z1, z1].forEach((z) => box(0.06, H, 0.06, x0, U + H / 2, z, ink, 0.004)), { solid: false });
   piece(
     (box) => {
       const run = z1 - z0;
@@ -185,8 +184,8 @@ export function buildCloset(): ClosetHandle {
     { solid: false }
   );
   piece((_, join) => {
-    join.add(place(new THREE.CylinderGeometry(0.23, 0.23, 0.3, 32), x0 + 0.42, U + 0.2, z1 - 0.32), cream);
-    join.add(place(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 24), x0 + 0.42, U + 0.03, z1 - 0.32), brass);
+    join.add(place(new THREE.CylinderGeometry(0.23, 0.23, 0.3, 32), x0 + 1.3, U + 0.2, z1 - 0.28), cream);
+    join.add(place(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 24), x0 + 1.3, U + 0.03, z1 - 0.28), brass);
   });
 
   return {
