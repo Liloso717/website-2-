@@ -108,6 +108,7 @@ import {
   withFeaturedSiteSponsor,
 } from './services/community';
 import { stopStation, useStation } from './services/stationPlayer';
+import { videoJustStarted } from './services/videoTurns';
 import { StationPlayer } from './components/music/StationPlayer';
 import {
   normalizeProfileSlug,
@@ -3229,8 +3230,9 @@ export default function App() {
         }
         isPlayingRef.current = false;
         setIsPlaying(false);
-        // Nobody asked it to stop: something else on the phone did. It picks up where it was, a couple of times at most
-        if (userPausedMusicRef.current) return;
+        // A TV starting up stopped it, and nobody asked for that. It picks up where it was, a couple of times at most.
+        // Anything else, like the button on somebody's headphones, is them pausing it
+        if (userPausedMusicRef.current || !videoJustStarted()) return;
         const now = Date.now();
         const tries = musicRestartsRef.current.filter((at) => now - at < 30000);
         if (tries.length >= 2) return;
@@ -5773,7 +5775,7 @@ export default function App() {
         exploreAllAction={gooeyExploreAction}
         items={gooeyMenuItems}
       />
-      <StationPlayer inHouse={activeModal === 'room'} />
+      <StationPlayer inHouse={activeModal === 'room'} covered={activeModal === 'room' && roomPanelOpen} />
       {/* FLOATING CLASSIC IPOD PLAYER PINNED TO BOTTOM OF SCREEN (LAZY-LOADED AFTER FIRST SCREEN) */}
       {ipodDeferredReady && (
         <React.Suspense fallback={null}>

@@ -347,7 +347,7 @@ export function buildPatio(): PatioHandle {
   daybed(DAYBED.x, DAYBED.z);
   const lounger = (x: number, z: number, towel: Tint) => {
     box(0.62, 0.07, 1.2, x, 0.3, z - 0.12, white, 0.03);
-    solid.add(place(softBox(0.62, 0.07, 0.72, 0.02, 1).rotateX(0.72).translate(0, 0.24, 0.28), x, 0.3, z + 0.42), white);
+    solid.add(place(softBox(0.62, 0.07, 0.72, 0.02, 1).rotateX(-0.72).translate(0, 0.24, 0.28), x, 0.3, z + 0.42), white);
     box(0.44, 0.03, 0.95, x, 0.35, z - 0.18, towel, 0.012);
     box(0.36, 0.12, 0.14, x, 0.41, z - 0.55, towel, 0.05);
     [[-0.26, -0.6], [0.26, -0.6], [-0.26, 0.4], [0.26, 0.4]].forEach(([dx, dz]) => box(0.05, 0.28, 0.05, x + dx, 0.17, z + dz, steel, 0.01, shiny));
@@ -393,6 +393,7 @@ export function buildPatio(): PatioHandle {
   [3.25, 4.15, 5.05].forEach((x) => {
     post(0.025, 0.62, x, -6.52, steel, 0.36, shiny);
     post(0.18, 0.03, x, -6.52, steel, 0.075, shiny);
+    shiny.add(place(new THREE.TorusGeometry(0.15, 0.012, 6, 28).rotateX(Math.PI / 2), x, 0.28, -6.52), steel);
     solid.add(place(new THREE.CylinderGeometry(0.2, 0.18, 0.09, 20), x, 0.71, -6.52), deepTeal);
   });
   // Roof over the bar, with lamps

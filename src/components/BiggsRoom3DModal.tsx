@@ -165,6 +165,8 @@ import { HouseMenuSheet } from './room/HouseMenuSheet';
 import { GlobeSheet } from './room/GlobeSheet';
 import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
 import { StationList } from './music/StationList';
+import { StationSlot } from './music/StationPlayer';
+import { useIpodColor } from '../utils/ipodColors';
 import { pauseStation, stationNow, useStation } from '../services/stationPlayer';
 import { LibrarySheet } from './room/LibrarySheet';
 import { fetchBiggsPosts } from '../services/biggsPosts';
@@ -1403,6 +1405,7 @@ export function BiggsRoom3DModal({
       ctrl.setShowroomCatalog(lockerJerseySpecsRef.current);
     }
     ctrl.setVisits(siteVisitsRef.current ?? null);
+    ctrl.setIpodColor(ipodThemeRef.current);
     void fetchSocialMetrics().then((metrics) => {
       if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
     });
@@ -1461,6 +1464,14 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setRuntimeSync(houseSync);
   }, [houseSync]);
+
+  // His iPods are the colour of the one on the site
+  const ipodTheme = useIpodColor();
+  const ipodThemeRef = useRef(ipodTheme);
+  ipodThemeRef.current = ipodTheme;
+  useEffect(() => {
+    controllerRef.current?.setIpodColor(ipodTheme);
+  }, [ipodTheme]);
 
   // One thing with sound at a time. An iPhone stops whichever was first, and the two would keep stopping each other
   const musicOn = houseSync.isPlayingMusic;
@@ -1687,6 +1698,10 @@ export function BiggsRoom3DModal({
     } else if (id === 'globe') {
       setActivityMode('window');
       villa?.goToGlobe();
+    } else if (id === 'ipod') {
+      villa?.playMusic();
+    } else if (id === 'radio') {
+      villa?.playRadio();
     } else if (id === 'smooth') {
       onTriggerHaptic?.(8);
       villa?.haveADrink();
@@ -2260,6 +2275,10 @@ export function BiggsRoom3DModal({
               ? 'bottom-[250px] md:bottom-[230px]'
               : isClothingHudVisible
               ? 'bottom-[200px] md:bottom-[142px]'
+              : activeAudioDevice === 'radio' && station
+              ? 'bottom-[250px]'
+              : activeAudioDevice && station
+              ? 'bottom-[176px]'
               : activeAudioDevice
               ? 'bottom-[152px] md:bottom-[104px]'
               : joystickShown
@@ -2297,8 +2316,10 @@ export function BiggsRoom3DModal({
           />
         )}
         {activeAudioDevice === 'radio' && !isIpodWidgetExpanded && (
-          <div className="pointer-events-auto w-full max-w-lg rounded-2xl bg-[#0C3A3D] p-2 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
+          <div className="pointer-events-auto w-full max-w-md rounded-2xl bg-[#0C3A3D] py-2 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
+            <StationSlot className="px-2 pb-2" />
             <StationList
+              className="px-2"
               onPick={() => {
                 onTriggerHaptic?.(8);
                 playIpodSound('radioStatic', { enabled: true });
@@ -2307,6 +2328,7 @@ export function BiggsRoom3DModal({
             />
           </div>
         )}
+        {activeAudioDevice === 'ipod' && !isIpodWidgetExpanded && <StationSlot className="pointer-events-auto w-[min(94vw,348px)] rounded-2xl bg-[#0C3A3D] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.28)]" />}
         {activeAudioDevice && onOpenIpodWidget && !isIpodWidgetExpanded && (
           <div
             className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2.5 pr-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-[96vw] ${glassSurface}`}
@@ -2722,11 +2744,11 @@ export function BiggsRoom3DModal({
                 onToast={pushToast}
               />
             )}
-            {snapshot.roamingRoof && !snapshot.isMoving && !placesOpen && (
+            {snapshot.roamingRoof && !snapshot.sittingDown && !snapshot.isMoving && !placesOpen && (
               <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#0b2a2c]/95 border border-[#D3B062]/45 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
                 {(
                   [
-                    ['Sit down', () => controllerRef.current?.goToRoof('sit')],
+                    ['Roof sofa', () => controllerRef.current?.goToRoof('sit')],
                     ['Go inside', () => controllerRef.current?.leaveStudioSet()],
                   ] as const
                 ).map(([label, go]) => (
@@ -2754,7 +2776,7 @@ export function BiggsRoom3DModal({
                 className={`pointer-events-auto self-end min-h-[44px] pl-3.5 pr-4 rounded-full border text-[13px] font-bold flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.22)] cursor-pointer ${glassSurface}`}
               >
                 <Armchair className="w-4 h-4" />
-                {snapshot.sittingDown ? 'Get up' : 'Sit here'}
+                {snapshot.sittingDown ? 'Get up' : snapshot.sitLabel ?? 'Sit here'}
               </button>
             )}
             <VillaHudDock
@@ -2936,6 +2958,7 @@ export function BiggsRoom3DModal({
             ...(renderDayNote ? [] : (['calendar', 'map'] as const)),
             ...(renderPage ? [] : (['bio', 'newsletter'] as const)),
             ...(renderDressUp ? [] : (['closet'] as const)),
+            ...(audio ? [] : (['radio', 'ipod'] as const)),
           ]}
           onPick={handleHouseMenu}
           onClose={() => {

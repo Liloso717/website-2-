@@ -39,6 +39,7 @@ import {
   type Cable99Channel,
   type ShopTvVisualState,
 } from '../../services/cable99';
+import { videoStarting } from '../../services/videoTurns';
 
 const REEL_VIDEO_URL = '/assets/aistudio/reveal_video.mp4';
 
@@ -493,6 +494,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         flashChannelOsd('LIVE', true);
       };
 
+      videoStarting();
       const playPromise = v.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
@@ -667,6 +669,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         player.unMute();
         player.setVolume(volumeRef.current);
       }
+      videoStarting();
       player.playVideo();
     } catch {
       // ignore
@@ -792,6 +795,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
           player.unMute();
           player.setVolume(volumeRef.current);
         }
+        videoStarting();
         player.playVideo();
       } catch {
         failRef.current(ch);
@@ -913,6 +917,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               }
               return;
             }
+            if (ev.data === YT.PlayerState.PLAYING || ev.data === YT.PlayerState.BUFFERING) videoStarting();
             if (ev.data === YT.PlayerState.PLAYING) {
               if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
               stopNativeClip();
@@ -1081,7 +1086,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     if (!guideOpen) return;
     const list = guideListRef.current;
     const on = list?.querySelector<HTMLElement>('[aria-current="true"]')?.closest('li');
-    if (list && on) list.scrollTop = Math.max(0, on.offsetTop - 60);
+    // Unless that's in sight already
+    if (list && on && on.offsetTop + on.offsetHeight > list.clientHeight) list.scrollTop = on.offsetTop - 60;
     const timer = window.setInterval(() => setClockTick((t) => t + 1), 20000);
     return () => window.clearInterval(timer);
   }, [guideOpen]);
@@ -2118,13 +2124,16 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
     {/* THE TV GUIDE — every channel and what's on it now, from the bar in the house or Guide on the remote. The show stays in sight over it */}
     {guideOpen && tvState.powered && (
-      <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4" onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className={`fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 ${open ? '' : 'lg:items-stretch lg:justify-end lg:pt-[124px]'}`}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         <div aria-hidden="true" onClick={() => setGuideOpen(false)} className={`absolute inset-0 ${open ? 'bg-black/60' : ''}`} />
         <section
           role="dialog"
           aria-modal="true"
           aria-label="TV guide"
-          className={`relative w-full max-w-2xl sm:h-[80dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden bg-[#071A1E] text-white border border-[#D8B15A]/45 shadow-[0_-14px_44px_rgba(0,0,0,0.5)] ${open ? 'h-[84dvh]' : 'h-[62dvh]'}`}
+          className={`relative w-full max-w-2xl sm:h-[80dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden bg-[#071A1E] text-white border border-[#D8B15A]/45 shadow-[0_-14px_44px_rgba(0,0,0,0.5)] ${open ? 'h-[84dvh]' : 'h-[62dvh] lg:h-auto lg:max-w-[400px]'}`}
         >
           <div className="shrink-0 pl-4 pr-2 pt-2 flex items-center justify-between gap-3">
             <h2 className="text-lg font-extrabold">TV guide</h2>

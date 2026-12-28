@@ -101,7 +101,7 @@ function readPhoto(url: string, src: string): (MerchPhoto & { piece: string }) |
 export function getWearableMerch(product: ShopProduct): WearableMerch | null {
   const photoSize = getPhotoSize();
   const photos = (product.images ?? [])
-    .map((img) => readPhoto(img.url, `${img.proxyUrl}${img.proxyUrl.includes('?') ? '&' : '?'}w=${photoSize}`))
+    .map((img) => (img.url && img.proxyUrl ? readPhoto(img.url, `${img.proxyUrl}${img.proxyUrl.includes('?') ? '&' : '?'}w=${photoSize}`) : null))
     .filter((p): p is MerchPhoto & { piece: string } => p !== null);
   if (!photos.length) return null;
   const { piece } = photos[0];

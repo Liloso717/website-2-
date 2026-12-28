@@ -238,13 +238,13 @@ export const VillaTopHud = React.memo(function VillaTopHud({
           aria-pressed={cutaway}
           aria-label={cutaway ? 'Walls hidden — tap to restore walls' : 'Remove walls to see inside house'}
           title={cutaway ? 'Restore walls & roof (X)' : 'Remove walls & roof to see inside (X)'}
-          className={`border rounded-full min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3 text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.14)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap ${
+          className={`border rounded-full min-h-[44px] sm:min-h-[36px] max-[385px]:min-w-[44px] px-2.5 sm:px-3 text-[11px] font-bold flex items-center justify-center gap-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.14)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap ${
             cutaway ? wallsActiveCls : glassSurface
           }`}
         >
           <WallsGlyph open={cutaway} className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
-          {/* The longer label would run into Quests on a phone; the dark button already says it's on */}
-          <span className="whitespace-nowrap">
+          {/* The longer label would run into Quests on a phone; the dark button already says it's on. On the narrowest ones there's only room for the picture */}
+          <span className="whitespace-nowrap max-[385px]:hidden">
             {cutaway && <span className="hidden sm:inline">No </span>}Walls
           </span>
         </button>
