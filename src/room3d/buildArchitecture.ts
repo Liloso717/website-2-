@@ -21,7 +21,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, HALL_DOORWAY, LANDING_DOORWAY, ROOF, TALL_HALL, wallPieces } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
@@ -54,6 +54,7 @@ export interface InteractiveZoneHit {
     | 'bitcoin'
     | 'frontDoor'
     | 'roof'
+    | 'bar'
     | 'studio'
     | 'yard'
     | 'patio';
@@ -674,7 +675,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   // Glass Jewelry Display Vitrine Case (spaced out into the open center gallery)
   const jewelryCase = new THREE.Group();
-  jewelryCase.position.set(2.15, 0.06, 2.35);
+  jewelryCase.position.set(JEWELRY_CASE.x, 0.06, JEWELRY_CASE.z);
   const darkMarbleMat = new THREE.MeshStandardMaterial({
     color: 0x1e2026,
     roughness: 0.25,
@@ -700,7 +701,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Boutique shopping rack hung with real Shopify merch (framed neatly along mid-right glass with wide open lanes)
   const merchRack = buildMerchRack();
   const rackGroup = merchRack.group;
-  rackGroup.position.set(4.15, 0.06, 2.55);
+  rackGroup.position.set(SHOP_RACK_AT.x, 0.06, SHOP_RACK_AT.z);
   rackGroup.rotation.y = -0.06;
   tagInteractable(rackGroup, { action: 'showroom', label: 'the merch rack' }, interactables);
   group.add(rackGroup);
@@ -744,8 +745,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
 
   const lookbookShelf = new THREE.Group();
-  lookbookShelf.position.set(0.30, 0.06, 1.85);
-  lookbookShelf.rotation.y = 0.24;
+  lookbookShelf.position.set(LOOKBOOK_SHELF.x, 0.06, LOOKBOOK_SHELF.z);
+  lookbookShelf.rotation.y = LOOKBOOK_SHELF.turn;
 
   // Sleek 3-tier dark-walnut & brushed-gold boutique magazine console
   lookbookShelf.add(
@@ -1054,6 +1055,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const roofDeck = buildRoofDeck();
   tagInteractable(roofDeck.steps, { action: 'roof', label: 'Steps to the roof deck' }, interactables);
   tagInteractable(roofDeck.sofa, { action: 'roof', label: 'Roof deck' }, interactables);
+  tagInteractable(roofDeck.bar, { action: 'bar', label: 'Hydration bar' }, interactables);
   group.add(roofDeck.steps);
   cutawayRoofGroup.add(roofDeck.top);
 

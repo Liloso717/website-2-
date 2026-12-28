@@ -37,7 +37,7 @@ const PLACES: { id: VillaPlace; label: string }[] = [
   { id: 'closet', label: 'Walk-in closet' },
   { id: 'museum', label: 'Museum' },
   { id: 'yard', label: 'Pool & yard' },
-  { id: 'roof', label: 'Roof deck' },
+  { id: 'roof', label: 'Rooftop bar' },
   { id: 'front', label: 'Front door' },
 ];
 

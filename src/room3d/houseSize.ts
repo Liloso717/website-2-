@@ -95,9 +95,25 @@ export function wallPieces(wall: Opening, openings: Opening[]): Opening[] {
 /** Up on the roof: the deck's floor, the hatch the steps come up through, and the steps from the loft */
 export const ROOF = {
   y: 7.18,
-  deck: { x0: 1.5, x1: 5.9, z0: -3.6, z1: 2.6 },
+  deck: { x0: 1.5, x1: 5.9, z0: -3.6, z1: 5.7 },
   hatch: { x0: -0.5, x1: 0.62, z0: 0.62, z1: 2.5 },
   steps: { x: 0.06, foot: 3.0, head: 0.95 },
   /** Where he sits, looking out over the pool and the field */
   seat: { x: 3.7, z: 0.35 },
 };
+
+/**
+ * The hydration bar at the front of the roof deck. The counter's middle, how long and high it is, the shelves behind it
+ * and the stools. He stands between the stools, at `standX`, with the menu on the counter next to him.
+ */
+export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
+
+/** The glass case with his jewelry in it, out in the middle of the shop */
+export const JEWELRY_CASE = { x: 2.15, z: 2.35 };
+/** The Lookbook's shelf, flat against the wall by the front window, clear of the stairs. It faces into the shop */
+export const LOOKBOOK_SHELF = { x: -0.34, z: 5.95, turn: Math.PI / 2 };
+/** The clothes rack in the shop: its middle, and how far it reaches either side */
+export const SHOP_RACK_AT = { x: 4.15, z: 2.55, half: 1.0 };
+
+/** The billboard, on the roof over the front of the shop */
+export const BILLBOARD = { x: 0.75, z: 0.35 + DEEPER, turn: -0.4 };

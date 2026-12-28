@@ -5,13 +5,13 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF } from './houseSize';
+import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, HALL, HALL_DOORWAY, LANDING_DOORWAY, ROOF, BAR, BILLBOARD } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
  * the path is searched on it, then straightened wherever there's a clear line.
  */
-export type NavFloor = 'upstairs' | 'downstairs';
+export type NavFloor = 'upstairs' | 'downstairs' | 'roof';
 export interface NavPoint {
   x: number;
   z: number;
@@ -25,6 +25,8 @@ const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; 
   downstairs: { x0: -6.45, x1: 5.25, z0: YARD_EDGE_Z, z1: 6.35 + DEEPER, y: 0.06 },
   // The loft, plus the museum on the left, reached by the strip of floor behind the stairs or the doorway further on
   upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4 + DEEPER, y: 3.6 },
+  // All of the roof, the deck and the gravel round it, a step short of the edge
+  roof: { x0: -3.45, x1: 5.66, z0: -3.38, z1: 1.8 + DEEPER, y: ROOF.y },
 };
 /** Left of this is mostly wall and stairs, with the museum and the studio beyond */
 const LOFT_X = 0.9;
@@ -66,6 +68,25 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
     [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror
+  ],
+  roof: [
+    [ROOF.hatch.x0, ROOF.hatch.x1, ROOF.hatch.z0, ROOF.hatch.z1], // the hatch, and the rail round it
+    [ROOF.seat.x - 1.5, ROOF.seat.x + 1.62, ROOF.seat.z - 0.36, ROOF.seat.z + 0.58], // sofa
+    [ROOF.seat.x + 0.58, ROOF.seat.x + 1.62, ROOF.seat.z - 1.55, ROOF.seat.z + 0.1], // and its long end
+    [ROOF.seat.x - 1.02, ROOF.seat.x - 0.08, ROOF.seat.z - 1.82, ROOF.seat.z - 0.88], // fire table
+    [ROOF.deck.x0 + 0.05, ROOF.deck.x0 + 0.65, ROOF.deck.z0 + 0.1, ROOF.deck.z0 + 0.7], // planters
+    [ROOF.deck.x1 - 0.7, ROOF.deck.x1 - 0.1, ROOF.deck.z1 - 0.72, ROOF.deck.z1 - 0.1],
+    [ROOF.deck.x0 + 0.06, ROOF.deck.x0 + 0.14, ROOF.deck.z1 - 0.16, ROOF.deck.z1 - 0.08], // light post
+    // The hydration bar: counter, shelves and stools
+    [BAR.x - 0.36, 5.9, BAR.z - BAR.long / 2 - 0.1, BAR.z + BAR.long / 2 + 0.1],
+    ...BAR.stools.map((z): [number, number, number, number] => [BAR.stoolX - 0.16, BAR.stoolX + 0.3, z - 0.18, z + 0.18]),
+    [BAR.back - 0.25, 5.9, BAR.z - BAR.long / 2 - 0.65, BAR.z + BAR.long / 2 + 0.65],
+    // The billboard, at its angle
+    ...[-1.5, -1, -0.5, 0, 0.5, 1, 1.5].map((along): [number, number, number, number] => {
+      const x = BILLBOARD.x + Math.cos(BILLBOARD.turn) * along;
+      const z = BILLBOARD.z - Math.sin(BILLBOARD.turn) * along;
+      return [x - 0.4, x + 0.4, z - 0.5, z + 0.5];
+    }),
   ],
 };
 

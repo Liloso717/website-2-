@@ -46,6 +46,10 @@ MOVES = [
     ("showroom.glb", "space-work-table", (3.2, 0.0, -1.75), (5.05, 1.2, -0.75), 0, (0, 0), (0, 0, 0.70)),
     ("showroom.glb", "space-mannequin", (5.05, 0.0, -1.5), (5.55, 1.8, -0.85), 0, (0, 0), (-0.04, 0, 2.23)),
     ("studio.glb", "space-cave-furniture", (-2.35, 0.0, -1.60), (-0.90, 1.0, 0.0), 0, (0, 0), (0, 0, 1.25)),
+    # The very first turn left the sofa's back to the TV. Now its seats face the screen
+    ("studio.glb", "cave-sofa-about", (-2.36, 0.0, -0.35), (-1.53, 1.2, 1.3), 180, (-1.94, 0.49), (0, 0, 0)),
+    # The Lookbook's shelf was at the foot of the stairs. It's flat on the wall by the front window now
+    ("showroom.glb", "lookbook-shelf-window", (-0.4, 0.0, 1.35), (0.9, 1.9, 2.4), 76.25, (0.3, 1.85), (-0.64, 0, 4.1)),
 ]
 TYPES = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
@@ -103,13 +107,15 @@ if __name__ == "__main__":
             faces = view(doc, blob, part["indices"], 1).reshape(-1, 3).astype(int)
             label = pieces(points, faces)
             count = np.bincount(label)
-            low = np.full((len(count), 3), np.inf)
-            high = -low
-            np.minimum.at(low, label, points)
-            np.maximum.at(high, label, points)
-            middle = (low + high) / 2
             shifted, turned = points.copy(), normal.astype(float)
             for _, title, lo, hi, turn, pivot, shift in todo:
+                # Where things are after the moves before this one
+                points = shifted.copy()
+                low = np.full((len(count), 3), np.inf)
+                high = -low
+                np.minimum.at(low, label, points)
+                np.maximum.at(high, label, points)
+                middle = (low + high) / 2
                 px, pz = pivot if isinstance(pivot, tuple) and len(pivot) == 2 else (pivot, None)
                 pick = ((middle >= lo) & (middle <= hi)).all(1)[label]
                 if not pick.any():

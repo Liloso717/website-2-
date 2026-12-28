@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
+import { buildHydrationBar } from './buildHydrationBar';
 import { ROOF } from './houseSize';
 import { softBox } from './softBox';
 
@@ -15,9 +16,11 @@ export interface RoofDeckHandle {
   steps: THREE.Group;
   /** The sofa, for tapping */
   sofa: THREE.Object3D;
+  /** The hydration bar, for tapping */
+  bar: THREE.Object3D;
 }
 
-/** A deck on the roof with a big sofa facing the back, over the pool and the field, and steps up to it from the loft. */
+/** A deck on the roof with a big sofa facing the back, over the pool and the field, a bar at the front, and steps up to it from the loft. */
 export function buildRoofDeck(): RoofDeckHandle {
   const top = new THREE.Group();
   const steps = new THREE.Group();
@@ -83,6 +86,8 @@ export function buildRoofDeck(): RoofDeckHandle {
   couchMesh.castShadow = couchMesh.receiveShadow = true;
   sofa.add(couchMesh);
   top.add(sofa);
+  const bar = buildHydrationBar();
+  top.add(bar);
 
   // A round table with a flame in the middle
   const tz = sz - 1.35;
@@ -151,5 +156,5 @@ export function buildRoofDeck(): RoofDeckHandle {
   finish(solid, paint, true);
   finish(green, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }), true);
   finish(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
-  return { top, steps, sofa };
+  return { top, steps, sofa, bar };
 }
