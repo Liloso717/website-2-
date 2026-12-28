@@ -230,6 +230,7 @@ export function buildCornerTv(
       ctx.fillText(subLine, 20, height - 25, width - 40);
 
       // Live broadcast progress bar along bottom edge
+      if (tvState.mix) return; // nobody knows how far through a shuffled one is
       const progress = getCable99ProgramProgress({
         ch: tvState.channelNumber || 1,
         dur: tvState.dur || 600,

@@ -22,6 +22,8 @@ export interface Cable99Channel {
   note?: string;
   /** Going out right now, so there's nowhere to skip to */
   live?: boolean;
+  /** One of many, picked at random, with another after it. Each starts from the top */
+  mix?: boolean;
 }
 
 export interface ShopTvVisualState {
@@ -39,6 +41,7 @@ export interface ShopTvVisualState {
   own?: boolean;
   note?: string;
   live?: boolean;
+  mix?: boolean;
 }
 
 function resolveFallbackUrl(raw?: unknown): string | undefined {
@@ -66,8 +69,24 @@ export const BIGGS_CHANNEL: Cable99Channel = {
   note: 'Replay of his last stream',
 };
 
+/** His videos and Shorts, one after another in any order. What's on it is picked as it goes (see biggsMix.ts). */
+export const MIX_CHANNEL: Cable99Channel = {
+  ch: 718,
+  call: 'BIGGS',
+  name: 'Mrbiggs717o Videos & Shorts',
+  cat: 'Mrbiggs717o',
+  year: BIGGS_CHANNEL.year,
+  decade: '2020s',
+  yt: '5cTlTC1-wsk',
+  dur: 60,
+  srcTitle: '',
+  own: true,
+  mix: true,
+  note: 'His videos and Shorts, shuffled',
+};
+
 /** Featured house preset lineup, his own first and then from cable99.live in requested order. */
-export const FEATURED_CABLE99_CHANNEL_NUMBERS = [BIGGS_CHANNEL.ch, 2, 1, 6, 7, 9, 11, 21, 24, 25, 67] as const;
+export const FEATURED_CABLE99_CHANNEL_NUMBERS = [BIGGS_CHANNEL.ch, MIX_CHANNEL.ch, 2, 1, 6, 7, 9, 11, 21, 24, 25, 67] as const;
 
 /** Curated instant lineup from cable99.live so the TV and remote respond immediately before the full 100-channel guide finishes loading. */
 export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
@@ -368,8 +387,8 @@ export function formatChannelNumber(num: number): string {
 }
 
 /** Syncs a channel to Cable 99's continuous broadcast clock so zapping drops mid-show like real TV. */
-export function getCable99LiveOffset(ch: Pick<Cable99Channel, 'ch' | 'dur' | 'live'>): number {
-  if (ch.live) return 0;
+export function getCable99LiveOffset(ch: Pick<Cable99Channel, 'ch' | 'dur' | 'live' | 'mix'>): number {
+  if (ch.live || ch.mix) return 0;
   const dur = Math.max(60, Number(ch.dur) || 300);
   if (dur <= 90) return 0;
   const win = Math.max(30, dur - 35);

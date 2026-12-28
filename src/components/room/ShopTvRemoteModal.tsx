@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import posterUrl from '../../assets/images/villa_reel_poster.webp';
 import { watchBiggsLive } from '../../services/biggsLive';
+import { createBiggsMix } from '../../services/biggsMix';
 import {
   BIGGS_CHANNEL,
   CABLE99_URL,
@@ -190,7 +191,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const [cableChannels, setCableChannels] = useState<Cable99Channel[]>(FALLBACK_CABLE99_CHANNELS);
   // His own channel comes first, and goes live when he does
   const [biggsChannel, setBiggsChannel] = useState<Cable99Channel>(BIGGS_CHANNEL);
-  const channels = useMemo(() => [biggsChannel, ...cableChannels], [biggsChannel, cableChannels]);
+  // And one that shuffles his videos and Shorts
+  const [mix] = useState(createBiggsMix);
+  const [mixChannel, setMixChannel] = useState<Cable99Channel>(() => mix.next());
+  const channels = useMemo(() => [biggsChannel, mixChannel, ...cableChannels], [biggsChannel, mixChannel, cableChannels]);
   /** The site has looked at his YouTube. Until then his channel waits, so it doesn't start on an old stream while he's live */
   const [looked, setLooked] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -263,13 +267,19 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     };
   }, []);
 
-  // On his channel already: the TVs change over with it
+  // Everything there is to shuffle, once somebody's watching it
+  useEffect(() => {
+    if (tvState.channelNumber === mixChannel.ch) mix.load();
+  }, [mix, mixChannel.ch, tvState.channelNumber]);
+
+  // On one of his channels already: the TVs change over with it
   useEffect(() => {
     const tv = tvStateRef.current;
-    if (tv.mode !== 'cable99-channel' || tv.channelNumber !== biggsChannel.ch) return;
-    if (tv.ytId === biggsChannel.yt && Boolean(tv.live) === Boolean(biggsChannel.live) && tv.note === biggsChannel.note) return;
-    onTvStateChange({ ...tv, ytId: biggsChannel.yt, dur: biggsChannel.dur, live: biggsChannel.live, note: biggsChannel.note });
-  }, [biggsChannel, onTvStateChange]);
+    const on = [biggsChannel, mixChannel].find((c) => c.ch === tv.channelNumber);
+    if (tv.mode !== 'cable99-channel' || !on) return;
+    if (tv.ytId === on.yt && Boolean(tv.live) === Boolean(on.live) && tv.note === on.note) return;
+    onTvStateChange({ ...tv, ytId: on.yt, dur: on.dur, live: on.live, note: on.note });
+  }, [biggsChannel, mixChannel, onTvStateChange]);
 
   // Handle opening/closing the full TV console without reloading the active broadcast:
   // - If user opens the TV before the initial 900ms startup deferral finishes, boot immediately.
@@ -505,6 +515,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       }
       setGuideOpen(false);
       setPaused(false);
+      // Picking the shuffle again while it's on is asking for another one
+      if (ch.mix && tvStateRef.current.powered && tvStateRef.current.channelNumber === ch.ch) {
+        setMixChannel(mix.next());
+        return;
+      }
       setPrevChannelNum(tvStateRef.current.channelNumber);
       setSignalState('tuning');
       stopNativeClip();
@@ -523,10 +538,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         own: ch.own,
         note: ch.note,
         live: ch.live,
+        mix: ch.mix,
       });
       flashChannelOsd('TUNING...', true);
     },
-    [blinkIr, flashChannelOsd, onTriggerHaptic, onTvStateChange, playRemoteSound, stopNativeClip]
+    [blinkIr, flashChannelOsd, mix, onTriggerHaptic, onTvStateChange, playRemoteSound, stopNativeClip]
   );
 
   const tuneWClubTv = useCallback(() => {
@@ -569,6 +585,12 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       ) {
         return;
       }
+      // One of his that can't be shown here: on to another
+      if (failedCh.mix && errorSkipStreakRef.current < 6) {
+        errorSkipStreakRef.current += 1;
+        setMixChannel(mix.next());
+        return;
+      }
       if (failedCh.fallback && startNativeFallback(failedCh)) {
         return;
       }
@@ -594,7 +616,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       setSignalState('error');
       flashChannelOsd('NO SIGNAL', true);
     },
-    [flashChannelOsd, startNativeFallback, tuneCableChannel]
+    [flashChannelOsd, mix, startNativeFallback, tuneCableChannel]
   );
 
   // Persistent YouTube IFrame Player API engine (runs continuously in background across all POVs)
@@ -616,7 +638,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       return;
     }
 
-    if (activeChannel.own && !looked) return;
+    if (activeChannel.own && !activeChannel.mix && !looked) return;
     const ch = activeChannel;
     const startSeconds = getCable99LiveOffset(ch);
     let cancelled = false;
@@ -800,6 +822,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               flashChannelOsd('LIVE', false);
             } else if (ev.data === YT.PlayerState.BUFFERING) {
               setOsdFlag('TUNING...');
+            } else if (ev.data === YT.PlayerState.ENDED && activeChannelRef.current?.mix) {
+              setMixChannel(mix.next());
             } else if (ev.data === YT.PlayerState.ENDED) {
               try {
                 ev.target.seekTo(0, true);
@@ -841,7 +865,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       if (deferTimer !== null) window.clearTimeout(deferTimer);
       if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
     };
-  }, [activeChannel, flashChannelOsd, handleChannelFailure, looked, stopNativeClip, tvState.mode, tvState.powered]);
+  }, [activeChannel, flashChannelOsd, handleChannelFailure, looked, mix, stopNativeClip, tvState.mode, tvState.powered]);
 
   // Real animated CRT analog static snow canvas while tuning (only when full TV screen is open)
   const showStaticSnow =
@@ -1236,7 +1260,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const liveElapsedText = useMemo(() => {
     void clockTick;
     if (!activeChannel || tvState.mode !== 'cable99-channel') return '';
-    if (activeChannel.live) return '';
+    if (activeChannel.live || activeChannel.mix) return '';
     return `${formatBroadcastDuration(getCable99LiveOffset(activeChannel))} / ${formatBroadcastDuration(activeChannel.dur)}`;
   }, [activeChannel, clockTick, tvState.mode]);
 
@@ -1556,7 +1580,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                       </span>
                     )}
                   </div>
-                  {tvState.mode === 'cable99-channel' && (
+                  {tvState.mode === 'cable99-channel' && !tvState.mix && (
                     <div className="mt-2 h-1 w-full rounded-full bg-white/15 overflow-hidden">
                       <div
                         className="h-full bg-[#78FF9B] transition-all duration-700"
