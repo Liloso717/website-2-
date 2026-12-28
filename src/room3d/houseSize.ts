@@ -115,5 +115,8 @@ export const LOOKBOOK_SHELF = { x: -0.34, z: 5.95, turn: Math.PI / 2 };
 /** The clothes rack in the shop: its middle, and how far it reaches either side */
 export const SHOP_RACK_AT = { x: 4.15, z: 2.55, half: 1.0 };
 
+/** The picture on the man cave's TV, on the wall it shares with the shop. Its middle, a hair off the glass, and its size */
+export const CAVE_SCREEN = { x: -0.902, y: 1.62, z: 0.49, width: 1.28, height: 0.76 };
+
 /** The billboard, on the roof over the front of the shop */
 export const BILLBOARD = { x: 0.75, z: 0.35 + DEEPER, turn: -0.4 };

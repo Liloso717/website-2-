@@ -23,7 +23,9 @@ import {
   X,
 } from 'lucide-react';
 import posterUrl from '../../assets/images/villa_reel_poster.webp';
+import { watchBiggsLive } from '../../services/biggsLive';
 import {
+  BIGGS_CHANNEL,
   CABLE99_URL,
   FALLBACK_CABLE99_CHANNELS,
   FEATURED_CABLE99_CHANNEL_NUMBERS,
@@ -166,6 +168,9 @@ const PowerGlyph = ({ className = 'w-4 h-4' }: { className?: string }) => (
   </svg>
 );
 
+/** On his channel while he's streaming */
+const LiveTag = () => <span className="shrink-0 px-1.5 rounded bg-[#E11D2E] text-[10px] leading-4 font-extrabold text-white">LIVE</span>;
+
 /**
  * Persistent Live Television + Tactile Remote Control for the 3D House.
  * Keeps a single uninterrupted 640×360 YT.Player / video node mounted at hardware-decodable
@@ -182,7 +187,12 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   onClose,
   onTriggerHaptic,
 }: ShopTvRemoteModalProps) {
-  const [channels, setChannels] = useState<Cable99Channel[]>(FALLBACK_CABLE99_CHANNELS);
+  const [cableChannels, setCableChannels] = useState<Cable99Channel[]>(FALLBACK_CABLE99_CHANNELS);
+  // His own channel comes first, and goes live when he does
+  const [biggsChannel, setBiggsChannel] = useState<Cable99Channel>(BIGGS_CHANNEL);
+  const channels = useMemo(() => [biggsChannel, ...cableChannels], [biggsChannel, cableChannels]);
+  /** The site has looked at his YouTube. Until then his channel waits, so it doesn't start on an old stream while he's live */
+  const [looked, setLooked] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideCat, setGuideCat] = useState<string>('All');
   const [guideSearch, setGuideSearch] = useState('');
@@ -235,12 +245,31 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   useEffect(() => {
     let active = true;
     void loadCable99Channels().then((list) => {
-      if (active && list.length > 0) setChannels(list);
+      if (active && list.length > 0) setCableChannels(list);
     });
     return () => {
       active = false;
     };
   }, []);
+
+  // Whether he's live, for as long as the house is open
+  useEffect(() => {
+    const ready = () => setLooked(true);
+    const giveUp = window.setTimeout(ready, 3500);
+    const stop = watchBiggsLive(setBiggsChannel, ready);
+    return () => {
+      window.clearTimeout(giveUp);
+      stop();
+    };
+  }, []);
+
+  // On his channel already: the TVs change over with it
+  useEffect(() => {
+    const tv = tvStateRef.current;
+    if (tv.mode !== 'cable99-channel' || tv.channelNumber !== biggsChannel.ch) return;
+    if (tv.ytId === biggsChannel.yt && Boolean(tv.live) === Boolean(biggsChannel.live) && tv.note === biggsChannel.note) return;
+    onTvStateChange({ ...tv, ytId: biggsChannel.yt, dur: biggsChannel.dur, live: biggsChannel.live, note: biggsChannel.note });
+  }, [biggsChannel, onTvStateChange]);
 
   // Handle opening/closing the full TV console without reloading the active broadcast:
   // - If user opens the TV before the initial 900ms startup deferral finishes, boot immediately.
@@ -274,7 +303,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         if (st === 1) {
           // Tiny same-timestamp keyframe kick guarantees hardware compositor paints fresh live frames immediately
           const curT = p.getCurrentTime?.();
-          if (typeof curT === 'number' && Number.isFinite(curT) && curT > 0.25) {
+          if (!activeChannelRef.current?.live && typeof curT === 'number' && Number.isFinite(curT) && curT > 0.25) {
             p.seekTo(curT, true);
           }
         } else if (st !== 3) {
@@ -491,6 +520,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         dur: ch.dur,
         fallbackUrl: ch.fallback,
         muted: tvStateRef.current.muted,
+        own: ch.own,
+        note: ch.note,
+        live: ch.live,
       });
       flashChannelOsd('TUNING...', true);
     },
@@ -584,6 +616,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       return;
     }
 
+    if (activeChannel.own && !looked) return;
     const ch = activeChannel;
     const startSeconds = getCable99LiveOffset(ch);
     let cancelled = false;
@@ -625,7 +658,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
     const applyChannelToPlayer = (player: YTPlayerInstance) => {
       try {
-        player.loadVideoById({ videoId: ch.yt, startSeconds });
+        player.loadVideoById(ch.live ? { videoId: ch.yt } : { videoId: ch.yt, startSeconds });
         if (tvStateRef.current.muted) {
           player.mute();
         } else {
@@ -680,14 +713,14 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
           modestbranding: 1,
           playsinline: 1,
           iv_load_policy: 3,
-          start: startSeconds,
+          start: ch.live ? undefined : startSeconds,
           origin,
         },
         events: {
           onReady: (ev) => {
             ytReadyRef.current = true;
+            // Whatever's on by now, which may not be what was on when this started loading
             if (
-              cancelled ||
               activeEngineRef.current !== 'yt' ||
               !tvStateRef.current.powered ||
               tvStateRef.current.mode !== 'cable99-channel'
@@ -702,11 +735,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               return;
             }
             const cur = activeChannelRef.current;
-            if (cur && cur.ch !== ch.ch) {
-              ev.target.loadVideoById({
-                videoId: cur.yt,
-                startSeconds: getCable99LiveOffset(cur),
-              });
+            if (cur && (cur.ch !== ch.ch || cur.yt !== ch.yt)) {
+              ev.target.loadVideoById(cur.live ? { videoId: cur.yt } : { videoId: cur.yt, startSeconds: getCable99LiveOffset(cur) });
             }
             if (tvStateRef.current.muted) {
               ev.target.mute();
@@ -811,7 +841,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       if (deferTimer !== null) window.clearTimeout(deferTimer);
       if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
     };
-  }, [activeChannel, flashChannelOsd, handleChannelFailure, stopNativeClip, tvState.mode, tvState.powered]);
+  }, [activeChannel, flashChannelOsd, handleChannelFailure, looked, stopNativeClip, tvState.mode, tvState.powered]);
 
   // Real animated CRT analog static snow canvas while tuning (only when full TV screen is open)
   const showStaticSnow =
@@ -1100,7 +1130,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         else void nativeVideoRef.current.play().catch(() => {});
       } else if (ytPlayerRef.current && ytReadyRef.current) {
         try {
+          const on = activeChannelRef.current;
           if (nextPaused) ytPlayerRef.current.pauseVideo();
+          else if (on?.live) ytPlayerRef.current.loadVideoById({ videoId: on.yt }); // back to what's happening now
           else ytPlayerRef.current.playVideo();
         } catch {
           // ignore
@@ -1204,6 +1236,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const liveElapsedText = useMemo(() => {
     void clockTick;
     if (!activeChannel || tvState.mode !== 'cable99-channel') return '';
+    if (activeChannel.live) return '';
     return `${formatBroadcastDuration(getCable99LiveOffset(activeChannel))} / ${formatBroadcastDuration(activeChannel.dur)}`;
   }, [activeChannel, clockTick, tvState.mode]);
 
@@ -1266,6 +1299,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                       {tvState.powered
                         ? tvState.mode === 'wclub'
                           ? 'WCLB · Plays continuously in background across all POVs'
+                          : tvState.own
+                          ? tvState.note
                           : `${tvState.callSign} · ${activeChannel?.cat ?? 'Cable 99'} · ${tvState.year ?? 2000} · Keeps playing live on the 3D TVs & across all POVs`
                         : 'Press Power on the remote to turn on the TV'}
                     </p>
@@ -1501,9 +1536,13 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                         {tvState.mode === 'cable99-channel' && activeChannel && (
                           <>
                             <span className="text-white/35">·</span>
-                            <span className="text-white/75">{activeChannel.cat}</span>
-                            <span className="text-white/35">·</span>
-                            <span className="text-white/75">{activeChannel.year}</span>
+                            <span className="text-white/75">{activeChannel.own ? activeChannel.note : activeChannel.cat}</span>
+                            {!activeChannel.own && (
+                              <>
+                                <span className="text-white/35">·</span>
+                                <span className="text-white/75">{activeChannel.year}</span>
+                              </>
+                            )}
                           </>
                         )}
                       </div>
@@ -1571,6 +1610,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                       {ch.ch}
                     </span>
                     <span className="max-w-[116px] truncate">{ch.name}</span>
+                    {ch.live && <LiveTag />}
                   </button>
                 );
               })}
@@ -1863,6 +1903,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             <span className="font-mono text-[#78FF9B] tabular-nums">
               {tvState.powered ? `CH ${formatChannelNumber(tvState.channelNumber)}` : 'TV OFF'}
             </span>
+            {tvState.powered && tvState.live && <LiveTag />}
             {tvState.powered && <List aria-hidden="true" className="w-3.5 h-3.5 text-[#F4D482]" />}
             {tvState.powered && (
               <span className="hidden sm:inline text-white/80 max-w-[92px] truncate font-sans font-semibold">
@@ -2008,10 +2049,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   <span className="w-9 shrink-0 text-lg font-extrabold tabular-nums text-[#78FF9B]">{ch.ch}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold truncate">{ch.name}</span>
-                    <span className="block text-xs text-[#A8C9CC] truncate">
-                      {ch.call}, {ch.cat}
-                    </span>
+                    <span className="block text-xs text-[#A8C9CC] truncate">{ch.own ? ch.note : `${ch.call}, ${ch.cat}`}</span>
                   </span>
+                  {ch.live && <LiveTag />}
                   {on && <span className="shrink-0 text-xs font-bold text-[#78FF9B]">On now</span>}
                 </button>
               );

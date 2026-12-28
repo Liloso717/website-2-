@@ -25,7 +25,7 @@ const DOWN = 10;
  */
 export function createScreenBlockers(
   root: THREE.Object3D,
-  screens: THREE.Object3D,
+  screens: THREE.Object3D[],
   shell: THREE.Object3D[],
   late: THREE.Object3D | undefined,
   quads: Corners[]
@@ -36,9 +36,10 @@ export function createScreenBlockers(
   root.updateWorldMatrix(true, true);
 
   const look = (obj: any, inShell: boolean) => {
-    if (obj === screens || obj === late) return;
+    if (screens.includes(obj) || obj === late) return;
     const under = inShell || shell.includes(obj);
-    if (obj.isMesh) {
+    // Pictures lie flat on something that's counted already, and one box round a whole set of them is mostly air
+    if (obj.isMesh && !obj.userData.pictures) {
       const mat = [obj.material].flat()[0];
       const clear = !mat || mat.transmission > 0 || mat.depthWrite === false || (mat.transparent && mat.opacity < 0.6);
       if (!clear) {

@@ -1089,6 +1089,96 @@ async function getBtcPrice(): Promise<BtcPriceNow> {
   }
 }
 
+/** What's on his YouTube channel's Live tab: the stream that's going out now, or the last one to watch back */
+export interface YouTubeLiveNow {
+  live: boolean;
+  videoId: string;
+  title: string;
+  seconds: number;
+  when: string;
+}
+
+const YOUTUBE_LIVE_TTL_MS = 45_000;
+const YOUTUBE_LIVE_STALE_MS = 10 * 60_000;
+let youtubeLive: (YouTubeLiveNow & { at: number }) | null = null;
+let youtubeLiveInFlight: Promise<YouTubeLiveNow & { at: number }> | null = null;
+
+/** Reads the Live tab. The newest is first. Ones that haven't started, or are for members only, don't count */
+export function parseYouTubeLiveTabHtml(html: string): YouTubeLiveNow | null {
+  const data = extractYtInitialData(html);
+  if (!data) return null;
+  const found: YouTubeLiveNow[] = [];
+  const add = (id: unknown, title: string, words: string[], raw: string) => {
+    if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id) || found.some((video) => video.videoId === id)) return;
+    if (/MEMBERS_ONLY|_STYLE_UPCOMING|"UPCOMING"/i.test(raw) || words.some((word) => /\bwaiting\b|^scheduled\b|^premieres\b/i.test(word))) return;
+    const live = /_STYLE_LIVE\b|"LIVE_NOW"|_LIVE_NOW"|"style":"LIVE"/.test(raw) || words.some((word) => /^[\d.,]+\s*[KMB]?\s+watching\b/i.test(word));
+    const clock = raw.match(/"(?:text|simpleText)":"(\d{1,2}(?::\d{2}){1,2})"/)?.[1];
+    found.push({
+      live,
+      videoId: id,
+      title: title.trim() || 'Live on YouTube',
+      seconds: live || !clock ? 0 : clock.split(':').reduce((total, part) => total * 60 + Number(part), 0),
+      when: live ? '' : words.find((word) => /\bago\b/i.test(word)) ?? '',
+    });
+  };
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    const obj = node as Record<string, any>;
+    const lockup = obj.lockupViewModel;
+    if (lockup) {
+      const meta = lockup.metadata?.lockupMetadataViewModel;
+      const words = ((meta?.metadata?.contentMetadataViewModel?.metadataRows ?? []) as any[])
+        .flatMap((row) => row?.metadataParts ?? [])
+        .map((part: any) => String(part?.text?.content ?? '').trim());
+      add(lockup.contentId, String(meta?.title?.content ?? ''), words, JSON.stringify(lockup));
+    }
+    const video = obj.videoRenderer;
+    if (video) {
+      const text = (part: any) => String(part?.simpleText ?? (part?.runs ?? []).map((run: any) => run?.text ?? '').join('')).trim();
+      add(video.videoId, text(video.title), [text(video.publishedTimeText), text(video.viewCountText)], JSON.stringify(video));
+    }
+    Object.values(obj).forEach(walk);
+  };
+  walk(data);
+  return found.find((video) => video.live) ?? found[0] ?? null;
+}
+
+async function getYouTubeLive(): Promise<YouTubeLiveNow & { at: number }> {
+  if (youtubeLive && Date.now() - youtubeLive.at < YOUTUBE_LIVE_TTL_MS) return youtubeLive;
+  youtubeLiveInFlight ??= (async () => {
+    const cookie = { Cookie: 'CONSENT=YES+cb.20210328-17-p0.en+FX+667' };
+    const [tab, page] = await Promise.allSettled([
+      fetchTextWithTimeout('https://www.youtube.com/@thewclubbiggs/streams', cookie, 7500),
+      // While he's live this address is the stream itself, which is a second way to tell
+      fetchTextWithTimeout(`https://www.youtube.com/channel/${encodeURIComponent(resolvedYouTubeChannelId)}/live`, cookie, 7500),
+    ]);
+    let now = tab.status === 'fulfilled' ? parseYouTubeLiveTabHtml(tab.value) : null;
+    if (!now?.live && page.status === 'fulfilled') {
+      const html = page.value;
+      const id = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/)?.[1];
+      if (id && /"isLive(?:Now)?":true/.test(html) && !/"isUpcoming":true/.test(html)) {
+        const title = html.match(/<meta\s+(?:property="og:title"|name="title")\s+content="([^"]*)"/i)?.[1] ?? '';
+        now = { live: true, videoId: id, title: decodeXmlEntities(title) || 'Live on YouTube', seconds: 0, when: '' };
+      }
+    }
+    if (!now) throw new Error("Couldn't read his Live tab");
+    youtubeLive = { ...now, at: Date.now() };
+    return youtubeLive;
+  })().finally(() => {
+    youtubeLiveInFlight = null;
+  });
+  try {
+    return await youtubeLiveInFlight;
+  } catch (error) {
+    if (youtubeLive && Date.now() - youtubeLive.at < YOUTUBE_LIVE_STALE_MS) return youtubeLive;
+    throw error;
+  }
+}
+
 async function getSocialStats(forceRefresh = false): Promise<SocialStatsPayload> {
   const now = Date.now();
   const withinTtl = cachedPayload && now - cachedAtMs < CACHE_TTL_MS;
@@ -2325,6 +2415,17 @@ async function startServer() {
       res.json(price);
     } catch {
       res.status(502).json({ error: 'No Bitcoin price right now' });
+    }
+  });
+
+  // His own channel on the TVs in the 3D villa: live when he's live. Everyone shares one look every 45 seconds
+  app.get('/api/youtube-live', async (_req, res) => {
+    try {
+      const { live, videoId, title, seconds, when } = await getYouTubeLive();
+      res.setHeader('Cache-Control', 'public, max-age=20');
+      res.json({ live, videoId, title, seconds, when });
+    } catch {
+      res.status(502).json({ error: "Couldn't check YouTube right now" });
     }
   });
 

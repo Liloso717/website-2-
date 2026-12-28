@@ -11,6 +11,7 @@ import { createMirrors } from './mirrors';
 import { makeHeldClothes, type HeldClothes } from './heldClothes';
 import { detailedRooms, findStandIns } from './detailedRooms';
 import { createScreenBlockers } from './screenBlockers';
+import type { TvRoom } from './buildCornerTv';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { createVillaTextures } from './textures';
@@ -4145,7 +4146,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         else if (villa.cornerTv.adOn()) options.onOpenAd?.('shop-tv');
         else {
           askToHold('remote', 40);
-          options.onOpenExhibit?.({ kind: 'video', videoId: 'cable99', title: 'Poolside TV · Cable 99', source: 'shop-tv' });
+          options.onOpenExhibit?.({ kind: 'video', videoId: 'cable99', title: 'Poolside TV', source: 'shop-tv', inPlace: true });
         }
         return true;
       }
@@ -4243,6 +4244,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         emitStateSnapshot(true);
         return true;
       }
+      // The TVs in the other rooms: he watches from where he is
+      if (rawAction === 'tv' && obj.userData.villaTo !== 'media') {
+        if (obj.userData.villaTo === 'cave' && !villa.cornerTv.rooms.cave.visible) goToStudio('cave');
+        else if (villa.cornerTv.adOn()) options.onOpenAd?.('shop-tv');
+        else {
+          askToHold('remote', 40);
+          options.onOpenExhibit?.({ kind: 'video', videoId: 'cable99', title: String(obj.userData.villaLabel), source: 'shop-tv', inPlace: true });
+        }
+        return true;
+      }
       if (rawAction === 'tv' && villa.cornerTv.adOn()) {
         if (povMode === 'third-person') triggerCameraPreset('shop-tv');
         options.onOpenAd?.('shop-tv');
@@ -4259,7 +4270,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           options.onOpenExhibit({
             kind: 'video',
             videoId: 'cable99',
-            title: 'Shop TVs · Cable 99',
+            title: 'Shop TVs',
             source: 'shop-tv',
           });
         } else {
@@ -4882,7 +4893,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // Before things are joined together below, while each one still has its own box
   const coverOverTv = createScreenBlockers(
     villa.group,
-    villa.cornerTv.group,
+    [villa.cornerTv.group, ...Object.values(villa.cornerTv.rooms)],
     [villa.cutawayRoofGroup, villa.cutawayWallsGroup, villa.museum.walls, villa.studio.walls],
     villa.group.getObjectByName('storefront sign'),
     villa.cornerTv.screenQuads
@@ -4908,6 +4919,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ...villa.studio.moving,
     ...villa.backyard.patio.moving,
     villa.cornerTv.outside,
+    ...Object.values(villa.cornerTv.rooms),
     ...villa.mirrors.map((mirror) => mirror.mesh),
     audio.radioGroup,
     audio.ipodShowroomGroup,
@@ -5385,12 +5397,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     renderer.shadowMap.needsUpdate = true;
   };
 
+  /** Whether a TV in that room could be in the view */
+  const tvInView = (room: TvRoom): boolean => {
+    if (room === 'yard') return yardInView();
+    if (yardInView()) return false;
+    if (room === 'cave') return studioInView() && villa.cornerTv.rooms.cave.visible;
+    if (room === 'museum') return museumInView();
+    if (room === 'loft') return isPerspectivePov() ? currentFloor === 'upstairs' && !inMuseum() && !onRoof() : controls.target.y > 3.3 && controls.target.y < 6.8 && !museumInView();
+    return isPerspectivePov() ? currentFloor === 'downstairs' && !inStudio() : (controls.target.y < 3.25 || cutawayEnabled) && camera.position.z > -2.35;
+  };
+
   // Screens that play the reel. It only runs while one of them is in sight
   const reelScreens = [
     { at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum, isShopTv: false },
-    { at: new THREE.Vector3(4.92, 2.62, -2.62), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // right shop TV
-    { at: new THREE.Vector3(1.38, 2.62, -2.58), inRoom: () => currentFloor === 'downstairs' && !inStudio() && !inYard(), isShopTv: true }, // left shop TV
-    { at: new THREE.Vector3(PATIO_TV.x, PATIO_TV.y, PATIO_TV.z), inRoom: inYard, isShopTv: true }, // by the pool
+    ...villa.cornerTv.screenQuads.map(({ center, room }) => ({ at: center, inRoom: () => tvInView(room), isShopTv: true })),
   ];
   const reelSpot = new THREE.Vector3();
   let reelCheck = 0;
@@ -5402,7 +5422,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     let anyShopTvVisible = false;
     for (let i = 0; i < reelScreens.length; i += 1) {
       const { at, inRoom, isShopTv } = reelScreens[i];
-      if (isPerspectivePov() ? !inRoom() : camera.zoom < 1.15) continue;
+      if (isPerspectivePov() ? !inRoom() : camera.zoom < 1.15 || (isShopTv && !inRoom())) continue;
       reelSpot.copy(at).project(cam);
       const visible = Math.abs(reelSpot.x) < 1.2 && Math.abs(reelSpot.y) < 1.2 && reelSpot.z < 1;
       if (visible) {
@@ -5792,6 +5812,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     villa.scheduleWall.update(dt);
     villa.studio.update(dt, elapsed, cutawayEnabled || studioInView());
+    villa.cornerTv.rooms.cave.visible = act?.set !== 'cave'; // the game's on it while he's playing
     villa.backyard.patio.update(elapsed, yardInView());
     if (cardTrip && !atSchedule) endCardTrip(); // he's been sent somewhere else
     biggs.setHandItem(inHand());
@@ -6222,9 +6243,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     // 7. Project nearest visible 3D Shop TV screen into exact CSS matrix3d for 100% synced live TV video
     if (options.onShopTvScreenUpdate) {
-      const canSeeShowroomTv = isPerspectivePov()
-        ? currentFloor === 'downstairs' && !inStudio()
-        : yardInView() || ((controls.target.y < 3.25 || cutawayEnabled) && camera.position.z > -2.35);
       const outBack = yardInView();
 
       let bestArea = 0;
@@ -6239,7 +6257,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       let by3 = 0;
 
       // The live picture waits for the ad to finish
-      if (canSeeShowroomTv && !villa.cornerTv.adOn()) {
+      if (!villa.cornerTv.adOn()) {
         activeCam.getWorldDirection(tvCamFwd);
         const isOrtho = !isPerspectivePov();
         const w = viewW;
@@ -6249,8 +6267,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
         for (let i = 0; i < villa.cornerTv.screenQuads.length; i += 1) {
           const q = villa.cornerTv.screenQuads[i];
-          // The last one is by the pool, the others are in the shop
-          if ((i === villa.cornerTv.screenQuads.length - 1) !== outBack) continue;
+          if (!tvInView(q.room)) continue;
           if (isOrtho) {
             // Front-face check for orthographic camera (camera looks along tvCamFwd)
             if (q.normal.dot(tvCamFwd) > -0.14) continue;

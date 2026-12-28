@@ -17,6 +17,11 @@ export interface Cable99Channel {
   dur: number;
   srcTitle: string;
   fallback?: string;
+  /** It's his own channel, and what's on it */
+  own?: boolean;
+  note?: string;
+  /** Going out right now, so there's nowhere to skip to */
+  live?: boolean;
 }
 
 export interface ShopTvVisualState {
@@ -31,6 +36,9 @@ export interface ShopTvVisualState {
   dur?: number;
   fallbackUrl?: string;
   muted?: boolean;
+  own?: boolean;
+  note?: string;
+  live?: boolean;
 }
 
 function resolveFallbackUrl(raw?: unknown): string | undefined {
@@ -40,8 +48,26 @@ function resolveFallbackUrl(raw?: unknown): string | undefined {
   return `${CABLE99_URL}${trimmed.replace(/^\/+/, '')}`;
 }
 
-/** Featured house preset lineup from cable99.live in requested order. */
-export const FEATURED_CABLE99_CHANNEL_NUMBERS = [2, 1, 6, 7, 9, 11, 21, 24, 25, 67] as const;
+/**
+ * His own channel, on every TV in the house: his YouTube live while he's streaming, and his last stream the rest of the
+ * time. This is what's on it until the site has looked (see biggsLive.ts).
+ */
+export const BIGGS_CHANNEL: Cable99Channel = {
+  ch: 717,
+  call: 'BIGGS',
+  name: 'Mrbiggs717o Live',
+  cat: 'Mrbiggs717o',
+  year: new Date().getFullYear(),
+  decade: '2020s',
+  yt: '9scZBCVcPs8',
+  dur: 13146,
+  srcTitle: 'Live with Restream, December 12',
+  own: true,
+  note: 'Replay of his last stream',
+};
+
+/** Featured house preset lineup, his own first and then from cable99.live in requested order. */
+export const FEATURED_CABLE99_CHANNEL_NUMBERS = [BIGGS_CHANNEL.ch, 2, 1, 6, 7, 9, 11, 21, 24, 25, 67] as const;
 
 /** Curated instant lineup from cable99.live so the TV and remote respond immediately before the full 100-channel guide finishes loading. */
 export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
@@ -263,14 +289,15 @@ export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
 export const DEFAULT_SHOP_TV_STATE: ShopTvVisualState = {
   powered: true,
   mode: 'cable99-channel',
-  channelNumber: 1,
-  callSign: 'NICK',
-  title: "SpongeBob Classic '99",
-  category: 'Cartoons',
-  year: 1999,
-  ytId: '8B8jplhrlso',
-  dur: 13843,
-  fallbackUrl: 'https://cable99.live/clips/spongebob.mp4',
+  channelNumber: BIGGS_CHANNEL.ch,
+  callSign: BIGGS_CHANNEL.call,
+  title: BIGGS_CHANNEL.name,
+  category: BIGGS_CHANNEL.cat,
+  year: BIGGS_CHANNEL.year,
+  ytId: BIGGS_CHANNEL.yt,
+  dur: BIGGS_CHANNEL.dur,
+  own: true,
+  note: BIGGS_CHANNEL.note,
   // Quiet until someone opens the TV or taps its speaker
   muted: true,
 };
@@ -341,14 +368,16 @@ export function formatChannelNumber(num: number): string {
 }
 
 /** Syncs a channel to Cable 99's continuous broadcast clock so zapping drops mid-show like real TV. */
-export function getCable99LiveOffset(ch: Pick<Cable99Channel, 'ch' | 'dur'>): number {
+export function getCable99LiveOffset(ch: Pick<Cable99Channel, 'ch' | 'dur' | 'live'>): number {
+  if (ch.live) return 0;
   const dur = Math.max(60, Number(ch.dur) || 300);
   if (dur <= 90) return 0;
   const win = Math.max(30, dur - 35);
   return (Math.floor(Date.now() / 1000) + ch.ch * 173) % win;
 }
 
-export function getCable99ProgramProgress(ch: Pick<Cable99Channel, 'ch' | 'dur'>): number {
+export function getCable99ProgramProgress(ch: Pick<Cable99Channel, 'ch' | 'dur' | 'live'>): number {
+  if (ch.live) return 1;
   const dur = Math.max(60, Number(ch.dur) || 300);
   const offset = getCable99LiveOffset(ch);
   return Math.max(0.03, Math.min(0.98, offset / dur));

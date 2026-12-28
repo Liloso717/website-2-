@@ -46,7 +46,9 @@ export function quads(material: THREE.Material, list: Quad[]): THREE.Mesh {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(index);
-  return new THREE.Mesh(geo, material);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.userData.pictures = true;
+  return mesh;
 }
 
 /** Crop for cell `i` of a picture split into a grid */

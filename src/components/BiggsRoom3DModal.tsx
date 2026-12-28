@@ -791,7 +791,7 @@ export function BiggsRoom3DModal({
     setActiveExhibit({
       kind: 'video',
       videoId: 'cable99',
-      title: 'Shop TVs · Cable 99',
+      title: 'House TV',
       source: 'shop-tv',
     });
   }, [onTriggerHaptic]);
@@ -1163,7 +1163,7 @@ export function BiggsRoom3DModal({
               : 'photos'
           );
         } else if (exhibit.source === 'shop-tv') {
-          setCameraPreset('tv');
+          if (!exhibit.inPlace) setCameraPreset('tv');
         } else {
           setCameraPreset('videos');
         }
