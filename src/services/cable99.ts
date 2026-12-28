@@ -17,6 +17,10 @@ export interface Cable99Channel {
   dur: number;
   srcTitle: string;
   fallback?: string;
+  /** On air right now, all day, from the broadcaster's own YouTube channel */
+  live?: boolean;
+  /** What a live channel shows, such as News or Music */
+  topic?: string;
 }
 
 export interface ShopTvVisualState {
@@ -31,6 +35,7 @@ export interface ShopTvVisualState {
   dur?: number;
   fallbackUrl?: string;
   muted?: boolean;
+  live?: boolean;
 }
 
 function resolveFallbackUrl(raw?: unknown): string | undefined {
@@ -42,6 +47,58 @@ function resolveFallbackUrl(raw?: unknown): string | undefined {
 
 /** Featured house preset lineup from cable99.live in requested order. */
 export const FEATURED_CABLE99_CHANNEL_NUMBERS = [2, 1, 6, 7, 9, 11, 21, 24, 25, 67] as const;
+
+/** The name live channels are listed under */
+export const LIVE_TV = 'Live TV';
+
+const onAir = (ch: number, call: string, name: string, topic: string, yt: string): Cable99Channel => ({
+  ch,
+  call,
+  name,
+  cat: LIVE_TV,
+  topic,
+  year: 0,
+  decade: '',
+  yt,
+  dur: 0,
+  srcTitle: name,
+  live: true,
+});
+
+/**
+ * Live all day, each from its owner's official YouTube channel, which YouTube lets other sites show in its player.
+ * A stream gets a new id when its owner restarts it, so the server looks up the current ones (/api/live-tv).
+ * These are the ones that were on when the list was made. Keep the numbers in step with LIVE_STREAMS in server.ts.
+ */
+export const LIVE_TV_CHANNELS: Cable99Channel[] = [
+  onAir(201, 'TALK', 'talkSPORT', 'Sports', 'uLWEssCrXYc'),
+  onAir(202, 'LOFI', 'Lofi Girl: Hip Hop Radio', 'Music', 'rFZHOHl-L8A'),
+  onAir(203, 'JAZZ', 'Lofi Girl: Jazz Radio', 'Music', 'E2vONfzoyRI'),
+  onAir(204, 'NASA', 'NASA: Space Station', 'Space', '-7rurBIgjgw'),
+  onAir(205, 'SEN', 'Sen: Earth from Space', 'Space', 'fO9e9jnhYK8'),
+  onAir(206, 'REEF', 'Explore: Tropical Reef', 'Nature', 'DHUnz4dyb54'),
+  onAir(207, 'CATS', 'Explore: Kitten Rescue', 'Nature', 'OOT6YlOYgaU'),
+  onAir(208, 'ABC', 'ABC News Live', 'News', 'KQhNZQ_Uag8'),
+  onAir(209, 'FOX', 'LiveNOW from FOX', 'News', 'C96oohpWBGw'),
+  onAir(210, 'SKY', 'Sky News', 'News', '53SxFKpbKDE'),
+  onAir(211, 'AJE', 'Al Jazeera English', 'News', 'gCNeDWCI0vo'),
+  onAir(212, 'F24', 'FRANCE 24 English', 'News', 'HvZt-nh9sGg'),
+  onAir(213, 'YFIN', 'Yahoo Finance', 'Money', 'KQp-e_XQnDE'),
+];
+
+/** The live channels, with today's stream ids where the server could find them */
+async function loadLiveTv(): Promise<Cable99Channel[]> {
+  try {
+    const res = await fetch('/api/live-tv');
+    const ids = res.ok ? ((await res.json()) as { ids?: Record<string, unknown> }).ids : undefined;
+    return LIVE_TV_CHANNELS.map((channel) => {
+      const id = ids?.[channel.ch];
+      return typeof id === 'string' && /^[\w-]{11}$/.test(id) ? { ...channel, yt: id } : channel;
+    });
+  } catch {
+    return LIVE_TV_CHANNELS;
+  }
+}
 
 /** Curated instant lineup from cable99.live so the TV and remote respond immediately before the full 100-channel guide finishes loading. */
 export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
@@ -258,6 +315,7 @@ export const FALLBACK_CABLE99_CHANNELS: Cable99Channel[] = [
     dur: 3817,
     srcTitle: 'Over One Hour of 1990s NBC Commercials!',
   },
+  ...LIVE_TV_CHANNELS,
 ];
 
 export const DEFAULT_SHOP_TV_STATE: ShopTvVisualState = {
@@ -312,17 +370,20 @@ function parseChannelsScript(source: string): Cable99Channel[] {
 export async function loadCable99Channels(): Promise<Cable99Channel[]> {
   if (cachedChannels && cachedChannels.length > 0) return cachedChannels;
   if (inflightPromise) return inflightPromise;
-  inflightPromise = fetch(CABLE99_CHANNELS_JS_URL, { mode: 'cors' })
+  const lineup = fetch(CABLE99_CHANNELS_JS_URL, { mode: 'cors' })
     .then((res) => (res.ok ? res.text() : ''))
-    .then((text) => {
-      const list = text ? parseChannelsScript(text) : [];
+    .then((text) => (text ? parseChannelsScript(text) : []))
+    .catch((): Cable99Channel[] => []);
+  inflightPromise = Promise.all([lineup, loadLiveTv()])
+    .then(([list, live]) => {
       if (list.length >= 10) {
         const byCh = new Map<number, Cable99Channel>();
         for (const fallbackCh of FALLBACK_CABLE99_CHANNELS) byCh.set(fallbackCh.ch, fallbackCh);
         for (const remoteCh of list) byCh.set(remoteCh.ch, remoteCh);
+        for (const liveCh of live) byCh.set(liveCh.ch, liveCh);
         cachedChannels = Array.from(byCh.values()).sort((a, b) => a.ch - b.ch);
       } else {
-        cachedChannels = FALLBACK_CABLE99_CHANNELS;
+        cachedChannels = [...FALLBACK_CABLE99_CHANNELS.filter((c) => !c.live), ...live];
       }
       return cachedChannels;
     })

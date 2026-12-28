@@ -1140,6 +1140,76 @@ function extractYtInitialData(html: string): Record<string, unknown> | null {
   }
 }
 
+/**
+ * The TV's live channels in the 3D villa: which official YouTube channel each is on, how to tell its stream from the
+ * others there, and the stream that was on when the list was made. Same numbers as LIVE_TV_CHANNELS in cable99.ts.
+ */
+const LIVE_STREAMS: { ch: number; page: string; title: RegExp; id: string }[] = [
+  { ch: 201, page: '@talkSPORT', title: /talksport/i, id: 'uLWEssCrXYc' },
+  { ch: 202, page: 'channel/UCSJ4gkVC6NrvII8umztf0Ow', title: /lofi hip hop radio/i, id: 'rFZHOHl-L8A' },
+  { ch: 203, page: 'channel/UCSJ4gkVC6NrvII8umztf0Ow', title: /jazz lofi/i, id: 'E2vONfzoyRI' },
+  { ch: 204, page: '@NASA', title: /official nasa stream/i, id: '-7rurBIgjgw' },
+  { ch: 205, page: '@Sen', title: /live 4k video of earth/i, id: 'fO9e9jnhYK8' },
+  { ch: 206, page: '@ExploreLiveNatureCams', title: /tropical reef/i, id: 'DHUnz4dyb54' },
+  { ch: 207, page: '@ExploreLiveNatureCams', title: /kitten/i, id: 'OOT6YlOYgaU' },
+  { ch: 208, page: '@ABCNews', title: /abc news live/i, id: 'KQhNZQ_Uag8' },
+  { ch: 209, page: '@livenowfox', title: /livenow|live stream/i, id: 'C96oohpWBGw' },
+  { ch: 210, page: '@SkyNews', title: /watch sky news/i, id: '53SxFKpbKDE' },
+  { ch: 211, page: '@aljazeeraenglish', title: /al jazeera english/i, id: 'gCNeDWCI0vo' },
+  { ch: 212, page: '@France24_en', title: /france 24/i, id: 'HvZt-nh9sGg' },
+  { ch: 213, page: '@YahooFinance', title: /24\/7|market coverage/i, id: 'KQp-e_XQnDE' },
+];
+const LIVE_TV_TTL_MS = 30 * 60 * 1000;
+let liveTv: { at: number; ids: Record<number, string> } | null = null;
+let liveTvInFlight: Promise<Record<number, string>> | null = null;
+
+/** Everything on air now on a channel's Live tab */
+function parseLiveNow(html: string): { id: string; title: string }[] {
+  const found: { id: string; title: string }[] = [];
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    const obj = node as Record<string, any>;
+    const card = obj.lockupViewModel ?? obj.videoRenderer;
+    const id = card?.contentId ?? card?.videoId;
+    if (typeof id === 'string' && /^[\w-]{11}$/.test(id)) {
+      const title = card.metadata?.lockupMetadataViewModel?.title?.content ?? card.title?.runs?.[0]?.text ?? card.title?.simpleText ?? '';
+      if (/BADGE_STYLE_LIVE"|BADGE_STYLE_TYPE_LIVE_NOW|"style":"LIVE"/.test(JSON.stringify(card)) && !found.some((f) => f.id === id)) found.push({ id, title: String(title) });
+      return;
+    }
+    Object.values(obj).forEach(walk);
+  };
+  walk(extractYtInitialData(html));
+  return found;
+}
+
+/** Today's stream for each live channel. One that can't be looked up keeps the last one known. */
+async function getLiveTvIds(): Promise<Record<number, string>> {
+  if (liveTv && Date.now() - liveTv.at < LIVE_TV_TTL_MS) return liveTv.ids;
+  liveTvInFlight ??= (async () => {
+    const pages = [...new Set(LIVE_STREAMS.map((s) => s.page))];
+    const onAir = new Map(
+      await Promise.all(
+        pages.map(async (page) => {
+          const html = await fetchTextWithTimeout(`https://www.youtube.com/${page}/streams`).catch(() => '');
+          return [page, html ? parseLiveNow(html) : []] as const;
+        })
+      )
+    );
+    const ids: Record<number, string> = {};
+    LIVE_STREAMS.forEach(({ ch, page, title, id }) => {
+      const now = onAir.get(page) ?? [];
+      const known = liveTv?.ids[ch] ?? id;
+      ids[ch] = now.some((s) => s.id === known) ? known : now.find((s) => title.test(s.title))?.id ?? known;
+    });
+    liveTv = { at: Date.now(), ids };
+    return ids;
+  })().finally(() => {
+    liveTvInFlight = null;
+  });
+  return liveTvInFlight;
+}
+
 function parseYouTubeVideosTabHtml(html: string): YouTubeVideoItem[] {
   const data = extractYtInitialData(html);
   if (!data) return [];
@@ -2326,6 +2396,13 @@ async function startServer() {
     } catch {
       res.status(502).json({ error: 'No Bitcoin price right now' });
     }
+  });
+
+  // Which stream each of the villa TV's live channels is on today
+  app.get('/api/live-tv', async (_req, res) => {
+    const ids = await getLiveTvIds();
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json({ ids });
   });
 
   app.get('/api/media-feed', async (req, res) => {

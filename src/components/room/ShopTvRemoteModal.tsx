@@ -32,6 +32,7 @@ import {
   getCable99LiveOffset,
   getCable99ProgramProgress,
   getCable99ThumbUrl,
+  LIVE_TV,
   loadCable99Channels,
   type Cable99Channel,
   type ShopTvVisualState,
@@ -486,10 +487,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         callSign: ch.call,
         title: ch.name,
         category: ch.cat,
-        year: ch.year,
+        year: ch.live ? undefined : ch.year,
         ytId: ch.yt,
         dur: ch.dur,
         fallbackUrl: ch.fallback,
+        live: ch.live,
         muted: tvStateRef.current.muted,
       });
       flashChannelOsd('TUNING...', true);
@@ -585,7 +587,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     }
 
     const ch = activeChannel;
-    const startSeconds = getCable99LiveOffset(ch);
+    // Live channels join at what's on now, so they get no start time
+    const startSeconds = ch.live ? undefined : getCable99LiveOffset(ch);
     let cancelled = false;
     let deferTimer: number | null = null;
 
@@ -680,7 +683,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
           modestbranding: 1,
           playsinline: 1,
           iv_load_policy: 3,
-          start: startSeconds,
+          ...(startSeconds === undefined ? {} : { start: startSeconds }),
           origin,
         },
         events: {
@@ -705,7 +708,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             if (cur && cur.ch !== ch.ch) {
               ev.target.loadVideoById({
                 videoId: cur.yt,
-                startSeconds: getCable99LiveOffset(cur),
+                startSeconds: cur.live ? undefined : getCable99LiveOffset(cur),
               });
             }
             if (tvStateRef.current.muted) {
@@ -770,6 +773,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               flashChannelOsd('LIVE', false);
             } else if (ev.data === YT.PlayerState.BUFFERING) {
               setOsdFlag('TUNING...');
+            } else if (ev.data === YT.PlayerState.ENDED && activeChannelRef.current?.live) {
+              handleChannelFailure(activeChannelRef.current); // gone off air
             } else if (ev.data === YT.PlayerState.ENDED) {
               try {
                 ev.target.seekTo(0, true);
@@ -877,12 +882,14 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const categories = useMemo(() => {
     const seen = new Set<string>();
     channels.forEach((c) => seen.add(c.cat));
-    return ['Featured', 'All', ...Array.from(seen)];
+    seen.delete(LIVE_TV);
+    return ['All', LIVE_TV, 'Featured', ...Array.from(seen)];
   }, [channels]);
 
   const filteredChannels = useMemo(() => {
     const q = guideSearch.trim().toLowerCase();
-    const base = guideCat === 'Featured' ? featuredChannels : channels;
+    // What's on air right now comes first
+    const base = guideCat === 'Featured' ? featuredChannels : [...channels.filter((c) => c.live), ...channels.filter((c) => !c.live)];
     return base.filter((c) => {
       if (guideCat !== 'All' && guideCat !== 'Featured' && c.cat !== guideCat) return false;
       if (!q) return true;
@@ -890,8 +897,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         c.name.toLowerCase().includes(q) ||
         c.call.toLowerCase().includes(q) ||
         c.cat.toLowerCase().includes(q) ||
+        Boolean(c.topic?.toLowerCase().includes(q)) ||
         String(c.ch).includes(q) ||
-        String(c.year).includes(q)
+        (!c.live && String(c.year).includes(q))
       );
     });
   }, [channels, featuredChannels, guideCat, guideSearch]);
@@ -1198,12 +1206,13 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const volBars = Math.round((tvState.muted || needsSoundTap ? 0 : volume) / 10);
   const broadcastProgress = useMemo(() => {
     void clockTick;
-    if (!activeChannel || tvState.mode !== 'cable99-channel') return 0;
+    if (!activeChannel || activeChannel.live || tvState.mode !== 'cable99-channel') return 0;
     return getCable99ProgramProgress(activeChannel);
   }, [activeChannel, clockTick, tvState.mode]);
   const liveElapsedText = useMemo(() => {
     void clockTick;
     if (!activeChannel || tvState.mode !== 'cable99-channel') return '';
+    if (activeChannel.live) return 'On air now';
     return `${formatBroadcastDuration(getCable99LiveOffset(activeChannel))} / ${formatBroadcastDuration(activeChannel.dur)}`;
   }, [activeChannel, clockTick, tvState.mode]);
 
@@ -1266,7 +1275,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                       {tvState.powered
                         ? tvState.mode === 'wclub'
                           ? 'WCLB · Plays continuously in background across all POVs'
-                          : `${tvState.callSign} · ${activeChannel?.cat ?? 'Cable 99'} · ${tvState.year ?? 2000} · Keeps playing live on the 3D TVs & across all POVs`
+                          : `${tvState.callSign} · ${activeChannel?.live ? `Live ${activeChannel.topic}` : `${activeChannel?.cat ?? 'Cable 99'} · ${tvState.year ?? 2000}`} · Keeps playing live on the 3D TVs & across all POVs`
                         : 'Press Power on the remote to turn on the TV'}
                     </p>
                   </div>
@@ -1503,7 +1512,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                             <span className="text-white/35">·</span>
                             <span className="text-white/75">{activeChannel.cat}</span>
                             <span className="text-white/35">·</span>
-                            <span className="text-white/75">{activeChannel.year}</span>
+                            <span className="text-white/75">{activeChannel.live ? activeChannel.topic : activeChannel.year}</span>
                           </>
                         )}
                       </div>
@@ -1517,7 +1526,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                       </span>
                     )}
                   </div>
-                  {tvState.mode === 'cable99-channel' && (
+                  {tvState.mode === 'cable99-channel' && !activeChannel?.live && (
                     <div className="mt-2 h-1 w-full rounded-full bg-white/15 overflow-hidden">
                       <div
                         className="h-full bg-[#78FF9B] transition-all duration-700"
@@ -2009,10 +2018,19 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold truncate">{ch.name}</span>
                     <span className="block text-xs text-[#A8C9CC] truncate">
-                      {ch.call}, {ch.cat}
+                      {ch.live ? ch.topic : `${ch.call}, ${ch.cat}`}
                     </span>
                   </span>
-                  {on && <span className="shrink-0 text-xs font-bold text-[#78FF9B]">On now</span>}
+                  {on ? (
+                    <span className="shrink-0 text-xs font-bold text-[#78FF9B]">On now</span>
+                  ) : (
+                    ch.live && (
+                      <span className="shrink-0 flex items-center gap-1.5 text-xs font-bold text-white">
+                        <span aria-hidden="true" className="w-2 h-2 rounded-full bg-rose-500" />
+                        Live
+                      </span>
+                    )
+                  )}
                 </button>
               );
             })}

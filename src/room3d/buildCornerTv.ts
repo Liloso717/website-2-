@@ -196,9 +196,10 @@ export function buildCornerTv(
       ctx.fillText(tvState.title, 20, height - 52, width - 40);
       ctx.fillStyle = '#b7d6d8';
       ctx.font = `600 16px ${BODY}`;
-      const subLine = `${tvState.year ? `${tvState.year} Broadcast` : 'Cable 99 Live'} · Tap TV to Watch & Use Remote${tvState.muted ? ' · MUTED' : ''}`;
+      const subLine = `${tvState.live ? 'On air now' : tvState.year ? `${tvState.year} Broadcast` : 'Cable 99 Live'} · Tap TV to Watch & Use Remote${tvState.muted ? ' · MUTED' : ''}`;
       ctx.fillText(subLine, 20, height - 25, width - 40);
 
+      if (tvState.live) return;
       // Live broadcast progress bar along bottom edge
       const progress = getCable99ProgramProgress({
         ch: tvState.channelNumber || 1,
