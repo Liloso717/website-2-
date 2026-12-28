@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadBiggsBody, mouthAt, type BiggsBody } from './biggsBody';
 import { createMerchDresser, findWearable, getSavedFit, onFitChange, saveFit, type MerchDresser } from './biggsMerch';
 import { buildSlidePhone } from './buildSlidePhone';
+import { buildHandProps, type HandItem } from './buildHandProps';
 import { softBox } from './softBox';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
@@ -82,6 +83,8 @@ export interface BiggsCharacterHandle {
   setPhoneOut: (out: boolean) => void;
   /** Puts any prop in his raised hands, in place of a garment. */
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
+  /** Something in his right hand while he does whatever he's doing: he sips the drink, points the remote, sings into the mic */
+  setHandItem: (item: HandItem | null) => void;
   /** Physically reaches out with 2-bone arm IK, torso lean, head gaze & finger grasp to pick up an item. */
   startReachPickup: (spec: BiggsReachPickupSpec) => void;
   cancelReachPickup: () => void;
@@ -1226,6 +1229,57 @@ export function buildBiggsCharacter(
     });
     if (!heldProp) heldGrip = heldClothes?.grip ?? null;
     heldGarmentPivot.visible = true;
+  };
+
+  // One-handed things. They ride with his chest and his right arm goes to them
+  const handProps = buildHandProps();
+  let handItem: HandItem | null = null;
+  let handShown: HandItem | null = null;
+  let handIn = 0;
+  let handClock = 0;
+  const handAt = new THREE.Vector3();
+  Object.values(handProps).forEach((prop) => {
+    prop.visible = false;
+    torso.add(prop);
+  });
+  const setHandItem = (item: HandItem | null) => {
+    if (item === handItem) return;
+    handItem = item;
+    handClock = 7.5; // the first sip comes soon after he picks it up
+  };
+  /** Puts the item where it belongs this moment, and his arm on it */
+  const poseHandItem = (dt: number, elapsed: number) => {
+    const busy = activeReach || heldProp || heldClothes || phoneOut || phoneStowing;
+    const clipFits = ['showroom', 'window', 'walk', 'climb', 'lounge', 'dance', 'holdUp', 'fitCheck'].includes(currentClip);
+    const wanted = !busy && clipFits ? handItem : null;
+    if (wanted !== handShown && handIn <= 0.02) {
+      if (handShown) handProps[handShown].visible = false;
+      handShown = wanted;
+      if (handShown) handProps[handShown].visible = true;
+    }
+    handIn = THREE.MathUtils.clamp(handIn + dt * (wanted && wanted === handShown ? 3.2 : -5), 0, 1);
+    if (!handShown) return;
+    const prop = handProps[handShown];
+    handClock += dt;
+    if (handShown === 'drink') {
+      // Up for a sip every so often
+      const t = handClock % 11;
+      const sip = t > 8.2 ? THREE.MathUtils.smoothstep(t, 8.2, 8.9) - THREE.MathUtils.smoothstep(t, 10.1, 10.9) : 0;
+      prop.position.set(THREE.MathUtils.lerp(-0.19, -0.03, sip), THREE.MathUtils.lerp(0.13, 0.565, sip), THREE.MathUtils.lerp(0.3, 0.27, sip));
+      prop.rotation.set(-1.62 * sip * sip, 0.12 * (1 - sip), 0);
+    } else if (handShown === 'remote') {
+      const press = Math.max(0, Math.sin(elapsed * 0.9)) ** 24;
+      prop.position.set(-0.15, 0.2, 0.33 + press * 0.02);
+      prop.rotation.set(1.16 + press * 0.12, 0, 0.05);
+    } else {
+      prop.position.set(-0.05, 0.4 + Math.sin(elapsed * 3.1) * 0.006, 0.235);
+      prop.rotation.set(-0.72, 0, -0.12);
+    }
+    prop.scale.setScalar(0.4 + 0.6 * handIn);
+    handAt.copy(prop.position).sub(armL.position);
+    handAt.y -= handShown === 'mic' ? 0.03 : 0.012;
+    handAt.x -= handShown === 'drink' ? 0.03 : 0.004;
+    solveTwoBoneArm(armL, forearmL, handAt, handIn, -1);
   };
 
   const setHeldProp = (prop: THREE.Object3D | null, grip: HandGrip | null = null) => {
@@ -2376,6 +2430,7 @@ export function buildBiggsCharacter(
         forearmR.quaternion.slerp(relaxedForearmRQuat, reach);
       }
     }
+    poseHandItem(dt, elapsed);
 
     snapshotProceduralAfter();
   };
@@ -2564,6 +2619,18 @@ export function buildBiggsCharacter(
         rightHandPose.ringCurl = 0.42;
         rightHandPose.pinkyCurl = 0.48;
       }
+    } else if (handShown && handIn > 0.3) {
+      // Closed round it, thumb on top
+      leftHandPose.wx = 0.1;
+      leftHandPose.wy = 0.5;
+      leftHandPose.wz = 0;
+      leftHandPose.thumbX = -0.1;
+      leftHandPose.thumbZ = 0.5;
+      leftHandPose.thumbTipZ = 0.4;
+      leftHandPose.indexCurl = handShown === 'remote' ? 0.5 : 0.7;
+      leftHandPose.middleCurl = 0.8;
+      leftHandPose.ringCurl = 0.84;
+      leftHandPose.pinkyCurl = 0.88;
     } else if (currentClip === 'useIpod') {
       // Elevate arms gently in 1st-person POV so Biggs's hands & glowing iPod sit right in view!
       if (firstPersonMode) {
@@ -2916,6 +2983,7 @@ export function buildBiggsCharacter(
     setHeldGarment,
     setPhoneOut,
     setHeldProp,
+    setHandItem,
     startReachPickup,
     cancelReachPickup,
     isReaching,

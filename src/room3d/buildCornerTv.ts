@@ -10,6 +10,7 @@ import {
   getCable99ProgramProgress,
   type ShopTvVisualState,
 } from '../services/cable99';
+import { PATIO_TV } from './buildPatio';
 import { quads } from './quads';
 import { softBox } from './softBox';
 import type { VideoCoversHandle } from './videoCovers';
@@ -27,6 +28,8 @@ export interface CornerTvScreenQuad {
 
 export interface CornerTvHandle {
   group: THREE.Group;
+  /** The big one by the pool */
+  outside: THREE.Group;
   screenQuads: CornerTvScreenQuad[];
   setNowPlaying: (label: string) => void;
   setTvState: (next: ShopTvVisualState) => void;
@@ -38,12 +41,15 @@ export interface CornerTvHandle {
 interface TvPlacement {
   pos: [number, number, number];
   rotY: number;
+  /** Standing outside by the pool, this many times bigger */
+  outside?: number;
 }
 
-/** Two synchronized ceiling-hung shop TVs flanking the 1F Showroom back corners. */
+/** Two ceiling-hung TVs in the back corners of the shop, and the big screen by the pool, all on the same channel */
 const SHOP_TV_PLACEMENTS: TvPlacement[] = [
   { pos: [4.92, 2.62, -2.62], rotY: -0.62 },
   { pos: [1.38, 2.62, -2.58], rotY: 0.58 },
+  { pos: [PATIO_TV.x, PATIO_TV.y, PATIO_TV.z], rotY: 0, outside: PATIO_TV.width / 1.343 },
 ];
 
 /**
@@ -57,6 +63,7 @@ export function buildCornerTv(
   ceilingY: number
 ): CornerTvHandle {
   const root = new THREE.Group();
+  const outdoors = new THREE.Group();
 
   const add = (
     geo: THREE.BufferGeometry,
@@ -268,12 +275,13 @@ export function buildCornerTv(
     return [l, 0.3 * (1 - keep), r, 0.3 * (1 - keep) + keep];
   };
 
-  SHOP_TV_PLACEMENTS.forEach(({ pos, rotY }) => {
+  SHOP_TV_PLACEMENTS.forEach(({ pos, rotY, outside }) => {
     const tv = new THREE.Group();
     tv.position.set(...pos);
     tv.rotation.order = 'YXZ';
-    tv.rotation.set(0.16, rotY, 0);
-    root.add(tv);
+    tv.rotation.set(outside ? 0 : 0.16, rotY, 0);
+    if (outside) tv.scale.setScalar(outside);
+    (outside ? outdoors : root).add(tv);
 
     add(softBox(1.4, 0.81, 0.055, 0.016, 2), mats.black, 0, 0, 0, tv).castShadow = true;
     add(new THREE.BoxGeometry(0.3, 0.2, 0.05), mats.metal, 0, 0.05, -0.05, tv);
@@ -313,6 +321,7 @@ export function buildCornerTv(
       center: new THREE.Vector3(0, screenCy, screenCz).applyMatrix4(tv.matrixWorld),
       normal: new THREE.Vector3(0, 0, 1).transformDirection(tv.matrixWorld).normalize(),
     });
+    if (outside) return;
     const mount = new THREE.Vector3(0, 0.05, -0.1).applyMatrix4(tv.matrixWorld);
     add(
       new THREE.CylinderGeometry(0.022, 0.022, ceilingY - mount.y, 12),
@@ -364,6 +373,7 @@ export function buildCornerTv(
 
   return {
     group: root,
+    outside: outdoors,
     screenQuads,
     setNowPlaying: (label: string) => {
       const cleaned = label.trim() || 'Now playing: 360° reveal';

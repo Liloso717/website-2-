@@ -8,6 +8,7 @@ import {
   ArrowDown,
   BookOpen,
   CalendarDays,
+  CupSoda,
   Camera,
   Check,
   ChevronLeft,
@@ -683,8 +684,8 @@ export function BiggsRoom3DModal({
   // The view follows him through the back door, so the room picker does too
   const { inYard } = snapshot;
   useEffect(() => {
-    if (inYard) setCameraPreset('backyard');
-    else setCameraPreset((prev) => (prev === 'backyard' ? 'showroom' : prev));
+    if (inYard) setCameraPreset('patio');
+    else setCameraPreset((prev) => (prev === 'backyard' || prev === 'patio' ? 'showroom' : prev));
   }, [inYard]);
 
   // Live Career computed values
@@ -1482,7 +1483,7 @@ export function BiggsRoom3DModal({
       controllerRef.current?.goToStudio();
     } else if (place === 'yard') {
       setActivityMode('showroom');
-      setCameraPreset('backyard');
+      setCameraPreset('patio');
       controllerRef.current?.goToYard();
     } else if (place === 'museum') {
       setActivityMode('window');
@@ -1734,6 +1735,7 @@ export function BiggsRoom3DModal({
         ]
       : []),
     { id: 'music', label: 'Play music', icon: Music, onPick: () => controllerRef.current?.playMusic() },
+    { id: 'drink', label: 'Some Smooth', icon: CupSoda, onPick: () => controllerRef.current?.haveADrink() },
     ...(renderDressUp
       ? [{ id: 'dress', label: 'Dress up', icon: Shirt, onPick: () => controllerRef.current?.goToMirror() }]
       : []),
@@ -2396,7 +2398,7 @@ export function BiggsRoom3DModal({
         ) : !hudHidden ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
-            {snapshot.inYard && !placesOpen && (
+            {snapshot.inYard && !snapshot.studioSet && !placesOpen && (
               <button
                 type="button"
                 onClick={() => controllerRef.current?.playSquadBattle()}

@@ -63,10 +63,14 @@ export type CameraPreset =
   | 'mancave'
   | 'game-tv'
   | 'truck'
-  | 'backyard';
+  | 'backyard'
+  | 'patio'
+  | 'daybed'
+  | 'fire-pit'
+  | 'stage';
 
-/** The props Biggs can shoot content on in the UGC studio */
-export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave';
+/** The props Biggs can shoot content on, in the UGC studio and out by the pool */
+export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cereal' | 'cave' | 'swim' | 'daybed' | 'fire' | 'stage';
 
 /** Parts of the site that open over the villa */
 export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter';

@@ -46,7 +46,8 @@ export interface InteractiveZoneHit {
     | 'ad'
     | 'mailbox'
     | 'studio'
-    | 'yard';
+    | 'yard'
+    | 'patio';
   label: string;
   /** For 'page': which part of the site. For 'link': its web address. */
   to?: string;
@@ -1080,7 +1081,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const backyard = buildBackyard();
   tagInteractable(backyard.door, { action: 'yard', label: BACK_DOOR }, interactables);
   tagInteractable(backyard.gate, { action: 'yard', label: SQUAD_BATTLE }, interactables);
-  group.add(backyard.group);
+  backyard.patio.spots.forEach(({ object, set, label }) =>
+    tagInteractable(object, { action: 'patio', label, to: set }, interactables)
+  );
+  tagInteractable(cornerTv.outside, { action: 'patio', label: 'Poolside TV · Cable 99', to: 'tv' }, interactables);
+  group.add(backyard.group, cornerTv.outside);
   cutawayWallsGroup.add(backyard.facade);
   // Concrete side cheek wall framing balcony & upstairs glass
   cutawayWallsGroup.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48));

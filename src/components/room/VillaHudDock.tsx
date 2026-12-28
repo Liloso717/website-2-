@@ -33,7 +33,7 @@ const PLACES: { id: VillaPlace; label: string }[] = [
   { id: 'studio', label: 'UGC studio' },
   { id: 'loft', label: 'Loft' },
   { id: 'museum', label: 'Museum' },
-  { id: 'yard', label: 'Backyard' },
+  { id: 'yard', label: 'Pool & yard' },
 ];
 
 /** Four fixed cameras, and the rooms Biggs can walk to. */

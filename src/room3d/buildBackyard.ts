@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from '../squads/shapes';
+import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, type PatioHandle } from './buildPatio';
 import { softBox } from './softBox';
 
 /** The game in the yard, by the name its gate is tapped under */
@@ -16,15 +17,19 @@ export const DOOR = { x0: -0.42, x1: 0.66, top: 2.35 };
 const DOOR_X = (DOOR.x0 + DOOR.x1) / 2;
 
 /** The whole plot, from the back of the house to the far fence */
-const YARD = { x0: -7.7, x1: 7.1, z0: -19.2, z1: -4.75 };
+const YARD = { x0: -7.7, x1: 7.1, z0: -19.2 - PATIO, z1: PATIO_Z.near };
 const MID_X = (YARD.x0 + YARD.x1) / 2;
-const MID_Z = -11.9;
+const MID_Z = -11.9 - PATIO;
 const GROUND = 0.055;
 
 /** Just past the orange gate, looking down the field */
-export const YARD_SPOT: [number, number] = [DOOR_X, -8.35];
+export const YARD_SPOT: [number, number] = [DOOR_X, -8.35 - PATIO];
+/** Out of the back door, by the pool */
+export const PATIO_SPOT: [number, number] = [DOOR_X + 0.1, -7.1];
+/** The field starts here, past the patio */
+export const FIELD_EDGE_Z = PATIO_Z.far - 0.3;
 /** As far back as he can walk */
-export const YARD_EDGE_Z = -18.4;
+export const YARD_EDGE_Z = -18.4 - PATIO;
 /** Past this he's outside */
 export const OUTSIDE_Z = -3.8;
 
@@ -55,8 +60,8 @@ const COVER: Cover[] = HALF.flatMap((c) => [c, { ...c, x: -c.x, z: -c.z }]).map(
   z: c.z + MID_Z,
 }));
 const GATES = [
-  { z: -7.15, hex: TEAM_HEX.orange, bright: 1.9 },
-  { z: -16.65, hex: TEAM_HEX.purple, bright: 2.2 },
+  { z: -7.15 - PATIO, hex: TEAM_HEX.orange, bright: 1.9 },
+  { z: -16.65 - PATIO, hex: TEAM_HEX.purple, bright: 2.2 },
 ];
 const GATE_R = 1.25;
 COVER.forEach(({ x, z, w, d }) => YARD_SOLID.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]));
@@ -67,7 +72,8 @@ GATES.forEach(({ z }) =>
   })
 );
 // The blaster rack
-YARD_SOLID.push([-4.05, -2.55, -6.55, -6.1]);
+YARD_SOLID.push([-4.05, -2.55, -6.55 - PATIO, -6.1 - PATIO]);
+YARD_SOLID.push(...PATIO_SOLID);
 
 /**
  * The back wall of the shop, with the doorway cut out of it. Keeps the pattern on the wall lined up,
@@ -110,7 +116,7 @@ function paintGround(): HTMLCanvasElement {
   const rand = seeded(91);
   const X = (x: number) => (x - YARD.x0) * px;
   const Z = (z: number) => (z - YARD.z0) * px;
-  // Patio slabs, showing by the house and as a path round the edge
+  // Slabs, on the patio and as a path round the field
   g.fillStyle = '#857d72';
   g.fillRect(0, 0, c.width, c.height);
   const slab = px * 0.62;
@@ -123,7 +129,7 @@ function paintGround(): HTMLCanvasElement {
   const x0 = X(YARD.x0 + 0.95);
   const tw = X(YARD.x1 - 1.5) - x0;
   const z0 = Z(YARD.z0 + 0.8);
-  const th = Z(-6.2) - z0;
+  const th = Z(-6.2 - PATIO) - z0;
   g.save();
   g.beginPath();
   g.roundRect(x0, z0, tw, th, px * 0.8);
@@ -182,6 +188,8 @@ export interface BackyardHandle {
   facade: THREE.Group;
   /** Tapping it sends Biggs out into the yard */
   door: THREE.Object3D;
+  /** The pool and everything round it */
+  patio: PatioHandle;
   /** Tapping it starts the game */
   gate: THREE.Object3D;
 }
@@ -249,13 +257,13 @@ export function buildBackyard(): BackyardHandle {
   const LEFT = YARD.x0 + 0.16;
   const RIGHT = YARD.x1 - 0.16;
   const FAR = YARD.z0 + 0.16;
-  fence(LEFT, YARD.z1, LEFT, FAR, 8);
-  fence(RIGHT, YARD.z1, RIGHT, FAR, 8);
+  fence(LEFT, YARD.z1, LEFT, FAR, 12);
+  fence(RIGHT, YARD.z1, RIGHT, FAR, 12);
   fence(LEFT, FAR, RIGHT, FAR, 8);
 
   const POLE = 3.1;
   const poles: [number, number][] = [
-    [LEFT, -5.2], [LEFT, MID_Z], [LEFT, FAR], [RIGHT, FAR], [RIGHT, MID_Z], [RIGHT, -5.2],
+    [LEFT, -5.2 - PATIO], [LEFT, MID_Z], [LEFT, FAR], [RIGHT, FAR], [RIGHT, MID_Z], [RIGHT, -5.2 - PATIO],
   ];
   poles.forEach(([x, z]) => solid.add(place(new THREE.CylinderGeometry(0.035, 0.045, POLE, 10), x, POLE / 2, z), black));
   const string = (a: [number, number], b: [number, number], bulbs: number) => {
@@ -333,15 +341,15 @@ export function buildBackyard(): BackyardHandle {
   });
 
   // ---------- blasters on a rack by the house, one for each of his squad ----------
-  box(solid, 1.5, 0.07, 0.4, -3.3, 0.62, -6.32, black);
-  box(solid, 1.5, 0.07, 0.4, -3.3, 0.12, -6.32, black);
-  [-4, -2.6].forEach((x) => box(solid, 0.07, 1.1, 0.4, x, 0.6, -6.32, black));
+  box(solid, 1.5, 0.07, 0.4, -3.3, 0.62, -6.32 - PATIO, black);
+  box(solid, 1.5, 0.07, 0.4, -3.3, 0.12, -6.32 - PATIO, black);
+  [-4, -2.6].forEach((x) => box(solid, 0.07, 1.1, 0.4, x, 0.6, -6.32 - PATIO, black));
   for (let i = 0; i < 4; i++) {
     const x = -3.82 + i * 0.35;
-    box(solid, 0.09, 0.62, 0.12, x, 0.95, -6.36, cream, 0.03);
-    box(solid, 0.1, 0.2, 0.13, x, 0.86, -6.36, tint(TEAM_HEX.orange), 0.03);
-    box(solid, 0.07, 0.08, 0.2, x, 0.78, -6.28, black);
-    glow.add(place(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 10), x, 1.29, -6.36), tint(TEAM_HEX.orange, 1.9));
+    box(solid, 0.09, 0.62, 0.12, x, 0.95, -6.36 - PATIO, cream, 0.03);
+    box(solid, 0.1, 0.2, 0.13, x, 0.86, -6.36 - PATIO, tint(TEAM_HEX.orange), 0.03);
+    box(solid, 0.07, 0.08, 0.2, x, 0.78, -6.28 - PATIO, black);
+    glow.add(place(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 10), x, 1.29, -6.36 - PATIO), tint(TEAM_HEX.orange, 1.9));
   }
 
   // ---------- somewhere to watch from, and palms ----------
@@ -351,7 +359,7 @@ export function buildBackyard(): BackyardHandle {
     box(solid, 0.4, 0.07, 6.4, x, y, MID_Z, tint(0xa06f45));
     [-3, -1, 1, 3].forEach((dz) => box(solid, 0.3, y - 0.03, 0.08, x, y / 2 + 0.03, MID_Z + dz, black));
   });
-  [[LEFT + 0.4, -17.9, 3.7], [RIGHT - 0.4, -17.7, 4.1], [LEFT + 0.4, -6.4, 3.4], [RIGHT - 0.4, -6.2, 3.6]].forEach(([x, z, h]) =>
+  [[LEFT + 0.4, -17.9, 3.7], [RIGHT - 0.4, -17.7, 4.1], [LEFT + 0.4, -6.4, 3.4], [RIGHT - 0.4, -6.2, 3.6]].map(([x, z, h]) => [x, z - PATIO, h]).forEach(([x, z, h]) =>
     palm(rand, solid, green, x, z, h, 0.5)
   );
 
@@ -439,5 +447,7 @@ export function buildBackyard(): BackyardHandle {
   };
   const door = touch(DOOR.x1 - DOOR.x0, DOOR.top, 0.3, DOOR_X, DOOR.top / 2, -3.76);
   const gate = touch(GATE_R * 2 + 0.4, 2.7, 0.5, DOOR_X, 1.35, GATES[0].z);
-  return { group, facade, door, gate };
+  const patio = buildPatio();
+  group.add(patio.group);
+  return { group, facade, door, gate, patio };
 }
