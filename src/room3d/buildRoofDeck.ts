@@ -20,7 +20,7 @@ export interface RoofDeckHandle {
   bar: THREE.Object3D;
 }
 
-/** A deck on the roof with a big sofa facing the back, over the river and the field, a bar at the front, and steps up to it from the loft. */
+/** A deck on the roof with a big sofa facing the back, over the pool and the field, a bar at the front, and steps up to it from the loft. */
 export function buildRoofDeck(): RoofDeckHandle {
   const top = new THREE.Group();
   const steps = new THREE.Group();
