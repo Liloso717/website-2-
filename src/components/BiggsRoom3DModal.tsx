@@ -50,9 +50,7 @@ import type {
   StudioSet,
   VillaPlace,
   VillaView,
-  TimeOfDayMode,
   VillaPage,
-  WeatherMode,
 } from '../room3d/types';
 import {
   MUSEUM_PHOTOS,
@@ -312,22 +310,6 @@ const OUTFIT_ITEMS: { id: BiggsOutfitId; label: string; dot: string }[] = [
   { id: 'cream-denim', label: 'Cream Fit', dot: '#e9d8bc' },
   { id: 'biggs-717', label: '717 Set', dot: '#d92838' },
 ];
-
-const TIME_ORDER: TimeOfDayMode[] = ['live', 'morning', 'afternoon', 'sunset', 'night'];
-const TIME_LABELS: Record<TimeOfDayMode, string> = {
-  live: 'Live',
-  morning: 'Morning',
-  afternoon: 'Day',
-  sunset: 'Sunset',
-  night: 'Night',
-};
-
-const WEATHER_ORDER: WeatherMode[] = ['clear', 'cloudy', 'rain'];
-const WEATHER_LABELS: Record<WeatherMode, string> = {
-  clear: 'Clear',
-  cloudy: 'Cloudy',
-  rain: 'Rain',
-};
 
 /** Each page keeps the look it has elsewhere on the site */
 const PAGES: Record<VillaPage, { title: string; className: string }> = {
@@ -608,7 +590,6 @@ export function BiggsRoom3DModal({
   const [placesOn, setPlacesOn] = useState<'globe' | 'map'>('globe');
   /** What the telescope on the roof is on, or null when nobody's looking through it */
   const [cityAt, setCityAt] = useState<string | null>(null);
-  const [cityNight, setCityNight] = useState(false);
   const [tourPins, setTourPins] = useState<StickyNotePin[]>([]);
   const tourPinsRef = useRef(tourPins);
   tourPinsRef.current = tourPins;
@@ -636,7 +617,7 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(8);
     setPlacesOpen(false);
     setCityAt(id);
-    setCityNight(controllerRef.current?.seeCity(id) ?? false);
+    controllerRef.current?.seeCity(id);
   };
   const leaveCity = () => {
     onTriggerHaptic?.(6);
@@ -858,8 +839,6 @@ export function BiggsRoom3DModal({
 
   const [activityMode, setActivityMode] = useState<BiggsActivityMode>('showroom');
   const [outfit, setOutfit] = useState<BiggsOutfitId>('teal-tank');
-  const [timeMode, setTimeMode] = useState<TimeOfDayMode>('afternoon');
-  const [weatherMode, setWeatherMode] = useState<WeatherMode>('clear');
   const [cutaway, setCutaway] = useState(false);
   const [shopTvState, setShopTvState] = useState<ShopTvVisualState>(DEFAULT_SHOP_TV_STATE);
   const shopTvProjectedElRef = useRef<HTMLDivElement | null>(null);
@@ -1371,8 +1350,6 @@ export function BiggsRoom3DModal({
       container,
       initialOutfit: outfit,
       initialActivity: activityMode,
-      initialTime: timeMode,
-      initialWeather: weatherMode,
       initialCutaway: cutaway,
       initialBagCount: getStorefrontBagCount(),
       runtimeSync,
@@ -1889,20 +1866,6 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setOutfit(id);
     const label = OUTFIT_ITEMS.find((o) => o.id === id)?.label ?? id;
     pushToast(`Switched outfit to ${label}`);
-  };
-
-  const handleCycleTime = () => {
-    onTriggerHaptic?.(6);
-    const next = TIME_ORDER[(TIME_ORDER.indexOf(timeMode) + 1) % TIME_ORDER.length];
-    setTimeMode(next);
-    controllerRef.current?.setTimeOfDay(next);
-  };
-
-  const handleCycleWeather = () => {
-    onTriggerHaptic?.(6);
-    const next = WEATHER_ORDER[(WEATHER_ORDER.indexOf(weatherMode) + 1) % WEATHER_ORDER.length];
-    setWeatherMode(next);
-    controllerRef.current?.setWeather(next);
   };
 
   const handleToggleCutaway = () => {
@@ -2616,8 +2579,7 @@ export function BiggsRoom3DModal({
             isDarkSky={isDarkSky}
             glassSurface={glassSurface}
             pillIdle={pillIdle}
-            weatherMode={weatherMode}
-            weatherLabel={WEATHER_LABELS[weatherMode]}
+            skyLabel={snapshot.skyLabel}
             cutaway={cutaway}
             bagCount={bagCount}
             bagDrawerOpen={bagDrawerOpen}
@@ -2638,7 +2600,6 @@ export function BiggsRoom3DModal({
             }
             onOpenCareer={openCareer}
             onToggleCutaway={handleToggleCutaway}
-            onCycleWeather={handleCycleWeather}
             onOpenBag={() => handleOpenShowroomShop('bag')}
             onToggleHudHidden={() => {
               onTriggerHaptic?.(6);
@@ -3637,12 +3598,6 @@ export function BiggsRoom3DModal({
         <CitySheet
           placeId={cityAt}
           onPick={seeCity}
-          night={cityNight}
-          onNight={(night) => {
-            onTriggerHaptic?.(6);
-            setCityNight(night);
-            controllerRef.current?.setCityNight(night);
-          }}
           onTurn={(dx, dy) => controllerRef.current?.turnCity(dx, dy)}
           onZoom={(factor) => controllerRef.current?.zoomCity(factor)}
           onRoom={setCityRoom}
