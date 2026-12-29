@@ -3651,7 +3651,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fromYaw: number;
     vel: THREE.Vector3;
     splashed: boolean;
+    /** Camera mode before the ride, restored after the splash settles */
+    povBack: ShowroomPovMode;
+    /** Smoothed tracking-shot target, camera spot and zoom */
+    camTarget: THREE.Vector3;
+    camPos: THREE.Vector3;
+    camZoom: number;
+    camVel: THREE.Vector3;
   } | null = null;
+  // The ride is filmed from out front, east and above, looking back at the
+  // tall hall: the whole chute, hairpin and bowl stay in shot and he never
+  // slides behind the roof or the museum glass. The near plane sits just in
+  // front of him, so the front glass and facade clip away dollhouse-style.
+  const SLIDE_CAM_DIR = new THREE.Vector3(0.42, 0.34, 1).normalize();
+  const SLIDE_CAM_DIST = 11;
+  const slideCamDesired = new THREE.Vector3();
+  const slideCamLead = new THREE.Vector3();
   let slideGen = 0;
   let trapDoorOpen = 0;
   const setTrapDoor = (open: number) => {
@@ -3669,6 +3684,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     slideGen += 1;
     biggs.root.rotation.x = 0;
     biggs.root.rotation.z = 0;
+    // Hand the camera back clean: orbit on, no dollhouse clipping left over.
+    // Whatever sent him elsewhere frames its own view from here.
+    controls.enabled = povMode === 'third-person';
+    setViewInside(false);
   }
 
   function startSlideRide() {
@@ -3688,6 +3707,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     steering = false;
     roofWalk = null;
     onLedge = false;
+    // Film the ride from outside him, even if he was in his own eyes:
+    // third-person tracking shot for the drop, chute, dive and splash,
+    // then his old camera comes back once he's settled in the bowl.
+    const povBack = povMode;
+    if (isPerspectivePov()) applyPovMode('third-person', false);
+    camTransition = null;
+    thirdPersonZoomTarget = null;
+    followWalk = houseTurned = false;
+    steerFramed = false;
+    controls.enabled = false;
     slideRide = {
       phase: 'step',
       t: 0,
@@ -3696,6 +3725,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       fromYaw: biggs.root.rotation.y,
       vel: new THREE.Vector3(),
       splashed: false,
+      povBack,
+      camTarget: biggs.root.position.clone().add(new THREE.Vector3(0, 0.85, 0)),
+      camPos: camera.position.clone(),
+      camZoom: camera.zoom,
+      camVel: new THREE.Vector3(),
     };
     biggs.playClip('walk', 0.18);
     options.onToast?.('Trap door slide! 🛝');
@@ -3819,18 +3853,56 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (ride.t >= 1) {
         root.position.y = BOWL_LAND.y;
         root.rotation.x = 0;
+        const povBack = ride.povBack;
         slideRide = null;
+        controls.enabled = povMode === 'third-person';
+        // Back to the camera he had before the ride (the in-bowl glide
+        // already landed for third-person; eyes/close views return here)
+        if (povBack !== 'third-person') applyPovMode(povBack, false);
         options.onToast?.('Splash! In the cereal 🥣');
         emitStateSnapshot(true);
       }
     }
 
-    // The house view rides along with him, same angle, no cuts. The settle
-    // hands over to the in-bowl preset glide instead.
-    if (povMode === 'third-person' && !camTransition && slideRide && slideRide.phase !== 'settle') {
-      slidePoint.subVectors(root.position, slidePrev);
-      camera.position.add(slidePoint);
-      controls.target.add(slidePoint);
+    // Cinematic tracking shot: the camera swings out front and follows him
+    // the whole way — trap door, chute, hairpin, launch, dive, splash —
+    // so the ride is never missed. (The old follow just shifted whatever
+    // roof view he had by his movement, which left him behind the house.)
+    // The settle hands over to the in-bowl preset glide instead.
+    if (slideRide && ride.phase !== 'settle') {
+      if (dt > 0) {
+        slideCamLead.subVectors(root.position, slidePrev).divideScalar(dt);
+        ride.camVel.lerp(slideCamLead, Math.min(1, dt * 8));
+      }
+      // Aim at his chest with a little lead room in the direction of travel
+      slideCamLead.copy(ride.camVel).multiplyScalar(0.18);
+      if (slideCamLead.length() > 0.7) slideCamLead.setLength(0.7);
+      slideCamDesired.copy(root.position).add(slideCamLead);
+      slideCamDesired.y += 0.85;
+      ride.camTarget.x = THREE.MathUtils.damp(ride.camTarget.x, slideCamDesired.x, 6, dt);
+      ride.camTarget.y = THREE.MathUtils.damp(ride.camTarget.y, slideCamDesired.y, 6, dt);
+      ride.camTarget.z = THREE.MathUtils.damp(ride.camTarget.z, slideCamDesired.z, 6, dt);
+      // Swing out to the filming spot over the step and drop, then lock on
+      const swing = ride.phase === 'step' || ride.phase === 'drop' ? 2.4 : 8;
+      slideCamDesired.copy(ride.camTarget).addScaledVector(SLIDE_CAM_DIR, SLIDE_CAM_DIST);
+      ride.camPos.x = THREE.MathUtils.damp(ride.camPos.x, slideCamDesired.x, swing, dt);
+      ride.camPos.y = THREE.MathUtils.damp(ride.camPos.y, slideCamDesired.y, swing, dt);
+      ride.camPos.z = THREE.MathUtils.damp(ride.camPos.z, slideCamDesired.z, swing, dt);
+      // Frame him big on a portrait phone without cropping the chute out
+      const portrait = getAspect() < 0.8;
+      const fitZoom = Math.min(
+        (camera.top - camera.bottom) / (portrait ? 6.6 : 5.2),
+        (camera.right - camera.left) / (portrait ? 3.6 : 5.2)
+      );
+      ride.camZoom = THREE.MathUtils.damp(ride.camZoom, fitZoom, 1.8, dt);
+      camera.position.copy(ride.camPos);
+      controls.target.copy(ride.camTarget);
+      camera.zoom = ride.camZoom;
+      // Clip everything more than a body-length in front of him: front
+      // glass, facade and roof edge vanish, he and the chute stay whole
+      camera.near = Math.max(0.1, ride.camPos.distanceTo(ride.camTarget) - 2.3);
+      camera.updateProjectionMatrix();
+      camera.lookAt(ride.camTarget);
     }
   }
 
@@ -9550,7 +9622,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         emitStateSnapshot(true);
       }
     }
-    if (!driving && elevator.phase === 'idle' && !cityWalk && !act && !seat && !satDown && currentFloor === 'downstairs' && !biggsBlend) {
+    if (!driving && elevator.phase === 'idle' && !cityWalk && !act && !seat && !satDown && !slideRide && currentFloor === 'downstairs' && !biggsBlend) {
       const ground = groundAt('downstairs', biggs.root.position.x, biggs.root.position.z);
       if (Math.abs(biggs.root.position.y - ground) > 0.02) biggs.root.position.y = ground;
       if (Math.abs(biggs.root.scale.x - 1) > 0.01) biggs.root.scale.setScalar(1);
@@ -10318,6 +10390,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const indoors = !isOrtho && !inYard() && !onRoof();
         for (let i = 0; i < villa.cornerTv.screenQuads.length; i += 1) {
           const q = villa.cornerTv.screenQuads[i];
+          // The man cave TV only gets Iron Meridian — never the channel picture
+          if (q.room === 'cave') continue;
           if (!tvInView(q.room)) continue;
           if (isOrtho) {
             if (q.normal.dot(tvCamFwd) > -0.14) continue;
