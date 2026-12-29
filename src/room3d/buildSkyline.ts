@@ -12,6 +12,8 @@ import { buildEastBank, CAMPUS, isOpenGround } from './city/eastBank';
 import { buildNorthNashville } from './city/northNashville';
 import { buildLandmarks, buildLandmarkSigns } from './city/landmarks';
 import { buildTransit } from './city/buildTransit';
+import { buildAirportTerminal } from './city/buildAirportTerminal';
+import { buildAirportAirfield } from './city/buildAirportAirfield';
 import { buildCityTraffic, type CityPlayerCar } from './city/buildTraffic';
 import { buildCityFoliage } from './city/buildFoliage';
 import { buildCityStreetscape } from './city/buildStreetscape';
@@ -146,6 +148,10 @@ export function buildSkyline(light = false): SkylineHandle {
   // The Sounds' ballpark, the Courthouse and Bicentennial Mall: their
   // footprints have to be down before the filler and trees are scattered
   buildLandmarks(town);
+  // Reserve the BNA airport footprint so no filler houses or trees spawn there.
+  // grounds, not taken: clear()/foliage respect both, but only taken becomes
+  // driving colliders, and the whole airport must not turn solid.
+  town.grounds.push([1150, -270, 330, 400]);
   const flip = <T,>(list: T[]) => [...list].reverse();
   const edge = (downtown: boolean, inset: number, up: number) => bank(downtown, inset).map(([r, o]) => [r, up, o]);
   town.ribbon(edge(false, 8, WATER - 0.6), edge(false, -3, 0.06), { tone: 0x4a5a2c, kind: GREEN });
@@ -332,6 +338,8 @@ export function buildSkyline(light = false): SkylineHandle {
   const boat = new THREE.Mesh(boatTown.build(), townSkin);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(4700, 64).rotateX(-Math.PI / 2), material(PLAIN_VERTEX, GROUND));
   const transit = buildTransit();
+  const airportTerminal = buildAirportTerminal();
+  const airportAirfield = buildAirportAirfield();
   const traffic = buildCityTraffic(light);
   const foliage = buildCityFoliage(town.taken, town.grounds, light);
   const streetscape = buildCityStreetscape(light);
@@ -344,6 +352,8 @@ export function buildSkyline(light = false): SkylineHandle {
     boat,
     ground,
     transit.group,
+    airportTerminal.group,
+    airportAirfield.group,
     traffic.group,
     foliage.group,
     streetscape.group,
@@ -438,6 +448,8 @@ export function buildSkyline(light = false): SkylineHandle {
       ...spots.map(({ r, o, w, d }) => ({ r, o, halfW: w / 2, halfD: d / 2 })),
       ...town.taken.map(([r, o, halfW, halfD]) => ({ r, o, halfW, halfD })),
       ...transit.colliders,
+      ...airportTerminal.colliders,
+      ...airportAirfield.colliders,
       // Curbside parked traffic is solid too
       ...traffic.parkedColliders,
     ],
@@ -452,6 +464,7 @@ export function buildSkyline(light = false): SkylineHandle {
       uniforms.time.value = performance.now() / 1000;
       sail(uniforms.time.value);
       transit.update(uniforms.time.value);
+      airportAirfield.update(uniforms.lamps.value);
       traffic.update(uniforms.time.value, uniforms.lamps.value, player);
       foliage.update(uniforms.lamps.value, uniforms.sunlight.value, uniforms.ambient.value);
       streetscape.update(uniforms.time.value, uniforms.lamps.value);

@@ -79,6 +79,12 @@ const CROSS_NAMES: Record<number, string> = {
 function streetName(a: Spot, b: Spot): string | null {
   const dr = Math.abs(b[0] - a[0]);
   const d0 = Math.abs(b[1] - a[1]);
+  // Murfreesboro Pike runs diagonal off the grid toward the airport
+  const midR = (a[0] + b[0]) / 2;
+  const midO = (a[1] + b[1]) / 2;
+  if (dr > 20 && d0 > 20 && midR > 760 && midR < 950 && midO > -230 && midO < -80) return 'Murfreesboro Pike';
+  // The airport loop, spurs and terminal drive (axis-aligned, so before the grid names)
+  if (Math.min(a[0], b[0]) >= 930 && Math.max(a[1], b[1]) < -120) return 'Airport Drive';
   if (dr < 1 && d0 > 1) return AVENUE_NAMES[Math.round(a[0])] ?? null;
   if (d0 < 1 && dr > 1) return CROSS_NAMES[Math.round(a[1])] ?? null;
   // The elevator tunnel / riverfront connector
