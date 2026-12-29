@@ -3,15 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   Aperture,
   Building2,
-  Crown,
   Disc3,
   Calendar,
   CalendarDays,
-  ChevronDown,
   Gamepad2,
   Gift,
   Inbox,
@@ -20,7 +18,6 @@ import {
   UserCheck,
   Mail,
   Map as MapIcon,
-  Menu,
   MessageSquarePlus,
   Trophy,
   ShoppingBag,
@@ -29,11 +26,6 @@ import { ModalType } from '../types';
 import { DEFAULT_SOUNDCLOUD_CATALOG_COUNT } from '../data/featuredTrackStub';
 import { ToyIconPlate, ToyTone } from './ToyIconPlate';
 import { PWAInstallButton } from './PWAInstallButton';
-import {
-  getUnifiedBagCount,
-  STOREFRONT_BAG_UPDATED_EVENT,
-} from '../dressup/utils/storefrontBag';
-import { LOCKER_UPDATED_EVENT } from '../utils/shopLater';
 
 interface TopHeaderProps {
   mobileMenuOpen: boolean;
@@ -71,20 +63,6 @@ export const TopHeader = React.memo(function TopHeader({
   onTriggerHaptic,
 }: TopHeaderProps) {
   const totalCatalogCount = totalCatalogTracks || DEFAULT_SOUNDCLOUD_CATALOG_COUNT;
-  const [bagCount, setBagCount] = useState<number>(() => getUnifiedBagCount());
-
-  useEffect(() => {
-    const syncBagCount = () => setBagCount(getUnifiedBagCount());
-    syncBagCount();
-    window.addEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBagCount);
-    window.addEventListener(LOCKER_UPDATED_EVENT, syncBagCount);
-    window.addEventListener('storage', syncBagCount);
-    return () => {
-      window.removeEventListener(STOREFRONT_BAG_UPDATED_EVENT, syncBagCount);
-      window.removeEventListener(LOCKER_UPDATED_EVENT, syncBagCount);
-      window.removeEventListener('storage', syncBagCount);
-    };
-  }, []);
 
   // Close dropdown on Escape key
   useEffect(() => {
@@ -209,12 +187,12 @@ export const TopHeader = React.memo(function TopHeader({
           pointerEvents: !mobileMenuOpen && heroScrollOpacity < 0.15 ? 'none' : 'auto',
         }}
       >
-        {/* Zone 1: Compact Brand Wordmark + Stacked Tagline */}
+        {/* Zone 1: Compact Brand Wordmark */}
         <button
           type="button"
-          title="Thewclubbiggs® — Official Site"
+          title="Thewclubbiggs® — Open 3D House"
           className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 flex-1 overflow-hidden bg-transparent border-0 py-0.5 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
-          onClick={() => onNavigate('bio')}
+          onClick={() => onNavigate('room')}
         >
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0 group-hover:scale-105 transition-transform">
             <img
@@ -238,7 +216,7 @@ export const TopHeader = React.memo(function TopHeader({
           </span>
         </button>
 
-        {/* Zone 2: Owner Inbox (when signed in as Owner), Map, Bag, Profile & Menu */}
+        {/* Zone 2: Owner Inbox (only when signed in as Owner) & optional PWA install */}
         <div className="flex items-center gap-1 sm:gap-1.5 z-20 shrink-0">
           {isOwnerAdmin && onOpenOwnerInbox && (
             <button
@@ -268,105 +246,6 @@ export const TopHeader = React.memo(function TopHeader({
           <div className="hidden md:flex items-center">
             <PWAInstallButton variant="header" />
           </div>
-
-          {onOpenIndex && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenIndex();
-                onTriggerHaptic(8);
-              }}
-              aria-label="Open Site Map"
-              title="Site Map"
-              className="h-9 min-w-[36px] px-2.5 rounded-full bg-white/12 hover:bg-white/22 border border-white/20 text-white text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-            >
-              <MapIcon className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.3} />
-              <span className="hidden min-[480px]:inline">Map</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              if (onOpenBag) {
-                onOpenBag();
-              } else {
-                onNavigate('shop');
-              }
-              onTriggerHaptic(8);
-            }}
-            aria-label={bagCount > 0 ? `Open Bag (${bagCount} item${bagCount === 1 ? '' : 's'})` : 'Open Bag'}
-            title={bagCount > 0 ? `Bag (${bagCount})` : 'Bag'}
-            className="toy-btn toy-brown h-9 min-w-[36px] px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-          >
-            <ShoppingBag className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.4} />
-            <span>Bag</span>
-            {bagCount > 0 && (
-              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#34C786] text-[#063B24] border border-[#063B24]/25 text-[11px] font-mono font-extrabold inline-flex items-center justify-center leading-none tabular-nums shadow-xs">
-                {bagCount > 99 ? '99+' : bagCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('profile')}
-            aria-label={
-              profileDisplayName
-                ? `Open ${profileDisplayName} Profile`
-                : 'Open Profile & Optional Membership'
-            }
-            title={
-              profileDisplayName
-                ? `Profile · ${profileDisplayName}`
-                : 'Profile & optional Paid Member Sign Up'
-            }
-            className="toy-btn toy-navy h-9 w-9 p-0 sm:w-auto sm:pl-1.5 sm:pr-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-          >
-            {profileAvatarUrl ? (
-              <img
-                src={profileAvatarUrl}
-                alt={profileDisplayName || 'Profile'}
-                decoding="async"
-                className="w-5 h-5 rounded-full object-cover border border-white/40 shrink-0"
-              />
-            ) : (
-              <span className="w-5 h-5 rounded-full bg-[#EE6B20] flex items-center justify-center shrink-0">
-                {isOfficialMember ? (
-                  <Crown className="w-3 h-3 text-white" strokeWidth={2.4} />
-                ) : (
-                  <User className="w-3 h-3 text-white" strokeWidth={2.4} />
-                )}
-              </span>
-            )}
-            <span className="hidden sm:inline max-w-[92px] truncate">
-              {profileDisplayName ? profileDisplayName : 'Profile'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMobileMenuOpen((prev) => !prev);
-              onTriggerHaptic(8);
-            }}
-            aria-haspopup="menu"
-            aria-expanded={mobileMenuOpen}
-            aria-controls="universal-navigation-drawer"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            title="Menu"
-            className="toy-btn toy-orange h-9 min-w-[36px] px-2.5 rounded-full text-[13px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
-          >
-            <Menu className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={2.5} />
-            <span className="hidden min-[390px]:inline">Menu</span>
-            <ChevronDown
-              className={`w-3 h-3 text-white/90 shrink-0 transition-transform duration-150 ${
-                mobileMenuOpen ? 'rotate-180' : 'rotate-0'
-              }`}
-              strokeWidth={2.6}
-            />
-          </button>
         </div>
       </header>
 

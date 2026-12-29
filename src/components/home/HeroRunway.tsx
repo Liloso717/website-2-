@@ -1,16 +1,6 @@
 import type { Dispatch, SetStateAction, RefObject } from 'react';
 import { motion } from 'motion/react';
-import {
-  Aperture,
-  Building2,
-  Calendar,
-  CalendarDays,
-  Check,
-  Disc3,
-  ShoppingBag,
-  Trophy,
-  UserCheck,
-} from 'lucide-react';
+import { ArrowRight, Building2, Check } from 'lucide-react';
 import { BIZ_CONTACT } from '../../services/community';
 import type { ModalType } from '../../types';
 import { HeroTypewriterText } from '../HeroTypewriterText';
@@ -29,64 +19,6 @@ export interface HeroRunwayProps {
   pillsVisible: boolean;
   setOpenBagDrawerOnShop: Dispatch<SetStateAction<boolean>>;
 }
-
-interface HeroButtonItem {
-  id: Exclude<ModalType, null>;
-  label: string;
-  toneClass: string;
-  Icon: typeof ShoppingBag;
-}
-
-const HERO_COLORFUL_BUTTONS: HeroButtonItem[] = [
-  {
-    id: 'bio',
-    label: 'Artist Bio',
-    toneClass: 'toy-teal',
-    Icon: UserCheck,
-  },
-  {
-    id: 'music',
-    label: 'Stream Music',
-    toneClass: 'toy-orange',
-    Icon: Disc3,
-  },
-  {
-    id: 'calendar',
-    label: 'Live Calendar',
-    toneClass: 'toy-tan',
-    Icon: CalendarDays,
-  },
-  {
-    id: 'shop',
-    label: 'Merch',
-    toneClass: 'toy-sand',
-    Icon: ShoppingBag,
-  },
-  {
-    id: 'Lookbook',
-    label: 'Photo & Visuals',
-    toneClass: 'toy-brown',
-    Icon: Aperture,
-  },
-  {
-    id: 'room',
-    label: '3D House',
-    toneClass: 'toy-turquoise',
-    Icon: Building2,
-  },
-  {
-    id: 'club',
-    label: 'The WClub Biggs VIP',
-    toneClass: 'toy-turquoise',
-    Icon: Trophy,
-  },
-  {
-    id: 'tour',
-    label: 'Book Me',
-    toneClass: 'toy-copper',
-    Icon: Calendar,
-  },
-];
 
 export function HeroRunway({
   copiedKey,
@@ -173,7 +105,7 @@ export function HeroRunway({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.46, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-            className="text-white/85 mb-3 sm:mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] max-w-[32ch]"
+            className="text-white/85 mb-4 sm:mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] max-w-[32ch]"
             style={{
               fontSize: 'clamp(12px, 3vw, 15.5px)',
               lineHeight: 1.45,
@@ -183,7 +115,7 @@ export function HeroRunway({
             <HeroTypewriterText text={heroPrompt} speed={38} startDelay={600} />
           </motion.p>
 
-          {/* Colorful Glossy Main Page Buttons */}
+          {/* Single Primary CTA — Enter the 3D House */}
           <motion.div
             data-no-scrub
             initial={{ opacity: 0, y: 12 }}
@@ -192,22 +124,20 @@ export function HeroRunway({
               y: pillsVisible ? (1 - heroScrollOpacity) * -8 : 10,
             }}
             transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-            className="pt-0.5 flex flex-wrap items-center gap-1.5 sm:gap-2"
+            className="pt-0.5 flex items-center"
           >
-            {HERO_COLORFUL_BUTTONS.map(({ id, label, toneClass, Icon }) => (
-              <button
-                key={`${id}-${label}`}
-                type="button"
-                onClick={() => {
-                  setOpenBagDrawerOnShop(false);
-                  handleNavClick(id);
-                }}
-                className={`toy-btn ${toneClass} min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3.5 rounded-full text-[13px] sm:text-[13px] font-bold tracking-tight inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
-                <span>{label}</span>
-              </button>
-            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setOpenBagDrawerOnShop(false);
+                handleNavClick('room');
+              }}
+              className="toy-btn toy-turquoise min-h-[46px] sm:min-h-[50px] px-5 sm:px-6 rounded-full text-[14px] sm:text-[15px] font-bold tracking-tight inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3E4CD]"
+            >
+              <Building2 className="w-4 h-4 shrink-0" strokeWidth={2.4} />
+              <span>3D House</span>
+              <ArrowRight className="w-4 h-4 shrink-0 opacity-90" strokeWidth={2.4} />
+            </button>
           </motion.div>
 
           {/* Copied Notification Toast */}

@@ -197,7 +197,6 @@ import type {
 import { HeroTurntableStage, HERO_START_ANGLE_DEG } from './components/HeroTurntableStage';
 import { HeroPaparazziOverlay } from './components/HeroPaparazziOverlay';
 import { DataSaverToggle, HeroZoomPill, MusicToast } from './hero/HeroOverlayControls';
-import { GooeyMenu } from './components/dissolve/gooey-menu';
 import { ToyTone } from './components/ToyIconPlate';
 import { ModalContentReveal } from './components/ModalStagger';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
@@ -392,7 +391,6 @@ export default function App() {
   );
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [gooeyMenuOpen, setGooeyMenuOpen] = useState(false);
   const [fanChatOpen, setFanChatOpen] = useState(false);
   const [siteSearchOpen, setSiteSearchOpen] = useState(false);
   const [memberProfile, setMemberProfile] = useState<MemberEnrollment | null>(() =>
@@ -629,7 +627,6 @@ export default function App() {
         setSharedPublicProfile(null);
       }
       setMobileMenuOpen(false);
-      setGooeyMenuOpen(false);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -4141,51 +4138,6 @@ export default function App() {
     openBookMe();
   }, [triggerHaptic, openBookMe]);
 
-  const gooeyExploreAction = useMemo(
-    () => ({
-      label: 'Explore',
-      activeLabel: 'Close',
-      toggleMenu: true,
-    }),
-    []
-  );
-
-  const gooeyMenuItems = useMemo(
-    () => [
-      {
-        icon: <Search className="w-3.5 h-3.5" strokeWidth={2.3} />,
-        label: 'Search',
-        tone: 'brown' as const,
-        onPress: () => setSiteSearchOpen(true),
-      },
-      {
-        icon: <Gamepad2 className="w-3.5 h-3.5" strokeWidth={2.3} />,
-        label: 'Games & Quests',
-        tone: 'copper' as const,
-        onPress: () => handleNavClick('games'),
-      },
-      {
-        icon: <Mail className="w-3.5 h-3.5" strokeWidth={2.3} />,
-        label: 'Newsletter',
-        tone: 'tan' as const,
-        onPress: () => handleNavClick('newsletter'),
-      },
-      {
-        icon: <MessageCircle className="w-3.5 h-3.5" strokeWidth={2.3} />,
-        label: 'AI Chat',
-        tone: 'teal' as const,
-        onPress: () => setFanChatOpen(true),
-      },
-      {
-        icon: <Menu className="w-3.5 h-3.5" strokeWidth={2.4} />,
-        label: 'Menu',
-        tone: 'orange' as const,
-        onPress: () => setMobileMenuOpen(true),
-      },
-    ],
-    [handleNavClick]
-  );
-
   const handleCollabSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!collabForm.name || !collabForm.email || !collabForm.message || submittingCollab) return;
@@ -5768,17 +5720,6 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* STREAMLINED DISSOLVE GOOEY MENU — SORTED CORE ACTIONS + EXPLORE ALL DIRECTORY ABOVE */}
-      <GooeyMenu
-        open={gooeyMenuOpen}
-        onOpenChange={setGooeyMenuOpen}
-        hidden={Boolean(activeModal || pendingBooking || sharedProfileSlug || sharedPublicProfile || mobileMenuOpen || feedbackDialogOpen || fanChatOpen || siteSearchOpen || siteIndexOpen)}
-        buttonSize={44}
-        itemSize={34}
-        onTriggerHaptic={triggerHaptic}
-        exploreAllAction={gooeyExploreAction}
-        items={gooeyMenuItems}
-      />
       <StationPlayer inHouse={activeModal === 'room'} covered={activeModal === 'room' && roomPanelOpen} />
       {/* FLOATING CLASSIC IPOD PLAYER PINNED TO BOTTOM OF SCREEN (LAZY-LOADED AFTER FIRST SCREEN) */}
       {ipodDeferredReady && (
