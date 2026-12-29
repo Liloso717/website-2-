@@ -310,6 +310,10 @@ export interface VillaSceneController {
   playRadio: () => void;
   takeOutPhone: () => void;
   putAwayPhone: () => void;
+  /** Big square TV remote out in his hand, camera in his POV looking down at it */
+  takeOutRemote: () => void;
+  putAwayRemote: () => void;
+  pressRemoteButton: (index: number) => void;
   /** Biggs heads to his 2F Studio PC; onPcReady fires once he's seated at the glowing WClubBiggs VIP monitor. */
   openStudioPc: () => void;
   closeStudioPc: () => void;
@@ -3002,6 +3006,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** He stays sat down for his phone */
   const onASeat = () => (seat !== null && seat.part !== 'off') || (act === null && activePose === 'lounge' && waypoints.length === 0);
 
+  function takeOutRemote() {
+    if (driving || slideRide || cityWalk) return;
+    releasePhone();
+    remoteOut = true;
+    // His POV: camera glides in over his shoulder looking down at the remote in his hand
+    if (povMode === 'third-person') focusOnHands(getAspect() < 0.85 ? 1.15 : 1.7, 0.22, 0);
+  }
+  function putAwayRemote() {
+    remoteOut = false;
+  }
   function takeOutPhone() {
     if (activeAudioInteraction) applyAudioInteraction(null);
     cancelPendingPickup();
@@ -3412,7 +3426,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     asked = item;
     askedUntil = performance.now() + seconds * 1000;
   };
+  let remoteOut = false;
   const inHand = (): HandItem | null => {
+    if (remoteOut && !driving && !slideRide && !usingPhone) return 'remote';
     if (cardTrip) return 'card';
     if (act && !roofWalk) return act.step >= STUDIO_SETS[act.set].moves.length ? STUDIO_SETS[act.set].holds ?? null : null;
     if (asked && performance.now() < askedUntil && currentFloor !== 'stairs') return asked;
@@ -11086,6 +11102,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     setCourses: villa.library.setCourses,
     takeOutPhone,
+    takeOutRemote,
+    putAwayRemote,
+    pressRemoteButton: (index: number) => biggs.pressRemoteButton(index),
     putAwayPhone: () => {
       if (!usingPhone && phoneWait === null) return;
       releasePhone();

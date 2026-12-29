@@ -101,6 +101,8 @@ export interface BiggsCharacterHandle {
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
   /** Something in his right hand while he does whatever he's doing: he sips the drink, points the remote, sings into the mic */
   setHandItem: (item: HandItem | null) => void;
+  /** His thumb presses a button on the big square remote (0-14, row-major) */
+  pressRemoteButton: (index: number) => void;
   /** He opens another bottle, when it's the drink he's holding */
   freshBottle: () => void;
   /** Called each time he finishes a drink and the energy hits */
@@ -1278,7 +1280,9 @@ export function buildBiggsCharacter(
   };
 
   // One-handed things. They ride with his chest and his right arm goes to them
-  const { props: handProps, cap: bottleCap } = buildHandProps();
+  const { props: handProps, cap: bottleCap, remoteButtons } = buildHandProps();
+  let remotePressT = 0;
+  let remotePressIdx = -1;
   const bursts = buildDrinkBursts();
   root.add(bursts.bolts);
   torso.add(bursts.drops);
@@ -1369,9 +1373,14 @@ export function buildBiggsCharacter(
         solveTwoBoneArm(armR, forearmR, otherAt.sub(armR.position), otherHand, 1);
       }
     } else if (handShown === 'remote') {
-      const press = Math.max(0, Math.sin(elapsed * 0.9)) ** 24;
-      prop.position.set(-0.15, 0.2, 0.33 + press * 0.02);
-      prop.rotation.set(1.16 + press * 0.12, 0, 0.05);
+      // Idle pointing, plus a real thumb press when a button is tapped
+      remotePressT = Math.max(0, remotePressT - dt * 3.2);
+      const press = Math.max(Math.max(0, Math.sin(elapsed * 0.9)) ** 24, Math.sin(remotePressT * Math.PI));
+      prop.position.set(-0.15, 0.22, 0.33 + press * 0.025);
+      prop.rotation.set(1.05 + press * 0.16, 0, 0.05);
+      remoteButtons.forEach((mat, i) => {
+        mat.emissiveIntensity = i === remotePressIdx && remotePressT > 0 ? 1.6 : i < 3 ? 0.5 : 0.12;
+      });
     } else if (handShown === 'card') {
       const back = Math.max(0, -flick);
       const out = Math.max(0, flick);
@@ -3371,6 +3380,7 @@ export function buildBiggsCharacter(
     setHeldProp,
     setPhonePosts: phone.setPosts,
     setHandItem,
+    pressRemoteButton: (index: number) => { remotePressIdx = index; remotePressT = 1; },
     freshBottle,
     onCharged: (then) => {
       whenCharged = then;

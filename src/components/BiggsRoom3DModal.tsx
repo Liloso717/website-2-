@@ -842,7 +842,7 @@ export function BiggsRoom3DModal({
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
   }, [fullPanelOpen, onFullPanelChange]);
-  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || shopTvOpen || squadBattleOpen || ironMeridianOpen;
+  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen; // TV remote stays live: you watch his thumb press the big square remote
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
   }, [pauseVillaScene]);
@@ -1019,6 +1019,11 @@ export function BiggsRoom3DModal({
   // In a car, on the elevator, or out in Nashville: the house TV remote and
   // its sound stay in the house (ShopTvRemoteModal pauses + mutes itself)
   const awayFromHouse = Boolean(snapshot.awayFromHouse || snapshot.driving || snapshot.cityWalk);
+  // Remote open = big square remote in his hand, camera in his POV; close pockets it
+  useEffect(() => {
+    if (shopTvOpen && !awayFromHouse) controllerRef.current?.takeOutRemote();
+    else controllerRef.current?.putAwayRemote();
+  }, [shopTvOpen, awayFromHouse]);
   useEffect(() => {
     if (!awayFromHouse) return;
     setActiveExhibit((prev) =>
@@ -3437,6 +3442,9 @@ export function BiggsRoom3DModal({
         onOpen={openShopTvRemote}
         onClose={closeExhibit}
         onTriggerHaptic={onTriggerHaptic}
+        onRemotePress={(index) => controllerRef.current?.pressRemoteButton(index)}
+        showIronMeridian={onManCaveSofa}
+        onPickIronMeridian={() => { closeExhibit(); playIronMeridian(); }}
       />
       </Suspense>
 
