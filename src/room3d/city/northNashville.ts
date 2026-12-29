@@ -3,12 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { seeded } from '../../squads/shapes';
 import { JEFFERSON } from './river';
 import { BANDS, FIELD, GLASS, GREEN, LIGHT, NEON, SEATS, SOLID, type Skin, type Town } from './town';
 
 const BRICKS = [0x8f4a36, 0x7a4032, 0xa25c43, 0x9c7a5a, 0xb9a184, 0x6f3b30];
 const PAINTS = [0xe2572b, 0xf0b429, 0x2a9d8f, 0x3a6ea5, 0x8e4a9e, 0xd1345b];
 const STONE = 0xe6dfd0;
+// The houses round Fisk and Jefferson: quiet paint and brick, dark roofs, the odd bright door
+const SIDINGS = [0xd8cfbc, 0xb7c0ae, 0x9fb4c0, 0xd9c08a, 0xc4a189, 0xa8b8a4, 0xd3b8a6, 0xe4ded2, 0x96503c, 0x8a4a38];
+const ROOF_TONES = [0x4c4640, 0x5d5148, 0x6b4a3a, 0x555c60, 0x74584a, 0x3f4448];
+const DOORS = [0x7a2e2a, 0x2e5a5c, 0x2c3e63, 0xb07d2b, 0x4a5d3a];
+const LEAVES = [0x4d6b2c, 0x5b7a33, 0x3f5c27, 0x6b8238];
 
 /** Brick with white bands round it at every floor, the way both campuses build */
 function banded(town: Town, r: number, o: number, w: number, d: number, tall: number, floors: number, tone: number, bay = 3.4) {
@@ -166,9 +172,84 @@ function tennesseeState(town: Town) {
   town.grounds.push([r, o + 30, 235, 100]);
 }
 
+/**
+ * One house on its lot, front porch facing `face` (+1 out, -1 back toward the house): walls with windows in them, a
+ * pitched roof with the gable ends in the wall's own color, a porch on posts, sometimes a chimney and a yard tree.
+ * All of it goes in the town's one merged shape, so a street of them costs no extra draw calls.
+ */
+function house(town: Town, rand: () => number, r: number, o: number, face: number) {
+  const pick = (list: number[]) => list[Math.floor(rand() * list.length)];
+  const w = 9.5 + rand() * 2.5;
+  const d = 9 + rand() * 3;
+  const eaves = (rand() > 0.45 ? 2 : 1) * 3.1 + 0.5;
+  const ridge = eaves + 2.2 + rand() * 1.3;
+  const wall: Skin = { tone: pick(SIDINGS), bay: 2.6, floor: 3.1 };
+  const roof: Skin = { tone: pick(ROOF_TONES), kind: SOLID };
+  town.box(r, o, w, d, 0, eaves, wall, { roof: null });
+  // The roof, a little overhang all round. Half of them gable-end to the street, shotgun style, half side-on
+  const [l, rr, f, b] = [r - w / 2 - 0.5, r + w / 2 + 0.5, o - d / 2 - 0.5, o + d / 2 + 0.5];
+  if (rand() > 0.5) {
+    town.facet([[rr, eaves, f], [rr, eaves, b], [r, ridge, b], [r, ridge, f]], roof);
+    town.facet([[l, eaves, b], [l, eaves, f], [r, ridge, f], [r, ridge, b]], roof);
+    town.facet([[l, eaves, f], [rr, eaves, f], [r, ridge, f]], wall);
+    town.facet([[rr, eaves, b], [l, eaves, b], [r, ridge, b]], wall);
+  } else {
+    town.facet([[l, eaves, f], [rr, eaves, f], [rr, ridge, o], [l, ridge, o]], roof);
+    town.facet([[rr, eaves, b], [l, eaves, b], [l, ridge, o], [rr, ridge, o]], roof);
+    town.facet([[rr, eaves, f], [rr, eaves, b], [rr, ridge, o]], wall);
+    town.facet([[l, eaves, b], [l, eaves, f], [l, ridge, o]], wall);
+  }
+  if (rand() > 0.55) town.box(r + (rand() > 0.5 ? 1 : -1) * w * 0.28, o - face * d * 0.18, 0.85, 0.85, ridge - 1.6, ridge + 0.9, { tone: pick(BRICKS), kind: SOLID });
+  // The porch: a slab to sit on, a flat roof on posts, and the front door behind it
+  const front = o + face * (d / 2);
+  const porchW = w * (0.6 + rand() * 0.4);
+  const porchR = r + (rand() - 0.5) * (w - porchW);
+  town.box(porchR, front + face * 1.2, porchW, 2.4, 0, 0.35, { tone: 0xb9b2a4, kind: SOLID });
+  town.box(porchR, front + face * 1.25, porchW + 0.4, 2.7, 2.72, 2.95, roof, { under: true });
+  for (const side of [-1, 1]) town.box(porchR + side * (porchW / 2 - 0.35), front + face * 2.25, 0.2, 0.2, 0.35, 2.72, { tone: STONE, kind: SOLID }, { roof: null });
+  town.box(porchR + (rand() - 0.5) * porchW * 0.5, front + face * 0.08, 1.15, 0.16, 0.35, 2.5, { tone: pick(DOORS), kind: SOLID }, { roof: null });
+  // A tree in the front yard, more often than not
+  if (rand() > 0.35) {
+    const [tr, to] = [r + (rand() - 0.5) * w * 1.5, front + face * (4.6 + rand() * 2.2)];
+    const leaf: Skin = { tone: pick(LEAVES), kind: GREEN };
+    town.box(tr, to, 0.35, 0.35, 0, 2.4, { tone: 0x5a4632, kind: SOLID }, { roof: null });
+    town.round(tr, to, 2.3 + rand(), 2.3 + rand(), 2.2, 5.8 + rand() * 2, leaf, { sides: 7, a2: 0.5, b2: 0.5, roof: leaf, under: true });
+  }
+}
+
+/**
+ * The neighborhood round Fisk and Jefferson Street: rows of houses fronting the cross streets, block by block on the
+ * city's 78-metre grid. Claiming each block as grounds keeps the generic filler blocks out of it, so these replace
+ * them. Rows stop where the interstate, the football ground and Fisk itself start. Its own seeded numbers, so the
+ * houses don't shift the numbers the rest of the city is scattered by.
+ */
+function houses(town: Town) {
+  const rand = seeded(717);
+  // [block centre right, block centre out, rows: both sides of the block, or just one side of it]
+  const blocks: [number, number, 'both' | 'south' | 'north'][] = [];
+  for (const r of [813, 891]) for (const o of [827, 877, 955, 1033, 1111]) blocks.push([r, o, 'both']);
+  for (const r of [813, 891]) blocks.push([r, 1189, 'south'], [r, 1267, 'north'], [r, 1345, 'south']);
+  for (const o of [827, 877, 955, 1345]) blocks.push([1125, o, 'both']);
+  blocks.push([1125, 1033, 'south'], [1125, 1267, 'north'], [1125, 1423, 'south']);
+  for (const r of [1203, 1281]) {
+    for (const o of [827, 877, 955, 1033, 1111, 1345]) blocks.push([r, o, 'both']);
+    blocks.push([r, 1189, 'south'], [r, 1267, 'north'], [r, 1423, 'south']);
+  }
+  for (const [br, bo, rows] of blocks) {
+    town.grounds.push([br, bo, 34, 34]);
+    for (const face of rows === 'both' ? [-1, 1] : [rows === 'south' ? -1 : 1]) {
+      for (let i = 0; i < 4; i += 1) {
+        if (rand() < 0.06) continue; // the odd empty lot
+        house(town, rand, br - 22.5 + i * 15 + (rand() - 0.5) * 2.4, bo + face * (20.5 + (rand() - 0.5) * 1.6), face);
+      }
+    }
+  }
+}
+
 /** Up Jefferson Street from the river: the shops and clubs, Fisk, then Tennessee State at the end of it */
 export function buildNorthNashville(town: Town, rand: () => number) {
   jeffersonStreet(town, rand);
   fisk(town);
   tennesseeState(town);
+  houses(town);
 }

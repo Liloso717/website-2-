@@ -4,7 +4,6 @@
  */
 
 import * as THREE from 'three';
-import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 /** White marble with grey and gold veins. It repeats without a seam; bump ?v= if it's ever remade */
 const MARBLE = '/assets/villa/marble.webp?v=1';
@@ -87,7 +86,8 @@ float slabHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.545
     (tex: THREE.Texture) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.anisotropy = isMobileOrLowMemDevice() ? 4 : 8;
+      // Floors are nearly always seen at a slant, so keep the veins sharp across the room, phone included
+      tex.anisotropy = 8;
       picture.value = tex;
       blank.dispose();
     },

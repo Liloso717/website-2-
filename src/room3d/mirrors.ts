@@ -84,7 +84,8 @@ void main() {
  * is redrawn at a time, and only while it's in view and big enough to see something in.
  */
 export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, tidy }: MirrorsOptions): MirrorsHandle {
-  const tall = isMobile ? 384 : 640;
+  // Tall enough that a mirror filling a phone screen still looks like glass, not a thumbnail
+  const tall = isMobile ? 512 : 640;
   const floats = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
   const view = new THREE.PerspectiveCamera();
   view.matrixAutoUpdate = false;
