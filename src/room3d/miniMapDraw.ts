@@ -526,7 +526,7 @@ const LABEL_PRIORITY = [
   'old-stadium', 'new-stadium', 'capitol', 'campus', 'music-city-loop',
   'east-bank', 'interstate-loop', 'broadway', 'amphitheater', 'bridge', 'courthouse', 'batman',
   'arena', 'fifth', 'library', 'church', 'bus-station', 'wego-star',
-  'centennial-park', 'nashville-yards',
+  'centennial-park', 'nashville-yards', 'war-memorial', 'farmers-market', 'music-city-center', 'symphony', 'municipal-auditorium',
 ];
 
 /** Big soft area names, only while zoomed out far enough to read them as areas */
@@ -650,6 +650,11 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
   ellipse([-395, 502], 16, 30, night ? '#164e63' : '#7dd3fc'); // Lake Watauga
   rect(-503, 486, -433, 518, night ? '#8a8272' : '#e9e2d0'); // The Parthenon
   rect(-280, 456, -140, 596, night ? '#1c2f3a' : '#d8e2da'); // Nashville Yards plaza
+  rect(545, 531, 613, 599, night ? '#3a3f36' : '#ddd6c2'); // War Memorial by the Capitol
+  rect(-100, 381, -56, 437, night ? '#3a3f36' : '#ddd6c2'); // Schermerhorn Symphony Center
+  rect(-241, 545, -161, 655, night ? '#24402e' : '#a8c8a0'); // Music City Center green roof
+  ellipse([345, 409], 30, 30, night ? '#3a3f4a' : '#d8d2c2'); // Municipal Auditorium drum
+  rect(545, 765, 613, 833, night ? '#24402e' : '#b7d3a8'); // Farmers' Market sheds
   rect(1249, 1176, 1312, 1212, night ? '#2a2f36' : '#c9c9c2'); // The Locker Room lot on Buchanan
   rect(1278, 1178, 1304, 1210, night ? '#3a2430' : '#8a6a72'); // the club building
   ellipse([312, -22], 102, 71, night ? '#1c2f52' : '#c7d2dc'); // Titans' old stadium

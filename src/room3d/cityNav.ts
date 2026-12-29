@@ -43,6 +43,11 @@ const NAV_STREET_EDGE: Record<string, Spot> = {
   'centennial-park': [-366, 526], // 25th Ave S at the park entrance
   'nashville-yards': [-210, 448], // street at the plaza entrance
   'locker-room': [1242, 1194], // Buchanan Street in front of the club
+  'war-memorial': [579, 604], // 6th Ave in front of Legislative Plaza
+  symphony: [-78, 448], // 4th Ave by the Symphony Center
+  'music-city-center': [-162, 600], // Korean Veterans Blvd in front of the center
+  'municipal-auditorium': [345, 448], // 4th Ave in front of the marquee
+  'farmers-market': [618, 799], // Rosa L. Parks Blvd in front of the market
 };
 
 export const NAV_DESTINATIONS: NavDestination[] = [
@@ -82,6 +87,11 @@ export const TELEPORT_DESTINATIONS: TeleportDestination[] = [
   { id: 'bus-station', name: 'WeGo Central', walk: [228, 430], face: [189, 415], car: [228, 448], carFace: [228, 370] },
   { id: 'fisk', name: 'Fisk University', walk: [1008, 1062], face: [1080, 1082], car: [1008, 1040], carFace: [1008, 1140] },
   { id: 'locker-room', name: 'The Locker Room', walk: [1265, 1194], face: [1291, 1194], car: [1242, 1194], carFace: [1242, 1280] },
+  { id: 'war-memorial', name: 'War Memorial', walk: [579, 610], face: [579, 565], car: [579, 604], carFace: [500, 604] },
+  { id: 'symphony', name: 'Symphony Center', walk: [-78, 452], face: [-78, 409], car: [-84, 448], carFace: [-160, 448] },
+  { id: 'music-city-center', name: 'Music City Center', walk: [-165, 600], face: [-201, 600], car: [-162, 600], carFace: [-162, 690] },
+  { id: 'municipal-auditorium', name: 'Municipal Auditorium', walk: [345, 444], face: [345, 409], car: [345, 448], carFace: [430, 448] },
+  { id: 'farmers-market', name: "Farmers' Market", walk: [622, 799], face: [579, 799], car: [618, 799], carFace: [618, 890] },
   { id: 'bna', name: 'BNA Airport', walk: [976, -255], face: [1015, -255], car: [982, -282], carFace: [982, -190] },
 ];
 
@@ -140,7 +150,9 @@ const AVENUE_NAMES: Record<number, string> = {
   [1242]: 'Buchanan Street',
 };
 const CROSS_NAMES: Record<number, string> = {
+  [292]: '2nd Ave',
   [370]: 'Church Street',
+  [448]: '4th Ave',
   [604]: 'West End Ave',
 };
 

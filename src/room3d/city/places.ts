@@ -49,5 +49,10 @@ export const CITY_PLACES: CityPlace[] = [
   { id: 'fisk', name: 'Fisk University', note: 'Jubilee Hall, with its spire on the corner.', from: [1000, 44, 988], to: [1080, 17, 1082], lens: 50 },
   { id: 'locker-room', name: 'The Locker Room', note: 'Sports bar & lounge at 2203 Buchanan St in North Nashville — DJs, weekend nights and free parking out front.', from: [1176, 36, 1106], to: [1291, 8, 1194], lens: 52 },
   { id: 'tennessee-state', name: 'Tennessee State', note: 'At the end of Jefferson Street, with the torch over it.', from: [1010, 56, 1300], to: [1004, 11, 1418], lens: 58 },
+  { id: 'war-memorial', name: 'War Memorial', note: 'Tennessee War Memorial at 301 6th Ave N on Legislative Plaza, below the Capitol — Doric columns and the Victory statue.', from: [500, 52, 462], to: [579, 14, 565], lens: 52 },
+  { id: 'symphony', name: 'Schermerhorn Symphony Center', note: '1 Symphony Place, south of Broadway — the neoclassical hall with the columned entrance.', from: [36, 46, 322], to: [-78, 14, 409], lens: 52 },
+  { id: 'music-city-center', name: 'Music City Center', note: 'The big convention center at 201 Rep. John Lewis Way S, green sweeping roof south of Broadway.', from: [-52, 62, 462], to: [-201, 16, 600], lens: 56 },
+  { id: 'municipal-auditorium', name: 'Municipal Auditorium', note: 'The round 1962 arena at 417 4th Ave N, bowl roof and marquee.', from: [244, 50, 298], to: [345, 14, 409], lens: 52 },
+  { id: 'farmers-market', name: "Nashville Farmers' Market", note: '900 Rosa L. Parks Blvd, market sheds and stalls across from Bicentennial Mall.', from: [496, 46, 696], to: [579, 10, 799], lens: 54 },
   { id: 'bna', name: 'BNA Airport', note: 'The terminal and its runways, out Murfreesboro Pike.', from: [760, 90, -40], to: [992, 14, -255], lens: 56 },
 ];
