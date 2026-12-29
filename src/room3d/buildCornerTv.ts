@@ -12,6 +12,7 @@ import {
 } from '../services/cable99';
 import { PATIO_TV } from './buildPatio';
 import { CAVE_SCREEN } from './houseSize';
+import { createSpectateBattle } from './ironMeridianSpectate';
 import { quads } from './quads';
 import { softBox } from './softBox';
 import type { VideoCoversHandle } from './videoCovers';
@@ -122,6 +123,39 @@ export function buildCornerTv(
   // Shared 16:9 broadcast canvas for Cable 99 / standby display on both Shop TVs
   const screenSurface = drawnSurface(640, 360);
   const bar = drawnSurface(1024, 56);
+  // The man cave TV only gets Iron Meridian: a spectate battle playing
+  // itself in the background on its own canvas, visual only, never a sound
+  const caveSurface = drawnSurface(640, 360);
+  const caveBar = drawnSurface(1024, 56);
+  const spectate = createSpectateBattle();
+  const paintCave = () => {
+    caveSurface.paint((ctx, width, height) => {
+      if (!tvState.powered) {
+        ctx.fillStyle = '#070a0d';
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = 'rgba(244,212,130,0.45)';
+        ctx.font = `700 20px ${HEADING}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('STANDBY · IRON MERIDIAN', width / 2, height / 2);
+        return;
+      }
+      spectate.draw(ctx, width, height);
+    });
+    caveBar.paint((ctx, width, height) => {
+      ctx.fillStyle = tvState.powered ? '#141B2E' : '#12171b';
+      ctx.fillRect(0, 0, width, height);
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = tvState.powered ? '#F4D482' : '#7f8c92';
+      ctx.font = `800 30px ${HEADING}`;
+      ctx.fillText('IRON MERIDIAN', 20, height / 2 + 1);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = tvState.powered ? '#ffffff' : '#6c777d';
+      ctx.font = `600 24px ${BODY}`;
+      ctx.fillText(tvState.powered ? 'Spectate battle · tap TV to play' : 'TV Off · Tap to power on', width - 20, height / 2 + 1);
+    });
+  };
   const ledMat = new THREE.MeshBasicMaterial({ color: 0x34d399, toneMapped: false });
 
   const paintScreen = () => {
@@ -303,6 +337,12 @@ export function buildCornerTv(
       panel.visible = showWclub;
     });
     cableScreenMeshes.forEach((mesh, i) => {
+      if (TVS[i].room === 'cave') {
+        // Man cave TV: Iron Meridian spectate, whatever channel the rest are on
+        mesh.visible = true;
+        mesh.material = caveSurface.material;
+        return;
+      }
       mesh.visible = !showWclub;
       mesh.material = ad ? adPicture! : i === windowAt ? clear : screenSurface.material;
     });
@@ -373,14 +413,14 @@ export function buildCornerTv(
     wclubGroup.add(quads(reel.material, [{ width: w, height: h, at: place(0) }]));
     wclubGroup.visible = false;
     tv.add(wclubGroup);
-    wclubPanels.push(wclubGroup);
+    if (room !== 'cave') wclubPanels.push(wclubGroup);
 
     // Cable 99 / Standby full widescreen canvas display
     const cableMesh = add(new THREE.PlaneGeometry(1.343, 0.675), screenSurface.material, 0, 0.0375, 0.0305, tv);
     cableScreenMeshes.push(cableMesh);
 
     // Bottom info chyron bar + tiny power status LED
-    add(new THREE.PlaneGeometry(1.343, 0.073), bar.material, 0, -0.3435, 0.0305, tv);
+    add(new THREE.PlaneGeometry(1.343, 0.073), room === 'cave' ? caveBar.material : bar.material, 0, -0.3435, 0.0305, tv);
     if (!bare) add(new THREE.BoxGeometry(0.032, 0.014, 0.012), ledMat, 0.62, -0.39, 0.028, tv);
 
     // Ceiling mount pole & flange + precomputed world-space screen quad for synced 3D live TV video
@@ -413,6 +453,7 @@ export function buildCornerTv(
   const syncVisuals = (withZap: boolean) => {
     ledMat.color.setHex(tvState.powered ? 0x34d399 : 0xef4444);
     paintBar();
+    paintCave();
     if (tvState.powered && tvState.mode !== 'wclub' && withZap) {
       triggerStaticZap();
     } else {
@@ -446,6 +487,21 @@ export function buildCornerTv(
       paintScreen();
     }
   }, 15_000);
+
+  // The spectate battle plays itself at ~11fps while the house is open and
+  // the TV is on; paused/hidden/off means it costs nothing
+  let spectateLast = performance.now();
+  const spectateInterval = window.setInterval(() => {
+    const now = performance.now();
+    const dt = Math.min(0.25, (now - spectateLast) / 1000);
+    spectateLast = now;
+    if (
+      disposed || paused || !visibleInView || !tvState.powered ||
+      (typeof document !== 'undefined' && document.hidden)
+    ) return;
+    spectate.step(dt);
+    paintCave();
+  }, 90);
 
   return {
     group: root,
@@ -508,11 +564,16 @@ export function buildCornerTv(
     dispose: () => {
       disposed = true;
       window.clearInterval(progressInterval);
+      window.clearInterval(spectateInterval);
       if (zapTimer !== null) window.clearTimeout(zapTimer);
       screenSurface.material.map?.dispose();
       screenSurface.material.dispose();
       bar.material.map?.dispose();
       bar.material.dispose();
+      caveSurface.material.map?.dispose();
+      caveSurface.material.dispose();
+      caveBar.material.map?.dispose();
+      caveBar.material.dispose();
       ledMat.dispose();
       clear.dispose();
     },
