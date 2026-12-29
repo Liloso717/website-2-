@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Moon, Sun, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { CITY_PLACES } from '../../room3d/city/places';
 import { useRoomAbove } from './useRoomAbove';
 
@@ -12,9 +12,6 @@ interface CitySheetProps {
   /** Which of the city's places it's on */
   placeId: string;
   onPick: (id: string) => void;
-  /** After dark, with the lights on */
-  night: boolean;
-  onNight: (night: boolean) => void;
   /** Dragged across the city, in pixels */
   onTurn: (dx: number, dy: number) => void;
   /** Pinched or scrolled: closer in above 1 */
@@ -27,7 +24,7 @@ interface CitySheetProps {
 const HEAD = { fontFamily: "Syne, 'Plus Jakarta Sans', system-ui, sans-serif" };
 
 /** Under the view from the telescope on the roof: what it's on, and everywhere else in Nashville it can go. The city itself is behind this. */
-export const CitySheet: React.FC<CitySheetProps> = ({ placeId, onPick, night, onNight, onTurn, onZoom, onRoom, onClose }) => {
+export const CitySheet: React.FC<CitySheetProps> = ({ placeId, onPick, onTurn, onZoom, onRoom, onClose }) => {
   const closeRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -89,10 +86,6 @@ export const CitySheet: React.FC<CitySheetProps> = ({ placeId, onPick, night, on
           </button>
           <button type="button" onClick={() => step(1)} aria-label="The next place" className={floating}>
             <ChevronRight className="w-6 h-6" />
-          </button>
-          <button type="button" onClick={() => onNight(!night)} className={`${floating} ml-auto px-4 text-sm font-bold`}>
-            {night ? <Sun className="w-5 h-5 text-[#F4D482]" /> : <Moon className="w-5 h-5 text-[#F4D482]" />}
-            {night ? 'Daytime' : 'At night'}
           </button>
         </div>
         <header className="flex items-start gap-3 pl-5 pr-3 pt-3">

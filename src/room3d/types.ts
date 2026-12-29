@@ -17,9 +17,8 @@ export type BiggsResolvedPose =
 
 export type BiggsOutfitId = 'teal-tank' | 'cream-denim' | 'biggs-717';
 
-export type TimeOfDayMode = 'live' | 'morning' | 'afternoon' | 'sunset' | 'night';
-
-export type WeatherMode = 'clear' | 'cloudy' | 'rain';
+/** Daylight is real Nashville time now — no manual modes, just the slot the sun is in. */
+export type TimeOfDayMode = 'morning' | 'afternoon' | 'sunset' | 'night';
 
 export type CameraPreset =
   | 'hero'
@@ -124,7 +123,9 @@ export interface RoomSceneStateSnapshot {
   resolvedPose: BiggsResolvedPose;
   floor: VillaFloor;
   isMoving: boolean;
-  resolvedTimeSlot: Exclude<TimeOfDayMode, 'live'>;
+  resolvedTimeSlot: TimeOfDayMode;
+  /** "Nashville 5:42 PM · Rain · 58°" — real time and weather, read-only */
+  skyLabel?: string;
   statusText: string;
   shoppingSpotLabel?: string;
   baggedCount?: number;

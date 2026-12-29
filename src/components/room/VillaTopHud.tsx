@@ -12,7 +12,6 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import type { WeatherMode } from '../../room3d/types';
 import type { CareerTab } from '../../dressup/components/career/CareerSheet';
 
 interface VillaTopHudProps {
@@ -21,8 +20,8 @@ interface VillaTopHudProps {
   isDarkSky: boolean;
   glassSurface: string;
   pillIdle: string;
-  weatherMode: WeatherMode;
-  weatherLabel: string;
+  /** Real Nashville time + weather, read-only — no toggle */
+  skyLabel?: string;
   cutaway: boolean;
   bagCount: number;
   bagDrawerOpen: boolean;
@@ -39,7 +38,6 @@ interface VillaTopHudProps {
   energyTooltip: string;
   onOpenCareer: (tab: CareerTab) => void;
   onToggleCutaway: () => void;
-  onCycleWeather: () => void;
   onOpenBag: () => void;
   onToggleHudHidden: () => void;
   onClose: () => void;
@@ -84,8 +82,7 @@ export const VillaTopHud = React.memo(function VillaTopHud({
   isDarkSky,
   glassSurface,
   pillIdle,
-  weatherMode,
-  weatherLabel,
+  skyLabel,
   cutaway,
   bagCount,
   bagDrawerOpen,
@@ -102,7 +99,6 @@ export const VillaTopHud = React.memo(function VillaTopHud({
   energyTooltip,
   onOpenCareer,
   onToggleCutaway,
-  onCycleWeather,
   onOpenBag,
   onToggleHudHidden,
   onClose,
@@ -249,22 +245,23 @@ export const VillaTopHud = React.memo(function VillaTopHud({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={onCycleWeather}
-          aria-label={`Weather: ${weatherLabel}`}
-          title={`Weather: ${weatherLabel}`}
-          className={`border rounded-full h-9 w-9 sm:w-auto sm:px-2.5 text-[11px] font-semibold flex items-center justify-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.12)] active:scale-95 transition-transform cursor-pointer ${glassSurface}`}
-        >
-          {weatherMode === 'rain' ? (
-            <RainGlyph className="w-3.5 h-3.5 text-sky-400" />
-          ) : weatherMode === 'cloudy' ? (
-            <Cloud className="w-3.5 h-3.5 text-slate-400" />
-          ) : (
-            <SunGlyph className="w-3.5 h-3.5 text-amber-400" />
-          )}
-          <span className="hidden sm:inline whitespace-nowrap">{weatherLabel}</span>
-        </button>
+        {skyLabel && (
+          <div
+            role="status"
+            aria-label={skyLabel}
+            title={skyLabel}
+            className={`border rounded-full h-9 px-2.5 text-[11px] font-semibold hidden min-[430px]:flex items-center justify-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.12)] whitespace-nowrap ${glassSurface}`}
+          >
+            {/rain|drizzle|thunder/i.test(skyLabel) ? (
+              <RainGlyph className="w-3.5 h-3.5 text-sky-400" />
+            ) : /cloud|overcast|fog|snow/i.test(skyLabel) ? (
+              <Cloud className="w-3.5 h-3.5 text-slate-400" />
+            ) : (
+              <SunGlyph className="w-3.5 h-3.5 text-amber-400" />
+            )}
+            <span className="whitespace-nowrap">{skyLabel.replace('Nashville ', '')}</span>
+          </div>
+        )}
 
         {bagCount > 0 && (
           <button

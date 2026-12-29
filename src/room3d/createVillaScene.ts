@@ -90,8 +90,15 @@ import type {
   TimeOfDayMode,
   VillaFloor,
   VillaPage,
-  WeatherMode,
 } from './types';
+import {
+  FALLBACK_WEATHER,
+  WEATHER_REFRESH_MS,
+  fetchNashvilleWeather,
+  nashvilleSun,
+  skyReadout,
+  type NashvilleWeather,
+} from './nashvilleSky';
 
 /**
  * Nearest interstate/ramp centreline to a vehicle-state point, with the deck
@@ -147,8 +154,6 @@ interface PoseTarget {
 export interface VillaSceneController {
   setActivityMode: (mode: BiggsActivityMode) => void;
   setOutfit: (outfit: BiggsOutfitId) => void;
-  setTimeOfDay: (mode: TimeOfDayMode) => void;
-  setWeather: (mode: WeatherMode) => void;
   setCutaway: (enabled: boolean) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   /** One of the four fixed cameras */
@@ -282,7 +287,6 @@ export interface VillaSceneController {
   /** Closer in above 1 */
   zoomCity: (factor: number) => void;
   /** Lit up after dark, or by day. The house goes back to its own time when it's left */
-  setCityNight: (night: boolean) => void;
   /** Pixels of the screen left above the panel, or null when it isn't over the city */
   setCityRoom: (room: number | null) => void;
   leaveCity: () => void;
@@ -347,8 +351,6 @@ export interface VillaSceneOptions {
   container: HTMLElement;
   initialOutfit?: BiggsOutfitId;
   initialActivity?: BiggsActivityMode;
-  initialTime?: TimeOfDayMode;
-  initialWeather?: WeatherMode;
   initialCutaway?: boolean;
   initialBagCount?: number;
   runtimeSync: RoomRuntimeSync;
@@ -837,16 +839,10 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   showroom: SHOWROOM_SHOP_STOPS[0],
 };
 
-function resolveLiveTimeSlot(date: Date): Exclude<TimeOfDayMode, 'live'> {
-  const h = date.getHours() + date.getMinutes() / 60;
-  if (h >= 6.5 && h < 11) return 'morning';
-  if (h >= 11 && h < 17.5) return 'afternoon';
-  if (h >= 17.5 && h < 20.5) return 'sunset';
-  return 'night';
-}
+const liveSkySlot = (): TimeOfDayMode => nashvilleSun(new Date()).slot;
 
 const TIME_PALETTES: Record<
-  Exclude<TimeOfDayMode, 'live'>,
+  TimeOfDayMode,
   {
     bgTop: number;
     bgHorizon: number;
@@ -1394,6 +1390,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xe6eff8, 240, 1400);
   // Lightweight architectural vertical sky gradient backdrop (works cleanly in both Ortho & Perspective)
   const skyCanvas = document.createElement('canvas');
   skyCanvas.width = 4;
@@ -1714,8 +1711,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // MULTI-FLOOR PATHFINDING, POV & SHOWROOM STATE
   // =========================================================
   let activityMode: BiggsActivityMode = options.initialActivity ?? 'showroom';
-  let timeMode: TimeOfDayMode = options.initialTime ?? 'afternoon';
-  let weatherMode: WeatherMode = options.initialWeather ?? 'clear';
+  // Real Nashville sky: daylight from the sun, weather from Open-Meteo.
+  // No toggles — it just matches outside. Weather eases between readings.
+  let skyWeather: NashvilleWeather = FALLBACK_WEATHER;
+  const skyBlend = { cloud: 0.08, precip: 0, fog: 0, snow: 0, storm: 0 };
+  let skySnapped = false;
+  let lightningTimer = 4 + Math.random() * 6;
+  let lightningFlash = 0;
+  const refreshSkyWeather = () => {
+    void fetchNashvilleWeather().then((w) => {
+      if (disposed) return;
+      skyWeather = w;
+      emitStateSnapshot(true);
+    });
+  };
+  refreshSkyWeather();
+  const skyWeatherTimer = window.setInterval(refreshSkyWeather, WEATHER_REFRESH_MS);
   let cutawayEnabled = options.initialCutaway ?? false;
   let runtimeSync: RoomRuntimeSync = { ...options.runtimeSync };
 
@@ -2504,7 +2515,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Out over Nashville, as if through the telescope: where, how far it's been turned by hand, and how far along the flight there is */
   let cityVisit: { place: CityPlace; yaw: number; pitch: number; zoom: number; still: number; t: number; seconds: number; back: ShowroomPovMode } | null = null;
   let cityRoom: number | null = null;
-  let cityNight: boolean | null = null;
   const calmMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const cityFrom = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), fov: 52 };
   const cityEye = new THREE.Vector3();
@@ -2513,12 +2523,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** He's by the telescope when it's used from the roof */
   const SCOPE_SIDE: NavPoint = { x: SCOPE.x, z: SCOPE.z - 0.62 };
 
-  /** What time it looks like outside, which can be switched from up there without the house changing */
-  const timeOut = () => {
-    const slot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
-    if (cityNight === null) return slot;
-    return cityNight ? 'night' : slot === 'night' ? 'afternoon' : slot;
-  };
+  /** What time it looks like outside: real Nashville time, everywhere */
+  const timeOut = (): TimeOfDayMode => liveSkySlot();
 
   function seeCity(placeId: string) {
     const place = CITY_PLACES.find(({ id }) => id === placeId) ?? CITY_PLACES[0];
@@ -2549,7 +2555,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!cityVisit) return;
     const { back } = cityVisit;
     cityVisit = null;
-    cityRoom = cityNight = null;
+    cityRoom = null;
     fpCamera.near = 0.025;
     fpCamera.updateProjectionMatrix();
     if (back !== 'third-person') glideFromHere();
@@ -4581,7 +4587,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   ];
 
   function resolveAutoTarget(): Exclude<BiggsResolvedPose, 'walk'> {
-    const timeSlot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+    const timeSlot = liveSkySlot();
     if (timeSlot === 'night') return 'sleep';
     if (runtimeSync.isPlayingMusic) return 'work';
     const cycle: Exclude<BiggsResolvedPose, 'walk'>[] = ['window', 'showroom', 'work', 'lounge'];
@@ -4619,7 +4625,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (pendingPickup && (pendingPickup.reachStarted || biggs.isReaching())) {
       return `Reaching for ${pendingPickup.label}`;
     }
-    const resolvedTime = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+    const resolvedTime = liveSkySlot();
     if (onSteps) return 'On the stairs';
     if (currentFloor === 'stairs') {
       return arrivalFloor === 'downstairs' ? 'Heading downstairs to 1F Glass Lockers' : 'Heading upstairs to Studio';
@@ -4685,13 +4691,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const centerNdc = new THREE.Vector2(0, 0);
 
   function emitStateSnapshot(force = false) {
-    const resolvedTimeSlot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+    const resolvedTimeSlot = liveSkySlot();
     const isDancing = biggs.getCurrentClip() === 'dance' && runtimeSync.isPlayingMusic;
     const snap: RoomSceneStateSnapshot = {
       resolvedPose: activePose,
       floor: currentFloor,
       isMoving: waypoints.length > 0 || Boolean(roofWalk?.route.length),
       resolvedTimeSlot,
+      skyLabel: skyReadout(nashvilleSun(new Date()), skyWeather),
       statusText: computeStatusText(),
       shoppingSpotLabel: SHOWROOM_SHOP_STOPS[showroomStopIndex % SHOWROOM_SHOP_STOPS.length].label,
       baggedCount: bagItemCount,
@@ -4717,7 +4724,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       cityWalk,
       awayFromHouse: driving !== null || cityWalk || elevator.phase !== 'idle',
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -6530,31 +6537,101 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const targetRimColor = new THREE.Color(0xdbeaff);
   const targetSunPos = new THREE.Vector3(-9, 19, 14);
 
+  // Blend the four palettes by where the real sun is, so dawn and dusk
+  // roll through smoothly instead of snapping between slots.
+  const mixHex = (a: number, b: number, t: number, out: THREE.Color) =>
+    out.setHex(a).lerp(weatherTintColor.setHex(b), t);
+  const palScratch = {
+    bgTop: new THREE.Color(), bgHorizon: new THREE.Color(),
+    hemiSky: new THREE.Color(), hemiGround: new THREE.Color(),
+    sunColor: new THREE.Color(), rimColor: new THREE.Color(),
+  };
+  function blendedPalette(sun: ReturnType<typeof nashvilleSun>) {
+    const dayPal = sun.nashvilleHour < 12.5 ? TIME_PALETTES.morning : TIME_PALETTES.afternoon;
+    const toGolden = THREE.MathUtils.smoothstep(sun.elevationDeg, -9, 0.5);
+    const toDay = THREE.MathUtils.smoothstep(sun.elevationDeg, 2, 20);
+    const pick = (key: 'bgTop' | 'bgHorizon' | 'hemiSky' | 'hemiGround' | 'sunColor' | 'rimColor', out: THREE.Color) => {
+      mixHex(TIME_PALETTES.night[key], TIME_PALETTES.sunset[key], toGolden, out);
+      return out.lerp(weatherTintColor.setHex(dayPal[key]), toDay);
+    };
+    const num = (key: 'hemiIntensity' | 'sunIntensity' | 'rimIntensity' | 'interiorBoost' | 'exteriorBoost' | 'exposure') =>
+      THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(TIME_PALETTES.night[key], TIME_PALETTES.sunset[key], toGolden),
+        dayPal[key],
+        toDay,
+      );
+    // Sun by day, moon (opposite bearing) by night, so shadows keep a direction
+    const az = ((sun.elevationDeg >= -2 ? sun.azimuthDeg : sun.azimuthDeg + 180) * Math.PI) / 180;
+    const el = (Math.max(Math.abs(sun.elevationDeg), 9) * Math.PI) / 180;
+    return {
+      bgTop: pick('bgTop', palScratch.bgTop),
+      bgHorizon: pick('bgHorizon', palScratch.bgHorizon),
+      hemiSky: pick('hemiSky', palScratch.hemiSky),
+      hemiGround: pick('hemiGround', palScratch.hemiGround),
+      sunColor: pick('sunColor', palScratch.sunColor),
+      rimColor: pick('rimColor', palScratch.rimColor),
+      hemiIntensity: num('hemiIntensity'),
+      sunIntensity: num('sunIntensity'),
+      rimIntensity: num('rimIntensity'),
+      interiorBoost: num('interiorBoost'),
+      exteriorBoost: num('exteriorBoost'),
+      exposure: num('exposure'),
+      carLightsOn: sun.daylight < 0.45,
+      starsOpacity: (1 - sun.daylight) * 0.96,
+      sunPos: [Math.sin(az) * Math.cos(el) * 24, Math.sin(el) * 24, -Math.cos(az) * Math.cos(el) * 24] as [number, number, number],
+    };
+  }
+
   function updateEnvironment(dt: number, elapsed: number) {
-    const slot = timeOut();
-    const pal = TIME_PALETTES[slot];
+    const sun = nashvilleSun(new Date());
+    const slot = sun.slot;
+    const pal = blendedPalette(sun);
 
-    const isRain = weatherMode === 'rain';
-    const isCloudy = weatherMode === 'cloudy';
-    const weatherDim = isRain ? 0.52 : isCloudy ? 0.72 : 1.0;
+    // Ease the weather in/out so a new reading never snaps the sky
+    const wTarget = {
+      cloud: skyWeather.cloudCover,
+      precip: skyWeather.precip,
+      fog: skyWeather.fog,
+      snow: skyWeather.condition === 'snow' ? skyWeather.precip : 0,
+      storm: skyWeather.condition === 'storm' ? 1 : 0,
+    };
+    if (!skySnapped) Object.assign(skyBlend, wTarget);
+    const wRate = Math.min(1, dt * 0.45);
+    (Object.keys(wTarget) as (keyof typeof wTarget)[]).forEach((k) => {
+      skyBlend[k] = THREE.MathUtils.lerp(skyBlend[k], wTarget[k], wRate);
+    });
+    const isRain = skyBlend.precip > 0.04 && skyBlend.snow < skyBlend.precip * 0.6;
+    const weatherDim = Math.max(0.3, 1 - skyBlend.cloud * 0.42 - skyBlend.precip * 0.22 - skyBlend.fog * 0.18);
+    pal.carLightsOn = pal.carLightsOn || skyBlend.fog > 0.45 || skyBlend.storm > 0.4;
 
-    targetBgTopColor.setHex(pal.bgTop);
-    targetBgHorizonColor.setHex(pal.bgHorizon);
-    if (isRain) {
-      weatherTintColor.setHex(slot === 'night' ? 0x070d18 : 0x5d6e80);
-      weatherHorizonTint.setHex(slot === 'night' ? 0x101c31 : 0x8a99a8);
-      targetBgTopColor.lerp(weatherTintColor, 0.58);
-      targetBgHorizonColor.lerp(weatherHorizonTint, 0.52);
-    } else if (isCloudy) {
-      weatherTintColor.setHex(slot === 'night' ? 0x111a2b : 0x8ea3b8);
-      weatherHorizonTint.setHex(slot === 'night' ? 0x1a2740 : 0xc6d3e0);
-      targetBgTopColor.lerp(weatherTintColor, 0.36);
-      targetBgHorizonColor.lerp(weatherHorizonTint, 0.32);
+    // Occasional silent lightning in a real thunderstorm
+    if (skyBlend.storm > 0.5) {
+      lightningTimer -= dt;
+      if (lightningTimer <= 0) {
+        lightningFlash = 1;
+        lightningTimer = 3 + Math.random() * 9;
+      }
+    }
+    lightningFlash = Math.max(0, lightningFlash - dt * 5);
+
+    targetBgTopColor.copy(pal.bgTop);
+    targetBgHorizonColor.copy(pal.bgHorizon);
+    const greyAmt = Math.min(0.72, skyBlend.cloud * 0.55 + skyBlend.fog * 0.35 + skyBlend.precip * 0.18);
+    if (greyAmt > 0.01) {
+      weatherTintColor.setHex(slot === 'night' ? 0x0a1220 : 0x72869c);
+      weatherHorizonTint.setHex(slot === 'night' ? 0x14213a : 0xa7b6c4);
+      targetBgTopColor.lerp(weatherTintColor, greyAmt);
+      targetBgHorizonColor.lerp(weatherHorizonTint, greyAmt * 0.9);
+    }
+    if (lightningFlash > 0) {
+      targetBgTopColor.lerp(weatherTintColor.setHex(0xcdd9ff), lightningFlash * 0.35);
+      targetBgHorizonColor.lerp(weatherTintColor.setHex(0xe8eeff), lightningFlash * 0.3);
     }
 
-    const lerpRate = Math.min(1, dt * 3.5);
+    const lerpRate = skySnapped ? Math.min(1, dt * 3.5) : 1;
+    skySnapped = true;
     // Crisp reflections for chrome, gold, car paint, glass, and polished stone while walls keep architectural contrast
-    const reflect = slot === 'night' ? 0.14 : slot === 'sunset' ? 0.24 : 0.34;
+    const reflect = 0.14 + sun.daylight * 0.2;
     const prevEnvIntensity = scene.environmentIntensity;
     scene.environmentIntensity = THREE.MathUtils.lerp(prevEnvIntensity, reflect, lerpRate);
     if (Math.abs(scene.environmentIntensity - prevEnvIntensity) > 0.0005) {
@@ -6564,6 +6641,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     currentBgTop.lerp(targetBgTopColor, lerpRate);
     currentBgHorizon.lerp(targetBgHorizonColor, lerpRate);
     paintSkyBackdrop(currentBgTop, currentBgHorizon);
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.color.copy(currentBgHorizon);
+      const inCity = driving !== null || cityWalk || cityVisit !== null || elevator.y < -1;
+      const clearFar = inCity ? 1500 : 320;
+      const murkFar = inCity ? 190 : 52;
+      const murk = Math.min(1, skyBlend.fog + skyBlend.precip * 0.35 + skyBlend.cloud * 0.12);
+      scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, THREE.MathUtils.lerp(clearFar, murkFar, murk), lerpRate);
+      scene.fog.near = scene.fog.far * 0.22;
+    }
     const needSkyline =
       isPerspectivePov() || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
     if (needSkyline) {
@@ -6587,15 +6673,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       skyline.group.visible = false;
     }
 
-    targetHemiSky.setHex(pal.hemiSky);
-    targetHemiGround.setHex(pal.hemiGround);
+    targetHemiSky.copy(pal.hemiSky);
+    targetHemiGround.copy(pal.hemiGround);
     hemiLight.color.lerp(targetHemiSky, lerpRate);
     hemiLight.groundColor.lerp(targetHemiGround, lerpRate);
-    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * 0.76 * (isRain ? 0.85 : 1), lerpRate);
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * 0.76 * (1 - skyBlend.cloud * 0.18) + lightningFlash * 0.9, lerpRate);
 
-    targetSunColor.setHex(pal.sunColor);
+    targetSunColor.copy(pal.sunColor);
     sunLight.color.lerp(targetSunColor, lerpRate);
-    sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, pal.sunIntensity * weatherDim, lerpRate);
+    sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, pal.sunIntensity * weatherDim + lightningFlash * 1.6, lerpRate);
     const over = !yardInView() ? DEEPER / 2 : onField() ? -10.5 - PATIO : -8.2;
     if (over !== sunOver) {
       sunLight.position.z += over - sunOver;
@@ -6606,9 +6692,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     targetSunPos.z += sunOver;
     sunLight.position.lerp(targetSunPos, lerpRate);
 
-    targetRimColor.setHex(pal.rimColor);
+    targetRimColor.copy(pal.rimColor);
     rimLight.color.lerp(targetRimColor, lerpRate);
-    rimLight.intensity = THREE.MathUtils.lerp(rimLight.intensity, pal.rimIntensity * (isRain ? 0.72 : 1), lerpRate);
+    rimLight.intensity = THREE.MathUtils.lerp(rimLight.intensity, pal.rimIntensity * (1 - skyBlend.cloud * 0.3), lerpRate);
 
     renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, pal.exposure, lerpRate);
 
@@ -6652,16 +6738,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     villa.cobblestoneMat.roughness = THREE.MathUtils.lerp(
       villa.cobblestoneMat.roughness,
-      isRain ? 0.24 : 0.86,
+      skyBlend.snow > 0.2 ? 0.95 : THREE.MathUtils.lerp(0.86, 0.24, skyBlend.precip),
       lerpRate
     );
     villa.cobblestoneMat.envMapIntensity = THREE.MathUtils.lerp(
       villa.cobblestoneMat.envMapIntensity ?? 0.16,
-      isRain ? 1.2 : 0.16,
+      THREE.MathUtils.lerp(0.16, 1.2, skyBlend.precip * (1 - skyBlend.snow)),
       lerpRate
     );
 
-    const targetMoteOpacity = isRain || slot === 'night' ? 0.0 : slot === 'sunset' ? 0.42 : 0.3;
+    const targetMoteOpacity = sun.daylight * (1 - skyBlend.cloud) * (0.3 + sun.golden * 0.18);
     moteMat.opacity = THREE.MathUtils.lerp(moteMat.opacity, targetMoteOpacity, lerpRate);
     sunMotes.visible = moteMat.opacity > 0.02;
     if (sunMotes.visible) {
@@ -6675,42 +6761,53 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     starMat.opacity = THREE.MathUtils.lerp(
       starMat.opacity,
-      isRain ? pal.starsOpacity * 0.2 : pal.starsOpacity,
+      pal.starsOpacity * (1 - skyBlend.cloud * 0.88),
       lerpRate
     );
     starField.rotation.y += dt * 0.008;
     // Up close the city's sky has its own
     starField.visible = !isPerspectivePov();
 
-    cloudGroup.visible = isCloudy || isRain;
+    cloudGroup.visible = skyBlend.cloud > 0.12;
     if (cloudGroup.visible) {
-      cloudMat.color.setHex(slot === 'night' ? 0x2d3b55 : isRain ? 0x9aa6b5 : 0xf4f7fb);
+      cloudMat.opacity = 0.22 + skyBlend.cloud * 0.63;
+      cloudMat.color.setHex(slot === 'night' ? 0x2d3b55 : skyBlend.precip > 0.25 ? 0x8d9cae : 0xf4f7fb);
+      const drift = 0.14 + skyWeather.windMph * 0.035;
       clouds.forEach((c, idx) => {
-        c.position.x += dt * (0.32 + idx * 0.07);
-        if (c.position.x > 12) c.position.x = -12;
+        c.position.x += dt * drift * (1 + idx * 0.16);
+        if (c.position.x > 13) c.position.x = -13;
       });
     }
 
-    rainLines.visible = isRain;
-    if (isRain) {
+    const snowing = skyBlend.snow > 0.04;
+    rainLines.visible = isRain || snowing;
+    if (rainLines.visible) {
+      // Weather follows Biggs, house or Nashville street level alike
+      rainLines.position.set(biggs.root.position.x, biggs.root.position.y - 1.6, biggs.root.position.z);
+      rainMat.color.setHex(snowing ? 0xffffff : 0xbddcff);
+      rainMat.opacity = snowing ? 0.85 : 0.2 + skyBlend.precip * 0.4;
+      const fall = snowing ? 2.1 : 11 + skyBlend.precip * 7;
+      const streak = snowing ? 0.09 : 0.55;
+      const slant = skyWeather.windMph * 0.006;
       const posAttr = rainGeo.getAttribute('position') as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
       for (let i = 0; i < rainCount; i++) {
-        let ry = arr[i * 6 + 1] - dt * 15.5;
+        let ry = arr[i * 6 + 1] - dt * fall;
         if (ry < 0) ry = 12.5 + Math.random() * 2;
-        const rx = rainSeeds[i * 3];
+        const sway = snowing ? Math.sin(elapsed * 1.7 + i) * 0.14 : 0;
+        const rx = rainSeeds[i * 3] + sway;
         const rz = rainSeeds[i * 3 + 2];
         arr[i * 6] = rx;
         arr[i * 6 + 1] = ry;
         arr[i * 6 + 2] = rz;
-        arr[i * 6 + 3] = rx - 0.12;
-        arr[i * 6 + 4] = ry - 0.55;
+        arr[i * 6 + 3] = rx - slant;
+        arr[i * 6 + 4] = ry - streak;
         arr[i * 6 + 5] = rz;
       }
       posAttr.needsUpdate = true;
     }
 
-    const windAmp = isRain ? 0.08 : 0.028;
+    const windAmp = 0.02 + Math.min(0.09, skyWeather.windMph * 0.004);
     rooms.sway(elapsed, windAmp);
 
     const showShell = !cutawayEnabled;
@@ -7785,7 +7882,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const radio = stationNow();
       const stationName = radio.station?.name ?? (runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? 'WCLUB 717 FM' : null);
       const radioPlaying = radio.station ? radio.playing || radio.starting : Boolean(runtimeSync.isPlayingMusic);
-      const timeSlot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+      const timeSlot = liveSkySlot();
       const isNight = timeSlot === 'night' || timeSlot === 'sunset';
       v.interior.update({
         mph,
@@ -8024,7 +8121,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       options.onDriveHud(null);
       return;
     }
-    const timeSlot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+    const timeSlot = liveSkySlot();
     const at = driving
       ? driving.state
       : { x: biggs.root.position.x, z: biggs.root.position.z, y: biggs.root.position.y, yaw: biggs.root.rotation.y, speed: 0 };
@@ -10609,17 +10706,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.setOutfit(outfit);
       emitStateSnapshot(true);
     },
-    setTimeOfDay: (mode) => {
-      timeMode = mode;
-      if (activityMode === 'auto') {
-        const desired = resolveAutoTarget();
-        if (desired !== targetPose) commandPose(desired);
-      }
-      emitStateSnapshot(true);
-    },
-    setWeather: (mode) => {
-      weatherMode = mode;
-    },
     setCutaway: (enabled) => {
       cutawayEnabled = enabled;
       const showShell = !cutawayEnabled;
@@ -11112,9 +11198,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     zoomCity: (factor) => {
       if (cityVisit) cityVisit.zoom = THREE.MathUtils.clamp(cityVisit.zoom / factor, 0.45, 1.7);
     },
-    setCityNight: (night) => {
-      cityNight = night;
-    },
     setCityRoom: (room) => {
       cityRoom = room;
     },
@@ -11294,6 +11377,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     resetCamera: () => triggerCameraPreset('hero'),
     dispose: () => {
       disposed = true;
+      window.clearInterval(skyWeatherTimer);
       stopEngine();
       if (engineCtx) void engineCtx.close().catch(() => {});
       rooms.dispose();
