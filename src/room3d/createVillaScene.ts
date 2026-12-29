@@ -25,6 +25,15 @@ import type { VillaAd, VillaAdSpaceId } from './adSpaces';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
 import { resolveVehicleCollision, stepVehicle, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
+import { buildCarElevator } from './buildCarElevator';
+import {
+  buildCitySolidIndex,
+  cityGroundY,
+  citySolidsNear,
+  CITY_STREET_Y,
+  ELEVATOR,
+  isCityDrivable,
+} from './cityDrive';
 import {
   buildBiggsCharacter,
   type BiggsAudioHandGesture,
@@ -1419,6 +1428,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   scene.add(cars.group);
   const skyline = buildSkyline(isMobile);
   scene.add(skyline.group);
+  const carElevator = buildCarElevator();
+  scene.add(carElevator.group);
+  const citySolidIndex = buildCitySolidIndex(skyline.colliders);
   const carShade = createContactShadows();
   const carShadows = cars.carClickTargets.map((car) => carShade.under(car, 0.045, 0.72, -0.1));
   scene.add(carShade.group);
@@ -1703,6 +1715,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   const driveVehicles: DriveVehicle[] = [];
   let driving: DriveVehicle | null = null;
+  // The car elevator in the garage floor, and whether Biggs is loose in Nashville on foot
+  const elevator = {
+    phase: 'idle' as 'idle' | 'closing' | 'moving' | 'opening',
+    y: 0,
+    fromY: 0,
+    toY: 0,
+    t: 0,
+    rails: 0,
+    walkRider: false,
+  };
+  let cityWalk = false;
+  let rescuePromptFlip = false;
+  let rescuePromptTimer = 0;
   let garageDoorAmount = 0;
   let driveSimpleOutside = false;
   let driveBumpCooldown = 0;
@@ -5919,7 +5944,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     currentBgTop.lerp(targetBgTopColor, lerpRate);
     currentBgHorizon.lerp(targetBgHorizonColor, lerpRate);
     paintSkyBackdrop(currentBgTop, currentBgHorizon);
-    skyline.group.visible = isPerspectivePov();
+    skyline.group.visible = isPerspectivePov() || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1;
     skyline.setSky(currentBgTop, currentBgHorizon);
 
     targetHemiSky.setHex(pal.hemiSky);
@@ -6239,6 +6264,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const state: VehicleState = {
       x: car.position.x,
       z: car.position.z + DEEPER,
+      y: 0,
       yaw: car.rotation.y,
       speed: 0,
       steer: 0,
@@ -6305,11 +6331,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     engineNodes.gain.gain.setTargetAtTime(0.028 + rev * 0.03, t, 0.09);
   }
 
+  const onElevatorPlatform = (x: number, z: number, shrink = 0) =>
+    Math.abs(x - ELEVATOR.x) <= ELEVATOR.halfW - shrink && Math.abs(z - ELEVATOR.z) <= ELEVATOR.halfD - shrink;
+  const elevatorAtHouse = () => elevator.y > -1;
+  const elevatorAtCity = () => elevator.y < CITY_STREET_Y + 1;
+
   function nearDriveVehicle(): DriveVehicle | null {
-    if (driving || currentFloor !== 'downstairs' || waypoints.length > 0) return null;
+    if (driving || waypoints.length > 0) return null;
+    if (!cityWalk && currentFloor !== 'downstairs') return null;
     if (holdingFolder || holdingItemSpec || usingPhone || act || seat || satDown) return null;
     const at = biggs.root.position;
-    if (at.y > 1.2) return null;
+    if (!cityWalk && at.y > 1.2) return null;
     let best: DriveVehicle | null = null;
     let bestGap = 2.35;
     driveVehicles.forEach((v) => {
@@ -6319,18 +6351,136 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return best;
   }
   function drivePromptLabel(): string | null {
+    if (elevator.phase === 'moving' || elevator.phase === 'closing') {
+      return elevator.toY < elevator.fromY ? 'Going down to Nashville…' : 'Going up to the garage…';
+    }
     if (driving) {
-      const mph = Math.round(Math.abs(driving.state.speed) * 6);
-      return Math.abs(driving.state.speed) < 0.7 ? 'Park · get out' : `${mph} mph · slow down to park`;
+      const stopped = Math.abs(driving.state.speed) < 0.7;
+      if (stopped && elevator.phase === 'idle' && onElevatorPlatform(driving.state.x, driving.state.z, 0.25)) {
+        if (elevatorAtHouse() && driving.state.y > -1) return 'Ride down to Nashville';
+        if (elevatorAtCity() && driving.state.y < CITY_STREET_Y + 1) return 'Ride up to the garage';
+      }
+      if (!stopped) {
+        const mph = Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6));
+        return `${mph} mph · slow down to park`;
+      }
+      // Stopped in Nashville: the prompt takes turns offering park and the way home
+      if (driving.state.y < -10 && rescuePromptFlip) return 'Back to the house';
+      return 'Park · get out';
+    }
+    // On foot on the platform, he can ride it himself
+    if (elevator.phase === 'idle' && onElevatorPlatform(biggs.root.position.x, biggs.root.position.z)) {
+      if (elevatorAtHouse() && !cityWalk && biggs.root.position.y < 1.2) return 'Ride down to Nashville';
+      if (elevatorAtCity() && cityWalk) return 'Ride up to the garage';
     }
     const v = nearDriveVehicle();
     return v ? `Drive the ${v.name}` : null;
+  }
+
+  function startElevatorRide() {
+    if (elevator.phase !== 'idle') return;
+    const down = elevatorAtHouse();
+    if (!down && !elevatorAtCity()) return;
+    elevator.phase = 'closing';
+    elevator.t = 0;
+    elevator.fromY = elevator.y;
+    elevator.toY = down ? CITY_STREET_Y : 0;
+    elevator.walkRider = !driving;
+    if (driving) {
+      driving.state.speed = 0;
+      driving.state.steer = 0;
+      stopEngine();
+    }
+    waypoints = [];
+    steering = false;
+    startEngine(); // the hum: only ever from this tap
+    options.onToast?.(down ? 'Going down — Nashville, here we come' : 'Going up — back to the garage');
+    emitStateSnapshot(true);
+  }
+
+  function updateElevator(dt: number) {
+    if (elevator.phase === 'idle') return;
+    elevator.t += dt;
+    if (elevator.phase === 'closing') {
+      elevator.rails = Math.min(1, elevator.t / 0.9);
+      if (elevator.t >= 0.95) {
+        elevator.phase = 'moving';
+        elevator.t = 0;
+      }
+    } else if (elevator.phase === 'moving') {
+      const rideSeconds = 9;
+      const k = Math.min(1, elevator.t / rideSeconds);
+      const ease = k * k * (3 - 2 * k);
+      elevator.y = elevator.fromY + (elevator.toY - elevator.fromY) * ease;
+      if (k >= 1) {
+        elevator.y = elevator.toY;
+        elevator.phase = 'opening';
+        elevator.t = 0;
+        options.onDriveBump?.();
+      }
+    } else if (elevator.phase === 'opening') {
+      elevator.rails = Math.max(0, 1 - elevator.t / 0.9);
+      if (elevator.t >= 0.95) {
+        elevator.phase = 'idle';
+        elevator.rails = 0;
+        stopEngine();
+        const down = elevatorAtCity();
+        if (elevator.walkRider) cityWalk = down;
+        options.onToast?.(down ? 'Nashville. Mind the cone.' : 'Back in the garage');
+        emitStateSnapshot(true);
+      }
+    }
+    carElevator.setPlatformY(elevator.y);
+    carElevator.setRails(elevator.rails);
+    carElevator.setIndicator(elevatorAtCity(), elevator.phase === 'moving');
+    // Whoever's aboard rides the platform
+    if (driving && elevator.phase !== 'idle') {
+      driving.state.y = elevator.y;
+      placeVehicle(driving, dt, 0);
+      const { state, seat } = driving;
+      const cos = Math.cos(state.yaw);
+      const sin = Math.sin(state.yaw);
+      biggs.root.position.set(
+        state.x + seat.x * cos + seat.z * sin,
+        state.y + seat.y,
+        state.z - seat.x * sin + seat.z * cos
+      );
+      biggs.root.rotation.y = state.yaw;
+    } else if (elevator.walkRider && elevator.phase !== 'idle') {
+      biggs.root.position.y = elevator.y + LOWER_Y;
+    }
+    updateEngine(0);
+  }
+
+  /** Stuck in Nashville: car and Biggs back on the garage platform, no questions asked */
+  function rescueToHouse() {
+    if (!driving) return;
+    const v = driving;
+    v.state.x = ELEVATOR.x;
+    v.state.z = ELEVATOR.z;
+    v.state.y = 0;
+    v.state.yaw = 0;
+    v.state.speed = 0;
+    v.state.steer = 0;
+    elevator.y = 0;
+    elevator.phase = 'idle';
+    elevator.rails = 0;
+    carElevator.setPlatformY(0);
+    carElevator.setRails(0);
+    carElevator.setIndicator(false, false);
+    cityWalk = false;
+    chaseReady = false;
+    placeVehicle(v, 0.016, 0);
+    options.onToast?.('Back in the garage');
+    emitStateSnapshot(true);
   }
   const chasePos = new THREE.Vector3();
   const chaseLook = new THREE.Vector3();
   let chaseReady = false;
   function enterVehicle(v: DriveVehicle) {
     driving = v;
+    cityWalk = false;
+    chaseReady = false;
     waypoints = [];
     steering = false;
     activityMode = 'walk';
@@ -6367,9 +6517,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       x: v.state.x + side.x * s * (v.spec.halfWidth + 0.55),
       z: v.state.z + side.z * s * (v.spec.halfWidth + 0.55),
     }));
-    const spot = spots.find((sp) => nav.isOpen('downstairs', sp.x, sp.z)) ?? spots[0];
-    const clamped = nav.nearest('downstairs', spot.x, spot.z);
-    biggs.root.position.set(clamped.x, LOWER_Y, clamped.z);
+    const inCity = v.state.y < -10;
+    const spot = spots.find((sp) =>
+      inCity ? isCityDrivable(sp.x, sp.z, -1.2) : nav.isOpen('downstairs', sp.x, sp.z)
+    ) ?? spots[0];
+    const clamped = inCity ? spot : nav.nearest('downstairs', spot.x, spot.z);
+    cityWalk = inCity;
+    biggs.root.position.set(clamped.x, v.state.y + LOWER_Y, clamped.z);
     biggs.root.rotation.y = Math.atan2(v.state.x - clamped.x, v.state.z - clamped.z);
     currentFloor = 'downstairs';
     activityMode = 'showroom';
@@ -6385,11 +6539,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   function placeVehicle(v: DriveVehicle, dt: number, throttle: number) {
     const { state } = v;
-    v.group.position.set(state.x, v.group.position.y, state.z - DEEPER);
+    v.group.position.set(state.x, state.y, state.z - DEEPER);
     v.group.rotation.y = state.yaw;
     v.group.rotation.z = THREE.MathUtils.damp(v.group.rotation.z, -state.steer * Math.min(1, Math.abs(state.speed) / 6) * 0.045, 6, dt);
-    v.group.rotation.x = THREE.MathUtils.damp(v.group.rotation.x, -throttle * 0.012 * Math.min(1, Math.abs(state.speed) / 4 + 0.3), 5, dt);
-    v.shade.position.set(state.x, 0.045, state.z - DEEPER);
+    // Pitch with the road: bridge ramps lift the nose, throttle squats it a touch
+    const aheadY = state.y < -10
+      ? cityGroundY(state.x + Math.sin(state.yaw) * 2.2, state.z + Math.cos(state.yaw) * 2.2)
+      : state.y;
+    const roadPitch = -Math.atan2(aheadY - state.y, 2.2);
+    v.group.rotation.x = THREE.MathUtils.damp(
+      v.group.rotation.x,
+      roadPitch - throttle * 0.012 * Math.min(1, Math.abs(state.speed) / 4 + 0.3),
+      5,
+      dt
+    );
+    v.shade.position.set(state.x, state.y + 0.045, state.z - DEEPER);
     v.shade.rotation.y = state.yaw;
     v.wheels.forEach((wheel) => {
       wheel.spin -= (state.speed * dt) / wheel.radius;
@@ -6409,7 +6573,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       garageDoorAmount = THREE.MathUtils.clamp(garageDoorAmount + (doorWanted ? dt : -dt) * 0.55, 0, 1);
       villa.studio.setGarageDoor(garageDoorAmount);
     }
-    if (!driving) return;
+    // The rescue prompt takes turns with park while stopped in Nashville
+    rescuePromptTimer += dt;
+    if (rescuePromptTimer > 5) {
+      rescuePromptTimer = 0;
+      rescuePromptFlip = !rescuePromptFlip;
+    }
+    if (!driving || elevator.phase !== 'idle') return;
     const keySteer =
       (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0) -
       (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0);
@@ -6419,18 +6589,45 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const steer = THREE.MathUtils.clamp(joystick.x + keySteer, -1, 1);
     const throttle = THREE.MathUtils.clamp(joystick.y + keyThrottle, -1, 1);
     const handbrake = pressedKeys.has('Space');
+    // In Nashville the streets are real-size, so the car gets real speed;
+    // round the house it stays gentle
+    const inCity = driving.state.y < -10;
+    const spec: VehicleSpec = inCity
+      ? {
+          ...driving.spec,
+          maxSpeed: driving.spec.maxSpeed * 3.4,
+          maxReverse: 7,
+          accel: driving.spec.accel * 2.4,
+        }
+      : driving.spec;
     // Sub-step so a fast car can't jump a wall between frames
-    const steps = Math.max(1, Math.ceil((Math.abs(driving.state.speed) * dt) / 0.12));
+    const steps = Math.max(1, Math.ceil((Math.abs(driving.state.speed) * dt) / 0.35));
     let bump = 0;
     for (let i = 0; i < steps; i += 1) {
-      stepVehicle(driving.state, driving.spec, { steer, throttle, handbrake }, dt / steps);
-      const solids = [...DRIVE_SOLIDS];
+      stepVehicle(driving.state, spec, { steer, throttle, handbrake }, dt / steps);
+      const solids = inCity
+        ? citySolidsNear(citySolidIndex, driving.state.x, driving.state.z)
+        : [...DRIVE_SOLIDS];
       driveVehicles.forEach((other) => {
         if (other === driving) return;
+        if (Math.abs(other.state.y - (driving as DriveVehicle).state.y) > 4) return;
         const ext = Math.max(other.spec.wheelbase / 2 + 0.55, other.spec.halfWidth);
         solids.push({ x0: other.state.x - ext, x1: other.state.x + ext, z0: other.state.z - ext, z1: other.state.z + ext });
       });
-      bump = Math.max(bump, resolveVehicleCollision(driving.state, driving.spec, solids, DRIVE_AREA));
+      bump = Math.max(
+        bump,
+        inCity
+          ? resolveVehicleCollision(driving.state, spec, solids, (x, z) =>
+              isCityDrivable(x, z, spec.halfWidth * 0.55)
+            )
+          : resolveVehicleCollision(driving.state, spec, solids, DRIVE_AREA)
+      );
+    }
+    if (inCity) {
+      // Follow the road up and over bridges, smoothed so ramps don't jolt
+      const groundY = cityGroundY(driving.state.x, driving.state.z);
+      driving.state.y = THREE.MathUtils.damp(driving.state.y, groundY, 10, dt);
+      if (Math.abs(driving.state.y - groundY) < 0.02) driving.state.y = groundY;
     }
     driveBumpCooldown -= dt;
     if (bump > 1.1 && driveBumpCooldown <= 0) {
@@ -6444,7 +6641,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const sin = Math.sin(state.yaw);
     biggs.root.position.set(
       state.x + seat.x * cos + seat.z * sin,
-      driving.group.position.y + seat.y,
+      state.y + seat.y,
       state.z - seat.x * sin + seat.z * cos
     );
     biggs.root.rotation.y = state.yaw;
@@ -6452,14 +6649,38 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateEngine(throttle);
   }
   function frameDrivingCamera(dt: number) {
-    if (!driving) return;
+    if (!driving && elevator.phase === 'idle' && !cityWalk) return;
+    // On foot in Nashville, or riding the elevator standing up: follow Biggs
+    if (!driving) {
+      const at = biggs.root.position;
+      const yaw = biggs.root.rotation.y;
+      const riding = elevator.phase !== 'idle';
+      const back = riding ? 11 : 5.2;
+      const wanted = new THREE.Vector3(
+        at.x - Math.sin(yaw) * back + (riding ? 3.5 : 0),
+        at.y + (riding ? 3.4 : 2.6),
+        at.z - Math.cos(yaw) * back
+      );
+      if (!chaseReady) {
+        chasePos.copy(wanted);
+        chaseReady = true;
+      } else {
+        chasePos.lerp(wanted, 1 - Math.exp(-3.2 * dt));
+      }
+      chaseLook.set(at.x + Math.sin(yaw) * 6, at.y + 0.8, at.z + Math.cos(yaw) * 6);
+      fpCamera.position.copy(chasePos);
+      fpCamera.lookAt(chaseLook);
+      return;
+    }
     const { state } = driving;
-    const inGarage = state.x < -6.4 && state.z < 7.4;
-    let back = 6.4 + Math.abs(state.speed) * 0.22;
-    if (inGarage) back = Math.min(back, Math.max(2.4, state.z + 0.35));
+    const inGarage = state.y > -10 && state.x < -6.4 && state.z < 7.4;
+    const riding = elevator.phase !== 'idle';
+    let back = 6.4 + Math.abs(state.speed) * (state.y < -10 ? 0.34 : 0.22);
+    if (riding) back = 13;
+    if (inGarage && !riding) back = Math.min(back, Math.max(2.4, state.z + 0.35));
     const wanted = new THREE.Vector3(
-      state.x - Math.sin(state.yaw) * back,
-      (inGarage ? 2.35 : 3.1) + Math.abs(state.speed) * 0.05,
+      state.x - Math.sin(state.yaw) * back + (riding ? 4.5 : 0),
+      state.y + (inGarage && !riding ? 2.35 : 3.1) + Math.abs(state.speed) * 0.06 + (riding ? 2.2 : 0),
       state.z - Math.cos(state.yaw) * back
     );
     if (!chaseReady) {
@@ -6469,9 +6690,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       chasePos.lerp(wanted, 1 - Math.exp(-3.2 * dt));
     }
     chaseLook.set(
-      state.x + Math.sin(state.yaw) * 2.6,
-      0.9,
-      state.z + Math.cos(state.yaw) * 2.6
+      state.x + Math.sin(state.yaw) * (riding ? 14 : 2.6 + Math.abs(state.speed) * 0.18),
+      state.y + 0.9,
+      state.z + Math.cos(state.yaw) * (riding ? 14 : 2.6 + Math.abs(state.speed) * 0.18)
     );
     fpCamera.position.copy(chasePos);
     fpCamera.lookAt(chaseLook);
@@ -6584,7 +6805,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     pressedKeys.size > 0;
 
   /** Biggs is walking, reaching, dancing, busy with his hands, or camera is gliding */
-  const isActive = () => driving !== null || isShadowCasterMoving() || camTransition !== null || portrait !== null;
+  const isActive = () => driving !== null || cityWalk || elevator.phase !== 'idle' || isShadowCasterMoving() || camTransition !== null || portrait !== null;
 
   // =========================================================
   // JOYSTICK: walks him by hand, whichever way the screen is facing
@@ -7016,8 +7237,45 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Moves him for this frame. False when he should carry on by himself. */
   function updateSteering(dt: number): boolean {
-    if (driving) return false;
+    if (driving || elevator.phase !== 'idle') return false;
     const push = Math.hypot(joystick.x, joystick.y);
+    if (cityWalk) {
+      // Loose in Nashville: free walk on the streets, same stick, chase camera
+      if (push < 0.16) {
+        if (steering) stopSteering();
+        return false;
+      }
+      steering = parked = true;
+      waypoints = [];
+      const stickAngle = Math.atan2(joystick.x, joystick.y);
+      const yaw = biggs.root.rotation.y - stickAngle + Math.PI;
+      // Stick up walks away from the chase camera, which sits behind him
+      const heading = biggs.root.rotation.y + (joystick.y >= 0 ? 0 : Math.PI) + joystick.x * 1.9;
+      void yaw;
+      const speed = 3.4 * Math.min(1, push);
+      const at = biggs.root.position;
+      const tryMove = (nx: number, nz: number) => {
+        if (!isCityDrivable(nx, nz, -1.6)) return false;
+        const solids = citySolidsNear(citySolidIndex, nx, nz);
+        if (solids.some((r) => nx > r.x0 - 0.25 && nx < r.x1 + 0.25 && nz > r.z0 - 0.25 && nz < r.z1 + 0.25)) return false;
+        at.x = nx;
+        at.z = nz;
+        return true;
+      };
+      const dx = Math.sin(heading) * speed * dt;
+      const dz = Math.cos(heading) * speed * dt;
+      if (!tryMove(at.x + dx, at.z + dz)) {
+        if (!tryMove(at.x + dx, at.z)) tryMove(at.x, at.z + dz);
+      }
+      at.y = cityGroundY(at.x, at.z) + LOWER_Y;
+      const turn = shortestAngleDelta(biggs.root.rotation.y, heading) * Math.min(1, dt * 7);
+      biggs.root.rotation.y += turn;
+      arrivalFacingY = biggs.root.rotation.y;
+      walkSpeedCurrent = speed;
+      biggs.playClip('walk', 0.18);
+      biggs.setMotionHints(speed / 2.15, turn / Math.max(dt, 0.001));
+      return true;
+    }
     if (steerWaiting) {
       if (waypoints.length > 0 || actComing === 'roof') return false;
       steerWaiting = false;
@@ -7422,6 +7680,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     // 3. Multi-floor waypoint navigation with smooth acceleration, ease-out braking & stride sync
     let frameTurnRate = 0;
+    updateElevator(dt);
     updateDriving(dt);
     const steered = updateSteering(dt);
     if (steered) {
@@ -8082,10 +8341,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot();
     }
 
-    const activeCam = driving || isPerspectivePov() ? fpCamera : camera;
+    const activeCam = driving || cityWalk || elevator.phase !== 'idle' || isPerspectivePov() ? fpCamera : camera;
     placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
-    if (driving) frameDrivingCamera(dt);
+    if (driving || cityWalk || elevator.phase !== 'idle') frameDrivingCamera(dt);
     rooms.show({
       loft: true,
       showroom: true,
@@ -8659,6 +8918,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     pinBookingCard,
     openChoices: () => tapBiggs(),
     usePrompt: () => {
+      const label = drivePromptLabel();
+      if (label === 'Ride down to Nashville' || label === 'Ride up to the garage') {
+        startElevatorRide();
+        return;
+      }
+      if (label === 'Back to the house') { rescueToHouse(); return; }
       if (driving) { exitVehicle(); return; }
       const v = nearDriveVehicle();
       if (v) { enterVehicle(v); return; }

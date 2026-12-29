@@ -10,12 +10,15 @@ import { buildDowntown, onBroadway } from './city/downtown';
 import { buildBoards } from './city/board';
 import { buildEastBank, CAMPUS, isOpenGround } from './city/eastBank';
 import { buildNorthNashville } from './city/northNashville';
+import { buildTransit } from './city/buildTransit';
 import { bank, BROADWAY, JEFFERSON, river, WATER, type Spot } from './city/river';
 import { BLOCK, BOARD, BOARD_VERTEX, CITY, CITY_VERTEX, GROUND, HILLS, PLAIN_VERTEX, RIVER_TOP, SKY, SKY_VERTEX, SPAN, STREET, TOWN, TOWN_VERTEX, TREE_VERTEX, TREES } from './city/shaders';
 import { GREEN, Town } from './city/town';
 
 export interface SkylineHandle {
   group: THREE.Group;
+  /** Building footprints in city coordinates, for driving collision */
+  colliders: { r: number; o: number; halfW: number; halfD: number }[];
   /** The sky overhead, and at the edge of the world, which the city fades into. The darker it is, the more windows are lit */
   setSky: (top: THREE.Color, horizon: THREE.Color) => void;
 }
@@ -320,7 +323,8 @@ export function buildSkyline(light = false): SkylineHandle {
   buildShowboat(boatTown);
   const boat = new THREE.Mesh(boatTown.build(), townSkin);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(4700, 64).rotateX(-Math.PI / 2), material(PLAIN_VERTEX, GROUND));
-  land.add(landmarks, city, grove(near, 1), wood, boat, ground, new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD)));
+  const transit = buildTransit();
+  land.add(landmarks, city, grove(near, 1), wood, boat, ground, transit.group, new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD)));
   land.position.y = STREET;
 
   // ---------- upside down in the river ----------
@@ -400,6 +404,11 @@ export function buildSkyline(light = false): SkylineHandle {
     to.setRGB(...([0, 1, 2].map((k) => THREE.MathUtils.lerp(night[k], THREE.MathUtils.lerp(day[k], dusk[k], late), light)) as [number, number, number]));
   return {
     group,
+    colliders: [
+      ...spots.map(({ r, o, w, d }) => ({ r, o, halfW: w / 2, halfD: d / 2 })),
+      ...town.taken.map(([r, o, halfW, halfD]) => ({ r, o, halfW, halfD })),
+      ...transit.colliders,
+    ],
     setSky: (over, horizon) => {
       uniforms.top.value.copy(over);
       uniforms.horizon.value.copy(horizon);
@@ -410,6 +419,7 @@ export function buildSkyline(light = false): SkylineHandle {
       uniforms.lamps.value = Math.max(1 - light, late * 0.86);
       uniforms.time.value = performance.now() / 1000;
       sail(uniforms.time.value);
+      transit.update(uniforms.time.value);
     },
   };
 }

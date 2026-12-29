@@ -13,6 +13,8 @@
 export interface VehicleState {
   x: number;
   z: number;
+  /** Ground height under the car: 0 at the house, -62 on Nashville streets */
+  y: number;
   yaw: number;
   /** Metres per second along the nose; negative is reverse */
   speed: number;
@@ -104,7 +106,7 @@ export function resolveVehicleCollision(
   state: VehicleState,
   spec: VehicleSpec,
   solids: SolidRect[],
-  area: SolidRect[]
+  area: SolidRect[] | ((x: number, z: number) => boolean)
 ): number {
   let bump = 0;
   const r = spec.halfWidth;
@@ -153,7 +155,35 @@ export function resolveVehicleCollision(
         }
       }
     }
-    // Drivable area: both axle circles have to stay on the grounds or the street
+    // Drivable area: both axle circles have to stay on the grounds or the street.
+    // In Nashville the area is a street network, checked by a predicate instead
+    // of rects; a wheel off the road is pulled back the way it came.
+    if (typeof area === 'function') {
+      for (const c of circleHits(state, spec)) {
+        if (area(c.x, c.z)) continue;
+        // Nearest spot back on the road, searched in rings round the wheel
+        let best: { x: number; z: number } | null = null;
+        for (let radius = 0.3; radius <= 3.6 && !best; radius += 0.3) {
+          for (let k = 0; k < 16; k += 1) {
+            const a = (k / 16) * Math.PI * 2;
+            const px = c.x + Math.sin(a) * radius;
+            const pz = c.z + Math.cos(a) * radius;
+            if (area(px, pz)) { best = { x: px, z: pz }; break; }
+          }
+        }
+        if (!best) continue;
+        state.x += best.x - c.x;
+        state.z += best.z - c.z;
+        c.x = best.x;
+        c.z = best.z;
+        pushed = true;
+        bump = Math.max(bump, Math.abs(state.speed) * 0.7);
+        state.speed *= 0.3;
+        if (Math.abs(state.speed) < 0.15) state.speed = 0;
+      }
+      if (!pushed) break;
+      continue;
+    }
     for (const c of circleHits(state, spec)) {
       if (inAnyRect(c.x, c.z, area, r * 0.55)) continue;
       // Pull the whole vehicle toward the nearest allowed spot for this circle
