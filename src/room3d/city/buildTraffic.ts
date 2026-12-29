@@ -9,6 +9,7 @@ import { softBox } from '../softBox';
 import { CITY_BRIDGES, CITY_STREET_Y, cityGroundY, isCityDrivable } from '../cityDrive';
 import { DEEPER } from '../houseSize';
 import { JEFFERSON, river, type Spot } from './river';
+import { HIGHWAY_ROUTES, type HighwayRoute } from './highwayData';
 
 /**
  * Nashville street traffic and parked curbside cars, ported from Iron Meridian's
@@ -390,6 +391,92 @@ interface MovingCar {
 }
 
 /** Checks distance to nearest street grid intersection (`r = -6 + k*78`, `o = 214 + m*78`) */
+/** A car circulating an interstate centreline, offset into its right-hand lane */
+interface HighwayCar {
+  route: HighwayRoute;
+  /** Cumulative arc lengths of the centreline points */
+  cum: number[];
+  length: number;
+  /** +1 follows the polyline, -1 runs it backwards (the other carriageway) */
+  dir: 1 | -1;
+  /** Closed ring (the loop): wraps with no fade. Open/retraced routes fade at the ends */
+  ring: boolean;
+  /** Lane identity for following the car ahead */
+  laneKey: string;
+  speed: number;
+  dist: number;
+  speedNow: number;
+  kindIdx: number;
+  instanceIdx: number;
+  /** Scene position/heading/height last frame, for player braking */
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  yNow: number;
+}
+
+/**
+ * How a route's traffic circulates. A ring (the downtown loop: ends meet,
+ * opposite sides far apart) runs both ways. A leg whose polyline goes out,
+ * round its turnaround loop and back along itself (ends meet, the three-
+ * quarter point retraces the quarter point) runs one way round that whole
+ * path — running it backwards too would put wrong-way cars in both lanes.
+ * Anything else (I-440) is an open road run both ways, fading at the ends.
+ */
+function highwayCirculation(route: HighwayRoute): { dirs: (1 | -1)[]; ring: boolean } {
+  const pts = route.points;
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const endsMeet = Math.hypot(first[0] - last[0], first[1] - last[1]) < 90;
+  if (!endsMeet) return { dirs: [1, -1], ring: false };
+  const at = (frac: number): [number, number] => {
+    let total = 0;
+    for (let i = 1; i < pts.length; i += 1) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    let target = total * frac;
+    for (let i = 1; i < pts.length; i += 1) {
+      const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (target <= seg && seg > 0) {
+        const t = target / seg;
+        return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+      }
+      target -= seg;
+    }
+    return [last[0], last[1]];
+  };
+  const q1 = at(0.25);
+  const q3 = at(0.75);
+  const retraced = Math.hypot(q1[0] - q3[0], q1[1] - q3[1]) < 30;
+  return retraced ? { dirs: [1], ring: false } : { dirs: [1, -1], ring: true };
+}
+
+/** Centreline point, tangent and deck height at an arc distance along a route */
+function highwayPointAt(
+  route: HighwayRoute,
+  cum: number[],
+  arc: number
+): { r: number; o: number; y: number; tr: number; to: number } {
+  const pts = route.points;
+  const length = cum[cum.length - 1];
+  const d = Math.min(Math.max(arc, 0), length);
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < d) i += 1;
+  const segLen = Math.max(0.001, cum[i] - cum[i - 1]);
+  const t = (d - cum[i - 1]) / segLen;
+  const a = pts[i - 1];
+  const b = pts[i];
+  const tr = (b[0] - a[0]) / segLen;
+  const to = (b[1] - a[1]) / segLen;
+  return {
+    r: a[0] + (b[0] - a[0]) * t,
+    o: a[1] + (b[1] - a[1]) * t,
+    y: a[2] + (b[2] - a[2]) * t,
+    tr,
+    to,
+  };
+}
+
+/** Checks distance to nearest street grid intersection (`r = -6 + k*78`, `o = 214 + m*78`) */
 function isClearOfIntersections(r: number, o: number, minDist = 14): boolean {
   const nearestR = GRID_R + Math.round((r - GRID_R) / BLOCK) * BLOCK;
   const nearestO = GRID_O + Math.round((o - GRID_O) / BLOCK) * BLOCK;
@@ -705,6 +792,56 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     }
   }
 
+  // Interstate traffic: faster, in lanes offset ±5.5m from the centreline
+  // (driver's right, so the two directions pass on the correct sides), deck
+  // height from the route points. Spacing ~320m desktop / ~640m on phones.
+  const highwayCars: HighwayCar[] = [];
+  const highwayColors: number[] = [];
+  for (const route of HIGHWAY_ROUTES) {
+    const cum = [0];
+    for (let i = 1; i < route.points.length; i += 1) {
+      cum.push(
+        cum[i - 1] +
+          Math.hypot(route.points[i][0] - route.points[i - 1][0], route.points[i][1] - route.points[i - 1][1])
+      );
+    }
+    const length = cum[cum.length - 1];
+    if (length < 80) continue;
+    const { dirs, ring } = highwayCirculation(route);
+    const spacing = light ? 640 : 320;
+    const perDir = Math.max(light ? 1 : 2, Math.min(12, Math.round(length / spacing)));
+    for (const dir of dirs) {
+      // One speed per lane, like the street routes, so cars never overlap
+      const speed = route.elevated ? 24 + rand() * 4 : 20 + rand() * 3;
+      const basePhase = rand();
+      for (let k = 0; k < perDir; k += 1) {
+        const kindIdx = Math.floor(rand() * 3);
+        const instanceIdx = parkedByKind[kindIdx].length + movingCountsByKind[kindIdx];
+        movingCountsByKind[kindIdx] += 1;
+        const dist = ((basePhase + k / perDir) % 1) * length;
+        highwayCars.push({
+          route,
+          cum,
+          length,
+          dir,
+          ring,
+          laneKey: `${route.id}:${dir}`,
+          speed,
+          dist,
+          speedNow: speed,
+          kindIdx,
+          instanceIdx,
+          x: 0,
+          z: 0,
+          ux: 0,
+          uz: 1,
+          yNow: route.elevated ? 9 : 0.5,
+        });
+        highwayColors.push(PAINT_PALETTE[Math.floor(rand() * PAINT_PALETTE.length)]);
+      }
+    }
+  }
+
   // Create 3 InstancedMeshes (one per car geometry) sharing `carMat`
   const meshes: THREE.InstancedMesh[] = [];
   const scratchMat = new THREE.Matrix4();
@@ -745,6 +882,10 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     const car = movingCars[i];
     meshes[car.kindIdx].setColorAt(car.instanceIdx, scratchColor.setHex(movingColors[i]));
   }
+  for (let i = 0; i < highwayCars.length; i += 1) {
+    const car = highwayCars[i];
+    meshes[car.kindIdx].setColorAt(car.instanceIdx, scratchColor.setHex(highwayColors[i]));
+  }
   for (const mesh of meshes) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -759,8 +900,12 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     depthWrite: false,
     toneMapped: false,
   });
-  const lightsMesh = new THREE.InstancedMesh(lightsGeo, lightsMat, Math.max(1, movingCars.length));
-  lightsMesh.count = movingCars.length;
+  const lightsMesh = new THREE.InstancedMesh(
+    lightsGeo,
+    lightsMat,
+    Math.max(1, movingCars.length + highwayCars.length)
+  );
+  lightsMesh.count = movingCars.length + highwayCars.length;
   lightsMesh.frustumCulled = false;
   lightsMesh.castShadow = false;
   lightsMesh.receiveShadow = false;
@@ -881,6 +1026,90 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       if (lightsOn) {
         lightsMesh.setMatrixAt(i, scratchMat);
       }
+    }
+
+    // Interstate cars: same braking manners as street traffic (queue behind
+    // the car ahead, brake for Biggs when he's in the lane at deck height —
+    // the height check means traffic overhead never brakes for a car on the
+    // street underneath, and vice versa)
+    if (dt > 0) {
+      for (let i = 0; i < highwayCars.length; i += 1) {
+        const car = highwayCars[i];
+        let desired = car.speed;
+        let hardCap = Infinity;
+        for (let j = 0; j < highwayCars.length; j += 1) {
+          if (j === i) continue;
+          const other = highwayCars[j];
+          if (other.laneKey !== car.laneKey) continue;
+          let ahead = other.dist - car.dist;
+          if (ahead <= 0) ahead += car.length;
+          if (ahead > 70) continue;
+          const gap = ahead - CAR_HALF_LENGTH * 2;
+          const follow = other.speedNow + Math.sqrt(2 * 2.4 * Math.max(0, gap - 2.2));
+          if (follow < desired) desired = follow;
+          if (gap < 3.2) hardCap = Math.min(hardCap, other.speedNow + Math.max(0, gap - 1.2) * 1.8);
+        }
+        if (player && Math.abs(player.y - car.yNow) < 3.2) {
+          const dx = player.x - car.x;
+          const dz = player.z - car.z;
+          const along = dx * car.ux + dz * car.uz;
+          const side = dx * -car.uz + dz * car.ux;
+          if (Math.abs(side) < 2.05 && along > -CAR_HALF_LENGTH - PLAYER_HALF_LENGTH && along < 80) {
+            const gap = along - CAR_HALF_LENGTH - PLAYER_HALF_LENGTH;
+            const playerAlong = player.vx * car.ux + player.vz * car.uz;
+            const closing = Math.sqrt(2 * 2.4 * Math.max(0, gap - 2.2));
+            const stopFor = Math.max(0, playerAlong) + closing;
+            if (gap < 3.2) hardCap = Math.min(hardCap, Math.max(0, playerAlong) + Math.max(0, gap - 1.2) * 1.8);
+            if (stopFor < desired) desired = stopFor;
+          }
+        }
+        const rate = desired < car.speedNow ? (car.speedNow - desired > 2 ? 6.5 : 4.5) : 2.4;
+        car.speedNow += Math.max(-rate * dt, Math.min(rate * dt, desired - car.speedNow));
+        if (car.speedNow > hardCap) car.speedNow = hardCap;
+        if (car.speedNow < 0.001 && desired < 0.001) car.speedNow = 0;
+        car.dist = (car.dist + car.speedNow * dt) % car.length;
+      }
+    }
+    for (let i = 0; i < highwayCars.length; i += 1) {
+      const car = highwayCars[i];
+      const arc = car.dir === 1 ? car.dist : car.length - car.dist;
+      const at = highwayPointAt(car.route, car.cum, arc);
+      // Heading in city coords, then the right-hand lane offset (±5.5m)
+      const hr = at.tr * car.dir;
+      const ho = at.to * car.dir;
+      const laneR = at.r + ho * 5.5;
+      const laneO = at.o - hr * 5.5;
+      const x = -laneR;
+      const z = laneO;
+      // Pitch from deck height a half-wheelbase ahead/behind along the route
+      const aheadPt = highwayPointAt(car.route, car.cum, arc + car.dir * PITCH_HALF);
+      const behindPt = highwayPointAt(car.route, car.cum, arc - car.dir * PITCH_HALF);
+      const dy = (aheadPt.y - behindPt.y) / (PITCH_HALF * 2);
+      // Scene heading: x = -r, z = o
+      scratchFwd.set(-hr, dy, ho).normalize();
+      car.x = x;
+      car.z = z;
+      car.ux = -hr;
+      car.uz = ho;
+      car.yNow = at.y;
+      scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
+      scratchUp.crossVectors(scratchFwd, scratchRight);
+      scratchMat.makeBasis(scratchRight, scratchUp, scratchFwd);
+      if (!car.ring) {
+        // Fade in/out at the route ends (interchange mouths, turnaround
+        // wrap) so cars never pop; the loop circulates seamlessly
+        const edgeLen = 14;
+        const distEnd = Math.min(car.dist, car.length - car.dist);
+        if (distEnd < edgeLen) {
+          const u = distEnd / edgeLen;
+          const sc = u * u * (3 - 2 * u);
+          scratchScale.setScalar(Math.max(0.001, sc));
+          scratchMat.scale(scratchScale);
+        }
+      }
+      scratchMat.setPosition(x, at.y, z);
+      meshes[car.kindIdx].setMatrixAt(car.instanceIdx, scratchMat);
+      if (lightsOn) lightsMesh.setMatrixAt(movingCars.length + i, scratchMat);
     }
 
     for (let k = 0; k < 3; k += 1) {

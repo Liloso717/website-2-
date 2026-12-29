@@ -12,6 +12,7 @@
 
 import { CITY_BLOCK, CITY_BRIDGES, CITY_CONNECTORS, CITY_GRID_O, CITY_GRID_R, CITY_REGIONS, toCity } from './cityDrive';
 import { CITY_PLACES } from './city/places';
+import { HIGHWAY_RAMPS, HIGHWAY_ROUTES } from './city/highwayData';
 import { RIVER_LINE, type Spot } from './city/river';
 import type { NavRoute } from './cityNav';
 
@@ -42,6 +43,117 @@ const CAR_COLORS: Record<string, string> = {
   'Maybach Two-Tone': '#e8b07d',
   'Turquoise Supercar': '#22d3ee',
 };
+
+type Project = (p: Spot) => [number, number];
+type Line = (pts: Spot[], style: string, width: number) => void;
+
+const polylineLength = (pts: [number, number, number][]) => {
+  let len = 0;
+  for (let i = 1; i < pts.length; i += 1) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return len;
+};
+
+const pointAtFraction = (pts: [number, number, number][], frac: number): Spot => {
+  const target = polylineLength(pts) * frac;
+  let run = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (run + seg >= target && seg > 0) {
+      const t = (target - run) / seg;
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+    }
+    run += seg;
+  }
+  const last = pts[pts.length - 1];
+  return [last[0], last[1]];
+};
+
+/**
+ * The interstates over the street grid: blue casing + fill, thicker than any
+ * street, ramps thinner. Drawn before the route line on both maps so the
+ * cyan GPS line stays readable where it runs along the deck.
+ */
+function drawHighwayLines(line: Line, scale: number, ui: number, night: boolean) {
+  const casing = night ? '#0a1f44' : '#1e3a8a';
+  const fill = night ? '#2563eb' : '#3b82f6';
+  for (const ramp of HIGHWAY_RAMPS) {
+    const pts = ramp.points.map((p) => [p[0], p[1]] as Spot);
+    const width = Math.max(1.8 * ui, ramp.half * 2 * scale);
+    line(pts, casing, width + 1.6 * ui);
+    line(pts, fill, width);
+  }
+  for (const route of HIGHWAY_ROUTES) {
+    const pts = route.points.map((p) => [p[0], p[1]] as Spot);
+    const width = Math.max(3.4 * ui, route.half * 2 * scale);
+    line(pts, casing, width + 2.2 * ui);
+    line(pts, fill, width);
+    // Centre dashes once zoomed in enough for them to read as lanes
+    if (scale > 0.02) line(pts, night ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.75)', Math.max(0.8 * ui, 1.1 * scale));
+  }
+}
+
+/** Interstate shields along each route, and a dot (plus label) at every exit */
+function drawHighwayShields(
+  ctx: CanvasRenderingContext2D,
+  project: Project,
+  w: number,
+  h: number,
+  ui: number,
+  opts?: { exitLabel?: (text: string, px: number, py: number) => void }
+) {
+  const placed: [number, number][] = [];
+  const clear = (px: number, py: number, minDist: number) =>
+    px >= -20 && px <= w + 20 && py >= -20 && py <= h + 20 &&
+    placed.every(([x, y]) => Math.hypot(x - px, y - py) >= minDist);
+  for (const route of HIGHWAY_ROUTES) {
+    const count = Math.max(1, Math.min(5, Math.round(polylineLength(route.points) / 650)));
+    for (let i = 0; i < count; i += 1) {
+      const at = pointAtFraction(route.points, (i + 0.5) / count);
+      const [px, py] = project(at);
+      if (!clear(px, py, 78 * ui)) continue;
+      placed.push([px, py]);
+      const shield = route.shields[i % route.shields.length] ?? route.label;
+      const sw = Math.max(30 * ui, shield.length * 7.4 * ui);
+      const sh = 19 * ui;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6 * ui;
+      ctx.beginPath();
+      ctx.roundRect(-sw / 2, -sh / 2, sw, sh, 4 * ui);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.roundRect(-sw / 2, -sh / 2, sw, 5.5 * ui, [4 * ui, 4 * ui, 0, 0]);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${10.5 * ui}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(shield, 0, 2.6 * ui);
+      ctx.restore();
+    }
+  }
+  for (const ramp of HIGHWAY_RAMPS) {
+    // The exit itself is the ramp's high end, up on the deck
+    const ends = [ramp.points[0], ramp.points[ramp.points.length - 1]];
+    const top = ends[0][2] >= ends[1][2] ? ends[0] : ends[1];
+    const [px, py] = project([top[0], top[1]]);
+    if (px < -20 || px > w + 20 || py < -20 || py > h + 20) continue;
+    ctx.fillStyle = '#16a34a';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4 * ui;
+    ctx.beginPath();
+    ctx.arc(px, py, 3.4 * ui, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (opts?.exitLabel && ramp.exit != null && String(ramp.exit) !== '') {
+      opts.exitLabel(`Exit ${String(ramp.exit).replace(/^Exit /i, '')} · ${ramp.name}`, px, py - 10 * ui);
+    }
+  }
+}
 
 export function drawMiniMap(ctx: CanvasRenderingContext2D, w: number, h: number, view: MiniMapView) {
   const night = view.night;
@@ -126,6 +238,8 @@ export function drawMiniMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   // Broadway and Jefferson, named like a real nav
   line([[-6, 196], [-6, 700]], night ? '#7c5a2e' : '#fbbf24', Math.max(1.6, 9 * scale));
   line([[1008, 526], [1008, 1500]], night ? '#7c5a2e' : '#fbbf24', Math.max(1.6, 9 * scale));
+  drawHighwayLines(line, scale, 1, night);
+  drawHighwayShields(ctx, project, w, h, 1);
 
   // Landmarks
   ctx.textAlign = 'center';
@@ -355,6 +469,8 @@ export const FREE_ROAM_BOUNDS = (() => {
     eat(seg.b[0], seg.b[1]);
   }
   for (const place of CITY_PLACES) eat(place.to[0], place.to[2]);
+  for (const route of HIGHWAY_ROUTES) for (const p of route.points) eat(p[0], p[1]);
+  for (const ramp of HIGHWAY_RAMPS) for (const p of ramp.points) eat(p[0], p[1]);
   eat(9.28, 24); // house / garage elevator tunnel mouth
   eat(1000, -660); // BNA airfield pad corners
   eat(1430, 120);
@@ -395,7 +511,7 @@ export function freeRoamUnproject(view: FreeRoamView, w: number, h: number, px: 
 const LABEL_PRIORITY = [
   'bna', 'tennessee-state', 'fisk', 'jefferson', 'bicentennial-mall', 'sounds',
   'old-stadium', 'new-stadium', 'capitol', 'campus', 'music-city-loop',
-  'east-bank', 'broadway', 'amphitheater', 'bridge', 'courthouse', 'batman',
+  'east-bank', 'interstate-loop', 'broadway', 'amphitheater', 'bridge', 'courthouse', 'batman',
   'arena', 'fifth', 'library', 'church', 'bus-station', 'wego-star',
 ];
 
@@ -520,6 +636,7 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
   // Broadway and Jefferson, named like a real nav
   line([[-6, 196], [-6, 700]], night ? '#7c5a2e' : '#fbbf24', Math.max(1.8 * ui, 9 * scale));
   line([[1008, 526], [1008, 1500]], night ? '#7c5a2e' : '#fbbf24', Math.max(1.8 * ui, 9 * scale));
+  drawHighwayLines(line, scale, ui, night);
 
   // Labels, decluttered: a name that would sit on an earlier (more important)
   // name is skipped at this zoom and comes back as Mike zooms in.
@@ -603,6 +720,15 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
       label('Murfreesboro Pike', mx, my - 10 * ui, streetFont, streetFill, { rotate: Math.atan2(77, 106) });
     }
   }
+
+  // Shields + exit dots over the place labels; exit names once zoomed in
+  drawHighwayShields(ctx, project, w, h, ui, {
+    exitLabel:
+      view.labels !== false && span < 900
+        ? (text, px, py) =>
+            label(text, px, py, `800 ${10.5 * ui}px system-ui, sans-serif`, night ? '#86efac' : '#166534')
+        : undefined,
+  });
 
   // Home: the garage elevator mouth / tunnel
   const [hx, hy] = project([9.28, 24]);

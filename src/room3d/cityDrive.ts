@@ -5,6 +5,12 @@
 
 import { DEEPER } from './houseSize';
 import { crossing, JEFFERSON, river, type Spot } from './city/river';
+import {
+  HIGHWAY_RAMPS,
+  HIGHWAY_ROUTES,
+  highwayDistance,
+  rampDistance,
+} from './city/highwayData';
 import type { DriveBoundary, SolidRect } from './driveVehicles';
 
 /**
@@ -17,7 +23,11 @@ import type { DriveBoundary, SolidRect } from './driveVehicles';
  * The ground shader already draws a street grid every 78m (BLOCK in
  * city/shaders.ts), lined up on Broadway and 214m out, so the drivable
  * network is that grid wherever there's dry land, plus the bridges and a few
- * connectors the grid doesn't cover (the elevator exit, the riverfront).
+ * connectors the grid doesn't cover (the elevator exit, the riverfront), plus
+ * the interstates and their ramps (city/highwayData.ts). Highways stack over
+ * the street grid, so ground height is resolved against the height the car
+ * is already at: pass currentY and a car on the deck stays on the deck while
+ * traffic underneath stays on the street.
  */
 
 export const CITY_STREET_Y = -62;
@@ -192,9 +202,8 @@ function onGrid(r: number, o: number, margin: number): boolean {
   return shore >= 10 - margin;
 }
 
-/** Can a wheel be here? `margin` shrinks streets for the car's width. State coordinates in. */
-export function isCityDrivable(x: number, z: number, margin = 0): boolean {
-  const [r, o] = toCity(x, z);
+/** The street-level network: grid, connectors and bridges, no highways */
+function onStreetNetwork(r: number, o: number, margin: number): boolean {
   if (onGrid(r, o, margin)) return true;
   for (const seg of CITY_CONNECTORS) {
     if (segmentDistance(r, o, seg).dist <= seg.half - margin) return true;
@@ -203,6 +212,29 @@ export function isCityDrivable(x: number, z: number, margin = 0): boolean {
     if (segmentDistance(r, o, seg).dist <= seg.half - margin) return true;
   }
   return false;
+}
+
+/** Can a wheel be here? `margin` shrinks streets for the car's width. State coordinates in. */
+export function isCityDrivable(x: number, z: number, margin = 0): boolean {
+  const [r, o] = toCity(x, z);
+  if (onStreetNetwork(r, o, margin)) return true;
+  const route = highwayDistance(r, o);
+  if (route.route && route.dist <= route.route.half - margin) return true;
+  const ramp = rampDistance(r, o);
+  return !!ramp.ramp && ramp.dist <= ramp.ramp.half - margin;
+}
+
+/**
+ * Can a person on foot be here, at street level? Like drivable, but the
+ * highway routes never add walkability — you can walk under the viaduct on
+ * the street below, and up the foot of a ramp until it climbs past 1.5m,
+ * but you cannot wander onto the deck or along I-440. State coordinates in.
+ */
+export function isCityWalkable(x: number, z: number, margin = 0): boolean {
+  const [r, o] = toCity(x, z);
+  if (onStreetNetwork(r, o, margin)) return true;
+  const ramp = rampDistance(r, o);
+  return !!ramp.ramp && ramp.y <= 1.5 && ramp.dist <= ramp.ramp.half - margin;
 }
 
 /**
@@ -281,15 +313,15 @@ export function createCityBoundary(margin: number): DriveBoundary {
       }
     };
 
-    const considerSegment = (seg: CitySegment) => {
-      const rad = seg.half - margin;
+    const considerCapsule = (a: readonly number[], b: readonly number[], half: number) => {
+      const rad = half - margin;
       if (rad <= 0) return;
-      const dr = seg.b[0] - seg.a[0];
-      const d0 = seg.b[1] - seg.a[1];
+      const dr = b[0] - a[0];
+      const d0 = b[1] - a[1];
       const lenSq = dr * dr + d0 * d0;
-      const t = lenSq > 1e-8 ? clamp(((r - seg.a[0]) * dr + (o - seg.a[1]) * d0) / lenSq, 0, 1) : 0;
-      const cr = seg.a[0] + dr * t;
-      const co = seg.a[1] + d0 * t;
+      const t = lenSq > 1e-8 ? clamp(((r - a[0]) * dr + (o - a[1]) * d0) / lenSq, 0, 1) : 0;
+      const cr = a[0] + dr * t;
+      const co = a[1] + d0 * t;
       const er = r - cr;
       const eo = o - co;
       const dist = Math.hypot(er, eo);
@@ -302,8 +334,21 @@ export function createCityBoundary(margin: number): DriveBoundary {
       }
     };
 
-    for (const seg of CITY_CONNECTORS) considerSegment(seg);
-    for (const seg of CITY_BRIDGES) considerSegment(seg);
+    for (const seg of CITY_CONNECTORS) considerCapsule(seg.a, seg.b, seg.half);
+    for (const seg of CITY_BRIDGES) considerCapsule(seg.a, seg.b, seg.half);
+    // Highway decks and ramps are capsules too, sampled along their
+    // centrelines; the scene's barrier clamping keeps a deck car from being
+    // pushed sideways off the edge in the first place
+    for (const route of HIGHWAY_ROUTES) {
+      for (let i = 1; i < route.points.length; i += 1) {
+        considerCapsule(route.points[i - 1], route.points[i], route.half);
+      }
+    }
+    for (const ramp of HIGHWAY_RAMPS) {
+      for (let i = 1; i < ramp.points.length; i += 1) {
+        considerCapsule(ramp.points[i - 1], ramp.points[i], ramp.half);
+      }
+    }
 
     if (streetHalf > 0) {
       const considerGridStrip = (
@@ -361,10 +406,20 @@ export function createCityBoundary(margin: number): DriveBoundary {
   return { contains, pushIn };
 }
 
-/** How high the road is here: street level, or up on a bridge deck or its ramps. State coordinates in. */
-export function cityGroundY(x: number, z: number): number {
+/**
+ * How high the road is here: street level, up on a bridge deck, or up on a
+ * highway deck or ramp. State coordinates in; `currentY` is the height above
+ * street level the caller is already at. Roads now stack — the loop deck
+ * crosses streets, I-65 South crosses I-440 — so when several surfaces cover
+ * the point, the one closest to currentY wins: a car on the deck (currentY
+ * ~9) stays up, traffic underneath (currentY ~0) stays on the street, and a
+ * car climbing a ramp follows it up from the foot. Without currentY the old
+ * behaviour stands (bridge decks lift you, streets under viaducts don't),
+ * except that a point covered only by a highway takes the deck height.
+ */
+export function cityGroundY(x: number, z: number, currentY?: number): number {
   const [r, o] = toCity(x, z);
-  let y = CITY_STREET_Y;
+  let bridgeRise = 0;
   for (const seg of CITY_BRIDGES) {
     const { dist, along, length } = segmentDistance(r, o, seg);
     if (dist > seg.half) continue;
@@ -382,16 +437,68 @@ export function cityGroundY(x: number, z: number): number {
       const t = 1 - past / Math.max(1, seg.ramp);
       rise = 0.12 + (seg.deck - 0.12) * t;
     }
-    // Driving UNDER a bridge on a crossing street: no lift onto the deck
+    // Driving UNDER a bridge on a crossing street: no lift onto the deck.
+    // A caller already up at deck height is on the bridge, not under it, so
+    // the crossing rule only applies at street level (or when unspecified).
     const onCrossingStreet =
+      (currentY === undefined || currentY < 2.5) &&
       rise > 2.5 &&
       Math.abs(along) > flat * 0.55 &&
       (nearGridLine(r, GRID_R) < 4 ||
         nearGridLine(o, GRID_O) < 4 ||
         CITY_CONNECTORS.some((c) => segmentDistance(r, o, c).dist < 4));
-    if (!onCrossingStreet) y = Math.max(y, CITY_STREET_Y + rise);
+    if (!onCrossingStreet) bridgeRise = Math.max(bridgeRise, rise);
   }
-  return y;
+
+  const route = highwayDistance(r, o);
+  const ramp = rampDistance(r, o);
+  const routeY = route.route && route.dist <= route.route.half ? route.y : null;
+  const rampY = ramp.ramp && ramp.dist <= ramp.ramp.half ? ramp.y : null;
+
+  if (currentY === undefined) {
+    if (bridgeRise > 0) return CITY_STREET_Y + bridgeRise;
+    const deckY = Math.max(routeY ?? 0, rampY ?? 0);
+    if (deckY > 0 && !onStreetNetwork(r, o, 0)) return CITY_STREET_Y + deckY;
+    return CITY_STREET_Y;
+  }
+
+  // Stacked surfaces: street always counts (so a street-level car pushed
+  // under a deck never pops up onto it), plus every deck covering the point
+  const candidates = [0];
+  if (bridgeRise > 0) candidates.push(bridgeRise);
+  if (routeY !== null) candidates.push(routeY);
+  if (rampY !== null) candidates.push(rampY);
+  let best = 0;
+  for (const candidate of candidates) {
+    if (Math.abs(candidate - currentY) < Math.abs(best - currentY)) best = candidate;
+  }
+  // Ground-level highway (I-440's cut, a ramp foot, a leg's turnaround) sits
+  // a fraction above the street; a car merging onto it from street level
+  // should ride on it, not sink into it
+  if (best === 0 && currentY < 2) {
+    const groundDeck = Math.max(
+      routeY !== null && routeY <= 1.2 ? routeY : 0,
+      rampY !== null && rampY <= 1.2 ? rampY : 0
+    );
+    if (groundDeck > 0) best = groundDeck;
+  }
+  return CITY_STREET_Y + best;
+}
+
+/**
+ * Is this point up on a highway deck or ramp, at about `yAboveStreet`? The
+ * scene uses it to clamp a deck car inside the barriers instead of letting
+ * the street-level boundary logic push it off the edge. State coordinates in.
+ */
+export function isOnHighwayDeck(x: number, z: number, yAboveStreet: number): boolean {
+  if (yAboveStreet <= 3) return false;
+  const [r, o] = toCity(x, z);
+  const route = highwayDistance(r, o);
+  if (route.route && route.dist <= route.route.half && Math.abs(route.y - yAboveStreet) < 2.5) {
+    return true;
+  }
+  const ramp = rampDistance(r, o);
+  return !!ramp.ramp && ramp.dist <= ramp.ramp.half && Math.abs(ramp.y - yAboveStreet) < 2.5;
 }
 
 /** A building footprint in city coordinates, as the skyline builds them */
@@ -407,6 +514,53 @@ export interface CitySolidIndex {
 }
 
 const CELL = 78;
+
+/**
+ * Highway corridors that carve building solids: the ground-level route
+ * (I-440) and every ramp, whose descending ribbon would otherwise run into
+ * invisible building walls. Elevated routes do not carve — the street-level
+ * buildings under the loop stay solid, as they should.
+ */
+const HIGHWAY_CARVE_SEGS: {
+  a: [number, number, number];
+  b: [number, number, number];
+  half: number;
+  r0: number;
+  r1: number;
+  o0: number;
+  o1: number;
+}[] = [];
+for (const route of HIGHWAY_ROUTES) {
+  if (route.elevated) continue;
+  for (let i = 1; i < route.points.length; i += 1) {
+    const a = route.points[i - 1];
+    const b = route.points[i];
+    HIGHWAY_CARVE_SEGS.push({
+      a,
+      b,
+      half: route.half,
+      r0: Math.min(a[0], b[0]),
+      r1: Math.max(a[0], b[0]),
+      o0: Math.min(a[1], b[1]),
+      o1: Math.max(a[1], b[1]),
+    });
+  }
+}
+for (const ramp of HIGHWAY_RAMPS) {
+  for (let i = 1; i < ramp.points.length; i += 1) {
+    const a = ramp.points[i - 1];
+    const b = ramp.points[i];
+    HIGHWAY_CARVE_SEGS.push({
+      a,
+      b,
+      half: ramp.half,
+      r0: Math.min(a[0], b[0]),
+      r1: Math.max(a[0], b[0]),
+      o0: Math.min(a[1], b[1]),
+      o1: Math.max(a[1], b[1]),
+    });
+  }
+}
 
 /** Buckets building footprints so a collision check only looks at the block the car is on */
 export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
@@ -452,7 +606,66 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
         const onSeg = [...CITY_CONNECTORS, ...CITY_BRIDGES].some(
           (seg) => segmentDistance(cr, co, seg).dist < seg.half - 1
         );
-        return !onSeg;
+        if (onSeg) return false;
+        // Drop pieces the ground-level highway or a ramp runs through: the
+        // corridor (half - 1 either side of the centreline) reaching into
+        // the piece shrunk by a tenth each way. A diagonal corridor crossing
+        // a big piece off-centre still carves it; one merely clipping the
+        // corner leaves the building solid.
+        const insetR = (pc.r1 - pc.r0) * 0.1;
+        const insetO = (pc.o1 - pc.o0) * 0.1;
+        const q = { r0: pc.r0 + insetR, r1: pc.r1 - insetR, o0: pc.o0 + insetO, o1: pc.o1 - insetO };
+        const pointRectDist = (pr: number, po: number) =>
+          Math.hypot(Math.max(q.r0 - pr, 0, pr - q.r1), Math.max(q.o0 - po, 0, po - q.o1));
+        const onHighway = HIGHWAY_CARVE_SEGS.some((seg) => {
+          if (
+            q.r1 < seg.r0 - seg.half ||
+            q.r0 > seg.r1 + seg.half ||
+            q.o1 < seg.o0 - seg.half ||
+            q.o0 > seg.o1 + seg.half
+          ) {
+            return false;
+          }
+          const asSeg: CitySegment = {
+            a: [seg.a[0], seg.a[1]],
+            b: [seg.b[0], seg.b[1]],
+            half: seg.half,
+            deck: 0,
+            ramp: 0,
+            flat: 0,
+          };
+          // Segment-to-rect distance: 0 if they cross, else the closest of
+          // the segment's ends to the rect and the rect's corners to the segment
+          // Liang-Barsky: does the segment pass through the rect at all?
+          let t0 = 0;
+          let t1 = 1;
+          let crosses = true;
+          for (const [p, d, lo, hi] of [
+            [seg.a[0], seg.b[0] - seg.a[0], q.r0, q.r1],
+            [seg.a[1], seg.b[1] - seg.a[1], q.o0, q.o1],
+          ] as const) {
+            if (Math.abs(d) < 1e-9) {
+              if (p < lo || p > hi) crosses = false;
+            } else {
+              const ta = (lo - p) / d;
+              const tb = (hi - p) / d;
+              t0 = Math.max(t0, Math.min(ta, tb));
+              t1 = Math.min(t1, Math.max(ta, tb));
+              if (t0 > t1) crosses = false;
+            }
+          }
+          if (crosses) return true;
+          const dist = Math.min(
+            pointRectDist(seg.a[0], seg.a[1]),
+            pointRectDist(seg.b[0], seg.b[1]),
+            segmentDistance(q.r0, q.o0, asSeg).dist,
+            segmentDistance(q.r0, q.o1, asSeg).dist,
+            segmentDistance(q.r1, q.o0, asSeg).dist,
+            segmentDistance(q.r1, q.o1, asSeg).dist
+          );
+          return dist < seg.half - 1;
+        });
+        return !onHighway;
       })
       .map((pc) => ({ x0: -pc.r1, x1: -pc.r0, z0: pc.o0 + DEEPER, z1: pc.o1 + DEEPER }));
   };

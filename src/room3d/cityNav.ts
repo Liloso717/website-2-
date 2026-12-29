@@ -12,6 +12,7 @@
 
 import {
   CITY_BLOCK,
+  CITY_STREET_Y,
   CITY_BRIDGES,
   CITY_CONNECTORS,
   CITY_GRID_O,
@@ -23,6 +24,7 @@ import {
   toState,
 } from './cityDrive';
 import { CITY_PLACES } from './city/places';
+import { HIGHWAY_RAMPS, HIGHWAY_ROUTES } from './city/highwayData';
 import type { Spot } from './city/river';
 
 export interface NavDestination {
@@ -48,6 +50,27 @@ export interface NavRoute {
   points: Spot[];
   /** Total metres along the polyline */
   length: number;
+  /**
+   * What each segment runs on, parallel to `points` segments
+   * (labels[i] describes points[i] -> points[i + 1]); null on plain streets.
+   * Optional so HUD/dash route reconstructions without it still work —
+   * routeProgress falls back to matching segments against the highway
+   * centrelines geometrically.
+   */
+  labels?: (NavSegmentLabel | null)[];
+}
+
+/** A route segment that runs on an interstate or one of its ramps */
+export interface NavSegmentLabel {
+  kind: 'highway' | 'ramp';
+  /** Highway route id, or ramp id */
+  id: string;
+  /** Interstate shields carried, e.g. ['I-40'] (the loop carries three) */
+  shields?: string[];
+  /** Exit number as signed, for ramps */
+  exit?: string;
+  /** Ramp destination name, e.g. 'Donelson Pike / BNA Airport' */
+  name?: string;
 }
 
 export interface NavProgress {
@@ -93,9 +116,78 @@ function streetName(a: Spot, b: Spot): string | null {
   return null;
 }
 
+const sameLabel = (a: NavSegmentLabel | null, b: NavSegmentLabel | null) =>
+  a === b || (a !== null && b !== null && a.kind === b.kind && a.id === b.id);
+
+/** 'I-40 East', 'I-65 North', or 'the Downtown Loop' for the multi-shield loop */
+function highwayName(label: NavSegmentLabel, heading: Spot): string {
+  const shields = label.shields ?? [];
+  if (shields.length !== 1 || /loop/i.test(label.id)) return 'the Downtown Loop';
+  const shield = shields[0];
+  const num = Number(shield.replace(/[^0-9]/g, ''));
+  // Even interstates sign East/West, odd ones North/South
+  const cardinal =
+    num % 2 === 0 ? (heading[0] >= 0 ? 'East' : 'West') : heading[1] >= 0 ? 'North' : 'South';
+  return `${shield} ${cardinal}`;
+}
+
+/**
+ * Geometric segment labelling, for routes built without labels (the HUD
+ * reconstruction): the nearest highway/ramp centreline to the segment's
+ * midpoint, only when the segment actually runs along it.
+ */
+function geometricLabel(a: Spot, b: Spot): NavSegmentLabel | null {
+  const mid: Spot = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const segLen = dist(a, b);
+  if (segLen < 8) return null;
+  const heading: Spot = [(b[0] - a[0]) / segLen, (b[1] - a[1]) / segLen];
+  let best: NavSegmentLabel | null = null;
+  let bestD = Infinity;
+  const scan = (
+    pts: [number, number, number][],
+    half: number,
+    label: NavSegmentLabel,
+    slack: number
+  ) => {
+    for (let i = 1; i < pts.length; i += 1) {
+      const p = pts[i - 1];
+      const q = pts[i];
+      const dr = q[0] - p[0];
+      const d0 = q[1] - p[1];
+      const len = Math.hypot(dr, d0);
+      if (len < 1) continue;
+      // Must run along the centreline, not cross it (a street under the deck)
+      if (Math.abs((dr / len) * heading[0] + (d0 / len) * heading[1]) < 0.72) continue;
+      const t = Math.min(1, Math.max(0, ((mid[0] - p[0]) * dr + (mid[1] - p[1]) * d0) / (len * len)));
+      const d = Math.hypot(mid[0] - (p[0] + dr * t), mid[1] - (p[1] + d0 * t));
+      if (d < half + slack && d < bestD) {
+        bestD = d;
+        best = label;
+      }
+    }
+  };
+  for (const route of HIGHWAY_ROUTES) {
+    scan(route.points, route.half, { kind: 'highway', id: route.id, shields: route.shields }, 7);
+  }
+  for (const ramp of HIGHWAY_RAMPS) {
+    scan(
+      ramp.points,
+      ramp.half,
+      { kind: 'ramp', id: ramp.id, exit: ramp.exit != null ? String(ramp.exit) : undefined, name: ramp.name },
+      4
+    );
+  }
+  return best;
+}
+
 interface Graph {
   nodes: Spot[];
-  edges: Map<number, { to: number; w: number }[]>;
+  /** Height above street per node, so deck nodes never tie to the street below */
+  nodeY: number[];
+  /** Highway/ramp each node sits on, if any */
+  nodeLabel: (NavSegmentLabel | null)[];
+  /** w is weighted metres (length / speed factor); f is that speed factor */
+  edges: Map<number, { to: number; w: number; f: number }[]>;
   /** Connected-component id per node, so a tapped waypoint can be snapped to a street the car can actually reach */
   comp: Int32Array;
   /** Whether a car can actually be on this node (the hand-placed Jefferson link node sits off the deck) */
@@ -106,23 +198,47 @@ let graph: Graph | null = null;
 
 function buildGraph(): Graph {
   const nodes: Spot[] = [];
-  const edges = new Map<number, { to: number; w: number }[]>();
+  const nodeY: number[] = [];
+  const nodeLabel: (NavSegmentLabel | null)[] = [];
+  const edges = new Map<number, { to: number; w: number; f: number }[]>();
   const index = new Map<string, number>();
-  const nodeAt = (r: number, o: number): number => {
-    const key = `${Math.round(r)},${Math.round(o)}`;
+  // Nodes are layered by height: a deck node directly over a street
+  // intersection is a different node, so the graph can never step off the
+  // viaduct onto the street below (or climb up from it) except via a ramp.
+  const nodeAt = (r: number, o: number, y = 0, label: NavSegmentLabel | null = null): number => {
+    const key = `${Math.round(r)},${Math.round(o)},${y > 3 ? 1 : 0}`;
     const hit = index.get(key);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) {
+      if (!nodeLabel[hit] && label) {
+        nodeLabel[hit] = label;
+        nodeY[hit] = y;
+      }
+      return hit;
+    }
     const id = nodes.length;
     nodes.push([r, o]);
+    nodeY.push(y);
+    nodeLabel.push(label);
     index.set(key, id);
     edges.set(id, []);
     return id;
   };
-  const link = (a: number, b: number) => {
+  // Edge weight is length / speed factor, so Dijkstra prefers the interstate
+  // when it's genuinely faster: highway 3.2, ramp 1.6, street 1.
+  const link = (a: number, b: number, factor = 1) => {
     if (a === b) return;
-    const w = dist(nodes[a], nodes[b]);
-    if (!edges.get(a)!.some((e) => e.to === b)) edges.get(a)!.push({ to: b, w });
-    if (!edges.get(b)!.some((e) => e.to === a)) edges.get(b)!.push({ to: a, w });
+    const w = dist(nodes[a], nodes[b]) / factor;
+    const put = (from: number, to: number) => {
+      const list = edges.get(from)!;
+      const old = list.find((e) => e.to === to);
+      if (!old) list.push({ to, w, f: factor });
+      else if (w < old.w) {
+        old.w = w;
+        old.f = factor;
+      }
+    };
+    put(a, b);
+    put(b, a);
   };
   const drivable = (r: number, o: number) => {
     const s = toState(r, o);
@@ -217,6 +333,162 @@ function buildGraph(): Graph {
     }
   });
 
+  // Interstates and their ramps, sampled along their centrelines like the
+  // bridges. Ties are height-gated: routes join each other (loop/legs/I-440
+  // junctions, turnaround loops) only where they meet at the same height,
+  // ramps join the deck at the top and the street grid at the foot, and the
+  // ground-level I-440 joins streets it crosses at grade. An elevated route
+  // crossing a street or another leg above/below it gets no tie.
+  const streetNodeCount = nodes.length;
+  const samplePolyline = (pts: [number, number, number][]): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const steps = Math.max(1, Math.ceil(len / 39));
+      for (let k = 0; k < steps; k += 1) {
+        const t = k / steps;
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+      }
+    }
+    if (pts.length) out.push(pts[pts.length - 1]);
+    return out;
+  };
+  const routeNodeIds: number[][] = [];
+  for (const route of HIGHWAY_ROUTES) {
+    const label: NavSegmentLabel = { kind: 'highway', id: route.id, shields: route.shields };
+    const ids: number[] = [];
+    let prev: number | null = null;
+    for (const [r, o, y] of samplePolyline(route.points)) {
+      const id = nodeAt(r, o, y, label);
+      if (prev !== null) link(prev, id, 3.2);
+      prev = id;
+      ids.push(id);
+    }
+    routeNodeIds.push(ids);
+  }
+  const rampNodeIds: number[][] = [];
+  for (const ramp of HIGHWAY_RAMPS) {
+    const label: NavSegmentLabel = {
+      kind: 'ramp',
+      id: ramp.id,
+      exit: ramp.exit != null && String(ramp.exit) !== '' ? String(ramp.exit) : undefined,
+      name: ramp.name,
+    };
+    const ids: number[] = [];
+    let prev: number | null = null;
+    for (const [r, o, y] of samplePolyline(ramp.points)) {
+      const id = nodeAt(r, o, y, label);
+      if (prev !== null) link(prev, id, 1.6);
+      prev = id;
+      ids.push(id);
+    }
+    rampNodeIds.push(ids);
+  }
+  const allRouteNodes = [...new Set(routeNodeIds.flat())];
+  // Spatial bucket over route nodes for the junction/ramp ties below
+  const routeBuckets = new Map<string, number[]>();
+  for (const id of allRouteNodes) {
+    const key = `${Math.floor(nodes[id][0] / 30)},${Math.floor(nodes[id][1] / 30)}`;
+    routeBuckets.set(key, [...(routeBuckets.get(key) ?? []), id]);
+  }
+  const routeNodesNear = (at: Spot, radius: number): number[] => {
+    const out: number[] = [];
+    const cx = Math.floor(at[0] / 30);
+    const cy = Math.floor(at[1] / 30);
+    const span = Math.ceil(radius / 30);
+    for (let x = cx - span; x <= cx + span; x += 1) {
+      for (let y = cy - span; y <= cy + span; y += 1) {
+        for (const id of routeBuckets.get(`${x},${y}`) ?? []) {
+          if (dist(nodes[id], at) <= radius) out.push(id);
+        }
+      }
+    }
+    return out;
+  };
+  // Route junctions: loop meets legs, legs meet I-440, turnaround loops and
+  // the loop's own closure — same height only, so a leg crossing over the
+  // loop (or I-440 passing under it) never becomes a phantom interchange.
+  for (const id of allRouteNodes) {
+    for (const other of routeNodesNear(nodes[id], 25)) {
+      if (other <= id) continue;
+      if (Math.abs(nodeY[id] - nodeY[other]) < 2) link(id, other, 3.2);
+    }
+  }
+  const streetBuckets = new Map<string, number[]>();
+  for (let gid = 0; gid < streetNodeCount; gid += 1) {
+    const key = `${Math.floor(nodes[gid][0] / 60)},${Math.floor(nodes[gid][1] / 60)}`;
+    streetBuckets.set(key, [...(streetBuckets.get(key) ?? []), gid]);
+  }
+  const streetNodesNear = (at: Spot, radius: number): number[] => {
+    const out: number[] = [];
+    const cx = Math.floor(at[0] / 60);
+    const cy = Math.floor(at[1] / 60);
+    const span = Math.ceil(radius / 60);
+    for (let x = cx - span; x <= cx + span; x += 1) {
+      for (let y = cy - span; y <= cy + span; y += 1) {
+        for (const gid of streetBuckets.get(`${x},${y}`) ?? []) {
+          if (dist(nodes[gid], at) <= radius) out.push(gid);
+        }
+      }
+    }
+    return out;
+  };
+  // Ramp tops merge onto the deck; ramp feet land on the street grid
+  for (const ids of rampNodeIds) {
+    for (const id of ids) {
+      for (const other of routeNodesNear(nodes[id], 25)) {
+        if (Math.abs(nodeY[id] - nodeY[other]) < 2) link(id, other, 1.6);
+      }
+      if (nodeY[id] < 1.6) {
+        for (const gid of streetNodesNear(nodes[id], 60)) {
+          const clear = [0.25, 0.5, 0.75].every((t) =>
+            drivable(
+              nodes[id][0] + (nodes[gid][0] - nodes[id][0]) * t,
+              nodes[id][1] + (nodes[gid][1] - nodes[id][1]) * t
+            )
+          );
+          if (clear) link(id, gid, 1);
+        }
+      }
+    }
+  }
+  // Endpoint fallbacks: a leg/ramp that ends a merge-lane short of the
+  // centreline it joins still connects (same height only, as above)
+  const tieEndpoint = (id: number, radius: number, factor: number) => {
+    let best = -1;
+    let bestD = Infinity;
+    for (const other of routeNodesNear(nodes[id], radius)) {
+      if (other === id || Math.abs(nodeY[id] - nodeY[other]) >= 2.5) continue;
+      const d = dist(nodes[id], nodes[other]);
+      if (d < bestD) {
+        bestD = d;
+        best = other;
+      }
+    }
+    if (best >= 0) link(id, best, factor);
+  };
+  for (const ids of routeNodeIds) {
+    if (ids.length) {
+      tieEndpoint(ids[0], 45, 3.2);
+      tieEndpoint(ids[ids.length - 1], 45, 3.2);
+    }
+  }
+  for (const ids of rampNodeIds) {
+    if (!ids.length) continue;
+    const top = nodeY[ids[0]] >= nodeY[ids[ids.length - 1]] ? ids[0] : ids[ids.length - 1];
+    tieEndpoint(top, 45, 1.6);
+  }
+  // Ground-level highway (I-440) meets crossing streets at grade
+  for (const id of allRouteNodes) {
+    if (nodeY[id] >= 2) continue;
+    for (const gid of streetNodesNear(nodes[id], 25)) {
+      const mid: Spot = [(nodes[gid][0] + nodes[id][0]) / 2, (nodes[gid][1] + nodes[id][1]) / 2];
+      if (drivable(mid[0], mid[1])) link(id, gid, 1);
+    }
+  }
+
   // Connected components: a handful of grid intersections sit cut off by the
   // river or a region edge, and a route to one of those would never arrive
   const comp = new Int32Array(nodes.length).fill(-1);
@@ -242,19 +514,21 @@ function buildGraph(): Graph {
     drivableFlags[i] = drivable(n[0], n[1]) ? 1 : 0;
   });
 
-  return { nodes, edges, comp, drivable: drivableFlags };
+  return { nodes, nodeY, nodeLabel, edges, comp, drivable: drivableFlags };
 }
 
 function nearestNode(
   g: Graph,
   at: Spot,
-  opts?: { onlyComp?: number; drivableOnly?: boolean }
+  opts?: { onlyComp?: number; drivableOnly?: boolean; layer?: 'street' | 'deck' }
 ): number {
   let best = -1;
   let bestD = Infinity;
   g.nodes.forEach((n, i) => {
     if (opts?.onlyComp !== undefined && g.comp[i] !== opts.onlyComp) return;
     if (opts?.drivableOnly && !g.drivable[i]) return;
+    if (opts?.layer === 'deck' && g.nodeY[i] <= 3) return;
+    if (opts?.layer === 'street' && g.nodeY[i] > 3) return;
     const d = dist(n, at);
     if (d < bestD) {
       bestD = d;
@@ -272,7 +546,7 @@ function nearestNode(
  */
 export function nearestStreetPoint(at: Spot): Spot {
   graph = graph ?? buildGraph();
-  const node = graph.nodes[nearestNode(graph, at, { drivableOnly: true })];
+  const node = graph.nodes[nearestNode(graph, at, { drivableOnly: true, layer: 'street' })];
   return [node[0], node[1]];
 }
 
@@ -297,14 +571,34 @@ export function planRouteToPoint(fromState: { x: number; z: number; y: number },
   graph = graph ?? buildGraph();
   const g = graph;
   const from: Spot = fromState.y < -10 ? toCity(fromState.x, fromState.z) : [9.28, 24];
-  const start = nearestNode(g, from);
-  const goal = nearestNode(g, at, { onlyComp: g.comp[start], drivableOnly: true });
+  const start = startNode(g, fromState, from);
+  // A pin tapped on the interstate itself snaps onto the deck (the route
+  // still reaches it via a ramp — the graph has no other way up); a pin near
+  // a street under the viaduct stays on that street unless the deck is
+  // clearly the closer match.
+  const streetGoal = nearestNode(g, at, { onlyComp: g.comp[start], drivableOnly: true, layer: 'street' });
+  const deckGoal = nearestNode(g, at, { onlyComp: g.comp[start], drivableOnly: true, layer: 'deck' });
+  const goal =
+    dist(g.nodes[deckGoal], at) < dist(g.nodes[streetGoal], at) - 18 ? deckGoal : streetGoal;
   const snapped = g.nodes[goal];
   return planRouteInternal(
     fromState,
     { id: 'waypoint', name: 'Waypoint', at: [snapped[0], snapped[1]] },
     goal
   );
+}
+
+/**
+ * The graph node the car is actually on: deck nodes when it's up on the
+ * interstate (or a ramp), street nodes otherwise — never the street passing
+ * underneath the viaduct. Falls back to any node when the preferred layer
+ * has nothing nearby (e.g. up on a river bridge, which is street-layer).
+ */
+function startNode(g: Graph, fromState: { y: number }, from: Spot): number {
+  if (fromState.y >= -10) return nearestNode(g, from, { layer: 'street' });
+  const layer = fromState.y - CITY_STREET_Y > 3 ? 'deck' : 'street';
+  const preferred = nearestNode(g, from, { layer });
+  return dist(g.nodes[preferred], from) <= 130 ? preferred : nearestNode(g, from);
 }
 
 function planRouteInternal(
@@ -315,8 +609,14 @@ function planRouteInternal(
   graph = graph ?? buildGraph();
   const g = graph;
   const from: Spot = fromState.y < -10 ? toCity(fromState.x, fromState.z) : [9.28, 24];
-  const start = nearestNode(g, from);
-  const goal = goalNode ?? nearestNode(g, destination.at);
+  const start = startNode(g, fromState, from);
+  // Named destinations are street-level places, even when the loop passes over them
+  const goal =
+    goalNode ??
+    (() => {
+      const street = nearestNode(g, destination.at, { layer: 'street' });
+      return dist(g.nodes[street], destination.at) <= 220 ? street : nearestNode(g, destination.at);
+    })();
 
   // Dijkstra with a turn penalty, so routes run down one street instead of
   // zigzagging block by block (state = node + direction you arrived from)
@@ -329,16 +629,40 @@ function planRouteInternal(
   const startState = start * 9 + 8;
   distTo[startState] = 0;
   let goalState = -1;
-  for (;;) {
-    let u = -1;
-    let best = Infinity;
-    for (let i = 0; i < states; i += 1) {
-      if (!done[i] && distTo[i] < best) {
-        best = distTo[i];
-        u = i;
+  // Binary heap over states, so a reroute on a phone never hitches
+  const heap: number[] = [startState];
+  const heapPush = (v: number) => {
+    heap.push(v);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (distTo[heap[parent]] <= distTo[heap[i]]) break;
+      [heap[parent], heap[i]] = [heap[i], heap[parent]];
+      i = parent;
+    }
+  };
+  const heapPop = (): number => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < heap.length && distTo[heap[l]] < distTo[heap[m]]) m = l;
+        if (r < heap.length && distTo[heap[r]] < distTo[heap[m]]) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
       }
     }
-    if (u < 0) break;
+    return top;
+  };
+  while (heap.length) {
+    const u = heapPop();
+    if (done[u]) continue;
     done[u] = 1;
     const node = Math.floor(u / 9);
     const inDir = u % 9;
@@ -348,46 +672,85 @@ function planRouteInternal(
     }
     for (const e of g.edges.get(node) ?? []) {
       const outDir = dirBucket(g.nodes[node], g.nodes[e.to]);
-      const turn = inDir !== 8 && outDir !== inDir ? 45 : 0;
+      // Turn penalty in weighted metres: a real street corner (90°) costs
+      // the full 45, a gentle interstate curve (one 45° bucket) barely
+      // counts, and anything on a fast edge is scaled down by its speed
+      // factor so merging/exiting never outweighs the highway's advantage.
+      let turn = 0;
+      if (inDir !== 8 && outDir !== inDir) {
+        const diff = Math.min(Math.abs(outDir - inDir), 8 - Math.abs(outDir - inDir));
+        turn = [0, 8, 45, 70, 90][diff] / e.f;
+      }
       const v = e.to * 9 + outDir;
       const nd = distTo[u] + e.w + turn;
       if (nd < distTo[v]) {
         distTo[v] = nd;
         cameFrom[v] = u;
+        heapPush(v);
       }
     }
   }
 
-  const path: Spot[] = [];
+  const pathIds: number[] = [];
   if (goalState >= 0) {
     let cur = goalState;
     while (cur >= 0) {
-      path.unshift(g.nodes[Math.floor(cur / 9)]);
+      pathIds.unshift(Math.floor(cur / 9));
       if (cur === startState) break;
       cur = cameFrom[cur];
     }
   }
-  const points: Spot[] = [from, ...path, destination.at].filter(
-    (p, i, arr) => i === 0 || dist(p, arr[i - 1]) > 4
-  );
+  // Segment label for a graph step: the ramp wins over the highway it merges
+  // into, the highway wins over the street, and between two highways the one
+  // being entered wins — so label transitions land exactly on merges/exits.
+  const stepLabel = (a: number, b: number): NavSegmentLabel | null => {
+    const la = g.nodeLabel[a];
+    const lb = g.nodeLabel[b];
+    if (sameLabel(la, lb)) return la;
+    if (la?.kind === 'ramp' || lb?.kind === 'ramp') return la?.kind === 'ramp' && lb?.kind !== 'ramp' ? la : lb;
+    return lb ?? la;
+  };
+  interface RoutePoint {
+    p: Spot;
+    /** Label of the segment arriving at this point */
+    label: NavSegmentLabel | null;
+  }
+  const raw: RoutePoint[] = [{ p: from, label: null }];
+  pathIds.forEach((id, i) => {
+    raw.push({ p: g.nodes[id], label: i === 0 ? g.nodeLabel[id] : stepLabel(pathIds[i - 1], id) });
+  });
+  raw.push({ p: destination.at, label: pathIds.length ? g.nodeLabel[pathIds[pathIds.length - 1]] : null });
+  const points: RoutePoint[] = [];
+  for (const rp of raw) {
+    const last = points[points.length - 1];
+    if (!last || dist(rp.p, last.p) > 4) points.push(rp);
+    else if (!last.label && rp.label) last.label = rp.label;
+  }
   // Straighten: drop points that don't change direction, so turn prompts
-  // only fire at real corners
-  const slim: Spot[] = [];
-  for (const p of points) {
-    slim.push(p);
+  // only fire at real corners — but never across a label change, so merges
+  // and exits keep their exact spot on the line
+  const slim: RoutePoint[] = [];
+  for (const rp of points) {
+    slim.push(rp);
     while (slim.length >= 3) {
       const a = slim[slim.length - 3];
       const b = slim[slim.length - 2];
       const c = slim[slim.length - 1];
-      const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
-      const scale = dist(a, b) * dist(b, c);
+      if (!sameLabel(b.label, c.label)) break;
+      const cross = (b.p[0] - a.p[0]) * (c.p[1] - b.p[1]) - (b.p[1] - a.p[1]) * (c.p[0] - b.p[0]);
+      const scale = dist(a.p, b.p) * dist(b.p, c.p);
       if (scale > 0 && Math.abs(cross) / scale < 0.08) slim.splice(slim.length - 2, 1);
       else break;
     }
   }
   let length = 0;
-  for (let i = 1; i < slim.length; i += 1) length += dist(slim[i - 1], slim[i]);
-  return { destination, points: slim, length };
+  for (let i = 1; i < slim.length; i += 1) length += dist(slim[i - 1].p, slim[i].p);
+  return {
+    destination,
+    points: slim.map((rp) => rp.p),
+    length,
+    labels: slim.slice(1).map((rp) => rp.label),
+  };
 }
 
 const fmtDist = (m: number) => (m >= 950 ? `${(m / 1609).toFixed(1)} mi` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
@@ -430,35 +793,113 @@ export function routeProgress(route: NavRoute, fromState: { x: number; z: number
   const toDest = dist(at, route.destination.at);
   const arrived = remaining < 45 || toDest < 30;
 
-  // The next real corner ahead
-  let instruction = `Arrive at ${route.destination.name}`;
-  let instructionIn = remaining;
-  let turn: -1 | 0 | 1 = 0;
-  let run = 0;
-  for (let i = bestSeg + 1; i < pts.length - 1; i += 1) {
+  // Segment labels: from the planner when present, else matched against the
+  // interstate centrelines (HUD-reconstructed routes carry no labels)
+  const segLabel = (i: number): NavSegmentLabel | null =>
+    i < 0 || i >= pts.length - 1
+      ? null
+      : route.labels && i < route.labels.length
+        ? route.labels[i]
+        : geometricLabel(pts[i], pts[i + 1]);
+  const headingOf = (i: number): Spot => [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]];
+
+  // Wording for crossing from segment i-1 onto segment i (a merge, an exit,
+  // or a plain corner), or null to keep scanning ahead
+  const boundaryInstruction = (i: number): { text: string; turn: -1 | 0 | 1 } | null => {
+    const prev = segLabel(i - 1);
+    const next = segLabel(i);
     const a = pts[i - 1];
     const b = pts[i];
     const c = pts[i + 1];
-    const segLen = dist(a, b);
-    const fromHere = i === bestSeg + 1 ? segLen * (1 - bestT) : segLen;
-    run += fromHere;
     const v1: Spot = [b[0] - a[0], b[1] - a[1]];
     const v2: Spot = [c[0] - b[0], c[1] - b[1]];
     const cross = v1[0] * v2[1] - v1[1] * v2[0];
     const dot = v1[0] * v2[0] + v1[1] * v2[1];
     const angle = Math.atan2(cross, dot);
-    if (Math.abs(angle) < 0.42) continue;
     // City coords: right is east, out is north. Turning toward +right while
     // heading +out is a right turn, which is cross < 0 in (right, out) space.
-    turn = angle < 0 ? 1 : -1;
+    const turnSide: -1 | 0 | 1 = Math.abs(angle) < 0.15 ? 0 : angle < 0 ? 1 : -1;
+
+    if (!sameLabel(prev, next)) {
+      if (prev?.kind === 'highway' && next?.kind === 'ramp') {
+        const text = next.exit
+          ? `Exit ${String(next.exit).replace(/^Exit /i, '')}${next.name ? ` ${next.name}` : ''}`
+          : `Take the exit ramp${next.name ? ` to ${next.name}` : ''}`;
+        return { text, turn: turnSide === 0 ? 1 : turnSide };
+      }
+      if (next?.kind === 'highway' && prev?.kind !== 'highway') {
+        return { text: `Take ${highwayName(next, headingOf(i))}`, turn: turnSide };
+      }
+      if (prev?.kind === 'highway' && next?.kind === 'highway') {
+        return { text: `Merge onto ${highwayName(next, headingOf(i))}`, turn: turnSide };
+      }
+      if (!prev && next?.kind === 'ramp') {
+        // Name the interstate the ramp leads to, like a real sign
+        for (let j = i + 1; j < Math.min(i + 10, pts.length - 1); j += 1) {
+          const ahead = segLabel(j);
+          if (!ahead) break;
+          if (ahead?.kind === 'highway') {
+            return { text: `Take the ramp to ${highwayName(ahead, headingOf(j))}`, turn: turnSide };
+          }
+        }
+        const text = next.exit
+          ? `Take Exit ${String(next.exit).replace(/^Exit /i, '')}${next.name ? ` ${next.name}` : ''}`
+          : `Take the ramp${next.name ? ` to ${next.name}` : ''}`;
+        return { text, turn: turnSide };
+      }
+      if (prev?.kind === 'ramp' && !next) {
+        const name = streetName(b, c);
+        if (Math.abs(angle) >= 0.42) {
+          const side = angle < 0 ? 1 : -1;
+          return { text: `${side === 1 ? 'Turn right' : 'Turn left'}${name ? ` on ${name}` : ''}`, turn: side };
+        }
+        return name ? { text: `Continue on ${name}`, turn: 0 } : null;
+      }
+      if (prev?.kind === 'highway' && !next) {
+        // Straight off the ground-level interstate onto a street
+        const name = streetName(b, c);
+        if (Math.abs(angle) >= 0.42) {
+          const side = angle < 0 ? 1 : -1;
+          return { text: `${side === 1 ? 'Turn right' : 'Turn left'}${name ? ` on ${name}` : ''}`, turn: side };
+        }
+        return { text: `Continue${name ? ` on ${name}` : ''}`, turn: 0 };
+      }
+      return null;
+    }
+    // Same road: only a real street corner prompts. Interstate and ramp
+    // curves are just the road bending, never a "turn".
+    if (prev || Math.abs(angle) < 0.42) return null;
+    const side = angle < 0 ? 1 : -1;
     const name = streetName(b, c);
-    instruction = `${turn === 1 ? 'Turn right' : 'Turn left'}${name ? ` on ${name}` : ''}`;
-    instructionIn = run;
-    break;
+    return { text: `${side === 1 ? 'Turn right' : 'Turn left'}${name ? ` on ${name}` : ''}`, turn: side };
+  };
+
+  // The next instruction ahead: merge/exit/corner, whichever comes first
+  let instruction = `Arrive at ${route.destination.name}`;
+  let instructionIn = remaining;
+  let turn: -1 | 0 | 1 = 0;
+  let run = 0;
+  for (let i = bestSeg + 1; i < pts.length - 1; i += 1) {
+    const segLen = dist(pts[i - 1], pts[i]);
+    run += i === bestSeg + 1 ? segLen * (1 - bestT) : segLen;
+    const found = boundaryInstruction(i);
+    if (found) {
+      instruction = found.text;
+      instructionIn = run;
+      turn = found.turn;
+      break;
+    }
   }
-  if (!arrived && instructionIn > 60 && turn === 0) {
+  const currentLabel = segLabel(bestSeg);
+  if (!arrived && currentLabel?.kind === 'highway' && instructionIn > 800) {
+    // A long interstate stretch: reassure first, exit wording when it's near
+    instruction = `Stay on ${highwayName(currentLabel, headingOf(bestSeg))}`;
+    turn = 0;
+  } else if (!arrived && instructionIn > 60 && turn === 0 && !currentLabel) {
     const name = streetName(pts[bestSeg], pts[bestSeg + 1] ?? pts[bestSeg]);
     instruction = name ? `Stay on ${name}` : `Head to ${route.destination.name}`;
+  } else if (!arrived && currentLabel?.kind === 'ramp' && instructionIn > 60 && turn === 0) {
+    instruction = 'Stay on the ramp';
   }
   if (arrived) {
     instruction = `Arrive at ${route.destination.name}`;
