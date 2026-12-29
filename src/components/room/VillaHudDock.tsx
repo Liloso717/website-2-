@@ -19,6 +19,8 @@ interface VillaHudDockProps {
   onSelectView: (view: VillaView) => void;
   onTogglePlaces: () => void;
   onGoTo: (place: VillaPlace) => void;
+  /** Out over Nashville, as if through the telescope on the roof */
+  onSeeCity: () => void;
   /** Shows the Bitcoin billboard outside */
   onTipBitcoin: () => void;
 }
@@ -57,6 +59,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
   onSelectView,
   onTogglePlaces,
   onGoTo,
+  onSeeCity,
   onTipBitcoin,
 }: VillaHudDockProps) {
   return (
@@ -81,6 +84,14 @@ export const VillaHudDock = React.memo(function VillaHudDock({
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={onSeeCity}
+            className={`min-h-[44px] px-4 rounded-full text-[13px] font-bold whitespace-nowrap cursor-pointer transition-colors ${pillIdle}`}
+          >
+            Nashville
+          </button>
           <button
             type="button"
             role="menuitem"

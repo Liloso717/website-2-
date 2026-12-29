@@ -5,6 +5,14 @@
 
 import * as THREE from 'three';
 import { seeded } from '../squads/shapes';
+import { buildBridges, buildShowboat } from './city/bridges';
+import { buildDowntown, onBroadway } from './city/downtown';
+import { buildBoards } from './city/board';
+import { buildEastBank, CAMPUS, isOpenGround } from './city/eastBank';
+import { buildNorthNashville } from './city/northNashville';
+import { bank, BROADWAY, JEFFERSON, river, WATER, type Spot } from './city/river';
+import { BLOCK, BOARD, BOARD_VERTEX, CITY, CITY_VERTEX, GROUND, HILLS, PLAIN_VERTEX, RIVER_TOP, SKY, SKY_VERTEX, SPAN, STREET, TOWN, TOWN_VERTEX, TREE_VERTEX, TREES } from './city/shaders';
+import { GREEN, Town } from './city/town';
 
 export interface SkylineHandle {
   group: THREE.Group;
@@ -12,179 +20,380 @@ export interface SkylineHandle {
   setSky: (top: THREE.Color, horizon: THREE.Color) => void;
 }
 
-/** How far down the streets are. The house is the penthouse on top of a tower */
-const STREET = -62;
-/** One city block to the next, middle to middle */
-const BLOCK = 27;
-const EDGE = 430;
-/** The tower under the house and the yard: x0, x1, z0, z1 */
-const TOWER = [-12.4, 9.2, -31.5, 12.6];
+/** The tower under the house and the yard, as [left, right, nearest, furthest] */
+const TOWER = [-9.2, 12.4, -31.5, 12.6];
+const WALLS = [0xc9bfae, 0xa9674d, 0xe2ddd2, 0x8a4f3c, 0xb8b2a6, 0xd3cbbd, 0x8f9aa2, 0x9c7a63, 0xc4b79f];
+const ROOFS = [0xe0d9cb, 0xc7b8a2, 0x9fb0b8, 0xb9856c, 0xd8d6cf, 0xa9b49c];
+const LEAVES = [0x4d6b2c, 0x5b7a33, 0x3f5c27, 0x6b8238, 0x55702f];
+const TURNING = [0xa9612a, 0xb9822f, 0x8f4a26];
 
-const VERTEX = /* glsl */ `
-varying vec3 vAt;
-varying vec3 vFace;
-varying vec3 vTone;
-varying float vSeed;
-void main() {
-  vec4 at = modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vAt = at.xyz;
-  vFace = normal;
-  vTone = instanceColor;
-  vSeed = fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071);
-  gl_Position = projectionMatrix * viewMatrix * at;
-}`;
-
-const CITY = /* glsl */ `
-uniform vec3 horizon;
-uniform float night;
-varying vec3 vAt;
-varying vec3 vFace;
-varying vec3 vTone;
-varying float vSeed;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-vec3 faded(vec3 color) {
-  float far = distance(vAt, cameraPosition);
-  return mix(color, horizon, 1.0 - exp(-pow(far / 235.0, 1.5)));
+interface Tree {
+  at: Spot;
+  up: number;
+  size: number;
+  tone: number;
 }
-void main() {
-  vec3 color = vTone;
-  float side = abs(vFace.y) < 0.5 ? 1.0 : 0.0;
-  // Sun on the fronts, less on the sides
-  float sun = side > 0.5 ? (abs(vFace.z) > 0.5 ? 0.92 : 0.7) : 1.04;
-  vec3 wall = color * mix(sun, 0.13, night);
-  if (side > 0.5) {
-    vec2 at = vec2(abs(vFace.x) > 0.5 ? vAt.z : vAt.x, vAt.y - ${STREET.toFixed(1)}) / vec2(2.1 + vSeed, 3.3);
-    vec2 spot = fract(at);
-    // Too small to make out from far off, so it's just their average
-    float blur = clamp(max(fwidth(at.x), fwidth(at.y)) * 1.7, 0.0, 1.0);
-    vec2 soft = fwidth(at) * 0.8;
-    float pane = smoothstep(0.16 - soft.x, 0.16 + soft.x, spot.x) * (1.0 - smoothstep(0.84 - soft.x, 0.84 + soft.x, spot.x))
-               * smoothstep(0.24 - soft.y, 0.24 + soft.y, spot.y) * (1.0 - smoothstep(0.82 - soft.y, 0.82 + soft.y, spot.y));
-    pane = mix(pane, 0.4, blur);
-    float lamp = step(0.56, hash(floor(at) + vSeed * 91.0));
-    lamp = mix(lamp, 0.42, blur);
-    vec3 glassDay = mix(color * 0.42, horizon * 0.66, 0.42);
-    vec3 glassNight = mix(vec3(0.012, 0.018, 0.03), vec3(1.0, 0.72, 0.36) * (0.55 + 0.5 * hash(floor(at.yx) + 3.0)), lamp);
-    wall = mix(wall, mix(glassDay * sun, glassNight, night), pane * 0.94);
+
+/** Where the river is, the parks along it, Broadway's neon and how busy it is, drawn once as a small picture for the ground to read */
+function landPicture(parks: [number, number, number, number][]): THREE.DataTexture {
+  const n = 224;
+  const tile = 4;
+  const data = new Uint8Array(n * n * 4);
+  const step = THREE.MathUtils.smoothstep;
+  const place = (k: number) => ((k + 0.5) / n - 0.5) * SPAN;
+  // Most of it's nowhere near the river, so ask about a few squares at a time first
+  const rough = Array.from({ length: (n / tile) ** 2 }, (_, k) => river(-place((k % (n / tile)) * tile + 1.5), place(Math.floor(k / (n / tile)) * tile + 1.5)));
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const r = -place(i);
+      const o = place(j);
+      const about = rough[Math.floor(j / tile) * (n / tile) + Math.floor(i / tile)];
+      const { shore, downtown } = about.shore > 64 + (SPAN / n) * tile * 0.75 ? about : river(r, o);
+      const green = Math.max(1 - step(shore, 14, 34), ...parks.map(([pr, po, w, d]) => 1 - step(Math.max(Math.abs(r - pr) - w, Math.abs(o - po) - d), -8, 12)));
+      const strip = o > 214 && o < BROADWAY.to ? Math.exp(-(((r - BROADWAY.right) / 15) ** 2)) : 0;
+      const jefferson = o > 830 && o < 1420 ? 1 - step(Math.abs(r - JEFFERSON), 20, 46) : 0;
+      const k = (j * n + i) * 4;
+      data[k] = THREE.MathUtils.clamp(0.5 + shore / 128, 0, 1) * 255;
+      data[k + 1] = green * 255;
+      data[k + 2] = Math.max(strip, jefferson * 0.3) * 255;
+      data[k + 3] = Math.max(jefferson * 0.9, downtown ? 1 - step(Math.hypot(r - 60, o - 420), 420, 900) * 0.8 : 0.18) * 255;
+    }
   }
-  gl_FragColor = vec4(faded(wall), 1.0);
-  #include <colorspace_fragment>
-}`;
-
-const GROUND_VERTEX = /* glsl */ `
-varying vec3 vAt;
-void main() {
-  vec4 at = modelMatrix * vec4(position, 1.0);
-  vAt = at.xyz;
-  gl_Position = projectionMatrix * viewMatrix * at;
-}`;
-
-const GROUND = /* glsl */ `
-uniform vec3 horizon;
-uniform float night;
-varying vec3 vAt;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
-float soft(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  const picture = new THREE.DataTexture(data, n, n);
+  picture.magFilter = picture.minFilter = THREE.LinearFilter;
+  picture.needsUpdate = true;
+  return picture;
 }
-void main() {
-  vec2 block = vAt.xz / ${BLOCK.toFixed(1)} + 0.5;
-  vec2 to = 0.5 - abs(fract(block) - 0.5);
-  float street = 1.0 - smoothstep(0.1, 0.13, min(to.x, to.y));
-  float trees = smoothstep(0.42, 0.62, soft(vAt.xz * 0.16) * 0.65 + soft(vAt.xz * 0.5) * 0.35);
-  vec3 lot = mix(vec3(0.42, 0.41, 0.37), vec3(0.13, 0.25, 0.1), trees);
-  vec3 color = mix(lot, vec3(0.3, 0.31, 0.33), street);
-  float lamps = street * step(0.8, hash(floor(vAt.xz / 3.2)));
-  color = mix(color, color * 0.07 + vec3(1.0, 0.62, 0.24) * lamps * 0.7, night);
-  float far = distance(vAt, cameraPosition);
-  gl_FragColor = vec4(mix(color, horizon, 1.0 - exp(-pow(far / 235.0, 1.5))), 1.0);
-  #include <colorspace_fragment>
-}`;
 
-const SKY = /* glsl */ `
-uniform vec3 horizon;
-uniform vec3 top;
-varying vec3 vAt;
-void main() {
-  float up = normalize(vAt - cameraPosition).y;
-  gl_FragColor = vec4(mix(horizon, top, pow(smoothstep(-0.01, 0.62, up), 0.75)), 1.0);
-  #include <colorspace_fragment>
-}`;
+/** Soft white cloud that joins up with itself at the edges */
+function cloudPicture(rand: () => number): THREE.DataTexture {
+  const n = 128;
+  const layers = [4, 8, 16, 32].map((cells) => ({ cells, grid: Array.from({ length: cells * cells }, rand) }));
+  const data = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      let sum = 0;
+      let share = 0.5;
+      for (const { cells, grid } of layers) {
+        const [x, y] = [(i / n) * cells, (j / n) * cells];
+        const [x0, y0] = [Math.floor(x), Math.floor(y)];
+        const [x1, y1] = [(x0 + 1) % cells, (y0 + 1) % cells];
+        const ease = (t: number) => t * t * (3 - 2 * t);
+        const [fx, fy] = [ease(x - x0), ease(y - y0)];
+        const mix = THREE.MathUtils.lerp;
+        sum += share * mix(mix(grid[y0 * cells + x0], grid[y0 * cells + x1], fx), mix(grid[y1 * cells + x0], grid[y1 * cells + x1], fx), fy);
+        share /= 2;
+      }
+      data[(j * n + i) * 4] = THREE.MathUtils.smoothstep(sum, 0.5, 0.7) * 255;
+      data[(j * n + i) * 4 + 3] = 255;
+    }
+  }
+  const picture = new THREE.DataTexture(data, n, n);
+  picture.magFilter = picture.minFilter = THREE.LinearFilter;
+  picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
+  picture.needsUpdate = true;
+  return picture;
+}
 
-const WALLS = [0x9fb4c4, 0xc9bfae, 0xb4785c, 0xe2ddd2, 0x7f93a5, 0xa8a39a, 0x8c6a56, 0xd3cbbd];
+/** A lump of leaves, a bit different every way you look at it */
+function leafLump(detail: number): THREE.BufferGeometry {
+  const geo = new THREE.IcosahedronGeometry(1, detail);
+  const at = geo.getAttribute('position');
+  const p = new THREE.Vector3();
+  const face = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i += 1) {
+    p.fromBufferAttribute(at, i).normalize();
+    p.toArray(face, i * 3);
+    p.multiplyScalar(1 + 0.16 * Math.sin(p.x * 5.1 + p.y * 3.3) * Math.cos(p.z * 4.7 + p.x * 2.1));
+    at.setXYZ(i, p.x, p.y * 0.86, p.z);
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(face, 3));
+  geo.deleteAttribute('uv');
+  return geo;
+}
 
 /**
- * The city all round, a long way down, for looking out over from the roof or through any window. It's only there up
- * close, in his views; from outside the house stands on its own.
+ * Nashville all round, a long way down, for looking out over from the roof or through any window. The house stands on the
+ * East Bank: the river, Broadway and downtown out of the front, the stadiums to the right of it, and the hills at the
+ * edge. It's only there up close, in his views; from outside the house stands on its own.
  */
 export function buildSkyline(): SkylineHandle {
   const group = new THREE.Group();
   const rand = seeded(615);
-  const uniforms = { horizon: { value: new THREE.Color(0xe6eff8) }, top: { value: new THREE.Color(0xa9c9eb) }, night: { value: 0 } };
 
-  const spots: { x: number; z: number; w: number; d: number; h: number; from: number; tone: THREE.Color }[] = [];
-  const downtown: [number, number, number, number][] = [
-    [70, 135, 46, 78],
-    [-120, 70, 40, 62],
-    [55, -170, 48, 74],
-    [-95, -130, 34, 50],
-    [170, -10, 40, 58],
+  // ---------- what you'd know it by ----------
+  const town = new Town();
+  buildDowntown(town, rand);
+  buildBridges(town, CAMPUS - 128);
+  const { place } = buildEastBank(town, rand);
+  buildNorthNashville(town, rand);
+  const flip = <T,>(list: T[]) => [...list].reverse();
+  const edge = (downtown: boolean, inset: number, up: number) => bank(downtown, inset).map(([r, o]) => [r, up, o]);
+  town.ribbon(edge(false, 8, WATER - 0.6), edge(false, -3, 0.06), { tone: 0x4a5a2c, kind: GREEN });
+  town.ribbon(flip(edge(true, 8, WATER - 0.6)), flip(edge(true, -3, 0.06)), { tone: 0x4a5a2c, kind: GREEN });
+
+  const free = (list: Town['taken'], r: number, o: number, reach: number) => !list.some(([tr, t0, w, d]) => Math.abs(r - tr) < w + reach && Math.abs(o - t0) < d + reach);
+  const clear = (r: number, o: number, reach: number) => free(town.taken, r, o, reach) && free(town.grounds, r, o, reach);
+
+  // ---------- the rest of the city, all of it low enough to leave those standing out ----------
+  const spots: { r: number; o: number; w: number; d: number; h: number; tone: THREE.Color }[] = [];
+  /** The same ones by the block they're on, for finding room between them quickly */
+  const blocks = new Map<string, typeof spots>();
+  const blockAt = (r: number, o: number) => `${Math.floor((r - BROADWAY.right) / BLOCK)},${Math.floor((o - 214) / BLOCK)}`;
+  /** Where it's taller: how far right and out, how far that reaches, and how tall it gets */
+  const busier: [number, number, number, number][] = [
+    [210, 560, 170, 58],
+    [-260, 560, 150, 46],
+    [-60, 900, 190, 58],
+    [470, 720, 190, 34],
   ];
-  const n = Math.floor(EDGE / BLOCK);
-  for (let gx = -n; gx <= n; gx += 1) {
-    for (let gz = -n; gz <= n; gz += 1) {
-      const cx = gx * BLOCK;
-      const cz = gz * BLOCK;
-      const out = Math.hypot(cx, cz);
-      if (out > EDGE) continue;
-      if (cx > TOWER[0] - 22 && cx < TOWER[1] + 22 && cz > TOWER[2] - 22 && cz < TOWER[3] + 22) continue;
-      // Far off there's no telling two buildings from one
-      const lots = out > 260 ? 1 : 2 + Math.floor(rand() * 2);
-      const busy = downtown.reduce((most, [x, z, wide, tall]) => Math.max(most, tall * Math.exp(-((cx - x) ** 2 + (cz - z) ** 2) / (2 * wide * wide))), 0);
-      for (let k = 0; k < lots; k += 1) {
-        const w = lots === 1 ? 14 + rand() * 7 : 7 + rand() * 4;
-        const d = lots === 1 ? 14 + rand() * 7 : 7 + rand() * 4;
-        const at = lots === 1 ? [0, 0] : [[-5, -5], [5, 4.4], [-5, 5]][k];
-        const h = 6 + rand() * 13 + busy * (0.2 + 0.85 * rand() ** 1.6);
-        const tone = new THREE.Color(WALLS[Math.floor(rand() * WALLS.length)]).multiplyScalar(0.8 + rand() * 0.3);
-        spots.push({ x: cx + at[0], z: cz + at[1], w, d, h, from: 0, tone });
-        // The tall ones step in towards the top
-        if (h > 44) spots.push({ x: cx + at[0], z: cz + at[1], w: w * 0.66, d: d * 0.66, h: 5 + rand() * 11, from: h, tone });
+  const n = Math.ceil(1500 / BLOCK);
+  for (let i = -n; i <= n; i += 1) {
+    for (let j = -n; j <= n; j += 1) {
+      const cr = BROADWAY.right + (i + 0.5) * BLOCK;
+      const co = 214 + (j + 0.5) * BLOCK;
+      const away = Math.hypot(cr, co);
+      if (away > 1500 && Math.hypot(cr - JEFFERSON, co - 1280) > 640) continue;
+      const { downtown: across0 } = river(cr, co);
+      // Up Jefferson Street it's houses again
+      const downtown = across0 && !(cr > 760 && co > 760);
+      const middling = away > 760;
+      const across = middling ? 2 : 3;
+      const cell = (BLOCK - 21) / across;
+      const busy = busier.reduce((most, [r, o, wide, tall]) => Math.max(most, tall * Math.exp(-((cr - r) ** 2 + (co - o) ** 2) / (2 * wide * wide))), 0);
+      for (let k = 0; k < across * across; k += 1) {
+        // The East side's mostly houses among trees
+        if (rand() > (downtown ? (middling ? 0.62 : 0.86) : middling ? 0.3 : 0.4)) continue;
+        const r = cr + ((k % across) - (across - 1) / 2) * cell;
+        const o = co + (Math.floor(k / across) - (across - 1) / 2) * cell;
+        const w = cell * (0.68 + rand() * 0.3) * (downtown ? 1 : 0.78);
+        const d = cell * (0.68 + rand() * 0.3) * (downtown ? 1 : 0.78);
+        const grow = rand();
+        const reach = Math.max(w, d) / 2;
+        const { shore } = river(r, o);
+        if (shore < reach + (downtown ? 30 : 26)) continue;
+        if (!clear(r, o, reach * 0.9) || onBroadway(r, o, reach)) continue;
+        if (!downtown && isOpenGround(r, o)) continue;
+        // Nothing in front of the towers comes up past their feet
+        const front = downtown && o < 380;
+        const h = downtown ? (front ? 10 + grow * 17 : 9 + grow * 15 + busy * grow ** 2.2 * 1.5) : 5.5 + grow ** 3 * 14;
+        const list = downtown ? WALLS : ROOFS;
+        spots.push({ r, o, w, d, h, tone: new THREE.Color(list[Math.floor(rand() * list.length)]).multiplyScalar(0.78 + rand() * 0.34) });
+        const key = blockAt(r, o);
+        blocks.set(key, [...(blocks.get(key) ?? []), spots[spots.length - 1]]);
       }
     }
   }
   // The one the house is on top of
-  const [x0, x1, z0, z1] = TOWER;
-  spots.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: -0.62 - STREET, from: 0, tone: new THREE.Color(0xb9b4aa) });
+  const [r0, r1, o0, o1] = TOWER;
+  spots.push({ r: (r0 + r1) / 2, o: (o0 + o1) / 2, w: r1 - r0, d: o1 - o0, h: -0.62 - STREET, tone: new THREE.Color(0xc9c1b2) });
 
+  // ---------- trees ----------
+  const near: Tree[] = [];
+  const far: Tree[] = [];
+  const pick = (list: number[]) => list[Math.floor(rand() * list.length)];
+  /** A tree's a few lumps together */
+  const plant = (list: Tree[], r: number, o: number, tall: number, lumps: number, up = 0, tones = LEAVES) => {
+    const tone = pick(tones);
+    for (let k = 0; k < lumps; k += 1) {
+      const t = (k / lumps) * Math.PI * 2 + rand();
+      const out = k === 0 ? 0 : tall * 0.27;
+      list.push({ at: [r + Math.cos(t) * out, o + Math.sin(t) * out], up: up + tall * (k === 0 ? 0.62 : 0.4 + rand() * 0.16), size: tall * (k === 0 ? 0.36 : 0.29) * (0.9 + rand() * 0.2), tone });
+    }
+  };
+  const slope = (shore: number) => (shore > 3 ? 0 : THREE.MathUtils.mapLinear(Math.max(shore, -6), -6, 3, WATER + 1.4, 0));
+  const scatter = (count: number, box: [number, number, number, number], put: (r: number, o: number, shore: number, downtown: boolean) => void) => {
+    for (let i = 0; i < count; i += 1) {
+      const r = THREE.MathUtils.lerp(box[0], box[1], rand());
+      const o = THREE.MathUtils.lerp(box[2], box[3], rand());
+      const { shore, downtown } = river(r, o);
+      put(r, o, shore, downtown);
+    }
+  };
+  const shoreline = (count: number, downtown: boolean, deep: number, put: (r: number, o: number, shore: number) => void) => {
+    const lines = [bank(downtown, 5), bank(downtown, -deep)];
+    for (let i = 0; i < count; i += 1) {
+      const k = rand() * (lines[0].length - 1);
+      const j = Math.floor(k);
+      const t = rand();
+      const [r, o] = [0, 1].map((c) => {
+        const [a, b] = lines.map((l) => THREE.MathUtils.lerp(l[j][c], l[j + 1][c], k - j));
+        return THREE.MathUtils.lerp(a, b, t);
+      });
+      put(r, o, THREE.MathUtils.lerp(-5, deep, t));
+    }
+  };
+  // The far bank first: those are the ones you see in the water
+  shoreline(520, true, 13, (r, o, shore) => {
+    if (r < -640 || r > 900 || (r > -48 && r < 88) || !clear(r, o, 3)) return;
+    plant(far, r, o, 9 + rand() * 6, 2, slope(shore));
+  });
+  const mirrored = far.length;
+  shoreline(430, false, 26, (r, o, shore) => {
+    if (r < -330 || r > 1000 || !clear(r, o, 4) || Math.hypot(r - 44, o - 34) < 17 || (shore > 8 && rand() > 0.5)) return;
+    if (Math.hypot(r, o) < 300) plant(near, r, o, 9 + rand() * 6, 4, slope(shore));
+    else plant(far, r, o, 9 + rand() * 6, 2, slope(shore));
+  });
+  scatter(420, [-160, 190, -340, 40], (r, o, shore) => {
+    if (shore < 20 || !clear(r, o, 5) || near.length > 640 || (r > r0 - 8 && r < r1 + 8 && o > o0 - 8 && o < o1 + 8)) return;
+    if (rand() > 0.34) return;
+    plant(near, r, o, 7 + rand() * 5, 3);
+  });
+  // In and around the campus, some of them turning
+  for (let i = 0; i < 620; i += 1) {
+    const [r, o] = place(-225 + rand() * 460, 4 + rand() * 210);
+    const { shore, downtown } = river(r, o);
+    if (downtown || shore < 2 || !free(town.taken, r, o, 3)) continue;
+    plant(far, r, o, 8 + rand() * 6, 1, 0, rand() > 0.8 ? TURNING : LEAVES);
+  }
+  // On the greens at both universities, and in the park across from the library
+  for (const [box, count] of [[[1045, 1180, 1046, 1190], 60], [[860, 1200, 1380, 1540], 110], [[340, 384, 324, 364], 9]] as [[number, number, number, number], number][]) {
+    scatter(count, box, (r, o) => {
+      if (free(town.taken, r, o, 4) && Math.abs(r - JEFFERSON) > 22) plant(far, r, o, 9 + rand() * 5, 2);
+    });
+  }
+  scatter(3800, [-1000, 1400, -1000, 1850], (r, o, shore, downtown) => {
+    if (shore < 14 || !clear(r, o, 4) || far.length > 2500 || (downtown && rand() > (Math.hypot(r, o) > 560 ? 0.55 : 0.2)) || onBroadway(r, o, 6)) return;
+    if (r > r0 - 30 && r < r1 + 30 && o > o0 - 30 && o < o1 + 30) return;
+    if (blocks.get(blockAt(r, o))?.some((s) => Math.abs(s.r - r) < s.w / 2 + 1 && Math.abs(s.o - o) < s.d / 2 + 1)) return;
+    plant(far, r, o, 9 + rand() * 7, 1);
+  });
+
+  const boards = buildBoards();
+  const uniforms = {
+    horizon: { value: new THREE.Color(0xe6eff8) },
+    top: { value: new THREE.Color(0xa9c9eb) },
+    ambient: { value: new THREE.Color() },
+    sunlight: { value: new THREE.Color() },
+    sunway: { value: new THREE.Vector3(0.5, 0.62, -0.6).normalize() },
+    lamps: { value: 0 },
+    time: { value: 0 },
+    land: { value: landPicture([[2, -40, 90, 105], [-190, 226, 70, 74], [1112, 1118, 60, 66], [JEFFERSON, 1462, 190, 70], [362, 344, 26, 22], ...[-140, -40, 60, 160].map((s) => [...place(s, 100), 90, 90] as [number, number, number, number])]) },
+    clouds: { value: cloudPicture(rand) },
+    board: { value: boards.picture },
+  };
+  const material = (vertexShader: string, fragmentShader: string, more: Record<string, unknown> = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, ...more });
+  const inWater = { defines: { IN_WATER: 1 } };
+
+  // ---------- on land ----------
+  const land = new THREE.Group();
   const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const city = new THREE.InstancedMesh(box, new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: CITY }), spots.length);
-  const at = new THREE.Matrix4();
-  spots.forEach(({ x, z, w, d, h, from, tone }, i) => {
-    at.makeScale(w, h, d).setPosition(x, STREET + from, z);
-    city.setMatrixAt(i, at);
+  const city = new THREE.InstancedMesh(box, material(CITY_VERTEX, CITY), spots.length);
+  const matrix = new THREE.Matrix4();
+  spots.forEach(({ r, o, w, d, h, tone }, i) => {
+    city.setMatrixAt(i, matrix.makeScale(w, h, d).setPosition(-r, 0, o));
     city.setColorAt(i, tone);
   });
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms, vertexShader: GROUND_VERTEX, fragmentShader: GROUND }));
-  ground.position.y = STREET;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(640, 24, 16), new THREE.ShaderMaterial({ uniforms, vertexShader: GROUND_VERTEX, fragmentShader: SKY, side: THREE.BackSide }));
-  [city, ground, sky].forEach((mesh) => {
-    mesh.frustumCulled = false;
-    mesh.raycast = () => {};
-    mesh.renderOrder = 1; // after the house, which is in front of most of it
-    group.add(mesh);
+  const treeSkin = material(TREE_VERTEX, TREES);
+  const grove = (trees: Tree[], detail: number) => {
+    const mesh = new THREE.InstancedMesh(leafLump(detail), treeSkin, trees.length);
+    const turn = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const color = new THREE.Color();
+    trees.forEach(({ at: [r, o], up: y, size, tone }, i) => {
+      const shape = size * (0.92 + rand() * 0.16);
+      mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(-r, y, o), turn.setFromAxisAngle(up, rand() * 6.3), new THREE.Vector3(shape, size, shape)));
+      mesh.setColorAt(i, color.set(tone).multiplyScalar(0.8 + rand() * 0.4));
+    });
+    return mesh;
+  };
+  const wood = grove(far, 0);
+  const townSkin = material(TOWN_VERTEX, TOWN);
+  const landmarks = new THREE.Mesh(town.build(), townSkin);
+  const boatTown = new Town();
+  buildShowboat(boatTown);
+  const boat = new THREE.Mesh(boatTown.build(), townSkin);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(4700, 64).rotateX(-Math.PI / 2), material(PLAIN_VERTEX, GROUND));
+  land.add(landmarks, city, grove(near, 1), wood, boat, ground, new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD)));
+  land.position.y = STREET;
+
+  // ---------- upside down in the river ----------
+  const below = new THREE.Group();
+  const wet = material(TOWN_VERTEX, TOWN, inWater);
+  const wetTrees = new THREE.InstancedMesh(wood.geometry, material(TREE_VERTEX, TREES, inWater), mirrored);
+  wetTrees.instanceMatrix = wood.instanceMatrix;
+  wetTrees.instanceColor = wood.instanceColor;
+  const wetBoat = new THREE.Mesh(boat.geometry, wet);
+  below.add(new THREE.Mesh(landmarks.geometry, wet), wetTrees, wetBoat);
+  below.scale.y = -1;
+  below.position.y = STREET + 2 * WATER;
+
+  // ---------- the hills, the sky and the top of the water ----------
+  const ridge = (away: number, low: number, tall: number, seed: number) => {
+    const steps = 120;
+    const position: number[] = [];
+    const index: number[] = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const t = (i / steps) * Math.PI * 2;
+      const up = low + tall * (0.5 + 0.28 * Math.sin(t * 5 + seed) + 0.16 * Math.sin(t * 11 + seed * 2.3) + 0.1 * Math.sin(t * 23 + seed * 0.7) + 0.05 * Math.sin(t * 51 + seed));
+      position.push(Math.sin(t) * away, 0, Math.cos(t) * away, Math.sin(t) * away, up, Math.cos(t) * away);
+      if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geo.setIndex(index);
+    return geo;
+  };
+  const hillside = material(PLAIN_VERTEX, HILLS, { side: THREE.DoubleSide });
+  const hills = [new THREE.Mesh(ridge(4500, 86, 100, 1.3), hillside), new THREE.Mesh(ridge(3800, 48, 76, 4.1), hillside)];
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(5200, 24, 16), material(SKY_VERTEX, SKY, { side: THREE.BackSide, depthWrite: false }));
+  // It goes over what's mirrored in it, so it can't wait for the see-through things: those are drawn after the whole city
+  const top = new THREE.Mesh(
+    new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2),
+    material(PLAIN_VERTEX, RIVER_TOP, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })
+  );
+  top.position.y = STREET + WATER;
+
+  // After the house, which is in front of most of it
+  land.add(...hills);
+  [land, below, sky, top].forEach((part, i) => {
+    group.add(part);
+    part.traverse((mesh) => {
+      // An order on a group counts for more than the order of what's in it
+      if (!(mesh as THREE.Mesh).isMesh) return;
+      mesh.frustumCulled = false;
+      mesh.raycast = () => {};
+      mesh.renderOrder = 1 + i;
+    });
+  });
+  ground.material.addEventListener('dispose', () => {
+    uniforms.land.value.dispose();
+    uniforms.clouds.value.dispose();
+    uniforms.board.value.dispose();
   });
 
-  const hsl = { h: 0, s: 0, l: 0 };
+  // The showboat goes up the river past Broadway, out of sight, and round again
+  const middle = bank(true, 65).map(([r, o]) => new THREE.Vector3(-r, WATER, o));
+  const course = new THREE.CatmullRomCurve3(middle.slice(8, -6), false, 'centripetal');
+  const long = course.getLength();
+  const spot = new THREE.Vector3();
+  const way = new THREE.Vector3();
+  const sail = (time: number) => {
+    const u = ((time * 3.2 + long * 0.36) % long) / long;
+    course.getPointAt(u, spot);
+    course.getTangentAt(u, way);
+    [boat, wetBoat].forEach((b) => {
+      b.position.copy(spot);
+      // The front of it's at -x
+      b.rotation.y = Math.atan2(way.z, -way.x);
+    });
+  };
+
+  const bright = ({ r, g, b }: THREE.Color) => r * 0.2126 + g * 0.7152 + b * 0.0722;
+  const blend = (to: THREE.Color, night: number[], day: number[], dusk: number[], light: number, late: number) =>
+    to.setRGB(...([0, 1, 2].map((k) => THREE.MathUtils.lerp(night[k], THREE.MathUtils.lerp(day[k], dusk[k], late), light)) as [number, number, number]));
   return {
     group,
-    setSky: (top, horizon) => {
-      uniforms.top.value.copy(top);
+    setSky: (over, horizon) => {
+      uniforms.top.value.copy(over);
       uniforms.horizon.value.copy(horizon);
-      horizon.getHSL(hsl);
-      uniforms.night.value = 1 - THREE.MathUtils.smoothstep(hsl.l, 0.1, 0.42);
+      const light = THREE.MathUtils.smoothstep(bright(horizon), 0.05, 0.3);
+      const late = 1 - THREE.MathUtils.smoothstep(bright(over), 0.03, 0.3);
+      blend(uniforms.ambient.value, [0.032, 0.044, 0.078], [0.44, 0.5, 0.6], [0.25, 0.19, 0.24], light, late);
+      blend(uniforms.sunlight.value, [0.03, 0.04, 0.062], [1.02, 0.92, 0.75], [0.7, 0.3, 0.13], light, late);
+      uniforms.lamps.value = Math.max(1 - light, late * 0.86);
+      uniforms.time.value = performance.now() / 1000;
+      sail(uniforms.time.value);
     },
   };
 }

@@ -5,6 +5,7 @@ import { buildFrontRooms } from './buildFrontRooms';
 import { buildShopClock, type ShopClockHandle } from './buildShopClock';
 import { buildTourGlobe, type TourGlobeHandle } from './buildTourGlobe';
 import { buildRoofDeck } from './buildRoofDeck';
+import { buildTelescope } from './buildTelescope';
 import { buildBitcoinBoard, type BitcoinBoardHandle } from './buildBitcoinBoard';
 import type { VillaTextures } from './textures';
 import { softBox } from './softBox';
@@ -31,6 +32,8 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
+import { createMarbleFloors } from './marble';
+import { buildWallpaper } from './wallpaper';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
@@ -54,6 +57,7 @@ export interface InteractiveZoneHit {
     | 'museumBench'
     | 'library'
     | 'globe'
+    | 'city'
     | 'clock'
     | 'jewelry'
     | 'ad'
@@ -269,15 +273,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     roughness: 0.42,
     metalness: 0.06,
   });
-  const showroomFloorMat = new THREE.MeshPhysicalMaterial({
-    map: textures.showroomFloor,
-    bumpMap: textures.showroomFloorBump,
-    bumpScale: 0.012,
-    roughness: 0.26,
-    metalness: 0.06,
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.2,
-  });
+  const marble = createMarbleFloors();
   const monogramWallMat = new THREE.MeshStandardMaterial({
     map: textures.biggsMonogramWall,
     bumpMap: textures.biggsMonogramBump,
@@ -493,7 +489,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 3. GROUND FLOOR — BIGGS PRIVATE FASHION SHOWROOM
   //    (x: -0.55 .. +5.75, z: -3.72 .. +1.80)
   // =========================================================
-  const showroomFloor = shadowBox(6.35, 0.06, 5.6 + DEEPER, showroomFloorMat, 2.6, 0.03, -0.95 + DEEPER / 2, false, true);
+  const showroomFloor = shadowBox(6.35, 0.06, 5.6 + DEEPER, marble.white, 2.6, 0.03, -0.95 + DEEPER / 2, false, true);
   group.add(showroomFloor);
 
   // Back wall: Iconic Navy "Biggs" Monogram Feature Wall!
@@ -1062,7 +1058,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(mailbox.group, { action: 'mailbox', label: 'Newsletter Mailbox' }, interactables);
   group.add(mailbox.group);
 
-  const entryHall = buildEntryHall({ black: mullionMat, gold: brushedGoldMat, glow: warmGlowMat, plaster: interiorWallMat });
+  const entryHall = buildEntryHall({ black: mullionMat, gold: brushedGoldMat, glow: warmGlowMat, plaster: interiorWallMat, floor: marble.checked });
+  cutawayWallsGroup.add(buildWallpaper());
   tagInteractable(entryHall.door, { action: 'frontDoor', label: 'Front door' }, interactables);
   const frontRooms = buildFrontRooms();
   const globe = buildTourGlobe();
@@ -1080,6 +1077,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(roofDeck.sofa, { action: 'roof', label: 'Roof deck' }, interactables);
   tagInteractable(roofDeck.ledge, { action: 'roof', label: 'Roof ledge' }, interactables);
   tagInteractable(roofDeck.bar, { action: 'bar', label: 'Hydration bar' }, interactables);
+  const telescope = buildTelescope();
+  tagInteractable(telescope, { action: 'city', label: 'Telescope' }, interactables);
+  cutawayRoofGroup.add(telescope);
   group.add(roofDeck.steps);
   cutawayRoofGroup.add(roofDeck.top);
 
@@ -1181,9 +1181,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
-  // Warm oak floor upstairs, round the stairwell
+  // The same marble upstairs, round the stairwell
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
-    group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, oakFloorMat, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
+    group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
   );
   // Low glass round the stairwell, open at the back where the stairs come up. From across the room everything on the
   // wall behind it is above it

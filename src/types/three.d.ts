@@ -424,6 +424,11 @@ declare module 'three' {
   export const RGBAFormat: any;
   export const UnsignedByteType: any;
   export const AdditiveBlending: any;
+  export const CustomBlending: any;
+  export const SrcAlphaFactor: any;
+  export const OneMinusSrcAlphaFactor: any;
+  export const ZeroFactor: any;
+  export const OneFactor: any;
   export const NormalBlending: any;
   export const LoopRepeat: number;
   export const LoopOnce: number;

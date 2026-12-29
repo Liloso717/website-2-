@@ -15,8 +15,6 @@ export interface VillaTextures {
   oakBump: THREE.CanvasTexture;
   walnutWood: THREE.CanvasTexture;
   walnutBump: THREE.CanvasTexture;
-  showroomFloor: THREE.CanvasTexture;
-  showroomFloorBump: THREE.CanvasTexture;
   biggsMonogramWall: THREE.CanvasTexture;
   biggsMonogramBump: THREE.CanvasTexture;
   biggsNeonSign: THREE.CanvasTexture;
@@ -359,44 +357,6 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const walnutWood = track(configureRepeat(new THREE.CanvasTexture(walCanvas), 1.6, 1.6, true, aniso));
   const walnutBump = track(configureRepeat(new THREE.CanvasTexture(walBumpCanvas), 1.6, 1.6, false, aniso));
 
-  // 5. Polished warm architectural stone tile for ground showroom floor (color + recessed grout bump)
-  const [sfCanvas, sfCtx] = makeCanvas(512, 512, archScale);
-  const [sfBumpCanvas, sfBumpCtx] = makeCanvas(512, 512, bumpScale);
-  sfCtx.fillStyle = '#c4bdb0';
-  sfCtx.fillRect(0, 0, 512, 512);
-  sfBumpCtx.fillStyle = '#3a3a3a';
-  sfBumpCtx.fillRect(0, 0, 512, 512);
-  const tileN = 4;
-  const tileS = 512 / tileN;
-  const randSf = seededRand(515);
-  for (let r = 0; r < tileN; r++) {
-    for (let c = 0; c < tileN; c++) {
-      const shade = 210 + Math.floor((randSf() - 0.5) * 11);
-      const tx = c * tileS + 2;
-      const ty = r * tileS + 2;
-      const ts = tileS - 4;
-      sfCtx.fillStyle = `rgb(${shade + 6},${shade + 1},${shade - 6})`;
-      sfCtx.fillRect(tx, ty, ts, ts);
-      // Warm champagne bevel catchlight on tile edges
-      sfCtx.strokeStyle = 'rgba(255,252,244,0.25)';
-      sfCtx.lineWidth = 1.5;
-      sfCtx.strokeRect(tx + 1, ty + 1, ts - 2, ts - 2);
-      // Dual layered travertine mineral veins
-      for (let v = 0; v < 2; v++) {
-        sfCtx.strokeStyle = v === 0 ? 'rgba(255,252,245,0.24)' : 'rgba(155,144,128,0.14)';
-        sfCtx.lineWidth = v === 0 ? 2 : 1.4;
-        sfCtx.beginPath();
-        sfCtx.moveTo(tx + randSf() * ts * 0.4, ty + randSf() * ts);
-        sfCtx.quadraticCurveTo(tx + ts * 0.5, ty + ts * 0.5, tx + ts * (0.6 + randSf() * 0.35), ty + randSf() * ts);
-        sfCtx.stroke();
-      }
-      sfBumpCtx.fillStyle = '#e8e8e8';
-      sfBumpCtx.fillRect(tx, ty, ts, ts);
-    }
-  }
-  const showroomFloor = track(configureRepeat(new THREE.CanvasTexture(sfCanvas), 2.2, 2.2, true, aniso));
-  const showroomFloorBump = track(configureRepeat(new THREE.CanvasTexture(sfBumpCanvas), 2.2, 2.2, false, aniso));
-
   // 6. Biggs Navy Monogram Showroom Feature Wall (silk-jacquard sheen + embossed bump map!)
   const [monoCanvas, monoCtx] = makeCanvas(512, 512, archScale);
   const [monoBumpCanvas, monoBumpCtx] = makeCanvas(512, 512, bumpScale);
@@ -569,8 +529,6 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     oakBump,
     walnutWood,
     walnutBump,
-    showroomFloor,
-    showroomFloorBump,
     biggsMonogramWall,
     biggsMonogramBump,
     biggsNeonSign,

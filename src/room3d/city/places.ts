@@ -1,0 +1,40 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+type Point = [right: number, up: number, out: number];
+
+/** Somewhere to look at through the telescope on the roof */
+export interface CityPlace {
+  id: string;
+  name: string;
+  /** A line about it */
+  note: string;
+  /** Where it's seen from and what's in the middle, from the front of the house and up from the street */
+  from: Point;
+  to: Point;
+  /** How wide the view is, on a screen that's wider than it's tall */
+  lens: number;
+}
+
+/** Nearest the house first, more or less */
+export const CITY_PLACES: CityPlace[] = [
+  { id: 'downtown', name: 'Downtown', note: 'Your view across the river, from over the roof.', from: [4, 118, -40], to: [8, 58, 330], lens: 50 },
+  { id: 'broadway', name: 'Lower Broadway', note: 'Honky-tonks down both sides, from First up to Fifth.', from: [-6, 44, 196], to: [-6, 9, 350], lens: 48 },
+  { id: 'fifth', name: '5th & Broadway', note: 'The big screens, the Ryman and the arena, all on one corner.', from: [-8, 46, 466], to: [26, 21, 530], lens: 60 },
+  { id: 'batman', name: 'Batman Building', note: '617 feet to the tips of its ears.', from: [-28, 92, 150], to: [50, 98, 400], lens: 46 },
+  { id: 'arena', name: 'Bridgestone Arena', note: 'Under the mast at the top of Broadway.', from: [18, 58, 452], to: [-66, 24, 572], lens: 52 },
+  { id: 'church', name: 'Church Street', note: 'The downtown YMCA, with the new towers up behind it.', from: [302, 60, 212], to: [262, 38, 372], lens: 54 },
+  { id: 'library', name: 'Downtown library', note: 'The main one, at 615 Church Street.', from: [381, 36, 318], to: [331, 13, 390], lens: 52 },
+  { id: 'amphitheater', name: 'Ascend Amphitheater', note: 'Shows by the river, with the lawn out in front of the stage.', from: [-256, 34, 304], to: [-168, 9, 226], lens: 54 },
+  { id: 'bridge', name: 'Walking bridge', note: 'Over the Cumberland to the bottom of Broadway.', from: [92, 46, 64], to: [-14, 12, 158], lens: 50 },
+  { id: 'old-stadium', name: "Titans' old stadium", note: 'Home since 1999. It comes down once the new one opens.', from: [146, 96, 40], to: [322, 6, -28], lens: 56 },
+  { id: 'new-stadium', name: "Titans' new stadium", note: '60,000 seats under a see-through roof, opening in 2027.', from: [60, 120, -60], to: [302, 28, -290], lens: 56 },
+  { id: 'east-bank', name: 'New East Bank', note: 'The new performing arts center and the 37-story hotel, the way they’ll look finished.', from: [10, 72, 190], to: [150, 28, -60], lens: 54 },
+  { id: 'campus', name: 'Oracle campus', note: 'The $4.5 billion headquarters, the way it’ll look finished. It’s due to open in 2030.', from: [930, 118, 250], to: [700, 4, 316], lens: 54 },
+  { id: 'capitol', name: 'State Capitol', note: 'Up on its hill, over the rest of downtown.', from: [800, 76, 650], to: [688, 38, 584], lens: 52 },
+  { id: 'jefferson', name: 'Jefferson Street', note: 'Over the bridge and up through North Nashville.', from: [1008, 52, 812], to: [1008, 6, 980], lens: 54 },
+  { id: 'fisk', name: 'Fisk University', note: 'Jubilee Hall, with its spire on the corner.', from: [1000, 44, 988], to: [1080, 17, 1082], lens: 50 },
+  { id: 'tennessee-state', name: 'Tennessee State', note: 'At the end of Jefferson Street, with the torch over it.', from: [1010, 56, 1300], to: [1004, 11, 1418], lens: 58 },
+];
