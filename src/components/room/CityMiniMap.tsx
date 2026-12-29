@@ -40,11 +40,12 @@ interface CityMiniMapProps {
 }
 
 const MIN_SPAN = 90;
-const MAX_SPAN = 1500;
+// Wide enough to fit the whole interstate system (legs run to the bounds)
+const MAX_SPAN = 2600;
 
 const clampView = (view: FreeRoamView): FreeRoamView => ({
   centre: [
-    Math.min(1750, Math.max(-750, view.centre[0])),
+    Math.min(1750, Math.max(-1250, view.centre[0])),
     Math.min(1950, Math.max(-950, view.centre[1])),
   ],
   span: Math.min(MAX_SPAN, Math.max(MIN_SPAN, view.span)),

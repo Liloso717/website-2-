@@ -37,8 +37,10 @@ import {
   CITY_STREET_Y,
   createCityBoundary,
   ELEVATOR,
-  isCityDrivable,
+  isCityWalkable,
+  isOnHighwayDeck,
 } from './cityDrive';
+import { HIGHWAY_RAMPS, HIGHWAY_ROUTES } from './city/highwayData';
 import {
   buildBiggsCharacter,
   type BiggsAudioHandGesture,
@@ -89,6 +91,42 @@ import type {
   VillaPage,
   WeatherMode,
 } from './types';
+
+/**
+ * Nearest interstate/ramp centreline to a vehicle-state point, with the deck
+ * height there. Used for barrier containment on the viaduct (never drive off
+ * the edge onto the street below) and for spotting the ground-level I-440.
+ */
+function nearestHighway(
+  x: number,
+  z: number,
+  includeRamps: boolean
+): { dist: number; half: number; y: number; elevated: boolean } | null {
+  const r = -x;
+  const o = z - DEEPER;
+  let best: { dist: number; half: number; y: number; elevated: boolean } | null = null;
+  const scan = (pts: [number, number, number][], half: number, elevated: boolean) => {
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const dr = b[0] - a[0];
+      const d0 = b[1] - a[1];
+      const len2 = dr * dr + d0 * d0;
+      const t = len2 > 0 ? Math.min(1, Math.max(0, ((r - a[0]) * dr + (o - a[1]) * d0) / len2)) : 0;
+      const d = Math.hypot(r - (a[0] + dr * t), o - (a[1] + d0 * t));
+      if (!best || d < best.dist) best = { dist: d, half, y: a[2] + (b[2] - a[2]) * t, elevated };
+    }
+  };
+  for (const route of HIGHWAY_ROUTES) scan(route.points, route.half, route.elevated);
+  if (includeRamps) for (const ramp of HIGHWAY_RAMPS) scan(ramp.points, ramp.half, true);
+  return best;
+}
+
+/** On a route/ramp surface at roughly this height (not the street under it) */
+function onHighwaySurface(x: number, z: number, yAboveStreet: number, slack = 0): boolean {
+  const near = nearestHighway(x, z, true);
+  return !!near && near.dist <= near.half + slack && Math.abs(yAboveStreet - near.y) < 3;
+}
 
 interface Waypoint {
   x: number;
@@ -1743,6 +1781,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     shade: THREE.Group;
     spec: VehicleSpec;
     citySpec: VehicleSpec;
+    /** City spec with interstate top speed/accel, blended in on the highway */
+    highwaySpec: VehicleSpec;
+    /** Mutable spec actually stepped with while the blend is mid-way */
+    blendedSpec: VehicleSpec;
     cityBoundary: DriveBoundary;
     state: VehicleState;
     home: { x: number; z: number; yaw: number };
@@ -1753,6 +1795,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   const driveVehicles: DriveVehicle[] = [];
   let driving: DriveVehicle | null = null;
+  /** 0 on streets, 1 up on the interstate: eases top speed/camera in and out */
+  let highwayBlend = 0;
   let driverPov = false;
   let driverLookYaw = 0;
   let driverLookPitch = 0;
@@ -6587,12 +6631,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       maxReverse: 7,
       accel: known.spec.accel * 2.4,
     };
+    const highwaySpec: VehicleSpec = {
+      ...citySpec,
+      maxSpeed: citySpec.maxSpeed * 1.55,
+      accel: citySpec.accel * 1.35,
+    };
     driveVehicles.push({
       name,
       group: car,
       shade: carShadows[i],
       spec: known.spec,
       citySpec,
+      highwaySpec,
+      blendedSpec: { ...citySpec },
       cityBoundary: createCityBoundary(known.spec.halfWidth * 0.55),
       state,
       home: { x: state.x, z: state.z, yaw: state.yaw },
@@ -7928,7 +7979,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const spot =
       candidates.find((sp) => {
         if (!inCity) return walkOpen('downstairs', sp.x, sp.z);
-        if (!isCityDrivable(sp.x, sp.z, -1.2)) return false;
+        // On foot he belongs on streets (or under the viaduct), never up on
+        // the interstate — unless the car itself is parked on the deck
+        const yAbove = v.state.y - CITY_STREET_Y;
+        if (!isCityWalkable(sp.x, sp.z, -1.2) && !onHighwaySurface(sp.x, sp.z, yAbove, 1.2)) return false;
         const solids = citySolidsNear(citySolidIndex, sp.x, sp.z);
         return !solids.some((r) => sp.x > r.x0 - 0.2 && sp.x < r.x1 + 0.2 && sp.z > r.z0 - 0.2 && sp.z < r.z1 + 0.2);
       }) ?? candidates[0];
@@ -7937,7 +7991,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     chaseReady = false;
     biggs.root.position.set(
       clamped.x,
-      (inCity ? cityGroundY(clamped.x, clamped.z) : v.state.y) + LOWER_Y,
+      (inCity ? cityGroundY(clamped.x, clamped.z, v.state.y - CITY_STREET_Y) : v.state.y) + LOWER_Y,
       clamped.z
     );
     biggs.root.rotation.y = Math.atan2(v.state.x - clamped.x, v.state.z - clamped.z);
@@ -7986,8 +8040,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const cosY = Math.cos(state.yaw);
     let roadPitch = 0;
     if (state.y < -10) {
-      const frontY = cityGroundY(state.x + sinY * halfWb, state.z + cosY * halfWb);
-      const rearY = cityGroundY(state.x - sinY * halfWb, state.z - cosY * halfWb);
+      const yAbove = state.y - CITY_STREET_Y;
+      const frontY = cityGroundY(state.x + sinY * halfWb, state.z + cosY * halfWb, yAbove);
+      const rearY = cityGroundY(state.x - sinY * halfWb, state.z - cosY * halfWb, yAbove);
       roadPitch = -Math.atan2(frontY - rearY, v.spec.wheelbase);
     }
     const accel = state.longAccel ?? throttle * v.spec.accel * 0.5;
@@ -8004,7 +8059,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (v.steeringWheel) v.steeringWheel.rotation.z = state.steer * 2.4;
     if (v.interior && v.interior.group.visible) {
       const inCity = state.y < -10;
-      const topSpeed = inCity ? v.citySpec.maxSpeed : v.spec.maxSpeed;
+      const topSpeed = inCity
+        ? THREE.MathUtils.lerp(v.citySpec.maxSpeed, v.highwaySpec.maxSpeed, highwayBlend)
+        : v.spec.maxSpeed;
       const speedRatio = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, topSpeed), 0, 1);
       // The cluster wants signed mph (so R shows in reverse) and real rpm
       // (so the tach and shift lights move), not ratios
@@ -8186,7 +8243,30 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // In Nashville the streets are real-size, so the car gets real speed;
     // round the house it stays gentle
     const inCity = driving.state.y < -10;
-    const spec = inCity ? driving.citySpec : driving.spec;
+    // Interstate pace: top speed and accel ease up on the deck (or the
+    // ground-level I-440) and back down on the exit ramp, so leaving the
+    // highway never slams into a lower speed clamp. Steering lock in
+    // stepVehicle is already speed-sensitive, so it stays stable up there.
+    const yAboveStreet = driving.state.y - CITY_STREET_Y;
+    const nearHwy = inCity ? nearestHighway(driving.state.x, driving.state.z, false) : null;
+    const onHighway =
+      inCity &&
+      (isOnHighwayDeck(driving.state.x, driving.state.z, yAboveStreet) ||
+        (!!nearHwy && !nearHwy.elevated && nearHwy.dist <= nearHwy.half && yAboveStreet < 2));
+    highwayBlend = THREE.MathUtils.damp(highwayBlend, onHighway ? 1 : 0, 0.9, dt);
+    if (inCity && highwayBlend >= 0.01) {
+      driving.blendedSpec.maxSpeed = THREE.MathUtils.lerp(
+        driving.citySpec.maxSpeed,
+        driving.highwaySpec.maxSpeed,
+        highwayBlend
+      );
+      driving.blendedSpec.accel = THREE.MathUtils.lerp(
+        driving.citySpec.accel,
+        driving.highwaySpec.accel,
+        highwayBlend
+      );
+    }
+    const spec = !inCity ? driving.spec : highwayBlend < 0.01 ? driving.citySpec : driving.blendedSpec;
     // Collect solids once per frame: city grid cells span 78m in each direction and other cars don't move during sub-steps
     drivingSolids.length = 0;
     if (inCity) {
@@ -8218,12 +8298,46 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const subDt = dt / steps;
     let bump = 0;
     for (let i = 0; i < steps; i += 1) {
+      const prevX = driving.state.x;
+      const prevZ = driving.state.z;
       stepVehicle(driving.state, spec, driveInput, subDt);
       bump = Math.max(bump, resolveVehicleCollision(driving.state, spec, drivingSolids, area));
+      // Barrier containment on the viaduct: the street below is drivable, so
+      // the boundary alone would happily let the car drive off the deck edge
+      // and drop. Up here the car stays inside the route/ramp surface,
+      // sliding along the barrier instead of falling off it.
+      if (inCity && driving.state.y - CITY_STREET_Y > 3) {
+        const yAbove = driving.state.y - CITY_STREET_Y;
+        const inside = (x: number, z: number) => {
+          const near = nearestHighway(x, z, true);
+          return (
+            !!near && near.dist <= near.half - spec.halfWidth * 0.55 && Math.abs(yAbove - near.y) < 3.5
+          );
+        };
+        if (!inside(driving.state.x, driving.state.z)) {
+          if (inside(driving.state.x, prevZ)) {
+            driving.state.z = prevZ;
+            driving.state.speed *= 0.985;
+          } else if (inside(prevX, driving.state.z)) {
+            driving.state.x = prevX;
+            driving.state.speed *= 0.985;
+          } else {
+            driving.state.x = prevX;
+            driving.state.z = prevZ;
+            driving.state.speed *= 0.85;
+          }
+          bump = Math.max(bump, 0.6);
+        }
+      }
     }
     if (inCity) {
-      // Follow the road up and over bridges, smoothly damped with no hard step snap
-      const groundY = cityGroundY(driving.state.x, driving.state.z);
+      // Follow the road up and over bridges/decks, smoothly damped with no
+      // hard step snap; current height picks deck vs street underneath
+      const groundY = cityGroundY(
+        driving.state.x,
+        driving.state.z,
+        driving.state.y - CITY_STREET_Y
+      );
       driving.state.y = THREE.MathUtils.damp(driving.state.y, groundY, 12, dt);
     }
     driveBumpCooldown -= dt;
@@ -8288,7 +8402,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             break;
           }
         }
-        camY = Math.max(camY, cityGroundY(camX, camZ) + 0.55);
+        camY = Math.max(camY, cityGroundY(camX, camZ, t.y - CITY_STREET_Y) + 0.55);
+        // Orbiting a car up on the deck: never dip through the barrier/deck
+        if (t.y - CITY_STREET_Y > 3) camY = Math.max(camY, t.y + 0.55);
       } else {
         camY = Math.max(camY, 0.45);
       }
@@ -8351,7 +8467,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const { state } = driving;
     const inCity = state.y < -10;
     const riding = elevator.phase !== 'idle';
-    const topSpeed = inCity ? driving.citySpec.maxSpeed : driving.spec.maxSpeed;
+    const topSpeed = inCity
+      ? THREE.MathUtils.lerp(driving.citySpec.maxSpeed, driving.highwaySpec.maxSpeed, highwayBlend)
+      : driving.spec.maxSpeed;
     const speedNorm = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, topSpeed), 0, 1);
 
     // Interior Driver POV: locked inside the cockpit behind the wheel, looking out over the dash & hood
@@ -8414,9 +8532,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const garageZ = smooth01((9.2 - state.z) / 3.4);
     const targetGarageBlend = !riding && !inCity ? garageX * garageZ : 0;
 
-    const openBack = riding ? 13 : 6.1 + speedNorm * (inCity ? 1.55 : 0.75);
+    // On the interstate the chase cam pulls back and up a touch more
+    const openBack = riding ? 13 : 6.1 + speedNorm * (inCity ? 1.55 : 0.75) + highwayBlend * 2.2;
     const garageBack = Math.min(openBack, Math.max(2.4, state.z + 0.35));
-    const openHeight = riding ? 5.3 : 2.95 + speedNorm * (inCity ? 0.35 : 0.18);
+    const openHeight = riding ? 5.3 : 2.95 + speedNorm * (inCity ? 0.35 : 0.18) + highwayBlend * 0.5;
     const garageHeight = 2.32;
     const targetSideX = riding ? 4.5 : 0;
 
@@ -8426,7 +8545,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         ? 0
         : THREE.MathUtils.clamp(-(state.yawRate ?? 0) * 0.45 + state.steer * (0.4 + speedNorm * 0.8), -1.2, 1.2);
     const targetTurnOffset = turnSignal * (0.65 + speedNorm * 1.45);
-    const lookAhead = riding ? 14 : 2.8 + speedNorm * (inCity ? 6.5 : 2.2);
+    const lookAhead = riding ? 14 : 2.8 + speedNorm * (inCity ? 6.5 : 2.2) + highwayBlend * 4;
 
     if (!chaseReady) {
       chaseYaw = state.yaw;
@@ -8487,7 +8606,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fpCamera.lookAt(chaseLook);
 
     // Subtle dynamic FOV widens smoothly with speed (56° at rest -> ~64° at Nashville top speed)
-    const targetFov = riding ? 56 : 56 + speedNorm * (inCity ? 8 : 2.5);
+    const targetFov = riding ? 56 : 56 + speedNorm * (inCity ? 8 : 2.5) + highwayBlend * 3;
     if (Math.abs(fpCamera.fov - targetFov) > 0.02) {
       fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 6, dt);
       fpCamera.updateProjectionMatrix();
@@ -9163,7 +9282,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const speed = 3.4 * Math.min(1, push);
       const at = biggs.root.position;
       const tryMove = (nx: number, nz: number) => {
-        if (!isCityDrivable(nx, nz, -1.6)) return false;
+        // Streets and under the viaduct on foot, never up onto the
+        // interstate; if he got out of a car parked on the deck he can walk
+        // the deck/ramp back down, but he can't climb up from the street
+        const yAbove = at.y - LOWER_Y - CITY_STREET_Y;
+        const walkable =
+          isCityWalkable(nx, nz, -1.6) ||
+          (onHighwaySurface(at.x, at.z, yAbove, 1.6) &&
+            onHighwaySurface(nx, nz, yAbove, 1.6) &&
+            (yAbove > 3 || !isCityWalkable(at.x, at.z, -1.6)));
+        if (!walkable) return false;
         const solids = citySolidsNear(citySolidIndex, nx, nz);
         if (solids.some((r) => nx > r.x0 - 0.25 && nx < r.x1 + 0.25 && nz > r.z0 - 0.25 && nz < r.z1 + 0.25)) return false;
         // Parked cars are solid at their real footprint, not a big square
@@ -9194,7 +9322,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const dz = Math.cos(heading) * speed * dt;
         if (!tryMove(at.x + dx, at.z)) tryMove(at.x, at.z + dz);
       }
-      at.y = cityGroundY(at.x, at.z) + LOWER_Y;
+      at.y = cityGroundY(at.x, at.z, at.y - LOWER_Y - CITY_STREET_Y) + LOWER_Y;
       const turn = shortestAngleDelta(biggs.root.rotation.y, heading) * Math.min(1, dt * 7);
       biggs.root.rotation.y += turn;
       arrivalFacingY = biggs.root.rotation.y;

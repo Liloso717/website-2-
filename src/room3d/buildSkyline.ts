@@ -18,6 +18,7 @@ import { buildCityTraffic, type CityPlayerCar } from './city/buildTraffic';
 import { buildCityFoliage } from './city/buildFoliage';
 import { buildCityStreetscape } from './city/buildStreetscape';
 import { buildCityPedestrians } from './city/buildPedestrians';
+import { buildHighways, highwayClearance } from './city/buildHighways';
 import { bank, BROADWAY, JEFFERSON, river, WATER, type Spot } from './city/river';
 import { BLOCK, BOARD, BOARD_VERTEX, CITY, CITY_VERTEX, GROUND, HILLS, PLAIN_VERTEX, RIVER_TOP, SKY, SKY_VERTEX, SPAN, STREET, TOWN, TOWN_VERTEX, TREE_VERTEX, TREES } from './city/shaders';
 import { GREEN, Town } from './city/town';
@@ -198,6 +199,8 @@ export function buildSkyline(light = false): SkylineHandle {
         const { shore } = river(r, o);
         if (shore < reach + (downtown ? 30 : 26)) continue;
         if (!clear(r, o, reach * 0.9) || onBroadway(r, o, reach)) continue;
+        // Nothing stands in a highway corridor: 6m clear of the deck edge, plus the building's own reach
+        if (highwayClearance(r, o) < 6 + reach) continue;
         if (!downtown && isOpenGround(r, o)) continue;
         // Nothing in front of the towers comes up past their feet
         const front = downtown && o < 380;
@@ -214,7 +217,7 @@ export function buildSkyline(light = false): SkylineHandle {
   spots.push({ r: (r0 + r1) / 2, o: (o0 + o1) / 2, w: r1 - r0, d: o1 - o0, h: -0.62 - STREET, tone: new THREE.Color(0xc9c1b2) });
 
   // ---------- trees ----------
-  const near: Tree[] = [];
+  let near: Tree[] = [];
   let far: Tree[] = [];
   const pick = (list: number[]) => list[Math.floor(rand() * list.length)];
   /** A tree's a few lumps together */
@@ -284,6 +287,10 @@ export function buildSkyline(light = false): SkylineHandle {
     plant(far, r, o, 9 + rand() * 7, 1);
   });
 
+  // Trees keep 3m clear of every highway and ramp deck
+  near = near.filter((t) => highwayClearance(t.at[0], t.at[1]) >= 3);
+  far = far.filter((t) => highwayClearance(t.at[0], t.at[1]) >= 3);
+
   if (light) {
     // Phones: keep every landmark, the tower under the house (last), and all the filler within 650m;
     // past that, every other house and tree. At that distance they're specks between the streets anyway.
@@ -344,6 +351,7 @@ export function buildSkyline(light = false): SkylineHandle {
   const foliage = buildCityFoliage(town.taken, town.grounds, light);
   const streetscape = buildCityStreetscape(light);
   const pedestrians = buildCityPedestrians(light);
+  const highways = buildHighways();
   land.add(
     landmarks,
     city,
@@ -358,6 +366,7 @@ export function buildSkyline(light = false): SkylineHandle {
     foliage.group,
     streetscape.group,
     pedestrians.group,
+    highways.group,
     buildLandmarkSigns(),
     new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD))
   );
@@ -452,6 +461,8 @@ export function buildSkyline(light = false): SkylineHandle {
       ...airportAirfield.colliders,
       // Curbside parked traffic is solid too
       ...traffic.parkedColliders,
+      // Highways bring none: containment is boundary-based, decks must not block streets below
+      ...highways.colliders,
     ],
     setSky: (over, horizon, player) => {
       uniforms.top.value.copy(over);
@@ -469,6 +480,7 @@ export function buildSkyline(light = false): SkylineHandle {
       foliage.update(uniforms.lamps.value, uniforms.sunlight.value, uniforms.ambient.value);
       streetscape.update(uniforms.time.value, uniforms.lamps.value);
       pedestrians.update(uniforms.time.value, player);
+      highways.update(uniforms.lamps.value);
     },
   };
 }

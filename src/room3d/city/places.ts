@@ -32,6 +32,7 @@ export const CITY_PLACES: CityPlace[] = [
   { id: 'amphitheater', name: 'Ascend Amphitheater', note: 'Shows by the river, with the lawn out in front of the stage.', from: [-256, 34, 304], to: [-168, 9, 226], lens: 54 },
   { id: 'bridge', name: 'Walking bridge', note: 'Over the Cumberland to the bottom of Broadway.', from: [92, 46, 64], to: [-14, 12, 158], lens: 50 },
   { id: 'music-city-loop', name: 'Music City Loop', note: "The big hole at Lot 16 on Rosa L. Parks. Cars can't go in yet.", from: [420, 90, 760], to: [657, 8, 643], lens: 50 },
+  { id: 'interstate-loop', name: 'Interstate loop', note: 'I-40, I-65 and I-24 braided round downtown, over the Silliman Evans crossing. Take an exit and join it.', from: [560, 88, 10], to: [306, 15, 214], lens: 56 },
   { id: 'bus-station', name: 'Elizabeth Duff Transit Center', note: 'WeGo Central, where every bus in Nashville comes home.', from: [60, 70, 300], to: [205, 10, 415], lens: 50 },
   { id: 'wego-star', name: 'Riverfront Station', note: 'The WeGo Star train, running the river line.', from: [-80, 60, 140], to: [52, 8, 252], lens: 50 },
   { id: 'old-stadium', name: "Titans' old stadium", note: 'Home since 1999. It comes down once the new one opens.', from: [146, 96, 40], to: [322, 6, -28], lens: 56 },
