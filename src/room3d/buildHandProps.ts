@@ -93,7 +93,7 @@ export function buildOpeningBottle(): { group: THREE.Group; cap: THREE.Mesh } {
 }
 
 /** Each item's middle is where his hand closes on it */
-export function buildHandProps(): { props: Record<HandItem, THREE.Group>; cap: THREE.Mesh } {
+export function buildHandProps(): { props: Record<HandItem, THREE.Group>; cap: THREE.Mesh; remoteButtons: THREE.MeshStandardMaterial[] } {
   const { group: drink, cap } = buildOpeningBottle();
 
   const black = new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.42 });
@@ -106,15 +106,27 @@ export function buildHandProps(): { props: Record<HandItem, THREE.Group>; cap: T
   };
   const button = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: 0.35 });
 
+  // His BIG SQUARE TV remote: chunky slab, real buttons that light when pressed
   const remote = new THREE.Group();
-  part(softBox(0.046, 0.185, 0.02, 0.009, 2), black, 0, 0.03, 0, remote);
-  part(new THREE.CylinderGeometry(0.006, 0.006, 0.004, 14).rotateX(Math.PI / 2), button(0xef4444), 0, 0.105, 0.011, remote);
-  part(new THREE.TorusGeometry(0.0125, 0.003, 8, 24), silver, 0, 0.066, 0.0105, remote);
-  const [teal, gold, grey] = [button(0x17938e), button(0xf4b93a), button(0x8b939c)];
-  [[teal, -0.011, 0.034], [gold, 0.011, 0.034]].forEach(([mat, x, y]) =>
-    part(softBox(0.011, 0.02, 0.005, 0.002, 1), mat as THREE.Material, x as number, y as number, 0.0105, remote)
-  );
-  for (let i = 0; i < 9; i++) part(softBox(0.008, 0.006, 0.004, 0.0015, 1), grey, -0.012 + (i % 3) * 0.012, 0.012 - Math.floor(i / 3) * 0.012, 0.0105, remote);
+  part(softBox(0.165, 0.165, 0.038, 0.02, 2), black, 0, 0.02, 0, remote);
+  part(softBox(0.15, 0.15, 0.006, 0.014, 1), silver, 0, 0.02, 0.018, remote);
+  const remoteButtons: THREE.MeshStandardMaterial[] = [];
+  const btnColors = [0xef4444, 0x17938e, 0xf4b93a];
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 3; col++) {
+      const mat = button(row === 0 ? btnColors[col] : 0x2b333b);
+      mat.emissiveIntensity = row === 0 ? 0.5 : 0.12;
+      remoteButtons.push(mat);
+      part(
+        softBox(0.038, 0.02, 0.01, 0.005, 1),
+        mat,
+        -0.048 + col * 0.048,
+        0.078 - row * 0.03,
+        0.024,
+        remote
+      );
+    }
+  }
 
   const mic = new THREE.Group();
   part(new THREE.CylinderGeometry(0.0165, 0.0115, 0.16, 18), black, 0, -0.01, 0, mic);
@@ -122,5 +134,5 @@ export function buildHandProps(): { props: Record<HandItem, THREE.Group>; cap: T
   part(new THREE.SphereGeometry(0.027, 18, 14), silver, 0, 0.1, 0, mic);
   // Filled with whichever booking card he's carrying
   const card = new THREE.Group();
-  return { props: { drink, remote, mic, card }, cap };
+  return { props: { drink, remote, mic, card }, cap, remoteButtons };
 }

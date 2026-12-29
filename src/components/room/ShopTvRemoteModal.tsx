@@ -157,6 +157,11 @@ interface ShopTvRemoteModalProps {
   onOpen: () => void;
   onClose: () => void;
   onTriggerHaptic?: (ms?: number) => void;
+  /** A button on the big square remote was pressed: his thumb presses it in 3D too */
+  onRemotePress?: (index: number) => void;
+  /** Man cave TV only: Iron Meridian spectate sits in this guide */
+  showIronMeridian?: boolean;
+  onPickIronMeridian?: () => void;
 }
 
 const PowerGlyph = ({ className = 'w-4 h-4' }: { className?: string }) => (
@@ -228,6 +233,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   onOpen,
   onClose,
   onTriggerHaptic,
+  onRemotePress,
+  showIronMeridian,
+  onPickIronMeridian,
 }: ShopTvRemoteModalProps) {
   const [cableChannels, setCableChannels] = useState<Cable99Channel[]>(FALLBACK_CABLE99_CHANNELS);
   // His own channel comes first, and goes live when he does
@@ -239,6 +247,22 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   /** The site has looked at his YouTube. Until then his channel waits, so it doesn't start on an old stream while he's live */
   const [looked, setLooked] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  // His thumb on the big square remote: glides to whichever button was tapped
+  const [thumbAt, setThumbAt] = useState<{ x: number; y: number; n: number } | null>(null);
+  const remoteFaceRef = useRef<HTMLElement | null>(null);
+  const handleRemoteFacePress = (e: React.PointerEvent) => {
+    const btn = (e.target as HTMLElement).closest('button');
+    const face = remoteFaceRef.current;
+    if (!btn || !face) return;
+    const fr = face.getBoundingClientRect();
+    const br = btn.getBoundingClientRect();
+    const x = br.left + br.width / 2 - fr.left;
+    const y = br.top + br.height / 2 - fr.top;
+    setThumbAt((prev) => ({ x, y, n: (prev?.n ?? 0) + 1 }));
+    const col = Math.min(2, Math.max(0, Math.floor((x / fr.width) * 3)));
+    const row = Math.min(4, Math.max(0, Math.floor((y / fr.height) * 5)));
+    onRemotePress?.(row * 3 + col);
+  };
   const [guideCat, setGuideCat] = useState<string>('All');
   const [guideSearch, setGuideSearch] = useState('');
   const [volume, setVolume] = useState(80);
@@ -1818,7 +1842,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
           {/* QUICK PRESET CHANNEL STRIP (Channels 2, 1, 6, 7, 9, 11, 21, 24, 25, 67) */}
           {open && featuredChannels.length > 0 && (
-            <div className="shrink-0 px-3 py-2 border-t border-white/10 bg-[#07191C] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="shrink-0 px-3 py-2 border-t border-white/10 bg-[#07191C] flex flex-wrap items-center gap-1.5 overflow-x-hidden">
               {featuredChannels.map((ch) => {
                 const isActive =
                   tvState.powered &&
@@ -1888,9 +1912,21 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         {/* RIGHT: TACTILE TELEVISION REMOTE CONTROL (Visible when Full TV Remote is open) */}
         {open && !awayFromHouse && (
           <aside
-            aria-label="Shop TV Remote Control"
-            className="shrink-0 w-full lg:w-[258px] border-t lg:border-t-0 lg:border-l border-white/10 bg-gradient-to-b from-[#11181C] via-[#0D1316] to-[#0A0F12] p-4 flex flex-col justify-between gap-3.5 select-none"
+            ref={remoteFaceRef}
+            onPointerDownCapture={handleRemoteFacePress}
+            aria-label="Biggs' big square TV remote"
+            className="relative shrink-0 w-full lg:w-[300px] m-2 lg:m-3 rounded-[30px] border-4 border-[#2A343B] bg-gradient-to-b from-[#161E24] via-[#0D1316] to-[#090E11] p-4 flex flex-col justify-between gap-3.5 select-none shadow-[0_18px_44px_rgba(0,0,0,0.55)] overflow-x-hidden [&_button]:active:translate-y-[2px] [&_button]:active:brightness-125"
           >
+            {thumbAt && (
+              <div
+                key={thumbAt.n}
+                aria-hidden="true"
+                className="pointer-events-none absolute z-20 w-11 h-14 rounded-full bg-gradient-to-b from-[#8A5A3B] to-[#6E452B] border-2 border-[#5A3822] shadow-[0_6px_14px_rgba(0,0,0,0.5)] transition-all duration-200 ease-out"
+                style={{ left: thumbAt.x - 22, top: thumbAt.y - 10, transform: 'rotate(-18deg)' }}
+              >
+                <div className="mx-auto mt-1.5 w-5 h-6 rounded-full bg-[#C89B7B]/80" />
+              </div>
+            )}
             {/* Remote Header: Power + IR Emitter LED + Mute */}
             <div className="flex items-center justify-between gap-2">
               <button
@@ -2228,7 +2264,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-white/8 border border-white/12 text-base text-white placeholder:text-white/60 focus:outline-none focus:border-[#D8B15A]"
             />
           </div>
-          <div className="shrink-0 px-4 py-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="shrink-0 px-4 py-2.5 flex flex-wrap items-center gap-1.5 overflow-x-hidden">
             {categories.map((cat) => (
               <button
                 key={cat}
@@ -2251,6 +2287,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   {title === OWN_SECTION && guideCat === 'All' && !guideSearch.trim() && (
                     <li>
                       <GuideRow number="0" name="W Club TV" note="360° reveal" on={tvState.mode === 'wclub'} onPick={tuneWClubTv} />
+                    </li>
+                  )}
+                  {title === OWN_SECTION && showIronMeridian && guideCat === 'All' && !guideSearch.trim() && (
+                    <li>
+                      <GuideRow number="IM" name="Iron Meridian Spectate" note="Man cave TV · live battle" live on={false} onPick={() => { setGuideOpen(false); onPickIronMeridian?.(); }} />
                     </li>
                   )}
                   {list.map((ch) => {
