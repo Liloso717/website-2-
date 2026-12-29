@@ -25,7 +25,7 @@ import {
 } from '../../services/stationPlayer';
 import { StationList } from '../music/StationList';
 import { StationSlot } from '../music/StationPlayer';
-import { playIpodSound } from '../../utils/ipodSounds';
+import { loadIpodClickerEnabled, playIpodSound } from '../../utils/ipodSounds';
 
 export interface CarRadioDeckProps {
   carName: string;
@@ -80,75 +80,79 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
   tunerOpen,
   onToggleTuner,
 }: CarRadioDeckProps) {
-  const { station, playing, starting } = useStation();
+  const { station, playing, starting, needsTap, failed } = useStation();
   const drawerId = useId();
 
   const siteAudioPlaying = !station && Boolean(audio?.isPlaying);
   const isAnythingPlaying = station ? playing : siteAudioPlaying;
-  const activeLabel = station
-    ? station.name
-    : siteAudioPlaying && audio?.trackTitle
-      ? audio.trackTitle
-      : 'FM Radio';
+  const activeLabel = failed
+    ? "Spotify didn't load"
+    : needsTap
+      ? 'Tap play on Spotify'
+      : station
+        ? station.name
+        : siteAudioPlaying && audio?.trackTitle
+          ? audio.trackTitle
+          : 'FM Radio';
 
   const handleTogglePov = useCallback(() => {
     onTriggerHaptic?.(6);
-    playIpodSound('select', { enabled: true });
+    playIpodSound('select', { enabled: loadIpodClickerEnabled() });
     onTogglePov();
   }, [onTogglePov, onTriggerHaptic]);
 
   const handleToggleTuner = useCallback(() => {
     onTriggerHaptic?.(6);
-    playIpodSound('select', { enabled: true });
+    playIpodSound('select', { enabled: loadIpodClickerEnabled() });
     onToggleTuner();
   }, [onToggleTuner, onTriggerHaptic]);
 
   const handleStationPick = useCallback(() => {
     onTriggerHaptic?.(8);
-    playIpodSound('radioStatic', { enabled: true });
+    playIpodSound('radioStatic', { enabled: loadIpodClickerEnabled() });
   }, [onTriggerHaptic]);
 
   const handleTurnOffRadio = useCallback(() => {
     onTriggerHaptic?.(6);
-    playIpodSound('menu', { enabled: true });
+    playIpodSound('menu', { enabled: loadIpodClickerEnabled() });
     stopStation();
   }, [onTriggerHaptic]);
 
   const handlePrev = useCallback(() => {
     onTriggerHaptic?.(6);
-    playIpodSound('radioStatic', { enabled: true, dir: -1 });
+    playIpodSound('radioStatic', { enabled: loadIpodClickerEnabled(), dir: -1 });
     if (station) {
-      stepStation(-1);
+      stepStation(-1, 'car');
     } else if (audio?.isPlaying) {
       audio.onPrevTrack();
     } else if (CLUB_STATIONS.length > 0) {
-      playStation(CLUB_STATIONS[CLUB_STATIONS.length - 1].id);
+      playStation(CLUB_STATIONS[CLUB_STATIONS.length - 1].id, 'car');
     }
   }, [audio, onTriggerHaptic, station]);
 
   const handleTogglePlay = useCallback(() => {
     onTriggerHaptic?.(8);
     if (station) {
-      playIpodSound(playing ? 'select' : 'radioPowerUp', { enabled: true });
-      toggleStation();
+      playIpodSound(playing ? 'select' : 'radioPowerUp', { enabled: loadIpodClickerEnabled() });
+      toggleStation('car');
     } else if (audio?.isPlaying) {
-      playIpodSound('select', { enabled: true });
+      playIpodSound('select', { enabled: loadIpodClickerEnabled() });
       audio.onTogglePlay();
     } else if (CLUB_STATIONS.length > 0) {
-      playIpodSound('radioPowerUp', { enabled: true });
-      playStation(CLUB_STATIONS[0].id);
+      playIpodSound('radioPowerUp', { enabled: loadIpodClickerEnabled() });
+      playStation(CLUB_STATIONS[0].id, 'car');
     }
   }, [audio, onTriggerHaptic, playing, station]);
 
   const handleNext = useCallback(() => {
     onTriggerHaptic?.(6);
-    playIpodSound('radioStatic', { enabled: true, dir: 1 });
+    playIpodSound('radioStatic', { enabled: loadIpodClickerEnabled(), dir: 1 });
     if (station) {
-      stepStation(1);
+      stepStation(1, 'car');
     } else if (audio?.isPlaying) {
       audio.onNextTrack();
     } else if (CLUB_STATIONS.length > 0) {
-      playStation(CLUB_STATIONS[0].id);
+      playStation(CLUB_STATIONS[0].id, 'car');
     }
   }, [audio, onTriggerHaptic, station]);
 
@@ -160,12 +164,12 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
   const dialCls = isDarkSky ? 'text-[#F4D482]' : 'text-[#0C3A3D]';
 
   return (
-    <div className="pointer-events-none flex flex-col items-center gap-2 w-full">
+    <div className="car-deck-in pointer-events-none flex flex-col items-center gap-2 w-full">
       {tunerOpen && (
         <section
           id={drawerId}
           aria-label={`${carName} car stereo station tuner`}
-          className="pointer-events-auto w-full max-w-md bg-[#0C3A3D]/95 border border-[#D8B15A]/40 rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.4)] text-white overflow-hidden backdrop-blur-md"
+          className="car-drawer-in pointer-events-auto w-full max-w-md bg-[#0C3A3D]/95 border border-[#D8B15A]/40 rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.4)] text-white overflow-hidden backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-[#D8B15A]/20 bg-black/20">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -187,7 +191,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
                   type="button"
                   onClick={handleTurnOffRadio}
                   aria-label={`Turn off ${station.name}`}
-                  className="min-h-[36px] px-2.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-[11px] font-bold text-white/90 transition-all cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-[11px] font-bold text-white/90 transition-all cursor-pointer whitespace-nowrap"
                 >
                   Off
                 </button>
@@ -197,7 +201,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
                 onClick={handleToggleTuner}
                 aria-label="Close station tuner"
                 title="Close tuner (R)"
-                className="min-h-[36px] min-w-[36px] rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 active:scale-95 transition-all cursor-pointer"
+                className="min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 active:scale-95 transition-all cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -206,7 +210,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
 
           <div className="py-2">
             <StationSlot className="px-2 pb-2" />
-            <StationList className="px-2" onPick={handleStationPick} />
+            <StationList className="px-2" onPick={handleStationPick} origin="car" />
           </div>
         </section>
       )}
@@ -227,7 +231,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
               : 'Chase camera active. Switch to Driver POV'
           }
           title="Switch view (C)"
-          className={`min-h-[40px] sm:min-h-[36px] min-w-[82px] sm:min-w-[106px] px-2.5 sm:px-3 rounded-full border text-[11px] font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-all ${
+          className={`min-h-[44px] min-w-[82px] sm:min-w-[106px] px-2.5 sm:px-3 rounded-full border text-[11px] font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-all ${
             driverPov ? povActiveCls : `border-transparent ${pillIdle}`
           }`}
         >
@@ -257,9 +261,15 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
             onClick={handleToggleTuner}
             aria-expanded={tunerOpen}
             aria-controls={tunerOpen ? drawerId : undefined}
-            aria-label={`Car radio: ${activeLabel}. ${tunerOpen ? 'Close' : 'Open'} station tuner`}
+            aria-label={
+              failed
+                ? `Car radio: Spotify didn't load. ${tunerOpen ? 'Close' : 'Open'} station tuner to retry`
+                : needsTap
+                  ? `Car radio: tap play on Spotify to hear ${station?.name ?? 'the station'}. ${tunerOpen ? 'Close' : 'Open'} station tuner`
+                  : `Car radio: ${activeLabel}. ${tunerOpen ? 'Close' : 'Open'} station tuner`
+            }
             title="Car radio stations (R)"
-            className={`min-h-[40px] sm:min-h-[36px] min-w-0 max-w-[136px] sm:max-w-[205px] px-2.5 rounded-full flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all ${
+            className={`min-h-[44px] min-w-[44px] max-w-[136px] sm:max-w-[205px] px-2.5 rounded-full flex items-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all ${
               tunerOpen ? tunerOpenCls : pillIdle
             }`}
           >
@@ -295,7 +305,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
               {activeLabel}
             </span>
 
-            {station?.dial && (
+            {station?.dial && !needsTap && !failed && (
               <span
                 className={`hidden sm:inline text-[10px] font-extrabold tabular-nums leading-none shrink-0 ${dialCls}`}
               >
@@ -316,7 +326,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
             onClick={handlePrev}
             aria-label={station || !siteAudioPlaying ? 'Previous radio station' : 'Previous track'}
             title={station || !siteAudioPlaying ? 'Previous station' : 'Previous track'}
-            className={`min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all ${pillIdle}`}
+            className={`min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all ${pillIdle}`}
           >
             <SkipBack className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
           </button>
@@ -334,7 +344,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
                   : 'Play car radio'
             }
             title={isAnythingPlaying ? 'Pause' : 'Play'}
-            className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 shadow-sm cursor-pointer active:scale-95 transition-all"
+            className="min-h-[44px] min-w-[44px] rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 shadow-sm cursor-pointer active:scale-95 transition-all"
           >
             {isAnythingPlaying ? (
               <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
@@ -349,7 +359,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
             onClick={handleNext}
             aria-label={station || !siteAudioPlaying ? 'Next radio station' : 'Next track'}
             title={station || !siteAudioPlaying ? 'Next station' : 'Next track'}
-            className={`min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all ${pillIdle}`}
+            className={`min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all ${pillIdle}`}
           >
             <SkipForward className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
           </button>

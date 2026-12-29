@@ -2484,3 +2484,24 @@ button, a, [role="button"], input[type="range"] {
     animation: none;
   }
 }
+
+/* Driving HUD: the car radio deck, its tuner drawer and the floating prompt
+   ease in instead of popping (compositor-only) */
+@keyframes carDeckIn {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes carDrawerIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes villaPromptIn {
+  from { opacity: 0; transform: translate3d(-50%, 24px, 0); }
+  to { opacity: 1; transform: translate3d(-50%, 17px, 0); }
+}
+.car-deck-in { animation: carDeckIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.car-drawer-in { animation: carDrawerIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: bottom center; }
+.villa-prompt-in { transform: translate3d(-50%, 17px, 0); animation: villaPromptIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .car-deck-in, .car-drawer-in, .villa-prompt-in { animation: none !important; }
+}

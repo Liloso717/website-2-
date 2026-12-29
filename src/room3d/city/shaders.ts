@@ -35,6 +35,8 @@ vec3 hazed(vec3 color, vec3 at) {
   float dist = distance(at, cameraPosition);
   float far = 1.0 - exp(-pow(dist / 1900.0, 1.6));
   float low = 1.0 - smoothstep(${(STREET - 2).toFixed(1)}, ${(STREET + 28).toFixed(1)}, at.y);
+  // No mist up high or close in: skip the four-hash noise entirely there
+  if (low <= 0.0 || dist <= 70.0) return mix(color, horizon, far);
   float drift = soft(at.xz * 0.0045 + vec2(time * 0.012, -time * 0.007));
   float mist = low * smoothstep(70.0, 620.0, dist) * (0.09 + 0.12 * drift) * mix(0.65, 1.15, lamps);
   vec3 mistTone = mix(horizon, horizon + sunlight * 0.16, 1.0 - lamps * 0.5);

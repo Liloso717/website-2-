@@ -178,7 +178,7 @@ import { CarRadioDeck } from './room/CarRadioDeck';
 import { LibrarySheet } from './room/LibrarySheet';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
-import { playIpodSound } from '../utils/ipodSounds';
+import { loadIpodClickerEnabled, playIpodSound } from '../utils/ipodSounds';
 import {
   VillaAudioDeck,
   type VillaAudioControllerProps,
@@ -816,9 +816,10 @@ export function BiggsRoom3DModal({
     if (snapshot.povMode === 'third-person') controllerRef.current?.setCameraPreset(cameraPreset);
   };
   const promptRef = useRef<HTMLDivElement | null>(null);
-  const promptTextRef = useRef<HTMLSpanElement | null>(null);
   const lastPromptLabelRef = useRef<string | null>(null);
-  const [hasPrompt, setHasPrompt] = useState(false);
+  const lastPromptUiRef = useRef<string>('');
+  const [promptUi, setPromptUi] = useState<{ label: string; secondary: string | null; disabled: boolean } | null>(null);
+  const hasPrompt = promptUi !== null;
   const [toast, setToast] = useState<string | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -1267,7 +1268,7 @@ export function BiggsRoom3DModal({
       onDriveBump: () => onTriggerHaptic?.(28),
       onCarRadioTap: () => {
         onTriggerHaptic?.(8);
-        playIpodSound('select', { enabled: true });
+        playIpodSound('select', { enabled: loadIpodClickerEnabled() });
         setCarRadioOpen((open) => !open);
       },
       onDrank: (asked) => {
@@ -1485,13 +1486,15 @@ export function BiggsRoom3DModal({
       onPromptUpdate: (prompt) => {
         const el = promptRef.current;
         if (el && prompt) el.style.transform = `translate3d(${prompt.x.toFixed(1)}px, ${prompt.y.toFixed(1)}px, 0)`;
-        const nextLabel = prompt?.label ?? null;
-        if (nextLabel !== lastPromptLabelRef.current) {
-          const hadPrompt = lastPromptLabelRef.current !== null;
-          lastPromptLabelRef.current = nextLabel;
-          if (promptTextRef.current) promptTextRef.current.textContent = nextLabel ?? '';
-          const nextHasPrompt = nextLabel !== null;
-          if (nextHasPrompt !== hadPrompt) setHasPrompt(nextHasPrompt);
+        lastPromptLabelRef.current = prompt?.label ?? null;
+        const key = prompt ? `${prompt.label}|${prompt.secondary ?? ''}|${prompt.disabled ? 1 : 0}` : '';
+        if (key !== lastPromptUiRef.current) {
+          lastPromptUiRef.current = key;
+          setPromptUi(
+            prompt
+              ? { label: prompt.label, secondary: prompt.secondary ?? null, disabled: Boolean(prompt.disabled) }
+              : null
+          );
         }
       },
       onPhoneReady: () => {
@@ -2093,22 +2096,22 @@ export function BiggsRoom3DModal({
       const k = e.key.toLowerCase();
       if (k === 'c') {
         onTriggerHaptic?.(6);
-        playIpodSound('select', { enabled: true });
+        playIpodSound('select', { enabled: loadIpodClickerEnabled() });
         controllerRef.current?.toggleDriverPov();
         return;
       }
       if (k === 'r') {
         onTriggerHaptic?.(6);
-        playIpodSound('select', { enabled: true });
+        playIpodSound('select', { enabled: loadIpodClickerEnabled() });
         setCarRadioOpen((open) => !open);
         return;
       }
       if (e.key === '[' || e.key === ']') {
         const dir: 1 | -1 = e.key === ']' ? 1 : -1;
         onTriggerHaptic?.(6);
-        playIpodSound('radioStatic', { enabled: true, dir });
-        if (stationNow().station) stepStation(dir);
-        else if (CLUB_STATIONS.length > 0) playStation(CLUB_STATIONS[dir > 0 ? 0 : CLUB_STATIONS.length - 1].id);
+        playIpodSound('radioStatic', { enabled: loadIpodClickerEnabled(), dir });
+        if (stationNow().station) stepStation(dir, 'car');
+        else if (CLUB_STATIONS.length > 0) playStation(CLUB_STATIONS[dir > 0 ? 0 : CLUB_STATIONS.length - 1].id, 'car');
         return;
       }
     }
@@ -2404,19 +2407,41 @@ export function BiggsRoom3DModal({
           visibility: hasPrompt && !hudHidden && !biggsMenu && !isPanelOpen ? 'visible' : 'hidden',
         }}
       >
-        <button
-          type="button"
-          onClick={() => {
-            onTriggerHaptic?.(8);
-            controllerRef.current?.usePrompt();
-          }}
-          className="pointer-events-auto -translate-x-1/2 translate-y-[17px] min-h-[44px] sm:min-h-[32px] px-3.5 py-1 rounded-xl bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
-        >
-          <kbd className="hidden md:inline-flex w-4 h-4 items-center justify-center rounded bg-[#0C3A3D] text-white text-[10px] font-bold">
-            E
-          </kbd>
-          <span ref={promptTextRef} />
-        </button>
+        {promptUi && (
+          <div key={promptUi.disabled ? 'status' : promptUi.secondary ? 'dual' : 'single'} className="villa-prompt-in flex items-center gap-2 w-max">
+            <button
+              type="button"
+              disabled={promptUi.disabled}
+              aria-disabled={promptUi.disabled || undefined}
+              onClick={() => {
+                onTriggerHaptic?.(8);
+                controllerRef.current?.usePrompt();
+              }}
+              className={`pointer-events-auto min-h-[44px] min-w-[44px] px-3.5 py-1 rounded-xl bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 active:scale-95 transition-transform ${
+                promptUi.disabled ? 'opacity-85 cursor-default' : 'cursor-pointer'
+              }`}
+            >
+              {!promptUi.disabled && (
+                <kbd className="hidden md:inline-flex w-4 h-4 items-center justify-center rounded bg-[#0C3A3D] text-white text-[10px] font-bold">
+                  E
+                </kbd>
+              )}
+              <span>{promptUi.label}</span>
+            </button>
+            {promptUi.secondary && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic?.(8);
+                  controllerRef.current?.useSecondaryPrompt();
+                }}
+                className="pointer-events-auto min-h-[44px] min-w-[44px] px-3 py-1 rounded-xl bg-[#0C3A3D]/90 text-white/95 text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center active:scale-95 transition-transform cursor-pointer"
+              >
+                {promptUi.secondary}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* BIGGS'S CHOICES — a ring around him when he's tapped */}

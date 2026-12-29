@@ -178,8 +178,10 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   });
 
   standIn('outside', ...maybach.children);
-  // Not a stand-in: the detailed car has no cabin interior of its own, so this stays visible
+  // Not a stand-in: the detailed car has no cabin interior of its own. It only
+  // shows in driver POV (the glass is opaque from outside), so it starts hidden
   const maybachInterior = buildCarInterior('Maybach Two-Tone');
+  maybachInterior.group.visible = false;
   maybach.add(maybachInterior.group);
   maybach.userData.carInterior = maybachInterior;
   const mBeam = new THREE.PointLight(0xfff0cc, 0, 5.5, 1.7);
@@ -312,6 +314,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
 
   standIn('outside', ...supercar.children);
   const supercarInterior = buildCarInterior('Turquoise Supercar');
+  supercarInterior.group.visible = false;
   supercar.add(supercarInterior.group);
   supercar.userData.carInterior = supercarInterior;
   const scBeam = new THREE.PointLight(0xdff8ff, 0, 5.5, 1.7);
@@ -329,6 +332,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   const dually = buildDually({ glass: tintedGlassMat, chrome: chromeMat, head: mHeadMat, tail: mTailMat });
   dually.position.set(TRUCK.x, 0.1, TRUCK.z - DEEPER); // all of the cars are that much further on
   const duallyInterior = buildCarInterior('Lifted Dually');
+  duallyInterior.group.visible = false;
   dually.add(duallyInterior.group);
   dually.userData.carInterior = duallyInterior;
   const truckBeam = new THREE.PointLight(0xfff0cc, 0, 6.5, 1.7);

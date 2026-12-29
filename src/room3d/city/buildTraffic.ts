@@ -23,9 +23,23 @@ import { JEFFERSON, river, type Spot } from './river';
  * 1 shared instanced night headlight/taillight glow pass when `lamps > 0.15` (<= 4 draw calls total).
  */
 
+/**
+ * Where Biggs's car is, in traffic scene coordinates (x = -r, z = o,
+ * y = height above street level), with its velocity in m/s. Null on foot.
+ */
+export interface CityPlayerCar {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
+}
+
 export interface CityTrafficHandle {
   group: THREE.Group;
-  update: (time: number, lamps: number) => void;
+  /** Curbside parked cars as city-coordinate footprints, for driving collision */
+  parkedColliders: { r: number; o: number; halfW: number; halfD: number }[];
+  update: (time: number, lamps: number, player?: CityPlayerCar | null) => void;
   dispose: () => void;
 }
 
@@ -365,6 +379,14 @@ interface MovingCar {
   kindIdx: number;
   /** Slot index inside that bucket's InstancedMesh */
   instanceIdx: number;
+  /** Which lane route this car belongs to, for following the car ahead */
+  routeIdx: number;
+  /** Distance along the route right now (stateful, so it can brake) */
+  dist: number;
+  /** Current speed in m/s (stateful, so it can brake and pull away) */
+  speedNow: number;
+  /** Height above street this frame, for the player-height check */
+  yNow: number;
 }
 
 /** Checks distance to nearest street grid intersection (`r = -6 + k*78`, `o = 214 + m*78`) */
@@ -628,7 +650,8 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
   const movingColors: number[] = [];
   const movingCountsByKind = [0, 0, 0];
 
-  for (const route of routeDefs) {
+  for (let routeIdx = 0; routeIdx < routeDefs.length; routeIdx += 1) {
+    const route = routeDefs[routeIdx];
     const count = light ? route.mobileCount : route.desktopCount;
     if (count <= 0) continue;
 
@@ -673,6 +696,10 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
         elevated: route.elevated,
         kindIdx,
         instanceIdx,
+        routeIdx,
+        dist: phase * length,
+        speedNow: route.speed,
+        yNow: 0,
       });
       movingColors.push(colorHex);
     }
@@ -729,6 +756,7 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     vertexColors: true,
     transparent: true,
     opacity: 0,
+    depthWrite: false,
     toneMapped: false,
   });
   const lightsMesh = new THREE.InstancedMesh(lightsGeo, lightsMat, Math.max(1, movingCars.length));
@@ -742,19 +770,81 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
   // Half-wheelbase probe distance for smooth bridge ramp pitch alignment
   const PITCH_HALF = 2.0;
 
-  const update = (time: number, lamps: number): void => {
+  // Stateful braking: cars keep their own distance/speed along their lane and
+  // slow for Biggs's car (or the car ahead in their lane) instead of ghosting
+  // through. `time` is seconds; only the gap since the last update is used,
+  // clamped so a hidden tab or a hidden skyline never teleports traffic.
+  let lastTime: number | null = null;
+  const CAR_HALF_LENGTH = 2.24;
+  const PLAYER_HALF_LENGTH = 2.3;
+  const update = (time: number, lamps: number, player?: CityPlayerCar | null): void => {
     const lightsOn = lamps > 0.15;
     lightsMesh.visible = lightsOn;
     if (lightsOn) {
       const glowAlpha = (lamps - 0.15) / 0.45;
       lightsMat.opacity = glowAlpha > 1 ? 1 : glowAlpha;
     }
+    const dt = lastTime === null ? 0 : Math.min(0.1, Math.max(0, time - lastTime));
+    lastTime = time;
+
+    if (dt > 0) {
+      for (let i = 0; i < movingCars.length; i += 1) {
+        const car = movingCars[i];
+        const t = car.dist / car.length;
+        const x = car.ax + (car.bx - car.ax) * t;
+        const z = car.az + (car.bz - car.az) * t;
+        let desired = car.speed;
+        let hardCap = Infinity;
+
+        // The car ahead in the same lane: queue behind it, never through it
+        for (let j = 0; j < movingCars.length; j += 1) {
+          if (j === i) continue;
+          const other = movingCars[j];
+          if (other.routeIdx !== car.routeIdx) continue;
+          let ahead = other.dist - car.dist;
+          if (ahead <= 0) ahead += car.length;
+          if (ahead > 40) continue;
+          const gap = ahead - CAR_HALF_LENGTH * 2;
+          const follow = other.speedNow + Math.sqrt(2 * 2.0 * Math.max(0, gap - 1.4));
+          if (follow < desired) desired = follow;
+          // Last resort: never close the final metre into the car ahead
+          if (gap < 2.6) hardCap = Math.min(hardCap, other.speedNow + Math.max(0, gap - 1.0) * 1.8);
+        }
+
+        // Biggs's car in (or crossing) this lane: brake to a stop behind it,
+        // match its speed when it's rolling the same way, and pull away once
+        // it clears. A car alongside also slows, so traffic never sideswipes
+        // through him while he overtakes.
+        if (player && Math.abs(player.y - car.yNow) < 3.2) {
+          const dx = player.x - x;
+          const dz = player.z - z;
+          const along = dx * car.ux + dz * car.uz;
+          const side = dx * -car.uz + dz * car.ux;
+          if (Math.abs(side) < 2.05 && along > -CAR_HALF_LENGTH - PLAYER_HALF_LENGTH && along < 58) {
+            const gap = along - CAR_HALF_LENGTH - PLAYER_HALF_LENGTH;
+            const playerAlong = player.vx * car.ux + player.vz * car.uz;
+            // Gentle approach profile, well inside the braking rate below, so
+            // the car settles behind Biggs instead of arriving too hot
+            const closing = Math.sqrt(2 * 2.0 * Math.max(0, gap - 1.4));
+            let stopFor = Math.max(0, playerAlong) + closing;
+            // Cut in close ahead: clamp hard rather than ghost through
+            if (gap < 2.6) hardCap = Math.min(hardCap, Math.max(0, playerAlong) + Math.max(0, gap - 1.0) * 1.8);
+            if (stopFor < desired) desired = stopFor;
+          }
+        }
+
+        // Gentle pull-away, firm braking; a near-zero gap brakes hardest
+        const rate = desired < car.speedNow ? (car.speedNow - desired > 2 ? 6.0 : 4.5) : 2.1;
+        car.speedNow += Math.max(-rate * dt, Math.min(rate * dt, desired - car.speedNow));
+        if (car.speedNow > hardCap) car.speedNow = hardCap;
+        if (car.speedNow < 0.001 && desired < 0.001) car.speedNow = 0;
+        car.dist = (car.dist + car.speedNow * dt) % car.length;
+      }
+    }
 
     for (let i = 0; i < movingCars.length; i += 1) {
       const car = movingCars[i];
-      const travel = car.phase * car.length + time * car.speed;
-      // Positive modulo so negative or large time values wrap cleanly
-      const dist = ((travel % car.length) + car.length) % car.length;
+      const dist = car.dist;
       const t = dist / car.length;
 
       const x = car.ax + (car.bx - car.ax) * t;
@@ -770,6 +860,7 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       } else {
         scratchFwd.set(car.ux, 0, car.uz);
       }
+      car.yNow = y;
 
       scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
       scratchUp.crossVectors(scratchFwd, scratchRight);
@@ -780,8 +871,8 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       const distEnd = dist < car.length - dist ? dist : car.length - dist;
       if (distEnd < edgeLen) {
         const u = distEnd / edgeLen;
-        const s = u * u * (3 - 2 * u);
-        scratchScale.setScalar(s < 0.001 ? 0.001 : s);
+        const sc = u * u * (3 - 2 * u);
+        scratchScale.setScalar(sc < 0.001 ? 0.001 : sc);
         scratchMat.scale(scratchScale);
       }
 
@@ -806,11 +897,25 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
   update(0, 0);
 
   const dispose = (): void => {
+    for (const mesh of meshes) mesh.dispose();
+    lightsMesh.dispose();
     for (const geo of carGeos) geo.dispose();
     lightsGeo.dispose();
     carMat.dispose();
     lightsMat.dispose();
   };
 
-  return { group, update, dispose };
+  // Parked cars are solid: axis-aligned footprints (they all park along a
+  // street), a touch padded so the player's collision circles meet the body.
+  const parkedColliders = parked.map((p) => {
+    const alongOut = Math.abs(p.do_) > Math.abs(p.dr);
+    return {
+      r: p.r,
+      o: p.o,
+      halfW: alongOut ? 0.95 : 2.3,
+      halfD: alongOut ? 2.3 : 0.95,
+    };
+  });
+
+  return { group, parkedColliders, update, dispose };
 }
