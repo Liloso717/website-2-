@@ -2325,68 +2325,7 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
-      {/* FLOATING WORLD-ANCHORED SIMS-STYLE OVERHEAD BADGE ABOVE 3D BIGGS */}
-      <div
-        ref={overheadBadgeRef}
-        style={{
-          opacity: 0,
-          pointerEvents: 'none',
-          willChange: 'transform, opacity',
-          visibility: hudHidden || isPanelOpen ? 'hidden' : 'visible',
-        }}
-        // No size of its own, or it'd be in the way of whatever's tapped next to his head
-        className="fixed top-0 left-0 z-20 w-0 h-0 transition-opacity duration-150"
-      >
-        <button
-          type="button"
-          onClick={() => controllerRef.current?.openChoices()}
-          title="What should Biggs do?"
-          className={`w-max -translate-x-1/2 -translate-y-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.18)] active:scale-95 transition-transform cursor-pointer ${
-            isDarkSky
-              ? 'bg-slate-950/85 text-white border-emerald-400/35 hover:bg-slate-900/95'
-              : 'bg-white/88 text-slate-900 border-emerald-600/25 hover:bg-white'
-          }`}
-        >
-          <div className="flex items-center gap-1.5 text-[10px] font-bold leading-none whitespace-nowrap tabular-nums">
-            <span
-              aria-hidden="true"
-              className={`w-1.5 h-1.5 rotate-45 shrink-0 ${
-                careerEnergyRatio >= 0.5
-                  ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.85)]'
-                  : careerEnergyRatio > 0
-                  ? 'bg-amber-400'
-                  : 'bg-orange-500'
-              }`}
-            />
-            <span>
-              {careerTier.id}-List · Lv{careerProgress.level}
-            </span>
-            <span
-              className={`inline-flex items-center gap-0.5 ${
-                careerLive.energy === 0
-                  ? 'text-orange-500'
-                  : isDarkSky
-                  ? 'text-emerald-300'
-                  : 'text-emerald-700'
-              }`}
-            >
-              <Zap className="w-2.5 h-2.5 fill-current" />
-              {careerLive.energy}/{careerMaxEnergy}
-            </span>
-          </div>
-          <span
-            aria-hidden="true"
-            className={`w-full h-[2px] rounded-full overflow-hidden ${
-              isDarkSky ? 'bg-white/15' : 'bg-slate-900/10'
-            }`}
-          >
-            <span
-              className="block h-full rounded-full bg-emerald-500 transition-[width] duration-500"
-              style={{ width: `${Math.max(8, careerXpPct)}%` }}
-            />
-          </span>
-        </button>
-      </div>
+      {/* Career level & energy live in the top bar; tapping Biggs opens his choices directly without floating clutter over his head */}
 
       {/* 1ST-PERSON PRECISION FOCUS RETICLE — Subtle dot that highlights interactive props in view */}
       {snapshot.povMode === 'first-person' && !hudHidden && !bagDrawerOpen && !lookbookOpen && !careerTab && !isPanelOpen && (
@@ -2584,12 +2523,12 @@ export function BiggsRoom3DModal({
               : activeAudioDevice
               ? 'bottom-[152px] md:bottom-[104px]'
               : joystickShown
-              ? 'bottom-[252px] md:bottom-20'
-              : 'bottom-[118px] md:bottom-20'
+              ? 'bottom-[152px] md:bottom-20'
+              : 'bottom-[108px] md:bottom-20'
           }`}
         >
           <div
-            className={`border rounded-full px-3.5 py-1.5 text-[11px] font-medium shadow-md ${glassSurface}`}
+            className={`border rounded-full px-3 py-1 text-[11px] font-medium shadow-md ${glassSurface}`}
           >
             {toast ??
               (snapshot.driving
@@ -2607,20 +2546,22 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
+      {/* INDEPENDENT BOTTOM-LEFT JOYSTICK — anchored to corner so bottom action bars never push it over Biggs */}
+      {joystickShown && !closet && !showtime && (
+        <VillaJoystick
+          isDarkSky={isDarkSky}
+          small={snapshot.readingWall}
+          onMove={moveBiggs}
+          onGrab={grabJoystick}
+        />
+      )}
+
       {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
       <div
         className={`pointer-events-none fixed ${
-          activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-[64px] md:bottom-5'
-        } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-2 px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
+          activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-[54px] md:bottom-4'
+        } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 px-2 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
-        {joystickShown && (
-          <VillaJoystick
-            isDarkSky={isDarkSky}
-            small={snapshot.readingWall}
-            onMove={moveBiggs}
-            onGrab={grabJoystick}
-          />
-        )}
         {activeAudioDevice === 'radio' && !isIpodWidgetExpanded && (
           <div className="pointer-events-auto w-full max-w-md rounded-2xl bg-[#0C3A3D] py-2 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
             <StationSlot className="px-2 pb-2" />
@@ -3005,36 +2946,6 @@ export function BiggsRoom3DModal({
         ) : !hudHidden && activeAudioDevice !== 'ipod' && cityAt === null ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
-            {snapshot.inYard && !snapshot.studioSet && !placesOpen && (
-              <button
-                type="button"
-                onClick={() => controllerRef.current?.playSquadBattle()}
-                className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
-              >
-                <Swords className="w-5 h-5" />
-                Play Star Struck
-              </button>
-            )}
-            {snapshot.place === 'closet' && !snapshot.isMoving && !placesOpen && (
-              <button
-                type="button"
-                onClick={() => controllerRef.current?.goToCloset()}
-                className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
-              >
-                <Shirt className="w-5 h-5" />
-                Dress up
-              </button>
-            )}
-            {onManCaveSofa && ironMeridianUp && !placesOpen && (
-              <button
-                type="button"
-                onClick={playIronMeridian}
-                className="pointer-events-auto min-h-[48px] px-5 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-[15px] font-extrabold flex items-center gap-2 shadow-[0_10px_28px_rgba(0,0,0,0.35)] cursor-pointer"
-              >
-                <Gamepad2 className="w-5 h-5" />
-                Play Iron Meridian
-              </button>
-            )}
             {snapshot.studioSet && !placesOpen && (
               <StudioCamera
                 onShoot={() => controllerRef.current?.takePhoto() ?? Promise.resolve(null)}
@@ -3048,41 +2959,89 @@ export function BiggsRoom3DModal({
                 onToast={pushToast}
               />
             )}
-            {snapshot.roamingRoof && !snapshot.sittingDown && !snapshot.isMoving && !placesOpen && (
-              <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#0b2a2c]/95 border border-[#D3B062]/45 shadow-[0_10px_28px_rgba(0,0,0,0.35)]">
-                {(
-                  [
-                    ['Roof sofa', () => controllerRef.current?.goToRoof('sit')],
-                    ['Go inside', () => controllerRef.current?.leaveStudioSet()],
-                  ] as const
-                ).map(([label, go]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => {
-                      onTriggerHaptic?.(6);
-                      go();
-                    }}
-                    className="min-h-[44px] px-4 rounded-full bg-white/12 hover:bg-white/20 text-white text-sm font-bold whitespace-nowrap cursor-pointer"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {(snapshot.sittingDown || (snapshot.canSit && !snapshot.isMoving && !snapshot.readingWall)) && !placesOpen && (
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic?.(6);
-                  controllerRef.current?.sitHere();
-                }}
-                className={`pointer-events-auto self-end min-h-[44px] pl-3.5 pr-4 rounded-full border text-[13px] font-bold flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.22)] cursor-pointer ${glassSurface}`}
-              >
-                <Armchair className="w-4 h-4" />
-                {snapshot.sittingDown ? 'Get up' : snapshot.sitLabel ?? 'Sit here'}
-              </button>
-            )}
+            {(() => {
+              const showYardGame = snapshot.inYard && !snapshot.studioSet && !placesOpen;
+              const showClosetAction = snapshot.place === 'closet' && !snapshot.isMoving && !placesOpen;
+              const showIronMeridian = onManCaveSofa && ironMeridianUp && !placesOpen;
+              const showRoofControls =
+                snapshot.roamingRoof && !snapshot.sittingDown && !snapshot.isMoving && !placesOpen;
+              const showSitControl =
+                !placesOpen &&
+                !showRoofControls &&
+                (snapshot.sittingDown || (snapshot.canSit && !snapshot.isMoving && !snapshot.readingWall));
+              if (!showYardGame && !showClosetAction && !showIronMeridian && !showRoofControls && !showSitControl) {
+                return null;
+              }
+              return (
+                <div className="pointer-events-auto flex items-center justify-center gap-1.5 flex-wrap max-w-[94vw]">
+                  {showYardGame && (
+                    <button
+                      type="button"
+                      onClick={() => controllerRef.current?.playSquadBattle()}
+                      className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.3)] cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <Swords className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      Play Star Struck
+                    </button>
+                  )}
+                  {showClosetAction && (
+                    <button
+                      type="button"
+                      onClick={() => controllerRef.current?.goToCloset()}
+                      className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.3)] cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <Shirt className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      Dress up
+                    </button>
+                  )}
+                  {showIronMeridian && (
+                    <button
+                      type="button"
+                      onClick={playIronMeridian}
+                      className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-full bg-[#FF7A1A] hover:bg-[#FF8F3D] border border-white/70 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.3)] cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <Gamepad2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      Play Iron Meridian
+                    </button>
+                  )}
+                  {showRoofControls && (
+                    <div className="flex items-center gap-1 p-1 rounded-full bg-[#0b2a2c]/92 border border-[#D3B062]/45 shadow-[0_6px_18px_rgba(0,0,0,0.3)]">
+                      {(
+                        [
+                          ['Roof sofa', () => controllerRef.current?.goToRoof('sit')],
+                          ['Go inside', () => controllerRef.current?.leaveStudioSet()],
+                        ] as const
+                      ).map(([label, go]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => {
+                            onTriggerHaptic?.(6);
+                            go();
+                          }}
+                          className="h-7 sm:h-8 px-3 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-bold whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {showSitControl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic?.(6);
+                        controllerRef.current?.sitHere();
+                      }}
+                      className={`h-9 sm:h-10 pl-3 pr-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.2)] cursor-pointer active:scale-95 transition-transform ${glassSurface}`}
+                    >
+                      <Armchair className="w-3.5 h-3.5" />
+                      {snapshot.sittingDown ? 'Get up' : snapshot.sitLabel ?? 'Sit here'}
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
             {snapshot.driving ? (
               <CarRadioDeck
                 carName={snapshot.driving.name}

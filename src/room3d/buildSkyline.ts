@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { releaseCanvas } from '../dressup/utils/mobilePerf';
 import { seeded } from '../squads/shapes';
 import { buildBridges, buildShowboat } from './city/bridges';
 import { buildDowntown, onBroadway } from './city/downtown';
@@ -19,6 +20,7 @@ import { buildCityFoliage } from './city/buildFoliage';
 import { buildCityStreetscape } from './city/buildStreetscape';
 import { buildCityPedestrians } from './city/buildPedestrians';
 import { buildHighways, highwayClearance } from './city/buildHighways';
+import { isCityDrivable, streetCorridorClearance, toState } from './cityDrive';
 import { bank, BROADWAY, JEFFERSON, river, WATER, type Spot } from './city/river';
 import { BLOCK, BOARD, BOARD_VERTEX, CITY, CITY_VERTEX, GROUND, HILLS, PLAIN_VERTEX, RIVER_TOP, SKY, SKY_VERTEX, SPAN, STREET, TOWN, TOWN_VERTEX, TREE_VERTEX, TREES } from './city/shaders';
 import { GREEN, Town } from './city/town';
@@ -29,6 +31,8 @@ export interface SkylineHandle {
   colliders: { r: number; o: number; halfW: number; halfD: number }[];
   /** The sky overhead, and at the edge of the world, which the city fades into. The darker it is, the more windows are lit */
   setSky: (top: THREE.Color, horizon: THREE.Color, player?: CityPlayerCar | null) => void;
+  /** Frees all city geometries, materials, textures, and backing canvases */
+  dispose: () => void;
 }
 
 /** The tower under the house and the yard, as [left, right, nearest, furthest] */
@@ -199,8 +203,9 @@ export function buildSkyline(light = false): SkylineHandle {
         const { shore } = river(r, o);
         if (shore < reach + (downtown ? 30 : 26)) continue;
         if (!clear(r, o, reach * 0.9) || onBroadway(r, o, reach)) continue;
-        // Nothing stands in a highway corridor: 6m clear of the deck edge, plus the building's own reach
+        // Nothing stands in a highway, bridge, or connector street corridor
         if (highwayClearance(r, o) < 6 + reach) continue;
+        if (streetCorridorClearance(r, o) < reach + 2.5) continue;
         if (!downtown && isOpenGround(r, o)) continue;
         // Nothing in front of the towers comes up past their feet
         const front = downtown && o < 380;
@@ -287,9 +292,16 @@ export function buildSkyline(light = false): SkylineHandle {
     plant(far, r, o, 9 + rand() * 7, 1);
   });
 
-  // Trees keep 3m clear of every highway and ramp deck
-  near = near.filter((t) => highwayClearance(t.at[0], t.at[1]) >= 3);
-  far = far.filter((t) => highwayClearance(t.at[0], t.at[1]) >= 3);
+  // Trees keep 3m clear of every highway, bridge, connector, and active street
+  const treeClearOfRoads = (t: Tree) => {
+    const [tr, to] = t.at;
+    if (highwayClearance(tr, to) < 3) return false;
+    if (streetCorridorClearance(tr, to) < 3) return false;
+    const st = toState(tr, to);
+    return !isCityDrivable(st.x, st.z, -1.5);
+  };
+  near = near.filter(treeClearOfRoads);
+  far = far.filter(treeClearOfRoads);
 
   if (light) {
     // Phones: keep every landmark, the tower under the house (last), and all the filler within 650m;
@@ -299,7 +311,7 @@ export function buildSkyline(light = false): SkylineHandle {
     far = far.filter((t, i) => i < mirrored || Math.hypot(t.at[0], t.at[1]) < 420 || i % 2 === 0);
   }
 
-  const boards = buildBoards();
+  const boards = buildBoards(light);
   const uniforms = {
     horizon: { value: new THREE.Color(0xe6eff8) },
     top: { value: new THREE.Color(0xa9c9eb) },
@@ -308,7 +320,7 @@ export function buildSkyline(light = false): SkylineHandle {
     sunway: { value: new THREE.Vector3(0.5, 0.62, -0.6).normalize() },
     lamps: { value: 0 },
     time: { value: 0 },
-    land: { value: landPicture([[2, -40, 90, 105], [-190, 226, 70, 74], [1112, 1118, 60, 66], [JEFFERSON, 1462, 190, 70], [362, 344, 26, 22], [700, 800, 52, 118], [462, 682, 72, 72], [188, 240, 40, 32], ...[-140, -40, 60, 160].map((s) => [...place(s, 100), 90, 90] as [number, number, number, number])], light ? 160 : 224) },
+    land: { value: landPicture([[2, 56, 76, 16], [312, -22, 134, 114], [306, -304, 134, 108], [696, 604, 60, 60], [-84, 594, 60, 60], [-190, 226, 70, 56], [1086, 1111, 58, 66], [JEFFERSON, 1462, 180, 66], [345, 331, 26, 24], [700, 799, 48, 106], [462, 682, 66, 66], [188, 240, 36, 28], ...[-140, -40, 60, 140].map((s) => [...place(s, 100), 82, 82] as [number, number, number, number])], light ? 160 : 224) },
     clouds: { value: cloudPicture(rand, light ? 96 : 128) },
     board: { value: boards.picture },
   };
@@ -351,7 +363,7 @@ export function buildSkyline(light = false): SkylineHandle {
   const foliage = buildCityFoliage(town.taken, town.grounds, light);
   const streetscape = buildCityStreetscape(light);
   const pedestrians = buildCityPedestrians(light);
-  const highways = buildHighways();
+  const highways = buildHighways(light);
   land.add(
     landmarks,
     city,
@@ -421,7 +433,10 @@ export function buildSkyline(light = false): SkylineHandle {
       mesh.renderOrder = 1 + i;
     });
   });
-  ground.material.addEventListener('dispose', () => {
+  let disposed = false;
+  const disposeAll = () => {
+    if (disposed) return;
+    disposed = true;
     uniforms.land.value.dispose();
     uniforms.clouds.value.dispose();
     uniforms.board.value.dispose();
@@ -429,7 +444,29 @@ export function buildSkyline(light = false): SkylineHandle {
     foliage.dispose();
     streetscape.dispose();
     pedestrians.dispose();
-  });
+    highways.dispose();
+    const seenTex = new Set<THREE.Texture>();
+    group.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        if (!mat) continue;
+        for (const val of Object.values(mat as unknown as Record<string, unknown>)) {
+          if ((val as THREE.Texture)?.isTexture && !seenTex.has(val as THREE.Texture)) {
+            const tex = val as THREE.Texture;
+            seenTex.add(tex);
+            const img = tex.image as HTMLCanvasElement | undefined;
+            tex.dispose();
+            if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+              releaseCanvas(img);
+            }
+          }
+        }
+      }
+    });
+  };
+  ground.material.addEventListener('dispose', disposeAll);
 
   // The showboat goes up the river past Broadway, out of sight, and round again
   const middle = bank(true, 65).map(([r, o]) => new THREE.Vector3(-r, WATER, o));
@@ -482,5 +519,6 @@ export function buildSkyline(light = false): SkylineHandle {
       pedestrians.update(uniforms.time.value, player);
       highways.update(uniforms.lamps.value);
     },
+    dispose: disposeAll,
   };
 }

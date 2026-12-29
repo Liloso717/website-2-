@@ -8,7 +8,7 @@ import { AMBER_LIGHT, BANDS, DOME, FIELD, GLASS, GREEN, LIGHT, NEON, POND, PUNCH
 
 /** The old stadium by the river and the new one going up behind it, both in from the right of the house */
 export const OLD_STADIUM: Spot = [312, -22];
-export const NEW_STADIUM: Spot = [306, -282];
+export const NEW_STADIUM: Spot = [306, -304];
 /** Where the campus is, further down the river */
 export const CAMPUS = 690;
 
@@ -125,62 +125,62 @@ function newStadium(town: Town) {
 /** The new neighborhood between them and the house: the tall hotel, then brick and glass round a square with trees in */
 function eastpoint(town: Town) {
   {
-    const [r, o] = [146, -238];
-    const turn = 0.1;
+    const [r, o] = [111, -215];
+    const turn = 0.05;
     const wall: Skin = { tone: 0xcdb59f, kind: PUNCHED, bay: 2.7, floor: 7.4 };
     const white: Skin = { tone: 0xeee3d6, kind: SOLID, glow: 0.5 };
-    town.box(r, o, 74, 50, 0, 15, { tone: 0xe6ddd0, kind: RIBS, bay: 7, floor: 15 }, { turn });
-    town.box(r, o, 58, 23, 15, 103, wall, { turn });
-    town.box(r, o, 58.6, 23.6, 102.4, 104, white, { turn });
-    town.box(r, o, 34, 29, 15, 124, { ...wall, tone: 0xd6c0ab }, { turn });
+    town.box(r, o, 54, 42, 0, 15, { tone: 0xe6ddd0, kind: RIBS, bay: 7, floor: 15 }, { turn });
+    town.box(r, o, 48, 22, 15, 103, wall, { turn });
+    town.box(r, o, 48.6, 22.6, 102.4, 104, white, { turn });
+    town.box(r, o, 32, 28, 15, 124, { ...wall, tone: 0xd6c0ab }, { turn });
     // Open at the top, like a doorway
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
-    for (const side of [-1, 1]) town.box(r + side * 16.8 * c, o + side * 16.8 * s, 1.8, 30, 15, 137, white, { turn });
-    town.box(r, o, 35.4, 30, 135, 138, white, { turn, under: true });
-    town.box(r, o, 26, 18, 124, 131, { tone: 0xffdca8, kind: LIGHT }, { turn });
+    for (const side of [-1, 1]) town.box(r + side * 15.8 * c, o + side * 15.8 * s, 1.8, 29, 15, 137, white, { turn });
+    town.box(r, o, 33.4, 29, 135, 138, white, { turn, under: true });
+    town.box(r, o, 24, 18, 124, 131, { tone: 0xffdca8, kind: LIGHT }, { turn });
   }
   (
     [
-      [82, -196, 42, 30, 24, 0x9b5c43, PUNCHED],
-      [86, -246, 44, 28, 31, 0x8f8f88, BANDS],
-      [34, -226, 40, 32, 22, 0xa4684b, PUNCHED],
-      [40, -276, 46, 28, 36, 0xc9bfae, PUNCHED],
-      [92, -306, 48, 30, 45, 0x6f8b98, GLASS],
-      [160, -312, 40, 30, 28, 0xb08a68, PUNCHED],
+      [111, -137, 42, 30, 24, 0x9b5c43, PUNCHED],
+      [33, -215, 44, 28, 31, 0x8f8f88, BANDS],
+      [33, -137, 40, 32, 22, 0xa4684b, PUNCHED],
+      [33, -293, 46, 28, 36, 0xc9bfae, PUNCHED],
+      [111, -293, 48, 30, 45, 0x6f8b98, GLASS],
+      [111, -371, 40, 30, 28, 0xb08a68, PUNCHED],
     ] as const
   ).forEach(([r, o, w, d, h, tone, kind]) => {
     town.box(r, o, w, d, 0, h, { tone, kind, bay: 3, floor: 3.6 }, { roof: { tone: 0x6c8a4c, kind: GREEN } });
     town.box(r + w * 0.2, o, w * 0.34, d * 0.5, h, h + 3.4, { tone: 0xd7d3c8, kind: SOLID });
   });
   // The glasshouse on the square
-  town.box(118, -170, 15, 28, 0, 7, { tone: 0xbfe2dc, kind: GLASS, bay: 2, floor: 3.5 }, { roof: null });
-  town.gable(118, -170, 15.6, 28.6, 7, 12, { tone: 0xcfeee6, kind: GLASS, bay: 2, floor: 2 });
+  town.box(33, -59, 15, 26, 0, 7, { tone: 0xbfe2dc, kind: GLASS, bay: 2, floor: 3.5 }, { roof: null });
+  town.gable(33, -59, 15.6, 26.6, 7, 12, { tone: 0xcfeee6, kind: GLASS, bay: 2, floor: 2 });
 }
 
 /** The performing arts center: folds of aluminum tube like a stage curtain, lifted at the hem over a glass lobby */
 function artsCenter(town: Town) {
-  const [R, O] = [104, 31];
+  const [R, O] = [111, -59];
   const n = 120;
-  const outline = rounded(R, O, 68, 45, 14, n);
+  const outline = rounded(R, O, 56, 38, 12, n);
   const fold = (grow: number) =>
     Array.from({ length: n + 1 }, (_, i) => {
       const { r, o, nr, no } = outline[i % n];
       const t = (i / n) * Math.PI * 2;
-      const wave = grow + 1.2 * Math.sin(t * 20) + 0.8 * Math.sin(t * 9 + 1);
+      const wave = grow + 1.1 * Math.sin(t * 20) + 0.7 * Math.sin(t * 9 + 1);
       return { r: r + nr * wave, o: o + no * wave, t };
     });
   const lift = (t: number) => 2.8 + 6 * Math.max(0, Math.sin(t * 2 + 0.6)) ** 1.6;
   const high = (t: number) => 26 + 4 * Math.sin(t * 2 - 0.9) + Math.sin(t * 5);
   const metal: Skin = { tone: 0xe3dccb, kind: TUBES, bay: 1, floor: 8 };
   const top = fold(0);
-  town.ribbon(fold(2.3).map(({ r, o, t }) => [r, lift(t), o]), top.map(({ r, o, t }) => [r, high(t), o]), metal);
+  town.ribbon(fold(2.1).map(({ r, o, t }) => [r, lift(t), o]), top.map(({ r, o, t }) => [r, high(t), o]), metal);
   // The back of it, where it stands up above the roof
   const inside = fold(-0.5).reverse();
   town.ribbon(inside.map(({ r, o }) => [r, 19, o]), inside.map(({ r, o, t }) => [r, high(t) - 0.1, o]), { tone: 0x9a968c, kind: SOLID, glow: 0.1 });
-  town.box(R, O, 60, 37, 0, 18, { tone: 0xf2c98f, kind: GLASS, bay: 3, floor: 9, glow: 0.8 }, { cut: 5 });
+  town.box(R, O, 50, 32, 0, 18, { tone: 0xf2c98f, kind: GLASS, bay: 3, floor: 9, glow: 0.8 }, { cut: 5 });
   town.prism(top.slice(0, -1).map(({ r, o }): Spot => [R + (r - R) * 0.985, O + (o - O) * 0.985]), 18, 20.6, { tone: 0xc9c6bd, kind: SOLID }, undefined, 0xb9b8b2);
-  town.box(R + 6, O + 2, 30, 21, 20, 37, { ...metal, floor: 17 }, { cut: 6, roof: 0xb9b8b2 });
-  town.grounds.push([R, O, 40, 28]);
+  town.box(R + 5, O + 1.5, 26, 18, 20, 37, { ...metal, floor: 17 }, { cut: 5, roof: 0xb9b8b2 });
+  town.grounds.push([R, O, 30, 22]);
 }
 
 /**
@@ -207,7 +207,7 @@ function campus(town: Town, rand: () => number) {
   town.ribbon(shore, lake, { tone: 0x2f7f86, kind: POND });
 
   // Two rows of them, each with its floors stepping back and solar panels on the roof
-  for (const [row, count] of [[92, 9], [134, 10]] as const) {
+  for (const [row, count] of [[92, 8], [134, 8]] as const) {
     for (let i = 0; i < count; i += 1) {
       const s = -160 + (i + (row > 100 ? 0.1 : 0.4)) * 37 + rand() * 7;
       const [r, o] = place(s, row + (rand() - 0.5) * 12);
@@ -227,19 +227,19 @@ function campus(town: Town, rand: () => number) {
   }
   {
     // The round hall
-    const [r, o] = place(-150, 60);
+    const [r, o] = place(-146, 60);
     const pale: Skin = { tone: 0xd9c3a6, kind: SOLID, glow: 0.4 };
     town.round(r, o, 23, 23, 0, 5, { tone: 0xb98a63, kind: TIMBER, bay: 3, floor: 5 }, { sides: 28 });
     [[25.5, 5, 6.2], [20, 6.2, 8], [14, 8, 9.6], [7, 9.6, 11]].forEach(([a, y0, y1]) => town.round(r, o, a, a, y0, y1, pale, { sides: 28, a2: a - 3.4, b2: a - 3.4 }));
   }
   {
     // The hotel: square, a balcony round every floor, and a hat
-    const [r, o] = place(-212, 74);
+    const [r, o] = place(-188, 74);
     for (let f = 0; f < 10; f += 1) town.box(r, o, 27 - f * 0.25, 27 - f * 0.25, f * 4, f * 4 + 4, { tone: 0xab7b55, kind: TIMBER, bay: 3, floor: 4 }, { turn });
     town.box(r, o, 31, 31, 40, 43, { tone: 0x8a6446, kind: SOLID, glow: 0.3 }, { turn, w2: 22, d2: 22, under: true });
   }
-  const [r, o] = place(0, 90);
-  town.grounds.push([r, o, 200, 150]);
+  const [r, o] = place(-15, 95);
+  town.grounds.push([r, o, 175, 135]);
   return { place };
 }
 

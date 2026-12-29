@@ -125,12 +125,16 @@ export const CITY_BRIDGES: CitySegment[] = [
 export const CITY_CONNECTORS: CitySegment[] = [
   // Tunnel out from under the garage, then north to the riverfront
   bridge([9.28, -6], [9.28, 24], 5, 0, 0, 0),
-  // Riverfront drive, from the walking bridge foot east past the house tower
-  bridge([-46, 24], [186, 24], 7, 0, 0, 0),
-  // Up to the grid avenue east of the tower
-  bridge([150, 24], [150, 58], 7, 0, 0, 0),
+  // Riverfront drive, from the west East Bank avenue (r -84) east past the house tower to the r 150 avenue
+  bridge([-84, 24], [158, 24], 7, 0, 0, 0),
+  // West avenue connecting Riverfront Drive straight onto the East Bank street grid (r -84)
+  bridge([-84, -20], [-84, 24], 7, 0, 0, 0),
+  // East avenue connecting Riverfront Drive onto the East Bank street grid (r 150)
+  bridge([150, -20], [150, 58], 7, 0, 0, 0),
   // Broadway carries on south to the riverfront landing
   bridge([-6, 196], [-6, 256], 9, 0, 0, 0),
+  // Printer's Alley: historic brick music alley between Church St (r 150) and Union St (r 228)
+  bridge([150, 331], [228, 331], 5.5, 0, 0, 0),
   // Jefferson Street south from its bridge to the campus grid
   bridge([JEFFERSON, 850], [JEFFERSON, 980], 9, 0, 0, 0),
   // Jefferson bridge landing link (was a 28m non-drivable gap)
@@ -189,12 +193,57 @@ export const CITY_REGIONS: CityRegion[] = [
   { r0: 600, r1: 800, o0: 500, o1: 960 }, // the Capitol and Bicentennial Mall, east of the downtown grid's old edge
 ];
 
+/**
+ * Multi-block stadiums, arenas, hills, and campuses whose interiors have no
+ * through-streets. Their perimeter avenues stay open and drivable.
+ */
+export const CITY_SUPERBLOCKS: CityRegion[] = [
+  { r0: 162, r1: 450, o0: -164, o1: 110 }, // Titans' old stadium
+  { r0: 162, r1: 450, o0: -440, o1: -188 }, // Titans' new stadium
+  { r0: 394, r1: 530, o0: 614, o1: 750 }, // First Horizon Park (Sounds)
+  { r0: 628, r1: 764, o0: 536, o1: 672 }, // State Capitol Hill
+  { r0: 646, r1: 754, o0: 691, o1: 751 }, // Bicentennial Mall south lawn
+  { r0: 646, r1: 754, o0: 769, o1: 829 }, // Bicentennial Mall middle lawn
+  { r0: 646, r1: 754, o0: 847, o1: 907 }, // Bicentennial Mall north lawn
+  { r0: -152, r1: -16, o0: 536, o1: 672 }, // Bridgestone Arena
+  { r0: -308, r1: -94, o0: 150, o1: 282 }, // Ascend Amphitheater & lawn
+  { r0: 628, r1: 920, o0: 146, o1: 440 }, // Oracle East Bank campus
+  { r0: 1018, r1: 1154, o0: 1004, o1: 1218 }, // Fisk University quad
+  { r0: 784, r1: 920, o0: 1316, o1: 1530 }, // TSU football stadium
+  { r0: 920, r1: 1155, o0: 1394, o1: 1550 }, // Tennessee State University campus
+  { r0: 864, r1: 1460, o0: -520, o1: -108 }, // BNA Airport terminal, garages, and airfield
+];
+
+export function inCitySuperblock(r: number, o: number, pad = 0): boolean {
+  return CITY_SUPERBLOCKS.some(
+    (b) => r >= b.r0 - pad && r <= b.r1 + pad && o >= b.o0 - pad && o <= b.o1 + pad
+  );
+}
+
+/**
+ * Signed distance from [r, o] to the outer edge of the nearest non-grid
+ * connector or bridge corridor. Negative means inside the corridor.
+ */
+export function streetCorridorClearance(r: number, o: number): number {
+  let best = Infinity;
+  for (const seg of CITY_CONNECTORS) {
+    const d = segmentDistance(r, o, seg).dist - seg.half;
+    if (d < best) best = d;
+  }
+  for (const seg of CITY_BRIDGES) {
+    const d = segmentDistance(r, o, seg).dist - seg.half;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
 function onGrid(r: number, o: number, margin: number): boolean {
   if (!CITY_REGIONS.some((g) => r >= g.r0 && r <= g.r1 && o >= g.o0 && o <= g.o1)) return false;
+  if (inCitySuperblock(r, o, 0)) return false;
   if (nearGridLine(r, GRID_R) > STREET_HALF - margin && nearGridLine(o, GRID_O) > STREET_HALF - margin) return false;
   const shore = river(r, o).shore;
   // Street centrelines stay drivable through the shore rule's pinch points
@@ -417,6 +466,29 @@ export function createCityBoundary(margin: number): DriveBoundary {
  * behaviour stands (bridge decks lift you, streets under viaducts don't),
  * except that a point covered only by a highway takes the deck height.
  */
+/** Bridge deck/ramp elevation above street level (ignores highways overhead and crossing streets underneath). */
+export function cityBridgeY(x: number, z: number): number {
+  const [r, o] = toCity(x, z);
+  let bridgeRise = 0;
+  for (const seg of CITY_BRIDGES) {
+    const { dist, along, length } = segmentDistance(r, o, seg);
+    if (dist > seg.half) continue;
+    const flat = seg.flat > 0 ? seg.flat : length / 2 - seg.ramp;
+    const past = Math.abs(along) - flat;
+    let rise: number;
+    if (past <= 0) {
+      rise = seg.deck;
+    } else if (past >= seg.ramp) {
+      rise = 0;
+    } else {
+      const t = 1 - past / Math.max(1, seg.ramp);
+      rise = 0.12 + (seg.deck - 0.12) * t;
+    }
+    bridgeRise = Math.max(bridgeRise, rise);
+  }
+  return bridgeRise;
+}
+
 export function cityGroundY(x: number, z: number, currentY?: number): number {
   const [r, o] = toCity(x, z);
   let bridgeRise = 0;

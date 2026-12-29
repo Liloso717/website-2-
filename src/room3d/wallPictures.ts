@@ -74,7 +74,7 @@ export interface DrawnSurface {
 /** A flat surface painted on a canvas: signs, screens and title cards. Reads the same in any light. */
 export function drawnSurface(width: number, height: number, transparent = false): DrawnSurface {
   const isMobile = isMobileOrLowMemDevice();
-  const maxDim = isMobile ? 1024 : 2048;
+  const maxDim = isMobile ? 768 : 2048;
   const largest = Math.max(width, height);
   const scale = largest > maxDim ? maxDim / largest : 1;
   const canvas = document.createElement('canvas');

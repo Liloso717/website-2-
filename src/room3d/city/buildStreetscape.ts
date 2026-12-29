@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { releaseCanvas } from '../../dressup/utils/mobilePerf';
 import { Joiner, place, tint } from '../../squads/shapes';
 import { isCityDrivable, toState } from '../cityDrive';
 import { BROADWAY, JEFFERSON, river } from './river';
@@ -92,15 +93,17 @@ const MARQUEE_ATLAS: AtlasRect[] = [
   { x: 896, y: 0, w: 128, h: 512, vertical: true },    // 7: PRINTERS ALLEY
 ];
 
-function paintNeonAtlas(): THREE.CanvasTexture {
+function paintNeonAtlas(light = false): THREE.CanvasTexture {
   const W = 1024;
   const H = 512;
+  const scale = light ? 0.5 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
+    if (scale !== 1) ctx.scale(scale, scale);
     ctx.fillStyle = '#090c14';
     ctx.fillRect(0, 0, W, H);
 
@@ -351,7 +354,7 @@ function paintNeonAtlas(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = light ? 4 : 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -360,20 +363,25 @@ function paintNeonAtlas(): THREE.CanvasTexture {
 // 2. Iron Meridian–inspired Lit Storefront Atlas (shopTex + emissive mask)
 //    1024 x 512 diffuse + 512 x 256 emissive mask representing 4 historic bays
 // ---------------------------------------------------------------------------
-function paintStorefrontTextures(): { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture } {
+function paintStorefrontTextures(light = false): { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture } {
   const W = 1024;
   const H = 512;
+  const scale = light ? 0.5 : 1;
   const diffCanvas = document.createElement('canvas');
-  diffCanvas.width = W;
-  diffCanvas.height = H;
+  diffCanvas.width = Math.round(W * scale);
+  diffCanvas.height = Math.round(H * scale);
   const ctx = diffCanvas.getContext('2d');
 
   const emCanvas = document.createElement('canvas');
-  emCanvas.width = W / 2;
-  emCanvas.height = H / 2;
+  emCanvas.width = Math.round((W / 2) * scale);
+  emCanvas.height = Math.round((H / 2) * scale);
   const ectx = emCanvas.getContext('2d');
 
   if (ctx && ectx) {
+    if (scale !== 1) {
+      ctx.scale(scale, scale);
+      ectx.scale(scale, scale);
+    }
     // Base brick/masonry facade
     ctx.fillStyle = '#3b2822';
     ctx.fillRect(0, 0, W, H);
@@ -578,14 +586,14 @@ function paintStorefrontTextures(): { map: THREE.CanvasTexture; emissiveMap: THR
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
-  map.anisotropy = 8;
+  map.anisotropy = light ? 4 : 8;
   map.needsUpdate = true;
 
   const emissiveMap = new THREE.CanvasTexture(emCanvas);
   emissiveMap.colorSpace = THREE.SRGBColorSpace;
   emissiveMap.wrapS = THREE.RepeatWrapping;
   emissiveMap.wrapT = THREE.ClampToEdgeWrapping;
-  emissiveMap.anisotropy = 4;
+  emissiveMap.anisotropy = light ? 2 : 4;
   emissiveMap.needsUpdate = true;
 
   return { map, emissiveMap };
@@ -1162,8 +1170,8 @@ export function buildCityStreetscape(light = false): CityStreetscapeHandle {
   addStorefrontStrip(furniture, storefronts, -1, GRID_R - 11.84, 461, 513, 4.75, 0.1);
   addStorefrontStrip(furniture, storefronts, 1, GRID_R + 11.84, 502, 514, 4.75, 0.75);
 
-  // Block 5: Fifth + Broadway podium on east side (r = +7.0); Bridgestone Arena stays open on west
-  addStorefrontStrip(furniture, storefronts, 1, 6.84, 538, 584, 4.8, 0.4);
+  // Block 5: Fifth + Broadway podium on east side (r = +6.0); Bridgestone Arena stays open on west
+  addStorefrontStrip(furniture, storefronts, 1, 5.84, 542, 588, 4.8, 0.4);
 
   // Lower Broadway Neon Marquee Signs (projecting vertical blades + projecting & fascia horizontal marquees)
   // Inner edges strictly >= 9.6m from Broadway centerline (r = -6), heights y = 5.8..11.4m
@@ -1234,11 +1242,12 @@ export function buildCityStreetscape(light = false): CityStreetscapeHandle {
     for (let o = 246; o <= 576; o += lampStep) {
       if (nearGridLine(o, GRID_O) < 12.5) continue;
       if (river(ar, o).shore < 18) continue;
-      // Avoid Riverfront Station (r=52±17, o=252±5) and Music City Center station (r=60±8, o=592±5)
+      // Avoid Riverfront Station, Music City Center station, and Printer's Alley mouth (r=150..228, o=331)
       for (const side of [-1, 1] as const) {
         const lr = ar + side * 9.55;
-        if (Math.abs(lr - 52) < 19 && Math.abs(o - 252) < 9) continue;
-        if (Math.abs(lr - 60) < 11 && Math.abs(o - 592) < 9) continue;
+        if (Math.abs(lr - 33) < 19 && Math.abs(o - 274) < 9) continue;
+        if (Math.abs(lr - 33) < 11 && Math.abs(o - 622) < 9) continue;
+        if (ar === 150 && side > 0 && Math.abs(o - 331) < 10) continue;
         addStreetlamp(furniture, globes, lr, o, -side, 0, light);
       }
     }
@@ -1390,7 +1399,7 @@ export function buildCityStreetscape(light = false): CityStreetscapeHandle {
   group.add(signalMesh);
 
   // Draw Call 4: Broadway & Jefferson Neon Marquee Signs Atlas
-  const neonTex = paintNeonAtlas();
+  const neonTex = paintNeonAtlas(light);
   const marqueeGeo = buildQuadGeometry(marquees);
   const marqueeMat = new THREE.MeshStandardMaterial({
     map: neonTex,
@@ -1404,7 +1413,7 @@ export function buildCityStreetscape(light = false): CityStreetscapeHandle {
   group.add(marqueeMesh);
 
   // Draw Call 5: Lit Ground-Floor Storefronts
-  const { map: shopTex, emissiveMap: shopEmissiveTex } = paintStorefrontTextures();
+  const { map: shopTex, emissiveMap: shopEmissiveTex } = paintStorefrontTextures(light);
   const storefrontGeo = buildQuadGeometry(storefronts);
   const storefrontMat = new THREE.MeshStandardMaterial({
     map: shopTex,
@@ -1448,11 +1457,17 @@ export function buildCityStreetscape(light = false): CityStreetscapeHandle {
     signalMat.dispose();
     marqueeGeo.dispose();
     marqueeMat.dispose();
+    const neonCanvas = neonTex.image as HTMLCanvasElement | undefined;
     neonTex.dispose();
+    if (neonCanvas) releaseCanvas(neonCanvas);
     storefrontGeo.dispose();
     storefrontMat.dispose();
+    const shopCanvas = shopTex.image as HTMLCanvasElement | undefined;
     shopTex.dispose();
+    if (shopCanvas) releaseCanvas(shopCanvas);
+    const shopEmCanvas = shopEmissiveTex.image as HTMLCanvasElement | undefined;
     shopEmissiveTex.dispose();
+    if (shopEmCanvas) releaseCanvas(shopEmCanvas);
   };
 
   return { group, update, dispose };

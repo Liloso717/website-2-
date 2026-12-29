@@ -234,7 +234,7 @@ function bicentennialMall(town: Town) {
   const lawn: Skin = { tone: 0x5d8a42, kind: GREEN };
   // Lawn, central walk and the Rivers of Tennessee fountain channel,
   // in three stretches between the cross streets
-  for (const [o0, o1] of [[692, 750], [770, 828], [848, 908]] as const) {
+  for (const [o0, o1] of [[693, 750], [770, 828], [848, 905]] as const) {
     const mid = (o0 + o1) / 2;
     const deep = o1 - o0;
     slab(town, R, mid, 52, deep, 0.35, lawn);
@@ -287,15 +287,15 @@ function bicentennialMall(town: Town) {
   town.box(R, 872, 21, 8, 0, 1.2, STONE);
 
   // The carillon tower closing the vista
-  town.box(R, 904, 6.4, 6.4, 0, 24, LIMESTONE);
-  town.box(R, 904, 5, 5, 24, 28.4, { tone: 0xffd9a0, kind: LIGHT });
-  town.round(R, 904, 4.4, 4.4, 28.4, 34, { tone: 0x7d9a90, kind: SOLID, glow: 0.35 }, { sides: 4, turn: Math.PI / 4, a2: 0.3, b2: 0.3 });
-  town.taken.push([R, 904, 3.6, 3.6]);
+  town.box(R, 900, 6.4, 6.4, 0, 24, LIMESTONE);
+  town.box(R, 900, 5, 5, 24, 28.4, { tone: 0xffd9a0, kind: LIGHT });
+  town.round(R, 900, 4.4, 4.4, 28.4, 34, { tone: 0x7d9a90, kind: SOLID, glow: 0.35 }, { sides: 4, turn: Math.PI / 4, a2: 0.3, b2: 0.3 });
+  town.taken.push([R, 900, 3.6, 3.6]);
 
   // Stone piers the entrance sign hangs between, at the Capitol end
-  for (const side of [-1, 1]) town.box(R + side * 11, 692, 1.6, 1.6, 0, 5.2, STONE);
+  for (const side of [-1, 1]) town.box(R + side * 11, 693, 1.6, 1.6, 0, 5.2, STONE);
 
-  town.grounds.push([R, 800, 50, 116]);
+  town.grounds.push([R, 799, 50, 110]);
 }
 
 /**
@@ -427,12 +427,99 @@ export function songTellerHotel(town: Town) {
   town.grounds.push([47.5, 339, 19, 23]);
 }
 
+/**
+ * Printer's Alley: Nashville's historic neon-lit brick music alley running
+ * between Church St (r 150) and Union St (r 228) along o 331. Cobblestone
+ * roadway (11m wide, o 325.5..336.5) stays completely open to cars and
+ * walkers, flanked by 8 brick jazz/blues clubs, twin overhead wrought-iron
+ * archways with 5.5m headroom, and warm zigzag string lights.
+ */
+function printersAlley(town: Town) {
+  const O = 331;
+  const iron: Skin = { tone: 0x1c2128, kind: SOLID };
+  const bricks = [0x7c3f31, 0x8d523e, 0x67372c, 0x93624b, 0x744136, 0x884c38];
+  const neons = [0xffa826, 0xc05cff, 0xff3b6e, 0x2ee2ff, 0xffd13b, 0x48f5a8];
+
+  // Cobblestone alley pavement & low sidewalk curbs (flat facets, zero ground collision)
+  town.facet([[158, 0.08, O - 5.6], [220, 0.08, O - 5.6], [220, 0.08, O + 5.6], [158, 0.08, O + 5.6]], { tone: 0x56433c, kind: SOLID });
+  for (const side of [-1, 1]) {
+    const c0 = O + side * 5.6;
+    const c1 = O + side * 7.2;
+    const [lo, hi] = side > 0 ? [c0, c1] : [c1, c0];
+    town.facet([[159, 0.14, lo], [219, 0.14, lo], [219, 0.14, hi], [159, 0.14, hi]], { tone: 0x8b8276, kind: SOLID });
+  }
+
+  // Historic 2-to-4-story brick jazz/blues/karaoke clubs lining both sides
+  const slots = [
+    { r: 166.8, w: 14.2, hs: 14.5, hn: 17.0, ds: 20.4, dn: 20.8 },
+    { r: 181.6, w: 14.4, hs: 18.5, hn: 13.5, ds: 20.8, dn: 20.2 },
+    { r: 196.4, w: 14.4, hs: 13.0, hn: 19.5, ds: 20.2, dn: 20.8 },
+    { r: 211.2, w: 14.2, hs: 16.5, hn: 15.0, ds: 20.6, dn: 20.4 },
+  ];
+  slots.forEach((slot, i) => {
+    for (const side of [-1, 1]) {
+      const h = side < 0 ? slot.hs : slot.hn;
+      const d = side < 0 ? slot.ds : slot.dn;
+      const o = O + side * (7.2 + d / 2); // alley wall sits at O ± 7.2 (1.7m clear of 5.5m road)
+      const faceO = O + side * 7.2;
+      const tone = bricks[(i * 2 + (side > 0 ? 1 : 0)) % bricks.length];
+      const neonTone = neons[(i * 2 + (side > 0 ? 3 : 0)) % neons.length];
+      const altNeon = neons[(i * 2 + (side > 0 ? 5 : 2)) % neons.length];
+      town.box(slot.r, o, slot.w, d, 0, h, { tone, bay: 2.8, floor: 3.7 }, { roof: 0x6f6c66 });
+      // Stone cornice & parapet trim
+      town.box(slot.r, o, slot.w + 0.4, d + 0.4, h - 0.8, h - 0.1, LIMESTONE);
+      // Warm glowing club awning over the alley sidewalk (high at y=3.1..3.5, inside curb)
+      town.box(slot.r, faceO - side * 0.65, slot.w - 2.6, 1.3, 3.1, 3.55, { tone: neonTone, kind: SOLID, glow: 0.45 }, { under: true });
+      // Warm lit club entry doorway glow
+      town.box(slot.r, faceO - side * 0.08, 3.4, 0.2, 0.3, 2.9, { tone: 0xffd28a, kind: LIGHT });
+      // Projecting neon club blade & fascia band facing the alley
+      town.box(slot.r + (i % 2 ? 3.2 : -3.2), faceO - side * 0.65, 0.45, 1.1, 4.4, Math.min(h - 1.5, 9.6), { tone: neonTone, kind: NEON });
+      town.box(slot.r, faceO - side * 0.15, slot.w - 3.6, 0.35, 3.85, 4.35, { tone: altNeon, kind: NEON });
+    }
+  });
+
+  // Twin wrought-iron overhead entrance archways (Church St r=161, Union St r=217)
+  // Pillars stand at O ± 6.8 (1.3m outside the 5.5m roadway); 5.55m+ vertical clearance
+  for (const archR of [161, 217]) {
+    for (const side of [-1, 1]) {
+      town.box(archR, O + side * 6.8, 0.65, 0.65, 0, 8.6, iron);
+      town.box(archR, O + side * 6.8, 1.0, 1.0, 0, 0.6, LIMESTONE);
+    }
+    town.box(archR, O, 0.5, 14.2, 8.3, 8.85, iron, { under: true });
+    town.box(archR, O, 0.35, 13.6, 8.85, 9.25, { tone: 0xffaa33, kind: NEON });
+    town.box(archR, O, 0.35, 13.6, 5.45, 5.7, { tone: 0xc066ff, kind: NEON }, { under: true });
+  }
+
+  // Overhead zigzag festoon string lights down the alley (y = 6.5m, purely aerial)
+  const anchors = [166, 175, 184, 193, 202, 211];
+  for (let i = 0; i < anchors.length - 1; i += 1) {
+    const r0 = anchors[i];
+    const r1 = anchors[i + 1];
+    const o0 = O + (i % 2 === 0 ? -6.8 : 6.8);
+    const o1 = O + (i % 2 === 0 ? 6.8 : -6.8);
+    for (let k = 0; k < 6; k += 1) {
+      const t0 = k / 6;
+      const t1 = (k + 1) / 6;
+      const sag = (t: number) => 6.6 - Math.sin(t * Math.PI) * 0.55;
+      const sr0 = r0 + (r1 - r0) * t0;
+      const sr1 = r0 + (r1 - r0) * t1;
+      const so0 = o0 + (o1 - o0) * t0;
+      const so1 = o0 + (o1 - o0) * t1;
+      town.beam([sr0, sag(t0), so0], [sr1, sag(t1), so1], 0.06, iron);
+      town.box((sr0 + sr1) / 2, (so0 + so1) / 2, 0.28, 0.28, sag((t0 + t1) / 2) - 0.34, sag((t0 + t1) / 2) - 0.06, { tone: 0xffd78a, kind: LIGHT });
+    }
+  }
+
+  town.grounds.push([189, O, 31, 31]);
+}
+
 /** All of them, into the one batched Town mesh */
 export function buildLandmarks(town: Town) {
   soundsStadium(town);
   courthouse(town);
   bicentennialMall(town);
   songTellerHotel(town);
+  printersAlley(town);
 }
 
 /** Canvas signs, the way the transit signs are made: one draw call each.
@@ -451,12 +538,15 @@ export function buildLandmarkSigns(): THREE.Group {
     group.add(mesh);
   };
   sign(['FIRST HORIZON PARK', 'Nashville Sounds'], 34, 462, 16.8, 611.4, '#14213d', '#f4f6f8');
-  sign(['BICENTENNIAL MALL', 'State Park'], 21, 700, 8.4, 692, '#1e4d3a', '#f4f6f8');
+  sign(['BICENTENNIAL MALL', 'State Park'], 21, 700, 8.4, 693, '#1e4d3a', '#f4f6f8');
   // SongTeller: the big rooftop sign toward the river, then street level —
   // Commerce for the hotel, 3rd Ave for the museum, Jolene's over the terrace
   sign(['SONGTELLER', 'Dolly Parton'], 26, 48, 44.6, 319.55, '#7a1e4d', '#ffe3f0');
   sign(['SongTeller', 'Dolly Parton Hotel'], 20, 63.65, 10.6, 343, '#7a1e4d', '#ffe3f0', -Math.PI / 2);
   sign(['Life of Many Colors', 'Dolly Parton Museum'], 17, 44, 9.6, 359.55, '#7a1e4d', '#ffe3f0', 0);
   sign(['Jolene’s', 'Rooftop Lounge'], 15, 63.55, 42.3, 339, '#7a1e4d', '#ffe3f0', -Math.PI / 2);
+  // Printer's Alley overhead neon arch signs at both Church St and Union St entrances
+  sign(["PRINTER'S ALLEY", 'Historic Blues & Jazz District'], 11.4, 161, 7.25, 331, '#1a0d2e', '#ffbe44', Math.PI / 2);
+  sign(["PRINTER'S ALLEY", 'Historic Blues & Jazz District'], 11.4, 217, 7.25, 331, '#1a0d2e', '#ffbe44', -Math.PI / 2);
   return group;
 }

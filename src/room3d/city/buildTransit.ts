@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../../dressup/utils/mobilePerf';
 import { Joiner, place, tint } from '../../squads/shapes';
 import type { CitySolid } from '../cityDrive';
 import type { Spot } from './river';
@@ -30,10 +31,13 @@ const X = (r: number) => -r;
 
 /** A two-line sign on a canvas; long names shrink to fit instead of running off the edge */
 export function signTexture(lines: [string, string], bg = '#10151c', fg = '#f4f6f8'): THREE.CanvasTexture {
+  const isMobile = isMobileOrLowMemDevice();
+  const scale = isMobile ? 0.5 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 200;
+  canvas.width = Math.round(640 * scale);
+  canvas.height = Math.round(200 * scale);
   const ctx = canvas.getContext('2d')!;
+  if (scale !== 1) ctx.scale(scale, scale);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 640, 200);
   ctx.strokeStyle = fg;
@@ -52,7 +56,8 @@ export function signTexture(lines: [string, string], bg = '#10151c', fg = '#f4f6
   ctx.fillText(lines[1], 320, 150);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = isMobile ? 2 : 4;
+  tex.addEventListener('dispose', () => releaseCanvas(canvas));
   return tex;
 }
 
@@ -116,8 +121,8 @@ export function buildTransit(): TransitHandle {
   };
 
   // ---------- Music City Loop launch site: Lot 16, Rosa L. Parks Blvd ----------
-  const LOT: Spot = [657, 643];
-  box(64, 0.24, 52, LOT[0], 0.12, LOT[1], 0x8d877b); // graded pad
+  const LOT: Spot = [579, 721];
+  box(58, 0.24, 50, LOT[0], 0.12, LOT[1], 0x8d877b); // graded pad
   // The hole: dark shaft, steel ring, spoil ring round it
   cyl(9.5, 0.5, LOT[0], 0.28, LOT[1], 0x0b0e11, 36);
   const ringGeo = new THREE.TorusGeometry(9.5, 0.55, 10, 44);
@@ -163,22 +168,22 @@ export function buildTransit(): TransitHandle {
   box(0.16, 9, 0.16, LOT[0] + 3, 14.5, LOT[1], 0x2a3138);
   box(2.4, 1.6, 2.4, LOT[0] + 3, 9.4, LOT[1], 0x8d877b);
   // Site cabins, barriers, cones, signs
-  box(11, 3.1, 3.2, LOT[0] - 22, 1.55, LOT[1] + 18, 0xe8e4da);
-  box(11, 3.1, 3.2, LOT[0] - 22, 1.55, LOT[1] + 13.4, 0x9fb4c0);
-  barrier(LOT[0] - 14, LOT[1] - 24);
-  barrier(LOT[0] + 14, LOT[1] - 24);
-  barrier(LOT[0], LOT[1] - 24);
-  cone(LOT[0] - 18, LOT[1] - 21);
-  cone(LOT[0] + 19, LOT[1] - 20, true);
-  cone(LOT[0] + 24, LOT[1] + 6);
-  sign(['MUSIC CITY LOOP', 'Lot 16 · under construction'], 17, LOT[0], 5.4, LOT[1] - 25.5, Math.PI);
-  sign(['TWIN TUNNELS TO BNA', 'mind the hole'], 13, LOT[0] + 23, 4.2, LOT[1] - 18, Math.PI - 0.4, '#f2c94c', '#14181c');
-  fence(LOT[0], LOT[1], 31, 25);
-  sign(['NO ENTRY', 'tunnel under construction'], 11, LOT[0] - 20, 3.6, LOT[1] - 25.6, Math.PI, '#f2c94c', '#14181c');
-  colliders.push({ r: LOT[0], o: LOT[1], halfW: 31, halfD: 25 });
+  box(11, 3.1, 3.2, LOT[0] - 20, 1.55, LOT[1] + 18, 0xe8e4da);
+  box(11, 3.1, 3.2, LOT[0] - 20, 1.55, LOT[1] + 13.4, 0x9fb4c0);
+  barrier(LOT[0] - 14, LOT[1] - 22);
+  barrier(LOT[0] + 14, LOT[1] - 22);
+  barrier(LOT[0], LOT[1] - 22);
+  cone(LOT[0] - 18, LOT[1] - 19);
+  cone(LOT[0] + 19, LOT[1] - 18, true);
+  cone(LOT[0] + 22, LOT[1] + 6);
+  sign(['MUSIC CITY LOOP', 'Lot 16 · under construction'], 17, LOT[0], 5.4, LOT[1] - 24.5, Math.PI);
+  sign(['TWIN TUNNELS TO BNA', 'mind the hole'], 13, LOT[0] + 20, 4.2, LOT[1] - 18, Math.PI - 0.4, '#f2c94c', '#14181c');
+  fence(LOT[0], LOT[1], 28, 24);
+  sign(['NO ENTRY', 'tunnel under construction'], 11, LOT[0] - 18, 3.6, LOT[1] - 24.6, Math.PI, '#f2c94c', '#14181c');
+  colliders.push({ r: LOT[0], o: LOT[1], halfW: 28, halfD: 24 });
 
   // Second launch site: Lafayette Street by the Korean Veterans roundabout
-  const LAF: Spot = [150, 636];
+  const LAF: Spot = [111, 643];
   box(38, 0.24, 32, LAF[0], 0.12, LAF[1], 0x8d877b);
   cyl(6.5, 0.5, LAF[0], 0.28, LAF[1], 0x0b0e11, 32);
   const lafRing = new THREE.TorusGeometry(6.5, 0.45, 10, 40);
@@ -203,21 +208,21 @@ export function buildTransit(): TransitHandle {
     sign([name, sub], 12.5, r, 6.6, o - 4.4, Math.PI);
     colliders.push({ r, o, halfW: 8, halfD: 5 });
   };
-  station('MUSIC CITY CENTER', 'Music City Loop station', 60, 592);
+  station('MUSIC CITY CENTER', 'Music City Loop station', 33, 622);
   station('JW MARRIOTT', 'Music City Loop station', -34, 646);
-  station('CHURCH STREET', 'PRIME · Alcove · Paramount', 262, 322);
-  station('NASHVILLE YARDS', '9th / 10th Ave station', -168, 470);
-  station('WEST END', 'Centennial Park · Vanderbilt', -430, 760);
+  station('CHURCH STREET', 'PRIME · Alcove · Paramount', 356, 352);
+  station('NASHVILLE YARDS', '9th / 10th Ave station', -188, 468);
+  station('WEST END', 'Centennial Park · Vanderbilt', -430, 780);
   // Airport end, out toward Donelson Pike
-  station('BNA AIRPORT', 'terminal front door', 965, -255);
+  station('BNA AIRPORT', 'terminal front door', 957, -255);
 
   // Dashed twin-tunnel route on the ground: Lot 16 -> downtown -> 8th Ave S ->
   // Murfreesboro Pike -> Donelson Pike -> BNA, plus the West End leg
   const tunnelRoute: Spot[] = [
-    LOT, [540, 620], [380, 560], [180, 590], [60, 592], [-34, 646], [-84, 760],
-    [60, 560], [300, 320], [560, 60], [800, -140], [965, -255],
+    LOT, [540, 620], [380, 560], [180, 590], [33, 622], [-34, 646], [-84, 760],
+    [60, 560], [300, 320], [560, 60], [800, -140], [957, -255],
   ];
-  const westEnd: Spot[] = [[-6, 520], [-168, 470], [-300, 600], [-430, 760], [-560, 940]];
+  const westEnd: Spot[] = [[-6, 520], [-188, 468], [-300, 600], [-430, 780], [-560, 940]];
   const dashed = (route: Spot[], color: number) => {
     for (let i = 0; i < route.length - 1; i += 1) {
       const [ar, ao] = route[i];
@@ -239,22 +244,22 @@ export function buildTransit(): TransitHandle {
   dashed(westEnd, 0xf2c94c);
 
   // ---------- Elizabeth Duff Transit Center (WeGo Central) ----------
-  const BUS: Spot = [205, 415];
+  const BUS: Spot = [189, 415];
   box(52, 13, 34, BUS[0], 6.5, BUS[1], 0xb8b2a6);
   box(54, 1.2, 36, BUS[0], 13.6, BUS[1], 0x39424c);
   for (let i = 0; i < 9; i += 1) box(4.4, 8.5, 0.3, BUS[0] - 22 + i * 5.5, 5.2, BUS[1] - 17.1, 0x5f7d8c);
-  box(58, 0.5, 15, BUS[0], 6.4, BUS[1] - 24.5, 0x2a3138); // bus canopy
-  for (let i = 0; i < 7; i += 1) box(0.4, 6.4, 0.4, BUS[0] - 27 + i * 9, 3.2, BUS[1] - 31, 0x39424c);
+  box(54, 0.5, 15, BUS[0], 6.4, BUS[1] - 24.5, 0x2a3138); // bus canopy
+  for (let i = 0; i < 7; i += 1) box(0.4, 6.4, 0.4, BUS[0] - 25 + i * 8.33, 3.2, BUS[1] - 31, 0x39424c);
   sign(['WeGo Central', 'Elizabeth Duff Transit Center'], 30, BUS[0], 16.8, BUS[1] - 17.6, Math.PI, '#0e5a6d');
   // A fascia sign over the bus canopy and a totem at the corner, so it
   // reads as the bus station from the street and from the house
   sign(['WeGo', 'BUS STATION'], 17, BUS[0], 9.3, BUS[1] - 32.4, Math.PI, '#0e5a6d');
-  sign(['WeGo', 'Elizabeth Duff Transit Center'], 13, BUS[0] - 31, 7.6, BUS[1] - 34, Math.PI, '#0e5a6d');
+  sign(['WeGo', 'Elizabeth Duff Transit Center'], 13, BUS[0] - 26, 7.6, BUS[1] - 33, Math.PI, '#0e5a6d');
   // Painted bus bays under the canopy, and a glass waiting shelter
   for (let i = 0; i < 5; i += 1) box(0.35, 0.06, 13, BUS[0] - 24 + i * 12, 0.05, BUS[1] - 24.5, 0xf4f6f8);
-  box(16, 0.3, 3.4, BUS[0] + 16, 3.4, BUS[1] - 34, 0x2a3138);
-  box(15.4, 2.6, 0.25, BUS[0] + 16, 1.7, BUS[1] - 32.5, 0x9fd4e8);
-  for (const dr of [-7.4, 7.4]) box(0.3, 3.4, 0.3, BUS[0] + 16 + dr, 1.7, BUS[1] - 35.3, 0x39424c);
+  box(16, 0.3, 3.4, BUS[0] + 14, 3.4, BUS[1] - 33.5, 0x2a3138);
+  box(15.4, 2.6, 0.25, BUS[0] + 14, 1.7, BUS[1] - 32.0, 0x9fd4e8);
+  for (const dr of [-7.4, 7.4]) box(0.3, 3.4, 0.3, BUS[0] + 14 + dr, 1.7, BUS[1] - 34.8, 0x39424c);
   const bus = (r: number, o: number, color: number) => {
     box(11.5, 2.9, 2.9, r, 1.85, o, color);
     box(10.6, 1.05, 3.0, r, 2.55, o, 0x22303c);
@@ -266,14 +271,14 @@ export function buildTransit(): TransitHandle {
   };
   bus(BUS[0] - 18, BUS[1] - 24.5, 0x2a6ea5);
   bus(BUS[0] - 2, BUS[1] - 24.5, 0xe8e4da);
-  bus(BUS[0] + 15, BUS[1] - 24.5, 0x2a9d8f);
-  bus(BUS[0] + 34, BUS[1] - 8, 0xe8e4da);
+  bus(BUS[0] + 14, BUS[1] - 24.5, 0x2a9d8f);
+  bus(BUS[0] + 12, BUS[1] + 20.5, 0xe8e4da);
   colliders.push({ r: BUS[0], o: BUS[1], halfW: 27, halfD: 18 });
 
   // ---------- WeGo Star rail line ----------
   const rail: Spot[] = [
     [1010, -190], [760, -110], [520, -60], [340, -16], [215, 78], [120, 168],
-    [42, 238], [-60, 360], [-190, 500], [-330, 650], [-520, 820], [-760, 1040],
+    [33, 274], [-60, 360], [-190, 500], [-330, 650], [-520, 820], [-760, 1040],
   ];
   const railPoint = (t: number): { r: number; o: number; yaw: number } => {
     const lengths = rail.slice(1).map((p, i) => Math.hypot(p[0] - rail[i][0], p[1] - rail[i][1]));
@@ -317,19 +322,19 @@ export function buildTransit(): TransitHandle {
     }
   }
   // Riverfront Station
-  const RS: Spot = [52, 252];
+  const RS: Spot = [33, 274];
   box(34, 0.4, 9, RS[0], 0.55, RS[1], 0xb8b2a6);
   box(26, 0.4, 8, RS[0], 5.6, RS[1], 0x2a3138);
   for (const dr of [-11, -4, 4, 11]) box(0.4, 5.6, 0.4, RS[0] + dr, 2.8, RS[1], 0x39424c);
   sign(['RIVERFRONT STATION', 'WeGo Star'], 15, RS[0], 7.8, RS[1] - 4.6, Math.PI);
   colliders.push({ r: RS[0], o: RS[1], halfW: 17, halfD: 5 });
-  // Grade crossings where the line meets the street grid
+  // Grade crossings where the line meets the street grid (placed on the curb outside the lanes)
   for (const [r, o] of [[306, 24], [150, 24], [-6, 292], [-84, 448]] as Spot[]) {
-    box(0.16, 3.4, 0.16, r + 5, 1.7, o + 5, 0x2a3138);
-    const cross = box(1.7, 0.28, 0.08, r + 5, 3.3, o + 5, 0xf4f6f8);
+    box(0.16, 3.4, 0.16, r + 10.5, 1.7, o + 10.5, 0x2a3138);
+    const cross = box(1.7, 0.28, 0.08, r + 10.5, 3.3, o + 10.5, 0xf4f6f8);
     void cross;
-    box(0.34, 0.34, 0.2, r + 4.6, 2.7, o + 5, 0xd43a2e);
-    box(0.34, 0.34, 0.2, r + 5.4, 2.7, o + 5, 0xd43a2e);
+    box(0.34, 0.34, 0.2, r + 10.1, 2.7, o + 10.5, 0xd43a2e);
+    box(0.34, 0.34, 0.2, r + 10.9, 2.7, o + 10.5, 0xd43a2e);
   }
 
   const joined = new THREE.Mesh(

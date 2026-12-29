@@ -29,8 +29,9 @@ function jeffersonStreet(town: Town, rand: () => number) {
     for (let o = 878; o < 1330; ) {
       const w = 10 + rand() * 9;
       const mid = o + w / 2;
-      const street = Math.abs(((mid - 214) / 78) - Math.round((mid - 214) / 78)) * 78 < 13;
-      const under = Math.abs(mid - 1226) < 34;
+      const crossO = 214 + Math.round((mid - 214) / 78) * 78;
+      const street = o < crossO + 9.5 && o + w > crossO - 9.5;
+      const under = Math.abs(mid - 1228) < 34;
       const fisk = side > 0 && mid > 1026 && mid < 1196;
       if (!street && !under && !fisk) {
         const h = 6 + rand() * 7;
@@ -47,15 +48,20 @@ function jeffersonStreet(town: Town, rand: () => number) {
       o += w;
     }
   }
-  // The interstate on its piers, every pier painted
+  // The interstate on its piers, every pier painted, straddling the o=1228 cross-street and skipping grid avenues
   const deck: Skin = { tone: 0xb4b2aa, kind: SOLID, glow: 0.12 };
-  town.box(JEFFERSON, 1226, 620, 30, 8.6, 10.6, deck, { roof: 0x7f8180, under: true });
-  for (const o of [1211, 1226, 1241]) town.box(JEFFERSON, o, 620, 0.7, 10.6, 11.6, deck);
+  town.box(JEFFERSON, 1228, 620, 30, 8.6, 10.6, deck, { roof: 0x7f8180, under: true });
+  for (const o of [1213, 1228, 1243]) town.box(JEFFERSON, o, 620, 0.7, 10.6, 11.6, deck);
   for (let k = -9; k <= 9; k += 1) {
     const r = JEFFERSON + k * 32 + 16;
-    town.box(r, 1226, 2.6, 26, 0, 8.6, Math.abs(k * 32 + 16) < 60 ? { tone: PAINTS[(k + 12) % PAINTS.length], kind: SOLID, glow: 0.45 } : { tone: 0xc2bfb6, kind: SOLID });
+    const nearestAve = -6 + Math.round((r + 6) / 78) * 78;
+    if (Math.abs(r - nearestAve) < 11) continue;
+    const skin = Math.abs(k * 32 + 16) < 60
+      ? { tone: PAINTS[(k + 12) % PAINTS.length], kind: SOLID, glow: 0.45 }
+      : { tone: 0xc2bfb6, kind: SOLID };
+    for (const po of [1216.5, 1239.5]) town.box(r, po, 2.4, 2.6, 0, 8.6, skin);
   }
-  town.grounds.push([JEFFERSON, 1226, 316, 22], [JEFFERSON, 1105, 40, 235]);
+  town.grounds.push([JEFFERSON, 1228, 316, 22], [JEFFERSON, 1105, 40, 235]);
 }
 
 /** Fisk: Jubilee Hall with its spire on the corner, the chapel and the old library tower round a green */
@@ -103,7 +109,7 @@ function fisk(town: Town) {
   town.box(r + 25, o - 9.4, 8, 3.4, 0, 7.4, { tone: STONE, kind: SOLID, glow: 0.4 });
 
   // The chapel
-  const [cr, co] = [1150, 1134];
+  const [cr, co] = [1136, 1134];
   town.box(cr, co, 24, 30, 0, 9, { tone: 0xa85a42, bay: 4, floor: 8 });
   town.gable(cr, co, 25, 31, 9, 18, slate);
   town.box(cr - 14, co - 12, 7.4, 7.4, 0, 20, { tone: 0xa85a42, bay: 3.6, floor: 7 });
@@ -146,15 +152,15 @@ function tennesseeState(town: Town) {
 
   // The dorm, on a corner
   const dorm: Skin = { tone: 0x93412f, bay: 3.4, floor: 3.2 };
-  town.box(r + 112, o + 60, 78, 16, 0, 23, dorm);
-  town.box(r + 144, o + 92, 16, 64, 0, 23, dorm);
-  town.box(r + 146, o + 58, 12, 12, 0, 30, { tone: 0x93412f, kind: SOLID });
+  town.box(r + 106, o + 60, 78, 16, 0, 23, dorm);
+  town.box(r + 138, o + 92, 16, 64, 0, 23, dorm);
+  town.box(r + 140, o + 58, 12, 12, 0, 30, { tone: 0x93412f, kind: SOLID });
   banded(town, r + 60, o + 66, 40, 22, 12, 3, 0xa14a38);
   banded(town, r - 86, o + 70, 48, 20, 14, 3, 0xa14a38);
   town.box(r - 20, o + 82, 50, 24, 0, 11, { tone: 0x6f97b5, kind: GLASS, bay: 3, floor: 3.6 });
 
   // The football ground: blue walls and two banks of seats
-  const [fr, fo] = [r - 150, o + 8];
+  const [fr, fo] = [r - 156, o + 8];
   town.facet([[fr - 35, 0.5, fo - 70], [fr + 35, 0.5, fo - 70], [fr + 35, 0.5, fo + 70], [fr - 35, 0.5, fo + 70]], { tone: 0x47823a, kind: FIELD }, [-70, -70, 70, 70], [-35, 35, 35, -35]);
   const blue: Skin = { tone: 0x2a4fb0, kind: SOLID, glow: 0.4 };
   for (const side of [-1, 1]) {
@@ -208,9 +214,9 @@ function house(town: Town, rand: () => number, r: number, o: number, face: numbe
   town.box(porchR, front + face * 1.25, porchW + 0.4, 2.7, 2.72, 2.95, roof, { under: true });
   for (const side of [-1, 1]) town.box(porchR + side * (porchW / 2 - 0.35), front + face * 2.25, 0.2, 0.2, 0.35, 2.72, { tone: STONE, kind: SOLID }, { roof: null });
   town.box(porchR + (rand() - 0.5) * porchW * 0.5, front + face * 0.08, 1.15, 0.16, 0.35, 2.5, { tone: pick(DOORS), kind: SOLID }, { roof: null });
-  // A tree in the front yard, more often than not
+  // A tree in the front yard, kept inside the lot off the cross street
   if (rand() > 0.35) {
-    const [tr, to] = [r + (rand() - 0.5) * w * 1.5, front + face * (4.6 + rand() * 2.2)];
+    const [tr, to] = [r + (rand() - 0.5) * w * 0.7, front + face * (2.6 + rand() * 1.2)];
     const leaf: Skin = { tone: pick(LEAVES), kind: GREEN };
     town.box(tr, to, 0.35, 0.35, 0, 2.4, { tone: 0x5a4632, kind: SOLID }, { roof: null });
     town.round(tr, to, 2.3 + rand(), 2.3 + rand(), 2.2, 5.8 + rand() * 2, leaf, { sides: 7, a2: 0.5, b2: 0.5, roof: leaf, under: true });
@@ -227,12 +233,12 @@ function houses(town: Town) {
   const rand = seeded(717);
   // [block centre right, block centre out, rows: both sides of the block, or just one side of it]
   const blocks: [number, number, 'both' | 'south' | 'north'][] = [];
-  for (const r of [813, 891]) for (const o of [827, 877, 955, 1033, 1111]) blocks.push([r, o, 'both']);
+  for (const r of [813, 891]) for (const o of [799, 877, 955, 1033, 1111]) blocks.push([r, o, 'both']);
   for (const r of [813, 891]) blocks.push([r, 1189, 'south'], [r, 1267, 'north'], [r, 1345, 'south']);
-  for (const o of [827, 877, 955, 1345]) blocks.push([1125, o, 'both']);
+  for (const o of [799, 877, 955, 1345]) blocks.push([1125, o, 'both']);
   blocks.push([1125, 1033, 'south'], [1125, 1267, 'north'], [1125, 1423, 'south']);
   for (const r of [1203, 1281]) {
-    for (const o of [827, 877, 955, 1033, 1111, 1345]) blocks.push([r, o, 'both']);
+    for (const o of [799, 877, 955, 1033, 1111, 1345]) blocks.push([r, o, 'both']);
     blocks.push([r, 1189, 'south'], [r, 1267, 'north'], [r, 1423, 'south']);
   }
   for (const [br, bo, rows] of blocks) {
@@ -240,7 +246,7 @@ function houses(town: Town) {
     for (const face of rows === 'both' ? [-1, 1] : [rows === 'south' ? -1 : 1]) {
       for (let i = 0; i < 4; i += 1) {
         if (rand() < 0.06) continue; // the odd empty lot
-        house(town, rand, br - 22.5 + i * 15 + (rand() - 0.5) * 2.4, bo + face * (20.5 + (rand() - 0.5) * 1.6), face);
+        house(town, rand, br - 22.5 + i * 15 + (rand() - 0.5) * 2.4, bo + face * (18.5 + (rand() - 0.5) * 1.4), face);
       }
     }
   }

@@ -134,9 +134,13 @@ const LOOP: Pt[] = spline(
     [880, 460, DECK],
     [800, 300, DECK],
     [700, 180, DECK],
-    [420, 60, DECK],
-    [80, 40, DECK],
-    [-175, 75, DECK],
+    [610, -20, DECK],
+    [575, -260, DECK],
+    [490, -455, DECK],
+    [210, -475, DECK],
+    [-80, -445, DECK],
+    [-245, -270, DECK],
+    [-295, -60, DECK],
   ],
   true
 );
@@ -172,13 +176,13 @@ export const HIGHWAY_ROUTES: HighwayRoute[] = [
     id: 'i40e',
     label: 'I-40 East',
     shields: ['I-40'],
-    // Past the north side of BNA, Donelson Pike exit at (1020, -190)
+    // North of BNA terminal, control tower, and runways
     points: leg([
       [700, 180, DECK],
-      [880, -60, 7.5],
-      [1020, -190, 6],
-      [1180, -300, 3],
-      [1300, -380, 0.5],
+      [860, -20, 7.5],
+      [980, -70, 6.5],
+      [1150, 115, 4],
+      [1360, 145, 0.5],
     ]),
     half: LEG_HALF,
     elevated: true,
@@ -201,10 +205,10 @@ export const HIGHWAY_ROUTES: HighwayRoute[] = [
     label: 'I-65 South',
     shields: ['I-65'],
     points: leg([
-      [265, 41, DECK],
-      [210, -250, 7],
-      [160, -500, 4],
-      [120, -750, 0.5],
+      [210, -475, DECK],
+      [175, -630, 5.5],
+      [145, -780, 3],
+      [120, -920, 0.5],
     ]),
     half: LEG_HALF,
     elevated: true,
@@ -227,8 +231,8 @@ export const HIGHWAY_ROUTES: HighwayRoute[] = [
     label: 'I-24 Southeast',
     shields: ['I-24'],
     points: leg([
-      [604, 127, DECK],
-      [760, -150, 7],
+      [610, -20, DECK],
+      [755, -180, 7],
       [850, -420, 5.5],
       [960, -600, 3],
       [1050, -750, 0.5],
@@ -243,7 +247,7 @@ export const HIGHWAY_ROUTES: HighwayRoute[] = [
     // Southern bypass in a ground-level cut at y 0.5, rising only where it
     // has to: over the Cumberland west of town, and up the merges into
     // I-40 West and I-24 Southeast, whose centrelines its ends overlap.
-    // It crosses I-65 South at (160, -525), passing underneath it.
+    // It crosses I-65 South at (175, -630), passing underneath it.
     points: spline([
       [-700, 732, 6.3],
       [-650, 680, 4],
@@ -252,14 +256,14 @@ export const HIGHWAY_ROUTES: HighwayRoute[] = [
       [-520, 180, 0.5],
       [-470, 60, 3],
       [-430, -40, 7],
-      [-380, -160, 3],
-      [-300, -260, 0.5],
-      [-80, -440, 0.5],
-      [80, -520, 0.5],
-      [420, -560, 0.5],
-      [620, -480, 0.5],
-      [700, -380, 1.2],
-      [790, -415, 3.2],
+      [-395, -180, 3],
+      [-350, -340, 0.5],
+      [-220, -510, 0.5],
+      [-40, -605, 0.5],
+      [175, -630, 0.5],
+      [460, -610, 0.5],
+      [670, -520, 0.5],
+      [775, -455, 2.5],
       [850, -420, 5.5],
     ]),
     half: LEG_HALF,
@@ -270,16 +274,14 @@ export const HIGHWAY_ROUTES: HighwayRoute[] = [
     label: 'Briley Parkway',
     shields: ['SR-155'],
     // The northern/eastern arc: off I-65 North, south of Fisk and TSU, over
-    // the Cumberland, down the east side and into I-40 East by the airport.
-    // Both ends overlap the leg they merge into, so no turnaround needed.
+    // the Cumberland, down the east side and into I-40 East north of the airport.
     points: spline([
       [410, 1200, 6.6],
       [700, 1120, 6],
       [950, 950, 6],
       [1150, 600, 5.5],
-      [1180, 200, 5],
-      [1120, -120, 5],
-      [1020, -190, 6],
+      [1180, 260, 5],
+      [1150, 115, 4],
     ]),
     half: LEG_HALF,
     elevated: true,
@@ -304,8 +306,8 @@ export const HIGHWAY_RAMPS: HighwayRamp[] = [
     name: 'Broadway / Church St',
     points: spline([
       [-342, 427, DECK],
-      [-260, 380, 5.5],
-      [-150, 365, 2.5],
+      [-260, 376, 5.5],
+      [-150, 370, 2.5],
       [-6, 370, 0],
     ]),
     half: RAMP_HALF,
@@ -336,15 +338,15 @@ export const HIGHWAY_RAMPS: HighwayRamp[] = [
     half: RAMP_HALF,
   },
   {
-    id: 'hermitage',
+    id: 'east-bank-shelby',
     exit: 'Exit 210',
-    name: 'Hermitage Ave',
-    // To the riverfront connector at the foot of the tower avenue
+    name: 'East Bank / Shelby Ave',
+    // Off the east loop well east of the stadiums down to the East Bank street grid
     points: spline([
-      [15, 44, DECK],
-      [60, 46, 6.5],
-      [110, 52, 3],
-      [150, 58, 0],
+      [592, -135, DECK],
+      [560, -135, 5],
+      [540, -118, 2],
+      [540, -98, 0],
     ]),
     half: RAMP_HALF,
   },
@@ -363,13 +365,12 @@ export const HIGHWAY_RAMPS: HighwayRamp[] = [
     id: 'shelby-kvb',
     exit: 'Exit 211',
     name: 'Shelby Ave / Korean Veterans Blvd',
-    // Down off the Silliman Evans side, over the riverbank to the East Bank grid
+    // Down off the east loop cleanly along o=448 north of Oracle Campus to the r=618 East Bank avenue
     points: spline([
       [872, 428, DECK],
-      [800, 360, 6],
-      [720, 325, 4.5],
-      [660, 300, 2],
-      [618, 292, 0],
+      [836, 448, 8],
+      [730, 448, 4],
+      [618, 448, 0],
     ]),
     half: RAMP_HALF,
   },
@@ -377,12 +378,12 @@ export const HIGHWAY_RAMPS: HighwayRamp[] = [
     id: 'second-fourth',
     exit: 'Exit 210',
     name: '2nd / 4th Ave',
-    // South of the amphitheater lawn, then up to the grid
+    // Off the west loop cleanly into downtown's 292 cross-street north of Ascend Amphitheater
     points: spline([
-      [-241, 86, DECK],
-      [-170, 130, 5],
-      [-110, 170, 2],
-      [-84, 214, 0],
+      [-332, 292, DECK],
+      [-240, 292, 5],
+      [-162, 292, 2],
+      [-84, 292, 0],
     ]),
     half: RAMP_HALF,
   },
@@ -391,8 +392,8 @@ export const HIGHWAY_RAMPS: HighwayRamp[] = [
     exit: 'Exit 213',
     name: 'Murfreesboro Pike',
     points: spline([
-      [880, -60, 7.5],
-      [885, -120, 3.5],
+      [860, -20, 7.5],
+      [868, -95, 4],
       [880, -175, 0],
     ]),
     half: RAMP_HALF,
@@ -401,11 +402,11 @@ export const HIGHWAY_RAMPS: HighwayRamp[] = [
     id: 'donelson-bna',
     exit: 'Exit 216',
     name: 'Donelson Pike / BNA Airport',
-    // Onto the airport west loop at the parking spur
+    // Onto the airport west loop north end, clear of the terminal and garages
     points: spline([
-      [1020, -190, 6],
-      [985, -225, 3],
-      [940, -255, 0],
+      [980, -70, 6.5],
+      [955, -105, 3],
+      [940, -140, 0],
     ]),
     half: RAMP_HALF,
   },
@@ -425,9 +426,9 @@ export const HIGHWAY_RAMPS: HighwayRamp[] = [
     exit: 'Exit 3',
     name: 'Wedgewood Ave',
     points: spline([
-      [-300, -260, 0.5],
-      [-230, -257, 0.25],
-      [-162, -254, 0],
+      [-350, -340, 0.5],
+      [-255, -335, 0.25],
+      [-162, -332, 0],
     ]),
     half: RAMP_HALF,
   },

@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { releaseCanvas } from '../../dressup/utils/mobilePerf';
 import { seeded } from '../../squads/shapes';
 import { isCityDrivable } from '../cityDrive';
 import { DEEPER } from '../houseSize';
@@ -67,14 +68,15 @@ const CEDAR_BARKS = [0x5e4132, 0x4f3629, 0x684836];
 
 /** Transit pits/stations and athletic fields not covered by generic `taken`/`grounds` */
 const EXTRA_EXCLUSIONS: Footprint[] = [
-  [657, 643, 35, 29], // Music City Loop Lot 16 pit & crane
-  [150, 636, 23, 20], // Lafayette St launch site
-  [205, 415, 34, 34], // Elizabeth Duff Transit Center & bus bays
-  [60, 592, 11, 8], // Music City Center station
+  [579, 721, 31, 27], // Music City Loop Lot 16 pit & crane
+  [111, 643, 22, 19], // Lafayette St launch site
+  [189, 415, 31, 34], // Elizabeth Duff Transit Center & bus bays
+  [33, 622, 11, 8], // Music City Center station
   [-34, 646, 11, 8], // JW Marriott station
-  [262, 322, 11, 8], // Church Street station
-  [-168, 470, 11, 8], // Nashville Yards station
-  [858, 1428, 44, 78], // TSU football field & stands
+  [356, 352, 11, 8], // Church Street station
+  [-188, 468, 11, 8], // Nashville Yards station
+  [189, 331, 32, 32], // Printer's Alley brick clubs & neon roadway
+  [852, 1428, 44, 78], // TSU football field & stands
 ];
 
 /**
@@ -84,15 +86,18 @@ const EXTRA_EXCLUSIONS: Footprint[] = [
  * - (0, 1) q=2: Grass tuft standing on its bottom edge
  * - (1, 1) q=3: Tall riverfront meadow stalks with small leaves
  */
-function buildFoliageAtlas(): THREE.DataTexture {
+function buildFoliageAtlas(light = false): THREE.DataTexture {
   const S = ATLAS_SIZE;
   const h = S / 2;
+  const scale = light ? 0.5 : 1;
+  const px = Math.round(S * scale);
   const canvas = document.createElement('canvas');
-  canvas.width = S;
-  canvas.height = S;
+  canvas.width = px;
+  canvas.height = px;
   const g = canvas.getContext('2d', { willReadFrequently: true });
 
   if (!g) {
+    releaseCanvas(canvas);
     const fallback = new Uint8Array(4 * 4);
     for (let i = 0; i < fallback.length; i += 4) {
       fallback[i] = 140;
@@ -105,6 +110,7 @@ function buildFoliageAtlas(): THREE.DataTexture {
     tex.needsUpdate = true;
     return tex;
   }
+  if (scale !== 1) g.scale(scale, scale);
 
   let sd = 77;
   const R = () => {
@@ -228,7 +234,8 @@ function buildFoliageAtlas(): THREE.DataTexture {
   });
 
   // Fill transparent pixels with leaf green so mipmapping never bleeds dark halos
-  const im = g.getImageData(0, 0, S, S);
+  const im = g.getImageData(0, 0, px, px);
+  releaseCanvas(canvas);
   const d = im.data;
   for (let i = 0; i < d.length; i += 4) {
     if (d[i + 3] < 8) {
@@ -238,12 +245,12 @@ function buildFoliageAtlas(): THREE.DataTexture {
     }
   }
 
-  const tex = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), S, S);
+  const tex = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), px, px);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = 4;
+  tex.anisotropy = light ? 2 : 4;
   tex.needsUpdate = true;
   return tex;
 }
@@ -744,17 +751,17 @@ function addGrassCluster(
   }
 }
 
-/** Exact elevation on the grassy Capitol Hill slope (`downtown.ts` round mound at [700, 590]) */
+/** Exact elevation on the grassy Capitol Hill slope (`downtown.ts` round mound at [696, 604]) */
 function capitolSlopeY(r: number, o: number): number | null {
-  const dr = r - 700;
-  const do_ = o - 590;
+  const dr = r - 696;
+  const do_ = o - 604;
   const d = Math.hypot(dr, do_);
-  if (d < 42 || d > 122) return null;
+  if (d < 36 || d > 67) return null;
   const cos = dr / d;
   const sin = do_ / d;
-  const rOuter = 1 / Math.hypot(cos / 120, sin / 96);
-  const rInner = 1 / Math.hypot(cos / 62, sin / 40);
-  if (d <= rInner + 4.5 || d >= rOuter - 5) return null;
+  const rOuter = 1 / Math.hypot(cos / 66, sin / 66);
+  const rInner = 1 / Math.hypot(cos / 46, sin / 36);
+  if (d <= rInner + 3 || d >= rOuter - 3.5) return null;
   const t = (rOuter - d) / (rOuter - rInner);
   return 20 * t - 0.65;
 }
@@ -800,7 +807,7 @@ export function buildCityFoliage(
   ): boolean => {
     for (let i = 0; i < list.length; i += 1) {
       const b = list[i];
-      if (skipCapitolMound && Math.abs(b[0] - 700) < 8 && Math.abs(b[1] - 590) < 8 && b[2] > 90 && b[3] > 70) {
+      if (skipCapitolMound && Math.abs(b[0] - 696) < 8 && Math.abs(b[1] - 604) < 8 && b[2] > 55 && b[3] > 55) {
         continue;
       }
       if (Math.abs(r - b[0]) < b[2] + pad && Math.abs(o - b[1]) < b[3] + pad) {
@@ -1028,9 +1035,9 @@ export function buildCityFoliage(
   let capitolAdded = 0;
   for (let i = 0; i < capitolTarget * 10 && capitolAdded < capitolTarget; i += 1) {
     const a = rand() * Math.PI * 2;
-    const u = 0.56 + rand() * 0.38;
-    const r = 700 + Math.cos(a) * 120 * u;
-    const o = 590 + Math.sin(a) * 96 * u;
+    const u = 0.68 + rand() * 0.28;
+    const r = 696 + Math.cos(a) * 66 * u;
+    const o = 604 + Math.sin(a) * 66 * u;
     const y = capitolSlopeY(r, o);
     if (y === null) continue;
     const ok =
@@ -1045,9 +1052,9 @@ export function buildCityFoliage(
   let capitolShrubs = 0;
   for (let i = 0; i < capitolShrubTarget * 8 && capitolShrubs < capitolShrubTarget; i += 1) {
     const a = rand() * Math.PI * 2;
-    const u = 0.56 + rand() * 0.39;
-    const r = 700 + Math.cos(a) * 120 * u;
-    const o = 590 + Math.sin(a) * 96 * u;
+    const u = 0.68 + rand() * 0.29;
+    const r = 696 + Math.cos(a) * 66 * u;
+    const o = 604 + Math.sin(a) * 66 * u;
     const y = capitolSlopeY(r, o);
     if (y === null) continue;
     if (plantBushOrGrass(r, o, 0.42, false, { pad: 1.0, skipCapitolMound: true, minGap: 1.8, y })) {
@@ -1068,10 +1075,10 @@ export function buildCityFoliage(
     if (ok) bicAdded += 1;
   }
 
-  // Library Park across from the Downtown Public Library ([362, 344])
+  // Library Park across from the Downtown Public Library ([345, 331])
   for (let i = 0; i < (light ? 10 : 20); i += 1) {
-    const r = 338 + rand() * 48;
-    const o = 322 + rand() * 44;
+    const r = 322 + rand() * 46;
+    const o = 309 + rand() * 44;
     if (i < (light ? 4 : 7)) {
       plantBroadleaf(r, o, 7.6, 10.4, 0.95, 0.2, { pad: 1.8, allowGrounds: true, minGap: 4.5 });
     } else {
@@ -1156,7 +1163,7 @@ export function buildCityFoliage(
   // =========================================================================
   // BUILD THE 2 MERGED MESHES (2 DRAW CALLS TOTAL!)
   // =========================================================================
-  const atlas = buildFoliageAtlas();
+  const atlas = buildFoliageAtlas(light);
   const sharedUniforms = {
     uSunlight: { value: new THREE.Color(1.02, 0.92, 0.75) },
     uAmbient: { value: new THREE.Color(0.44, 0.5, 0.6) },

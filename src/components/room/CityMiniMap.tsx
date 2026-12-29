@@ -77,7 +77,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   const [destinationId, setDestinationId] = useState<string | null>(null);
   const [waypoint, setWaypoint] = useState<Spot | null>(null);
   const [walking, setWalking] = useState(false);
-  const [placesOpen, setPlacesOpen] = useState(false);
+  const [placesOpen, setPlacesOpen] = useState(true);
 
   // Free-roam camera + pin, in refs so gestures and the draw loop never
   // wait on a React render
@@ -198,7 +198,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   useEffect(() => {
     if (!expanded) return;
     pendingFitRef.current = true;
-    setPlacesOpen(false);
+    setPlacesOpen(true);
     const wrap = mapWrapRef.current;
     const canvas = bigCanvasRef.current;
     if (!wrap || !canvas) return;
@@ -377,7 +377,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
 
   return (
     <>
-      <div className="pointer-events-auto fixed right-3 top-[calc(env(safe-area-inset-top,0px)+76px)] z-20 flex flex-col items-end gap-1.5">
+      <div className="pointer-events-auto fixed right-2.5 sm:right-3 top-[calc(env(safe-area-inset-top,0px)+58px)] sm:top-[calc(env(safe-area-inset-top,0px)+68px)] z-20 flex flex-col items-end gap-1.5">
         <div className="relative">
           <button
             type="button"
@@ -386,7 +386,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
               onTriggerHaptic?.(6);
               onExpandedChange(true);
             }}
-            className="block w-[132px] h-[132px] rounded-[22px] overflow-hidden border-2 border-[#D8B15A]/60 shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer active:scale-[0.98] transition-transform"
+            className="block w-[104px] h-[104px] sm:w-[128px] sm:h-[128px] rounded-[18px] sm:rounded-[22px] overflow-hidden border-2 border-[#D8B15A]/60 shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer active:scale-[0.98] transition-transform"
           >
             <canvas ref={canvasRef} width={264} height={264} className="w-full h-full" />
           </button>
@@ -397,22 +397,33 @@ export const CityMiniMap = React.memo(function CityMiniMap({
               onTriggerHaptic?.(6);
               setCollapsed(true);
             }}
-            className="absolute -left-[48px] top-0 min-h-[44px] min-w-[44px] rounded-full bg-[#0C3A3D]/92 border border-white/25 text-white text-sm font-bold shadow cursor-pointer active:scale-95"
+            className="absolute -left-[40px] top-0 min-h-[36px] min-w-[36px] rounded-full bg-[#0C3A3D]/92 border border-white/25 text-white text-sm font-bold shadow cursor-pointer active:scale-95"
           >
             ×
           </button>
         </div>
-        {instruction && !expanded && (
-          <div className="max-w-[168px] rounded-xl bg-[#0C3A3D]/94 border border-[#D8B15A]/45 px-2.5 py-1.5 text-right shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+        {instruction && !expanded ? (
+          <div className="max-w-[156px] rounded-xl bg-[#0C3A3D]/94 border border-[#D8B15A]/45 px-2.5 py-1 text-right shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
             <div className="text-[11px] font-extrabold text-white leading-tight">{instruction}</div>
           </div>
-        )}
+        ) : !expanded ? (
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic?.(6);
+              onExpandedChange(true);
+            }}
+            className="min-h-[32px] rounded-full bg-[#0C3A3D]/94 border border-[#D8B15A]/50 px-3 text-[11px] font-extrabold text-[#F4D482] shadow-[0_6px_16px_rgba(0,0,0,0.35)] cursor-pointer active:scale-95"
+          >
+            Landmarks
+          </button>
+        ) : null}
       </div>
 
       {expanded && (
         <div
-          className="pointer-events-auto fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+64px)] z-30 mx-auto max-w-md rounded-3xl bg-[#0C3A3D]/97 border border-[#D8B15A]/45 shadow-[0_18px_48px_rgba(0,0,0,0.5)] text-white overflow-hidden backdrop-blur-md flex flex-col"
-          style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 76px)' }}
+          className="pointer-events-auto fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+58px)] z-30 mx-auto max-w-md rounded-3xl bg-[#0C3A3D]/97 border border-[#D8B15A]/45 shadow-[0_18px_48px_rgba(0,0,0,0.5)] text-white overflow-hidden flex flex-col"
+          style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 70px)' }}
           onPointerDown={(e) => e.stopPropagation()}
           onPointerMove={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}

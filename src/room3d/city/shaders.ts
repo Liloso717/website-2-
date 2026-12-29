@@ -332,7 +332,7 @@ void main() {
   float near = min(to.x, to.y);
   float half0 = mix(4.2, 8.0, busy);
   float aa = max(w.x, w.y);
-  float road = (1.0 - smoothstep(half0 - aa, half0 + aa, near)) * (1.0 - park) * smoothstep(16.0, 20.0, shore);
+  float road = (1.0 - smoothstep(half0 - aa, half0 + aa, near)) * (1.0 - park) * smoothstep(10.0, 15.0, shore);
   float walk = (1.0 - smoothstep(half0 + 3.6 * busy + 0.8 - aa, half0 + 3.6 * busy + 0.8 + aa, near)) * (1.0 - park);
   float big = soft(plan * 0.021);
   float leaves = soft(plan * 0.09) * 0.55 + soft(plan * 0.31) * 0.45;

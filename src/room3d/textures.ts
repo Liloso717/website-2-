@@ -69,10 +69,10 @@ function seededRand(seed: number) {
 
 export function createVillaTextures(isMobile = false): VillaTextures {
   const created: THREE.Texture[] = [];
-  // Keep 512px architectural maps full-res (~1 MB each) for crisp floors & walls; scale secondary bump maps slightly on mobile
-  const archScale = 1;
+  // Scale architectural canvases slightly on phones (384px vs 512px -> ~44% less RAM) and halve secondary bump maps
+  const archScale = isMobile ? 0.75 : 1;
   const bumpScale = isMobile ? 0.5 : 1;
-  const hiResScale = isMobile ? 0.75 : 1;
+  const hiResScale = isMobile ? 0.6 : 1;
   const aniso = isMobile ? 4 : 8;
   const track = <T extends THREE.Texture>(t: T): T => {
     created.push(t);
@@ -81,7 +81,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
 
   // 1. Cobblestone paver driveway (color + bump) matching IMG_4312
   const [cobCanvas, cobCtx] = makeCanvas(512, 512, archScale);
-  const [cobBumpCanvas, cobBumpCtx] = makeCanvas(512, 512, archScale);
+  const [cobBumpCanvas, cobBumpCtx] = makeCanvas(512, 512, bumpScale);
   cobCtx.fillStyle = '#554e46';
   cobCtx.fillRect(0, 0, 512, 512);
   cobBumpCtx.fillStyle = '#181818';

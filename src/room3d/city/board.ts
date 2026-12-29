@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { releaseCanvas } from '../../dressup/utils/mobilePerf';
 import coverUrl from '../../assets/images/lookbook_cover_fw_768.webp';
 import heroUrl from '../../assets/images/hero_front_1600.webp';
 import logoUrl from '../../assets/images/wclub_storefront_logo.webp';
@@ -24,16 +25,23 @@ const SIZE = 1024;
  * His boards round the city, all on one picture: the big one on the end of the old stadium that faces the house, 41 metres
  * across, and the three tall screens over Fifth and Broadway.
  */
-export function buildBoards(): { geometry: THREE.BufferGeometry; picture: THREE.CanvasTexture } {
+export function buildBoards(light = false): { geometry: THREE.BufferGeometry; picture: THREE.CanvasTexture } {
+  const scale = light ? 0.5 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
+  canvas.width = canvas.height = Math.round(SIZE * scale);
   const ctx = canvas.getContext('2d');
   const picture = new THREE.CanvasTexture(canvas);
   picture.colorSpace = THREE.SRGBColorSpace;
-  picture.anisotropy = 8; // read at an angle from the roof; keep the lettering crisp
+  picture.anisotropy = light ? 4 : 8; // read at an angle from the roof; keep the lettering crisp
+  let gone = false;
+  picture.addEventListener('dispose', () => {
+    gone = true;
+    releaseCanvas(canvas);
+  });
 
   const draw = (stripes: HTMLImageElement | null, logo: HTMLImageElement | null, hero: HTMLImageElement | null, cover: HTMLImageElement | null) => {
-    if (!ctx) return;
+    if (!ctx || gone) return;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const tiger = ([x, y, w, h]: Patch, strength: number) => {
       ctx.save();
       ctx.beginPath();
@@ -108,9 +116,9 @@ export function buildBoards(): { geometry: THREE.BufferGeometry; picture: THREE.
     }
   };
   board(WELCOME, [126.4 - OLD_STADIUM[0], 23, OLD_STADIUM[1]], [0, -1], 41, 16.4);
-  board(SCREENS[0], [-14, 22.6, 528.4], [-1, 0], 12.4, 22.4);
-  board(SCREENS[1], [-29.5, 22.6, 528.4], [-1, 0], 12.4, 22.4);
-  board(SCREENS[2], [-45, 22.6, 528.4], [-1, 0], 12.4, 22.4);
+  board(SCREENS[0], [-14, 22.6, 538.4], [-1, 0], 12.4, 22.4);
+  board(SCREENS[1], [-29.5, 22.6, 538.4], [-1, 0], 12.4, 22.4);
+  board(SCREENS[2], [-45, 22.6, 538.4], [-1, 0], 12.4, 22.4);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));

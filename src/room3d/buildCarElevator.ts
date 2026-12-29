@@ -197,25 +197,39 @@ export function buildCarElevator(): CarElevatorHandle {
   cone(PX + 3.1, mouthZ + 3.4, true);
   cone(PX - 2.9, mouthZ + 6.5, false);
 
-  // Apron road from the mouth north to the riverfront drive, then the drive itself
+  // Apron road from the mouth north to the riverfront drive, plus Riverfront Drive and East Bank connectors
   const road = (w: number, d: number, x: number, z: number) => {
     const mesh = box(w, 0.06, d, asphalt, x, CITY_STREET_Y + 0.03, z, city);
     mesh.castShadow = false;
     return mesh;
   };
-  road(7.4, 24 - PZ + 4, PX, (PZ + 24) / 2 + 1);
-  road(232, 8.4, -62, 24); // riverfront drive, r -46..186 -> x 46..-186
+  // Apron from shaft/mouth to Riverfront Drive's south curb (z = 17)
+  road(8.4, 17 - PZ, PX, (PZ + 17) / 2);
+  // Riverfront Drive: r = -91..186 -> x = 91..-186, full 14m drivable width (z = 17..31)
+  road(277, 14, -47.5, 24);
+  // West East Bank avenue connector (r = -84 -> x = 84) linking Riverfront Drive to the street grid (o = -20)
+  road(14, 41, 84, -3.5);
+  // East avenue connector (r = 150 -> x = -150) linking Riverfront Drive north and south onto the grid
+  road(14, 41, -150, -3.5);
+  road(14, 31, -150, 46.5);
+
   const dashMat = new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.8 });
-  for (let z = mouthZ + 2; z < 23; z += 3) box(0.14, 0.02, 1.3, dashMat, PX, CITY_STREET_Y + 0.075, z, city);
-  for (let x = -170; x <= 40; x += 6) box(1.8, 0.02, 0.14, dashMat, x, CITY_STREET_Y + 0.075, 24, city);
-  // Streetlights along the apron and riverfront
+  for (let z = mouthZ + 2; z < 16.5; z += 3) box(0.14, 0.02, 1.3, dashMat, PX, CITY_STREET_Y + 0.075, z, city);
+  for (let x = -180; x <= 78; x += 6) box(1.8, 0.02, 0.14, dashMat, x, CITY_STREET_Y + 0.075, 24, city);
+  for (let z = -18; z <= 14; z += 6) {
+    box(0.14, 0.02, 1.8, dashMat, 84, CITY_STREET_Y + 0.075, z, city);
+    box(0.14, 0.02, 1.8, dashMat, -150, CITY_STREET_Y + 0.075, z, city);
+  }
+  for (let z = 35; z <= 56; z += 6) box(0.14, 0.02, 1.8, dashMat, -150, CITY_STREET_Y + 0.075, z, city);
+
+  // Streetlights along the apron and Riverfront Drive south curb (outside the 14m roadway)
   const lightPost = (x: number, z: number) => {
     box(0.12, 5.4, 0.12, steel, x, CITY_STREET_Y + 2.7, z, city);
     box(0.5, 0.14, 0.24, lampMat, x, CITY_STREET_Y + 5.45, z, city);
   };
-  lightPost(PX - 4.4, mouthZ + 4);
-  lightPost(PX + 4.4, mouthZ + 9);
-  for (let x = -160; x <= 40; x += 40) lightPost(x, 19.4);
+  lightPost(PX - 4.8, mouthZ + 3.2);
+  lightPost(PX + 4.8, mouthZ + 3.2);
+  for (const x of [-174, -126, -86, -46, 12, 52]) lightPost(x, 15.8);
 
   return {
     group,

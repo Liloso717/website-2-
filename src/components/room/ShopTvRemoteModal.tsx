@@ -2041,13 +2041,13 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       </section>
     </div>
 
-    {/* COMPACT BACKGROUND TV REMOTE BAR AT z-20 (No PiP video — live show plays directly on the 3D Shop TVs & in background across all POVs) */}
+    {/* COMPACT BACKGROUND TV REMOTE BAR AT z-20 (Tucked cleanly into top-right corner clear of Biggs) */}
     {showQuickBar && (
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[max(4.15rem,calc(env(safe-area-inset-top)+3.45rem))] right-3 sm:right-4 z-20 rounded-full bg-[#071619]/96 border border-[#D8B15A]/50 text-white shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+        className="pointer-events-auto fixed top-[max(3.3rem,calc(env(safe-area-inset-top)+2.85rem))] right-2 sm:right-3.5 z-20 rounded-full bg-[#071619]/92 border border-[#D8B15A]/45 text-white shadow-[0_8px_22px_rgba(0,0,0,0.38)]"
       >
-        <div className="flex items-center gap-1 pl-2.5 pr-1.5 py-1">
+        <div className="flex items-center gap-0.5 sm:gap-1 pl-2 sm:pl-2.5 pr-1 py-0.5 sm:py-1">
           <button
             type="button"
             onClick={() => {
@@ -2056,7 +2056,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               else openGuide();
             }}
             aria-haspopup="dialog"
-            className="min-h-[40px] flex items-center gap-1.5 text-[13px] font-bold cursor-pointer pr-1"
+            className="h-7 sm:h-8 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold cursor-pointer pr-0.5 sm:pr-1"
             title={tvState.powered ? 'Open the TV guide' : 'Turn TV On'}
           >
             <span
@@ -2065,7 +2065,14 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               }`}
             />
             <span className="font-mono text-[#78FF9B] tabular-nums">
-              {tvState.powered ? `CH ${formatChannelNumber(tvState.channelNumber)}` : 'TV OFF'}
+              {tvState.powered ? (
+                <>
+                  <span className="hidden sm:inline">CH </span>
+                  {formatChannelNumber(tvState.channelNumber)}
+                </>
+              ) : (
+                'TV OFF'
+              )}
             </span>
             {tvState.powered && tvState.live && <LiveTag />}
             {tvState.powered && (
@@ -2074,7 +2081,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               </span>
             )}
             {tvState.powered && (
-              <span className="min-h-[32px] px-2.5 rounded-full bg-[#D8B15A] text-[#07191C] inline-flex items-center gap-1.5 font-sans">
+              <span className="hidden sm:inline-flex h-7 px-2.5 rounded-full bg-[#D8B15A] text-[#07191C] items-center gap-1.5 font-sans">
                 <List aria-hidden="true" className="w-3.5 h-3.5" />
                 Guide
               </span>
@@ -2082,27 +2089,25 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
           </button>
 
           {tvState.powered && (
-            <>
-              <button
-                type="button"
-                onClick={needsSoundTap && soundBlocked.current ? onOpen : needsSoundTap ? handleUnmuteTap : handleToggleMute}
-                aria-label={tvState.muted || needsSoundTap ? 'Unmute TV' : 'Mute TV'}
-                title={needsSoundTap ? 'Tap for TV Sound' : tvState.muted ? 'Unmute' : 'Mute'}
-                className={`w-10 h-10 rounded-full flex items-center justify-center cursor-pointer ${
-                  needsSoundTap
-                    ? 'bg-[#D8B15A] text-[#07191C]'
-                    : tvState.muted
-                    ? 'bg-white/15 text-[#F4D482]'
-                    : 'hover:bg-white/12 text-white/85'
-                }`}
-              >
-                {tvState.muted || needsSoundTap ? (
-                  <VolumeX className="w-3.5 h-3.5" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={needsSoundTap && soundBlocked.current ? onOpen : needsSoundTap ? handleUnmuteTap : handleToggleMute}
+              aria-label={tvState.muted || needsSoundTap ? 'Unmute TV' : 'Mute TV'}
+              title={needsSoundTap ? 'Tap for TV Sound' : tvState.muted ? 'Unmute' : 'Mute'}
+              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer ${
+                needsSoundTap
+                  ? 'bg-[#D8B15A] text-[#07191C]'
+                  : tvState.muted
+                  ? 'bg-white/15 text-[#F4D482]'
+                  : 'hover:bg-white/12 text-white/85'
+              }`}
+            >
+              {tvState.muted || needsSoundTap ? (
+                <VolumeX className="w-3.5 h-3.5" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" />
+              )}
+            </button>
           )}
 
           <button
@@ -2113,10 +2118,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             }}
             aria-label="Open Shop TV Remote"
             title="Open TV & Remote"
-            className="min-h-[36px] px-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-[13px] font-bold flex items-center gap-1.5 cursor-pointer"
+            className="h-7 w-7 sm:h-8 sm:w-auto sm:px-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Tv className="w-3.5 h-3.5" />
-            <span>Remote</span>
+            <span className="hidden sm:inline">Remote</span>
           </button>
         </div>
       </div>

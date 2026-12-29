@@ -88,6 +88,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
   const areas = DETAIL_AREAS.map((area) => ({
     area,
     asked: false,
+    want: false,
     detailed: false,
     scene: null as THREE.Object3D | null,
     simple: standIns.flatMap(({ root, pieces }) => {
@@ -196,8 +197,9 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     createGltfLoader().load(
       FILES[entry.area],
       (gltf) => {
-        if (disposed) {
+        if (disposed || (isMobile && !entry.want && entry.area !== 'outside')) {
           drop(gltf.scene);
+          entry.asked = false;
           return;
         }
         // The detailed cars come out of the outside file first, while its finishes still
@@ -249,19 +251,30 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
           o.matrixAutoUpdate = false;
         });
         entry.scene = gltf.scene;
-        swap(entry, true);
+        swap(entry, entry.want);
         onReady([...materials]);
       },
       undefined,
-      () => {}
+      () => {
+        entry.asked = false;
+      }
     );
   };
 
   return {
     show: (near) =>
       areas.forEach((entry) => {
-        if (near[entry.area] && !entry.asked) fetchArea(entry);
-        swap(entry, near[entry.area]);
+        const want = Boolean(near[entry.area]);
+        entry.want = want;
+        if (want && !entry.asked) fetchArea(entry);
+        swap(entry, want);
+        // On mobile, unload hidden indoor GLBs (closing their ImageBitmaps) so all 5 Blender scenes never stack in RAM.
+        // Keep `outside` resident once loaded because lifted drivable cars share its materials.
+        if (isMobile && !want && entry.scene && entry.area !== 'outside') {
+          drop(entry.scene);
+          entry.scene = null;
+          entry.asked = false;
+        }
       }),
     sway: (elapsed, amount) => {
       wind.time.value = elapsed;

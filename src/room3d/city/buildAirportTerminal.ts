@@ -154,56 +154,56 @@ export function buildAirportTerminal(): { group: THREE.Group; colliders: CitySol
   sign(['ARRIVALS', 'Baggage Claim'], 17, T.r - 19.4, 12.6, T.o - 42, '#0e3a45');
   colliders.push({ r: T.r, o: T.o, halfW: 18, halfD: 75 });
 
-  // ---------- Parking garages: [905,-170] and [905,-340], 44 x 54 ----------
+  // ---------- Parking garages: [910,-134] and [910,-340], 40 x 44 ----------
   const garage = (r: number, o: number) => {
     const levels = [0.3, 3.45, 6.6, 9.75, 12.9];
-    box(46, 0.35, 56, r, 0.18, o, ASPHALT); // ground pad
-    for (const y of levels) box(44, 0.45, 54, r, y, o, CONCRETE); // deck slabs
+    box(42, 0.35, 46, r, 0.18, o, ASPHALT); // ground pad
+    for (const y of levels) box(40, 0.45, 44, r, y, o, CONCRETE); // deck slabs
     // Perimeter columns, full height, and edge beams/parapets at every deck
-    for (let po = o - 26; po <= o + 26; po += 8.7) {
-      box(0.65, 13.2, 0.65, r - 21.6, 6.6, po, CONCRETE_DARK);
-      box(0.65, 13.2, 0.65, r + 21.6, 6.6, po, CONCRETE_DARK);
+    for (let po = o - 21; po <= o + 21; po += 8.4) {
+      box(0.65, 13.2, 0.65, r - 19.6, 6.6, po, CONCRETE_DARK);
+      box(0.65, 13.2, 0.65, r + 19.6, 6.6, po, CONCRETE_DARK);
     }
-    for (let pr = r - 21; pr <= r + 21; pr += 10.5) {
-      box(0.65, 13.2, 0.65, pr, 6.6, o - 26.6, CONCRETE_DARK);
-      box(0.65, 13.2, 0.65, pr, 6.6, o + 26.6, CONCRETE_DARK);
+    for (let pr = r - 19; pr <= r + 19; pr += 9.5) {
+      box(0.65, 13.2, 0.65, pr, 6.6, o - 21.6, CONCRETE_DARK);
+      box(0.65, 13.2, 0.65, pr, 6.6, o + 21.6, CONCRETE_DARK);
     }
     for (const y of levels.slice(1)) {
-      box(0.35, 1.0, 54, r - 21.9, y + 0.65, o, CONCRETE); // west parapet
-      box(0.35, 1.0, 54, r + 21.9, y + 0.65, o, CONCRETE);
-      box(44, 1.0, 0.35, r, y + 0.65, o - 26.9, CONCRETE);
-      box(44, 1.0, 0.35, r, y + 0.65, o + 26.9, CONCRETE);
+      box(0.35, 1.0, 44, r - 19.9, y + 0.65, o, CONCRETE); // west parapet
+      box(0.35, 1.0, 44, r + 19.9, y + 0.65, o, CONCRETE);
+      box(40, 1.0, 0.35, r, y + 0.65, o - 21.9, CONCRETE);
+      box(40, 1.0, 0.35, r, y + 0.65, o + 21.9, CONCRETE);
     }
     // Internal ramps between decks, alternating direction, visible through the open sides
     for (let i = 0; i < levels.length - 1; i += 1) {
       const dir = i % 2 ? 1 : -1;
-      tiltBox(15, 0.4, 34, r + (i % 2 ? 11 : -11), (levels[i] + levels[i + 1]) / 2 + 0.2, o, CONCRETE_DARK,
-        0, dir * Math.atan(3.15 / 34));
+      tiltBox(14, 0.4, 28, r + (i % 2 ? 10 : -10), (levels[i] + levels[i + 1]) / 2 + 0.2, o, CONCRETE_DARK,
+        0, dir * Math.atan(3.15 / 28));
     }
     // Car silhouettes nose-in along both long edges of every deck
     for (const y of levels) {
-      for (let po = o - 23; po <= o + 23; po += 3.1) {
-        if (rand() < 0.55) car(r - 18.6, y + 0.23, po);
-        if (rand() < 0.55) car(r + 18.6, y + 0.23, po + 1.2);
+      for (let po = o - 18; po <= o + 18; po += 3.1) {
+        if (rand() < 0.55) car(r - 16.6, y + 0.23, po);
+        if (rand() < 0.55) car(r + 16.6, y + 0.23, po + 1.2);
       }
     }
     // Stair/lift core at one corner, glass strip facing west
-    const coreO = o + (o < T.o ? 22 : -22);
-    box(8, 16.4, 9, r + 17, 8.2, coreO, STONE);
-    box(0.4, 13, 3.4, r + 12.9, 7.5, coreO, GLASS_LIT);
-    box(9, 0.7, 10, r + 17, 16.7, coreO, TEAL);
+    const coreO = o + (o < T.o ? 17 : -17);
+    box(8, 16.4, 9, r + 15, 8.2, coreO, STONE);
+    box(0.4, 13, 3.4, r + 10.9, 7.5, coreO, GLASS_LIT);
+    box(9, 0.7, 10, r + 15, 16.7, coreO, TEAL);
     // Solar canopy over half the top deck
-    for (let i = 0; i < 4; i += 1) {
-      const po = o - 19.5 + i * 13;
-      tiltBox(30, 0.25, 11.5, r - 4, 16.3, po, GLASS, 0.1);
-      box(0.4, 3.2, 0.4, r - 17, 14.7, po, STEEL);
-      box(0.4, 3.9, 0.4, r + 9, 15.05, po, STEEL);
+    for (let i = 0; i < 3; i += 1) {
+      const po = o - 13 + i * 13;
+      tiltBox(26, 0.25, 11.5, r - 4, 16.3, po, GLASS, 0.1);
+      box(0.4, 3.2, 0.4, r - 15, 14.7, po, STEEL);
+      box(0.4, 3.9, 0.4, r + 7, 15.05, po, STEEL);
     }
-    sign(['PARKING', 'Terminal Garage'], 21, r - 22.6, 10.6, o, '#0e3a45');
-    colliders.push({ r, o, halfW: 22, halfD: 27 });
+    sign(['PARKING', 'Terminal Garage'], 21, r - 20.6, 10.6, o, '#0e3a45');
+    colliders.push({ r, o, halfW: 20, halfD: 22 });
   };
-  garage(905, -170);
-  garage(905, -340);
+  garage(910, -134);
+  garage(910, -340);
 
   // ---------- Surface lot west of the garages, around [865,-255] ----------
   const L = { r: 865, o: -255 };
@@ -232,8 +232,8 @@ export function buildAirportTerminal(): { group: THREE.Group; colliders: CitySol
   box(0.3, 1.2, 2.4, L.r - 32.6, 1.7, L.o + 9, GLASS_LIT);
   sign(['PARKING', 'Surface Lot'], 15, L.r - 33, 4.6, L.o - 9, '#0e3a45', undefined, true);
 
-  // ---------- Control tower: [1085,-115], ~55 tall ----------
-  const C = { r: 1085, o: -115 };
+  // ---------- Control tower: [1085,-117], ~55 tall ----------
+  const C = { r: 1085, o: -117 };
   box(20, 0.4, 20, C.r, 0.2, C.o, CONCRETE); // pad
   box(15, 5, 11, C.r + 4, 2.5, C.o + 7, STONE); // annex at the base
   box(16, 0.6, 12, C.r + 4, 5.3, C.o + 7, STONE_DARK);

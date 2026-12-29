@@ -10,7 +10,7 @@
  * ([right, out]) in; heading-up like a newer car's nav screen.
  */
 
-import { CITY_BLOCK, CITY_BRIDGES, CITY_CONNECTORS, CITY_GRID_O, CITY_GRID_R, CITY_REGIONS, toCity } from './cityDrive';
+import { CITY_BLOCK, CITY_BRIDGES, CITY_CONNECTORS, CITY_GRID_O, CITY_GRID_R, CITY_REGIONS, CITY_SUPERBLOCKS, toCity } from './cityDrive';
 import { CITY_PLACES } from './city/places';
 import { HIGHWAY_RAMPS, HIGHWAY_ROUTES } from './city/highwayData';
 import { RIVER_LINE, type Spot } from './city/river';
@@ -229,6 +229,19 @@ export function drawMiniMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   for (let o = CITY_GRID_O + Math.floor((oMin - CITY_GRID_O) / CITY_BLOCK) * CITY_BLOCK; o <= oMax; o += CITY_BLOCK) {
     line([[rMin, o], [rMax, o]], streetEdge, Math.max(2, 17 * scale));
     line([[rMin, o], [rMax, o]], street, Math.max(1.2, 13 * scale));
+  }
+  // Mask out interior grid lines inside stadium/campus superblocks
+  ctx.fillStyle = night ? '#162823' : '#cde0c2';
+  for (const b of CITY_SUPERBLOCKS) {
+    const corners: Spot[] = [[b.r0, b.o0], [b.r1, b.o0], [b.r1, b.o1], [b.r0, b.o1]];
+    ctx.beginPath();
+    corners.forEach((p, i) => {
+      const [px, py] = project(p);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
   }
   // Bridges and connectors over the top
   for (const seg of [...CITY_CONNECTORS, ...CITY_BRIDGES]) {
@@ -624,6 +637,16 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
       line([[rLo, o], [rHi, o]], street, gridWidth);
     }
   }
+
+  // Mask interior grid lines inside superblocks (stadiums, Capitol, campuses)
+  const campusGreen = night ? '#17301f' : '#c5dbb8';
+  for (const b of CITY_SUPERBLOCKS) {
+    rect(b.r0, b.o0, b.r1, b.o1, campusGreen);
+  }
+  rect(674, 686, 726, 908, green); // Bicentennial Mall lawn
+  rect(416, 636, 508, 728, green); // First Horizon Park pitch
+  ellipse([312, -22], 102, 71, night ? '#1c2f52' : '#c7d2dc'); // Titans' old stadium
+  ellipse([306, -304], 108, 82, night ? '#24365c' : '#d3dde6'); // Titans' new stadium
 
   // The Cumberland over the grid (streets don't run through the water)…
   line(RIVER_LINE, night ? '#164e63' : '#7dd3fc', Math.max(5 * ui, 130 * scale));

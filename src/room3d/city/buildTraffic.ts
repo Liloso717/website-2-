@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, seeded, type Tint } from '../../squads/shapes';
 import { softBox } from '../softBox';
-import { CITY_BRIDGES, CITY_STREET_Y, cityGroundY, isCityDrivable } from '../cityDrive';
+import { CITY_BRIDGES, cityBridgeY, isCityDrivable } from '../cityDrive';
 import { DEEPER } from '../houseSize';
 import { JEFFERSON, river, type Spot } from './river';
 import { HIGHWAY_ROUTES, type HighwayRoute } from './highwayData';
@@ -997,9 +997,9 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
 
       let y = 0;
       if (car.elevated) {
-        y = cityGroundY(x, z + DEEPER) - CITY_STREET_Y;
-        const yFront = cityGroundY(x + car.ux * PITCH_HALF, z + car.uz * PITCH_HALF + DEEPER) - CITY_STREET_Y;
-        const yBack = cityGroundY(x - car.ux * PITCH_HALF, z - car.uz * PITCH_HALF + DEEPER) - CITY_STREET_Y;
+        y = cityBridgeY(x, z + DEEPER);
+        const yFront = cityBridgeY(x + car.ux * PITCH_HALF, z + car.uz * PITCH_HALF + DEEPER);
+        const yBack = cityBridgeY(x - car.ux * PITCH_HALF, z - car.uz * PITCH_HALF + DEEPER);
         const dy = (yFront - yBack) / (PITCH_HALF * 2);
         scratchFwd.set(car.ux, dy, car.uz).normalize();
       } else {

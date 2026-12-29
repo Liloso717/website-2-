@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { releaseCanvas } from '../../dressup/utils/mobilePerf';
 import { HIGHWAY_RAMPS, HIGHWAY_ROUTES, type HighwayRamp, type HighwayRoute } from './highwayData';
 import { river, WATER } from './river';
 
@@ -26,6 +27,8 @@ import { river, WATER } from './river';
  */
 
 type Pt = [right: number, up: number, out: number];
+/** highwayData stores [right, out, up]; internal geometry uses [right, up, out] */
+const toPt = ([r, o, y]: [number, number, number]): Pt => [r, y, o];
 
 /** A point on a road, resampled evenly, with which way it runs and how far along it is */
 interface Frame {
@@ -239,9 +242,9 @@ const PAD = 48; // clearance is exact within this of a corridor, a sentinel beyo
 function corridorGrid(): Map<string, Seg[]> {
   if (segGrid) return segGrid;
   segGrid = new Map();
-  const add = (points: Pt[], half: number) => {
+  const add = (points: [number, number, number][], half: number) => {
     for (let i = 1; i < points.length; i += 1) {
-      const seg: Seg = { ar: points[i - 1][0], ao: points[i - 1][2], dr: points[i][0] - points[i - 1][0], d0: points[i][2] - points[i - 1][2], half };
+      const seg: Seg = { ar: points[i - 1][0], ao: points[i - 1][1], dr: points[i][0] - points[i - 1][0], d0: points[i][1] - points[i - 1][1], half };
       const reach = half + PAD;
       const [r0, r1] = [Math.min(seg.ar, seg.ar + seg.dr) - reach, Math.max(seg.ar, seg.ar + seg.dr) + reach];
       const [o0, o1] = [Math.min(seg.ao, seg.ao + seg.d0) - reach, Math.max(seg.ao, seg.ao + seg.d0) + reach];
@@ -277,21 +280,24 @@ export function highwayClearance(r: number, o: number): number {
 // ---------- canvas pictures: road paint and the sign atlas ----------
 
 /** Null headlessly, so the geometry can be built and counted without a browser */
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+function canvas(w: number, h: number, scale = 1): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
   if (typeof document === 'undefined') return null;
   const el = document.createElement('canvas');
-  el.width = w;
-  el.height = h;
-  return [el, el.getContext('2d')!];
+  el.width = Math.max(1, Math.round(w * scale));
+  el.height = Math.max(1, Math.round(h * scale));
+  const ctx = el.getContext('2d')!;
+  if (scale !== 1) ctx.scale(scale, scale);
+  return [el, ctx];
 }
 
-function texture(el: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
+function texture(el: HTMLCanvasElement, repeat = false, light = false): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(el);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = light ? 2 : 4;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.addEventListener('dispose', () => releaseCanvas(el));
   return tex;
 }
 
@@ -301,8 +307,8 @@ function texture(el: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
  * 9m of gap) and the double yellow either side of the median. Ramps get the
  * single-lane version. u runs across the deck, v repeats every 12m.
  */
-function deckPicture(half: number, ramp: boolean): THREE.CanvasTexture | null {
-  const made = canvas(512, 256);
+function deckPicture(half: number, ramp: boolean, light = false): THREE.CanvasTexture | null {
+  const made = canvas(512, 256, light ? 0.5 : 1);
   if (!made) return null;
   const [el, ctx] = made;
   const u = (off: number) => ((off + half) / (2 * half)) * 512;
@@ -345,7 +351,7 @@ function deckPicture(half: number, ramp: boolean): THREE.CanvasTexture | null {
       line(s * 0.85, 0.16, '#e3b93c'); // yellow by the median
     }
   }
-  return texture(el, true);
+  return texture(el, true, light);
 }
 
 const SIGN_GREEN = '#0a6b40';
@@ -509,7 +515,7 @@ const blankCell = (): SignCell => ({
 });
 
 /** Shelf-pack every sign into one atlas picture and hand back each cell's uv rect */
-function signAtlas(cells: SignCell[]): THREE.CanvasTexture | null {
+function signAtlas(cells: SignCell[], light = false): THREE.CanvasTexture | null {
   const W = 2048;
   let [x, y, shelf] = [0, 0, 0];
   const placed: [SignCell, number, number][] = [];
@@ -525,13 +531,14 @@ function signAtlas(cells: SignCell[]): THREE.CanvasTexture | null {
   }
   const need = y + shelf;
   const H = need <= 512 ? 512 : need <= 1024 ? 1024 : 2048;
-  const made = canvas(W, H);
+  // On mobile, halve pixel backing store (1024x1024 vs 2048x2048 -> 4x less CPU/GPU RAM) while keeping identical logical coords & UVs
+  const made = canvas(W, H, light ? 0.5 : 1);
   for (const [cell, cx, cy] of placed) {
     // Inset half a texel so mipmaps don't bleed the neighbouring sign in
     cell.uv = [(cx + 1) / W, 1 - (cy + cell.h - 1) / H, (cx + cell.w - 1) / W, 1 - (cy + 1) / H];
     if (made) cell.draw(made[1], cx, cy);
   }
-  return made ? texture(made[0]) : null;
+  return made ? texture(made[0], false, light) : null;
 }
 
 // ---------- the build ----------
@@ -559,12 +566,13 @@ export interface HighwaysHandle {
   /** Always empty: containment is boundary-based, and deck colliders would block the streets below */
   colliders: { r: number; o: number; halfW: number; halfD: number }[];
   update: (lamps: number) => void;
+  dispose: () => void;
   /** Every sign face put up, for checking against the real interchanges */
   signs: string[];
   stats: { triangles: number; drawCalls: number };
 }
 
-export function buildHighways(): HighwaysHandle {
+export function buildHighways(light = false): HighwaysHandle {
   const group = new THREE.Group();
   const solid = new Builder();
   const glow = new Builder();
@@ -578,9 +586,11 @@ export function buildHighways(): HighwaysHandle {
     return cells.get(cell.key)!;
   };
 
+  const routeStep = light ? 15 : 9;
+  const rampStep = light ? 10 : 6;
   const roads: Road[] = [
-    ...HIGHWAY_ROUTES.map((route) => ({ route, half: route.half, ...frames(route.points, 9), shore: [] as number[] })),
-    ...HIGHWAY_RAMPS.map((ramp) => ({ ramp, half: ramp.half, ...frames(ramp.points, 6), shore: [] as number[] })),
+    ...HIGHWAY_ROUTES.map((route) => ({ route, half: route.half, ...frames(route.points.map(toPt), routeStep), shore: [] as number[] })),
+    ...HIGHWAY_RAMPS.map((ramp) => ({ ramp, half: ramp.half, ...frames(ramp.points.map(toPt), rampStep), shore: [] as number[] })),
   ];
   for (const road of roads) road.shore = road.list.map((f) => river(f.r, f.o).shore);
   const routeRoads = roads.filter((r) => r.route);
@@ -784,11 +794,11 @@ export function buildHighways(): HighwaysHandle {
   for (const ramp of HIGHWAY_RAMPS) {
     const start = ramp.points[0];
     const next = ramp.points[Math.min(2, ramp.points.length - 1)];
-    const rampDir: [number, number] = [next[0] - start[0], next[2] - start[2]];
+    const rampDir: [number, number] = [next[0] - start[0], next[1] - start[1]];
     let best: { road: Road; f: Frame; far: number } | null = null;
     for (const road of routeRoads) {
       for (const f of road.list) {
-        const far = Math.hypot(f.r - start[0], f.o - start[2]);
+        const far = Math.hypot(f.r - start[0], f.o - start[1]);
         if (!best || far < best.far) best = { road, f, far };
       }
     }
@@ -842,7 +852,7 @@ export function buildHighways(): HighwaysHandle {
 
   // ---------- materials and meshes: five draw calls ----------
   const signB = new Builder();
-  const atlas = signAtlas([...cells.values()]);
+  const atlas = signAtlas([...cells.values()], light);
   for (const face of signFaces) {
     const [u0, v0, u1, v1] = face.cell.uv ?? [0, 0, 1, 1];
     signB.quad(face.corners, 0xffffff, face.hint, [
@@ -853,8 +863,10 @@ export function buildHighways(): HighwaysHandle {
     ]);
   }
 
+  const deckTextures: THREE.CanvasTexture[] = [];
   const deckMaterial = (half: number, ramp: boolean) => {
-    const map = deckPicture(half, ramp);
+    const map = deckPicture(half, ramp, light);
+    if (map) deckTextures.push(map);
     return new THREE.MeshStandardMaterial({
       ...(map ? { map, emissiveMap: map } : {}),
       color: map ? 0xffffff : 0x2e3236,
@@ -867,14 +879,19 @@ export function buildHighways(): HighwaysHandle {
   };
   const routeDeckMat = deckMaterial(HIGHWAY_ROUTES[0]?.half ?? 11, false);
   const rampDeckMat = deckMaterial(HIGHWAY_RAMPS[0]?.half ?? 5, true);
-  const solidMesh = new THREE.Mesh(solid.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.05 }));
+  const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.05 });
+  const solidMesh = new THREE.Mesh(solid.build(), solidMat);
   const routeDeckMesh = new THREE.Mesh(deckRoute.build(true), routeDeckMat);
   const rampDeckMesh = new THREE.Mesh(deckRamp.build(true), rampDeckMat);
   const signMat = new THREE.MeshBasicMaterial({ ...(atlas ? { map: atlas } : {}), color: atlas ? 0xffffff : 0x0a6b40 });
   const signMesh = new THREE.Mesh(signB.build(true), signMat);
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35 });
   const glowMesh = new THREE.Mesh(glow.build(), glowMat);
-  for (const mesh of [solidMesh, routeDeckMesh, rampDeckMesh]) mesh.castShadow = mesh.receiveShadow = true;
+  // Highways sit 62m below the villa outside the rooftop sun shadow frustum — casting shadows wastes GPU shadow-pass work
+  for (const mesh of [solidMesh, routeDeckMesh, rampDeckMesh]) {
+    mesh.castShadow = false;
+    mesh.receiveShadow = !light;
+  }
   group.add(solidMesh, routeDeckMesh, rampDeckMesh, signMesh, glowMesh);
 
   const update = (lamps: number) => {
@@ -888,10 +905,26 @@ export function buildHighways(): HighwaysHandle {
   };
   update(0);
 
+  const dispose = () => {
+    solidMesh.geometry.dispose();
+    solidMat.dispose();
+    routeDeckMesh.geometry.dispose();
+    routeDeckMat.dispose();
+    rampDeckMesh.geometry.dispose();
+    rampDeckMat.dispose();
+    signMesh.geometry.dispose();
+    signMat.dispose();
+    glowMesh.geometry.dispose();
+    glowMat.dispose();
+    atlas?.dispose();
+    for (const tex of deckTextures) tex.dispose();
+  };
+
   return {
     group,
     colliders: [],
     update,
+    dispose,
     signs,
     stats: {
       triangles: solid.triangles + glow.triangles + deckRoute.triangles + deckRamp.triangles + signB.triangles,
