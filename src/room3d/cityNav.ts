@@ -42,6 +42,7 @@ export interface NavDestination {
 const NAV_STREET_EDGE: Record<string, Spot> = {
   'centennial-park': [-366, 526], // 25th Ave S at the park entrance
   'nashville-yards': [-210, 448], // street at the plaza entrance
+  'locker-room': [1242, 1194], // Buchanan Street in front of the club
 };
 
 export const NAV_DESTINATIONS: NavDestination[] = [
@@ -80,6 +81,7 @@ export const TELEPORT_DESTINATIONS: TeleportDestination[] = [
   { id: 'east-bank', name: 'East Bank Stadium', walk: [150, 24], face: [322, -28], car: [118, 24], carFace: [220, 24] },
   { id: 'bus-station', name: 'WeGo Central', walk: [228, 430], face: [189, 415], car: [228, 448], carFace: [228, 370] },
   { id: 'fisk', name: 'Fisk University', walk: [1008, 1062], face: [1080, 1082], car: [1008, 1040], carFace: [1008, 1140] },
+  { id: 'locker-room', name: 'The Locker Room', walk: [1265, 1194], face: [1291, 1194], car: [1242, 1194], carFace: [1242, 1280] },
   { id: 'bna', name: 'BNA Airport', walk: [976, -255], face: [1015, -255], car: [982, -282], carFace: [982, -190] },
 ];
 
@@ -135,6 +137,7 @@ const AVENUE_NAMES: Record<number, string> = {
   [-288]: '10th Ave N',
   [618]: 'Rosa L. Parks Blvd',
   [1008]: 'Jefferson Street',
+  [1242]: 'Buchanan Street',
 };
 const CROSS_NAMES: Record<number, string> = {
   [370]: 'Church Street',

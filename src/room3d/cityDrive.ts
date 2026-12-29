@@ -6,6 +6,7 @@
 import { DEEPER } from './houseSize';
 import { crossing, JEFFERSON, river, type Spot } from './city/river';
 import { CENTENNIAL_PARK, inCentennialPark, inLakeWatauga, parthenonGroundY } from './city/centennialData';
+import { inLockerRoom } from './city/lockerRoomData';
 import { inNashvilleYards, NASHVILLE_YARDS } from './city/nashvilleYardsData';
 import {
   HIGHWAY_RAMPS,
@@ -306,6 +307,9 @@ export function isCityWalkable(x: number, z: number, margin = 0): boolean {
     return !inLakeWatauga(r, o, 0.5 + Math.max(0, margin));
   }
   if (inNashvilleYards(r, o, -margin)) return true;
+  // The Locker Room lot, walkway and sidewalk are for walking; the
+  // building and parked cars stay solid through the collider list
+  if (inLockerRoom(r, o, -margin)) return true;
   // The river stops him at the bank. Only a bridge deck carries him over:
   // streets and connectors that clip the shoreline never put him on water.
   if (river(r, o).shore < 0.5 && !onBridgeDeck(r, o)) return false;
