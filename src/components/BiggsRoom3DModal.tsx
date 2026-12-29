@@ -414,6 +414,10 @@ export function BiggsRoom3DModal({
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
   const [carRadioOpen, setCarRadioOpen] = useState(false);
   const [gpsOpen, setGpsOpen] = useState(false);
+  // Map open pauses driving input cleanly; closing resumes
+  useEffect(() => {
+    if (gpsOpen) controllerRef.current?.setJoystick(0, 0);
+  }, [gpsOpen]);
   const driveHudRef = useRef<DriveHudState | null>(null);
 
   useEffect(() => {
@@ -2405,14 +2409,30 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
-      {snapshot.driving && !hudHidden && !isPanelOpen && (
-        <CityMiniMap
-          hudRef={driveHudRef}
-          expanded={gpsOpen}
-          onExpandedChange={setGpsOpen}
-          onPickDestination={(id) => controllerRef.current?.setNavDestination(id)}
-          onTriggerHaptic={onTriggerHaptic}
-        />
+      {(snapshot.driving || snapshot.cityWalk) && !hudHidden && !isPanelOpen && (
+        <>
+          <CityMiniMap
+            hudRef={driveHudRef}
+            expanded={gpsOpen}
+            onExpandedChange={setGpsOpen}
+            onPickDestination={(id) => controllerRef.current?.setNavDestination(id)}
+            onDropWaypoint={(at) => controllerRef.current?.setNavWaypoint(at)}
+            onTriggerHaptic={onTriggerHaptic}
+          />
+          {!gpsOpen && (
+            <button
+              type="button"
+              aria-label="Recenter camera behind you"
+              onClick={() => {
+                onTriggerHaptic?.(6);
+                controllerRef.current?.recenterCamera();
+              }}
+              className="pointer-events-auto fixed right-3 top-[calc(env(safe-area-inset-top,0px)+216px)] z-20 min-h-[44px] min-w-[44px] rounded-full bg-[#0C3A3D]/92 border border-white/25 text-white text-base font-bold shadow cursor-pointer active:scale-95"
+            >
+              ◎
+            </button>
+          )}
+        </>
       )}
 
       {/* WHAT HE CAN DO WHERE HE'S STANDING — sits right on the thing itself */}

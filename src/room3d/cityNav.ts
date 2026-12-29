@@ -96,6 +96,10 @@ function streetName(a: Spot, b: Spot): string | null {
 interface Graph {
   nodes: Spot[];
   edges: Map<number, { to: number; w: number }[]>;
+  /** Connected-component id per node, so a tapped waypoint can be snapped to a street the car can actually reach */
+  comp: Int32Array;
+  /** Whether a car can actually be on this node (the hand-placed Jefferson link node sits off the deck) */
+  drivable: Uint8Array;
 }
 
 let graph: Graph | null = null;
@@ -213,20 +217,63 @@ function buildGraph(): Graph {
     }
   });
 
-  return { nodes, edges };
+  // Connected components: a handful of grid intersections sit cut off by the
+  // river or a region edge, and a route to one of those would never arrive
+  const comp = new Int32Array(nodes.length).fill(-1);
+  let compCount = 0;
+  nodes.forEach((_, i) => {
+    if (comp[i] >= 0) return;
+    const stack = [i];
+    comp[i] = compCount;
+    while (stack.length) {
+      const u = stack.pop()!;
+      for (const e of edges.get(u) ?? []) {
+        if (comp[e.to] < 0) {
+          comp[e.to] = compCount;
+          stack.push(e.to);
+        }
+      }
+    }
+    compCount += 1;
+  });
+
+  const drivableFlags = new Uint8Array(nodes.length);
+  nodes.forEach((n, i) => {
+    drivableFlags[i] = drivable(n[0], n[1]) ? 1 : 0;
+  });
+
+  return { nodes, edges, comp, drivable: drivableFlags };
 }
 
-function nearestNode(g: Graph, at: Spot): number {
-  let best = 0;
+function nearestNode(
+  g: Graph,
+  at: Spot,
+  opts?: { onlyComp?: number; drivableOnly?: boolean }
+): number {
+  let best = -1;
   let bestD = Infinity;
   g.nodes.forEach((n, i) => {
+    if (opts?.onlyComp !== undefined && g.comp[i] !== opts.onlyComp) return;
+    if (opts?.drivableOnly && !g.drivable[i]) return;
     const d = dist(n, at);
     if (d < bestD) {
       bestD = d;
       best = i;
     }
   });
-  return best;
+  return best >= 0 ? best : nearestNode(g, at);
+}
+
+/**
+ * The nearest point on a drivable street to a tapped map spot, in city
+ * coordinates: a street-graph node (grid intersection, bridge or connector),
+ * never inside a building or out on the river. Snapping a free-roam pin to
+ * this is what the route then drives to.
+ */
+export function nearestStreetPoint(at: Spot): Spot {
+  graph = graph ?? buildGraph();
+  const node = graph.nodes[nearestNode(graph, at, { drivableOnly: true })];
+  return [node[0], node[1]];
 }
 
 /**
@@ -235,11 +282,41 @@ function nearestNode(g: Graph, at: Spot): number {
  * elevator mouth in Nashville — ride down first, then follow the line.
  */
 export function planRoute(fromState: { x: number; z: number; y: number }, destination: NavDestination): NavRoute {
+  return planRouteInternal(fromState, destination);
+}
+
+/**
+ * A route to anywhere Mike taps on the free-roam map. The pin is snapped to
+ * the nearest drivable street node the car can actually reach (same connected
+ * component as the car), and that snapped street point — not the raw tap,
+ * which may sit in a building or the river — is the route's final point and
+ * the destination's `at`. Destination id is 'waypoint', name 'Waypoint', so
+ * routeProgress/HUD wording works unchanged.
+ */
+export function planRouteToPoint(fromState: { x: number; z: number; y: number }, at: Spot): NavRoute {
   graph = graph ?? buildGraph();
   const g = graph;
   const from: Spot = fromState.y < -10 ? toCity(fromState.x, fromState.z) : [9.28, 24];
   const start = nearestNode(g, from);
-  const goal = nearestNode(g, destination.at);
+  const goal = nearestNode(g, at, { onlyComp: g.comp[start], drivableOnly: true });
+  const snapped = g.nodes[goal];
+  return planRouteInternal(
+    fromState,
+    { id: 'waypoint', name: 'Waypoint', at: [snapped[0], snapped[1]] },
+    goal
+  );
+}
+
+function planRouteInternal(
+  fromState: { x: number; z: number; y: number },
+  destination: NavDestination,
+  goalNode?: number
+): NavRoute {
+  graph = graph ?? buildGraph();
+  const g = graph;
+  const from: Spot = fromState.y < -10 ? toCity(fromState.x, fromState.z) : [9.28, 24];
+  const start = nearestNode(g, from);
+  const goal = goalNode ?? nearestNode(g, destination.at);
 
   // Dijkstra with a turn penalty, so routes run down one street instead of
   // zigzagging block by block (state = node + direction you arrived from)

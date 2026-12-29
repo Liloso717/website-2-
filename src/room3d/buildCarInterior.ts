@@ -110,8 +110,8 @@ interface InteriorLayout {
 
 const LAYOUTS: Record<CarInteriorKind, InteriorLayout> = {
   'Lifted Dually': {
-    driverEye: { x: 0.26, y: 1.48, z: 0.08 },
-    seat: { x: 0.26, y: 0.52, z: 0.02, scale: 1 },
+    driverEye: { x: 0.26, y: 1.5, z: 0.02 },
+    seat: { x: 0.26, y: 0.8, z: -0.01, scale: 0.55 },
     driverX: 0.26,
     halfWidth: 0.48,
     floorY: 1.208,
@@ -171,8 +171,8 @@ const LAYOUTS: Record<CarInteriorKind, InteriorLayout> = {
     },
   },
   'Maybach Two-Tone': {
-    driverEye: { x: 0.22, y: 0.86, z: -0.08 },
-    seat: { x: 0.22, y: 0.06, z: -0.06, scale: 0.82 },
+    driverEye: { x: 0.22, y: 0.88, z: -0.1 },
+    seat: { x: 0.22, y: 0.25, z: -0.13, scale: 0.55 },
     driverX: 0.22,
     halfWidth: 0.4,
     floorY: 0.555,

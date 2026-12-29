@@ -157,6 +157,8 @@ export interface RoomSceneStateSnapshot {
   isDancing?: boolean;
   /** The car he's driving, how fast, and whether Driver POV is active, or null on foot */
   driving?: { name: string; speedMph: number; driverPov?: boolean } | null;
+  /** On foot at Nashville street level (free-roam map + orbit apply) */
+  cityWalk?: boolean;
 }
 
 export interface PlayerOverheadScreenAnchor {
@@ -200,4 +202,8 @@ export interface DriveHudState {
   turn: -1 | 0 | 1;
   routePoints: [number, number][];
   cars: { name: string; x: number; z: number; y: number }[];
+  /** On foot in Nashville rather than driving */
+  walking?: boolean;
+  /** Dropped free-roam waypoint in city coords, if any */
+  waypoint?: [number, number] | null;
 }

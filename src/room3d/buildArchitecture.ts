@@ -342,9 +342,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // is nobody's parking spot and the valet always has somewhere to put one
   const bayLineMat = new THREE.MeshStandardMaterial({ color: 0xd8b15a, roughness: 0.6, emissive: 0x8a6a20, emissiveIntensity: 0.25 });
   for (const bay of [
-    { x: -10.65, z: 10.25, yaw: 0.45 },
-    { x: -6.12, z: 9.47, yaw: 0.52 },
-    { x: 0.6, z: 9.9, yaw: 0.58 },
+    { x: -5.9, z: 10.82, yaw: 1.5 },
+    { x: -2.2, z: 10.82, yaw: 1.5 },
+    { x: 1.6, z: 10.82, yaw: 1.5 },
   ]) {
     const bayGroup = new THREE.Group();
     bayGroup.position.set(bay.x, 0.045, bay.z);
@@ -378,10 +378,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Shortened garage/forecourt span: hedge pulled in close behind the bays
   // (the east sign keeps its deeper strip), so pickup is a short roll
   group.add(
-    shadowBox(17.2, 0.045, 0.55, lawnMat, -3.8, 0.012, 11.52, false, true),
+    shadowBox(17.2, 0.045, 0.55, lawnMat, -3.8, 0.012, 11.95, false, true),
     shadowBox(2.3, 0.045, 0.55, lawnMat, 5.95, 0.012, 12.42, false, true),
     shadowBox(0.55, 0.045, 13.1, lawnMat, -12.14, 0.012, 6.05, false, true),
-    shadowBox(17.2, 0.34, 0.3, hedgeMat, -3.8, 0.17, 11.66, true, true),
+    shadowBox(17.2, 0.34, 0.3, hedgeMat, -3.8, 0.17, 12.1, true, true),
     shadowBox(2.3, 0.34, 0.3, hedgeMat, 5.95, 0.17, 12.56, true, true),
     shadowBox(0.3, 0.34, 13.1, hedgeMat, -12.28, 0.17, 6.05, true, true)
   );
