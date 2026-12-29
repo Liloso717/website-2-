@@ -405,3 +405,184 @@ export function resolveVehicleCollision(
   }
   return bump;
 }
+
+/** A parking bay a car calls home, in vehicle state coordinates */
+export interface CarBay {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/**
+ * Each car's own bay on the forecourt, clear of the garage door swing and
+ * each other. The elevator platform is nobody's bay: the truck starts on it
+ * for the showcase, and the valet clears it to here on first use.
+ */
+export const CAR_BAYS: Record<string, CarBay> = {
+  'Lifted Dually': { x: -10.65, z: 11.1, yaw: 0.45 },
+  'Maybach Two-Tone': { x: -6.12, z: 10.32, yaw: 0.52 },
+  'Turquoise Supercar': { x: 0.6, z: 10.75, yaw: 0.58 },
+};
+
+/** Spare bays if a car's own is taken */
+export const SPARE_BAYS: CarBay[] = [
+  { x: -3.4, z: 11.3, yaw: 0.4 },
+  { x: 3.6, z: 11.0, yaw: 0.5 },
+  { x: -10.65, z: 8.9, yaw: 0.2 },
+];
+
+/** Where a valet-parked car waits in Nashville, on the riverfront drive */
+export const CITY_BAY: CarBay = { x: 24, z: 30, yaw: Math.PI / 2 };
+
+/** More riverfront spots, so a second valet-parked car doesn't land on the first */
+export const CITY_SPARE_BAYS: CarBay[] = [
+  { x: 36, z: 30, yaw: Math.PI / 2 },
+  { x: 12, z: 30, yaw: Math.PI / 2 },
+];
+
+export interface ValetRun {
+  /** Waypoints still to drive through, last one is the bay */
+  path: { x: number; z: number }[];
+  bay: CarBay;
+  /** Seconds spent waiting for the player to get out of the way */
+  waiting: number;
+  /** Seconds this run has been going, for the never-stuck watchdog */
+  age: number;
+}
+
+const VALET_DOOR = { x: -9.3, z: 8.7 };
+
+/**
+ * The valet's route: out of the garage (if it's in there), along the
+ * forecourt lane, into the bay. In Nashville: out of the tunnel, along the
+ * riverfront, into the city bay. Short, smooth, no teleporting.
+ *
+ * The last leg runs through a point on the bay's own heading, a car-length
+ * short of it, so the car arrives already lined up. Without that, steering
+ * for the bay's heading while still short of it (the old stepValet) sent
+ * the car past the bay and round in circles for ever — the supercar and
+ * the city bay never parked at all, which locked every later valet out.
+ */
+export function planValet(state: VehicleState, bay: CarBay): ValetRun {
+  const path: { x: number; z: number }[] = [];
+  const fx = Math.sin(bay.yaw);
+  const fz = Math.cos(bay.yaw);
+  if (state.y < -10) {
+    if (state.z < 28) path.push({ x: -9.28, z: 30 });
+    path.push({ x: bay.x - fx * 2.2, z: bay.z - fz * 2.2 });
+  } else {
+    if (state.z < 8.6 && state.x < -6.4) {
+      // In the garage or its doorway: centre up on the platform line, then out
+      if (state.z < 7.4 && (Math.abs(state.x - VALET_DOOR.x) > 0.5 || state.z < 2.2)) {
+        path.push({ x: VALET_DOOR.x, z: 3.35 });
+      }
+      path.push({ ...VALET_DOOR });
+    }
+    // Forecourt lane south of the parked row, then line up on the bay heading
+    const pre = { x: Math.max(-10.9, bay.x - fx * 1.6), z: bay.z - fz * 1.6 };
+    path.push({ x: pre.x, z: Math.min(pre.z, 8.85) });
+    path.push(pre);
+  }
+  path.push({ x: bay.x, z: bay.z });
+  return {
+    path: path.filter((p, i) => i === 0 || Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z) > 0.4),
+    bay,
+    waiting: 0,
+    age: 0,
+  };
+}
+
+/**
+ * One step of valet driving: steer toward the next waypoint at a gentle
+ * pace, settle onto the bay's heading only in the last metre, stop and
+ * wait if the player is in the way. Returns true when parked.
+ *
+ * Two never-stuck guards: a player who stays in the way (parked at the
+ * garage mouth waiting for the valet, say) is crept past after a few
+ * seconds instead of waited on for ever, and a run that somehow still
+ * hasn't parked in 40s is settled into its bay rather than wandering
+ * the forecourt blocking every later valet.
+ */
+export function stepValet(
+  state: VehicleState,
+  run: ValetRun,
+  dt: number,
+  playerAt: { x: number; z: number } | null
+): boolean {
+  const park = (): boolean => {
+    state.x = run.bay.x;
+    state.z = run.bay.z;
+    state.yaw = run.bay.yaw;
+    state.speed = 0;
+    state.steer = 0;
+    state.smoothThrottle = 0;
+    state.yawRate = 0;
+    run.path.length = 0;
+    return true;
+  };
+  run.age += dt;
+  if (run.age > 40) return park();
+  const target = run.path[0];
+  if (!target) return park();
+  const dx = target.x - state.x;
+  const dz = target.z - state.z;
+  const gap = Math.hypot(dx, dz);
+  const last = run.path.length === 1;
+  if (gap < (last ? 0.22 : 0.55)) {
+    run.path.shift();
+    return run.path.length ? false : park();
+  }
+  // Don't run the player over: wait until they're clear of the nose —
+  // but not for ever. After a few seconds, creep past on the far side.
+  let creepPast = 0;
+  if (playerAt) {
+    const fx = Math.sin(state.yaw);
+    const fz = Math.cos(state.yaw);
+    const px = playerAt.x - state.x;
+    const pz = playerAt.z - state.z;
+    const ahead = px * fx + pz * fz;
+    const sideSigned = px * fz - pz * fx;
+    if (ahead > -0.5 && ahead < 3.2 && Math.abs(sideSigned) < 1.7) {
+      run.waiting += dt;
+      if (run.waiting < 4) {
+        state.speed = Math.max(0, state.speed - dt * 6);
+        state.yawRate = 0;
+        return false;
+      }
+      creepPast = sideSigned >= 0 ? -1 : 1;
+    }
+  }
+  if (!creepPast) run.waiting = 0;
+  // Steer for the waypoint itself; only blend onto the bay's heading in
+  // the last metre, when the pre-bay point has already lined the car up.
+  // (Blending from 1.6m out at a 0.7m/s floor pace orbited the bay.)
+  let desiredYaw = Math.atan2(dx, dz);
+  if (last && gap < 1) {
+    let bayDyaw = run.bay.yaw - desiredYaw;
+    while (bayDyaw > Math.PI) bayDyaw -= Math.PI * 2;
+    while (bayDyaw < -Math.PI) bayDyaw += Math.PI * 2;
+    desiredYaw += bayDyaw * (1 - gap) * 0.65;
+  }
+  if (creepPast) desiredYaw += creepPast * 0.55;
+  let dyaw = desiredYaw - state.yaw;
+  while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+  while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+  // Overshot the bay and it's behind us within arm's reach: settle, don't loop
+  if (last && gap < 0.45 && Math.abs(dyaw) > 1.2) return park();
+  const turnCap = state.y < -10 && gap >= 2 ? 0.85 : 1.15;
+  const turnRate = Math.max(-turnCap, Math.min(turnCap, dyaw * 1.8));
+  state.yawRate = turnRate;
+  state.yaw += turnRate * dt;
+  while (state.yaw > Math.PI) state.yaw -= Math.PI * 2;
+  while (state.yaw < -Math.PI) state.yaw += Math.PI * 2;
+  state.steer = Math.max(-0.6, Math.min(0.6, -turnRate * 0.55));
+  const paceCap = state.y < -10 ? 7 : 2.6;
+  let pace = Math.min(paceCap, (last ? 0.3 : 0.45) + gap * (state.y < -10 ? 0.75 : 0.5));
+  pace *= Math.max(0.28, 1 - Math.abs(dyaw) * 0.5);
+  if (creepPast) pace = Math.min(pace, 0.8);
+  state.speed += (pace - state.speed) * Math.min(1, dt * (pace < state.speed ? 3.5 : 2.2));
+  state.x += Math.sin(state.yaw) * state.speed * dt;
+  state.z += Math.cos(state.yaw) * state.speed * dt;
+  state.longAccel = 0;
+  return false;
+}

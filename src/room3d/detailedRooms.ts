@@ -82,8 +82,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
   const owned = new Set<THREE.Material>();
   // The detailed cars, once lifted out of the outside file onto their car groups. From then
   // on their simple shapes never draw again, wherever the car is parked or driven.
-  const carGroups = new Set((driveCars ?? []).map((car) => car.group as THREE.Object3D));
-  let carsLifted = false;
+  const liftedCarGroups = new Set<THREE.Object3D>();
   let liftedGroups: THREE.Group[] = [];
 
   const areas = DETAIL_AREAS.map((area) => ({
@@ -179,12 +178,16 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     entry.scene.visible = detailed;
     entry.simple.forEach(({ root, joined, loose }) => {
       // A lifted detailed car travels with its group, so its simple shape stays hidden
-      // even when the rest of the outside is shown simple.
-      const carDrawn = carsLifted && carGroups.has(root);
+      // even when the rest of the outside is shown simple. A car whose detailed body
+      // never lifted (extraction found nothing for it) is the opposite: its detailed
+      // shape stays parked in the outside file, so its simple shape must always draw
+      // and travel with it — hiding it here is what made a driven car vanish.
+      const carDrawn = liftedCarGroups.has(root);
+      const unliftedCar = Boolean(root.userData.driveVehicle) && !carDrawn;
       joined.forEach((mesh) => {
-        mesh.visible = !detailed && !carDrawn;
+        mesh.visible = unliftedCar || (!detailed && !carDrawn);
       });
-      loose.forEach((mesh) => mesh.layers.set(detailed || carDrawn ? TAP_ONLY_LAYER : 0));
+      loose.forEach((mesh) => mesh.layers.set(!unliftedCar && (detailed || carDrawn) ? TAP_ONLY_LAYER : 0));
     });
   };
 
@@ -202,7 +205,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
         const lifted =
           entry.area === 'outside' && driveCars?.length ? extractDetailedCars(gltf.scene, driveCars) : null;
         if (lifted) {
-          carsLifted = true;
+          lifted.lifted.forEach((g) => liftedCarGroups.add(g));
           liftedGroups = lifted.groups;
         }
         const materials = new Set<THREE.MeshStandardMaterial>();

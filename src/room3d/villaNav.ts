@@ -52,9 +52,9 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [DIVE.x - 0.6, DIVE.x + 0.75, DIVE.z - 0.65, DIVE.z + 0.55], // high dive
     // The garage: its walls and posts, the truck, the bench and the tires. Past its back wall is only grass
     [-12.5, GARAGE.x1 + 0.2, -40, GARAGE.z0 + 0.02],
-    [GARAGE.x0 - 0.3, -6.6, GARAGE.z1 - 0.12, GARAGE.z1 + 0.14],
+    [GARAGE.x0 - 0.3, -11.1, GARAGE.z1 - 0.12, GARAGE.z1 + 0.14],
+    [-7.5, -6.6, GARAGE.z1 - 0.12, GARAGE.z1 + 0.14],
     ...[GARAGE.z0 + 0.12, TALL_HALL.z0 + 0.02, GARAGE.z1 - 0.12].map((z): [number, number, number, number] => [GARAGE.x1, GARAGE.x1 + 0.2, z - 0.12, z + 0.12]),
-    [TRUCK.x - 0.9, TRUCK.x + 0.9, TRUCK.z - 1.85, TRUCK.z + 1.85],
     [GARAGE.x0, GARAGE.x0 + 0.74, 0.02, 2.88],
     [GARAGE.x0, GARAGE.x0 + 1.05, GARAGE.z0, GARAGE.z0 + 1.05],
     [TRUCK.x + 1.4, TRUCK.x + 1.85, GARAGE.z0, GARAGE.z0 + 1.15],

@@ -153,7 +153,7 @@ function subset(
 export function extractDetailedCars(
   scene: THREE.Object3D,
   cars: DetailedDriveCar[]
-): { meshes: THREE.Mesh[]; groups: THREE.Group[] } | null {
+): { meshes: THREE.Mesh[]; groups: THREE.Group[]; lifted: Set<THREE.Object3D> } | null {
   const placed: PlacedCar[] = cars.flatMap((car) => {
     const shape = SHAPES[car.name];
     if (!shape) return [];
@@ -280,13 +280,25 @@ export function extractDetailedCars(
   });
 
   const groups: THREE.Group[] = [];
+  const lifted = new Set<THREE.Object3D>();
   placed.forEach((p) => {
-    if (!p.body.children.length) return;
-    p.body.name = `${p.car.name} detailed`;
-    p.car.group.add(p.body);
-    p.wheels.forEach((wheel) => wheel && p.car.group.add(wheel));
-    groups.push(p.body, ...p.wheels.filter(Boolean));
-    p.car.onReady?.(p.wheels.filter(Boolean));
+    // Only a car whose detailed body really came out counts as lifted; the
+    // others keep their simple shape rather than vanishing. Wheels that did
+    // come out still go on the car either way — their triangles are already
+    // out of the outside file, so dropping them would leave it wheel-less.
+    const wheels = p.wheels.filter(Boolean);
+    if (!p.body.children.length && !wheels.length) return;
+    if (p.body.children.length) {
+      lifted.add(p.car.group as THREE.Object3D);
+      p.body.name = `${p.car.name} detailed`;
+      p.car.group.add(p.body);
+      groups.push(p.body);
+    }
+    wheels.forEach((wheel) => p.car.group.add(wheel));
+    groups.push(...wheels);
+    // onReady hides the simple wheels, so only call it with a full set —
+    // a partial set would leave the car missing wheels instead of doubled
+    if (wheels.length === 4) p.car.onReady?.(wheels);
   });
-  return groups.length ? { meshes, groups } : null;
+  return groups.length ? { meshes, groups, lifted } : null;
 }

@@ -180,3 +180,24 @@ export interface ShopTvScreenProjection {
 }
 
 
+
+/** Live driving position for the mini map, sent a few times a second while driving */
+export interface DriveHudState {
+  carName: string;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+  speedMph: number;
+  driverPov: boolean;
+  inCity: boolean;
+  isNight: boolean;
+  destinationId: string | null;
+  destinationName: string | null;
+  instruction: string | null;
+  instructionIn: number;
+  remaining: number;
+  turn: -1 | 0 | 1;
+  routePoints: [number, number][];
+  cars: { name: string; x: number; z: number; y: number }[];
+}

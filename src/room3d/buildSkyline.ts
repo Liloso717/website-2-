@@ -10,6 +10,7 @@ import { buildDowntown, onBroadway } from './city/downtown';
 import { buildBoards } from './city/board';
 import { buildEastBank, CAMPUS, isOpenGround } from './city/eastBank';
 import { buildNorthNashville } from './city/northNashville';
+import { buildLandmarks, buildLandmarkSigns } from './city/landmarks';
 import { buildTransit } from './city/buildTransit';
 import { buildCityTraffic, type CityPlayerCar } from './city/buildTraffic';
 import { buildCityFoliage } from './city/buildFoliage';
@@ -142,6 +143,9 @@ export function buildSkyline(light = false): SkylineHandle {
   buildBridges(town, CAMPUS - 128);
   const { place } = buildEastBank(town, rand);
   buildNorthNashville(town, rand);
+  // The Sounds' ballpark, the Courthouse and Bicentennial Mall: their
+  // footprints have to be down before the filler and trees are scattered
+  buildLandmarks(town);
   const flip = <T,>(list: T[]) => [...list].reverse();
   const edge = (downtown: boolean, inset: number, up: number) => bank(downtown, inset).map(([r, o]) => [r, up, o]);
   town.ribbon(edge(false, 8, WATER - 0.6), edge(false, -3, 0.06), { tone: 0x4a5a2c, kind: GREEN });
@@ -291,7 +295,7 @@ export function buildSkyline(light = false): SkylineHandle {
     sunway: { value: new THREE.Vector3(0.5, 0.62, -0.6).normalize() },
     lamps: { value: 0 },
     time: { value: 0 },
-    land: { value: landPicture([[2, -40, 90, 105], [-190, 226, 70, 74], [1112, 1118, 60, 66], [JEFFERSON, 1462, 190, 70], [362, 344, 26, 22], ...[-140, -40, 60, 160].map((s) => [...place(s, 100), 90, 90] as [number, number, number, number])], light ? 160 : 224) },
+    land: { value: landPicture([[2, -40, 90, 105], [-190, 226, 70, 74], [1112, 1118, 60, 66], [JEFFERSON, 1462, 190, 70], [362, 344, 26, 22], [700, 800, 52, 118], [462, 682, 72, 72], [188, 240, 40, 32], ...[-140, -40, 60, 160].map((s) => [...place(s, 100), 90, 90] as [number, number, number, number])], light ? 160 : 224) },
     clouds: { value: cloudPicture(rand, light ? 96 : 128) },
     board: { value: boards.picture },
   };
@@ -344,6 +348,7 @@ export function buildSkyline(light = false): SkylineHandle {
     foliage.group,
     streetscape.group,
     pedestrians.group,
+    buildLandmarkSigns(),
     new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD))
   );
   land.position.y = STREET;
