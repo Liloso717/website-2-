@@ -24,13 +24,16 @@ import { BODY, HEADING, siteFonts } from './wallPictures';
 import type { VillaAd, VillaAdSpaceId } from './adSpaces';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
-import { resolveVehicleCollision, stepVehicle, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
+import type { CarInteriorHandle } from './buildCarInterior';
+import { stationNow } from '../services/stationPlayer';
+import { resolveVehicleCollision, stepVehicle, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { buildCarElevator } from './buildCarElevator';
 import {
   buildCitySolidIndex,
   cityGroundY,
   citySolidsNear,
   CITY_STREET_Y,
+  createCityBoundary,
   ELEVATOR,
   isCityDrivable,
 } from './cityDrive';
@@ -269,6 +272,9 @@ export interface VillaSceneController {
   setPaused: (paused: boolean) => void;
   /** Walks Biggs by hand. x is right and y is up the screen, each -1 to 1. (0, 0) lets go. */
   setJoystick: (x: number, y: number) => void;
+  /** Switch between interior Driver POV and exterior Chase camera while driving. */
+  setDriverPov: (on: boolean) => void;
+  toggleDriverPov: () => void;
   /** Smoothly zoom/pan in or out in any active POV (1st, 2nd, or 3rd person). */
   zoomCamera: (direction: 'in' | 'out', factor?: number) => void;
   resetCamera: () => void;
@@ -288,6 +294,8 @@ export interface VillaSceneOptions {
   onToast?: (message: string) => void;
   /** He bumped the car into something, for a buzz on the phone */
   onDriveBump?: () => void;
+  /** Someone tapped the 3D dashboard radio screen from Driver POV */
+  onCarRadioTap?: () => void;
   /** He's finished a Some Smooth. `asked` is false when it was just the one he has with him on a lounger */
   onDrank?: (asked: boolean) => void;
   /** The Bitcoin billboard was tapped */
@@ -1706,14 +1714,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     group: THREE.Group;
     shade: THREE.Group;
     spec: VehicleSpec;
+    citySpec: VehicleSpec;
+    cityBoundary: DriveBoundary;
     state: VehicleState;
     home: { x: number; z: number; yaw: number };
     seat: { x: number; y: number; z: number; scale: number };
     wheels: { group: THREE.Object3D; front: boolean; radius: number; spin: number }[];
     steeringWheel: THREE.Object3D | null;
+    interior: CarInteriorHandle | null;
   }
   const driveVehicles: DriveVehicle[] = [];
   let driving: DriveVehicle | null = null;
+  let driverPov = false;
+  let driverLookYaw = 0;
+  let driverLookPitch = 0;
+  let driverLookTargetYaw = 0;
+  let driverLookTargetPitch = 0;
+  let driverLookHeldUntil = 0;
   // The car elevator in the garage floor, and whether Biggs is loose in Nashville on foot
   const elevator = {
     phase: 'idle' as 'idle' | 'closing' | 'moving' | 'opening',
@@ -4232,9 +4249,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       tryingOnItemId,
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
-      driving: driving ? { name: driving.name, speedMph: Math.round(Math.abs(driving.state.speed) * 6) } : null,
+      driving: driving ? { name: driving.name, speedMph: Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6)), driverPov } : null,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${Math.round(snap.driving.speedMph / 5)}` : ''}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -4572,6 +4589,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       : 'showroom';
 
   function setView(view: VillaView) {
+    if (driving) {
+      setDriverPov(view === 'eyes');
+      return;
+    }
     if (view === 'house') {
       applyPovMode('third-person', false);
       triggerCameraPreset(houseView());
@@ -4879,7 +4900,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           : (() => {
               const v = driveVehicles.find((car) => `Drive the ${car.name}` === drivePrompt);
               if (!v) return { x: Math.round(w / 2), y: Math.round(h - 132) };
-              promptVec.set(v.state.x, 1.5, v.state.z).project(cam);
+              promptVec.set(v.state.x, v.state.y + 1.5, v.state.z).project(cam);
               return {
                 x: Math.round(((promptVec.x * 0.5 + 0.5) * w) * 2) / 2,
                 y: Math.round(((-promptVec.y * 0.5 + 0.5) * h) * 2) / 2,
@@ -5041,7 +5062,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       multiTouchUsed = true;
       pinchMoved = true;
     }
-    if (isPerspectivePov()) {
+    if (isPerspectivePov() || (driving && driverPov)) {
       if (activePointers.size === 2) {
         const pts = [...activePointers.values()];
         pinchPrevDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
@@ -5064,6 +5085,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const travel = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
       if (travel > pointerMaxTravel) pointerMaxTravel = travel;
+    }
+    if (driving && driverPov) {
+      if (!fpDragActive || activePointers.size !== 1) return;
+      const dx = ev.clientX - fpLastPointerX;
+      const dy = ev.clientY - fpLastPointerY;
+      fpLastPointerX = ev.clientX;
+      fpLastPointerY = ev.clientY;
+      if (pointerMaxTravel > 6) {
+        driverLookTargetYaw = THREE.MathUtils.clamp(driverLookTargetYaw - dx * 0.0052, -1.15, 1.15);
+        driverLookTargetPitch = THREE.MathUtils.clamp(driverLookTargetPitch - dy * 0.0036, -0.38, 0.28);
+        driverLookHeldUntil = performance.now() + 2600;
+      }
+      return;
     }
     if (!isPerspectivePov()) return;
     if (activePointers.size >= 2) {
@@ -5710,7 +5744,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     const dist = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
     if (dist > 7) return;
-    if (driving) return; // taps don't reach the house from behind the wheel
+    if (driving) {
+      if (driverPov && driving.interior?.radioScreen) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(ndc, fpCamera);
+        if (raycaster.intersectObject(driving.interior.radioScreen, false).length > 0) {
+          options.onCarRadioTap?.();
+        }
+      }
+      return; // taps don't reach the house from behind the wheel
+    }
 
     const rect = renderer.domElement.getBoundingClientRect();
     ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
@@ -6277,11 +6322,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const known = DRIVE_SPECS[name];
     if (!known) return;
     car.rotation.order = 'YXZ';
+    const interior = (car.userData.carInterior as CarInteriorHandle | undefined) ?? null;
     const wheels: DriveVehicle['wheels'] = [];
-    let steeringWheel: THREE.Object3D | null = null;
+    let steeringWheel: THREE.Object3D | null = interior?.steeringWheel ?? null;
     car.traverse((o) => {
       if (o.userData.wheel) wheels.push({ group: o, front: Boolean(o.userData.wheel.front), radius: Number(o.userData.wheel.radius) || 0.3, spin: 0 });
-      if (o.userData.steeringWheel) steeringWheel = o;
+      if (!steeringWheel && o.userData.steeringWheel) steeringWheel = o;
     });
     const state: VehicleState = {
       x: car.position.x,
@@ -6290,17 +6336,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       yaw: car.rotation.y,
       speed: 0,
       steer: 0,
+      smoothThrottle: 0,
+      yawRate: 0,
+      longAccel: 0,
+    };
+    const citySpec: VehicleSpec = {
+      ...known.spec,
+      maxSpeed: known.spec.maxSpeed * 3.4,
+      maxReverse: 7,
+      accel: known.spec.accel * 2.4,
     };
     driveVehicles.push({
       name,
       group: car,
       shade: carShadows[i],
       spec: known.spec,
+      citySpec,
+      cityBoundary: createCityBoundary(known.spec.halfWidth * 0.55),
       state,
       home: { x: state.x, z: state.z, yaw: state.yaw },
-      seat: known.seat,
+      seat: interior?.seat ?? known.seat,
       wheels,
       steeringWheel,
+      interior,
     });
   });
 
@@ -6410,7 +6468,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (driving) {
       driving.state.speed = 0;
       driving.state.steer = 0;
+      driving.state.smoothThrottle = 0;
+      driving.state.yawRate = 0;
+      driving.state.longAccel = 0;
       stopEngine();
+    } else {
+      chaseReady = false;
     }
     waypoints = [];
     steering = false;
@@ -6483,6 +6546,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     v.state.yaw = 0;
     v.state.speed = 0;
     v.state.steer = 0;
+    v.state.smoothThrottle = 0;
+    v.state.yawRate = 0;
+    v.state.longAccel = 0;
+    v.group.rotation.x = 0;
+    v.group.rotation.z = 0;
     elevator.y = 0;
     elevator.phase = 'idle';
     elevator.rails = 0;
@@ -6497,20 +6565,60 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   const chasePos = new THREE.Vector3();
   const chaseLook = new THREE.Vector3();
+  const chaseLookOffset = new THREE.Vector3();
+  const chaseTargetLookOffset = new THREE.Vector3();
   let chaseReady = false;
+  let chaseYaw = 0;
+  let chaseBack = 6.1;
+  let chaseHeight = 2.95;
+  let chaseSideX = 0;
+  let chaseGarageBlend = 0;
+  let chaseTurnOffset = 0;
+  const driveInput = { steer: 0, throttle: 0, handbrake: false };
+  const drivingSolids: SolidRect[] = [];
+  const smooth01 = (v: number) => {
+    const t = THREE.MathUtils.clamp(v, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const driverEyeWorld = new THREE.Vector3();
+  const driverLookLocal = new THREE.Vector3();
+  function setDriverPov(on: boolean) {
+    if (!driving) return;
+    if (driverPov === on) return;
+    driverPov = on;
+    driverLookYaw = 0;
+    driverLookPitch = 0;
+    driverLookTargetYaw = 0;
+    driverLookTargetPitch = 0;
+    driverLookHeldUntil = 0;
+    chaseReady = false;
+    biggs.root.visible = !driverPov;
+    options.onToast?.(driverPov ? `${driving.name} · Driver POV (drag to look, tap radio or R)` : `${driving.name} · Chase camera`);
+    emitStateSnapshot(true);
+  }
+  function toggleDriverPov() {
+    if (!driving) return;
+    setDriverPov(!driverPov);
+  }
   function enterVehicle(v: DriveVehicle) {
     driving = v;
     cityWalk = false;
     chaseReady = false;
+    driverPov = povMode === 'first-person';
+    driverLookYaw = 0;
+    driverLookPitch = 0;
+    driverLookTargetYaw = 0;
+    driverLookTargetPitch = 0;
+    driverLookHeldUntil = 0;
     waypoints = [];
     steering = false;
     activityMode = 'walk';
     showroomFocusHoldTimer = 30;
     biggs.root.scale.setScalar(v.seat.scale);
+    biggs.root.visible = !driverPov;
     biggs.playClip('work', 0.25);
-    chaseReady = false;
     startEngine();
-    options.onToast?.(`Driving the ${v.name} · stick steers, up gas, down brake`);
+    options.onToast?.(`Driving the ${v.name} · stick/WASD drives · C driver POV · R radio`);
     emitStateSnapshot(true);
   }
   function exitVehicle() {
@@ -6521,13 +6629,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     const v = driving;
     driving = null;
+    driverPov = false;
+    driverLookYaw = 0;
+    driverLookPitch = 0;
+    driverLookTargetYaw = 0;
+    driverLookTargetPitch = 0;
     stopEngine();
     v.state.speed = 0;
     v.state.steer = 0;
+    v.state.smoothThrottle = 0;
+    v.state.yawRate = 0;
+    v.state.longAccel = 0;
     v.group.rotation.x = 0;
     v.group.rotation.z = 0;
     v.wheels.forEach((wheel) => { wheel.group.rotation.y = 0; });
     if (v.steeringWheel) v.steeringWheel.rotation.z = 0;
+    biggs.root.visible = true;
     biggs.root.scale.setScalar(1);
     // Step out on whichever side has room, facing the car
     const side = { x: Math.cos(v.state.yaw), z: -Math.sin(v.state.yaw) };
@@ -6541,6 +6658,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     ) ?? spots[0];
     const clamped = inCity ? spot : nav.nearest('downstairs', spot.x, spot.z);
     cityWalk = inCity;
+    chaseReady = false;
     biggs.root.position.set(clamped.x, v.state.y + LOWER_Y, clamped.z);
     biggs.root.rotation.y = Math.atan2(v.state.x - clamped.x, v.state.z - clamped.z);
     currentFloor = 'downstairs';
@@ -6554,27 +6672,54 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const { state } = v;
     v.group.position.set(state.x, state.y, state.z - DEEPER);
     v.group.rotation.y = state.yaw;
-    v.group.rotation.z = THREE.MathUtils.damp(v.group.rotation.z, -state.steer * Math.min(1, Math.abs(state.speed) / 6) * 0.045, 6, dt);
-    // Pitch with the road: bridge ramps lift the nose, throttle squats it a touch
-    const aheadY = state.y < -10
-      ? cityGroundY(state.x + Math.sin(state.yaw) * 2.2, state.z + Math.cos(state.yaw) * 2.2)
-      : state.y;
-    const roadPitch = -Math.atan2(aheadY - state.y, 2.2);
-    v.group.rotation.x = THREE.MathUtils.damp(
-      v.group.rotation.x,
-      roadPitch - throttle * 0.012 * Math.min(1, Math.abs(state.speed) / 4 + 0.3),
-      5,
-      dt
-    );
+    // Body roll from actual lateral acceleration: turning right (yawRate < 0, speed > 0) leans gently left (rotation.z < 0)
+    const latAccel = -(state.yawRate ?? 0) * state.speed;
+    const targetRoll = THREE.MathUtils.clamp(-latAccel * 0.0045, -0.065, 0.065);
+    v.group.rotation.z = THREE.MathUtils.damp(v.group.rotation.z, targetRoll, 7, dt);
+    // Pitch from axle-to-axle bridge slope + longitudinal acceleration squat/dive
+    const halfWb = v.spec.wheelbase * 0.5;
+    const sinY = Math.sin(state.yaw);
+    const cosY = Math.cos(state.yaw);
+    let roadPitch = 0;
+    if (state.y < -10) {
+      const frontY = cityGroundY(state.x + sinY * halfWb, state.z + cosY * halfWb);
+      const rearY = cityGroundY(state.x - sinY * halfWb, state.z - cosY * halfWb);
+      roadPitch = -Math.atan2(frontY - rearY, v.spec.wheelbase);
+    }
+    const accel = state.longAccel ?? throttle * v.spec.accel * 0.5;
+    const accelPitch = THREE.MathUtils.clamp(-accel * 0.0022, -0.04, 0.05);
+    v.group.rotation.x = THREE.MathUtils.damp(v.group.rotation.x, roadPitch + accelPitch, 8, dt);
     v.shade.position.set(state.x, state.y + 0.045, state.z - DEEPER);
     v.shade.rotation.y = state.yaw;
     v.wheels.forEach((wheel) => {
-      wheel.spin -= (state.speed * dt) / wheel.radius;
+      wheel.spin += (state.speed * dt) / wheel.radius;
       wheel.group.rotation.order = 'YXZ';
-      wheel.group.rotation.y = wheel.front ? state.steer : 0;
+      wheel.group.rotation.y = wheel.front ? -state.steer : 0;
       wheel.group.rotation.x = wheel.spin;
     });
-    if (v.steeringWheel) v.steeringWheel.rotation.z = -state.steer * 2.4;
+    if (v.steeringWheel) v.steeringWheel.rotation.z = state.steer * 2.4;
+    if (v.interior) {
+      const inCity = state.y < -10;
+      const topSpeed = inCity ? v.citySpec.maxSpeed : v.spec.maxSpeed;
+      const speedRatio = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, topSpeed), 0, 1);
+      const mph = Math.abs(state.speed) * (inCity ? 2.24 : 6);
+      const rpm = THREE.MathUtils.clamp(0.14 + speedRatio * 0.72 + Math.max(0, throttle) * 0.14, 0, 1);
+      const radio = stationNow();
+      const stationName = radio.station?.name ?? (runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? 'WCLUB 717 FM' : null);
+      const radioPlaying = radio.station ? radio.playing || radio.starting : Boolean(runtimeSync.isPlayingMusic);
+      const timeSlot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+      const isNight = timeSlot === 'night' || timeSlot === 'sunset';
+      v.interior.update({
+        mph,
+        rpm,
+        stationName,
+        stationDial: radio.station?.dial,
+        stationColor: radio.station?.color,
+        radioPlaying,
+        isNight,
+      });
+    }
+    v.group.updateMatrixWorld();
   }
   function updateDriving(dt: number) {
     // The garage door rolls up for a car coming or going, and shuts behind it
@@ -6605,42 +6750,43 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // In Nashville the streets are real-size, so the car gets real speed;
     // round the house it stays gentle
     const inCity = driving.state.y < -10;
-    const spec: VehicleSpec = inCity
-      ? {
-          ...driving.spec,
-          maxSpeed: driving.spec.maxSpeed * 3.4,
-          maxReverse: 7,
-          accel: driving.spec.accel * 2.4,
-        }
-      : driving.spec;
+    const spec = inCity ? driving.citySpec : driving.spec;
+    // Collect solids once per frame: city grid cells span 78m in each direction and other cars don't move during sub-steps
+    drivingSolids.length = 0;
+    if (inCity) {
+      const nearby = citySolidsNear(citySolidIndex, driving.state.x, driving.state.z);
+      for (let i = 0; i < nearby.length; i += 1) drivingSolids.push(nearby[i]);
+    } else {
+      for (let i = 0; i < DRIVE_SOLIDS.length; i += 1) drivingSolids.push(DRIVE_SOLIDS[i]);
+    }
+    for (let i = 0; i < driveVehicles.length; i += 1) {
+      const other = driveVehicles[i];
+      if (other === driving) continue;
+      if (Math.abs(other.state.y - driving.state.y) > 4) continue;
+      const ext = Math.max(other.spec.wheelbase / 2 + 0.55, other.spec.halfWidth);
+      drivingSolids.push({
+        x0: other.state.x - ext,
+        x1: other.state.x + ext,
+        z0: other.state.z - ext,
+        z1: other.state.z + ext,
+      });
+    }
+    driveInput.steer = steer;
+    driveInput.throttle = throttle;
+    driveInput.handbrake = handbrake;
+    const area = inCity ? driving.cityBoundary : DRIVE_AREA;
     // Sub-step so a fast car can't jump a wall between frames
     const steps = Math.max(1, Math.ceil((Math.abs(driving.state.speed) * dt) / 0.35));
+    const subDt = dt / steps;
     let bump = 0;
     for (let i = 0; i < steps; i += 1) {
-      stepVehicle(driving.state, spec, { steer, throttle, handbrake }, dt / steps);
-      const solids = inCity
-        ? citySolidsNear(citySolidIndex, driving.state.x, driving.state.z)
-        : [...DRIVE_SOLIDS];
-      driveVehicles.forEach((other) => {
-        if (other === driving) return;
-        if (Math.abs(other.state.y - (driving as DriveVehicle).state.y) > 4) return;
-        const ext = Math.max(other.spec.wheelbase / 2 + 0.55, other.spec.halfWidth);
-        solids.push({ x0: other.state.x - ext, x1: other.state.x + ext, z0: other.state.z - ext, z1: other.state.z + ext });
-      });
-      bump = Math.max(
-        bump,
-        inCity
-          ? resolveVehicleCollision(driving.state, spec, solids, (x, z) =>
-              isCityDrivable(x, z, spec.halfWidth * 0.55)
-            )
-          : resolveVehicleCollision(driving.state, spec, solids, DRIVE_AREA)
-      );
+      stepVehicle(driving.state, spec, driveInput, subDt);
+      bump = Math.max(bump, resolveVehicleCollision(driving.state, spec, drivingSolids, area));
     }
     if (inCity) {
-      // Follow the road up and over bridges, smoothed so ramps don't jolt
+      // Follow the road up and over bridges, smoothly damped with no hard step snap
       const groundY = cityGroundY(driving.state.x, driving.state.z);
-      driving.state.y = THREE.MathUtils.damp(driving.state.y, groundY, 10, dt);
-      if (Math.abs(driving.state.y - groundY) < 0.02) driving.state.y = groundY;
+      driving.state.y = THREE.MathUtils.damp(driving.state.y, groundY, 12, dt);
     }
     driveBumpCooldown -= dt;
     if (bump > 1.1 && driveBumpCooldown <= 0) {
@@ -6663,56 +6809,176 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   function frameDrivingCamera(dt: number) {
     if (!driving && elevator.phase === 'idle' && !cityWalk) return;
-    // On foot in Nashville, or riding the elevator standing up: follow Biggs
+    // On foot in Nashville, or riding the elevator standing up: follow Biggs smoothly
     if (!driving) {
       const at = biggs.root.position;
       const yaw = biggs.root.rotation.y;
       const riding = elevator.phase !== 'idle';
-      const back = riding ? 11 : 5.2;
-      const wanted = new THREE.Vector3(
-        at.x - Math.sin(yaw) * back + (riding ? 3.5 : 0),
-        at.y + (riding ? 3.4 : 2.6),
-        at.z - Math.cos(yaw) * back
-      );
+      const targetBack = riding ? 11 : 5.2;
+      const targetHeight = riding ? 3.4 : 2.6;
+      const targetSideX = riding ? 3.5 : 0;
+      chaseTargetLookOffset.set(Math.sin(yaw) * 6, 0.8, Math.cos(yaw) * 6);
       if (!chaseReady) {
-        chasePos.copy(wanted);
+        chaseYaw = yaw;
+        chaseBack = targetBack;
+        chaseHeight = targetHeight;
+        chaseSideX = targetSideX;
+        chaseLookOffset.copy(chaseTargetLookOffset);
         chaseReady = true;
       } else {
-        chasePos.lerp(wanted, 1 - Math.exp(-3.2 * dt));
+        chaseYaw += shortestAngleDelta(chaseYaw, yaw) * (1 - Math.exp(-5.5 * dt));
+        chaseBack = THREE.MathUtils.damp(chaseBack, targetBack, 6, dt);
+        chaseHeight = THREE.MathUtils.damp(chaseHeight, targetHeight, 6, dt);
+        chaseSideX = THREE.MathUtils.damp(chaseSideX, targetSideX, 5, dt);
+        chaseLookOffset.lerp(chaseTargetLookOffset, 1 - Math.exp(-10 * dt));
       }
-      chaseLook.set(at.x + Math.sin(yaw) * 6, at.y + 0.8, at.z + Math.cos(yaw) * 6);
+      chasePos.set(
+        at.x - Math.sin(chaseYaw) * chaseBack + chaseSideX,
+        at.y + chaseHeight,
+        at.z - Math.cos(chaseYaw) * chaseBack
+      );
+      chaseLook.set(
+        at.x + chaseLookOffset.x,
+        at.y + chaseLookOffset.y,
+        at.z + chaseLookOffset.z
+      );
       fpCamera.position.copy(chasePos);
       fpCamera.lookAt(chaseLook);
+      if (Math.abs(fpCamera.fov - 56) > 0.02) {
+        fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, 56, 7, dt);
+        fpCamera.updateProjectionMatrix();
+      }
+      fpCamera.updateMatrixWorld();
       return;
     }
     const { state } = driving;
-    const inGarage = state.y > -10 && state.x < -6.4 && state.z < 7.4;
+    const inCity = state.y < -10;
     const riding = elevator.phase !== 'idle';
-    let back = 6.4 + Math.abs(state.speed) * (state.y < -10 ? 0.34 : 0.22);
-    if (riding) back = 13;
-    if (inGarage && !riding) back = Math.min(back, Math.max(2.4, state.z + 0.35));
-    const wanted = new THREE.Vector3(
-      state.x - Math.sin(state.yaw) * back + (riding ? 4.5 : 0),
-      state.y + (inGarage && !riding ? 2.35 : 3.1) + Math.abs(state.speed) * 0.06 + (riding ? 2.2 : 0),
-      state.z - Math.cos(state.yaw) * back
-    );
+    const topSpeed = inCity ? driving.citySpec.maxSpeed : driving.spec.maxSpeed;
+    const speedNorm = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, topSpeed), 0, 1);
+
+    // Interior Driver POV: locked inside the cockpit behind the wheel, looking out over the dash & hood
+    if (driverPov && !riding) {
+      const eye = driving.interior?.driverEye ?? {
+        x: driving.seat.x,
+        y: driving.seat.y + 0.85,
+        z: driving.seat.z + 0.04,
+      };
+      // Gently re-center manual cabin look when driving forward after dragging
+      if (!fpDragActive && performance.now() > driverLookHeldUntil && Math.abs(state.speed) > 0.6) {
+        driverLookTargetYaw = THREE.MathUtils.damp(driverLookTargetYaw, 0, 3.2, dt);
+        driverLookTargetPitch = THREE.MathUtils.damp(driverLookTargetPitch, 0, 3.2, dt);
+      }
+      driverLookYaw = THREE.MathUtils.damp(driverLookYaw, driverLookTargetYaw, 10, dt);
+      driverLookPitch = THREE.MathUtils.damp(driverLookPitch, driverLookTargetPitch, 10, dt);
+      // Subtle head glance into corners (turning right -> yawRate < 0 -> negative local yaw towards -X right)
+      const turnGlance =
+        state.speed < -0.2
+          ? 0
+          : THREE.MathUtils.clamp((state.yawRate ?? 0) * 0.09 - state.steer * 0.08, -0.18, 0.18);
+      const totalYaw = driverLookYaw + turnGlance;
+      const totalPitch = driverLookPitch - 0.055;
+
+      driving.group.updateMatrixWorld();
+      driverEyeWorld.set(eye.x, eye.y, eye.z).applyMatrix4(driving.group.matrixWorld);
+      const cosP = Math.cos(totalPitch);
+      driverLookLocal
+        .set(
+          eye.x + Math.sin(totalYaw) * cosP * 14,
+          eye.y + Math.sin(totalPitch) * 14,
+          eye.z + Math.cos(totalYaw) * cosP * 14
+        )
+        .applyMatrix4(driving.group.matrixWorld);
+
+      fpCamera.position.copy(driverEyeWorld);
+      fpCamera.lookAt(driverLookLocal);
+      const targetFov = 68 + speedNorm * (inCity ? 5.5 : 2);
+      if (Math.abs(fpCamera.fov - targetFov) > 0.02) {
+        fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 6, dt);
+        fpCamera.updateProjectionMatrix();
+      }
+      fpCamera.updateMatrixWorld();
+      return;
+    }
+
+    // Continuous smooth garage blend (zero doorway pop) while preserving rear-wall clearance
+    const garageX = smooth01((-5.4 - state.x) / 2.2);
+    const garageZ = smooth01((9.2 - state.z) / 3.4);
+    const targetGarageBlend = !riding && !inCity ? garageX * garageZ : 0;
+
+    const openBack = riding ? 13 : 6.1 + speedNorm * (inCity ? 1.55 : 0.75);
+    const garageBack = Math.min(openBack, Math.max(2.4, state.z + 0.35));
+    const openHeight = riding ? 5.3 : 2.95 + speedNorm * (inCity ? 0.35 : 0.18);
+    const garageHeight = 2.32;
+    const targetSideX = riding ? 4.5 : 0;
+
+    // Look-into-turn offset along car right (-cos yaw, sin yaw) so turns open up smoothly
+    const turnSignal =
+      riding || state.speed < -0.2
+        ? 0
+        : THREE.MathUtils.clamp(-(state.yawRate ?? 0) * 0.45 + state.steer * (0.4 + speedNorm * 0.8), -1.2, 1.2);
+    const targetTurnOffset = turnSignal * (0.65 + speedNorm * 1.45);
+    const lookAhead = riding ? 14 : 2.8 + speedNorm * (inCity ? 6.5 : 2.2);
+
     if (!chaseReady) {
-      chasePos.copy(wanted);
+      chaseYaw = state.yaw;
+      chaseGarageBlend = targetGarageBlend;
+      chaseBack = THREE.MathUtils.lerp(openBack, garageBack, chaseGarageBlend);
+      chaseHeight = THREE.MathUtils.lerp(openHeight, garageHeight, chaseGarageBlend);
+      chaseSideX = targetSideX;
+      chaseTurnOffset = targetTurnOffset;
+      chaseLookOffset.set(
+        Math.sin(state.yaw) * lookAhead - Math.cos(state.yaw) * chaseTurnOffset,
+        0.95 + speedNorm * 0.12,
+        Math.cos(state.yaw) * lookAhead + Math.sin(state.yaw) * chaseTurnOffset
+      );
       chaseReady = true;
     } else {
-      chasePos.lerp(wanted, 1 - Math.exp(-3.2 * dt));
+      chaseGarageBlend = THREE.MathUtils.damp(chaseGarageBlend, targetGarageBlend, 5.5, dt);
+      const targetBack = THREE.MathUtils.lerp(openBack, garageBack, chaseGarageBlend);
+      const targetHeight = THREE.MathUtils.lerp(openHeight, garageHeight, chaseGarageBlend);
+      // Faster yaw alignment at speed, steady/gentle in reverse so reversing never flips the view
+      const yawFollow = riding
+        ? 4.2
+        : state.speed < -0.2
+          ? 1.2
+          : state.speed > 0.2
+            ? THREE.MathUtils.lerp(3.8, 6.8, speedNorm)
+            : 2.4;
+      chaseYaw += shortestAngleDelta(chaseYaw, state.yaw) * (1 - Math.exp(-yawFollow * dt));
+      chaseBack = THREE.MathUtils.damp(chaseBack, targetBack, 6.5, dt);
+      chaseHeight = THREE.MathUtils.damp(chaseHeight, targetHeight, 6.5, dt);
+      chaseSideX = THREE.MathUtils.damp(chaseSideX, targetSideX, 4.5, dt);
+      chaseTurnOffset = THREE.MathUtils.damp(chaseTurnOffset, targetTurnOffset, 7.5, dt);
+      chaseTargetLookOffset.set(
+        Math.sin(state.yaw) * lookAhead - Math.cos(state.yaw) * chaseTurnOffset,
+        0.95 + speedNorm * 0.12,
+        Math.cos(state.yaw) * lookAhead + Math.sin(state.yaw) * chaseTurnOffset
+      );
+      chaseLookOffset.lerp(chaseTargetLookOffset, 1 - Math.exp(-11 * dt));
     }
+
+    // Anchor camera directly to the car along smoothed chaseYaw & chaseBack (zero rubber-band lag at speed)
+    chasePos.set(
+      state.x - Math.sin(chaseYaw) * chaseBack + chaseSideX,
+      state.y + chaseHeight,
+      state.z - Math.cos(chaseYaw) * chaseBack
+    );
     chaseLook.set(
-      state.x + Math.sin(state.yaw) * (riding ? 14 : 2.6 + Math.abs(state.speed) * 0.18),
-      state.y + 0.9,
-      state.z + Math.cos(state.yaw) * (riding ? 14 : 2.6 + Math.abs(state.speed) * 0.18)
+      state.x + chaseLookOffset.x,
+      state.y + chaseLookOffset.y,
+      state.z + chaseLookOffset.z
     );
     fpCamera.position.copy(chasePos);
     fpCamera.lookAt(chaseLook);
-    if (Math.abs(fpCamera.fov - 56) > 0.05) {
-      fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, 56, 8, dt);
+
+    // Subtle dynamic FOV widens smoothly with speed (56° at rest -> ~64° at Nashville top speed)
+    const targetFov = riding ? 56 : 56 + speedNorm * (inCity ? 8 : 2.5);
+    if (Math.abs(fpCamera.fov - targetFov) > 0.02) {
+      fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 6, dt);
       fpCamera.updateProjectionMatrix();
     }
+    fpCamera.updateMatrixWorld();
   }
 
 
@@ -6805,17 +7071,24 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   /** Dynamic meshes that actually cast changing directional shadows (excludes camera-only orbit/transitions) */
-  const isShadowCasterMoving = () =>
-    waypoints.length > 0 ||
-    biggs.isReaching() ||
-    pendingPickup !== null ||
-    biggs.getCurrentClip() === 'dance' ||
-    writing ||
-    villa.mailbox.isMoving() ||
-    act !== null ||
-    (seat !== null && seat.part !== 'sat') ||
-    steering ||
-    pressedKeys.size > 0;
+  const isShadowCasterMoving = () => {
+    if (cityWalk || (driving !== null && driving.state.y < -10)) return false;
+    if (driving !== null) {
+      return Math.abs(driving.state.speed) > 0.05 || (garageDoorAmount > 0.001 && garageDoorAmount < 0.999);
+    }
+    return (
+      waypoints.length > 0 ||
+      biggs.isReaching() ||
+      pendingPickup !== null ||
+      biggs.getCurrentClip() === 'dance' ||
+      writing ||
+      villa.mailbox.isMoving() ||
+      act !== null ||
+      (seat !== null && seat.part !== 'sat') ||
+      steering ||
+      pressedKeys.size > 0
+    );
+  };
 
   /** Biggs is walking, reaching, dancing, busy with his hands, or camera is gliding */
   const isActive = () => driving !== null || cityWalk || elevator.phase !== 'idle' || isShadowCasterMoving() || camTransition !== null || portrait !== null;
@@ -8355,16 +8628,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     const activeCam = driving || cityWalk || elevator.phase !== 'idle' || isPerspectivePov() ? fpCamera : camera;
+    if (driving || cityWalk || elevator.phase !== 'idle') frameDrivingCamera(dt);
     placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
-    if (driving || cityWalk || elevator.phase !== 'idle') frameDrivingCamera(dt);
-    rooms.show({
-      loft: true,
-      showroom: true,
-      outside: true,
-      studio: cutawayEnabled || studioInView(),
-      museum: cutawayEnabled || museumInView(),
-    });
+    const inNashville = (driving !== null && driving.state.y < -10) || cityWalk;
+    rooms.show(
+      inNashville
+        ? { loft: false, showroom: false, outside: true, studio: false, museum: false }
+        : {
+            loft: true,
+            showroom: true,
+            outside: true,
+            studio: cutawayEnabled || studioInView(),
+            museum: cutawayEnabled || museumInView(),
+          }
+    );
     updateSharpness(activeCam, dt);
     updateReel(activeCam, dt);
     if (frameDeviceIn > 0) {
@@ -8372,12 +8650,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (frameDeviceIn <= 0 && povMode === 'third-person') focusOnDevice();
     }
     updateShadows(dt);
-    updateMirrors(activeCam, dt);
+    if (!inNashville) updateMirrors(activeCam, dt);
     renderer.render(scene, activeCam);
 
     // 6. Project world-anchored overhead player HUD coordinates (cached viewport + diffed DOM writes!)
     if (options.onPlayerOverheadUpdate) {
-      const isHidden = povMode === 'first-person' || readingWall() || writing || (activePose === 'sleep' && waypoints.length === 0);
+      const isHidden = povMode === 'first-person' || (driving !== null && driverPov) || readingWall() || writing || (activePose === 'sleep' && waypoints.length === 0);
       if (isHidden) {
         if (lastOverheadVisible) {
           lastOverheadVisible = false;
@@ -9137,6 +9415,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       joystick.x = x * fit;
       joystick.y = y * fit;
     },
+    setDriverPov,
+    toggleDriverPov,
     zoomCamera,
     inspectShowroomItem: (slotIndex, itemTitle) => {
       activityMode = 'showroom';

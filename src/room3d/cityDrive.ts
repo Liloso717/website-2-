@@ -5,7 +5,7 @@
 
 import { DEEPER } from './houseSize';
 import { crossing, JEFFERSON, river, type Spot } from './city/river';
-import type { SolidRect } from './driveVehicles';
+import type { DriveBoundary, SolidRect } from './driveVehicles';
 
 /**
  * Driving Nashville: where the streets are, how high the bridges sit, and what
@@ -138,6 +138,10 @@ const REGIONS: Region[] = [
   { r0: 720, r1: 1300, o0: 700, o1: 1600 }, // North Nashville, Fisk, Tennessee State
 ];
 
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
 function onGrid(r: number, o: number, margin: number): boolean {
   if (!REGIONS.some((g) => r >= g.r0 && r <= g.r1 && o >= g.o0 && o <= g.o1)) return false;
   if (nearGridLine(r, GRID_R) > STREET_HALF - margin && nearGridLine(o, GRID_O) > STREET_HALF - margin) return false;
@@ -157,6 +161,162 @@ export function isCityDrivable(x: number, z: number, margin = 0): boolean {
   return false;
 }
 
+/**
+ * Projects a candidate point inside a street strip [rLo, rHi] x [oLo, oHi] out
+ * past the river shoreline (`shore >= minShore`) along the shore's outward gradient.
+ */
+function projectOutOfRiver(
+  pr: number,
+  po: number,
+  rLo: number,
+  rHi: number,
+  oLo: number,
+  oHi: number,
+  minShore: number
+): [number, number] | null {
+  let qr = pr;
+  let qo = po;
+  const h = 0.05;
+  for (let iter = 0; iter < 6; iter += 1) {
+    const s = river(qr, qo).shore;
+    if (s >= minShore) return [qr, qo];
+    const deficit = minShore - s + 1e-3;
+    const gx = (river(qr + h, qo).shore - river(qr - h, qo).shore) / (2 * h);
+    const gy = (river(qr, qo + h).shore - river(qr, qo - h).shore) / (2 * h);
+    const gLen = Math.hypot(gx, gy);
+    if (gLen < 1e-5) break;
+    const nx = gx / gLen;
+    const ny = gy / gLen;
+    const nr = clamp(qr + nx * deficit, rLo, rHi);
+    const no = clamp(qo + ny * deficit, oLo, oHi);
+    const achieved = (nr - qr) * nx + (no - qo) * ny;
+    qr = nr;
+    qo = no;
+    if (achieved < deficit * 0.95) {
+      const rem = deficit - achieved;
+      if (Math.abs(nr - rLo) < 1e-6 || Math.abs(nr - rHi) < 1e-6) {
+        if (Math.abs(ny) > 0.15) qo = clamp(qo + Math.sign(ny) * (rem / Math.abs(ny)), oLo, oHi);
+      } else if (Math.abs(no - oLo) < 1e-6 || Math.abs(no - oHi) < 1e-6) {
+        if (Math.abs(nx) > 0.15) qr = clamp(qr + Math.sign(nx) * (rem / Math.abs(nx)), rLo, rHi);
+      }
+    }
+  }
+  return river(qr, qo).shore >= minShore - 1e-3 ? [qr, qo] : null;
+}
+
+/**
+ * Builds a continuous drivable-network boundary for Nashville so a wheel off a
+ * curb is pushed back by the exact penetration depth along the true inward normal.
+ */
+export function createCityBoundary(margin: number): DriveBoundary {
+  const EPS = 1e-4;
+  const streetHalf = STREET_HALF - margin;
+  const streetHalfInset = Math.max(0, streetHalf - EPS);
+  const minShore = 10 - margin + EPS;
+
+  const contains = (x: number, z: number) => isCityDrivable(x, z, margin);
+
+  const pushIn = (x: number, z: number): { x: number; z: number } | null => {
+    const [r, o] = toCity(x, z);
+    if (isCityDrivable(x, z, margin)) return { x, z };
+
+    let bestDistSq = Infinity;
+    let bestR = 0;
+    let bestO = 0;
+    let found = false;
+
+    const considerPoint = (pr: number, po: number) => {
+      const dr = pr - r;
+      const do_ = po - o;
+      const dSq = dr * dr + do_ * do_;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestR = pr;
+        bestO = po;
+        found = true;
+      }
+    };
+
+    const considerSegment = (seg: Segment) => {
+      const rad = seg.half - margin;
+      if (rad <= 0) return;
+      const dr = seg.b[0] - seg.a[0];
+      const d0 = seg.b[1] - seg.a[1];
+      const lenSq = dr * dr + d0 * d0;
+      const t = lenSq > 1e-8 ? clamp(((r - seg.a[0]) * dr + (o - seg.a[1]) * d0) / lenSq, 0, 1) : 0;
+      const cr = seg.a[0] + dr * t;
+      const co = seg.a[1] + d0 * t;
+      const er = r - cr;
+      const eo = o - co;
+      const dist = Math.hypot(er, eo);
+      const radInset = Math.max(0, rad - EPS);
+      if (dist <= radInset) {
+        considerPoint(r, o);
+      } else {
+        const s = radInset / dist;
+        considerPoint(cr + er * s, co + eo * s);
+      }
+    };
+
+    for (const seg of CONNECTORS) considerSegment(seg);
+    for (const seg of CITY_BRIDGES) considerSegment(seg);
+
+    if (streetHalf > 0) {
+      const considerGridStrip = (
+        pr: number,
+        po: number,
+        rLo: number,
+        rHi: number,
+        oLo: number,
+        oHi: number
+      ) => {
+        const dSq0 = (pr - r) * (pr - r) + (po - o) * (po - o);
+        if (dSq0 >= bestDistSq) return;
+        if (river(pr, po).shore >= minShore) {
+          if (onGrid(pr, po, margin)) considerPoint(pr, po);
+          return;
+        }
+        const shifted = projectOutOfRiver(pr, po, rLo, rHi, oLo, oHi, minShore);
+        if (shifted && onGrid(shifted[0], shifted[1], margin)) {
+          considerPoint(shifted[0], shifted[1]);
+        }
+      };
+
+      for (const g of REGIONS) {
+        const rMin = g.r0 + 1e-5;
+        const rMax = g.r1 - 1e-5;
+        const oMin = g.o0 + 1e-5;
+        const oMax = g.o1 - 1e-5;
+        const gr = clamp(r, rMin, rMax);
+        const go = clamp(o, oMin, oMax);
+        if ((gr - r) * (gr - r) + (go - o) * (go - o) >= bestDistSq) continue;
+
+        const k0 = Math.round((gr - GRID_R) / BLOCK);
+        for (let k = k0 - 1; k <= k0 + 1; k += 1) {
+          const rc = GRID_R + k * BLOCK;
+          const rLo = Math.max(rMin, rc - streetHalfInset);
+          const rHi = Math.min(rMax, rc + streetHalfInset);
+          if (rLo > rHi) continue;
+          considerGridStrip(clamp(r, rLo, rHi), go, rLo, rHi, oMin, oMax);
+        }
+
+        const m0 = Math.round((go - GRID_O) / BLOCK);
+        for (let m = m0 - 1; m <= m0 + 1; m += 1) {
+          const oc = GRID_O + m * BLOCK;
+          const oLo = Math.max(oMin, oc - streetHalfInset);
+          const oHi = Math.min(oMax, oc + streetHalfInset);
+          if (oLo > oHi) continue;
+          considerGridStrip(gr, clamp(o, oLo, oHi), rMin, rMax, oLo, oHi);
+        }
+      }
+    }
+
+    return found ? toState(bestR, bestO) : null;
+  };
+
+  return { contains, pushIn };
+}
+
 /** How high the road is here: street level, or up on a bridge deck or its ramps. State coordinates in. */
 export function cityGroundY(x: number, z: number): number {
   const [r, o] = toCity(x, z);
@@ -166,7 +326,13 @@ export function cityGroundY(x: number, z: number): number {
     if (dist > seg.half + 2) continue;
     const flat = seg.flat > 0 ? seg.flat : length / 2 - seg.ramp;
     const past = Math.abs(along) - flat;
-    const rise = past <= 0 ? seg.deck : seg.deck * Math.max(0, 1 - past / Math.max(1, seg.ramp));
+    let rise: number;
+    if (past <= 0) {
+      rise = seg.deck;
+    } else {
+      const t = clamp(1 - past / Math.max(1, seg.ramp), 0, 1);
+      rise = seg.deck * t * t * (3 - 2 * t);
+    }
     y = Math.max(y, CITY_STREET_Y + rise);
   }
   return y;

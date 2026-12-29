@@ -173,7 +173,8 @@ import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
 import { StationList } from './music/StationList';
 import { StationSlot } from './music/StationPlayer';
 import { useIpodColor } from '../utils/ipodColors';
-import { pauseStation, stationNow, useStation } from '../services/stationPlayer';
+import { CLUB_STATIONS, pauseStation, playStation, stationNow, stepStation, useStation } from '../services/stationPlayer';
+import { CarRadioDeck } from './room/CarRadioDeck';
 import { LibrarySheet } from './room/LibrarySheet';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
@@ -409,6 +410,7 @@ export function BiggsRoom3DModal({
   const onSyncAudioModeRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onSyncAudioMode);
   onSyncAudioModeRef.current = onSyncAudioMode;
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
+  const [carRadioOpen, setCarRadioOpen] = useState(false);
 
   useEffect(() => {
     onRoomAudioActiveChange?.(activeAudioDevice !== null);
@@ -814,8 +816,9 @@ export function BiggsRoom3DModal({
     if (snapshot.povMode === 'third-person') controllerRef.current?.setCameraPreset(cameraPreset);
   };
   const promptRef = useRef<HTMLDivElement | null>(null);
+  const promptTextRef = useRef<HTMLSpanElement | null>(null);
   const lastPromptLabelRef = useRef<string | null>(null);
-  const [promptLabel, setPromptLabel] = useState<string | null>(null);
+  const [hasPrompt, setHasPrompt] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -1256,9 +1259,17 @@ export function BiggsRoom3DModal({
       initialCutaway: cutaway,
       initialBagCount: getStorefrontBagCount(),
       runtimeSync,
-      onStateChange: (next) => setSnapshot(next),
+      onStateChange: (next) => {
+        setSnapshot(next);
+        if (!next.driving) setCarRadioOpen(false);
+      },
       onToast: (msg) => pushToast(msg),
       onDriveBump: () => onTriggerHaptic?.(28),
+      onCarRadioTap: () => {
+        onTriggerHaptic?.(8);
+        playIpodSound('select', { enabled: true });
+        setCarRadioOpen((open) => !open);
+      },
       onDrank: (asked) => {
         // Straight from what's saved: a job may have used some since this scene was set up
         const res = drinkForEnergy(loadCareer());
@@ -1476,8 +1487,11 @@ export function BiggsRoom3DModal({
         if (el && prompt) el.style.transform = `translate3d(${prompt.x.toFixed(1)}px, ${prompt.y.toFixed(1)}px, 0)`;
         const nextLabel = prompt?.label ?? null;
         if (nextLabel !== lastPromptLabelRef.current) {
+          const hadPrompt = lastPromptLabelRef.current !== null;
           lastPromptLabelRef.current = nextLabel;
-          setPromptLabel(nextLabel);
+          if (promptTextRef.current) promptTextRef.current.textContent = nextLabel ?? '';
+          const nextHasPrompt = nextLabel !== null;
+          if (nextHasPrompt !== hadPrompt) setHasPrompt(nextHasPrompt);
         }
       },
       onPhoneReady: () => {
@@ -2071,9 +2085,32 @@ export function BiggsRoom3DModal({
       handleToggleCutaway();
       return;
     }
-    if (promptLabel && e.key.toLowerCase() === 'e') {
+    if (lastPromptLabelRef.current && e.key.toLowerCase() === 'e') {
       controllerRef.current?.usePrompt();
       return;
+    }
+    if (snapshot.driving) {
+      const k = e.key.toLowerCase();
+      if (k === 'c') {
+        onTriggerHaptic?.(6);
+        playIpodSound('select', { enabled: true });
+        controllerRef.current?.toggleDriverPov();
+        return;
+      }
+      if (k === 'r') {
+        onTriggerHaptic?.(6);
+        playIpodSound('select', { enabled: true });
+        setCarRadioOpen((open) => !open);
+        return;
+      }
+      if (e.key === '[' || e.key === ']') {
+        const dir: 1 | -1 = e.key === ']' ? 1 : -1;
+        onTriggerHaptic?.(6);
+        playIpodSound('radioStatic', { enabled: true, dir });
+        if (stationNow().station) stepStation(dir);
+        else if (CLUB_STATIONS.length > 0) playStation(CLUB_STATIONS[dir > 0 ? 0 : CLUB_STATIONS.length - 1].id);
+        return;
+      }
     }
     if (!isClothingHudVisible || !selectedProduct || !selectedSpec) return;
     const lower = e.key.toLowerCase();
@@ -2364,7 +2401,7 @@ export function BiggsRoom3DModal({
         className="fixed top-0 left-0 z-20 pointer-events-none"
         style={{
           willChange: 'transform',
-          visibility: promptLabel && !hudHidden && !biggsMenu && !isPanelOpen ? 'visible' : 'hidden',
+          visibility: hasPrompt && !hudHidden && !biggsMenu && !isPanelOpen ? 'visible' : 'hidden',
         }}
       >
         <button
@@ -2378,7 +2415,7 @@ export function BiggsRoom3DModal({
           <kbd className="hidden md:inline-flex w-4 h-4 items-center justify-center rounded bg-[#0C3A3D] text-white text-[10px] font-bold">
             E
           </kbd>
-          {promptLabel}
+          <span ref={promptTextRef} />
         </button>
       </div>
 
@@ -2475,7 +2512,9 @@ export function BiggsRoom3DModal({
           >
             {toast ??
               (snapshot.driving
-                ? `Driving the ${snapshot.driving.name} · stick steers, up gas, down brake/reverse`
+                ? snapshot.driving.driverPov
+                  ? `${snapshot.driving.name} · Driver POV · drag to look · tap dash or R for radio · C chase`
+                  : `Driving the ${snapshot.driving.name} · stick/WASD drives · C driver POV · R radio`
                 : isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
@@ -2963,29 +3002,44 @@ export function BiggsRoom3DModal({
                 {snapshot.sittingDown ? 'Get up' : snapshot.sitLabel ?? 'Sit here'}
               </button>
             )}
-            <VillaHudDock
-              view={view}
-              place={
-                snapshot.inYard ? 'yard' : snapshot.place ?? (snapshot.floor === 'upstairs' ? 'loft' : 'shop')
-              }
-              placesOpen={placesOpen}
-              isDarkSky={isDarkSky}
-              glassSurface={glassSurface}
-              pillIdle={pillIdle}
-              pillActive={pillActive}
-              onSelectView={handleSetView}
-              onTogglePlaces={() => {
-                onTriggerHaptic?.(6);
-                setPlacesOpen((open) => !open);
-              }}
-              onGoTo={handleGoTo}
-              onSeeCity={() => seeCity(CITY_PLACES[0].id)}
+            {snapshot.driving ? (
+              <CarRadioDeck
+                carName={snapshot.driving.name}
+                driverPov={Boolean(snapshot.driving.driverPov)}
+                onTogglePov={() => controllerRef.current?.toggleDriverPov()}
+                isDarkSky={isDarkSky}
+                glassSurface={glassSurface}
+                pillIdle={pillIdle}
+                onTriggerHaptic={onTriggerHaptic}
+                audio={audio}
+                tunerOpen={carRadioOpen}
+                onToggleTuner={() => setCarRadioOpen((open) => !open)}
+              />
+            ) : (
+              <VillaHudDock
+                view={view}
+                place={
+                  snapshot.inYard ? 'yard' : snapshot.place ?? (snapshot.floor === 'upstairs' ? 'loft' : 'shop')
+                }
+                placesOpen={placesOpen}
+                isDarkSky={isDarkSky}
+                glassSurface={glassSurface}
+                pillIdle={pillIdle}
+                pillActive={pillActive}
+                onSelectView={handleSetView}
+                onTogglePlaces={() => {
+                  onTriggerHaptic?.(6);
+                  setPlacesOpen((open) => !open);
+                }}
+                onGoTo={handleGoTo}
+                onSeeCity={() => seeCity(CITY_PLACES[0].id)}
                 onTipBitcoin={() => {
                   setPlacesOpen(false);
                   handleCameraPreset('bitcoin');
                   setBitcoinOpen(true);
                 }}
-            />
+              />
+            )}
           </>
         ) : null}
       </div>

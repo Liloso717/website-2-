@@ -20,6 +20,12 @@ export interface VehicleState {
   speed: number;
   /** Front wheel angle in radians, positive turning right */
   steer: number;
+  /** Exponentially smoothed throttle (-1..1) for progressive launch and braking */
+  smoothThrottle?: number;
+  /** Signed yaw angular velocity d(yaw)/dt in rad/s (negative when turning right forward) */
+  yawRate?: number;
+  /** Longitudinal acceleration in m/s² along the nose (positive = accelerating forward) */
+  longAccel?: number;
 }
 
 export interface VehicleSpec {
@@ -47,38 +53,110 @@ export interface SolidRect {
   z1: number;
 }
 
+export interface DriveBoundary {
+  contains(x: number, z: number): boolean;
+  pushIn(x: number, z: number): { x: number; z: number } | null;
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+const LOW_SPEED_MAX_STEER_TAN = Math.tan(0.64);
+const PREDICATE_SEARCH_RADII = [0.04, 0.1, 0.2, 0.35, 0.55, 0.85, 1.25, 1.8, 2.5, 3.6];
+const PREDICATE_RING_SAMPLES = 24;
+
+function applyDeadzone(v: number, dz: number): number {
+  const av = Math.abs(v);
+  if (av <= dz) return 0;
+  return Math.sign(v) * ((av - dz) / (1 - dz));
+}
+
+function isDriveBoundary(
+  area: SolidRect[] | ((x: number, z: number) => boolean) | DriveBoundary
+): area is DriveBoundary {
+  return typeof area === 'object' && !Array.isArray(area) && typeof area.contains === 'function' && typeof area.pushIn === 'function';
+}
 
 /** One step of driving. Mutates and returns the state. */
 export function stepVehicle(state: VehicleState, spec: VehicleSpec, input: DriveInput, dt: number): VehicleState {
-  const steerInput = clamp(input.steer, -1, 1);
-  const throttle = clamp(input.throttle, -1, 1);
-  // Steering is generous at parking speed and tightens as it goes faster
-  const speedRatio = clamp(Math.abs(state.speed) / spec.maxSpeed, 0, 1);
-  const maxSteer = 0.78 - 0.42 * speedRatio;
-  const steerTarget = steerInput * maxSteer;
-  const steerRate = input.handbrake ? 7 : 5.5;
-  state.steer += clamp(steerTarget - state.steer, -steerRate * dt, steerRate * dt);
-
-  if (throttle > 0.02) {
-    // Gas: from reverse it brakes first, then pulls away
-    const power = state.speed < 0 ? spec.accel * 2.2 : spec.accel * (1 - 0.55 * speedRatio);
-    state.speed += throttle * power * dt;
-  } else if (throttle < -0.02) {
-    const power = state.speed > 0.1 ? spec.accel * 2.4 : spec.accel * 0.55;
-    state.speed += throttle * power * dt;
+  if (dt <= 0) {
+    state.yawRate = 0;
+    state.longAccel = 0;
+    return state;
   }
-  // Rolling drag and engine braking bring it to a stop on their own
-  const drag = input.handbrake ? 3.2 : 0.55;
-  state.speed -= state.speed * Math.min(1, drag * dt * 0.45);
-  if (Math.abs(throttle) <= 0.02 && Math.abs(state.speed) < 0.12) state.speed = 0;
-  state.speed = clamp(state.speed, -spec.maxReverse, spec.maxSpeed);
 
+  const rawSteer = applyDeadzone(clamp(input.steer, -1, 1), 0.06);
+  const rawThrottle = applyDeadzone(clamp(input.throttle, -1, 1), 0.04);
+
+  // Progressive steering curve: fine lane control near center, full lock at full deflection
+  const steerShaped = Math.sign(rawSteer) * (0.35 * Math.abs(rawSteer) + 0.65 * rawSteer * rawSteer);
+
+  // Smooth speed-sensitive steering lock bounded by a sporty lateral-acceleration envelope
+  const absSpeed = Math.abs(state.speed);
+  const latLimit = input.handbrake ? 20 : 15;
+  const latWheelbase = latLimit * Math.max(0.5, spec.wheelbase);
+  const maxTan = (LOW_SPEED_MAX_STEER_TAN * latWheelbase) / Math.hypot(latWheelbase, LOW_SPEED_MAX_STEER_TAN * absSpeed * absSpeed);
+  const maxSteer = Math.atan(maxTan);
+  const steerTarget = steerShaped * maxSteer;
+
+  // Frame-rate independent exponential steering damping: weighted turn-in, crisp self-centering / counter-steer
+  const returningOrCounter =
+    Math.abs(steerTarget) < Math.abs(state.steer) ||
+    steerTarget * state.steer < 0;
+  const baseSteerRate = returningOrCounter ? 10.5 : 6.5;
+  const steerRate = input.handbrake ? baseSteerRate * 1.2 : baseSteerRate;
+  state.steer += (steerTarget - state.steer) * (1 - Math.exp(-steerRate * dt));
+  if (Math.abs(steerTarget) < 1e-4 && Math.abs(state.steer) < 1e-4) {
+    state.steer = 0;
+  }
+
+  // Exponentially smoothed throttle for progressive launch and braking
+  const prevSmoothThrottle = state.smoothThrottle ?? 0;
+  const throttleReleasing =
+    Math.abs(rawThrottle) < Math.abs(prevSmoothThrottle) ||
+    rawThrottle * prevSmoothThrottle < 0;
+  const throttleRate = throttleReleasing ? 10.5 : 8.5;
+  let smoothThrottle = prevSmoothThrottle + (rawThrottle - prevSmoothThrottle) * (1 - Math.exp(-throttleRate * dt));
+  if (rawThrottle === 0 && Math.abs(smoothThrottle) < 0.004) smoothThrottle = 0;
+  state.smoothThrottle = smoothThrottle;
+
+  const prevSpeed = state.speed;
+  const speedRatio = clamp(absSpeed / Math.max(0.1, spec.maxSpeed), 0, 1);
+  if (smoothThrottle > 0.004) {
+    // Gas: from reverse it brakes first, then pulls away
+    const power = state.speed < -0.05 ? spec.accel * 2.2 : spec.accel * (1 - 0.52 * speedRatio);
+    state.speed += smoothThrottle * power * dt;
+  } else if (smoothThrottle < -0.004) {
+    const power = state.speed > 0.05 ? spec.accel * 2.4 : spec.accel * 0.55;
+    state.speed += smoothThrottle * power * dt;
+  }
+
+  // Frame-rate independent exponential aerodynamic/engine drag plus gentle rolling friction to glide cleanly to 0
+  const dragRate = input.handbrake ? 1.85 : 0.28;
+  state.speed *= Math.exp(-dragRate * dt);
+  if (rawThrottle === 0 || input.handbrake) {
+    const rollingDecel = input.handbrake ? 4.5 : 0.65;
+    const drop = rollingDecel * dt;
+    if (Math.abs(state.speed) <= drop) {
+      state.speed = 0;
+    } else {
+      state.speed -= Math.sign(state.speed) * drop;
+    }
+  }
+  state.speed = clamp(state.speed, -spec.maxReverse, spec.maxSpeed);
+  state.longAccel = (state.speed - prevSpeed) / dt;
+
+  // Bicycle kinematics: forward is (sin yaw, cos yaw); in Three.js (+Y up), screen-right is
+  // forward x up = (-cos yaw, 0, sin yaw), so turning right (steer > 0) MUST decrease yaw.
   if (Math.abs(state.speed) > 0.001) {
-    const turn = (state.speed / spec.wheelbase) * Math.tan(state.steer);
-    state.yaw += turn * dt * (input.handbrake ? 1.35 : 1);
-    state.x += Math.sin(state.yaw) * state.speed * dt;
-    state.z += Math.cos(state.yaw) * state.speed * dt;
+    const turn = (state.speed / spec.wheelbase) * Math.tan(state.steer) * (input.handbrake ? 1.25 : 1);
+    const yawRate = -turn;
+    const midYaw = state.yaw + yawRate * dt * 0.5;
+    state.yaw += yawRate * dt;
+    state.x += Math.sin(midYaw) * state.speed * dt;
+    state.z += Math.cos(midYaw) * state.speed * dt;
+    state.yawRate = yawRate;
+  } else {
+    state.yawRate = 0;
   }
   return state;
 }
@@ -98,6 +176,132 @@ function inAnyRect(x: number, z: number, rects: SolidRect[], shrink: number): bo
 }
 
 /**
+ * Applies a boundary push-back vector to the vehicle, killing only the normal
+ * velocity component heading into the wall/curb and nudging yaw gently on shallow grazes.
+ */
+function applyBoundaryPush(
+  state: VehicleState,
+  spec: VehicleSpec,
+  circle: { x: number; z: number },
+  pushX: number,
+  pushZ: number,
+  allowYawAlign: boolean
+): number {
+  const pushLen = Math.hypot(pushX, pushZ);
+  if (pushLen < 1e-6) return 0;
+
+  state.x += pushX;
+  state.z += pushZ;
+  circle.x += pushX;
+  circle.z += pushZ;
+
+  const nx = pushX / pushLen;
+  const nz = pushZ / pushLen;
+  const fx = Math.sin(state.yaw);
+  const fz = Math.cos(state.yaw);
+  const into = fx * nx + fz * nz;
+
+  if (state.longAccel !== undefined && state.longAccel * into < 0) {
+    state.longAccel *= Math.max(0, 1 - Math.abs(into));
+  }
+
+  if (state.speed * into < 0) {
+    const absInto = Math.abs(into);
+    const impact = Math.abs(state.speed * into);
+
+    // Gentle yaw-alignment nudge on shallow grazes so the car glides along curbs instead of snagging
+    if (allowYawAlign && absInto > 0.01 && absInto < 0.75 && Math.abs(state.speed) > 0.3) {
+      const cross = fz * nx - fx * nz;
+      if (Math.abs(cross) > 0.1) {
+        const dir = Math.sign(state.speed);
+        const angleToWall = Math.asin(Math.min(1, absInto));
+        const align = Math.min(
+          angleToWall,
+          0.08,
+          (pushLen / Math.max(1, spec.wheelbase)) * 0.95
+        );
+        state.yaw += Math.sign(dir * cross) * align;
+      }
+    }
+
+    // Kill the normal kinetic-energy component heading into the wall/curb while preserving tangential slide
+    state.speed *= Math.max(0, 1 - absInto * absInto * 0.85);
+    if (Math.abs(state.speed) < 0.12 && absInto > 0.45) {
+      state.speed = 0;
+    }
+    return impact;
+  }
+  return 0;
+}
+
+/** Fallback nearest-point search for an arbitrary drivable-area predicate */
+function findNearestInPredicate(
+  cx: number,
+  cz: number,
+  contains: (x: number, z: number) => boolean
+): { x: number; z: number } | null {
+  for (let ri = 0; ri < PREDICATE_SEARCH_RADII.length; ri += 1) {
+    const radius = PREDICATE_SEARCH_RADII[ri];
+    let sumX = 0;
+    let sumZ = 0;
+    let count = 0;
+    const hits: { dx: number; dz: number }[] = [];
+    for (let k = 0; k < PREDICATE_RING_SAMPLES; k += 1) {
+      const a = (k / PREDICATE_RING_SAMPLES) * Math.PI * 2;
+      const dx = Math.sin(a);
+      const dz = Math.cos(a);
+      if (contains(cx + dx * radius, cz + dz * radius)) {
+        sumX += dx;
+        sumZ += dz;
+        count += 1;
+        hits.push({ dx, dz });
+      }
+    }
+    if (count === 0) continue;
+
+    // Average all valid directions on the first hit ring to approximate the true inward normal
+    let dirX = hits[0].dx;
+    let dirZ = hits[0].dz;
+    const sumLen = Math.hypot(sumX, sumZ);
+    if (sumLen > 1e-4) {
+      dirX = sumX / sumLen;
+      dirZ = sumZ / sumLen;
+    }
+
+    // If the averaged direction itself isn't valid (e.g. narrow notch), snap to the closest valid sample
+    if (!contains(cx + dirX * radius, cz + dirZ * radius)) {
+      let bestDot = -Infinity;
+      for (const h of hits) {
+        const d = h.dx * dirX + h.dz * dirZ;
+        if (d > bestDot) {
+          bestDot = d;
+          dirX = h.dx;
+          dirZ = h.dz;
+        }
+      }
+    }
+
+    // Binary search along the inward ray to place the wheel right on the curb edge
+    let lo = ri > 0 ? PREDICATE_SEARCH_RADII[ri - 1] * 0.5 : 0;
+    let hi = radius;
+    if (lo > 0 && contains(cx + dirX * lo, cz + dirZ * lo)) {
+      hi = lo;
+      lo = 0;
+    }
+    for (let iter = 0; iter < 6; iter += 1) {
+      const mid = (lo + hi) * 0.5;
+      if (contains(cx + dirX * mid, cz + dirZ * mid)) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    return { x: cx + dirX * hi, z: cz + dirZ * hi };
+  }
+  return null;
+}
+
+/**
  * Pushes the vehicle out of solids and back inside the drivable area, sliding
  * along walls. Returns how hard it bumped (0 = nothing, roughly the speed
  * that was killed), so the caller can thud and buzz.
@@ -106,12 +310,13 @@ export function resolveVehicleCollision(
   state: VehicleState,
   spec: VehicleSpec,
   solids: SolidRect[],
-  area: SolidRect[] | ((x: number, z: number) => boolean)
+  area: SolidRect[] | ((x: number, z: number) => boolean) | DriveBoundary
 ): number {
   let bump = 0;
   const r = spec.halfWidth;
   for (let pass = 0; pass < 3; pass += 1) {
     let pushed = false;
+    const allowYawAlign = pass === 0;
     for (const c of circleHits(state, spec)) {
       for (const s of solids) {
         const nearX = clamp(c.x, s.x0, s.x1);
@@ -138,74 +343,54 @@ export function resolveVehicleCollision(
           pushX = exits[0][1] * exits[0][0];
           pushZ = exits[0][2] * exits[0][0];
         }
-        state.x += pushX;
-        state.z += pushZ;
-        c.x += pushX;
-        c.z += pushZ;
         pushed = true;
-        // Kill the speed heading into the wall, keep the slide along it
-        const fx = Math.sin(state.yaw);
-        const fz = Math.cos(state.yaw);
-        const pushLen = Math.hypot(pushX, pushZ) || 1;
-        const into = (fx * pushX + fz * pushZ) / pushLen;
-        if (state.speed * into < 0) {
-          bump = Math.max(bump, Math.abs(state.speed * into));
-          state.speed *= 1 - Math.abs(into) * 0.92;
-          if (Math.abs(state.speed) < 0.15) state.speed = 0;
-        }
+        bump = Math.max(bump, applyBoundaryPush(state, spec, c, pushX, pushZ, allowYawAlign));
       }
     }
-    // Drivable area: both axle circles have to stay on the grounds.
-    // In Nashville the area is a street network, checked by a predicate instead
-    // of rects; a wheel off the road is pulled back the way it came.
-    if (typeof area === 'function') {
+
+    // Drivable area: both axle circles have to stay on the grounds or street network.
+    if (isDriveBoundary(area)) {
+      for (const c of circleHits(state, spec)) {
+        if (area.contains(c.x, c.z)) continue;
+        const best = area.pushIn(c.x, c.z);
+        if (!best) continue;
+        const pushX = best.x - c.x;
+        const pushZ = best.z - c.z;
+        if (Math.hypot(pushX, pushZ) <= 1e-6) continue;
+        pushed = true;
+        bump = Math.max(bump, applyBoundaryPush(state, spec, c, pushX, pushZ, allowYawAlign));
+      }
+    } else if (typeof area === 'function') {
       for (const c of circleHits(state, spec)) {
         if (area(c.x, c.z)) continue;
-        // Nearest spot back on the road, searched in rings round the wheel
+        const best = findNearestInPredicate(c.x, c.z, area);
+        if (!best) continue;
+        const pushX = best.x - c.x;
+        const pushZ = best.z - c.z;
+        if (Math.hypot(pushX, pushZ) <= 1e-6) continue;
+        pushed = true;
+        bump = Math.max(bump, applyBoundaryPush(state, spec, c, pushX, pushZ, allowYawAlign));
+      }
+    } else {
+      const shrink = r * 0.55;
+      for (const c of circleHits(state, spec)) {
+        if (inAnyRect(c.x, c.z, area, shrink)) continue;
+        // Pull the whole vehicle toward the nearest allowed spot for this circle
         let best: { x: number; z: number } | null = null;
-        for (let radius = 0.3; radius <= 3.6 && !best; radius += 0.3) {
-          for (let k = 0; k < 16; k += 1) {
-            const a = (k / 16) * Math.PI * 2;
-            const px = c.x + Math.sin(a) * radius;
-            const pz = c.z + Math.cos(a) * radius;
-            if (area(px, pz)) { best = { x: px, z: pz }; break; }
+        let bestDist = Infinity;
+        for (const rect of area) {
+          const px = clamp(c.x, rect.x0 + shrink, rect.x1 - shrink);
+          const pz = clamp(c.z, rect.z0 + shrink, rect.z1 - shrink);
+          const d = Math.hypot(px - c.x, pz - c.z);
+          if (d < bestDist) {
+            bestDist = d;
+            best = { x: px, z: pz };
           }
         }
-        if (!best) continue;
-        state.x += best.x - c.x;
-        state.z += best.z - c.z;
-        c.x = best.x;
-        c.z = best.z;
-        pushed = true;
-        bump = Math.max(bump, Math.abs(state.speed) * 0.7);
-        state.speed *= 0.3;
-        if (Math.abs(state.speed) < 0.15) state.speed = 0;
-      }
-      if (!pushed) break;
-      continue;
-    }
-    for (const c of circleHits(state, spec)) {
-      if (inAnyRect(c.x, c.z, area, r * 0.55)) continue;
-      // Pull the whole vehicle toward the nearest allowed spot for this circle
-      let best: { x: number; z: number } | null = null;
-      let bestDist = Infinity;
-      for (const rect of area) {
-        const shrink = r * 0.55;
-        const px = clamp(c.x, rect.x0 + shrink, rect.x1 - shrink);
-        const pz = clamp(c.z, rect.z0 + shrink, rect.z1 - shrink);
-        const d = Math.hypot(px - c.x, pz - c.z);
-        if (d < bestDist) {
-          bestDist = d;
-          best = { x: px, z: pz };
+        if (best && bestDist > 1e-5) {
+          pushed = true;
+          bump = Math.max(bump, applyBoundaryPush(state, spec, c, best.x - c.x, best.z - c.z, allowYawAlign));
         }
-      }
-      if (best && bestDist > 0.0001) {
-        state.x += best.x - c.x;
-        state.z += best.z - c.z;
-        pushed = true;
-        bump = Math.max(bump, Math.abs(state.speed) * 0.7);
-        state.speed *= 0.35;
-        if (Math.abs(state.speed) < 0.15) state.speed = 0;
       }
     }
     if (!pushed) break;

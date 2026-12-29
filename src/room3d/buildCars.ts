@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildCarInterior } from './buildCarInterior';
 import { buildDually } from './buildDually';
 import { DEEPER, TRUCK } from './houseSize';
 import { standIn } from './detailedRooms';
@@ -32,27 +33,6 @@ function makeWheel(radius: number, width: number, rimColor: number): THREE.Group
   hub.rotation.z = Math.PI / 2;
   wheel.add(hub);
 
-  return wheel;
-}
-
-
-/** A steering wheel in front of the driver, turned by the driving code */
-function steeringWheel(x: number, y: number, z: number): THREE.Group {
-  const wheel = new THREE.Group();
-  wheel.position.set(x, y, z);
-  wheel.rotation.x = -0.42;
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.17, 0.022, 8, 24),
-    new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.55 })
-  );
-  wheel.add(rim);
-  const spoke = new THREE.Mesh(
-    new THREE.BoxGeometry(0.3, 0.035, 0.03),
-    new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.4, metalness: 0.4 })
-  );
-  wheel.add(spoke);
-  wheel.userData.steeringWheel = true;
-  wheel.userData.noJoin = true;
   return wheel;
 }
 
@@ -198,8 +178,10 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   });
 
   standIn('outside', ...maybach.children);
-  // Not a stand-in: the detailed car has no steering wheel of its own, so this one stays
-  maybach.add(steeringWheel(-0.32, 0.72, 0.3));
+  // Not a stand-in: the detailed car has no cabin interior of its own, so this stays visible
+  const maybachInterior = buildCarInterior('Maybach Two-Tone');
+  maybach.add(maybachInterior.group);
+  maybach.userData.carInterior = maybachInterior;
   const mBeam = new THREE.PointLight(0xfff0cc, 0, 5.5, 1.7);
   mBeam.position.set(0, 0.5, 2.25);
   maybach.add(mBeam);
@@ -329,7 +311,9 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   });
 
   standIn('outside', ...supercar.children);
-  supercar.add(steeringWheel(-0.3, 0.5, 0.28));
+  const supercarInterior = buildCarInterior('Turquoise Supercar');
+  supercar.add(supercarInterior.group);
+  supercar.userData.carInterior = supercarInterior;
   const scBeam = new THREE.PointLight(0xdff8ff, 0, 5.5, 1.7);
   scBeam.position.set(0, 0.42, 2.15);
   supercar.add(scBeam);
@@ -344,7 +328,9 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   // =========================================================
   const dually = buildDually({ glass: tintedGlassMat, chrome: chromeMat, head: mHeadMat, tail: mTailMat });
   dually.position.set(TRUCK.x, 0.1, TRUCK.z - DEEPER); // all of the cars are that much further on
-  dually.add(steeringWheel(-0.34, 1.28, 0.52));
+  const duallyInterior = buildCarInterior('Lifted Dually');
+  dually.add(duallyInterior.group);
+  dually.userData.carInterior = duallyInterior;
   const truckBeam = new THREE.PointLight(0xfff0cc, 0, 6.5, 1.7);
   truckBeam.position.set(0, 1.05, 2.6);
   dually.add(truckBeam);
