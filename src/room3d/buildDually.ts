@@ -169,6 +169,8 @@ export function buildDually({ glass, chrome, head, tail }: DuallyOptions): THREE
       lug.rotation.x = a;
       g.add(lug);
     }
+    g.userData.wheel = { front: z > 0, radius: R };
+    g.userData.noJoin = true;
     truck.add(g);
   };
   [-1, 1].forEach((s) => {

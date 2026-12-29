@@ -24,6 +24,10 @@ export interface GarageHandle {
   group: THREE.Group;
   /** What Biggs walks round */
   obstacles: THREE.Object3D[];
+  /** Parts that move, which must not be joined with the rest of the house */
+  moving: THREE.Object3D[];
+  /** Rolls the glass door up: 0 shut, 1 open */
+  setDoorOpen: (amount: number) => void;
 }
 
 const FLOOR = 0.06;
@@ -88,8 +92,12 @@ export function buildGarage(mats: GarageMaterials, walls: THREE.Group): GarageHa
   });
   const doorW = GARAGE_DOOR.x1 - GARAGE_DOOR.x0;
   const doorX = (GARAGE_DOOR.x0 + GARAGE_DOOR.x1) / 2;
-  for (let i = 0; i <= 5; i += 1) bar(doorW, i % 5 ? 0.07 : 0.12, 0.07, doorX, 0.09 + (i / 5) * (GARAGE_DOOR.top - 0.14), z1 - 0.02);
-  for (let i = 0; i <= 4; i += 1) bar(i % 4 ? 0.06 : 0.12, GARAGE_DOOR.top, 0.07, GARAGE_DOOR.x0 + (i / 4) * doorW, GARAGE_DOOR.top / 2, z1 - 0.02);
+  // The door itself, on its own so it can roll up when he drives out
+  const doorSteel = new Joiner();
+  const doorBar = (w: number, h: number, d: number, x: number, y: number, z: number) =>
+    doorSteel.add(place(new THREE.BoxGeometry(w, h, d), x, y, z), ink);
+  for (let i = 0; i <= 5; i += 1) doorBar(doorW, i % 5 ? 0.07 : 0.12, 0.07, doorX, 0.09 + (i / 5) * (GARAGE_DOOR.top - 0.14), z1 - 0.02);
+  for (let i = 0; i <= 4; i += 1) doorBar(i % 4 ? 0.06 : 0.12, GARAGE_DOOR.top, 0.07, GARAGE_DOOR.x0 + (i / 4) * doorW, GARAGE_DOOR.top / 2, z1 - 0.02);
   // Its rails
   [GARAGE_DOOR.x0 - 0.1, GARAGE_DOOR.x1 + 0.1].forEach((x) => {
     bar(0.05, GARAGE_DOOR.top + 0.2, 0.05, x, GARAGE_DOOR.top / 2, z1 - 0.22);
@@ -102,7 +110,12 @@ export function buildGarage(mats: GarageMaterials, walls: THREE.Group): GarageHa
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(doorW, GARAGE_DOOR.top), mats.glass);
   pane.position.set(doorX, GARAGE_DOOR.top / 2, z1 + 0.02);
   pane.renderOrder = 2;
-  walls.add(pane);
+  const doorGroup = new THREE.Group();
+  const doorMesh = new THREE.Mesh(doorSteel.build(), paint);
+  doorMesh.castShadow = doorMesh.receiveShadow = true;
+  doorMesh.userData.navPassable = true;
+  doorGroup.add(doorMesh, pane);
+  walls.add(doorGroup); // with the walls, so cutaway takes it too
 
   // ---------- what's in it ----------
   const kit = new Joiner();
@@ -266,5 +279,12 @@ export function buildGarage(mats: GarageMaterials, walls: THREE.Group): GarageHa
   shade.group.userData.navPassable = true;
   group.add(shade.group);
 
-  return { group, obstacles };
+  return {
+    group,
+    obstacles,
+    moving: [doorGroup],
+    setDoorOpen: (amount) => {
+      doorGroup.position.y = Math.min(1, Math.max(0, amount)) * (GARAGE_DOOR.top - 0.12);
+    },
+  };
 }

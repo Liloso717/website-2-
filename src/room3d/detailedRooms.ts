@@ -81,7 +81,16 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
     scene: null as THREE.Object3D | null,
     simple: standIns.flatMap(({ root, pieces }) => {
       const mine = pieces.get(area);
-      return mine ? [joinPieces(root, mine)] : [];
+      if (!mine) return [];
+      // A drivable car's pieces join under the car itself, so its simple body travels with it
+      const byRoot = new Map<THREE.Object3D, THREE.Object3D[]>();
+      mine.forEach((piece) => {
+        let at: THREE.Object3D | null = piece;
+        while (at && !at.userData.driveVehicle) at = at.parent;
+        const joinRoot = at ?? root;
+        byRoot.set(joinRoot, [...(byRoot.get(joinRoot) ?? []), piece]);
+      });
+      return [...byRoot.entries()].map(([joinRoot, group]) => joinPieces(joinRoot, group));
     }) as JoinedPieces[],
   }));
 

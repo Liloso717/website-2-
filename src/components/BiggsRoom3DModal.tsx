@@ -1258,6 +1258,7 @@ export function BiggsRoom3DModal({
       runtimeSync,
       onStateChange: (next) => setSnapshot(next),
       onToast: (msg) => pushToast(msg),
+      onDriveBump: () => onTriggerHaptic?.(28),
       onDrank: (asked) => {
         // Straight from what's saved: a job may have used some since this scene was set up
         const res = drinkForEnergy(loadCareer());
@@ -2473,7 +2474,9 @@ export function BiggsRoom3DModal({
             className={`border rounded-full px-3.5 py-1.5 text-[11px] font-medium shadow-md ${glassSurface}`}
           >
             {toast ??
-              (isClothingHudVisible
+              (snapshot.driving
+                ? `Driving the ${snapshot.driving.name} · stick steers, up gas, down brake/reverse`
+                : isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
                 ? 'Stick walks, drag to look around, tap up high for choices'

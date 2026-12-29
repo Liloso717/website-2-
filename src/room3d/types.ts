@@ -155,6 +155,8 @@ export interface RoomSceneStateSnapshot {
   tryingOnItemId?: string | null;
   focusedPropLabel?: string | null;
   isDancing?: boolean;
+  /** The car he's driving, and how fast, or null on foot */
+  driving?: { name: string; speedMph: number } | null;
 }
 
 export interface PlayerOverheadScreenAnchor {
