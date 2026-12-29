@@ -3298,6 +3298,12 @@ export default function App() {
   useEffect(() => {
     if (isPlaying) stopStation();
   }, [isPlaying]);
+  // The radio lives in the 3D house only (Mike: no radio widget on the
+  // home screen), so leaving the house turns the station off — nothing
+  // keeps playing invisibly, and it never autoplays on the way back in
+  useEffect(() => {
+    if (activeModal !== 'room' && radioStation) stopStation();
+  }, [activeModal, radioStation]);
 
   const togglePlayMusic = useCallback(
     (e?: React.MouseEvent | React.TouchEvent) => {
@@ -5697,7 +5703,8 @@ export default function App() {
         </Suspense>
       )}
 
-      <StationPlayer inHouse={activeModal === 'room'} covered={activeModal === 'room' && roomPanelOpen} />
+      {/* RADIO — 3D HOUSE ONLY, never on the home screen */}
+      {activeModal === 'room' && <StationPlayer inHouse covered={roomPanelOpen} />}
       {/* CLASSIC IPOD — 3D HOUSE ONLY, never on the home screen */}
       {ipodDeferredReady && (
         <React.Suspense fallback={null}>
