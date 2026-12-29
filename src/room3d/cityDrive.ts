@@ -131,6 +131,19 @@ export const CITY_CONNECTORS: CitySegment[] = [
   bridge([515, 69], [540, 58], 8, 0, 0, 0),
   bridge([373, 433], [384, 448], 8, 0, 0, 0),
   bridge([579, 109], [618, 58], 8, 0, 0, 0),
+  // Murfreesboro Pike, diagonal off the East Bank grid toward the airport
+  bridge([774, -98], [880, -175], 9, 0, 0, 0),
+  bridge([880, -175], [940, -215], 9, 0, 0, 0),
+  // Airport west loop, with spurs in to the terminal drive at both ends
+  bridge([940, -140], [940, -370], 8, 0, 0, 0),
+  bridge([940, -140], [985, -140], 7, 0, 0, 0),
+  bridge([940, -370], [985, -370], 7, 0, 0, 0),
+  // Terminal drive, tied back to the loop north and south
+  bridge([982, -160], [982, -350], 6, 0, 0, 0),
+  bridge([940, -160], [982, -160], 7, 0, 0, 0),
+  bridge([940, -350], [982, -350], 7, 0, 0, 0),
+  // Parking spur west from the loop, past the garages
+  bridge([940, -255], [875, -255], 7, 0, 0, 0),
 ];
 
 function segmentDistance(r: number, o: number, seg: CitySegment): { dist: number; along: number; length: number } {
