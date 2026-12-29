@@ -419,16 +419,16 @@ export interface CarBay {
  * for the showcase, and the valet clears it to here on first use.
  */
 export const CAR_BAYS: Record<string, CarBay> = {
-  'Lifted Dually': { x: -10.65, z: 11.1, yaw: 0.45 },
-  'Maybach Two-Tone': { x: -6.12, z: 10.32, yaw: 0.52 },
-  'Turquoise Supercar': { x: 0.6, z: 10.75, yaw: 0.58 },
+  'Lifted Dually': { x: -10.65, z: 10.25, yaw: 0.45 },
+  'Maybach Two-Tone': { x: -6.12, z: 9.47, yaw: 0.52 },
+  'Turquoise Supercar': { x: 0.6, z: 9.9, yaw: 0.58 },
 };
 
 /** Spare bays if a car's own is taken */
 export const SPARE_BAYS: CarBay[] = [
-  { x: -3.4, z: 11.3, yaw: 0.4 },
-  { x: 3.6, z: 11.0, yaw: 0.5 },
-  { x: -10.65, z: 8.9, yaw: 0.2 },
+  { x: -3.4, z: 10.45, yaw: 0.4 },
+  { x: 3.6, z: 10.15, yaw: 0.5 },
+  { x: -10.65, z: 8.05, yaw: 0.2 },
 ];
 
 /** Where a valet-parked car waits in Nashville, on the riverfront drive */
@@ -439,6 +439,19 @@ export const CITY_SPARE_BAYS: CarBay[] = [
   { x: 36, z: 30, yaw: Math.PI / 2 },
   { x: 12, z: 30, yaw: Math.PI / 2 },
 ];
+
+/**
+ * Valet pickup: where the chosen car is brought to Biggs, on the forecourt
+ * in front of the garage door, nose to the garage (yaw π) so hopping in and
+ * rolling straight onto the platform needs no manoeuvring from him at all.
+ */
+export const PICKUP_SPOT: CarBay = { x: -9.3, z: 8.8, yaw: Math.PI };
+
+/** On the elevator platform, nose to the house; the platform turntables it round on the ride */
+export const PLATFORM_SPOT: CarBay = { x: -9.28, z: 3.35, yaw: Math.PI };
+
+/** Out of the tunnel in Nashville, on the riverfront drive, nose to the street */
+export const CITY_EXIT_SPOT: CarBay = { x: -9.28, z: 30, yaw: 0 };
 
 export interface ValetRun {
   /** Waypoints still to drive through, last one is the bay */
@@ -468,19 +481,29 @@ export function planValet(state: VehicleState, bay: CarBay): ValetRun {
   const fx = Math.sin(bay.yaw);
   const fz = Math.cos(bay.yaw);
   if (state.y < -10) {
-    if (state.z < 28) path.push({ x: -9.28, z: 30 });
+    // Out of the tunnel first — unless the bay IS the tunnel mouth (city
+    // exit spot), where that waypoint made the car loop back on itself
+    if (state.z < 28 && Math.hypot(bay.x + 9.28, bay.z - 30) > 3) path.push({ x: -9.28, z: 30 });
     path.push({ x: bay.x - fx * 2.2, z: bay.z - fz * 2.2 });
   } else {
-    if (state.z < 8.6 && state.x < -6.4) {
+    const inGarage = state.z < 8.6 && state.x < -6.4;
+    if (inGarage) {
       // In the garage or its doorway: centre up on the platform line, then out
       if (state.z < 7.4 && (Math.abs(state.x - VALET_DOOR.x) > 0.5 || state.z < 2.2)) {
         path.push({ x: VALET_DOOR.x, z: 3.35 });
       }
       path.push({ ...VALET_DOOR });
+      // Coming out to face the garage again (pickup spot): loop wide west
+      // so the car arrives lined up instead of snap-turning at the end
+      if (fz < -0.9 && bay.z > 8.6) path.push({ x: -10.3, z: 10.2 });
     }
-    // Forecourt lane south of the parked row, then line up on the bay heading
-    const pre = { x: Math.max(-10.9, bay.x - fx * 1.6), z: bay.z - fz * 1.6 };
-    path.push({ x: pre.x, z: Math.min(pre.z, 8.85) });
+    // Forecourt lane south of the parked row, then line up on the bay
+    // heading. Already out on the forecourt, the lane point only made the
+    // car double-reverse, so it's skipped there.
+    const pre = { x: Math.max(-10.9, bay.x - fx * 1.2), z: bay.z - fz * 1.2 };
+    if (state.z <= 8.85 && !(fz < -0.9 && bay.z > 8.6)) {
+      path.push({ x: pre.x, z: Math.min(pre.z, 8.85) });
+    }
     path.push(pre);
   }
   path.push({ x: bay.x, z: bay.z });
@@ -576,8 +599,8 @@ export function stepValet(
   while (state.yaw > Math.PI) state.yaw -= Math.PI * 2;
   while (state.yaw < -Math.PI) state.yaw += Math.PI * 2;
   state.steer = Math.max(-0.6, Math.min(0.6, -turnRate * 0.55));
-  const paceCap = state.y < -10 ? 7 : 2.6;
-  let pace = Math.min(paceCap, (last ? 0.3 : 0.45) + gap * (state.y < -10 ? 0.75 : 0.5));
+  const paceCap = state.y < -10 ? 8 : 3.6;
+  let pace = Math.min(paceCap, (last ? 0.45 : 0.7) + gap * (state.y < -10 ? 0.9 : 0.75));
   pace *= Math.max(0.28, 1 - Math.abs(dyaw) * 0.5);
   if (creepPast) pace = Math.min(pace, 0.8);
   state.speed += (pace - state.speed) * Math.min(1, dt * (pace < state.speed ? 3.5 : 2.2));

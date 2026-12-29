@@ -24,7 +24,7 @@ const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; 
   // The shop, plus the UGC studio and garage on the left and the backyard, reached by the strip of floor behind the stairs.
   // Out front is the driveway and forecourt only: no street round the house,
   // the garage car elevator takes him down to Nashville.
-  downstairs: { x0: -12.3, x1: 7.0, z0: YARD_EDGE_Z, z1: 12.45, y: 0.06 },
+  downstairs: { x0: -12.3, x1: 7.0, z0: YARD_EDGE_Z, z1: 11.55, y: 0.06 },
   // The loft, plus the museum on the left, reached by the strip of floor behind the stairs or the doorway further on
   upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4 + DEEPER, y: 3.6 },
   // All of the roof, the deck and the gravel round it, a step short of the edge
@@ -60,15 +60,15 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [TRUCK.x + 1.4, TRUCK.x + 1.85, GARAGE.z0, GARAGE.z0 + 1.15],
     // Out front: planters, cars, mailbox and signs
     ...FRONT_POTS.x.map((x): [number, number, number, number] => [x - 0.24, x + 0.24, FRONT_POTS.z - 0.24, FRONT_POTS.z + 0.24]),
-    [-7.6, -4.85, 2.6 + DEEPER, 5.95 + DEEPER],
-    [-0.75, 1.85, 3.1 + DEEPER, 6.3 + DEEPER],
+    [-7.6, -4.85, 1.75 + DEEPER, 5.1 + DEEPER],
+    [-0.75, 1.85, 2.25 + DEEPER, 5.45 + DEEPER],
     [2.3, 2.7, 5.35 + DEEPER, 5.75 + DEEPER],
     [4.85, 6.1, 3.0 + DEEPER, 3.65 + DEEPER],
     [4.9, 7, 5.3 + DEEPER, 6.5 + DEEPER],
     ...YARD_SOLID, // back wall, and the cover in the yard
     // Beyond the grounds is void, and the garage's west wall
     [-12.5, -11.72, -40, 7.38],
-    [7.02, 7.4, -40, 12.6],
+    [7.02, 7.4, -40, 11.7],
   ],
   upstairs: [
     [STAIRWELL.x0, STAIRWELL.x1, STAIRWELL.z0, STAIRWELL.z1], // stairwell

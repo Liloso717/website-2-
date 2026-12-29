@@ -822,7 +822,7 @@ export function BiggsRoom3DModal({
   const promptRef = useRef<HTMLDivElement | null>(null);
   const lastPromptLabelRef = useRef<string | null>(null);
   const lastPromptUiRef = useRef<string>('');
-  const [promptUi, setPromptUi] = useState<{ label: string; secondary: string | null; disabled: boolean } | null>(null);
+  const [promptUi, setPromptUi] = useState<{ label: string; secondary: string | null; disabled: boolean; choices: string[] | null } | null>(null);
   const hasPrompt = promptUi !== null;
   const [toast, setToast] = useState<string | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
@@ -1494,12 +1494,12 @@ export function BiggsRoom3DModal({
         const el = promptRef.current;
         if (el && prompt) el.style.transform = `translate3d(${prompt.x.toFixed(1)}px, ${prompt.y.toFixed(1)}px, 0)`;
         lastPromptLabelRef.current = prompt?.label ?? null;
-        const key = prompt ? `${prompt.label}|${prompt.secondary ?? ''}|${prompt.disabled ? 1 : 0}` : '';
+        const key = prompt ? `${prompt.label}|${prompt.secondary ?? ''}|${prompt.disabled ? 1 : 0}|${(prompt.choices ?? []).join(',')}` : '';
         if (key !== lastPromptUiRef.current) {
           lastPromptUiRef.current = key;
           setPromptUi(
             prompt
-              ? { label: prompt.label, secondary: prompt.secondary ?? null, disabled: Boolean(prompt.disabled) }
+              ? { label: prompt.label, secondary: prompt.secondary ?? null, disabled: Boolean(prompt.disabled), choices: prompt.choices ?? null }
               : null
           );
         }
@@ -2425,7 +2425,25 @@ export function BiggsRoom3DModal({
         }}
       >
         {promptUi && (
-          <div key={promptUi.disabled ? 'status' : promptUi.secondary ? 'dual' : 'single'} className="villa-prompt-in flex items-center gap-2 w-max">
+          <div key={promptUi.choices ? 'choices' : promptUi.disabled ? 'status' : promptUi.secondary ? 'dual' : 'single'} className="villa-prompt-in flex flex-col items-center gap-2 w-max -translate-x-1/2">
+            {promptUi.choices && (
+              <div className="flex items-center gap-2">
+                {promptUi.choices.map((choice, i) => (
+                  <button
+                    key={choice}
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic?.(10);
+                      controllerRef.current?.usePromptChoice(i);
+                    }}
+                    className="pointer-events-auto min-h-[52px] min-w-[92px] px-4 py-2 rounded-2xl bg-[#0C3A3D]/95 text-white text-sm font-extrabold whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4)] border border-white/25 active:scale-95 transition-transform cursor-pointer"
+                  >
+                    {choice}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={promptUi.disabled}
@@ -2457,6 +2475,7 @@ export function BiggsRoom3DModal({
                 {promptUi.secondary}
               </button>
             )}
+            </div>
           </div>
         )}
       </div>

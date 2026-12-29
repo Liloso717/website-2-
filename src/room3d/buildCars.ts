@@ -62,7 +62,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   // detailed car from scripts/house/build_cars.py, as does the supercar below.
   // =========================================================
   const maybach = new THREE.Group();
-  maybach.position.set(-6.12, 0.02, 4.32);
+  maybach.position.set(-6.12, 0.02, 3.47);
   maybach.rotation.y = 0.52;
   maybach.userData.carName = 'Maybach Two-Tone';
 
@@ -198,7 +198,7 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   // Parked foreground-center on cobblestone driveway with clean gap (IMG_4312!)
   // =========================================================
   const supercar = new THREE.Group();
-  supercar.position.set(0.6, 0.02, 4.75);
+  supercar.position.set(0.6, 0.02, 3.9);
   supercar.rotation.y = 0.58;
   supercar.userData.carName = 'Turquoise Supercar';
 
