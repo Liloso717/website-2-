@@ -108,6 +108,8 @@ export function wallPieces(wall: Opening, openings: Opening[]): Opening[] {
 
 /** Where he sits on the edge of the roof, over the front of the house: the middle of the seat, and its edge */
 export const LEDGE = { x: -2.15, z: 2.3 + DEEPER, y: 7.16 };
+/** The viewer on the front edge, next to him on his seat, and which way it's turned */
+export const SCOPE = { x: -3.55, y: 7.125, z: 2.3 + DEEPER - 0.5, turn: 0.03 };
 /** Up on the roof: the deck's floor, the hatch the steps come up through, and the steps from the loft */
 export const ROOF = {
   y: 7.18,

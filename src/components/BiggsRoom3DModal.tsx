@@ -166,7 +166,9 @@ import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { BitcoinTipSheet } from './room/BitcoinTipSheet';
 import { VillaAdSheet } from './room/VillaAdSheet';
 import { HouseMenuSheet } from './room/HouseMenuSheet';
+import { CitySheet } from './room/CitySheet';
 import { GlobeSheet } from './room/GlobeSheet';
+import { CITY_PLACES } from '../room3d/city/places';
 import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
 import { StationList } from './music/StationList';
 import { StationSlot } from './music/StationPlayer';
@@ -551,6 +553,9 @@ export function BiggsRoom3DModal({
   /** The city the tour globe is turned to, or the tour map on his wall is in on. Empty for the whole map, null when neither's open */
   const [globeAt, setGlobeAt] = useState<string | null>(null);
   const [placesOn, setPlacesOn] = useState<'globe' | 'map'>('globe');
+  /** What the telescope on the roof is on, or null when nobody's looking through it */
+  const [cityAt, setCityAt] = useState<string | null>(null);
+  const [cityNight, setCityNight] = useState(false);
   const [tourPins, setTourPins] = useState<StickyNotePin[]>([]);
   const tourPinsRef = useRef(tourPins);
   tourPinsRef.current = tourPins;
@@ -572,6 +577,18 @@ export function BiggsRoom3DModal({
     setGlobeAt(null);
     if (placesOn === 'map') controllerRef.current?.leaveMap();
     else controllerRef.current?.leaveGlobe();
+  };
+  const setCityRoom = useCallback((room: number | null) => controllerRef.current?.setCityRoom(room), []);
+  const seeCity = (id: string) => {
+    onTriggerHaptic?.(8);
+    setPlacesOpen(false);
+    setCityAt(id);
+    setCityNight(controllerRef.current?.seeCity(id) ?? false);
+  };
+  const leaveCity = () => {
+    onTriggerHaptic?.(6);
+    setCityAt(null);
+    controllerRef.current?.leaveCity();
   };
   const [btcPrice, setBtcPrice] = useState<BtcPrice | null>(null);
   const openBooking = (folderId: BookMeGroupId, sponsorPlacement?: string) => {
@@ -740,14 +757,14 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || squadBattleOpen || ironMeridianOpen;
   const panelOpenRef = useRef(isPanelOpen);
   panelOpenRef.current = isPanelOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = closet !== null || showtime !== null || isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = closet !== null || showtime !== null || isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -1381,6 +1398,13 @@ export function BiggsRoom3DModal({
         setGlobeAt(first);
         if (first) controllerRef.current?.showOnGlobe(first);
       },
+      onOpenCity: () => {
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setActiveAudioDevice(null);
+        setBiggsMenu(null);
+        seeCity(CITY_PLACES[0].id);
+      },
       onOpenMap: (placeId) => {
         onTriggerHaptic?.(8);
         playIpodSound('select');
@@ -1984,6 +2008,7 @@ export function BiggsRoom3DModal({
         else if (houseMenuOpen) setHouseMenuOpen(false);
         else if (libraryAt !== null) closeLibrary();
         else if (globeAt !== null) leaveGlobe();
+        else if (cityAt !== null) leaveCity();
         else if (squadBattleOpen) closeSquadBattle();
         else if (ironMeridianOpen) closeIronMeridian();
         else if (careerTab) setCareerTab(null);
@@ -2377,7 +2402,7 @@ export function BiggsRoom3DModal({
           setCareerTab(tab);
         };
 
-        if (quickBooking || closet || showtime) return null; // these have their own way out, and this would sit on his head
+        if (quickBooking || closet || showtime || cityAt !== null) return null; // these have their own way out, and this would sit on his head
         return (
           <VillaTopHud
             statusText={snapshot.statusText}
@@ -2853,7 +2878,7 @@ export function BiggsRoom3DModal({
               controllerRef.current?.putAwayBookingFolder();
             }}
           />
-        ) : !hudHidden && activeAudioDevice !== 'ipod' ? (
+        ) : !hudHidden && activeAudioDevice !== 'ipod' && cityAt === null ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
             {snapshot.inYard && !snapshot.studioSet && !placesOpen && (
@@ -2950,6 +2975,7 @@ export function BiggsRoom3DModal({
                 setPlacesOpen((open) => !open);
               }}
               onGoTo={handleGoTo}
+              onSeeCity={() => seeCity(CITY_PLACES[0].id)}
                 onTipBitcoin={() => {
                   setPlacesOpen(false);
                   handleCameraPreset('bitcoin');
@@ -3103,6 +3129,7 @@ export function BiggsRoom3DModal({
           hudHidden ||
             libraryAt !== null ||
             globeAt !== null ||
+            cityAt !== null ||
             closet ||
             showtime ||
             dressUp ||
@@ -3265,6 +3292,24 @@ export function BiggsRoom3DModal({
           }
           onShowDate={renderDayNote ? (dateKey) => setDayNote(dateKey) : undefined}
           onClose={leaveGlobe}
+        />
+      )}
+
+      {/* NASHVILLE — out over the city from the telescope on the roof */}
+      {cityAt !== null && (
+        <CitySheet
+          placeId={cityAt}
+          onPick={seeCity}
+          night={cityNight}
+          onNight={(night) => {
+            onTriggerHaptic?.(6);
+            setCityNight(night);
+            controllerRef.current?.setCityNight(night);
+          }}
+          onTurn={(dx, dy) => controllerRef.current?.turnCity(dx, dy)}
+          onZoom={(factor) => controllerRef.current?.zoomCity(factor)}
+          onRoom={setCityRoom}
+          onClose={leaveCity}
         />
       )}
 

@@ -26,6 +26,7 @@ interface HallMaterials {
   gold: THREE.Material;
   glow: THREE.Material;
   plaster: THREE.Material;
+  floor: THREE.Material;
 }
 
 /** Room names over the doorways: what's through it, where, and which way the sign faces (0 is the driveway) */
@@ -62,7 +63,7 @@ const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: 
 const COLS = 2;
 
 /** The entry hall, the front door that opens into it, the walkway up to that, and a name over every doorway in the house. */
-export function buildEntryHall({ black, gold, glow, plaster }: HallMaterials): EntryHallHandle {
+export function buildEntryHall({ black, gold, glow, plaster, floor }: HallMaterials): EntryHallHandle {
   const group = new THREE.Group();
   const solid = new Joiner();
   const lit = new Joiner();
@@ -83,13 +84,7 @@ export function buildEntryHall({ black, gold, glow, plaster }: HallMaterials): E
   const stone = tint(0xd9d3c7);
 
   // ---------- the hall ----------
-  for (let z = HALL.z0; z < HALL.z1 - 0.01; z += 0.5)
-    for (let x = HALL.x0; x < HALL.x1 - 0.01; x += 0.5) {
-      const w = Math.min(0.5, HALL.x1 - x);
-      const d = Math.min(0.5, HALL.z1 - z);
-      const dark = (Math.round((x - HALL.x0) / 0.5) + Math.round((z - HALL.z0) / 0.5)) % 2;
-      box(w - 0.006, 0.05, d - 0.006, x + w / 2, 0.035, z + d / 2, dark ? tint(0x155a55, 0.9 + rand() * 0.2) : tint(0xf0eadc, 0.94 + rand() * 0.08), 0);
-    }
+  add(new THREE.BoxGeometry(HALL.x1 - HALL.x0, 0.05, HALL.z1 - HALL.z0), floor, midX, 0.035, midZ);
   add(new THREE.BoxGeometry(HALL.x1 - HALL.x0, 3.1, 0.05), plaster, midX, 1.6, HALL.z0 - 0.02);
   // A long runner from the door
   box(1.5, 0.014, 3.3, FRONT_DOOR.x, 0.068, 4.1, tint(0x0f3732), 0.004);

@@ -17,6 +17,8 @@ import type { BiggsPost } from './socialScreens';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
 import { buildSkyline } from './buildSkyline';
+import { CITY_PLACES, type CityPlace } from './city/places';
+import { STREET } from './city/shaders';
 import { createVillaTextures } from './textures';
 import { BODY, HEADING, siteFonts } from './wallPictures';
 import type { VillaAd, VillaAdSpaceId } from './adSpaces';
@@ -50,7 +52,7 @@ import type { IpodColorTheme } from '../utils/ipodColors';
 import { LOFT_SOFA, SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, GARAGE, GLOBE, LEDGE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
+import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -216,6 +218,17 @@ export interface VillaSceneController {
   /** Pixels of the screen left above the panel, or null when it isn't over the globe */
   setGlobeRoom: (room: number | null) => void;
   leaveGlobe: () => void;
+  /** Out over the city to that place, as if through the telescope on the roof. True if it's dark out */
+  seeCity: (placeId: string) => boolean;
+  /** Pushed round by a finger, in pixels */
+  turnCity: (dx: number, dy: number) => void;
+  /** Closer in above 1 */
+  zoomCity: (factor: number) => void;
+  /** Lit up after dark, or by day. The house goes back to its own time when it's left */
+  setCityNight: (night: boolean) => void;
+  /** Pixels of the screen left above the panel, or null when it isn't over the city */
+  setCityRoom: (room: number | null) => void;
+  leaveCity: () => void;
   /** In on a city on his tour map, or back to the whole map for null */
   showOnMap: (placeId: string | null) => void;
   /** Pushed along by a finger, in pixels */
@@ -285,6 +298,8 @@ export interface VillaSceneOptions {
   onOpenLibrary?: (index: number) => void;
   /** Biggs is going to the tour globe, to that place on it if one was picked */
   onOpenGlobe?: (placeId: string | null) => void;
+  /** The telescope on the roof was tapped */
+  onOpenCity?: () => void;
   /** A city was tapped on his tour map, or the map itself */
   onOpenMap?: (placeId: string | null) => void;
   /** The course is open in his hands, and has this many pages. Null once it's back on the shelf */
@@ -1365,7 +1380,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   camera.zoom = startPreset.zoom ?? 1;
   camera.updateProjectionMatrix();
 
-  const fpCamera = new THREE.PerspectiveCamera(56, initAspect, 0.025, 700);
+  const fpCamera = new THREE.PerspectiveCamera(56, initAspect, 0.025, 6000);
   // Subtle near-field fill light active only in 1st-person POV so close-up hands, watch, iPod LCD & locker details gleam
   const fpDetailLight = new THREE.PointLight(0xfff5e6, 0, 2.6, 2);
   scene.add(fpDetailLight);
@@ -1712,7 +1727,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** What he's doing on it: `step` counts through its moves, then stays at the end */
   let act: { set: StudioSet; step: number; t: number; from: THREE.Vector3; fromYaw: number; since: number; /** How far down the river */ drifted?: number } | null = null;
   /** On the roof and on his feet, free to walk about: where he's been sent, if anywhere, and whether he sits down there */
-  let roofWalk: { route: NavPoint[]; then: 'stand' | 'sit' | 'ledge' | 'bar' } | null = null;
+  let roofWalk: { route: NavPoint[]; then: 'stand' | 'sit' | 'ledge' | 'bar' | 'scope' } | null = null;
   /** Sitting on the front edge of the roof, not the sofa */
   let onLedge = false;
   /** What he does once he's up the steps */
@@ -2253,6 +2268,104 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const x = GLOBE.x + 0.2;
     spCamPos.set(x, 5.22, GLOBE.z - away);
     spLookTarget.set(x - (viewW - across) / 2 / pixelsPerMetre, GLOBE.y + 0.05 - (viewH / 2 - (top + tall / 2)) / pixelsPerMetre, GLOBE.z);
+  }
+
+  /** Out over Nashville, as if through the telescope: where, how far it's been turned by hand, and how far along the flight there is */
+  let cityVisit: { place: CityPlace; yaw: number; pitch: number; zoom: number; still: number; t: number; seconds: number; back: ShowroomPovMode } | null = null;
+  let cityRoom: number | null = null;
+  let cityNight: boolean | null = null;
+  const calmMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const cityFrom = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), fov: 52 };
+  const cityEye = new THREE.Vector3();
+  const cityTo = new THREE.Vector3();
+  const cityTurn = new THREE.Quaternion();
+  /** He's by the telescope when it's used from the roof */
+  const SCOPE_SIDE: NavPoint = { x: SCOPE.x, z: SCOPE.z - 0.62 };
+
+  /** What time it looks like outside, which can be switched from up there without the house changing */
+  const timeOut = () => {
+    const slot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+    if (cityNight === null) return slot;
+    return cityNight ? 'night' : slot === 'night' ? 'afternoon' : slot;
+  };
+
+  function seeCity(placeId: string) {
+    const place = CITY_PLACES.find(({ id }) => id === placeId) ?? CITY_PLACES[0];
+    if (cityVisit?.place === place) return timeOut() === 'night';
+    if (!cityVisit) {
+      const back = povMode;
+      const fromHouse = !isPerspectivePov();
+      if (fromHouse) applyPovMode('second-person', false);
+      cityVisit = { place, yaw: 0, pitch: 0, zoom: 1, still: 0, t: 0, seconds: 0, back };
+      if (fromHouse) {
+        // From just over the front of the roof
+        fpCamera.position.set(SCOPE.x, SCOPE.y + 1.6, SCOPE.z + 0.6);
+        fpCamera.lookAt(SCOPE.x, SCOPE.y - 2, SCOPE.z + 60);
+      }
+      if (onRoof() && act?.set === 'roof') walkRoofTo(SCOPE_SIDE, 'scope');
+    }
+    cityFrom.at.copy(fpCamera.position);
+    cityFrom.turn.copy(fpCamera.quaternion);
+    cityFrom.fov = fpCamera.fov;
+    const [r, up, o] = place.from;
+    const far = cityFrom.at.distanceTo(cityEye.set(-r, STREET + up, o));
+    Object.assign(cityVisit, { place, yaw: 0, pitch: 0, zoom: 1, still: 0, t: 0, seconds: calmMotion ? 0.01 : THREE.MathUtils.clamp(1.3 + far / 700, 1.4, 3) });
+    emitStateSnapshot(true);
+    return timeOut() === 'night';
+  }
+
+  function leaveCity() {
+    if (!cityVisit) return;
+    const { back } = cityVisit;
+    cityVisit = null;
+    cityRoom = cityNight = null;
+    if (back !== 'third-person') glideFromHere();
+    else applyPovMode(back, false);
+    emitStateSnapshot(true);
+  }
+
+  /** What the finger adds to where it's looking. The slow sway starts again from there */
+  const citySway = () => (cityVisit && !calmMotion ? Math.sin(cityVisit.still * 0.15) * 0.15 : 0);
+  function turnCity(dx: number, dy: number) {
+    if (!cityVisit || cityVisit.t < 0.6) return;
+    cityVisit.yaw = THREE.MathUtils.clamp(cityVisit.yaw + citySway() - dx * 0.0042, -1.25, 1.25);
+    cityVisit.pitch = THREE.MathUtils.clamp(cityVisit.pitch + dy * 0.003, -0.5, 0.6);
+    cityVisit.still = 0;
+  }
+
+  function frameCity(dt: number) {
+    if (!cityVisit) return;
+    const { place, zoom } = cityVisit;
+    cityVisit.t = Math.min(1, cityVisit.t + dt / cityVisit.seconds);
+    if (cityVisit.t >= 1) cityVisit.still += dt;
+    const [tr, tup, to] = place.to;
+    const [fr, fup, fo] = place.from;
+    cityTo.set(-tr, STREET + tup, to);
+    cityEye.set(-fr, STREET + fup, fo).sub(cityTo);
+    const away = cityEye.length() * zoom;
+    const yaw = Math.atan2(cityEye.x, cityEye.z) + cityVisit.yaw + citySway();
+    const pitch = THREE.MathUtils.clamp(Math.asin(cityEye.y / cityEye.length()) + cityVisit.pitch, 0.04, 1.3);
+    cityEye.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(away).add(cityTo);
+    // On a tall screen the view's taller too, so as much fits across it
+    const wide = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(20)) / getAspect()));
+    const fov = THREE.MathUtils.clamp(Math.max(place.lens, wide), 34, 74);
+    const e = cityVisit.t * cityVisit.t * (3 - 2 * cityVisit.t);
+    fpCamera.fov = THREE.MathUtils.lerp(cityFrom.fov, fov, e);
+    // There's nothing close by out there, and what's far off sorts itself out better this way
+    fpCamera.near = THREE.MathUtils.lerp(0.05, 1.5, Math.min(1, e * 5));
+    fpCamera.clearViewOffset();
+    fpCamera.updateProjectionMatrix();
+    // Up over whatever's in the way, then down to it
+    fpCamera.position.lerpVectors(cityFrom.at, cityEye, e);
+    fpCamera.position.y += Math.sin(Math.PI * e) * Math.min(150, cityFrom.at.distanceTo(cityEye) * 0.2);
+    fpCamera.lookAt(cityTo);
+    // In the middle of what the panel leaves
+    const lower = (viewH - Math.max(cityRoom ?? viewH * 0.7, viewH * 0.3)) / 2;
+    fpCamera.rotateX(-Math.atan((2 * lower * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2))) / viewH));
+    if (cityVisit.t < 1) {
+      cityTurn.copy(fpCamera.quaternion);
+      fpCamera.quaternion.copy(cityFrom.turn).slerp(cityTurn, THREE.MathUtils.smoothstep(cityVisit.t, 0, 0.55));
+    }
   }
 
   /** Up close to the tour map on his wall: the city it's in on, or null for all of it */
@@ -2955,7 +3068,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   }
 
-  function walkRoofTo(spot: NavPoint, then: 'stand' | 'sit' | 'ledge' | 'bar' = 'stand') {
+  function walkRoofTo(spot: NavPoint, then: 'stand' | 'sit' | 'ledge' | 'bar' | 'scope' = 'stand') {
     const offSeat = seat?.spot.from;
     seat = seatNext = null;
     satDown = false;
@@ -3009,6 +3122,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (povMode === 'third-person') triggerCameraPreset(onLedge ? 'ledge' : 'roof');
     } else {
       if (roofWalk.then === 'bar') arrivalFacingY = Math.PI / 2; // to the counter
+      if (roofWalk.then === 'scope') arrivalFacingY = 0; // to the view
       biggs.playClip('window', 0.28);
       if (menuNext) {
         menuNext = false;
@@ -3550,8 +3664,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     new THREE.Vector3(ROOF.steps.x, ROOF.y, ROOF.steps.head),
     new THREE.Vector3(ROOF.hatch.x1 + 0.28, ROOF.y - 0.01, ROOF.steps.head)
   );
-  /** On a flight of steps by the joystick, how far up it he is, and how far from the middle of it */
-  let onSteps: { way: Steps; at: number; lane: number } | null = null;
+  /**
+   * On a flight of steps by the joystick, how far up it he is, and how far from the middle of it. `heading` is 1 on his
+   * way up and -1 on his way down, for as long as the stick's held where it was then, at `stick`
+   */
+  let onSteps: { way: Steps; at: number; lane: number; heading: number; stick: number } | null = null;
   /** The house's stairs are wide enough to walk up either side of */
   const STAIR_LANE = STAIRS.wide / 2 - 0.28;
 
@@ -4627,7 +4744,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Out back, the house's own things are behind a wall */
   const inReach = () =>
     onRoof() && act?.set === 'roof'
-      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaAction === 'bar') // the rooms are under his feet
+      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'city') // the rooms are under his feet
       : yardInView()
       ? tappable().filter((o) => OUT_BACK.includes(o.userData.villaAction as string))
       : tappable().filter((o) => o.userData.villaAction !== 'patio');
@@ -4649,6 +4766,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Steps to the roof deck', 'Up to the roof deck', studioStand('roof'), [ROOF.steps.x + 0.1, 5.55, ROOF.steps.foot - 0.3]],
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
+      ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, SCHEDULE_WALL.calendarZ - 0.485]],
       ['globe', 'Tour globe', 'Spin the tour globe', new THREE.Vector3(GLOBE.x + 0.86, UPPER_Y, GLOBE.z - 0.6), [GLOBE.x, GLOBE.y + GLOBE.r + 0.26, GLOBE.z]],
@@ -4709,6 +4827,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       libraryVisit !== 'now' &&
       !globeVisit &&
       !mapVisit &&
+      !cityVisit &&
       !portrait &&
       !pendingPickup &&
       !biggs.isReaching() &&
@@ -5082,6 +5201,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'frontDoor'
         | 'roof'
         | 'bar'
+        | 'city'
         | 'tv'
         | 'museumBench'
         | 'library'
@@ -5217,6 +5337,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (rawAction === 'bar') {
         if (atBar()) options.onOpenHouseMenu?.();
         else goToRoof('menu');
+        return true;
+      }
+      if (rawAction === 'city') {
+        options.onOpenCity?.();
         return true;
       }
       if (rawAction === 'frontDoor') {
@@ -5710,7 +5834,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const targetSunPos = new THREE.Vector3(-9, 19, 14);
 
   function updateEnvironment(dt: number, elapsed: number) {
-    const slot = timeMode === 'live' ? resolveLiveTimeSlot(new Date()) : timeMode;
+    const slot = timeOut();
     const pal = TIME_PALETTES[slot];
 
     const isRain = weatherMode === 'rain';
@@ -5803,7 +5927,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     cars.headlightSpots.forEach((sp) => {
       sp.intensity = pal.carLightsOn || flashPulse > 1 ? 3.6 : 0;
     });
-    if (isMobile) {
+    if (isMobile && !cityVisit) {
       // Every lamp is worked out for every pixel, so phones only pay for the outdoor ones after dark
       villa.exteriorLights.forEach((l) => (l.visible = pal.carLightsOn));
       cars.headlightSpots.forEach((l) => (l.visible = pal.carLightsOn));
@@ -5838,6 +5962,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       lerpRate
     );
     starField.rotation.y += dt * 0.008;
+    // Up close the city's sky has its own
+    starField.visible = !isPerspectivePov();
 
     cloudGroup.visible = isCloudy || isRain;
     if (cloudGroup.visible) {
@@ -6171,13 +6297,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (povMode !== 'first-person') slideTo(at.x + Math.sin(yaw) * step, at.z + Math.cos(yaw) * step);
   }
 
-  /** Pushed at the first step of a flight, from either end of it. Nothing happens just for being near. */
-  function stepsAhead(yaw: number): typeof onSteps {
+  /**
+   * Pushed at the first step of a flight, from either end of it. Nothing happens just for being near. Through his own eyes
+   * he's stopped a step short of what's in front of him, so it's that much further off.
+   */
+  function stepsAhead(yaw: number): Pick<NonNullable<typeof onSteps>, 'way' | 'at' | 'lane'> | null {
     const { x, z } = biggs.root.position;
     const north = -Math.cos(yaw);
+    const short = povMode === 'first-person' ? 0.35 : 0;
     if (onRoof()) {
       const hatch = ROOF_STEPS.points[ROOF_STEPS.points.length - 1];
-      return x < hatch.x + 0.1 && Math.abs(z - hatch.z) < 0.4 && Math.sin(yaw) < -0.7 ? { way: ROOF_STEPS, at: ROOF_STEPS.length, lane: 0 } : null;
+      return x < hatch.x + 0.1 + short && Math.abs(z - hatch.z) < 0.4 && Math.sin(yaw) < -0.7 ? { way: ROOF_STEPS, at: ROOF_STEPS.length, lane: 0 } : null;
     }
     const lane = x - sx;
     const onLane = THREE.MathUtils.clamp(lane, -STAIR_LANE, STAIR_LANE);
@@ -6189,12 +6319,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (Math.abs(lane) < STAIRS.wide / 2 && z > stz - 0.75 && z < stz - 0.1 && north < -0.55) return { way: HOUSE_STAIRS, at: HOUSE_STAIRS.length, lane: onLane };
     const first = ROOF_STEPS.points[0];
     const reached = first.z - z;
-    if (Math.abs(x - first.x) < 0.5 && reached > 0.03 && reached < 0.6 && north > 0.65) return { way: ROOF_STEPS, at: reached, lane: 0 };
+    if (Math.abs(x - first.x) < 0.5 && reached > 0.03 - short && reached < 0.6 && north > 0.65) return { way: ROOF_STEPS, at: Math.max(0.01, reached), lane: 0 };
     return null;
   }
 
-  /** Up or down, for as long as he's pushed that way. Let go and he stands on the step he's on. */
-  function walkSteps(yaw: number, push: number, dt: number) {
+  /** Up or down, for as long as he's pushed that way, round any corners too. Let go and he stands on the step he's on. */
+  function walkSteps(yaw: number, stick: number, push: number, dt: number) {
     if (!onSteps) return;
     const { root } = biggs;
     const { way } = onSteps;
@@ -6207,14 +6337,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const dz = points[i + 1].z - points[i].z;
       return (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / Math.max(0.001, Math.hypot(dx, dz));
     };
-    let along = alongLeg(leg);
-    // At a corner either way on will do
-    if (legEnd - onSteps.at < 1.2 && leg < points.length - 2 && alongLeg(leg + 1) > Math.abs(along)) along = alongLeg(leg + 1);
-    if (onSteps.at - starts[leg] < 0.4 && leg > 0 && -alongLeg(leg - 1) > Math.abs(along)) along = alongLeg(leg - 1);
-    const moving = Math.abs(along) > 0.35;
+    if (onSteps.heading === 0 || Math.abs(shortestAngleDelta(onSteps.stick, stick)) > 0.6) {
+      let along = alongLeg(leg);
+      // Near a corner, the way on the other side of it will do as well
+      if (legEnd - onSteps.at < 1.2 && leg < points.length - 2 && Math.abs(alongLeg(leg + 1)) > Math.abs(along)) along = alongLeg(leg + 1);
+      if (onSteps.at - starts[leg] < 1 && leg > 0 && Math.abs(alongLeg(leg - 1)) > Math.abs(along)) along = alongLeg(leg - 1);
+      onSteps.heading = Math.abs(along) > 0.35 ? Math.sign(along) : 0;
+      onSteps.stick = stick;
+    }
+    const { heading } = onSteps;
+    const moving = heading !== 0;
     const wanted = moving ? 1.55 * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85)) : 0;
     walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, 11, dt);
-    onSteps.at += Math.sign(along) * walkSpeedCurrent * dt;
+    onSteps.at += heading * walkSpeedCurrent * dt;
     // Pushed to the side he goes to that side of them
     if (way === HOUSE_STAIRS) onSteps.lane = THREE.MathUtils.clamp(onSteps.lane + Math.sin(yaw) * push * 1.1 * dt, -STAIR_LANE, STAIR_LANE);
 
@@ -6229,8 +6364,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     currentFloor = 'stairs';
     const flat = Math.abs(points[leg + 1].y - points[leg].y) < 0.1;
     if (moving) {
-      const ahead = Math.sign(along);
-      const face = Math.atan2((points[leg + 1].x - points[leg].x) * ahead, (points[leg + 1].z - points[leg].z) * ahead);
+      const face = Math.atan2((points[leg + 1].x - points[leg].x) * heading, (points[leg + 1].z - points[leg].z) * heading);
       root.rotation.y += shortestAngleDelta(root.rotation.y, face) * Math.min(1, dt * 11);
       biggs.playClip(flat ? 'walk' : 'climb', 0.2);
       biggs.setMotionHints(walkSpeedCurrent / 2.15, 0);
@@ -6515,6 +6649,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function stopSteering() {
     steering = false;
     steerYawHeld = false;
+    if (onSteps) onSteps.heading = 0;
     showroomFocusHoldTimer = 30; // stays where he was put for a while
     showroomWanderTimer = 0;
     if (waypoints.length > 0) return;
@@ -6565,7 +6700,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         cancelPendingPickup();
         releaseFolder();
         releasePhone();
-        standOnRoof();
+        const { x, z } = biggs.root.position;
+        if (Math.abs(z - ROOF_HATCH.z) < 0.3 && x > ROOF.steps.x - 0.1 && x < ROOF_HATCH.x - 0.02) {
+          // Still between the rails at the top of the steps: he comes out by the way through them
+          endAct();
+          onSteps = { way: ROOF_STEPS, at: ROOF_STEPS.starts[2] + x - ROOF.steps.x, lane: 0, heading: 0, stick: 0 };
+        } else standOnRoof();
         takeTheStick();
       } else {
         startSteering();
@@ -6596,8 +6736,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const yaw = steerYaw - stickAngle;
 
     if (!onSteps) {
-      onSteps = stepsAhead(yaw);
-      if (onSteps?.way === ROOF_STEPS && onRoof()) {
+      const steps = stepsAhead(yaw);
+      onSteps = steps && { ...steps, heading: 0, stick: stickAngle };
+      if (steps?.way === ROOF_STEPS && onRoof()) {
         endAct();
         if (povMode === 'third-person') triggerCameraPreset('upstairs');
       }
@@ -6606,11 +6747,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // The camera behind him swings round as he turns, unless you're turning it yourself. The one in front holds still
     // while he walks, or he'd never get anywhere, and comes round to his face when he stops
     if (povMode === 'second-person' && closeSide === 'behind' && !freeLook && spOrbitFreeYaw !== null && !fpDragActive && performance.now() > userCamNavUntil) {
-      spOrbitFreeYaw += Math.sin(shortestAngleDelta(spOrbitFreeYaw, yaw + Math.PI)) * push * 2.1 * dt;
+      // On the stairs it goes round the corner with them. Not when he's walking towards you
+      const going = onSteps?.heading && joystick.y > 0 ? biggs.root.rotation.y : yaw;
+      spOrbitFreeYaw += Math.sin(shortestAngleDelta(spOrbitFreeYaw, going + Math.PI)) * push * 2.1 * dt;
     }
 
     if (onSteps) {
-      walkSteps(yaw, push, dt);
+      walkSteps(yaw, stickAngle, push, dt);
       return true;
     }
 
@@ -7565,6 +7708,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     frameMap(dt);
     framePortrait(dt);
+    frameCity(dt);
 
     // 5. Update day-night lighting, weather, and throttled HUD snapshot
     updateEnvironment(dt, elapsed);
@@ -8214,6 +8358,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.playClip('window', 0.28);
       emitStateSnapshot(true);
     },
+    seeCity,
+    turnCity,
+    zoomCity: (factor) => {
+      if (cityVisit) cityVisit.zoom = THREE.MathUtils.clamp(cityVisit.zoom / factor, 0.45, 1.7);
+    },
+    setCityNight: (night) => {
+      cityNight = night;
+    },
+    setCityRoom: (room) => {
+      cityRoom = room;
+    },
+    leaveCity,
     showOnMap: (placeId) => {
       if (!mapVisit) return openMap(placeId);
       mapVisit.place = placeId;
