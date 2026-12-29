@@ -30,9 +30,15 @@ float soft(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-// Things further off go the color of the sky at the edge of the world
+// Things further off go the color of the sky at the edge of the world, with a whisper of low river mist
 vec3 hazed(vec3 color, vec3 at) {
-  return mix(color, horizon, 1.0 - exp(-pow(distance(at, cameraPosition) / 1900.0, 1.6)));
+  float dist = distance(at, cameraPosition);
+  float far = 1.0 - exp(-pow(dist / 1900.0, 1.6));
+  float low = 1.0 - smoothstep(${(STREET - 2).toFixed(1)}, ${(STREET + 28).toFixed(1)}, at.y);
+  float drift = soft(at.xz * 0.0045 + vec2(time * 0.012, -time * 0.007));
+  float mist = low * smoothstep(70.0, 620.0, dist) * (0.09 + 0.12 * drift) * mix(0.65, 1.15, lamps);
+  vec3 mistTone = mix(horizon, horizon + sunlight * 0.16, 1.0 - lamps * 0.5);
+  return mix(mix(color, mistTone, clamp(mist, 0.0, 0.36)), horizon, far);
 }
 vec3 lit(vec3 face) {
   return ambient * (0.76 + 0.24 * face.y) + sunlight * max(dot(face, sunway), 0.0);

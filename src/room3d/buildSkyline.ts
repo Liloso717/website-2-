@@ -11,6 +11,10 @@ import { buildBoards } from './city/board';
 import { buildEastBank, CAMPUS, isOpenGround } from './city/eastBank';
 import { buildNorthNashville } from './city/northNashville';
 import { buildTransit } from './city/buildTransit';
+import { buildCityTraffic } from './city/buildTraffic';
+import { buildCityFoliage } from './city/buildFoliage';
+import { buildCityStreetscape } from './city/buildStreetscape';
+import { buildCityPedestrians } from './city/buildPedestrians';
 import { bank, BROADWAY, JEFFERSON, river, WATER, type Spot } from './city/river';
 import { BLOCK, BOARD, BOARD_VERTEX, CITY, CITY_VERTEX, GROUND, HILLS, PLAIN_VERTEX, RIVER_TOP, SKY, SKY_VERTEX, SPAN, STREET, TOWN, TOWN_VERTEX, TREE_VERTEX, TREES } from './city/shaders';
 import { GREEN, Town } from './city/town';
@@ -324,7 +328,24 @@ export function buildSkyline(light = false): SkylineHandle {
   const boat = new THREE.Mesh(boatTown.build(), townSkin);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(4700, 64).rotateX(-Math.PI / 2), material(PLAIN_VERTEX, GROUND));
   const transit = buildTransit();
-  land.add(landmarks, city, grove(near, 1), wood, boat, ground, transit.group, new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD)));
+  const traffic = buildCityTraffic(light);
+  const foliage = buildCityFoliage(town.taken, town.grounds, light);
+  const streetscape = buildCityStreetscape(light);
+  const pedestrians = buildCityPedestrians(light);
+  land.add(
+    landmarks,
+    city,
+    grove(near, 1),
+    wood,
+    boat,
+    ground,
+    transit.group,
+    traffic.group,
+    foliage.group,
+    streetscape.group,
+    pedestrians.group,
+    new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD))
+  );
   land.position.y = STREET;
 
   // ---------- upside down in the river ----------
@@ -380,6 +401,10 @@ export function buildSkyline(light = false): SkylineHandle {
     uniforms.land.value.dispose();
     uniforms.clouds.value.dispose();
     uniforms.board.value.dispose();
+    traffic.dispose();
+    foliage.dispose();
+    streetscape.dispose();
+    pedestrians.dispose();
   });
 
   // The showboat goes up the river past Broadway, out of sight, and round again
@@ -420,6 +445,10 @@ export function buildSkyline(light = false): SkylineHandle {
       uniforms.time.value = performance.now() / 1000;
       sail(uniforms.time.value);
       transit.update(uniforms.time.value);
+      traffic.update(uniforms.time.value, uniforms.lamps.value);
+      foliage.update(uniforms.lamps.value, uniforms.sunlight.value, uniforms.ambient.value);
+      streetscape.update(uniforms.time.value, uniforms.lamps.value);
+      pedestrians.update(uniforms.time.value);
     },
   };
 }

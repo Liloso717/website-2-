@@ -1,0 +1,816 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import * as THREE from 'three';
+import { Joiner, seeded, type Tint } from '../../squads/shapes';
+import { softBox } from '../softBox';
+import { CITY_BRIDGES, CITY_STREET_Y, cityGroundY, isCityDrivable } from '../cityDrive';
+import { DEEPER } from '../houseSize';
+import { JEFFERSON, river, type Spot } from './river';
+
+/**
+ * Nashville street traffic and parked curbside cars, ported from Iron Meridian's
+ * sculpted vertex-colored car style (`saloon`, `estate`, `pickup`).
+ *
+ * Mounted inside `buildSkyline`'s `land` group (which sits at `y = CITY_STREET_Y`):
+ * - `sceneX = -r` (city `right` metres)
+ * - `sceneY = elevationAboveStreet` (`0` on flat streets; `cityGroundY(-r, o + DEEPER) - CITY_STREET_Y` on bridges)
+ * - `sceneZ = o` (city `out` metres)
+ *
+ * Uses 3 instanced meshes sharing 1 `MeshStandardMaterial` (3 draw calls by day) plus
+ * 1 shared instanced night headlight/taillight glow pass when `lamps > 0.15` (<= 4 draw calls total).
+ */
+
+export interface CityTrafficHandle {
+  group: THREE.Group;
+  update: (time: number, lamps: number) => void;
+  dispose: () => void;
+}
+
+type CarKind = 'saloon' | 'estate' | 'pickup';
+const CAR_KINDS: readonly CarKind[] = ['saloon', 'estate', 'pickup'];
+
+// Street grid constants matching `cityDrive.ts`
+const BLOCK = 78;
+const GRID_R = -6; // Broadway
+const GRID_O = 214;
+const LANE_OFFSET = 3.1; // US right-hand traffic lane offset from road centerline
+const CURB_OFFSET = 6.8; // Curbside parallel parking offset on 17m-wide grid streets
+const RIVERFRONT_CURB = 5.6; // Curbside offset on narrower 14m East Bank riverfront drive
+
+// Realistic automotive paint palette (multiplied with white body vertex colors via InstancedMesh)
+const PAINT_PALETTE = [
+  0xeaeef2, // pearl white
+  0xc8cfd6, // metallic silver
+  0x929aa3, // gunmetal gray
+  0x3a4049, // obsidian charcoal
+  0x2c4a6e, // midnight blue
+  0x4a6b88, // slate steel blue
+  0x96272e, // ruby crimson
+  0x6b2830, // deep burgundy
+  0x365745, // forest pine
+  0xbdaea0, // champagne beige
+  0x5e5449, // warm espresso
+  0x70808c, // pewter blue
+  0xa85835, // burnt copper
+  0xd8d1c4, // warm alabaster
+];
+
+const BODY_PAINT: Tint = [1, 1, 1];
+const DARK_TRIM: Tint = [0.04, 0.042, 0.048];
+const TINTED_GLASS: Tint = [0.06, 0.08, 0.105];
+const TIRE_RUBBER: Tint = [0.032, 0.032, 0.036];
+const ALLOY_TRIM: Tint = [0.76, 0.78, 0.82];
+const PLATE_TINT: Tint = [0.82, 0.81, 0.74];
+const HEADLIGHT_DAY: Tint = [2.6, 2.5, 2.25];
+const TAILLIGHT_DAY: Tint = [2.1, 0.18, 0.14];
+const HEADLIGHT_GLOW: Tint = [1.0, 0.94, 0.78];
+const TAILLIGHT_GLOW: Tint = [1.0, 0.12, 0.08];
+
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Builds one sculpted vertex-colored car geometry (`~4.48m long, ~1.78m wide, ~1.42–1.52m tall`)
+ * with nose facing `+Z` local and tires sitting flush on `y = 0`.
+ */
+function createCarGeometry(kind: CarKind, light: boolean): THREE.BufferGeometry {
+  const join = new Joiner();
+  const bevelSegs = light ? 1 : 2;
+  const curveSegs = light ? 6 : 8;
+  const softSteps = 1;
+  const tireTubular = light ? 12 : 16;
+  const tireRadial = light ? 6 : 7;
+
+  const box = (
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    color: Tint,
+    radius = 0
+  ) => {
+    const geo = radius > 0 ? softBox(w, h, d, radius, softSteps) : new THREE.BoxGeometry(w, h, d);
+    geo.translate(x, y, z);
+    join.add(geo, color);
+  };
+
+  const quad = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+    color: Tint
+  ) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)
+    );
+    geo.computeVertexNormals();
+    join.add(geo, color);
+  };
+
+  const bar = (a: [number, number, number], b: [number, number, number], w: number, color: Tint) => {
+    const p = new THREE.Vector3(a[0], a[1], a[2]);
+    const q = new THREE.Vector3(b[0], b[1], b[2]);
+    const delta = q.clone().sub(p);
+    const len = delta.length();
+    const geo = new THREE.BoxGeometry(w, len + 0.05, w);
+    const quat = new THREE.Quaternion().setFromUnitVectors(UP_AXIS, delta.normalize());
+    const mat = new THREE.Matrix4().compose(p.add(q).multiplyScalar(0.5), quat, new THREE.Vector3(1, 1, 1));
+    geo.applyMatrix4(mat);
+    join.add(geo, color);
+  };
+
+  const W = 1.78;
+  const R = 0.34;
+  const AR = 0.41;
+  const A = 1.36;
+  const y0 = 0.27;
+  const belt = kind === 'pickup' ? 0.98 : 0.92;
+  const tail = -2.24;
+  const nose = 2.24;
+
+  // Lower body: side profile extruded across width with semicircular wheel arch cutouts
+  const profile = new THREE.Shape();
+  profile.moveTo(tail + 0.06, y0 + 0.12);
+  profile.lineTo(tail + 0.12, y0);
+  for (const az of [-A, A]) {
+    profile.lineTo(az - AR, y0);
+    profile.absarc(az, R + 0.02, AR, Math.PI + 0.2, -0.2, true);
+    profile.lineTo(az + AR, y0);
+  }
+  profile.lineTo(nose - 0.12, y0);
+  profile.lineTo(nose, y0 + 0.14);
+  profile.quadraticCurveTo(nose + 0.05, 0.62, nose - 0.12, 0.74);
+  profile.quadraticCurveTo(1.7, 0.9, 1.0, belt);
+  if (kind === 'pickup') {
+    profile.lineTo(-0.62, belt);
+    profile.lineTo(-0.62, belt - 0.02);
+    profile.lineTo(tail, belt);
+  } else {
+    profile.lineTo(-1.35, belt + 0.02);
+    profile.quadraticCurveTo(-2.0, belt + 0.02, tail, belt - 0.05);
+  }
+  profile.quadraticCurveTo(tail - 0.05, 0.6, tail + 0.06, y0 + 0.12);
+
+  const body = new THREE.ExtrudeGeometry(profile, {
+    depth: W - 0.16,
+    bevelEnabled: true,
+    bevelSize: 0.05,
+    bevelThickness: 0.08,
+    bevelSegments: bevelSegs,
+    curveSegments: curveSegs,
+  });
+  body.translate(0, 0, -(W - 0.16) / 2);
+  // Rotate so shape +X (nose) aligns with +Z local
+  body.rotateY(-Math.PI / 2);
+  join.add(body, BODY_PAINT);
+
+  // Dark inner chassis visible behind wheel arches
+  box(W - 0.3, 0.3, 4.1, 0, y0 + 0.2, 0, DARK_TRIM);
+
+  // Glasshouse: tapered tinted windows + rounded painted roof + angled painted pillars
+  const glassRange: [[number, number], [number, number]] =
+    kind === 'saloon'
+      ? [
+          [1.02, 0.2],
+          [-0.62, -1.62],
+        ]
+      : kind === 'estate'
+        ? [
+            [1.02, 0.26],
+            [-1.78, -2.12],
+          ]
+        : [
+            [1.0, 0.24],
+            [-0.48, -0.58],
+          ];
+  const top = kind === 'estate' ? 1.5 : kind === 'pickup' ? 1.52 : 1.42;
+  const zf0 = glassRange[0][0];
+  const zf1 = glassRange[0][1];
+  const zr1 = glassRange[1][0];
+  const zr0 = glassRange[1][1];
+  const b0 = W / 2 - 0.07;
+  const b1 = W / 2 - 0.25;
+  const y1 = belt - 0.03;
+
+  // Windshield, rear glass, left and right side windows (all outward-facing normals)
+  quad([-b0, y1, zf0], [b0, y1, zf0], [b1, top, zf1], [-b1, top, zf1], TINTED_GLASS);
+  quad([b0, y1, zr0], [-b0, y1, zr0], [-b1, top, zr1], [b1, top, zr1], TINTED_GLASS);
+  quad([b0, y1, zf0], [b0, y1, zr0], [b1, top, zr1], [b1, top, zf1], TINTED_GLASS);
+  quad([-b0, y1, zr0], [-b0, y1, zf0], [-b1, top, zf1], [-b1, top, zr1], TINTED_GLASS);
+
+  // Painted roof cap
+  const roofLen = zf1 - zr1 + 0.1;
+  box(b1 * 2 + 0.08, 0.09, roofLen, 0, top + 0.01, (zf1 + zr1) / 2, BODY_PAINT, 0.04);
+
+  // Subtle roof rails on estate/SUV
+  if (kind === 'estate') {
+    for (const side of [-1, 1]) {
+      box(0.04, 0.04, roofLen - 0.28, side * (b1 - 0.04), top + 0.07, (zf1 + zr1) / 2, ALLOY_TRIM);
+    }
+  }
+
+  // Pillars, side mirrors, door handles, door seams, headlights, taillights
+  for (const side of [-1, 1]) {
+    bar([side * b0, y1, zf0], [side * b1, top, zf1], 0.075, BODY_PAINT);
+    bar([side * b0, y1, zr0], [side * b1, top, zr1], 0.1, BODY_PAINT);
+    if (kind !== 'pickup') {
+      bar([side * (b0 + 0.004), y1, -0.18], [side * (b1 + 0.004), top, -0.18], 0.07, BODY_PAINT);
+    }
+    if (kind === 'estate') {
+      bar([side * (b0 + 0.004), y1, -1.2], [side * (b1 + 0.004), top, -1.2], 0.08, BODY_PAINT);
+    }
+
+    // Side mirrors and metallic door handles
+    box(0.17, 0.11, 0.1, side * (W / 2 + 0.08), belt + 0.07, 0.72, BODY_PAINT, 0.03);
+    box(0.014, 0.028, 0.16, side * (W / 2 + 0.004), belt - 0.13, 0.02, ALLOY_TRIM);
+    if (kind !== 'pickup') {
+      box(0.014, 0.028, 0.16, side * (W / 2 + 0.004), belt - 0.13, -0.88, ALLOY_TRIM);
+    }
+
+    // Door seam accents
+    const seams = kind === 'pickup' ? [0.86, -0.36] : [0.86, -0.2, -1.0];
+    for (const sz of seams) {
+      box(0.008, belt - y0 - 0.16, 0.014, side * (W / 2 + 0.001), (belt + y0) / 2 + 0.02, sz, DARK_TRIM);
+    }
+
+    // Headlights (+Z) and taillights (-Z)
+    box(0.4, 0.13, 0.12, side * 0.62, 0.665, nose - 0.005, HEADLIGHT_DAY, 0.03);
+    box(0.34, 0.15, 0.08, side * 0.66, 0.73, tail - 0.03, TAILLIGHT_DAY, 0.02);
+  }
+
+  // Front grille, chrome bars, lower intake, bumpers, license plates
+  box(0.8, 0.13, 0.08, 0, 0.65, nose + 0.012, DARK_TRIM);
+  box(0.74, 0.014, 0.09, 0, 0.67, nose + 0.015, ALLOY_TRIM);
+  box(0.74, 0.014, 0.09, 0, 0.63, nose + 0.015, ALLOY_TRIM);
+  box(1.45, 0.15, 0.06, 0, 0.42, nose + 0.03, DARK_TRIM);
+  box(1.72, 0.16, 0.16, 0, 0.4, nose - 0.07, BODY_PAINT, 0.05);
+  box(1.72, 0.18, 0.16, 0, 0.42, tail + 0.05, BODY_PAINT, 0.05);
+  box(0.5, 0.11, 0.02, 0, 0.6, tail - 0.045, PLATE_TINT);
+  box(0.5, 0.1, 0.02, 0, 0.42, nose + 0.05, PLATE_TINT);
+
+  // Pickup truck recessed dark bed, side rails, tailgate cap, rear header bar
+  if (kind === 'pickup') {
+    box(W - 0.26, 0.02, 1.5, 0, belt + 0.022, -1.42, DARK_TRIM);
+    for (const side of [-1, 1]) {
+      box(0.09, 0.06, 1.6, side * (W / 2 - 0.07), belt + 0.03, -1.43, BODY_PAINT);
+    }
+    box(W - 0.1, 0.06, 0.09, 0, belt + 0.03, tail + 0.04, BODY_PAINT);
+    bar([-b1, top, zr1 - 0.08], [b1, top, zr1 - 0.08], 0.05, DARK_TRIM);
+  }
+
+  // 4 sculpted wheels: rubber tire, inner barrel, 5-spoke alloy rim, center hub
+  for (const side of [-1, 1]) {
+    for (const az of [-A, A]) {
+      const cx = side * (W / 2 - 0.13);
+      const tire = new THREE.TorusGeometry(R - 0.09, 0.09, tireRadial, tireTubular);
+      tire.scale(1, 1, 1.25);
+      tire.rotateY(Math.PI / 2);
+      tire.translate(cx, R, az);
+      join.add(tire, TIRE_RUBBER);
+
+      const drum = new THREE.CylinderGeometry(R - 0.12, R - 0.12, 0.13, tireTubular);
+      drum.rotateZ(Math.PI / 2);
+      drum.translate(cx, R, az);
+      join.add(drum, DARK_TRIM);
+
+      for (let s = 0; s < 5; s += 1) {
+        const spoke = new THREE.BoxGeometry(0.03, R - 0.12, 0.058);
+        spoke.translate(0, (R - 0.12) / 2, 0);
+        spoke.rotateX(s * ((Math.PI * 2) / 5));
+        spoke.translate(cx + side * 0.066, R, az);
+        join.add(spoke, ALLOY_TRIM);
+      }
+
+      const hub = new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10);
+      hub.rotateZ(Math.PI / 2);
+      hub.translate(cx + side * 0.07, R, az);
+      join.add(hub, ALLOY_TRIM);
+    }
+  }
+
+  return join.build();
+}
+
+/**
+ * Shared emissive lens geometry for all moving cars' night headlights & taillights.
+ * Rendered with an un-tinted `MeshBasicMaterial({ vertexColors: true })` so headlights
+ * stay crisp warm-white and taillights stay vivid ruby-red regardless of car paint color.
+ */
+function createLightLensGeometry(): THREE.BufferGeometry {
+  const join = new Joiner();
+  for (const side of [-1, 1]) {
+    const head = new THREE.BoxGeometry(0.42, 0.14, 0.05);
+    head.translate(side * 0.62, 0.665, 2.275);
+    join.add(head, HEADLIGHT_GLOW);
+
+    const tail = new THREE.BoxGeometry(0.36, 0.16, 0.05);
+    tail.translate(side * 0.66, 0.73, -2.295);
+    join.add(tail, TAILLIGHT_GLOW);
+  }
+  return join.build();
+}
+
+interface ParkedSpec {
+  r: number;
+  o: number;
+  /** Direction of travel in city (dr, do) — car faces along this direction */
+  dr: number;
+  do_: number;
+  kindIdx: number;
+  colorHex: number;
+  mobile: boolean;
+}
+
+interface RouteDef {
+  /** Start point in city [r, o] on street centerline */
+  a: Spot;
+  /** End point in city [r, o] on street centerline */
+  b: Spot;
+  /** Offset along driver's right (US right-hand lane = +LANE_OFFSET) */
+  laneOffset: number;
+  /** Number of evenly staggered cars in this lane (desktop / mobile) */
+  desktopCount: number;
+  mobileCount: number;
+  /** True if route traverses a bridge deck / ramps and needs ground elevation + pitch */
+  elevated: boolean;
+  /** Base speed in m/s (seeded per lane in 8..16 m/s so same-lane cars never overlap) */
+  speed: number;
+}
+
+interface MovingCar {
+  /** Start and end positions in scene XZ (already shifted into right-hand lane!) */
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  /** Unit forward vector in scene XZ */
+  ux: number;
+  uz: number;
+  /** Route length in metres */
+  length: number;
+  /** Speed in m/s */
+  speed: number;
+  /** Initial phase in [0, 1) */
+  phase: number;
+  /** Whether to query bridge elevation + pitch */
+  elevated: boolean;
+  /** Car geometry bucket (0 = saloon, 1 = estate, 2 = pickup) */
+  kindIdx: number;
+  /** Slot index inside that bucket's InstancedMesh */
+  instanceIdx: number;
+}
+
+/** Checks distance to nearest street grid intersection (`r = -6 + k*78`, `o = 214 + m*78`) */
+function isClearOfIntersections(r: number, o: number, minDist = 14): boolean {
+  const nearestR = GRID_R + Math.round((r - GRID_R) / BLOCK) * BLOCK;
+  const nearestO = GRID_O + Math.round((o - GRID_O) / BLOCK) * BLOCK;
+  const dr = Math.abs(r - nearestR);
+  const do_ = Math.abs(o - nearestO);
+  // If parked along an avenue (near a grid R), check clearance from grid O cross-streets
+  if (dr <= 10 && do_ < minDist) return false;
+  // If parked along a cross-street (near a grid O), check clearance from grid R avenues
+  if (do_ <= 10 && dr < minDist) return false;
+  return true;
+}
+
+/** Keeps the elevator exit tunnel (`r = 9.28, o in [-10, 32]`) completely unobstructed */
+function isClearOfElevator(r: number, o: number): boolean {
+  return !(Math.abs(r - 9.28) < 12 && o > -12 && o < 34);
+}
+
+/** Builds the deterministic curbside parked car list (~28 desktop / ~16 mobile) */
+function buildParkedSpecs(rand: () => number, light: boolean): ParkedSpec[] {
+  const pickKind = () => Math.floor(rand() * 3);
+  const pickColor = () => PAINT_PALETTE[Math.floor(rand() * PAINT_PALETTE.length)];
+
+  const raw: { r: number; o: number; dr: number; do_: number; mobile: boolean }[] = [
+    // Broadway (r = -6, o = 240..600): east curb (+6.8 facing +o) and west curb (-6.8 facing -o)
+    { r: -6 + CURB_OFFSET, o: 248, dr: 0, do_: 1, mobile: true },
+    { r: -6 - CURB_OFFSET, o: 262, dr: 0, do_: -1, mobile: true },
+    { r: -6 + CURB_OFFSET, o: 320, dr: 0, do_: 1, mobile: true },
+    { r: -6 - CURB_OFFSET, o: 342, dr: 0, do_: -1, mobile: false },
+    { r: -6 + CURB_OFFSET, o: 398, dr: 0, do_: 1, mobile: true },
+    { r: -6 - CURB_OFFSET, o: 418, dr: 0, do_: -1, mobile: true },
+    { r: -6 + CURB_OFFSET, o: 476, dr: 0, do_: 1, mobile: false },
+    { r: -6 - CURB_OFFSET, o: 496, dr: 0, do_: -1, mobile: true },
+    { r: -6 + CURB_OFFSET, o: 554, dr: 0, do_: 1, mobile: false },
+    { r: -6 - CURB_OFFSET, o: 576, dr: 0, do_: -1, mobile: false },
+
+    // Downtown avenues (r = -84, 72, 150) on audited building-free mid-blocks
+    { r: -84 + CURB_OFFSET, o: 254, dr: 0, do_: 1, mobile: true },
+    { r: -84 - CURB_OFFSET, o: 318, dr: 0, do_: -1, mobile: false },
+    { r: -84 + CURB_OFFSET, o: 416, dr: 0, do_: 1, mobile: true },
+    { r: -84 - CURB_OFFSET, o: 486, dr: 0, do_: -1, mobile: false },
+    { r: 72 + CURB_OFFSET, o: 476, dr: 0, do_: 1, mobile: true },
+    { r: 72 - CURB_OFFSET, o: 498, dr: 0, do_: -1, mobile: false },
+    { r: 150 - CURB_OFFSET, o: 252, dr: 0, do_: -1, mobile: true },
+    { r: 150 + CURB_OFFSET, o: 408, dr: 0, do_: 1, mobile: false },
+
+    // East Bank riverfront drive (o = 24), clear of elevator exit (r ≈ 9.28) and Arts Center (r = 74..134)
+    { r: -34, o: 24 - RIVERFRONT_CURB, dr: 1, do_: 0, mobile: true },
+    { r: -16, o: 24 + RIVERFRONT_CURB, dr: -1, do_: 0, mobile: false },
+    { r: 38, o: 24 - RIVERFRONT_CURB, dr: 1, do_: 0, mobile: true },
+    { r: 56, o: 24 + RIVERFRONT_CURB, dr: -1, do_: 0, mobile: true },
+
+    // Jefferson Street (r = 1008, o = 850..1420)
+    { r: JEFFERSON + CURB_OFFSET, o: 878, dr: 0, do_: 1, mobile: true },
+    { r: JEFFERSON - CURB_OFFSET, o: 954, dr: 0, do_: -1, mobile: false },
+    { r: JEFFERSON + CURB_OFFSET, o: 1034, dr: 0, do_: 1, mobile: true },
+    { r: JEFFERSON - CURB_OFFSET, o: 1112, dr: 0, do_: -1, mobile: false },
+    { r: JEFFERSON + CURB_OFFSET, o: 1268, dr: 0, do_: 1, mobile: true },
+    { r: JEFFERSON - CURB_OFFSET, o: 1348, dr: 0, do_: -1, mobile: false },
+  ];
+
+  const out: ParkedSpec[] = [];
+  for (const spot of raw) {
+    const kindIdx = pickKind();
+    const colorHex = pickColor();
+    if (light && !spot.mobile) continue;
+    if (!isClearOfElevator(spot.r, spot.o)) continue;
+    if (!isClearOfIntersections(spot.r, spot.o, 14)) continue;
+    if (river(spot.r, spot.o).shore <= 14) continue;
+    if (!isCityDrivable(-spot.r, spot.o + DEEPER, 0.4)) continue;
+    out.push({ ...spot, kindIdx, colorHex });
+  }
+  return out;
+}
+
+/** Helper to trim a bridge segment `a -> b` to parameter range `[t0, t1]` */
+function bridgeSpan(bridgeIdx: number, t0: number, t1: number): [Spot, Spot] {
+  const seg = CITY_BRIDGES[bridgeIdx];
+  const ar = seg.a[0] + (seg.b[0] - seg.a[0]) * t0;
+  const ao = seg.a[1] + (seg.b[1] - seg.a[1]) * t0;
+  const br = seg.a[0] + (seg.b[0] - seg.a[0]) * t1;
+  const bo = seg.a[1] + (seg.b[1] - seg.a[1]) * t1;
+  return [
+    [ar, ao],
+    [br, bo],
+  ];
+}
+
+/** Builds all moving traffic lane routes (~44 desktop / ~24 mobile) */
+function buildRouteDefs(rand: () => number): RouteDef[] {
+  const speed = (lo: number, hi: number) => lo + rand() * (hi - lo);
+  const routes: RouteDef[] = [];
+
+  const twoWay = (
+    a: Spot,
+    b: Spot,
+    desktopEach: number,
+    mobileFwd: number,
+    mobileRev: number,
+    elevated: boolean,
+    loSpeed: number,
+    hiSpeed: number,
+    laneOffset = LANE_OFFSET
+  ) => {
+    routes.push({
+      a,
+      b,
+      laneOffset,
+      desktopCount: desktopEach,
+      mobileCount: mobileFwd,
+      elevated,
+      speed: speed(loSpeed, hiSpeed),
+    });
+    routes.push({
+      a: b,
+      b: a,
+      laneOffset,
+      desktopCount: desktopEach,
+      mobileCount: mobileRev,
+      elevated,
+      speed: speed(loSpeed, hiSpeed),
+    });
+  };
+
+  // 1. Broadway (r = -6, north & south) — 8 desktop / 4 mobile
+  twoWay([-6, 218], [-6, 976], 4, 2, 2, false, 10.5, 13.5);
+
+  // 2. Downtown cross-streets (o = 214, 292, 370, 448, 526, 604) — 10 desktop / 5 mobile
+  twoWay([-130, 214], [148, 214], 1, 1, 0, false, 9.5, 12.5);
+  twoWay([-370, 292], [22, 292], 1, 0, 1, false, 9.5, 12.5);
+  twoWay([-46, 370], [228, 370], 1, 1, 0, false, 9.5, 12.5);
+  routes.push({
+    a: [468, 448],
+    b: [572, 448],
+    laneOffset: LANE_OFFSET,
+    desktopCount: 1,
+    mobileCount: 1,
+    elevated: false,
+    speed: speed(9.5, 12.0),
+  });
+  routes.push({
+    a: [304, 526],
+    b: [568, 526],
+    laneOffset: LANE_OFFSET,
+    desktopCount: 1,
+    mobileCount: 1,
+    elevated: false,
+    speed: speed(10.0, 13.0),
+  });
+  twoWay([-20, 604], [188, 604], 1, 1, 0, false, 9.5, 12.5);
+
+  // 3. Downtown parallel avenues (r = -84, 72, 150, 228) — 6 desktop / 4 mobile
+  twoWay([-84, 638], [-84, 796], 1, 1, 0, false, 10.0, 13.0);
+  twoWay([72, 606], [72, 852], 1, 0, 1, false, 10.0, 13.0);
+  routes.push({
+    a: [150, 342],
+    b: [150, 498],
+    laneOffset: LANE_OFFSET,
+    desktopCount: 1,
+    mobileCount: 1,
+    elevated: false,
+    speed: speed(9.5, 12.5),
+  });
+  routes.push({
+    a: [228, 842],
+    b: [228, 618],
+    laneOffset: LANE_OFFSET,
+    desktopCount: 1,
+    mobileCount: 1,
+    elevated: false,
+    speed: speed(10.0, 13.0),
+  });
+
+  // 4. East Bank riverfront drive (o = 24, clear of elevator exit & Arts Center) & East Bank avenues (o = -20, -98) — 6 desktop / 4 mobile
+  routes.push({
+    a: [24, 24],
+    b: [68, 24],
+    laneOffset: 2.6,
+    desktopCount: 1,
+    mobileCount: 1,
+    elevated: false,
+    speed: speed(8.2, 9.4),
+  });
+  routes.push({
+    a: [-8, 24],
+    b: [-42, 24],
+    laneOffset: 2.6,
+    desktopCount: 1,
+    mobileCount: 0,
+    elevated: false,
+    speed: speed(8.2, 9.4),
+  });
+  twoWay([-184, -20], [-22, -20], 1, 1, 0, false, 9.5, 12.5);
+  routes.push({
+    a: [164, -20],
+    b: [24, -20],
+    laneOffset: LANE_OFFSET,
+    desktopCount: 1,
+    mobileCount: 1,
+    elevated: false,
+    speed: speed(9.5, 12.5),
+  });
+  routes.push({
+    a: [-180, -98],
+    b: [164, -98],
+    laneOffset: LANE_OFFSET,
+    desktopCount: 1,
+    mobileCount: 1,
+    elevated: false,
+    speed: speed(10.5, 13.5),
+  });
+
+  // 5. The 4 road bridges across the Cumberland (CITY_BRIDGES indices 1, 2, 3, 4; skip 0 walking bridge) — 10 desktop / 5 mobile
+  const [b1a, b1b] = bridgeSpan(1, 0.02, 0.98);
+  twoWay(b1a, b1b, 2, 1, 1, true, 12.5, 15.8);
+
+  const [b2a, b2b] = bridgeSpan(2, 0.02, 0.84);
+  twoWay(b2a, b2b, 1, 1, 0, true, 12.0, 15.2);
+
+  const [b3a, b3b] = bridgeSpan(3, 0.02, 0.88);
+  twoWay(b3a, b3b, 1, 0, 1, true, 12.0, 15.2);
+
+  const [b4a, b4b] = bridgeSpan(4, 0.02, 0.98);
+  twoWay(b4a, b4b, 1, 1, 0, true, 12.0, 15.5);
+
+  // 6. Jefferson Street (r = 1008, north of bridge landing) — 4 desktop / 2 mobile
+  twoWay([JEFFERSON, 932], [JEFFERSON, 1408], 2, 1, 1, false, 11.0, 14.2);
+
+  return routes;
+}
+
+/**
+ * Builds Nashville's curbside parked cars and live moving street/bridge traffic.
+ * Pass `light = true` on mobile devices to halve instance counts while keeping all zones active.
+ */
+export function buildCityTraffic(light = false): CityTrafficHandle {
+  const group = new THREE.Group();
+  group.name = 'nashvilleTraffic';
+
+  const rand = seeded(717615);
+
+  // Build 3 sculpted car geometries + 1 shared PBR material (3 draw calls total)
+  const carGeos = CAR_KINDS.map((kind) => createCarGeometry(kind, light));
+  const carMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.34,
+    metalness: 0.25,
+  });
+
+  // Build parked specs and moving car records
+  const parked = buildParkedSpecs(rand, light);
+  const routeDefs = buildRouteDefs(rand);
+
+  // Count instances per car kind bucket (parked first, then moving)
+  const parkedByKind: ParkedSpec[][] = [[], [], []];
+  for (const p of parked) parkedByKind[p.kindIdx].push(p);
+
+  const movingCars: MovingCar[] = [];
+  const movingColors: number[] = [];
+  const movingCountsByKind = [0, 0, 0];
+
+  for (const route of routeDefs) {
+    const count = light ? route.mobileCount : route.desktopCount;
+    if (count <= 0) continue;
+
+    // Scene XZ endpoints of road centerline
+    const cax = -route.a[0];
+    const caz = route.a[1];
+    const cbx = -route.b[0];
+    const cbz = route.b[1];
+    const dx = cbx - cax;
+    const dz = cbz - caz;
+    const length = Math.hypot(dx, dz);
+    if (length < 10) continue;
+
+    const ux = dx / length;
+    const uz = dz / length;
+    // Driver's right in right-handed scene coords: fwd × up = (-uz, 0, ux)
+    const rx = -uz;
+    const rz = ux;
+    const ax = cax + rx * route.laneOffset;
+    const az = caz + rz * route.laneOffset;
+    const bx = cbx + rx * route.laneOffset;
+    const bz = cbz + rz * route.laneOffset;
+
+    const basePhase = rand();
+    for (let k = 0; k < count; k += 1) {
+      const kindIdx = Math.floor(rand() * 3);
+      const colorHex = PAINT_PALETTE[Math.floor(rand() * PAINT_PALETTE.length)];
+      const instanceIdx = parkedByKind[kindIdx].length + movingCountsByKind[kindIdx];
+      movingCountsByKind[kindIdx] += 1;
+
+      const phase = (basePhase + k / count) % 1;
+      movingCars.push({
+        ax,
+        az,
+        bx,
+        bz,
+        ux,
+        uz,
+        length,
+        speed: route.speed,
+        phase,
+        elevated: route.elevated,
+        kindIdx,
+        instanceIdx,
+      });
+      movingColors.push(colorHex);
+    }
+  }
+
+  // Create 3 InstancedMeshes (one per car geometry) sharing `carMat`
+  const meshes: THREE.InstancedMesh[] = [];
+  const scratchMat = new THREE.Matrix4();
+  const scratchFwd = new THREE.Vector3();
+  const scratchRight = new THREE.Vector3();
+  const scratchUp = new THREE.Vector3();
+  const scratchScale = new THREE.Vector3();
+  const scratchColor = new THREE.Color();
+
+  for (let kindIdx = 0; kindIdx < 3; kindIdx += 1) {
+    const total = parkedByKind[kindIdx].length + movingCountsByKind[kindIdx];
+    const mesh = new THREE.InstancedMesh(carGeos[kindIdx], carMat, Math.max(1, total));
+    mesh.count = total;
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+
+    // Bake static parked car matrices and paint colors
+    parkedByKind[kindIdx].forEach((p, idx) => {
+      const len = Math.hypot(-p.dr, p.do_) || 1;
+      const fx = -p.dr / len;
+      const fz = p.do_ / len;
+      scratchFwd.set(fx, 0, fz);
+      scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
+      scratchUp.crossVectors(scratchFwd, scratchRight);
+      scratchMat.makeBasis(scratchRight, scratchUp, scratchFwd);
+      scratchMat.setPosition(-p.r, 0, p.o);
+      mesh.setMatrixAt(idx, scratchMat);
+      mesh.setColorAt(idx, scratchColor.setHex(p.colorHex));
+    });
+
+    meshes.push(mesh);
+    group.add(mesh);
+  }
+
+  // Assign moving car paint colors
+  for (let i = 0; i < movingCars.length; i += 1) {
+    const car = movingCars[i];
+    meshes[car.kindIdx].setColorAt(car.instanceIdx, scratchColor.setHex(movingColors[i]));
+  }
+  for (const mesh of meshes) {
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
+  // 4th draw call (night only): crisp warm-white headlights + ruby-red taillights for all moving cars
+  const lightsGeo = createLightLensGeometry();
+  const lightsMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    toneMapped: false,
+  });
+  const lightsMesh = new THREE.InstancedMesh(lightsGeo, lightsMat, Math.max(1, movingCars.length));
+  lightsMesh.count = movingCars.length;
+  lightsMesh.frustumCulled = false;
+  lightsMesh.castShadow = false;
+  lightsMesh.receiveShadow = false;
+  lightsMesh.visible = false;
+  group.add(lightsMesh);
+
+  // Half-wheelbase probe distance for smooth bridge ramp pitch alignment
+  const PITCH_HALF = 2.0;
+
+  const update = (time: number, lamps: number): void => {
+    const lightsOn = lamps > 0.15;
+    lightsMesh.visible = lightsOn;
+    if (lightsOn) {
+      const glowAlpha = (lamps - 0.15) / 0.45;
+      lightsMat.opacity = glowAlpha > 1 ? 1 : glowAlpha;
+    }
+
+    for (let i = 0; i < movingCars.length; i += 1) {
+      const car = movingCars[i];
+      const travel = car.phase * car.length + time * car.speed;
+      // Positive modulo so negative or large time values wrap cleanly
+      const dist = ((travel % car.length) + car.length) % car.length;
+      const t = dist / car.length;
+
+      const x = car.ax + (car.bx - car.ax) * t;
+      const z = car.az + (car.bz - car.az) * t;
+
+      let y = 0;
+      if (car.elevated) {
+        y = cityGroundY(x, z + DEEPER) - CITY_STREET_Y;
+        const yFront = cityGroundY(x + car.ux * PITCH_HALF, z + car.uz * PITCH_HALF + DEEPER) - CITY_STREET_Y;
+        const yBack = cityGroundY(x - car.ux * PITCH_HALF, z - car.uz * PITCH_HALF + DEEPER) - CITY_STREET_Y;
+        const dy = (yFront - yBack) / (PITCH_HALF * 2);
+        scratchFwd.set(car.ux, dy, car.uz).normalize();
+      } else {
+        scratchFwd.set(car.ux, 0, car.uz);
+      }
+
+      scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
+      scratchUp.crossVectors(scratchFwd, scratchRight);
+      scratchMat.makeBasis(scratchRight, scratchUp, scratchFwd);
+
+      // Smoothly ease scale at the very start/end of a route segment so wrapping never pops
+      const edgeLen = car.length * 0.12 < 7 ? car.length * 0.12 : 7;
+      const distEnd = dist < car.length - dist ? dist : car.length - dist;
+      if (distEnd < edgeLen) {
+        const u = distEnd / edgeLen;
+        const s = u * u * (3 - 2 * u);
+        scratchScale.setScalar(s < 0.001 ? 0.001 : s);
+        scratchMat.scale(scratchScale);
+      }
+
+      scratchMat.setPosition(x, y, z);
+      meshes[car.kindIdx].setMatrixAt(car.instanceIdx, scratchMat);
+      if (lightsOn) {
+        lightsMesh.setMatrixAt(i, scratchMat);
+      }
+    }
+
+    for (let k = 0; k < 3; k += 1) {
+      if (movingCountsByKind[k] > 0) {
+        meshes[k].instanceMatrix.needsUpdate = true;
+      }
+    }
+    if (lightsOn) {
+      lightsMesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+
+  // Seed initial moving car transforms at time = 0
+  update(0, 0);
+
+  const dispose = (): void => {
+    for (const geo of carGeos) geo.dispose();
+    lightsGeo.dispose();
+    carMat.dispose();
+    lightsMat.dispose();
+  };
+
+  return { group, update, dispose };
+}

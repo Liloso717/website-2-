@@ -5988,7 +5988,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     currentBgHorizon.lerp(targetBgHorizonColor, lerpRate);
     paintSkyBackdrop(currentBgTop, currentBgHorizon);
     skyline.group.visible = isPerspectivePov() || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1;
-    skyline.setSky(currentBgTop, currentBgHorizon);
+    if (skyline.group.visible) skyline.setSky(currentBgTop, currentBgHorizon);
 
     targetHemiSky.setHex(pal.hemiSky);
     targetHemiGround.setHex(pal.hemiGround);
