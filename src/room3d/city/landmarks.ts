@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { signTexture } from './buildTransit';
+import { buildCentennialPark } from './centennial';
+import { buildNashvilleYards } from './nashvilleYards';
 import type { Spot } from './river';
 import { BANDS, GLASS, GREEN, LIGHT, NEON, POND, PUNCHED, SEATS, SOLID, oval, rounded, type Skin, type Town } from './town';
 
@@ -532,6 +534,8 @@ function printersAlley(town: Town) {
 
 /** All of them, into the one batched Town mesh */
 export function buildLandmarks(town: Town) {
+  buildCentennialPark(town);
+  buildNashvilleYards(town);
   soundsStadium(town);
   courthouse(town);
   bicentennialMall(town);
@@ -555,6 +559,16 @@ export function buildLandmarkSigns(): THREE.Group {
     group.add(mesh);
   };
   sign(['FIRST HORIZON PARK', 'Nashville Sounds'], 34, 462, 16.8, 611.4, '#14213d', '#f4f6f8');
+  // Centennial Park: entrance board facing 25th Ave, Parthenon frieze, lake
+  sign(['CENTENNIAL PARK', 'The Parthenon · Lake Watauga'], 26, -370, 4.6, 502, '#1e4d3a', '#f4f6f8', -Math.PI / 2);
+  sign(['PARTHENON', 'Centennial Park'], 20, -431.8, 12.65, 502, '#e9e2d0', '#4a3f2a', -Math.PI / 2);
+  sign(['LAKE WATAUGA', 'Centennial Park'], 13, -378, 3.2, 502, '#164e63', '#e8f6fa', -Math.PI / 2);
+  // Nashville Yards: plaza entrance, then the towers by name
+  sign(['NASHVILLE YARDS', 'Amazon · Grand Hyatt · The Pinnacle'], 30, -196, 6.2, 456, '#101820', '#f4f6f8');
+  sign(['amazon', 'Nashville Yards'], 22, -222.6, 58, 578, '#131921', '#ff9900', -Math.PI / 2);
+  sign(['GRAND HYATT', 'Nashville'], 24, -142.6, 50, 578, '#2a2118', '#f4e2b8', -Math.PI / 2);
+  sign(['THE PINNACLE', 'Nashville Yards'], 20, -144.6, 66, 498, '#0d2b2e', '#bfe8ea', -Math.PI / 2);
+  sign(['THE PINNACLE', 'Live at Nashville Yards'], 26, -208, 11, 458.8, '#1a0d2e', '#d8c8ff');
   sign(['BICENTENNIAL MALL', 'State Park'], 21, 700, 8.4, 693, '#1e4d3a', '#f4f6f8');
   // SongTeller: the big rooftop sign toward the river, then street level —
   // Commerce for the hotel, 3rd Ave for the museum, Jolene's over the terrace

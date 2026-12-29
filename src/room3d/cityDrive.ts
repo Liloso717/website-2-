@@ -5,6 +5,8 @@
 
 import { DEEPER } from './houseSize';
 import { crossing, JEFFERSON, river, type Spot } from './city/river';
+import { CENTENNIAL_PARK, inCentennialPark, inLakeWatauga, parthenonGroundY } from './city/centennialData';
+import { inNashvilleYards, NASHVILLE_YARDS } from './city/nashvilleYardsData';
 import {
   HIGHWAY_RAMPS,
   HIGHWAY_ROUTES,
@@ -191,6 +193,8 @@ export const CITY_REGIONS: CityRegion[] = [
   { r0: 420, r1: 980, o0: 76, o1: 580 }, // Oracle campus and the way to Jefferson
   { r0: 720, r1: 1300, o0: 700, o1: 1600 }, // North Nashville, Fisk, Tennessee State
   { r0: 600, r1: 800, o0: 500, o1: 960 }, // the Capitol and Bicentennial Mall, east of the downtown grid's old edge
+  { r0: -640, r1: -300, o0: 560, o1: 660 }, // West End Ave west to Centennial Park, under the loop
+  { r0: -430, r1: -300, o0: 340, o1: 660 }, // 25th Ave S down the east side of Centennial Park
 ];
 
 /**
@@ -212,6 +216,8 @@ export const CITY_SUPERBLOCKS: CityRegion[] = [
   { r0: 784, r1: 920, o0: 1316, o1: 1530 }, // TSU football stadium
   { r0: 920, r1: 1155, o0: 1394, o1: 1550 }, // Tennessee State University campus
   { r0: 864, r1: 1460, o0: -520, o1: -108 }, // BNA Airport terminal, garages, and airfield
+  { ...CENTENNIAL_PARK }, // Centennial Park: lawn, lake and Parthenon, streets round it
+  { ...NASHVILLE_YARDS }, // Nashville Yards: towers and plaza, streets round it
 ];
 
 export function inCitySuperblock(r: number, o: number, pad = 0): boolean {
@@ -251,16 +257,30 @@ function onGrid(r: number, o: number, margin: number): boolean {
   return shore >= 10 - margin;
 }
 
-/** The street-level network: grid, connectors and bridges, no highways */
-function onStreetNetwork(r: number, o: number, margin: number): boolean {
+/**
+ * The street-level network: grid, connectors and bridges, no highways.
+ * On foot (`walk`) a bridge deck never widens past its real edge: the old
+ * walk margin stretched every bridge 1.6m wider than the deck, and the
+ * ground out there fell back to street level — nine metres over the
+ * river — which is how Biggs ended up walking on air on the water.
+ */
+function onStreetNetwork(r: number, o: number, margin: number, walk = false): boolean {
   if (onGrid(r, o, margin)) return true;
   for (const seg of CITY_CONNECTORS) {
     if (segmentDistance(r, o, seg).dist <= seg.half - margin) return true;
   }
   for (const seg of CITY_BRIDGES) {
-    if (segmentDistance(r, o, seg).dist <= seg.half - margin) return true;
+    const edge = walk && seg.deck > 0 ? Math.max(margin, 0.3) : margin;
+    if (segmentDistance(r, o, seg).dist <= seg.half - edge) return true;
   }
   return false;
+}
+
+/** On a bridge deck itself (not beside it), where crossing the river is fine */
+function onBridgeDeck(r: number, o: number): boolean {
+  return CITY_BRIDGES.some(
+    (seg) => seg.deck > 0 && segmentDistance(r, o, seg).dist <= seg.half - 0.3
+  );
 }
 
 /** Can a wheel be here? `margin` shrinks streets for the car's width. State coordinates in. */
@@ -281,9 +301,17 @@ export function isCityDrivable(x: number, z: number, margin = 0): boolean {
  */
 export function isCityWalkable(x: number, z: number, margin = 0): boolean {
   const [r, o] = toCity(x, z);
-  if (onStreetNetwork(r, o, margin)) return true;
+  // Park lawns, paths and the Yards plaza are for walking; the lake is not
+  if (inCentennialPark(r, o, -margin)) {
+    return !inLakeWatauga(r, o, 0.5 + Math.max(0, margin));
+  }
+  if (inNashvilleYards(r, o, -margin)) return true;
+  // The river stops him at the bank. Only a bridge deck carries him over:
+  // streets and connectors that clip the shoreline never put him on water.
+  if (river(r, o).shore < 0.5 && !onBridgeDeck(r, o)) return false;
+  if (onStreetNetwork(r, o, margin, true)) return true;
   const ramp = rampDistance(r, o);
-  return !!ramp.ramp && ramp.y <= 1.5 && ramp.dist <= ramp.ramp.half - margin;
+  return !!ramp.ramp && ramp.y <= 1.5 && ramp.dist <= ramp.ramp.half - Math.max(margin, 0.3);
 }
 
 /**
@@ -522,21 +550,29 @@ export function cityGroundY(x: number, z: number, currentY?: number): number {
     if (!onCrossingStreet) bridgeRise = Math.max(bridgeRise, rise);
   }
 
+  const parthenonY = parthenonGroundY(r, o);
   const route = highwayDistance(r, o);
   const ramp = rampDistance(r, o);
   const routeY = route.route && route.dist <= route.route.half ? route.y : null;
   const rampY = ramp.ramp && ramp.dist <= ramp.ramp.half ? ramp.y : null;
 
   if (currentY === undefined) {
+    if (parthenonY !== null) return CITY_STREET_Y + parthenonY;
     if (bridgeRise > 0) return CITY_STREET_Y + bridgeRise;
     const deckY = Math.max(routeY ?? 0, rampY ?? 0);
     if (deckY > 0 && !onStreetNetwork(r, o, 0)) return CITY_STREET_Y + deckY;
     return CITY_STREET_Y;
   }
 
+  // The Parthenon steps: a tread within a stride below his feet is the
+  // ground, so he climbs them instead of walking through at lawn level
+  if (parthenonY !== null && currentY > parthenonY - 0.62 && currentY < parthenonY + 2.5) {
+    return CITY_STREET_Y + parthenonY;
+  }
   // Stacked surfaces: street always counts (so a street-level car pushed
   // under a deck never pops up onto it), plus every deck covering the point
   const candidates = [0];
+  if (parthenonY !== null) candidates.push(parthenonY);
   if (bridgeRise > 0) candidates.push(bridgeRise);
   if (routeY !== null) candidates.push(routeY);
   if (rampY !== null) candidates.push(rampY);

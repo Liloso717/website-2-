@@ -35,13 +35,52 @@ export interface NavDestination {
 }
 
 /** Where the GPS can take you: the telescope places, plus home */
+/**
+ * GPS ends at the street by places whose middle is lawn or plaza, so the
+ * route never drives through Centennial Park or the Nashville Yards plaza.
+ */
+const NAV_STREET_EDGE: Record<string, Spot> = {
+  'centennial-park': [-366, 526], // 25th Ave S at the park entrance
+  'nashville-yards': [-210, 448], // street at the plaza entrance
+};
+
 export const NAV_DESTINATIONS: NavDestination[] = [
   { id: 'home', name: 'Back to the house', at: [9.28, 24] },
   ...CITY_PLACES.filter((p) => p.id !== 'downtown').map((p) => ({
     id: p.id,
     name: p.name,
-    at: [p.to[0], p.to[2]] as Spot,
+    at: NAV_STREET_EDGE[p.id] ?? ([p.to[0], p.to[2]] as Spot),
   })),
+];
+
+/**
+ * Easy teleport spots: a safe place to land on foot (path, plaza or
+ * sidewalk, facing the landmark) and, when he's in a car, the street spot
+ * the car lands on instead. City coordinates. Home is special-cased in
+ * the scene: on foot it's inside the house, in a car it's the garage bay.
+ */
+export interface TeleportDestination {
+  id: string;
+  name: string;
+  walk: Spot;
+  face: Spot;
+  car: Spot;
+  carFace: Spot;
+}
+
+export const TELEPORT_DESTINATIONS: TeleportDestination[] = [
+  { id: 'home', name: '🏠 Home', walk: [9.28, 24], face: [9.28, 60], car: [9.28, 24], carFace: [9.28, 60] },
+  { id: 'centennial-park', name: 'Centennial Park', walk: [-421, 502], face: [-468, 502], car: [-455, 604], carFace: [-455, 520] },
+  { id: 'nashville-yards', name: 'Nashville Yards', walk: [-196, 512], face: [-205, 565], car: [-210, 448], carFace: [-210, 540] },
+  { id: 'broadway', name: 'Lower Broadway', walk: [4, 300], face: [-6, 430], car: [-6, 292], carFace: [-6, 430] },
+  { id: 'songteller', name: "Dolly's SongTeller", walk: [72, 352], face: [48, 342], car: [72, 370], carFace: [-6, 370] },
+  { id: 'capitol', name: 'State Capitol', walk: [618, 604], face: [696, 604], car: [618, 604], carFace: [696, 604] },
+  { id: 'bicentennial-mall', name: 'Bicentennial Mall', walk: [700, 682], face: [700, 810], car: [700, 682], carFace: [618, 682] },
+  { id: 'sounds', name: 'Sounds Stadium', walk: [462, 604], face: [462, 682], car: [462, 604], carFace: [540, 604] },
+  { id: 'east-bank', name: 'East Bank Stadium', walk: [150, 24], face: [322, -28], car: [118, 24], carFace: [220, 24] },
+  { id: 'bus-station', name: 'WeGo Central', walk: [228, 430], face: [189, 415], car: [228, 448], carFace: [228, 370] },
+  { id: 'fisk', name: 'Fisk University', walk: [1008, 1062], face: [1080, 1082], car: [1008, 1040], carFace: [1008, 1140] },
+  { id: 'bna', name: 'BNA Airport', walk: [976, -255], face: [1015, -255], car: [982, -282], carFace: [982, -190] },
 ];
 
 export interface NavRoute {
@@ -92,11 +131,14 @@ const dist = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Street names for the grid lines we know; the rest stay unnamed */
 const AVENUE_NAMES: Record<number, string> = {
   [-6]: 'Broadway',
+  [-366]: '25th Ave S',
+  [-288]: '10th Ave N',
   [618]: 'Rosa L. Parks Blvd',
   [1008]: 'Jefferson Street',
 };
 const CROSS_NAMES: Record<number, string> = {
   [370]: 'Church Street',
+  [604]: 'West End Ave',
 };
 
 function streetName(a: Spot, b: Spot): string | null {
