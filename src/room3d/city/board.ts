@@ -30,7 +30,7 @@ export function buildBoards(): { geometry: THREE.BufferGeometry; picture: THREE.
   const ctx = canvas.getContext('2d');
   const picture = new THREE.CanvasTexture(canvas);
   picture.colorSpace = THREE.SRGBColorSpace;
-  picture.anisotropy = 4;
+  picture.anisotropy = 8; // read at an angle from the roof; keep the lettering crisp
 
   const draw = (stripes: HTMLImageElement | null, logo: HTMLImageElement | null, hero: HTMLImageElement | null, cover: HTMLImageElement | null) => {
     if (!ctx) return;

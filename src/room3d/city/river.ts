@@ -39,7 +39,7 @@ const RIVER: Spot[] = new THREE.CatmullRomCurve3(
   'centripetal'
 )
   .getPoints(STEPS)
-  .map((p) => [p.x, p.z]);
+  .map((p: THREE.Vector3) => [p.x, p.z] as Spot);
 
 /** How far it is to the water's edge, less than nothing out on the river, and which bank that is */
 export function river(right: number, out: number): { shore: number; downtown: boolean } {

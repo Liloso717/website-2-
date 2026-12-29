@@ -35,8 +35,7 @@ interface Tree {
 }
 
 /** Where the river is, the parks along it, Broadway's neon and how busy it is, drawn once as a small picture for the ground to read */
-function landPicture(parks: [number, number, number, number][]): THREE.DataTexture {
-  const n = 224;
+function landPicture(parks: [number, number, number, number][], n = 224): THREE.DataTexture {
   const tile = 4;
   const data = new Uint8Array(n * n * 4);
   const step = THREE.MathUtils.smoothstep;
@@ -60,14 +59,18 @@ function landPicture(parks: [number, number, number, number][]): THREE.DataTextu
     }
   }
   const picture = new THREE.DataTexture(data, n, n);
-  picture.magFilter = picture.minFilter = THREE.LinearFilter;
+  // Mipmaps + anisotropy: the ground reads this at a grazing angle from the roof, and without them
+  // the shoreline and parks crawl and shimmer as the camera moves, worst on a phone
+  picture.magFilter = THREE.LinearFilter;
+  picture.minFilter = THREE.LinearMipmapLinearFilter;
+  picture.generateMipmaps = true;
+  picture.anisotropy = 4;
   picture.needsUpdate = true;
   return picture;
 }
 
 /** Soft white cloud that joins up with itself at the edges */
-function cloudPicture(rand: () => number): THREE.DataTexture {
-  const n = 128;
+function cloudPicture(rand: () => number, n = 128): THREE.DataTexture {
   const layers = [4, 8, 16, 32].map((cells) => ({ cells, grid: Array.from({ length: cells * cells }, rand) }));
   const data = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j += 1) {
@@ -89,7 +92,9 @@ function cloudPicture(rand: () => number): THREE.DataTexture {
     }
   }
   const picture = new THREE.DataTexture(data, n, n);
-  picture.magFilter = picture.minFilter = THREE.LinearFilter;
+  picture.magFilter = THREE.LinearFilter;
+  picture.minFilter = THREE.LinearMipmapLinearFilter;
+  picture.generateMipmaps = true;
   picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
   picture.needsUpdate = true;
   return picture;
@@ -116,8 +121,11 @@ function leafLump(detail: number): THREE.BufferGeometry {
  * Nashville all round, a long way down, for looking out over from the roof or through any window. The house stands on the
  * East Bank: the river, Broadway and downtown out of the front, the stadiums to the right of it, and the hills at the
  * edge. It's only there up close, in his views; from outside the house stands on its own.
- */
-export function buildSkyline(): SkylineHandle {
+ *
+ * `light` is for phones: the same Nashville, with about half the far-off filler houses and trees left out
+ *  (the landmarks, the near shore and everything you'd pick out stay), and smaller pictures for the ground
+ *  and clouds so it builds quicker. Nothing on a computer changes. */
+export function buildSkyline(light = false): SkylineHandle {
   const group = new THREE.Group();
   const rand = seeded(615);
 
@@ -136,7 +144,7 @@ export function buildSkyline(): SkylineHandle {
   const clear = (r: number, o: number, reach: number) => free(town.taken, r, o, reach) && free(town.grounds, r, o, reach);
 
   // ---------- the rest of the city, all of it low enough to leave those standing out ----------
-  const spots: { r: number; o: number; w: number; d: number; h: number; tone: THREE.Color }[] = [];
+  let spots: { r: number; o: number; w: number; d: number; h: number; tone: THREE.Color }[] = [];
   /** The same ones by the block they're on, for finding room between them quickly */
   const blocks = new Map<string, typeof spots>();
   const blockAt = (r: number, o: number) => `${Math.floor((r - BROADWAY.right) / BLOCK)},${Math.floor((o - 214) / BLOCK)}`;
@@ -190,7 +198,7 @@ export function buildSkyline(): SkylineHandle {
 
   // ---------- trees ----------
   const near: Tree[] = [];
-  const far: Tree[] = [];
+  let far: Tree[] = [];
   const pick = (list: number[]) => list[Math.floor(rand() * list.length)];
   /** A tree's a few lumps together */
   const plant = (list: Tree[], r: number, o: number, tall: number, lumps: number, up = 0, tones = LEAVES) => {
@@ -259,6 +267,14 @@ export function buildSkyline(): SkylineHandle {
     plant(far, r, o, 9 + rand() * 7, 1);
   });
 
+  if (light) {
+    // Phones: keep every landmark, the tower under the house (last), and all the filler within 650m;
+    // past that, every other house and tree. At that distance they're specks between the streets anyway.
+    spots = spots.filter((s, i) => i === spots.length - 1 || Math.hypot(s.r, s.o) < 650 || i % 2 === 0);
+    // The first `mirrored` trees are the far shore, which is also what's mirrored in the river: keep them all
+    far = far.filter((t, i) => i < mirrored || Math.hypot(t.at[0], t.at[1]) < 420 || i % 2 === 0);
+  }
+
   const boards = buildBoards();
   const uniforms = {
     horizon: { value: new THREE.Color(0xe6eff8) },
@@ -268,8 +284,8 @@ export function buildSkyline(): SkylineHandle {
     sunway: { value: new THREE.Vector3(0.5, 0.62, -0.6).normalize() },
     lamps: { value: 0 },
     time: { value: 0 },
-    land: { value: landPicture([[2, -40, 90, 105], [-190, 226, 70, 74], [1112, 1118, 60, 66], [JEFFERSON, 1462, 190, 70], [362, 344, 26, 22], ...[-140, -40, 60, 160].map((s) => [...place(s, 100), 90, 90] as [number, number, number, number])]) },
-    clouds: { value: cloudPicture(rand) },
+    land: { value: landPicture([[2, -40, 90, 105], [-190, 226, 70, 74], [1112, 1118, 60, 66], [JEFFERSON, 1462, 190, 70], [362, 344, 26, 22], ...[-140, -40, 60, 160].map((s) => [...place(s, 100), 90, 90] as [number, number, number, number])], light ? 160 : 224) },
+    clouds: { value: cloudPicture(rand, light ? 96 : 128) },
     board: { value: boards.picture },
   };
   const material = (vertexShader: string, fragmentShader: string, more: Record<string, unknown> = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, ...more });
@@ -320,7 +336,7 @@ export function buildSkyline(): SkylineHandle {
 
   // ---------- the hills, the sky and the top of the water ----------
   const ridge = (away: number, low: number, tall: number, seed: number) => {
-    const steps = 120;
+    const steps = light ? 72 : 120;
     const position: number[] = [];
     const index: number[] = [];
     for (let i = 0; i <= steps; i += 1) {
@@ -336,7 +352,7 @@ export function buildSkyline(): SkylineHandle {
   };
   const hillside = material(PLAIN_VERTEX, HILLS, { side: THREE.DoubleSide });
   const hills = [new THREE.Mesh(ridge(4500, 86, 100, 1.3), hillside), new THREE.Mesh(ridge(3800, 48, 76, 4.1), hillside)];
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(5200, 24, 16), material(SKY_VERTEX, SKY, { side: THREE.BackSide, depthWrite: false }));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(5200, light ? 16 : 24, light ? 12 : 16), material(SKY_VERTEX, SKY, { side: THREE.BackSide, depthWrite: false }));
   // It goes over what's mirrored in it, so it can't wait for the see-through things: those are drawn after the whole city
   const top = new THREE.Mesh(
     new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2),

@@ -1059,7 +1059,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(mailbox.group);
 
   const entryHall = buildEntryHall({ black: mullionMat, gold: brushedGoldMat, glow: warmGlowMat, plaster: interiorWallMat, floor: marble.checked });
-  cutawayWallsGroup.add(buildWallpaper());
+  const wallpaper = buildWallpaper();
+  cutawayWallsGroup.add(wallpaper.shell);
+  group.add(wallpaper.hall); // its wall stays up in the cut-away, so the paper does too
   tagInteractable(entryHall.door, { action: 'frontDoor', label: 'Front door' }, interactables);
   const frontRooms = buildFrontRooms();
   const globe = buildTourGlobe();

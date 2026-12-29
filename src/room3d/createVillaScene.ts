@@ -1414,7 +1414,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   scene.add(villa.group);
   scene.add(cars.group);
-  const skyline = buildSkyline();
+  const skyline = buildSkyline(isMobile);
   scene.add(skyline.group);
   const carShade = createContactShadows();
   cars.carClickTargets.forEach((car) => carShade.under(car, 0.045, 0.72, -0.1));

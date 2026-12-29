@@ -418,6 +418,8 @@ void main() {
   float bright = hash(cell.yz + cell.x * 5.0);
   float star = step(0.985, hash(cell.xy + cell.z * 17.0)) * smoothstep(0.3 * (0.4 + 0.6 * bright), 0.04, length(fract(net) - 0.5)) * smoothstep(0.05, 0.4, up);
   color += vec3(0.8, 0.88, 1.0) * star * (0.35 + 0.65 * bright) * smoothstep(0.5, 1.0, lamps) * (1.0 - cover);
+  // A whisper of dither so the gradient doesn't band into stripes on a phone screen
+  color += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -434,7 +436,7 @@ void main() {
   float trees = soft(p) * 0.6 + soft(p * 3.1) * 0.4;
   vec3 color = mix(vec3(0.07, 0.13, 0.055), vec3(0.13, 0.2, 0.09), trees) * (ambient * 1.1 + sunlight * 0.5);
   color += vec3(1.0, 0.72, 0.42) * step(0.982, hash(floor(vec2(round0 * 900.0, up * 0.4)))) * lamps * 0.8 * (1.0 - far);
-  gl_FragColor = vec4(mix(color, horizon, mix(0.5, 0.7, far)), 1.0);
+  gl_FragColor = vec4(mix(color, horizon, mix(0.5, 0.7, far)) + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
   #include <colorspace_fragment>
 }`;
 
