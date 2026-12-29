@@ -25,8 +25,8 @@ import type { VillaAd, VillaAdSpaceId } from './adSpaces';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
 import type { CarInteriorHandle } from './buildCarInterior';
-import { stationNow } from '../services/stationPlayer';
-import { resolveVehicleCollision, stepVehicle, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
+import { pauseCarStation, stationNow } from '../services/stationPlayer';
+import { elevatorBusy, resolveVehicleCollision, sameDriveLevel, stepVehicle, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { buildCarElevator } from './buildCarElevator';
 import {
   buildCitySolidIndex,
@@ -260,6 +260,8 @@ export interface VillaSceneController {
   openChoices: () => void;
   /** Does whatever the prompt on screen says */
   usePrompt: () => void;
+  /** Does whatever the prompt's smaller second button says, when it has one */
+  useSecondaryPrompt: () => void;
   playMusic: () => void;
   /** Over to the radio in the shop */
   playRadio: () => void;
@@ -338,7 +340,9 @@ export interface VillaSceneOptions {
   /** Biggs was tapped, with his place on screen */
   onBiggsTapped?: (at: { x: number; y: number }) => void;
   /** What he can do where he's standing, or null. Called every frame. */
-  onPromptUpdate?: (prompt: { label: string; x: number; y: number } | null) => void;
+  onPromptUpdate?: (
+    prompt: { label: string; x: number; y: number; secondary?: string | null; disabled?: boolean } | null
+  ) => void;
   onOpenAudioDevice?: (device: 'radio' | 'ipod') => void;
   /** Where the screen of the iPod in his hand is, in pixels: its middle and how wide. Null when it's put away */
   onIpodPlace?: (at: { x: number; y: number; width: number } | null) => void;
@@ -1742,8 +1746,35 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     walkRider: false,
   };
   let cityWalk = false;
-  let rescuePromptFlip = false;
-  let rescuePromptTimer = 0;
+  /**
+   * A short eased camera move between two framings (walk -> chase, chase <->
+   * driver POV, elevator, telescope exit...). The target framing is worked
+   * out fresh every frame and the blend chases it, so driving input is never
+   * locked out; a fixed target is only for landing back on the house view.
+   */
+  interface CamBlend {
+    t: number;
+    dur: number;
+    fromPos: THREE.Vector3;
+    fromQuat: THREE.Quaternion;
+    fromFov: number;
+    lift: number;
+    fixedPos: THREE.Vector3 | null;
+    fixedQuat: THREE.Quaternion | null;
+  }
+  let camBlend: CamBlend | null = null;
+  /** Biggs easing into (or out of) the driver's seat over ~300ms */
+  interface BiggsBlend {
+    t: number;
+    dur: number;
+    fromPos: THREE.Vector3;
+    fromYaw: number;
+    fromScale: number;
+    /** Where he steps out to; null while getting in (the seat is the target) */
+    exitPos: THREE.Vector3 | null;
+    exitYaw: number;
+  }
+  let biggsBlend: BiggsBlend | null = null;
   let garageDoorAmount = 0;
   let driveBumpCooldown = 0;
   /** You walked him to where he's standing, so the view stays how it was when you let go */
@@ -2380,8 +2411,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const { back } = cityVisit;
     cityVisit = null;
     cityRoom = cityNight = null;
+    fpCamera.near = 0.025;
+    fpCamera.updateProjectionMatrix();
     if (back !== 'third-person') glideFromHere();
-    else applyPovMode(back, false);
+    else {
+      // Ease back onto the house framing instead of cutting from the telescope
+      startCamBlend(0.45, housePose({ pos: new THREE.Vector3(), quat: new THREE.Quaternion() }));
+      applyPovMode(back, false);
+    }
     emitStateSnapshot(true);
   }
 
@@ -4882,7 +4919,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const tapRing = floorRing(0.13, 0.18, 0xf4d482);
   let tapRingAge = 9;
   const promptVec = new THREE.Vector3();
-  const lastPromptEmitted: { label: string | null; x: number; y: number } = { label: null, x: -999, y: -999 };
+  const lastPromptEmitted: { label: string | null; x: number; y: number; secondary: string | null; disabled: boolean } =
+    { label: null, x: -999, y: -999, secondary: null, disabled: false };
   let latestFeaturedVideoTitle: string | null = null;
   let promptMarker: (typeof markers)[number] | null = null;
 
@@ -4900,17 +4938,27 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           : (() => {
               const v = driveVehicles.find((car) => `Drive the ${car.name}` === drivePrompt);
               if (!v) return { x: Math.round(w / 2), y: Math.round(h - 132) };
-              promptVec.set(v.state.x, v.state.y + 1.5, v.state.z).project(cam);
+              promptVec.set(v.state.x, v.state.y + 1.5, v.state.z - DEEPER).project(cam);
               return {
                 x: Math.round(((promptVec.x * 0.5 + 0.5) * w) * 2) / 2,
                 y: Math.round(((-promptVec.y * 0.5 + 0.5) * h) * 2) / 2,
               };
             })();
-        if (lastPromptEmitted.label !== drivePrompt || Math.abs(lastPromptEmitted.x - at.x) >= 0.75 || Math.abs(lastPromptEmitted.y - at.y) >= 0.75) {
+        const secondary = driveSecondaryPromptLabel();
+        const disabled = elevator.phase !== 'idle';
+        if (
+          lastPromptEmitted.label !== drivePrompt ||
+          lastPromptEmitted.secondary !== secondary ||
+          lastPromptEmitted.disabled !== disabled ||
+          Math.abs(lastPromptEmitted.x - at.x) >= 0.75 ||
+          Math.abs(lastPromptEmitted.y - at.y) >= 0.75
+        ) {
           lastPromptEmitted.label = drivePrompt;
+          lastPromptEmitted.secondary = secondary;
+          lastPromptEmitted.disabled = disabled;
           lastPromptEmitted.x = at.x;
           lastPromptEmitted.y = at.y;
-          options.onPromptUpdate({ label: drivePrompt, x: at.x, y: at.y });
+          options.onPromptUpdate({ label: drivePrompt, x: at.x, y: at.y, secondary, disabled });
         }
       }
       biggsRing.visible = false;
@@ -5003,14 +5051,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             lastPromptEmitted.label = m.label;
             lastPromptEmitted.x = px;
             lastPromptEmitted.y = py;
-            options.onPromptUpdate({ label: m.label, x: px, y: py });
+            lastPromptEmitted.secondary = null;
+            lastPromptEmitted.disabled = false;
+            options.onPromptUpdate({ label: m.label, x: px, y: py, secondary: null, disabled: false });
           }
         } else if (lastPromptEmitted.label !== null) {
           lastPromptEmitted.label = null;
+          lastPromptEmitted.secondary = null;
+          lastPromptEmitted.disabled = false;
           options.onPromptUpdate(null);
         }
       } else if (lastPromptEmitted.label !== null) {
         lastPromptEmitted.label = null;
+        lastPromptEmitted.secondary = null;
+        lastPromptEmitted.disabled = false;
         options.onPromptUpdate(null);
       }
     }
@@ -5987,8 +6041,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     currentBgTop.lerp(targetBgTopColor, lerpRate);
     currentBgHorizon.lerp(targetBgHorizonColor, lerpRate);
     paintSkyBackdrop(currentBgTop, currentBgHorizon);
-    skyline.group.visible = isPerspectivePov() || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1;
-    if (skyline.group.visible) skyline.setSky(currentBgTop, currentBgHorizon);
+    skyline.group.visible =
+      isPerspectivePov() || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
+    if (skyline.group.visible) {
+      // Traffic and pedestrians brake/step aside for Biggs's car in the city
+      const player =
+        driving && driving.state.y < -10
+          ? {
+              x: driving.state.x,
+              y: driving.state.y - CITY_STREET_Y,
+              z: driving.state.z - DEEPER,
+              vx: Math.sin(driving.state.yaw) * driving.state.speed,
+              vz: Math.cos(driving.state.yaw) * driving.state.speed,
+            }
+          : null;
+      skyline.setSky(currentBgTop, currentBgHorizon, player);
+    }
 
     targetHemiSky.setHex(pal.hemiSky);
     targetHemiGround.setHex(pal.hemiGround);
@@ -6416,7 +6484,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const elevatorAtCity = () => elevator.y < CITY_STREET_Y + 1;
 
   function nearDriveVehicle(): DriveVehicle | null {
-    if (driving || waypoints.length > 0) return null;
+    if (driving || waypoints.length > 0 || elevatorBusy(elevator.phase)) return null;
     if (!cityWalk && currentFloor !== 'downstairs') return null;
     if (holdingFolder || holdingItemSpec || usingPhone || act || seat || satDown) return null;
     const at = biggs.root.position;
@@ -6424,13 +6492,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     let best: DriveVehicle | null = null;
     let bestGap = 2.35;
     driveVehicles.forEach((v) => {
+      // Same level only: a car in the garage is not driveable from the street
+      // below it (or the other way round), however close it is on the map
+      if (!sameDriveLevel(v.state.y, at.y, LOWER_Y)) return;
       const gap = Math.hypot(v.state.x - at.x, v.state.z - at.z);
       if (gap < bestGap) { bestGap = gap; best = v; }
     });
     return best;
   }
   function drivePromptLabel(): string | null {
-    if (elevator.phase === 'moving' || elevator.phase === 'closing') {
+    if (elevator.phase !== 'idle') {
+      // Closing, moving or opening: a status line, never a tappable action —
+      // getting out mid-shaft would strand him between floors
+      if (elevator.phase === 'opening') return elevatorAtCity() ? 'Nashville…' : 'Garage…';
       return elevator.toY < elevator.fromY ? 'Going down to Nashville…' : 'Going up to the garage…';
     }
     if (driving) {
@@ -6443,8 +6517,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const mph = Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6));
         return `${mph} mph · slow down to park`;
       }
-      // Stopped in Nashville: the prompt takes turns offering park and the way home
-      if (driving.state.y < -10 && rescuePromptFlip) return 'Back to the house';
+      // Stopped in Nashville: Park is the prompt; the way home is its own
+      // smaller second button (driveSecondaryPromptLabel), never a coin flip
       return 'Park · get out';
     }
     // On foot on the platform, he can ride it himself
@@ -6454,6 +6528,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     const v = nearDriveVehicle();
     return v ? `Drive the ${v.name}` : null;
+  }
+  /** The prompt's smaller second button: the way home, stopped in Nashville off the platform */
+  function driveSecondaryPromptLabel(): string | null {
+    if (!driving || elevator.phase !== 'idle') return null;
+    if (Math.abs(driving.state.speed) >= 0.7) return null;
+    if (driving.state.y >= -10) return null;
+    if (onElevatorPlatform(driving.state.x, driving.state.z, 0.25)) return null;
+    return 'Back to the house';
   }
 
   function startElevatorRide() {
@@ -6465,6 +6547,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     elevator.fromY = elevator.y;
     elevator.toY = down ? CITY_STREET_Y : 0;
     elevator.walkRider = !driving;
+    // Ease from driver POV (or wherever the camera is) out to the ride framing
+    startCamBlend(0.4);
+    biggsBlend = null;
     if (driving) {
       driving.state.speed = 0;
       driving.state.steer = 0;
@@ -6472,9 +6557,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       driving.state.yawRate = 0;
       driving.state.longAccel = 0;
       stopEngine();
-    } else {
       chaseReady = false;
+      biggs.root.visible = true; // seen in the car for the ride, even from driver POV
     }
+    // On foot the chase framing damps to the wider ride shot on its own
     waypoints = [];
     steering = false;
     startEngine(); // the hum: only ever from this tap
@@ -6510,6 +6596,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         stopEngine();
         const down = elevatorAtCity();
         if (elevator.walkRider) cityWalk = down;
+        // Ease back into driver POV (or the on-foot follow) instead of cutting;
+        // walking up to the garage lands back on the house framing
+        if (elevator.walkRider && !down && !isPerspectivePov()) {
+          startCamBlend(0.4, housePose({ pos: new THREE.Vector3(), quat: new THREE.Quaternion() }), true);
+        } else {
+          startCamBlend(0.4, null, true);
+        }
+        if (driving) biggs.root.visible = !driverPov;
         options.onToast?.(down ? 'Nashville. Mind the cone.' : 'Back in the garage');
         emitStateSnapshot(true);
       }
@@ -6559,6 +6653,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     carElevator.setIndicator(false, false);
     cityWalk = false;
     chaseReady = false;
+    camBlend = null;
+    biggsBlend = null;
+    biggs.root.visible = !driverPov;
     placeVehicle(v, 0.016, 0);
     options.onToast?.('Back in the garage');
     emitStateSnapshot(true);
@@ -6582,9 +6679,111 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
   const driverEyeWorld = new THREE.Vector3();
   const driverLookLocal = new THREE.Vector3();
+
+  /** The house (ortho) framing as a perspective pose, so a blend can land on it */
+  function housePose(out: { pos: THREE.Vector3; quat: THREE.Quaternion }) {
+    const away =
+      (camera.top - camera.bottom) / camera.zoom / (2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2)));
+    out.pos.subVectors(camera.position, controls.target).setLength(away).add(controls.target);
+    out.quat.copy(camera.quaternion);
+    return out;
+  }
+  const blendScratchPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+
+  /**
+   * Start easing the camera from wherever it is now to whatever framing comes
+   * next. Call before changing mode: the current pose is captured, then
+   * applyCamBlend() chases the new framing each frame. From the house view
+   * the start is that framing as a perspective pose. Reduced motion: no move.
+   */
+  function startCamBlend(
+    dur = 0.35,
+    fixed: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null,
+    fromCurrent = false
+  ) {
+    if (calmMotion) {
+      camBlend = null;
+      return;
+    }
+    const fromHouse = !fromCurrent && !driving && !cityWalk && elevator.phase === 'idle' && !isPerspectivePov() && !camBlend;
+    if (fromHouse) housePose(blendScratchPose);
+    camBlend = {
+      t: 0,
+      dur,
+      fromPos: (fromHouse ? blendScratchPose.pos : fpCamera.position).clone(),
+      fromQuat: (fromHouse ? blendScratchPose.quat : fpCamera.quaternion).clone(),
+      fromFov: fpCamera.fov,
+      // A gentle arc over the top on longer moves, none inside the car
+      lift: fixed ? 0 : 0.35,
+      fixedPos: fixed ? fixed.pos.clone() : null,
+      fixedQuat: fixed ? fixed.quat.clone() : null,
+    };
+  }
+  const blendTargetPos = new THREE.Vector3();
+  const blendTargetQuat = new THREE.Quaternion();
+  /** Ease fpCamera from the captured pose to this frame's framing. Returns true while blending. */
+  function applyCamBlend(dt: number): boolean {
+    if (!camBlend) return false;
+    // Driving or dragging hurries the move along instead of fighting it
+    const hurrying =
+      fpDragActive || orbitDragging || Math.abs(joystick.x) > 0.25 || Math.abs(joystick.y) > 0.25 || pressedKeys.size > 0;
+    camBlend.t = Math.min(1, camBlend.t + (dt / camBlend.dur) * (hurrying ? 2.2 : 1));
+    const e = smooth01(camBlend.t);
+    if (camBlend.fixedPos && camBlend.fixedQuat) {
+      blendTargetPos.copy(camBlend.fixedPos);
+      blendTargetQuat.copy(camBlend.fixedQuat);
+    } else {
+      blendTargetPos.copy(fpCamera.position);
+      blendTargetQuat.copy(fpCamera.quaternion);
+    }
+    const targetFov = fpCamera.fov;
+    fpCamera.position.lerpVectors(camBlend.fromPos, blendTargetPos, e);
+    // Arc only when the move is long enough to clip something on the way
+    const span = camBlend.fromPos.distanceTo(blendTargetPos);
+    if (span > 3) fpCamera.position.y += Math.sin(Math.PI * e) * Math.min(1.1, span * 0.08) * camBlend.lift * 2;
+    fpCamera.quaternion.copy(camBlend.fromQuat).slerp(blendTargetQuat, e);
+    if (Math.abs(fpCamera.fov - targetFov) > 0.001 || e < 1) {
+      fpCamera.fov = THREE.MathUtils.lerp(camBlend.fromFov, targetFov, e);
+      fpCamera.updateProjectionMatrix();
+    }
+    fpCamera.updateMatrixWorld();
+    if (camBlend.t >= 1) camBlend = null;
+    return true;
+  }
+
+  /** Ease Biggs into/out of the seat. Runs late, over whatever placed him this frame. */
+  function applyBiggsBlend(dt: number) {
+    if (!biggsBlend) return;
+    const hurrying = Math.abs(joystick.x) > 0.3 || Math.abs(joystick.y) > 0.3;
+    biggsBlend.t = Math.min(1, biggsBlend.t + (dt / biggsBlend.dur) * (hurrying ? 2.4 : 1));
+    const e = smooth01(biggsBlend.t);
+    const targetPos = biggsBlend.exitPos ?? biggs.root.position;
+    const targetYaw = biggsBlend.exitPos ? biggsBlend.exitYaw : biggs.root.rotation.y;
+    const targetScale = biggsBlend.exitPos ? 1 : (driving?.seat.scale ?? 1);
+    biggs.root.position.lerpVectors(biggsBlend.fromPos, targetPos, e);
+    biggs.root.rotation.y = biggsBlend.fromYaw + shortestAngleDelta(biggsBlend.fromYaw, targetYaw) * e;
+    biggs.root.scale.setScalar(THREE.MathUtils.lerp(biggsBlend.fromScale, targetScale, e));
+    if (biggsBlend.t >= 1) biggsBlend = null;
+  }
+
+  /** Only the car being driven from inside shows its interior; the glass is opaque from outside */
+  function syncInteriorVisibility() {
+    for (const v of driveVehicles) {
+      if (!v.interior) continue;
+      // Visible in driver POV, and through the short blend in or out of it
+      // so the dash never pops while the camera is still in the cabin
+      v.interior.group.visible =
+        driving === v &&
+        (driverPov || camBlend !== null) &&
+        (elevator.phase === 'idle' || camBlend !== null);
+    }
+  }
   function setDriverPov(on: boolean) {
     if (!driving) return;
     if (driverPov === on) return;
+    // Short eased move through the cabin, never a cut (and never through a wall:
+    // both framings are on the car, so the path stays on it)
+    startCamBlend(0.35);
     driverPov = on;
     driverLookYaw = 0;
     driverLookPitch = 0;
@@ -6592,7 +6791,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     driverLookTargetPitch = 0;
     driverLookHeldUntil = 0;
     chaseReady = false;
-    biggs.root.visible = !driverPov;
+    biggs.root.visible = elevator.phase !== 'idle' ? true : !driverPov;
+    syncInteriorVisibility();
     options.onToast?.(driverPov ? `${driving.name} · Driver POV (drag to look, tap radio or R)` : `${driving.name} · Chase camera`);
     emitStateSnapshot(true);
   }
@@ -6601,6 +6801,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setDriverPov(!driverPov);
   }
   function enterVehicle(v: DriveVehicle) {
+    if (elevator.phase !== 'idle') return;
+    startCamBlend(0.4);
+    biggsBlend = calmMotion
+      ? null
+      : {
+          t: 0,
+          dur: 0.32,
+          fromPos: biggs.root.position.clone(),
+          fromYaw: biggs.root.rotation.y,
+          fromScale: biggs.root.scale.x,
+          exitPos: null,
+          exitYaw: 0,
+        };
     driving = v;
     cityWalk = false;
     chaseReady = false;
@@ -6614,8 +6827,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     steering = false;
     activityMode = 'walk';
     showroomFocusHoldTimer = 30;
-    biggs.root.scale.setScalar(v.seat.scale);
+    if (!biggsBlend) biggs.root.scale.setScalar(v.seat.scale);
     biggs.root.visible = !driverPov;
+    syncInteriorVisibility();
     biggs.playClip('work', 0.25);
     startEngine();
     options.onToast?.(`Driving the ${v.name} · stick/WASD drives · C driver POV · R radio`);
@@ -6623,11 +6837,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   function exitVehicle() {
     if (!driving) return;
+    // Never mid-elevator: he'd be stranded in the shaft between floors
+    if (elevatorBusy(elevator.phase)) return;
     if (Math.abs(driving.state.speed) >= 0.7) {
       options.onToast?.('Slow right down first, then park');
       return;
     }
     const v = driving;
+    // Capture the in-car camera before anything changes: ease to the on-foot
+    // follow in Nashville, or back onto the house framing in the garage
+    if (v.state.y < -10 || isPerspectivePov()) startCamBlend(0.38);
+    else startCamBlend(0.38, housePose({ pos: new THREE.Vector3(), quat: new THREE.Quaternion() }));
+    const seatPos = biggs.root.position.clone();
+    const seatYaw = biggs.root.rotation.y;
+    const seatScale = biggs.root.scale.x;
+    // A station the car deck started pauses with the car; house music plays on
+    pauseCarStation();
     driving = null;
     driverPov = false;
     driverLookYaw = 0;
@@ -6645,7 +6870,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     v.wheels.forEach((wheel) => { wheel.group.rotation.y = 0; });
     if (v.steeringWheel) v.steeringWheel.rotation.z = 0;
     biggs.root.visible = true;
-    biggs.root.scale.setScalar(1);
+    if (calmMotion) biggs.root.scale.setScalar(1);
     // Step out on whichever side has room, facing the car
     const side = { x: Math.cos(v.state.yaw), z: -Math.sin(v.state.yaw) };
     const spots = [-1, 1].map((s) => ({
@@ -6661,6 +6886,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     chaseReady = false;
     biggs.root.position.set(clamped.x, v.state.y + LOWER_Y, clamped.z);
     biggs.root.rotation.y = Math.atan2(v.state.x - clamped.x, v.state.z - clamped.z);
+    // Ease out of the seat instead of teleporting beside the car
+    if (!calmMotion) {
+      biggsBlend = {
+        t: 0,
+        dur: 0.32,
+        fromPos: seatPos,
+        fromYaw: seatYaw,
+        fromScale: seatScale,
+        exitPos: biggs.root.position.clone(),
+        exitYaw: biggs.root.rotation.y,
+      };
+    }
+    syncInteriorVisibility();
     currentFloor = 'downstairs';
     activityMode = 'showroom';
     showroomFocusHoldTimer = 14;
@@ -6698,12 +6936,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       wheel.group.rotation.x = wheel.spin;
     });
     if (v.steeringWheel) v.steeringWheel.rotation.z = state.steer * 2.4;
-    if (v.interior) {
+    if (v.interior && v.interior.group.visible) {
       const inCity = state.y < -10;
       const topSpeed = inCity ? v.citySpec.maxSpeed : v.spec.maxSpeed;
       const speedRatio = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, topSpeed), 0, 1);
-      const mph = Math.abs(state.speed) * (inCity ? 2.24 : 6);
-      const rpm = THREE.MathUtils.clamp(0.14 + speedRatio * 0.72 + Math.max(0, throttle) * 0.14, 0, 1);
+      // The cluster wants signed mph (so R shows in reverse) and real rpm
+      // (so the tach and shift lights move), not ratios
+      const mph = state.speed * (inCity ? 2.24 : 6);
+      const rpm = THREE.MathUtils.clamp(
+        800 + speedRatio * 4600 + Math.max(0, throttle) * 1100 + Math.abs(state.speed) * 18,
+        700,
+        6800
+      );
       const radio = stationNow();
       const stationName = radio.station?.name ?? (runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? 'WCLUB 717 FM' : null);
       const radioPlaying = radio.station ? radio.playing || radio.starting : Boolean(runtimeSync.isPlayingMusic);
@@ -6730,12 +6974,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (garageDoorAmount !== doorWanted) {
       garageDoorAmount = THREE.MathUtils.clamp(garageDoorAmount + (doorWanted ? dt : -dt) * 0.55, 0, 1);
       villa.studio.setGarageDoor(garageDoorAmount);
-    }
-    // The rescue prompt takes turns with park while stopped in Nashville
-    rescuePromptTimer += dt;
-    if (rescuePromptTimer > 5) {
-      rescuePromptTimer = 0;
-      rescuePromptFlip = !rescuePromptFlip;
     }
     if (!driving || elevator.phase !== 'idle') return;
     const keySteer =
@@ -6808,7 +7046,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateEngine(throttle);
   }
   function frameDrivingCamera(dt: number) {
-    if (!driving && elevator.phase === 'idle' && !cityWalk) return;
+    if (!driving && elevator.phase === 'idle' && !cityWalk) {
+      // Landing back on the house framing after parking in the garage:
+      // applyCamBlend() eases fpCamera onto its fixed target
+      return;
+    }
     // On foot in Nashville, or riding the elevator standing up: follow Biggs smoothly
     if (!driving) {
       const at = biggs.root.position;
@@ -6876,7 +7118,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         state.speed < -0.2
           ? 0
           : THREE.MathUtils.clamp((state.yawRate ?? 0) * 0.09 - state.steer * 0.08, -0.18, 0.18);
-      const totalYaw = driverLookYaw + turnGlance;
+      // Portrait phone: glance a touch toward the cabin centre so the radio
+      // sits at the frame edge instead of off-screen
+      const aspect = getAspect();
+      const portraitGlance = aspect < 0.8 ? -0.07 * Math.min(1, (0.8 - aspect) / 0.35) : 0;
+      const totalYaw = driverLookYaw + turnGlance + portraitGlance;
       const totalPitch = driverLookPitch - 0.055;
 
       driving.group.updateMatrixWorld();
@@ -6892,7 +7138,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
       fpCamera.position.copy(driverEyeWorld);
       fpCamera.lookAt(driverLookLocal);
-      const targetFov = 68 + speedNorm * (inCity ? 5.5 : 2);
+      // 68° vertical is only ~35° across a portrait phone, which crops the
+      // radio and mirror out. Widen by aspect toward ~54° across, capped so
+      // it never goes fisheye; landscape keeps the original framing.
+      const portraitFov =
+        aspect < 1
+          ? Math.min(92, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / aspect)))
+          : 0;
+      const targetFov = Math.max(68 + speedNorm * (inCity ? 5.5 : 2), portraitFov + speedNorm * 2);
       if (Math.abs(fpCamera.fov - targetFov) > 0.02) {
         fpCamera.fov = THREE.MathUtils.damp(fpCamera.fov, targetFov, 6, dt);
         fpCamera.updateProjectionMatrix();
@@ -6981,6 +7234,75 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fpCamera.updateMatrixWorld();
   }
 
+
+  // Interiors start hidden: only the driven car in driver POV shows one
+  syncInteriorVisibility();
+
+  /**
+   * Warm up the city and car interiors while the house is being looked at, so
+   * the first telescope / elevator / driver-POV frame doesn't compile ~9
+   * programs and upload textures mid-transition. three's compile() traverses
+   * every mesh whether it's visible or not (verified in r187), so the hidden
+   * skyline and interiors warm up without ever flashing on screen. Idle-time
+   * and chunked, so first paint and the opening seconds never wait on it.
+   */
+  let warmupTimer = 0;
+  let warmupIdle = 0;
+  let warmupTries = 0;
+  const scheduleWarmup = (fn: () => void) => {
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
+      .requestIdleCallback;
+    if (idle) warmupIdle = idle(fn, { timeout: 2500 });
+    else warmupTimer = window.setTimeout(fn, 900);
+  };
+  const warmUpCityAndInteriors = () => {
+    if (disposed || contextLost) return;
+    if (paused && warmupTries < 4) {
+      warmupTries += 1;
+      warmupTimer = window.setTimeout(() => scheduleWarmup(warmUpCityAndInteriors), 2000);
+      return;
+    }
+    try {
+      void renderer.compileAsync(scene, fpCamera).catch(() => {});
+      const textures = new Set<THREE.Texture>();
+      const collect = (root: THREE.Object3D) =>
+        root.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) {
+            if (!mat) continue;
+            for (const value of Object.values(mat as unknown as Record<string, unknown>)) {
+              if ((value as THREE.Texture)?.isTexture) textures.add(value as THREE.Texture);
+            }
+            const uniforms = (mat as THREE.ShaderMaterial).uniforms;
+            if (uniforms) {
+              for (const uniform of Object.values(uniforms)) {
+                if ((uniform?.value as THREE.Texture)?.isTexture) textures.add(uniform.value as THREE.Texture);
+              }
+            }
+          }
+        });
+      collect(skyline.group);
+      for (const v of driveVehicles) if (v.interior) collect(v.interior.group);
+      const queue = [...textures];
+      const uploadChunk = () => {
+        if (disposed || contextLost) return;
+        for (let i = 0; i < 6 && queue.length > 0; i += 1) {
+          try {
+            renderer.initTexture(queue.pop() as THREE.Texture);
+          } catch {
+            /* a texture that isn't ready yet uploads on first use instead */
+          }
+        }
+        if (queue.length > 0) scheduleWarmup(uploadChunk);
+      };
+      scheduleWarmup(uploadChunk);
+    } catch {
+      /* warm-up is best-effort; first use still works without it */
+    }
+  };
+  warmupTimer = window.setTimeout(() => scheduleWarmup(warmUpCityAndInteriors), 1200);
 
   // The museum's photos come once the rest of the house is up
   const photosTimer = window.setTimeout(() => {
@@ -7091,7 +7413,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   /** Biggs is walking, reaching, dancing, busy with his hands, or camera is gliding */
-  const isActive = () => driving !== null || cityWalk || elevator.phase !== 'idle' || isShadowCasterMoving() || camTransition !== null || portrait !== null;
+  // Telescope and POV city-watching count too, or traffic judders at half rate on a phone
+  const isActive = () =>
+    driving !== null ||
+    cityWalk ||
+    elevator.phase !== 'idle' ||
+    cityVisit !== null ||
+    isPerspectivePov() ||
+    camBlend !== null ||
+    biggsBlend !== null ||
+    isShadowCasterMoving() ||
+    camTransition !== null ||
+    portrait !== null;
 
   // =========================================================
   // JOYSTICK: walks him by hand, whichever way the screen is facing
@@ -8627,8 +8960,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       emitStateSnapshot();
     }
 
-    const activeCam = driving || cityWalk || elevator.phase !== 'idle' || isPerspectivePov() ? fpCamera : camera;
+    const activeCam =
+      driving || cityWalk || elevator.phase !== 'idle' || isPerspectivePov() || camBlend ? fpCamera : camera;
     if (driving || cityWalk || elevator.phase !== 'idle') frameDrivingCamera(dt);
+    if (camBlend) applyCamBlend(dt);
+    if (biggsBlend) applyBiggsBlend(dt);
+    syncInteriorVisibility();
     placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
     const inNashville = (driving !== null && driving.state.y < -10) || cityWalk;
@@ -9209,16 +9546,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     pinBookingCard,
     openChoices: () => tapBiggs(),
     usePrompt: () => {
+      // Mid-elevator the prompt is only a status line: tapping it does nothing
+      if (elevatorBusy(elevator.phase)) return;
       const label = drivePromptLabel();
       if (label === 'Ride down to Nashville' || label === 'Ride up to the garage') {
         startElevatorRide();
         return;
       }
-      if (label === 'Back to the house') { rescueToHouse(); return; }
       if (driving) { exitVehicle(); return; }
       const v = nearDriveVehicle();
       if (v) { enterVehicle(v); return; }
       if (promptMarker) interactWith(promptMarker.target);
+    },
+    useSecondaryPrompt: () => {
+      if (elevatorBusy(elevator.phase)) return;
+      if (driveSecondaryPromptLabel() === 'Back to the house') rescueToHouse();
     },
     playRadio: () => {
       applyAudioInteraction('radio');
@@ -9487,6 +9829,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.audioProps.dispose();
       villa.cornerTv.dispose();
       window.clearTimeout(photosTimer);
+      window.clearTimeout(warmupTimer);
+      const cancelIdle = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+      if (warmupIdle && cancelIdle) cancelIdle(warmupIdle);
       window.clearTimeout(contextLostTimer);
       mirrors.dispose();
       villa.videoReel.dispose();

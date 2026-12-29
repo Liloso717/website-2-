@@ -11,7 +11,10 @@ import { BROADWAY, JEFFERSON } from './river';
 
 export interface CityPedestriansHandle {
   group: THREE.Group;
-  update: (time: number) => void;
+  update: (
+    time: number,
+    player?: { x: number; y: number; z: number } | null
+  ) => void;
   dispose: () => void;
 }
 
@@ -208,6 +211,13 @@ interface Walker {
   scaleXZ: number;
   scaleY: number;
   onBridge: boolean;
+  /** Distance round the there-and-back cycle right now (stateful, so they can stop) */
+  cycle: number;
+  /** 0 stopped .. 1 full walking pace, eased */
+  pace: number;
+  /** Sideways step-aside offset in scene XZ, eased back to 0 when clear */
+  dodgeX: number;
+  dodgeZ: number;
 }
 
 /**
@@ -311,6 +321,10 @@ export function buildCityPedestrians(light = false): CityPedestriansHandle {
           scaleXZ: 0.92 + rand() * 0.14,
           scaleY: 0.92 + rand() * 0.15,
           onBridge: Boolean(seg.onBridge),
+          cycle: ((baseOffset + alongShift) % (2 * length) + 2 * length) % (2 * length),
+          pace: 1,
+          dodgeX: 0,
+          dodgeZ: 0,
         });
         colors.push(pickOutfitColor());
       }
@@ -425,14 +439,55 @@ export function buildCityPedestrians(light = false): CityPedestriansHandle {
   const _scale = new THREE.Vector3();
   const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  const update = (time: number) => {
+  // Stateful walking: each person keeps their place on their route so they can
+  // stop and step aside for Biggs's car instead of walking through it. Only
+  // the gap since the last update is used, clamped like the traffic.
+  let lastTime: number | null = null;
+  const update = (
+    time: number,
+    player?: { x: number; y: number; z: number } | null
+  ) => {
+    const dt = lastTime === null ? 0 : Math.min(0.1, Math.max(0, time - lastTime));
+    lastTime = time;
     for (let i = 0; i < count; i += 1) {
       const w = walkers[i];
       const len = w.length;
       const twoLen = len * 2;
-      const raw = (w.offset + time * w.speed) % twoLen;
-      const cycle = raw < 0 ? raw + twoLen : raw;
 
+      // Where they are right now, in scene XZ (x = -r, z = o)
+      const uNow = w.cycle < len ? w.cycle / len : (twoLen - w.cycle) / len;
+      const sceneX = -(w.r0 + w.dr * uNow) + w.dodgeX;
+      const sceneZ = w.o0 + w.do_ * uNow + w.dodgeZ;
+
+      let wantPace = 1;
+      let wantDodgeX = 0;
+      let wantDodgeZ = 0;
+      if (player) {
+        const groundY = w.onBridge
+          ? cityGroundY(-(w.r0 + w.dr * uNow), w.o0 + w.do_ * uNow + DEEPER) - CITY_STREET_Y
+          : 0;
+        const dx = sceneX - player.x;
+        const dz = sceneZ - player.z;
+        const dist = Math.hypot(dx, dz);
+        if (Math.abs(player.y - groundY) < 3.2 && dist < 6.5) {
+          // Ease to a stop well clear of the car, stepping away from it
+          wantPace = Math.min(1, Math.max(0, (dist - 2.6) / 2.6));
+          if (dist > 0.01 && dist < 4.2) {
+            const step = Math.min(0.85, (4.2 - dist) * 0.45);
+            wantDodgeX = (dx / dist) * step;
+            wantDodgeZ = (dz / dist) * step;
+          }
+        }
+      }
+      if (dt > 0) {
+        const ease = 1 - Math.exp(-5 * dt);
+        w.pace += (wantPace - w.pace) * ease;
+        w.dodgeX += (wantDodgeX - w.dodgeX) * ease;
+        w.dodgeZ += (wantDodgeZ - w.dodgeZ) * ease;
+        w.cycle = (w.cycle + w.speed * w.pace * dt) % twoLen;
+      }
+
+      const cycle = w.cycle;
       const forward = cycle < len;
       const u = forward ? cycle / len : (twoLen - cycle) / len;
       const r = w.r0 + w.dr * u;
@@ -443,26 +498,26 @@ export function buildCityPedestrians(light = false): CityPedestriansHandle {
       let yaw: number;
       if (cycle > len - turnDist && cycle < len + turnDist) {
         const k = (cycle - (len - turnDist)) / (2 * turnDist);
-        const s = k * k * (3 - 2 * k);
-        yaw = w.forwardYaw + Math.PI * s;
+        const sm = k * k * (3 - 2 * k);
+        yaw = w.forwardYaw + Math.PI * sm;
       } else if (cycle > twoLen - turnDist) {
         const k = (cycle - (twoLen - turnDist)) / (2 * turnDist);
-        const s = k * k * (3 - 2 * k);
-        yaw = w.forwardYaw + Math.PI + Math.PI * s;
+        const sm = k * k * (3 - 2 * k);
+        yaw = w.forwardYaw + Math.PI + Math.PI * sm;
       } else if (cycle < turnDist) {
         const k = (cycle + turnDist) / (2 * turnDist);
-        const s = k * k * (3 - 2 * k);
-        yaw = w.forwardYaw + Math.PI + Math.PI * s;
+        const sm = k * k * (3 - 2 * k);
+        yaw = w.forwardYaw + Math.PI + Math.PI * sm;
       } else {
         yaw = forward ? w.forwardYaw : w.forwardYaw + Math.PI;
       }
 
       const groundY = w.onBridge ? cityGroundY(-r, o + DEEPER) - CITY_STREET_Y : 0;
       const phase = time * (w.speed * 3.4) + w.bobPhase;
-      const bob = Math.abs(Math.sin(phase)) * 0.055;
-      const sway = Math.sin(phase) * 0.042;
+      const bob = Math.abs(Math.sin(phase)) * 0.055 * w.pace;
+      const sway = Math.sin(phase) * 0.042 * w.pace;
 
-      _pos.set(-r, groundY + bob, o);
+      _pos.set(-r + w.dodgeX, groundY + bob, o + w.dodgeZ);
       _euler.set(0, yaw, sway);
       _quat.setFromEuler(_euler);
       _scale.set(w.scaleXZ, w.scaleY, w.scaleXZ);

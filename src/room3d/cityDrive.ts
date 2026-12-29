@@ -76,10 +76,32 @@ function archSegment(): Segment {
   );
 }
 
+/**
+ * The walking bridge at the bottom of Broadway, wide enough to drive. Its deck
+ * runs the whole [50, 26] -> [-62, 228] span with a 34m ramp past each end
+ * (city/bridges.ts roadway()), so the segment is stretched by the ramps and
+ * the flat deck is the original half-span.
+ */
+function walkingBridgeSegment(): Segment {
+  const a: Spot = [50, 26];
+  const b: Spot = [-62, 228];
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const ux = (b[0] - a[0]) / length;
+  const uy = (b[1] - a[1]) / length;
+  const ramp = 34;
+  return bridge(
+    [a[0] - ux * ramp, a[1] - uy * ramp],
+    [b[0] + ux * ramp, b[1] + uy * ramp],
+    5.4,
+    10,
+    ramp,
+    length / 2
+  );
+}
+
 /** Every bridge a car can take, matching city/bridges.ts */
 export const CITY_BRIDGES: Segment[] = [
-  // The walking bridge at the bottom of Broadway is wide enough to drive
-  bridge([50, 26], [-62, 228], 5.4, 10, 34, 0),
+  walkingBridgeSegment(),
   archSegment(),
   roadBridgeSegment(418, 10),
   roadBridgeSegment(476, 13),
@@ -329,9 +351,14 @@ export function cityGroundY(x: number, z: number): number {
     let rise: number;
     if (past <= 0) {
       rise = seg.deck;
+    } else if (past >= seg.ramp) {
+      rise = 0;
     } else {
-      const t = clamp(1 - past / Math.max(1, seg.ramp), 0, 1);
-      rise = seg.deck * t * t * (3 - 2 * t);
+      // The ramp geometry (city/bridges.ts roadway()) is a straight slope from
+      // a 0.12m lip at the foot up to the deck, so the ground is that line —
+      // a smoothstep here sank/floated the car by up to ~0.9m mid-ramp.
+      const t = 1 - past / Math.max(1, seg.ramp);
+      rise = 0.12 + (seg.deck - 0.12) * t;
     }
     y = Math.max(y, CITY_STREET_Y + rise);
   }

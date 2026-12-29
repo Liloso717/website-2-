@@ -11,7 +11,7 @@ import { buildBoards } from './city/board';
 import { buildEastBank, CAMPUS, isOpenGround } from './city/eastBank';
 import { buildNorthNashville } from './city/northNashville';
 import { buildTransit } from './city/buildTransit';
-import { buildCityTraffic } from './city/buildTraffic';
+import { buildCityTraffic, type CityPlayerCar } from './city/buildTraffic';
 import { buildCityFoliage } from './city/buildFoliage';
 import { buildCityStreetscape } from './city/buildStreetscape';
 import { buildCityPedestrians } from './city/buildPedestrians';
@@ -24,7 +24,7 @@ export interface SkylineHandle {
   /** Building footprints in city coordinates, for driving collision */
   colliders: { r: number; o: number; halfW: number; halfD: number }[];
   /** The sky overhead, and at the edge of the world, which the city fades into. The darker it is, the more windows are lit */
-  setSky: (top: THREE.Color, horizon: THREE.Color) => void;
+  setSky: (top: THREE.Color, horizon: THREE.Color, player?: CityPlayerCar | null) => void;
 }
 
 /** The tower under the house and the yard, as [left, right, nearest, furthest] */
@@ -433,8 +433,10 @@ export function buildSkyline(light = false): SkylineHandle {
       ...spots.map(({ r, o, w, d }) => ({ r, o, halfW: w / 2, halfD: d / 2 })),
       ...town.taken.map(([r, o, halfW, halfD]) => ({ r, o, halfW, halfD })),
       ...transit.colliders,
+      // Curbside parked traffic is solid too
+      ...traffic.parkedColliders,
     ],
-    setSky: (over, horizon) => {
+    setSky: (over, horizon, player) => {
       uniforms.top.value.copy(over);
       uniforms.horizon.value.copy(horizon);
       const light = THREE.MathUtils.smoothstep(bright(horizon), 0.05, 0.3);
@@ -445,10 +447,10 @@ export function buildSkyline(light = false): SkylineHandle {
       uniforms.time.value = performance.now() / 1000;
       sail(uniforms.time.value);
       transit.update(uniforms.time.value);
-      traffic.update(uniforms.time.value, uniforms.lamps.value);
+      traffic.update(uniforms.time.value, uniforms.lamps.value, player);
       foliage.update(uniforms.lamps.value, uniforms.sunlight.value, uniforms.ambient.value);
       streetscape.update(uniforms.time.value, uniforms.lamps.value);
-      pedestrians.update(uniforms.time.value);
+      pedestrians.update(uniforms.time.value, player);
     },
   };
 }

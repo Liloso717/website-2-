@@ -31,8 +31,13 @@ export const CLUB_STATIONS: ClubStation[] = [
   { id: 'san-andreas', name: 'San Andreas Radio Los Santos', note: '90s rap', playlist: '0TNLQ99PGPOlyHrDSGLXew', by: 'Rockstar Games', color: '#3E7F86' },
 ];
 
+/** Where the station was turned on: the car deck, or somewhere in the house */
+export type StationOrigin = 'car' | 'house';
+
 export interface StationState {
   station: ClubStation | null;
+  /** Who turned it on, so leaving the car only pauses car-started music */
+  origin: StationOrigin | null;
   playing: boolean;
   /** Turned on, and not heard yet */
   starting: boolean;
@@ -55,7 +60,7 @@ interface SpotifyApi {
 }
 
 const uriOf = (station: ClubStation) => `spotify:playlist:${station.playlist}`;
-const OFF: StationState = { station: null, playing: false, starting: false, needsTap: false, failed: false };
+const OFF: StationState = { station: null, origin: null, playing: false, starting: false, needsTap: false, failed: false };
 
 let state: StationState = OFF;
 let controller: SpotifyController | null = null;
@@ -96,11 +101,11 @@ const askForTap = () => {
 };
 
 /** Turns on a station. The player shows itself, in <StationPlayer /> */
-export function playStation(id: string): void {
+export function playStation(id: string, origin: StationOrigin = 'house'): void {
   const station = CLUB_STATIONS.find((s) => s.id === id);
   if (!station) return;
   const same = state.station?.id === id;
-  set({ station, starting: true, needsTap: false, failed: false, playing: false });
+  set({ station, origin, starting: true, needsTap: false, failed: false, playing: false });
   if (controller) {
     if (same) controller.resume();
     else {
@@ -117,15 +122,22 @@ export function pauseStation(): void {
   set({ playing: false, starting: false, needsTap: false });
 }
 
-export function toggleStation(): void {
+export function toggleStation(origin: StationOrigin = 'house'): void {
   if (state.playing) pauseStation();
-  else if (state.station) playStation(state.station.id);
+  // Resuming the same station keeps whoever started it: a house station
+  // resumed from the car deck still isn't the car's to pause on exit
+  else if (state.station) playStation(state.station.id, state.origin ?? origin);
+}
+
+/** Biggs got out: pause the station only if the car deck started it */
+export function pauseCarStation(): void {
+  if (state.origin === 'car' && state.station) pauseStation();
 }
 
 /** The next one along, or the one before */
-export function stepStation(by: 1 | -1): void {
+export function stepStation(by: 1 | -1, origin: StationOrigin = 'house'): void {
   const at = CLUB_STATIONS.findIndex((s) => s.id === state.station?.id);
-  playStation(CLUB_STATIONS[(at + by + CLUB_STATIONS.length) % CLUB_STATIONS.length].id);
+  playStation(CLUB_STATIONS[(at + by + CLUB_STATIONS.length) % CLUB_STATIONS.length].id, origin);
 }
 
 export function stopStation(): void {

@@ -60,7 +60,15 @@ export interface DriveBoundary {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-const LOW_SPEED_MAX_STEER_TAN = Math.tan(0.64);
+/** The elevator is closing, moving or opening: no getting in or out mid-shaft */
+export const elevatorBusy = (phase: string): boolean => phase !== 'idle';
+
+/** A car is only driveable from its own level, not the street/garage above or below it */
+export const sameDriveLevel = (vehicleY: number, biggsY: number, lowerY: number): boolean =>
+  Math.abs(vehicleY + lowerY - biggsY) <= 1.6;
+
+// Low-speed lock: tight enough for garage manoeuvring, still inside the lateral-g envelope at speed
+const LOW_SPEED_MAX_STEER_TAN = Math.tan(0.74);
 const PREDICATE_SEARCH_RADII = [0.04, 0.1, 0.2, 0.35, 0.55, 0.85, 1.25, 1.8, 2.5, 3.6];
 const PREDICATE_RING_SAMPLES = 24;
 
