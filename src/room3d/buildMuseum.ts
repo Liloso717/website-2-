@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
-import { ART_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
+import { ART_WALL_PICTURE, LOOKBOOK_WALL, MUSEUM_PHOTOS } from './museumCatalog';
 import { DEEPER, LANDING_DOORWAY, LANDING_WAY } from './houseSize';
 import { standIn } from './detailedRooms';
 import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
@@ -176,7 +176,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       width: CARD_W,
       height: CARD_H,
       at: onWall(at, turn, w / 2 + border - CARD_W / 2, -h / 2 - border - 0.19, 0.016),
-      crop: gridCrop(i, 2, 3),
+      crop: gridCrop(i, 2, Math.ceil(PHOTOS.length / 2)),
     });
     exhibits.push({ object: frame, label: title, item, kind: 'photo' });
   });
@@ -277,7 +277,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     ctx.font = `500 32px ${BODY}`;
     ctx.fillText(note, x + 26, y + h * 0.7, CARD_PX - 52);
   };
-  const photoCard = drawnSurface(CARD_PX * 2, Math.round((CARD_PX * CARD_H) / CARD_W) * 3);
+  const photoCard = drawnSurface(CARD_PX * 2, Math.round((CARD_PX * CARD_H) / CARD_W) * Math.ceil(PHOTOS.length / 2));
   const paintPhotoCards = () =>
     photoCard.paint((ctx) =>
       PHOTOS.forEach(({ title, note }, i) => card(ctx, i, CARD_H / CARD_W, title, note, ['#ffffff', '#1a1c22', '#5b5e68']))
@@ -328,8 +328,20 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   paintWords();
   void siteFonts().then(paintWords);
 
-  // Benches (also tappable so Biggs can sit and admire the photo or video gallery)
+  // The freestanding lookbook wall: the museum walls were full, so six more pictures
+  // hang three to a side on a partition in the open half, with room to walk round it
   const obstacles: THREE.Object3D[] = [];
+  const lookbookWall = new THREE.Group();
+  group.add(lookbookWall);
+  obstacles.push(lookbookWall);
+  const wallLength = LOOKBOOK_WALL.z1 - LOOKBOOK_WALL.z0;
+  const wallMidZ = (LOOKBOOK_WALL.z0 + LOOKBOOK_WALL.z1) / 2;
+  box(LOOKBOOK_WALL.thick, LOOKBOOK_WALL.top - FLOOR_Y, wallLength, green, LOOKBOOK_WALL.x, (FLOOR_Y + LOOKBOOK_WALL.top) / 2, wallMidZ, lookbookWall);
+  box(LOOKBOOK_WALL.thick + 0.08, 0.05, wallLength + 0.08, mats.black, LOOKBOOK_WALL.x, LOOKBOOK_WALL.top + 0.025, wallMidZ, lookbookWall);
+  box(LOOKBOOK_WALL.thick + 0.04, 0.03, wallLength + 0.04, mats.gold, LOOKBOOK_WALL.x, LOOKBOOK_WALL.top - 0.015, wallMidZ, lookbookWall);
+  box(LOOKBOOK_WALL.thick + 0.1, 0.12, wallLength + 0.1, mats.black, LOOKBOOK_WALL.x, FLOOR_Y + 0.06, wallMidZ, lookbookWall);
+
+  // Benches (also tappable so Biggs can sit and admire the photo or video gallery)
   const benches: MuseumBenchEntry[] = [];
   (
     [
@@ -420,6 +432,9 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(0.04, 0.035, 3.1, mats.black, -5.28, 6.5, -1.42).castShadow = false;
   box(0.04, 0.035, 1.75, mats.black, -1.97, 6.5, -1.43).castShadow = false;
   box(0.04, 0.035, 5.1, mats.black, -2.17, 6.5, 2.95).castShadow = false;
+  // Either side of the lookbook wall, for its pictures' spotlights
+  box(0.04, 0.035, 2.6, mats.black, -1.55, 6.5, 1.6).castShadow = false;
+  box(0.04, 0.035, 2.6, mats.black, -2.75, 6.5, 1.6).castShadow = false;
   const down = new THREE.Vector3(0, -1, 0);
   const beams: Quad[] = [];
   GALLERY_LAMPS.forEach(({ from, to, spread, wall }) => {
