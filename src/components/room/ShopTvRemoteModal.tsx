@@ -26,10 +26,12 @@ import posterUrl from '../../assets/images/villa_reel_poster.webp';
 import { watchBiggsLive } from '../../services/biggsLive';
 import { createBiggsMix } from '../../services/biggsMix';
 import {
+  BET_CHANNELS,
   BIGGS_CHANNEL,
   CABLE99_URL,
   FALLBACK_CABLE99_CHANNELS,
   FEATURED_CABLE99_CHANNEL_NUMBERS,
+  HIGHLIGHTS_CHANNELS,
   formatBroadcastDuration,
   formatChannelNumber,
   getCable99LiveOffset,
@@ -45,6 +47,12 @@ const REEL_VIDEO_URL = '/assets/aistudio/reveal_video.mp4';
 
 interface YTPlayerInstance {
   loadVideoById: (opts: { videoId: string; startSeconds?: number }) => void;
+  loadPlaylist: (
+    opts: { list: string; listType: string; index?: number; startSeconds?: number } | string[],
+    index?: number,
+    startSeconds?: number
+  ) => void;
+  nextVideo: () => void;
   playVideo: () => void;
   pauseVideo: () => void;
   stopVideo?: () => void;
@@ -139,6 +147,17 @@ function loadYouTubeIframeApi(): Promise<YTNamespace | null> {
   });
 
   return ytApiPromise;
+}
+
+/** Puts a channel on the player: a highlights playlist latest-first, or one video at its broadcast-clock spot */
+function loadChannelIntoPlayer(player: YTPlayerInstance, ch: Cable99Channel) {
+  if (ch.ytQueue && ch.ytQueue.length > 0) {
+    player.loadPlaylist(ch.ytQueue, 0, 0);
+  } else if (ch.ytList) {
+    player.loadPlaylist({ list: ch.ytList, listType: 'playlist', index: 0, startSeconds: 0 });
+  } else {
+    player.loadVideoById(ch.live ? { videoId: ch.yt } : { videoId: ch.yt, startSeconds: getCable99LiveOffset(ch) });
+  }
 }
 
 interface ShopTvRemoteModalProps {
@@ -243,7 +262,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   // And one that shuffles his videos and Shorts
   const [mix] = useState(createBiggsMix);
   const [mixChannel, setMixChannel] = useState<Cable99Channel>(() => mix.next());
-  const channels = useMemo(() => [biggsChannel, mixChannel, ...cableChannels], [biggsChannel, mixChannel, cableChannels]);
+  const channels = useMemo(
+    () => [biggsChannel, mixChannel, ...HIGHLIGHTS_CHANNELS, ...BET_CHANNELS, ...cableChannels],
+    [biggsChannel, mixChannel, cableChannels]
+  );
   /** The site has looked at his YouTube. Until then his channel waits, so it doesn't start on an old stream while he's live */
   const [looked, setLooked] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -729,7 +751,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         if (stuckFor >= 12 && on) {
           // Half a minute on the same picture: fetch it again from there
           stuckFor = 0;
-          player.loadVideoById(on.live ? { videoId: on.yt } : { videoId: on.yt, startSeconds: Math.max(0, Math.floor(time)) });
+          if (on.ytList || on.ytQueue) player.nextVideo();
+          else player.loadVideoById(on.live ? { videoId: on.yt } : { videoId: on.yt, startSeconds: Math.max(0, Math.floor(time)) });
         } else keepPlaying();
       } catch {
         // ignore
@@ -753,7 +776,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const failRef = useRef(handleChannelFailure);
   failRef.current = handleChannelFailure;
   /** What's on. The channels are looked up again now and then, and the same show shouldn't start over when they are */
-  const showing = activeChannel ? `${activeChannel.ch}|${activeChannel.yt}|${activeChannel.live ? 'live' : ''}` : '';
+  const showing = activeChannel
+    ? `${activeChannel.ch}|${activeChannel.yt}|${activeChannel.ytList ?? ''}|${activeChannel.ytQueue?.join(',') ?? ''}|${activeChannel.live ? 'live' : ''}`
+    : '';
   const waiting = Boolean(activeChannel?.own && !activeChannel.mix && !looked);
 
   // Persistent YouTube IFrame Player API engine (runs continuously in background across all POVs)
@@ -818,7 +843,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
     const applyChannelToPlayer = (player: YTPlayerInstance) => {
       try {
-        player.loadVideoById(ch.live ? { videoId: ch.yt } : { videoId: ch.yt, startSeconds });
+        loadChannelIntoPlayer(player, ch);
         if (awayRef.current) {
           player.mute();
           player.pauseVideo();
@@ -879,7 +904,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
           modestbranding: 1,
           playsinline: 1,
           iv_load_policy: 3,
-          start: ch.live ? undefined : startSeconds,
+          start: ch.live || ch.ytList || ch.ytQueue ? undefined : startSeconds,
+          list: ch.ytList,
+          listType: ch.ytList ? 'playlist' : undefined,
           origin,
         },
         events: {
@@ -902,8 +929,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               return;
             }
             const cur = activeChannelRef.current;
-            if (cur && (cur.ch !== ch.ch || cur.yt !== ch.yt)) {
-              ev.target.loadVideoById(cur.live ? { videoId: cur.yt } : { videoId: cur.yt, startSeconds: getCable99LiveOffset(cur) });
+            if (cur && (cur.ch !== ch.ch || cur.yt !== ch.yt || cur.ytList !== ch.ytList || cur.ytQueue !== ch.ytQueue)) {
+              loadChannelIntoPlayer(ev.target, cur);
             }
             if (tvStateRef.current.muted) {
               ev.target.mute();
@@ -974,13 +1001,16 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               // Give it a moment, in case it's them on the remote or it's only skipping
               window.setTimeout(keepPlaying, 350);
             } else if (ev.data === YT.PlayerState.ENDED) {
-              const next = activeChannelRef.current?.mix ? mix.next() : null;
-              if (next && next.yt !== activeChannelRef.current?.yt) {
+              const cur = activeChannelRef.current;
+              const next = cur?.mix ? mix.next() : null;
+              if (next && next.yt !== cur?.yt) {
                 setMixChannel(next);
                 return;
               }
               try {
-                ev.target.seekTo(0, true);
+                // A highlights playlist runs itself video to video; at the end, start it over from the latest
+                if (cur?.ytList || cur?.ytQueue) loadChannelIntoPlayer(ev.target, cur);
+                else ev.target.seekTo(0, true);
                 ev.target.playVideo();
               } catch {
                 // ignore
@@ -989,8 +1019,18 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
           },
           onError: () => {
             if (activeEngineRef.current !== 'yt') return;
-            if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
             const cur = activeChannelRef.current;
+            // A league blocked this one video from playing here: skip to the next highlight, stay on the channel
+            if ((cur?.ytList || cur?.ytQueue) && errorSkipStreakRef.current < 12) {
+              errorSkipStreakRef.current += 1;
+              try {
+                ytPlayerRef.current?.nextVideo();
+                return;
+              } catch {
+                // fall through to the channel failure path
+              }
+            }
+            if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
             if (cur) failRef.current(cur);
           },
         },
@@ -2295,14 +2335,14 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                     </li>
                   )}
                   {list.map((ch) => {
-                    const timed = !ch.live && !ch.mix && !ch.own;
+                    const timed = !ch.live && !ch.mix && !ch.own && !ch.ytList && !ch.ytQueue;
                     const left = timed ? Math.max(1, Math.ceil((ch.dur - getCable99LiveOffset(ch)) / 60)) : 0;
                     return (
                       <li key={ch.ch}>
                         <GuideRow
                           number={String(ch.ch)}
                           name={ch.name}
-                          note={ch.own ? ch.note ?? '' : `${ch.call}, ${left} min left`}
+                          note={ch.note ?? `${ch.call}, ${left} min left`}
                           live={ch.live}
                           through={timed ? getCable99ProgramProgress(ch) : undefined}
                           on={tvState.mode === 'cable99-channel' && tvState.channelNumber === ch.ch}
