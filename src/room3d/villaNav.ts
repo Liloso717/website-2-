@@ -21,9 +21,10 @@ const CELL = 0.12;
 /** Half of Biggs's width, comfortable clearance without artificially sealing wide walkways */
 const BODY = 0.13;
 const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; y: number }> = {
-  // The shop, plus the UGC studio and garage on the left and the backyard, reached by the strip of floor behind the stairs
-  // …and the street out front and down the garage side, where he can get out of a car
-  downstairs: { x0: -16.4, x1: 10.4, z0: YARD_EDGE_Z, z1: 17.1, y: 0.06 },
+  // The shop, plus the UGC studio and garage on the left and the backyard, reached by the strip of floor behind the stairs.
+  // Out front is the driveway and forecourt only: no street round the house,
+  // the garage car elevator takes him down to Nashville.
+  downstairs: { x0: -12.3, x1: 7.0, z0: YARD_EDGE_Z, z1: 12.45, y: 0.06 },
   // The loft, plus the museum on the left, reached by the strip of floor behind the stairs or the doorway further on
   upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4 + DEEPER, y: 3.6 },
   // All of the roof, the deck and the gravel round it, a step short of the edge
@@ -65,10 +66,9 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [4.85, 6.1, 3.0 + DEEPER, 3.65 + DEEPER],
     [4.9, 7, 5.3 + DEEPER, 6.5 + DEEPER],
     ...YARD_SOLID, // back wall, and the cover in the yard
-    // The street: void beyond the grounds, and the garage's west wall
-    [-16.5, -12.45, -40, -1.35],
-    [7.12, 10.5, -40, 12.68],
-    [-12.45, -11.72, -1.4, 7.38],
+    // Beyond the grounds is void, and the garage's west wall
+    [-12.5, -11.72, -40, 7.38],
+    [7.02, 7.4, -40, 12.6],
   ],
   upstairs: [
     [STAIRWELL.x0, STAIRWELL.x1, STAIRWELL.z0, STAIRWELL.z1], // stairwell
