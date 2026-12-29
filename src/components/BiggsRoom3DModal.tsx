@@ -2282,13 +2282,14 @@ export function BiggsRoom3DModal({
           willChange: 'transform, opacity',
           visibility: hudHidden || isPanelOpen ? 'hidden' : 'visible',
         }}
-        className="fixed top-0 left-0 z-20 transition-opacity duration-150"
+        // No size of its own, or it'd be in the way of whatever's tapped next to his head
+        className="fixed top-0 left-0 z-20 w-0 h-0 transition-opacity duration-150"
       >
         <button
           type="button"
           onClick={() => controllerRef.current?.openChoices()}
           title="What should Biggs do?"
-          className={`-translate-x-1/2 -translate-y-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.18)] active:scale-95 transition-transform cursor-pointer ${
+          className={`w-max -translate-x-1/2 -translate-y-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.18)] active:scale-95 transition-transform cursor-pointer ${
             isDarkSky
               ? 'bg-slate-950/85 text-white border-emerald-400/35 hover:bg-slate-900/95'
               : 'bg-white/88 text-slate-900 border-emerald-600/25 hover:bg-white'
