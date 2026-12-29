@@ -9635,7 +9635,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (moveFwd !== 0 && seat) getUp();
       else if (moveFwd !== 0 && act?.set === 'roof' && onRoof()) standOnRoof();
       else if (moveFwd !== 0 && act) leaveStudioSet();
-      if (moveFwd !== 0 && waypoints.length === 0 && !steering && !onSteps && !seat) {
+      // House roaming only: in Nashville the joystick path owns walking,
+      // with city collision and ground height (this branch would clamp him
+      // to house bounds and snap him to the house floor)
+      if (moveFwd !== 0 && waypoints.length === 0 && !steering && !onSteps && !seat && !cityWalk && !driving) {
         seatNext = null;
         if (roofWalk) roofWalk.route = [];
         const walkStep = moveFwd * 2.15 * dt;
