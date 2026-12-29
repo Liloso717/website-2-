@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 /** Small icons floating over the things you can use, always the same size on screen. */
-export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe' | 'telescope' | 'camera' | 'waves' | 'balls' | 'dumbbell' | 'sofa' | 'gem' | 'mail' | 'bitcoin' | 'gamepad' | 'swords' | 'door' | 'cup' | 'star';
+export type PropIcon = 'shirt' | 'book' | 'music' | 'tag' | 'magazine' | 'pc' | 'person' | 'photos' | 'calendar' | 'globe' | 'telescope' | 'camera' | 'waves' | 'balls' | 'dumbbell' | 'sofa' | 'gem' | 'mail' | 'bitcoin' | 'gamepad' | 'swords' | 'door' | 'cup' | 'star' | 'slide';
 
 export interface PropMarker {
   sprite: THREE.Sprite;
@@ -35,6 +35,13 @@ const ICONS: Record<PropIcon, string[]> = {
     'M5 14l4 4',
     'M7 17l-3 3',
     'M3 19l2 2',
+  ],
+  slide: [
+    'M5 3v13a2 2 0 0 0 2 2h13',
+    'M5 7h4',
+    'M5 11h4',
+    'M9 3v13',
+    'm14 14 3 3 3-3',
   ],
   star: ['M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
   cup: ['m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8', 'M5 8h14', 'M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0', 'm12 8 1-6h2'],

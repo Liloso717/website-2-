@@ -1757,6 +1757,13 @@ export function BiggsRoom3DModal({
   const joystickShown =
     !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !placesOpen && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
+  // Hold JOG with the other thumb and he jogs instead of walking
+  const [jogging, setJogging] = useState(false);
+  const holdJog = useCallback((on: boolean) => {
+    setJogging(on);
+    controllerRef.current?.setJogging(on);
+  }, []);
+  useEffect(() => () => controllerRef.current?.setJogging(false), []);
   const grabJoystick = useCallback(() => {
     setShowHint(false);
     onTriggerHaptic?.(8);
@@ -2609,7 +2616,7 @@ export function BiggsRoom3DModal({
                 ? 'Stick walks, drag to look around, tap up high for choices'
                 : snapshot.povMode === 'second-person'
                 ? 'Stick walks, drag to look around, tap Biggs or a floating icon'
-                : 'Stick walks Biggs. Tap him or anything in the house')}
+                : 'Stick walks Biggs · hold JOG to jog · tap him or anything in the house')}
           </div>
         </div>
       )}
@@ -2622,6 +2629,36 @@ export function BiggsRoom3DModal({
           onMove={moveBiggs}
           onGrab={grabJoystick}
         />
+      )}
+
+      {/* HOLD TO JOG — right thumb holds, left thumb steers. Gone while driving. */}
+      {joystickShown && !closet && !showtime && !snapshot.driving && !snapshot.readingWall && (
+        <button
+          type="button"
+          aria-label="Hold to jog"
+          aria-pressed={jogging}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            onTriggerHaptic?.(6);
+            holdJog(true);
+          }}
+          onPointerUp={() => holdJog(false)}
+          onPointerCancel={() => holdJog(false)}
+          onLostPointerCapture={() => holdJog(false)}
+          onContextMenu={(e) => e.preventDefault()}
+          style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
+          className={`pointer-events-auto fixed right-2.5 sm:right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+110px)] md:bottom-5 z-20 h-[64px] w-[64px] sm:h-[72px] sm:w-[72px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
+            jogging
+              ? 'bg-[#D8B15A] border-white text-[#0C3A3D] scale-95 opacity-100'
+              : isDarkSky
+              ? 'bg-black/25 border-white/30 text-white/85 opacity-75'
+              : 'bg-white/30 border-white/75 text-[#0C3A3D] shadow-[0_4px_14px_rgba(0,0,0,0.16)] opacity-80'
+          }`}
+        >
+          <span className="text-[15px] leading-none" aria-hidden="true">🏃</span>
+          <span className="text-[11px] font-extrabold tracking-wide leading-tight">JOG</span>
+        </button>
       )}
 
       {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}

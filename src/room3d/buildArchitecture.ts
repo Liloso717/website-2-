@@ -5,6 +5,7 @@ import { buildFrontRooms } from './buildFrontRooms';
 import { buildShopClock, type ShopClockHandle } from './buildShopClock';
 import { buildTourGlobe, type TourGlobeHandle } from './buildTourGlobe';
 import { buildRoofDeck } from './buildRoofDeck';
+import { buildFunSlide, type FunSlideHandle } from './buildFunSlide';
 import { buildTelescope } from './buildTelescope';
 import { buildBitcoinBoard, type BitcoinBoardHandle } from './buildBitcoinBoard';
 import type { VillaTextures } from './textures';
@@ -25,7 +26,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
 import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
@@ -65,6 +66,7 @@ export interface InteractiveZoneHit {
     | 'bitcoin'
     | 'frontDoor'
     | 'roof'
+    | 'slide'
     | 'bar'
     | 'studio'
     | 'yard'
@@ -109,6 +111,8 @@ export interface VillaArchitectureHandle {
   cornerTv: CornerTvHandle;
   library: LibraryHandle;
   studio: UgcStudioHandle;
+  /** The rooftop trap door and fun slide into the cereal bowl */
+  funSlide: FunSlideHandle;
   /** Out the back door, where he plays Star Struck */
   backyard: BackyardHandle;
   videoReel: VideoReelHandle;
@@ -1118,6 +1122,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   cutawayRoofGroup.add(telescope);
   group.add(roofDeck.steps);
   cutawayRoofGroup.add(roofDeck.top);
+  // The trap door by the ledge and the fun slide under it, down to the cereal bowl.
+  // The chute stays with the house in cutaway view; the door goes with the roof.
+  const funSlide = buildFunSlide();
+  tagInteractable(funSlide.trap, { action: 'slide', label: 'Trap door slide' }, interactables);
+  group.add(funSlide.group);
+  cutawayRoofGroup.add(funSlide.trap);
 
   const bitcoinBoard = buildBitcoinBoard({ metal: mullionMat, gold: brushedGoldMat, concrete: concreteMidMat });
   bitcoinBoard.group.userData.navPassable = true;
@@ -1482,10 +1492,14 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   });
   cutawayRoofGroup.add(
     // With a hatch in it for the steps up to the deck
-    ...around({ x0: -3.955, x1: 6.195, z0: -3.995, z1: 2.355 + DEEPER }, ROOF.hatch).map((r) =>
+    ...around({ x0: -3.955, x1: 6.195, z0: -3.995, z1: 2.355 + DEEPER }, ROOF.hatch)
+      .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
+      .map((r) =>
       shadowBox(r.x1 - r.x0, 0.48, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 6.84, (r.z0 + r.z1) / 2)
     ),
-    ...around({ x0: -3.73, x1: 5.97, z0: -3.77, z1: 2.13 + DEEPER }, ROOF.hatch).map((r) =>
+    ...around({ x0: -3.73, x1: 5.97, z0: -3.77, z1: 2.13 + DEEPER }, ROOF.hatch)
+      .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
+      .map((r) =>
       shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, roofMembraneMat, (r.x0 + r.x1) / 2, 7.1, (r.z0 + r.z1) / 2, false, true)
     ),
     shadowBox(3.45, 0.34, 5.15 + DEEPER, concreteMidMat, -5.2, 6.72, -1.42 + DEEPER / 2),
@@ -1609,6 +1623,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     cornerTv,
     library,
     studio,
+    funSlide,
     backyard,
     videoReel,
     audioProps,

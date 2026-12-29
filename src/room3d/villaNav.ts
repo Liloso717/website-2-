@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { BACK_WAY, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
+import { BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -49,6 +49,10 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-6.9, -3.2, 1.12 + DEEPER, 1.32 + DEEPER], // tall hall's windows
     [-0.86, 6.2, 1.66 + DEEPER, 1.92 + DEEPER], // shop windows
     [BOWL.x - BOWL.r, BOWL.x + BOWL.r, BOWL.z - BOWL.r, BOWL.z + BOWL.r], // giant bowl of cereal
+    // Fun-slide posts and its launch lip: walked round, never through
+    ...[[-3.84, 6.4], [-4.97, 6.34], [-6.05, 6.12], [-6.46, 5.33], [-4.08, 6.18], [-4.15, 5.42]].map(
+      ([x, z]): [number, number, number, number] => [x - 0.17, x + 0.17, z - 0.17, z + 0.17]
+    ),
     [DIVE.x - 0.6, DIVE.x + 0.75, DIVE.z - 0.65, DIVE.z + 0.55], // high dive
     // The garage: its walls and posts, the truck, the bench and the tires. Past its back wall is only grass
     [-12.5, GARAGE.x1 + 0.2, -40, GARAGE.z0 + 0.02],
@@ -83,6 +87,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
   ],
   roof: [
     [ROOF.hatch.x0, ROOF.hatch.x1, ROOF.hatch.z0, ROOF.hatch.z1], // the hatch, and the rail round it
+    [TRAP_DOOR.x - TRAP_DOOR.half - 0.08, TRAP_DOOR.x + TRAP_DOOR.half + 0.08, TRAP_DOOR.z - TRAP_DOOR.half - 0.08, TRAP_DOOR.z + TRAP_DOOR.half + 0.08], // the trap door: sent paths go round it
     [ROOF.seat.x - 1.5, ROOF.seat.x + 1.62, ROOF.seat.z - 0.36, ROOF.seat.z + 0.58], // sofa
     [ROOF.seat.x + 0.58, ROOF.seat.x + 1.62, ROOF.seat.z - 1.55, ROOF.seat.z + 0.1], // and its long end
     [ROOF.seat.x - 1.02, ROOF.seat.x - 0.08, ROOF.seat.z - 1.82, ROOF.seat.z - 0.88], // fire table
