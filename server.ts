@@ -2515,6 +2515,60 @@ async function startServer() {
     }
   });
 
+  // Iron Meridian, served from this site so the man cave TV can load the real game up
+  // and auto-play its own spectate battle in the background (same-origin lets the house
+  // start spectate, keep it silent, and cap its frame rate). The game itself lives in
+  // its own repo on GitHub Pages; this only mirrors its static files.
+  const IRON_MERIDIAN_TYPES: Record<string, string> = {
+    html: 'text/html; charset=utf-8',
+    js: 'text/javascript; charset=utf-8',
+    css: 'text/css; charset=utf-8',
+    json: 'application/json',
+    webmanifest: 'application/manifest+json',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    ico: 'image/x-icon',
+  };
+  app.get('/api/iron-meridian/*', async (req, res) => {
+    const wildcard = (req.params as Record<string, string | string[]>)['0'];
+    const rest = typeof wildcard === 'string' ? wildcard : '';
+    const clean = rest.replace(/^\/+/, '') || 'index.html';
+    const ext = clean.split('.').pop()?.toLowerCase() || '';
+    if (
+      clean.includes('..') ||
+      !/^[\w.-]+(\/[\w.-]+)*$/.test(clean) ||
+      !IRON_MERIDIAN_TYPES[ext]
+    ) {
+      res.status(404).send('Unknown file');
+      return;
+    }
+    try {
+      const upstream = await fetch(`https://liloso717.github.io/Liloso717-diff/${clean}`, {
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 ? 404 : 502).send('Game file unavailable');
+        return;
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (buf.byteLength > 16 * 1024 * 1024) {
+        res.status(413).send('Game file too large');
+        return;
+      }
+      res.setHeader('Content-Type', IRON_MERIDIAN_TYPES[ext]);
+      res.setHeader(
+        'Cache-Control',
+        ext === 'html'
+          ? 'public, max-age=300, stale-while-revalidate=3600'
+          : 'public, max-age=86400, stale-while-revalidate=604800'
+      );
+      res.send(buf);
+    } catch {
+      res.status(502).send('Failed to load game file');
+    }
+  });
+
   app.get('/api/twitter-feed', async (req, res) => {
     try {
       const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';

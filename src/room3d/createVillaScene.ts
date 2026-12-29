@@ -81,6 +81,7 @@ import type {
   PlayerOverheadScreenAnchor,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
+  IronMeridianScreenProjection,
   ShopTvScreenProjection,
   StudioSet,
   ShowroomMerchSpec,
@@ -225,6 +226,8 @@ export interface VillaSceneController {
   setShopTvState: (state: ShopTvVisualState) => void;
   /** Whether the player has a picture. Until it does, the TVs show their still one */
   setTvPicture: (on: boolean) => void;
+  /** The real Iron Meridian demo is loaded and spectating, so the man cave screen can window onto it */
+  setIronMeridianDemo: (on: boolean) => void;
   /** What's on the wall calendar and tour map */
   setSchedule: (schedule: WallSchedule) => void;
   /** The site's visits, for the counter under the shop's clock */
@@ -415,6 +418,8 @@ export interface VillaSceneOptions {
   onIpodPlace?: (at: { x: number; y: number; width: number } | null) => void;
   onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
   onShopTvScreenUpdate?: (projection: ShopTvScreenProjection) => void;
+  /** Where the man cave TV screen is on the page, and whether Biggs is near enough to load the demo */
+  onIronMeridianScreenUpdate?: (projection: IronMeridianScreenProjection) => void;
   /** The GPU dropped the house (common on phones under memory pressure), or gave it back */
   onContextLostChange?: (lost: boolean) => void;
 }
@@ -9427,6 +9432,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     extras.forEach((o) => (o.visible = false));
     biggs.setPlumbobVisible(false);
     villa.cornerTv.setWindow(-1); // the player isn't part of the scene, so its TV shows the still picture
+    villa.cornerTv.setCaveWindow(false);
     try {
       const cropW = Math.min(w, (h * 4) / 5);
       if (portrait?.ready) {
@@ -9449,6 +9455,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       extras.forEach((o) => (o.visible = true));
       biggs.setPlumbobVisible(!portrait?.ready);
       villa.cornerTv.setWindow(tvOn);
+      villa.cornerTv.setCaveWindow(caveWindowWanted);
       renderer.setPixelRatio(usual);
       if (portrait?.ready) framePortrait(0);
       renderer.render(scene, cam);
@@ -10483,6 +10490,87 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
+    // 7b. The man cave TV: line the real Iron Meridian demo up behind its screen,
+    // and tell the page when Biggs is near enough that it should be loaded and playing
+    if (options.onIronMeridianScreenUpdate) {
+      const caveQuad = villa.cornerTv.screenQuads.find((q) => q.room === 'cave');
+      const near = Boolean(caveQuad) && (inStudio() || tvInView('cave'));
+      let caveVisible = false;
+      if (caveQuad && near && !villa.cornerTv.adOn()) {
+        activeCam.getWorldDirection(tvCamFwd);
+        let facing = true;
+        if (!isPerspectivePov()) {
+          facing = caveQuad.normal.dot(tvCamFwd) <= -0.14;
+        } else {
+          tvToCam.copy(activeCam.position).sub(caveQuad.center);
+          const distSq = tvToCam.lengthSq();
+          facing =
+            distSq >= 0.16 &&
+            tvToCam.dot(caveQuad.normal) > 0.12 * Math.sqrt(distSq) &&
+            caveQuad.corners.every(
+              (corner) => tvCorner.copy(corner).sub(activeCam.position).dot(tvCamFwd) >= 0.2
+            );
+        }
+        if (facing) {
+          let minX = Infinity;
+          let maxX = -Infinity;
+          let minY = Infinity;
+          let maxY = -Infinity;
+          for (let k = 0; k < 4; k += 1) {
+            tvCorner.lerpVectors(caveQuad.center, caveQuad.corners[k], 1.03).project(activeCam);
+            const x = (tvCorner.x * 0.5 + 0.5) * viewW;
+            const y = (-tvCorner.y * 0.5 + 0.5) * viewH;
+            cavePts[k * 2] = x;
+            cavePts[k * 2 + 1] = y;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+          }
+          const [x0, y0, x1, y1, x2, y2, x3, y3] = cavePts;
+          const area =
+            0.5 *
+            ((x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) + (x2 - x3) * (y1 - y3) - (y2 - y3) * (x1 - x3));
+          caveVisible =
+            area >= 260 && maxX >= 8 && minX <= viewW - 8 && maxY >= 8 && minY <= viewH - 8;
+        }
+      }
+      caveWindowWanted = ironDemoOn && caveVisible;
+      villa.cornerTv.setCaveWindow(caveWindowWanted);
+      if (
+        caveVisible !== caveWasVisible ||
+        near !== caveWasNear ||
+        (caveVisible && cavePts.some((v, k) => Math.abs(v - caveLast[k]) >= 0.35))
+      ) {
+        let matrix3d = '';
+        if (caveVisible) {
+          const [bx0, by0, bx1, by1, bx2, by2, bx3, by3] = cavePts;
+          const dx1 = bx1 - bx3;
+          const dx2 = bx2 - bx3;
+          const dx3 = bx0 - bx1 + bx3 - bx2;
+          const dy1 = by1 - by3;
+          const dy2 = by2 - by3;
+          const dy3 = by0 - by1 + by3 - by2;
+          const det = dx1 * dy2 - dx2 * dy1;
+          if (Math.abs(det) > 1e-4) {
+            const g = (dx3 * dy2 - dx2 * dy3) / det;
+            const hCoef = (dx1 * dy3 - dx3 * dy1) / det;
+            const a = (bx1 - bx0 + g * bx1) / 640;
+            const b = (bx2 - bx0 + hCoef * bx2) / 360;
+            const d = (by1 - by0 + g * by1) / 640;
+            const e = (by2 - by0 + hCoef * by2) / 360;
+            matrix3d = `matrix3d(${a.toFixed(6)},${d.toFixed(6)},0,${(g / 640).toFixed(8)},${b.toFixed(6)},${e.toFixed(6)},0,${(hCoef / 360).toFixed(8)},0,0,1,0,${bx0.toFixed(2)},${by0.toFixed(2)},0,1)`;
+          } else {
+            caveVisible = false;
+          }
+        }
+        caveLast.set(cavePts);
+        caveWasVisible = caveVisible;
+        caveWasNear = near;
+        options.onIronMeridianScreenUpdate({ visible: caveVisible, matrix3d, near });
+      }
+    }
+
     if (isSoftwareGpu && !isLoopHalted()) {
       afterSoftwareDraw(animate);
     }
@@ -10500,6 +10588,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const tvPts = new Float32Array(8);
   const tvBest = new Float32Array(8);
   const tvLast = new Float32Array(8);
+  /** The real Iron Meridian demo behind the man cave screen */
+  let ironDemoOn = false;
+  let caveWindowWanted = false;
+  let caveWasVisible = false;
+  let caveWasNear = false;
+  const cavePts = new Float32Array(8);
+  const caveLast = new Float32Array(8);
   const tvCamFwd = new THREE.Vector3();
   const tvToCam = new THREE.Vector3();
   const tvCorner = new THREE.Vector3();
@@ -10973,6 +11068,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setShopTvState: villa.cornerTv.setTvState,
     setTvPicture: (on) => {
       tvPictureOn = on;
+    },
+    setIronMeridianDemo: (on) => {
+      ironDemoOn = on;
+      if (!on) {
+        caveWindowWanted = false;
+        villa.cornerTv.setCaveWindow(false);
+      }
     },
     setSchedule: (schedule) => {
       villa.scheduleWall.setSchedule(schedule);

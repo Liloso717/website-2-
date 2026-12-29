@@ -12,7 +12,6 @@ import {
 } from '../services/cable99';
 import { PATIO_TV } from './buildPatio';
 import { CAVE_SCREEN } from './houseSize';
-import { createSpectateBattle } from './ironMeridianSpectate';
 import { quads } from './quads';
 import { softBox } from './softBox';
 import type { VideoCoversHandle } from './videoCovers';
@@ -45,6 +44,8 @@ export interface CornerTvHandle {
   adOn: () => boolean;
   /** Makes that screen a window onto the player behind the scene, and the rest of them pictures. -1 for none */
   setWindow: (at: number) => void;
+  /** Makes the man cave screen a window onto the real Iron Meridian demo behind the scene */
+  setCaveWindow: (on: boolean) => void;
   /** Plays the ad again, for at least this many seconds */
   showAd: (seconds: number) => void;
   /** Counts the ad down. Only while a TV is in sight, so it's never over before anyone's seen it */
@@ -123,11 +124,13 @@ export function buildCornerTv(
   // Shared 16:9 broadcast canvas for Cable 99 / standby display on both Shop TVs
   const screenSurface = drawnSurface(640, 360);
   const bar = drawnSurface(1024, 56);
-  // The man cave TV only gets Iron Meridian: a spectate battle playing
-  // itself in the background on its own canvas, visual only, never a sound
+  // The man cave TV only gets Iron Meridian: the REAL game, loaded up and
+  // auto-playing its spectate battle behind the scene (IronMeridianDemo).
+  // This canvas is only the standby/loading picture until that demo is up,
+  // when the screen becomes a window onto it. Visual only, never a sound.
   const caveSurface = drawnSurface(640, 360);
   const caveBar = drawnSurface(1024, 56);
-  const spectate = createSpectateBattle();
+  let caveWindow = false;
   const paintCave = () => {
     caveSurface.paint((ctx, width, height) => {
       if (!tvState.powered) {
@@ -140,7 +143,19 @@ export function buildCornerTv(
         ctx.fillText('STANDBY · IRON MERIDIAN', width / 2, height / 2);
         return;
       }
-      spectate.draw(ctx, width, height);
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, '#141B2E');
+      grad.addColorStop(1, '#0A0B0C');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#F4D482';
+      ctx.font = `800 34px ${HEADING}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('IRON MERIDIAN', width / 2, height / 2 - 18);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.font = `600 19px ${BODY}`;
+      ctx.fillText('Loading the real battle…', width / 2, height / 2 + 22);
     });
     caveBar.paint((ctx, width, height) => {
       ctx.fillStyle = tvState.powered ? '#141B2E' : '#12171b';
@@ -153,7 +168,7 @@ export function buildCornerTv(
       ctx.textAlign = 'right';
       ctx.fillStyle = tvState.powered ? '#ffffff' : '#6c777d';
       ctx.font = `600 24px ${BODY}`;
-      ctx.fillText(tvState.powered ? 'Spectate battle · tap TV to play' : 'TV Off · Tap to power on', width - 20, height / 2 + 1);
+      ctx.fillText(tvState.powered ? 'Real game · spectate demo · tap TV to play' : 'TV Off · Tap to power on', width - 20, height / 2 + 1);
     });
   };
   const ledMat = new THREE.MeshBasicMaterial({ color: 0x34d399, toneMapped: false });
@@ -338,9 +353,9 @@ export function buildCornerTv(
     });
     cableScreenMeshes.forEach((mesh, i) => {
       if (TVS[i].room === 'cave') {
-        // Man cave TV: Iron Meridian spectate, whatever channel the rest are on
+        // Man cave TV: the real Iron Meridian demo, whatever channel the rest are on
         mesh.visible = true;
-        mesh.material = caveSurface.material;
+        mesh.material = caveWindow && tvState.powered ? clear : caveSurface.material;
         return;
       }
       mesh.visible = !showWclub;
@@ -488,21 +503,6 @@ export function buildCornerTv(
     }
   }, 15_000);
 
-  // The spectate battle plays itself at ~11fps while the house is open and
-  // the TV is on; paused/hidden/off means it costs nothing
-  let spectateLast = performance.now();
-  const spectateInterval = window.setInterval(() => {
-    const now = performance.now();
-    const dt = Math.min(0.25, (now - spectateLast) / 1000);
-    spectateLast = now;
-    if (
-      disposed || paused || !visibleInView || !tvState.powered ||
-      (typeof document !== 'undefined' && document.hidden)
-    ) return;
-    spectate.step(dt);
-    paintCave();
-  }, 90);
-
   return {
     group: root,
     outside: outdoors,
@@ -547,6 +547,11 @@ export function buildCornerTv(
       windowAt = at;
       refreshLayerVisibility();
     },
+    setCaveWindow: (on) => {
+      if (on === caveWindow) return;
+      caveWindow = on;
+      refreshLayerVisibility();
+    },
     showAd: startAd,
     watch: (seconds) => {
       if (!adOn()) return;
@@ -564,7 +569,6 @@ export function buildCornerTv(
     dispose: () => {
       disposed = true;
       window.clearInterval(progressInterval);
-      window.clearInterval(spectateInterval);
       if (zapTimer !== null) window.clearTimeout(zapTimer);
       screenSurface.material.map?.dispose();
       screenSurface.material.dispose();
