@@ -540,12 +540,19 @@ export function cityGroundY(x: number, z: number, currentY?: number): number {
     // Driving UNDER a bridge on a crossing street: no lift onto the deck.
     // A caller already up at deck height is on the bridge, not under it, so
     // the crossing rule only applies at street level (or when unspecified).
+    // A grid line the bridge runs ALONG is its own avenue, not a crossing
+    // street (Jefferson St bridge sits on the r=1008 avenue its whole
+    // length — treating that as a crossing kept him at street height
+    // under the deck). Only a line the bridge crosses counts.
+    const segLen = Math.max(1, length);
+    const dirR = Math.abs(seg.b[0] - seg.a[0]) / segLen;
+    const dirO = Math.abs(seg.b[1] - seg.a[1]) / segLen;
     const onCrossingStreet =
       (currentY === undefined || currentY < 2.5) &&
       rise > 2.5 &&
       Math.abs(along) > flat * 0.55 &&
-      (nearGridLine(r, GRID_R) < 4 ||
-        nearGridLine(o, GRID_O) < 4 ||
+      ((nearGridLine(r, GRID_R) < 4 && dirR > 0.5) ||
+        (nearGridLine(o, GRID_O) < 4 && dirO > 0.5) ||
         CITY_CONNECTORS.some((c) => segmentDistance(r, o, c).dist < 4));
     if (!onCrossingStreet) bridgeRise = Math.max(bridgeRise, rise);
   }
@@ -582,9 +589,14 @@ export function cityGroundY(x: number, z: number, currentY?: number): number {
   }
   // Ground-level highway (I-440's cut, a ramp foot, a leg's turnaround) sits
   // a fraction above the street; a car merging onto it from street level
-  // should ride on it, not sink into it
+  // should ride on it, not sink into it. Bridge ramps too: without this the
+  // street candidate always won from street level, so he walked/drove the
+  // whole crossing at street height — under the deck, on air over the river.
+  // The foot lifts him a fraction, then closest-surface hysteresis tracks
+  // the ramp up to the deck and back down.
   if (best === 0 && currentY < 2) {
     const groundDeck = Math.max(
+      bridgeRise > 0 && bridgeRise <= 1.2 ? bridgeRise : 0,
       routeY !== null && routeY <= 1.2 ? routeY : 0,
       rampY !== null && rampY <= 1.2 ? rampY : 0
     );
