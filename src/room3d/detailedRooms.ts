@@ -8,6 +8,7 @@ import { createGltfLoader } from '../utils/gltfLoader';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import { DEEPER } from './houseSize';
 import { lightForGallery } from './galleryLight';
+import { extractDetailedCars, type DetailedDriveCar } from './detailedCars';
 import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 
 // Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
@@ -52,6 +53,12 @@ export interface DetailedRoomsOptions {
   shared: Record<string, THREE.Material>;
   /** An area is up for the first time */
   onReady: (materials: THREE.MeshStandardMaterial[]) => void;
+  /**
+   * Cars whose detailed bodies are packed into the outside file. They are lifted out of it
+   * onto their car groups when it loads, so the detailed car itself can be driven anywhere
+   * instead of falling back to its simple shape. See detailedCars.ts.
+   */
+  driveCars?: DetailedDriveCar[];
 }
 
 export interface DetailedRoomsHandle {
@@ -67,12 +74,17 @@ export interface DetailedRoomsHandle {
  * joined per area, and are what you see until the file is in, from far away, and if it can't be loaded.
  * They always take the taps, which is far quicker to check.
  */
-export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoomsOptions): DetailedRoomsHandle {
+export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: DetailedRoomsOptions): DetailedRoomsHandle {
   const isMobile = isMobileOrLowMemDevice();
   const anisotropy = isMobile ? 4 : 8;
   let disposed = false;
   const wind = { time: { value: 0 }, amount: { value: 0 } };
   const owned = new Set<THREE.Material>();
+  // The detailed cars, once lifted out of the outside file onto their car groups. From then
+  // on their simple shapes never draw again, wherever the car is parked or driven.
+  const carGroups = new Set((driveCars ?? []).map((car) => car.group as THREE.Object3D));
+  let carsLifted = false;
+  let liftedGroups: THREE.Group[] = [];
 
   const areas = DETAIL_AREAS.map((area) => ({
     area,
@@ -90,8 +102,8 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
         const joinRoot = at ?? root;
         byRoot.set(joinRoot, [...(byRoot.get(joinRoot) ?? []), piece]);
       });
-      return [...byRoot.entries()].map(([joinRoot, group]) => joinPieces(joinRoot, group));
-    }) as JoinedPieces[],
+      return [...byRoot.entries()].map(([joinRoot, group]) => ({ root: joinRoot, ...joinPieces(joinRoot, group) }));
+    }) as (JoinedPieces & { root: THREE.Object3D })[],
   }));
 
   const paint = new THREE.MeshPhysicalMaterial({
@@ -165,11 +177,14 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
     if (!entry.scene || entry.detailed === detailed) return;
     entry.detailed = detailed;
     entry.scene.visible = detailed;
-    entry.simple.forEach(({ joined, loose }) => {
+    entry.simple.forEach(({ root, joined, loose }) => {
+      // A lifted detailed car travels with its group, so its simple shape stays hidden
+      // even when the rest of the outside is shown simple.
+      const carDrawn = carsLifted && carGroups.has(root);
       joined.forEach((mesh) => {
-        mesh.visible = !detailed;
+        mesh.visible = !detailed && !carDrawn;
       });
-      loose.forEach((mesh) => mesh.layers.set(detailed ? TAP_ONLY_LAYER : 0));
+      loose.forEach((mesh) => mesh.layers.set(detailed || carDrawn ? TAP_ONLY_LAYER : 0));
     });
   };
 
@@ -182,10 +197,20 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
           drop(gltf.scene);
           return;
         }
+        // The detailed cars come out of the outside file first, while its finishes still
+        // have their packed names, and are dressed below like everything else in it.
+        const lifted =
+          entry.area === 'outside' && driveCars?.length ? extractDetailedCars(gltf.scene, driveCars) : null;
+        if (lifted) {
+          carsLifted = true;
+          liftedGroups = lifted.groups;
+        }
         const materials = new Set<THREE.MeshStandardMaterial>();
+        const toDress: THREE.Mesh[] = [...(lifted?.meshes ?? [])];
         gltf.scene.traverse((o) => {
-          if (!(o as THREE.Mesh).isMesh) return;
-          const mesh = o as THREE.Mesh;
+          if ((o as THREE.Mesh).isMesh) toDress.push(o as THREE.Mesh);
+        });
+        toDress.forEach((mesh) => {
           const own = mesh.material as THREE.MeshStandardMaterial;
           const other = own.name === 'paint' ? paint : shared[own.name];
           if (other) {
@@ -242,6 +267,14 @@ export function detailedRooms({ parent, standIns, shared, onReady }: DetailedRoo
     dispose: () => {
       disposed = true;
       areas.forEach(({ scene }) => scene && drop(scene));
+      // Lifted car geometry; its materials are the outside file's, dropped with it above
+      liftedGroups.forEach((group) => {
+        group.removeFromParent();
+        group.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose();
+        });
+      });
+      liftedGroups = [];
       owned.forEach((mat) => mat.dispose());
     },
   };

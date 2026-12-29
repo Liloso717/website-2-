@@ -197,8 +197,9 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
     maybach.add(w);
   });
 
-  maybach.add(steeringWheel(-0.32, 0.82, 0.42));
   standIn('outside', ...maybach.children);
+  // Not a stand-in: the detailed car has no steering wheel of its own, so this one stays
+  maybach.add(steeringWheel(-0.32, 0.72, 0.3));
   const mBeam = new THREE.PointLight(0xfff0cc, 0, 5.5, 1.7);
   mBeam.position.set(0, 0.5, 2.25);
   maybach.add(mBeam);
@@ -327,8 +328,8 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
     supercar.add(w);
   });
 
-  supercar.add(steeringWheel(-0.3, 0.58, 0.38));
   standIn('outside', ...supercar.children);
+  supercar.add(steeringWheel(-0.3, 0.5, 0.28));
   const scBeam = new THREE.PointLight(0xdff8ff, 0, 5.5, 1.7);
   scBeam.position.set(0, 0.42, 2.15);
   supercar.add(scBeam);

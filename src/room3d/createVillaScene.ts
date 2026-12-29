@@ -1711,7 +1711,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     seat: { x: number; y: number; z: number; scale: number };
     wheels: { group: THREE.Object3D; front: boolean; radius: number; spin: number }[];
     steeringWheel: THREE.Object3D | null;
-    detailed: boolean;
   }
   const driveVehicles: DriveVehicle[] = [];
   let driving: DriveVehicle | null = null;
@@ -1729,7 +1728,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let rescuePromptFlip = false;
   let rescuePromptTimer = 0;
   let garageDoorAmount = 0;
-  let driveSimpleOutside = false;
   let driveBumpCooldown = 0;
   /** You walked him to where he's standing, so the view stays how it was when you let go */
   let parked = false;
@@ -6206,6 +6204,31 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       materials.forEach((mat) => registerReflectiveMaterial(mat));
       if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
     },
+    // The detailed Maybach and Supercar are lifted out of the outside file onto their
+    // car groups, so the car Mike had before driving is the car he drives — same paint,
+    // chrome, glass and wheels, in the garage, on the grounds and in Nashville.
+    driveCars: cars.carClickTargets.map((car) => ({
+      name: String(car.userData.carName ?? ''),
+      group: car as THREE.Group,
+      home: { x: car.position.x, y: car.position.y, z: car.position.z, yaw: car.rotation.y },
+      onReady: (wheels) => {
+        const vehicle = driveVehicles.find((v) => v.group === car);
+        if (!vehicle) return;
+        vehicle.wheels.forEach((wheel) => {
+          wheel.group.visible = false;
+        });
+        vehicle.wheels = wheels.map((group) => {
+          const front = Boolean(group.userData.wheel?.front);
+          const was = vehicle.wheels.find(
+            (wheel) => wheel.front === front && Math.sign(wheel.group.position.x) === Math.sign(group.position.x)
+          );
+          return { group, front, radius: Number(group.userData.wheel?.radius) || 0.3, spin: was?.spin ?? 0 };
+        });
+        // The detailed cars are a touch longer than their simple shapes; stretch the
+        // contact shade to match so it still sits under the whole car.
+        vehicle.shade.scale.set(1, 1, vehicle.name === 'Turquoise Supercar' ? 1.14 : 1.08);
+      },
+    })),
   });
   raycaster.layers.enable(TAP_ONLY_LAYER);
   // =========================================================
@@ -6242,12 +6265,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       seat: { x: -0.34, y: 0.52, z: 0.1, scale: 1 },
     },
     'Maybach Two-Tone': {
-      spec: { wheelbase: 1.9, halfWidth: 0.68, maxSpeed: 10.5, maxReverse: 3.2, accel: 5 },
-      seat: { x: -0.32, y: 0.16, z: 0.02, scale: 0.85 },
+      spec: { wheelbase: 2.24, halfWidth: 0.71, maxSpeed: 10.5, maxReverse: 3.2, accel: 5 },
+      seat: { x: -0.32, y: 0.06, z: 0.02, scale: 0.85 },
     },
     'Turquoise Supercar': {
-      spec: { wheelbase: 1.72, halfWidth: 0.71, maxSpeed: 12, maxReverse: 3.2, accel: 6 },
-      seat: { x: -0.3, y: 0.02, z: 0.0, scale: 0.8 },
+      spec: { wheelbase: 1.76, halfWidth: 0.75, maxSpeed: 12, maxReverse: 3.2, accel: 6 },
+      seat: { x: -0.3, y: -0.06, z: 0.0, scale: 0.8 },
     },
   };
   cars.carClickTargets.forEach((car, i) => {
@@ -6279,7 +6302,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       seat: known.seat,
       wheels,
       steeringWheel,
-      detailed: name !== 'Lifted Dually',
     });
   });
 
@@ -6487,9 +6509,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     showroomFocusHoldTimer = 30;
     biggs.root.scale.setScalar(v.seat.scale);
     biggs.playClip('work', 0.25);
-    // The detailed outside model has the driveway cars baked in where they started,
-    // so while one of them is out, the simple outside (which travels) is what's drawn.
-    if (v.detailed) driveSimpleOutside = true;
     chaseReady = false;
     startEngine();
     options.onToast?.(`Driving the ${v.name} · stick steers, up gas, down brake`);
@@ -6529,11 +6548,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     activityMode = 'showroom';
     showroomFocusHoldTimer = 14;
     biggs.playClip('showroom', 0.3);
-    // Back in its home spot, the detailed outside can come back
-    const home = Math.hypot(v.state.x - v.home.x, v.state.z - v.home.z) < 0.35;
-    if (home && !driveVehicles.some((car) => car.detailed && Math.hypot(car.state.x - car.home.x, car.state.z - car.home.z) >= 0.35)) {
-      driveSimpleOutside = false;
-    }
     options.onToast?.(`Parked the ${v.name}`);
     emitStateSnapshot(true);
   }
@@ -8348,7 +8362,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     rooms.show({
       loft: true,
       showroom: true,
-      outside: !driveSimpleOutside,
+      outside: true,
       studio: cutawayEnabled || studioInView(),
       museum: cutawayEnabled || museumInView(),
     });
