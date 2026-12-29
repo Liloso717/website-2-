@@ -6232,13 +6232,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   });
   raycaster.layers.enable(TAP_ONLY_LAYER);
   // =========================================================
-  // DRIVING: walk up to a car, get in, drive the grounds and street
+  // DRIVING: walk up to a car, get in, drive the grounds; the garage
+  // car elevator is the way down to street level in Nashville
   // =========================================================
-  const DRIVE_AREA: SolidRect[] = [
-    { x0: -12.42, x1: 7.1, z0: -0.6, z1: 12.71 },
-    { x0: -16.65, x1: 10.7, z0: 11.4, z1: 17.35 },
-    { x0: -16.65, x1: -11.4, z0: -1.35, z1: 17.35 },
-  ];
+  // House grounds only: garage, driveway and forecourt. No street round the
+  // house any more, so the hedge line is as far as a car goes at this level.
+  const DRIVE_AREA: SolidRect[] = [{ x0: -12.42, x1: 7.1, z0: -0.6, z1: 12.71 }];
   const DRIVE_SOLIDS: SolidRect[] = [
     // The house itself (the garage bay is west of this)
     { x0: -6.95, x1: 6.3, z0: -3.75, z1: 7.95 },

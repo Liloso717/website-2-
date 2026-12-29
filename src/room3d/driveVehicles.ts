@@ -155,7 +155,7 @@ export function resolveVehicleCollision(
         }
       }
     }
-    // Drivable area: both axle circles have to stay on the grounds or the street.
+    // Drivable area: both axle circles have to stay on the grounds.
     // In Nashville the area is a street network, checked by a predicate instead
     // of rects; a wheel off the road is pulled back the way it came.
     if (typeof area === 'function') {
