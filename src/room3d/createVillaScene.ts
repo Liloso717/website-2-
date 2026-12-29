@@ -3664,8 +3664,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     new THREE.Vector3(ROOF.steps.x, ROOF.y, ROOF.steps.head),
     new THREE.Vector3(ROOF.hatch.x1 + 0.28, ROOF.y - 0.01, ROOF.steps.head)
   );
-  /** On a flight of steps by the joystick, how far up it he is, and how far from the middle of it */
-  let onSteps: { way: Steps; at: number; lane: number } | null = null;
+  /**
+   * On a flight of steps by the joystick, how far up it he is, and how far from the middle of it. `heading` is 1 on his
+   * way up and -1 on his way down, for as long as the stick's held where it was then, at `stick`
+   */
+  let onSteps: { way: Steps; at: number; lane: number; heading: number; stick: number } | null = null;
   /** The house's stairs are wide enough to walk up either side of */
   const STAIR_LANE = STAIRS.wide / 2 - 0.28;
 
@@ -6294,13 +6297,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (povMode !== 'first-person') slideTo(at.x + Math.sin(yaw) * step, at.z + Math.cos(yaw) * step);
   }
 
-  /** Pushed at the first step of a flight, from either end of it. Nothing happens just for being near. */
-  function stepsAhead(yaw: number): typeof onSteps {
+  /**
+   * Pushed at the first step of a flight, from either end of it. Nothing happens just for being near. Through his own eyes
+   * he's stopped a step short of what's in front of him, so it's that much further off.
+   */
+  function stepsAhead(yaw: number): Pick<NonNullable<typeof onSteps>, 'way' | 'at' | 'lane'> | null {
     const { x, z } = biggs.root.position;
     const north = -Math.cos(yaw);
+    const short = povMode === 'first-person' ? 0.35 : 0;
     if (onRoof()) {
       const hatch = ROOF_STEPS.points[ROOF_STEPS.points.length - 1];
-      return x < hatch.x + 0.1 && Math.abs(z - hatch.z) < 0.4 && Math.sin(yaw) < -0.7 ? { way: ROOF_STEPS, at: ROOF_STEPS.length, lane: 0 } : null;
+      return x < hatch.x + 0.1 + short && Math.abs(z - hatch.z) < 0.4 && Math.sin(yaw) < -0.7 ? { way: ROOF_STEPS, at: ROOF_STEPS.length, lane: 0 } : null;
     }
     const lane = x - sx;
     const onLane = THREE.MathUtils.clamp(lane, -STAIR_LANE, STAIR_LANE);
@@ -6312,12 +6319,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (Math.abs(lane) < STAIRS.wide / 2 && z > stz - 0.75 && z < stz - 0.1 && north < -0.55) return { way: HOUSE_STAIRS, at: HOUSE_STAIRS.length, lane: onLane };
     const first = ROOF_STEPS.points[0];
     const reached = first.z - z;
-    if (Math.abs(x - first.x) < 0.5 && reached > 0.03 && reached < 0.6 && north > 0.65) return { way: ROOF_STEPS, at: reached, lane: 0 };
+    if (Math.abs(x - first.x) < 0.5 && reached > 0.03 - short && reached < 0.6 && north > 0.65) return { way: ROOF_STEPS, at: Math.max(0.01, reached), lane: 0 };
     return null;
   }
 
-  /** Up or down, for as long as he's pushed that way. Let go and he stands on the step he's on. */
-  function walkSteps(yaw: number, push: number, dt: number) {
+  /** Up or down, for as long as he's pushed that way, round any corners too. Let go and he stands on the step he's on. */
+  function walkSteps(yaw: number, stick: number, push: number, dt: number) {
     if (!onSteps) return;
     const { root } = biggs;
     const { way } = onSteps;
@@ -6330,14 +6337,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const dz = points[i + 1].z - points[i].z;
       return (Math.sin(yaw) * dx + Math.cos(yaw) * dz) / Math.max(0.001, Math.hypot(dx, dz));
     };
-    let along = alongLeg(leg);
-    // At a corner either way on will do
-    if (legEnd - onSteps.at < 1.2 && leg < points.length - 2 && alongLeg(leg + 1) > Math.abs(along)) along = alongLeg(leg + 1);
-    if (onSteps.at - starts[leg] < 0.4 && leg > 0 && -alongLeg(leg - 1) > Math.abs(along)) along = alongLeg(leg - 1);
-    const moving = Math.abs(along) > 0.35;
+    if (onSteps.heading === 0 || Math.abs(shortestAngleDelta(onSteps.stick, stick)) > 0.6) {
+      let along = alongLeg(leg);
+      // Near a corner, the way on the other side of it will do as well
+      if (legEnd - onSteps.at < 1.2 && leg < points.length - 2 && Math.abs(alongLeg(leg + 1)) > Math.abs(along)) along = alongLeg(leg + 1);
+      if (onSteps.at - starts[leg] < 1 && leg > 0 && Math.abs(alongLeg(leg - 1)) > Math.abs(along)) along = alongLeg(leg - 1);
+      onSteps.heading = Math.abs(along) > 0.35 ? Math.sign(along) : 0;
+      onSteps.stick = stick;
+    }
+    const { heading } = onSteps;
+    const moving = heading !== 0;
     const wanted = moving ? 1.55 * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85)) : 0;
     walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, 11, dt);
-    onSteps.at += Math.sign(along) * walkSpeedCurrent * dt;
+    onSteps.at += heading * walkSpeedCurrent * dt;
     // Pushed to the side he goes to that side of them
     if (way === HOUSE_STAIRS) onSteps.lane = THREE.MathUtils.clamp(onSteps.lane + Math.sin(yaw) * push * 1.1 * dt, -STAIR_LANE, STAIR_LANE);
 
@@ -6352,8 +6364,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     currentFloor = 'stairs';
     const flat = Math.abs(points[leg + 1].y - points[leg].y) < 0.1;
     if (moving) {
-      const ahead = Math.sign(along);
-      const face = Math.atan2((points[leg + 1].x - points[leg].x) * ahead, (points[leg + 1].z - points[leg].z) * ahead);
+      const face = Math.atan2((points[leg + 1].x - points[leg].x) * heading, (points[leg + 1].z - points[leg].z) * heading);
       root.rotation.y += shortestAngleDelta(root.rotation.y, face) * Math.min(1, dt * 11);
       biggs.playClip(flat ? 'walk' : 'climb', 0.2);
       biggs.setMotionHints(walkSpeedCurrent / 2.15, 0);
@@ -6638,6 +6649,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function stopSteering() {
     steering = false;
     steerYawHeld = false;
+    if (onSteps) onSteps.heading = 0;
     showroomFocusHoldTimer = 30; // stays where he was put for a while
     showroomWanderTimer = 0;
     if (waypoints.length > 0) return;
@@ -6688,7 +6700,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         cancelPendingPickup();
         releaseFolder();
         releasePhone();
-        standOnRoof();
+        const { x, z } = biggs.root.position;
+        if (Math.abs(z - ROOF_HATCH.z) < 0.3 && x > ROOF.steps.x - 0.1 && x < ROOF_HATCH.x - 0.02) {
+          // Still between the rails at the top of the steps: he comes out by the way through them
+          endAct();
+          onSteps = { way: ROOF_STEPS, at: ROOF_STEPS.starts[2] + x - ROOF.steps.x, lane: 0, heading: 0, stick: 0 };
+        } else standOnRoof();
         takeTheStick();
       } else {
         startSteering();
@@ -6719,8 +6736,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const yaw = steerYaw - stickAngle;
 
     if (!onSteps) {
-      onSteps = stepsAhead(yaw);
-      if (onSteps?.way === ROOF_STEPS && onRoof()) {
+      const steps = stepsAhead(yaw);
+      onSteps = steps && { ...steps, heading: 0, stick: stickAngle };
+      if (steps?.way === ROOF_STEPS && onRoof()) {
         endAct();
         if (povMode === 'third-person') triggerCameraPreset('upstairs');
       }
@@ -6729,11 +6747,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // The camera behind him swings round as he turns, unless you're turning it yourself. The one in front holds still
     // while he walks, or he'd never get anywhere, and comes round to his face when he stops
     if (povMode === 'second-person' && closeSide === 'behind' && !freeLook && spOrbitFreeYaw !== null && !fpDragActive && performance.now() > userCamNavUntil) {
-      spOrbitFreeYaw += Math.sin(shortestAngleDelta(spOrbitFreeYaw, yaw + Math.PI)) * push * 2.1 * dt;
+      // On the stairs it goes round the corner with them. Not when he's walking towards you
+      const going = onSteps?.heading && joystick.y > 0 ? biggs.root.rotation.y : yaw;
+      spOrbitFreeYaw += Math.sin(shortestAngleDelta(spOrbitFreeYaw, going + Math.PI)) * push * 2.1 * dt;
     }
 
     if (onSteps) {
-      walkSteps(yaw, push, dt);
+      walkSteps(yaw, stickAngle, push, dt);
       return true;
     }
 
