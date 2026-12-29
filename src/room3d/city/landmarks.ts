@@ -6,14 +6,15 @@
 import * as THREE from 'three';
 import { signTexture } from './buildTransit';
 import type { Spot } from './river';
-import { BANDS, GREEN, LIGHT, NEON, POND, PUNCHED, SEATS, SOLID, oval, rounded, type Skin, type Town } from './town';
+import { BANDS, GLASS, GREEN, LIGHT, NEON, POND, PUNCHED, SEATS, SOLID, oval, rounded, type Skin, type Town } from './town';
 
 /**
  * The landmarks Mike asked for by name: the Sounds' ballpark in Germantown
- * with its guitar scoreboard, the Metro Courthouse on Public Square, and
- * Bicentennial Capitol Mall running north from the Capitol steps. All of it
- * is Town geometry (one batched mesh, no new draw calls) apart from two
- * canvas signs. Footprints go in `taken` (solid, cars bump into them) and
+ * with its guitar scoreboard, the Metro Courthouse on Public Square,
+ * Bicentennial Capitol Mall running north from the Capitol steps, and
+ * Dolly Parton's SongTeller Hotel on Commerce. All of it is Town geometry
+ * (one batched mesh, no new draw calls) apart from the canvas signs.
+ * Footprints go in `taken` (solid, cars bump into them) and
  * `grounds` (keeps the filler buildings and trees out) before the filler
  * runs in buildSkyline. City coordinates: [right, out] metres from the
  * front of the house, heights up from the street.
@@ -297,26 +298,165 @@ function bicentennialMall(town: Town) {
   town.grounds.push([R, 800, 50, 116]);
 }
 
-/** All three, into the one batched Town mesh */
+/**
+ * Dolly Parton's SongTeller Hotel, 211 Commerce St at 3rd Avenue North:
+ * the 11-story former office building a block north of Lower Broadway,
+ * between 2nd (o 292) and 3rd (o 370), fronting Commerce (r 72) with the
+ * museum entrance on 3rd. In the model it fills r 32..63, o 319..359 —
+ * behind the Broadway honky-tonks (which end at r 30), clear of the white
+ * blocks at o 292..317 and the Batman Building west of 3rd, and off both
+ * streets (Commerce traffic runs r 63.5..80.5, 3rd Ave o 361.5..378.5).
+ * Curved glass corner at Commerce & 3rd, guitar-shaped entry and pink
+ * awnings on Commerce, butterflies in pink and gold, and Jolene's rooftop
+ * lounge on the 11th floor. The podium prism registers the footprint in
+ * `taken`, so cars and walkers bump into it like every other landmark.
+ */
+export function songTellerHotel(town: Town) {
+  const cream: Skin = { tone: 0xe9dcc4, kind: PUNCHED, bay: 3, floor: 3.6 };
+  const pink: Skin = { tone: 0xe7549a, kind: SOLID, glow: 0.55 };
+  const blush: Skin = { tone: 0xe3b7c4, kind: PUNCHED, bay: 3.4, floor: 3.6 };
+  const gold: Skin = { tone: 0xd9a83c, kind: SOLID, glow: 0.5 };
+  const glass: Skin = { tone: 0x6fa8c0, kind: GLASS, bay: 2.4, floor: 3.6 };
+
+  /** The footprint, walked the way Town outlines go, with the Commerce & 3rd corner rounded off */
+  const outline = (r0: number, r1: number, o0: number, o1: number, cr: number, co: number, rad: number): Spot[] => {
+    const arc = Array.from({ length: 7 }, (_, i): Spot => {
+      const t = (i / 6) * (Math.PI / 2);
+      return [cr + rad * Math.cos(t), co + rad * Math.sin(t)];
+    });
+    return [[r0, o0], [r1, o0], ...arc, [r0, o1]];
+  };
+  const main = outline(33, 63, 320, 358, 51, 346, 12);
+  const podium = outline(32, 63, 318.8, 359.2, 51, 347.2, 12);
+
+  // Two-story podium in blush stone; this is the solid footprint
+  town.prism(podium, 0, 7.2, blush, podium, null);
+  // Gold band where the podium meets the tower
+  town.prism(outline(31.8, 63.25, 318.55, 359.45, 51, 347.2, 12.25), 7.2, 8, gold, outline(31.8, 63.25, 318.55, 359.45, 51, 347.2, 12.25), null);
+  // The other nine floors, cream with punched windows; pink deck on top
+  town.prism(main, 7.2, 39.6, cream, main, { tone: 0xd9a7b8, kind: SOLID, glow: 0.2 });
+  // Pink parapet band round the roofline
+  town.prism(outline(32.7, 63.3, 319.7, 358.3, 51, 346, 12.3), 38.8, 39.65, pink, outline(32.7, 63.3, 319.7, 358.3, 51, 346, 12.3), { tone: 0xd9a7b8, kind: SOLID, glow: 0.2 });
+  // The curved glass corner, a wedge of blue glass over the cream
+  const wedge: Spot[] = [[51, 346], ...Array.from({ length: 9 }, (_, i): Spot => {
+    const t = (i / 8) * (Math.PI / 2);
+    return [51 + 12.25 * Math.cos(t), 346 + 12.25 * Math.sin(t)];
+  })];
+  town.prism(wedge, 7.2, 38.8, glass, wedge, null);
+  // Gold fins up the Commerce face
+  for (const o of [324, 330, 336, 342]) town.box(63.05, o, 0.5, 0.7, 8, 38.8, gold);
+
+  // The guitar-shaped main entry on Commerce, pink with a dark sound hole
+  const entry = 330;
+  const profile: [number, number][] = [[0, 3.4], [1.6, 4.3], [3.2, 4.1], [4.4, 3.1], [5.4, 3.5], [6.4, 2.4], [7.2, 1.15], [9.6, 1.0], [10.6, 1.5], [11.4, 0.7]];
+  for (let i = 1; i < profile.length; i += 1) {
+    const [[y0, w0], [y1, w1]] = [profile[i - 1], profile[i]];
+    town.facet([[63.45, y0, entry - w0], [63.45, y0, entry + w0], [63.45, y1, entry + w1], [63.45, y1, entry - w1]], { tone: 0xe7549a, kind: NEON });
+  }
+  const hole = Array.from({ length: 12 }, (_, i): [number, number, number] => {
+    const t = (i / 12) * Math.PI * 2;
+    return [63.55, 4.9 + Math.sin(t) * 1.15, entry + Math.cos(t) * 1.15];
+  });
+  town.facet(hole, { tone: 0x2a1a10, kind: SOLID });
+  for (const off of [-0.55, 0, 0.55]) town.beam([63.6, 1.2, entry + off * 2.2], [63.6, 10.8, entry + off], 0.13, { tone: 0xf0e6cc, kind: SOLID, glow: 0.6 });
+  // Lit doors under the guitar body, and the museum glass on 3rd Ave
+  town.box(62.9, entry, 0.9, 6.4, 0.2, 4.4, { tone: 0xffd9a0, kind: LIGHT });
+  town.box(44, 359, 16, 0.8, 0.4, 6.4, { tone: 0xffd9a0, kind: LIGHT });
+
+  // Pink awnings over the Commerce windows and the museum front on 3rd
+  for (const o of [323, 337.5, 343, 348.5]) {
+    town.facet([[63, 6.3, o - 2.2], [64.7, 5.3, o - 2.2], [64.7, 5.3, o + 2.2], [63, 6.3, o + 2.2]], pink);
+  }
+  for (const r of [38.5, 44, 49.5]) {
+    town.facet([[r - 2.2, 6.3, 359.2], [r + 2.2, 6.3, 359.2], [r + 2.2, 5.3, 360.9], [r - 2.2, 5.3, 360.9]], pink);
+  }
+
+  // Butterflies, pink over gold, on the Commerce and 3rd Ave faces
+  const butterfly = (at: (u: number, v: number) => [number, number, number], flip: boolean, scale = 1) => {
+    const wings: [number, number][][] = [
+      [[0.3, -0.3], [3.2, 0.2], [2.7, 2.3], [0.3, 0.9]],
+      [[0.3, -0.5], [0.4, -1.7], [2.2, -2.4], [2.6, -0.7]],
+    ];
+    for (const side of [1, -1]) {
+      wings.forEach((wing, i) => {
+        const pts = wing.map(([u, v]) => at(side * u * scale, v * scale));
+        town.facet(side * (flip ? -1 : 1) < 0 ? [...pts].reverse() : pts, i ? gold : pink);
+      });
+    }
+    town.beam(at(0, -1.9 * scale), at(0, 1.3 * scale), 0.42 * scale, { tone: 0x8a5a1e, kind: SOLID, glow: 0.5 });
+  };
+  butterfly((u, v) => [63.2, 29 + v, 352 + u], false, 1.15);
+  butterfly((u, v) => [63.2, 21 + v, 326 + u], false, 0.85);
+  butterfly((u, v) => [42 + u, 29 + v, 358.2], true, 1.15);
+
+  // Jolene's, the 11th-floor rooftop lounge: glass pavilion, terrace,
+  // umbrellas, planters and string lights behind a glass balustrade
+  town.box(41, 331, 13, 17, 39.65, 43.3, { tone: 0xc9a0b4, kind: GLASS, bay: 3, floor: 3.65 });
+  town.box(41, 331, 14.4, 18.4, 43.3, 43.9, pink);
+  town.box(41, 331, 14.8, 18.8, 43.05, 43.3, gold);
+  const rail: Skin = { tone: 0xd98bb0, kind: GLASS, bay: 2.2, floor: 1.1 };
+  town.box(62.7, 333, 0.3, 26, 39.65, 40.75, rail);
+  town.box(42, 357.7, 18, 0.3, 39.65, 40.75, rail);
+  town.box(48, 320.3, 30, 0.3, 39.65, 40.75, rail);
+  town.box(33.3, 339, 0.3, 38, 39.65, 40.75, rail);
+  town.box(62.7, 333, 0.45, 26.4, 40.75, 41, gold);
+  town.box(42, 357.7, 18.4, 0.45, 40.75, 41, gold);
+  for (const [r, o, tone] of [[56, 329, 0xe7549a], [56, 341, 0xf4f6f8], [55, 352, 0xe7549a], [44, 352, 0xf4f6f8]] as const) {
+    town.box(r, o, 0.22, 0.22, 39.65, 42.3, gold);
+    town.round(r, o, 2.7, 2.7, 42, 43.1, { tone, kind: SOLID, glow: 0.45 }, { sides: 10, a2: 0.3, b2: 0.3 });
+    town.round(r, o, 1.1, 1.1, 39.65, 40.4, { tone: 0x4d6b2c, kind: GREEN }, { sides: 8 });
+  }
+  for (const o of [324, 332, 340, 348]) town.box(60.8, o, 1.6, 3.4, 39.65, 40.6, { tone: 0x4d6b2c, kind: GREEN });
+  // String lights sagging between posts along the Commerce edge
+  const posts = [322, 330, 338, 346];
+  for (const o of posts) town.box(62.2, o, 0.18, 0.18, 39.65, 43.4, gold);
+  for (let i = 1; i < posts.length; i += 1) {
+    for (let k = 0; k < 6; k += 1) {
+      const t0 = k / 6;
+      const t1 = (k + 1) / 6;
+      const sag = (t: number) => 43.4 - Math.sin(t * Math.PI) * 0.9;
+      const o0 = posts[i - 1] + (posts[i] - posts[i - 1]) * t0;
+      const o1 = posts[i - 1] + (posts[i] - posts[i - 1]) * t1;
+      town.beam([62.2, sag(t0), o0], [62.2, sag(t1), o1], 0.07, gold);
+      town.box(62.2, (o0 + o1) / 2, 0.34, 0.34, sag((t0 + t1) / 2) - 0.42, sag((t0 + t1) / 2) - 0.08, { tone: 0xffd9a0, kind: LIGHT });
+    }
+  }
+  // Posts for the big rooftop sign on the river side (see buildLandmarkSigns)
+  for (const r of [38, 58]) town.box(r, 320.6, 0.5, 0.5, 39.65, 44.4, gold);
+
+  town.grounds.push([47.5, 339, 19, 23]);
+}
+
+/** All of them, into the one batched Town mesh */
 export function buildLandmarks(town: Town) {
   soundsStadium(town);
   courthouse(town);
   bicentennialMall(town);
+  songTellerHotel(town);
 }
 
-/** Two canvas signs, the way the transit signs are made: one draw call each */
+/** Canvas signs, the way the transit signs are made: one draw call each.
+ *  `turn` faces them: Math.PI toward the house, -Math.PI / 2 onto Commerce
+ *  (the +right face), 0 onto 3rd Ave (the +out face). MeshBasicMaterial,
+ *  so they read at night the way the transit signs do. */
 export function buildLandmarkSigns(): THREE.Group {
   const group = new THREE.Group();
-  const sign = (lines: [string, string], w: number, r: number, y: number, o: number, bg: string, fg: string) => {
+  const sign = (lines: [string, string], w: number, r: number, y: number, o: number, bg: string, fg: string, turn = Math.PI) => {
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(w, w * 0.3125),
       new THREE.MeshBasicMaterial({ map: signTexture(lines, bg, fg), side: THREE.DoubleSide })
     );
     mesh.position.set(-r, y, o);
-    mesh.rotation.y = Math.PI;
+    mesh.rotation.y = turn;
     group.add(mesh);
   };
   sign(['FIRST HORIZON PARK', 'Nashville Sounds'], 34, 462, 16.8, 611.4, '#14213d', '#f4f6f8');
   sign(['BICENTENNIAL MALL', 'State Park'], 21, 700, 8.4, 692, '#1e4d3a', '#f4f6f8');
+  // SongTeller: the big rooftop sign toward the river, then street level —
+  // Commerce for the hotel, 3rd Ave for the museum, Jolene's over the terrace
+  sign(['SONGTELLER', 'Dolly Parton'], 26, 48, 44.6, 319.55, '#7a1e4d', '#ffe3f0');
+  sign(['SongTeller', 'Dolly Parton Hotel'], 20, 63.65, 10.6, 343, '#7a1e4d', '#ffe3f0', -Math.PI / 2);
+  sign(['Life of Many Colors', 'Dolly Parton Museum'], 17, 44, 9.6, 359.55, '#7a1e4d', '#ffe3f0', 0);
+  sign(['Jolene’s', 'Rooftop Lounge'], 15, 63.55, 42.3, 339, '#7a1e4d', '#ffe3f0', -Math.PI / 2);
   return group;
 }

@@ -22,6 +22,7 @@ export interface CityPlace {
 export const CITY_PLACES: CityPlace[] = [
   { id: 'downtown', name: 'Downtown', note: 'Your view across the river, from over the roof.', from: [4, 118, -40], to: [8, 58, 330], lens: 50 },
   { id: 'broadway', name: 'Lower Broadway', note: 'Honky-tonks down both sides, from First up to Fifth.', from: [-6, 44, 196], to: [-6, 9, 350], lens: 48 },
+  { id: 'songteller', name: 'Dolly Parton SongTeller Hotel', note: '211 Commerce St, a block off Broadway — Dolly’s Life of Many Colors Museum inside, Jolene’s on the roof. Opened fall 2026.', from: [148, 46, 428], to: [50, 20, 342], lens: 52 },
   { id: 'fifth', name: '5th & Broadway', note: 'The big screens, the Ryman and the arena, all on one corner.', from: [-8, 46, 466], to: [26, 21, 530], lens: 60 },
   { id: 'courthouse', name: 'Metro Courthouse', note: 'Limestone and columns on Public Square, by the river.', from: [116, 38, 138], to: [188, 17, 252], lens: 52 },
   { id: 'batman', name: 'Batman Building', note: '617 feet to the tips of its ears.', from: [-28, 92, 150], to: [50, 98, 400], lens: 46 },

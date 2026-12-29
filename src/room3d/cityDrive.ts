@@ -123,6 +123,8 @@ export const CITY_CONNECTORS: CitySegment[] = [
   bridge([-6, 196], [-6, 256], 9, 0, 0, 0),
   // Jefferson Street south from its bridge to the campus grid
   bridge([JEFFERSON, 850], [JEFFERSON, 980], 9, 0, 0, 0),
+  // Jefferson bridge landing link (was a 28m non-drivable gap)
+  bridge([930, 526], [1008, 542], 8, 0, 0, 0),
   // Bridge landings onto the street grid
   bridge([-62, 228], [-6, 228], 7, 0, 0, 0),
   bridge([-303, 303], [-318, 292], 8, 0, 0, 0),
@@ -184,7 +186,10 @@ function clamp(v: number, lo: number, hi: number): number {
 function onGrid(r: number, o: number, margin: number): boolean {
   if (!CITY_REGIONS.some((g) => r >= g.r0 && r <= g.r1 && o >= g.o0 && o <= g.o1)) return false;
   if (nearGridLine(r, GRID_R) > STREET_HALF - margin && nearGridLine(o, GRID_O) > STREET_HALF - margin) return false;
-  return river(r, o).shore >= 10 - margin;
+  const shore = river(r, o).shore;
+  // Street centrelines stay drivable through the shore rule's pinch points
+  if (nearGridLine(r, GRID_R) < 2.5 || nearGridLine(o, GRID_O) < 2.5) return shore >= 3 - margin;
+  return shore >= 10 - margin;
 }
 
 /** Can a wheel be here? `margin` shrinks streets for the car's width. State coordinates in. */
@@ -362,7 +367,7 @@ export function cityGroundY(x: number, z: number): number {
   let y = CITY_STREET_Y;
   for (const seg of CITY_BRIDGES) {
     const { dist, along, length } = segmentDistance(r, o, seg);
-    if (dist > seg.half + 2) continue;
+    if (dist > seg.half) continue;
     const flat = seg.flat > 0 ? seg.flat : length / 2 - seg.ramp;
     const past = Math.abs(along) - flat;
     let rise: number;
@@ -377,7 +382,14 @@ export function cityGroundY(x: number, z: number): number {
       const t = 1 - past / Math.max(1, seg.ramp);
       rise = 0.12 + (seg.deck - 0.12) * t;
     }
-    y = Math.max(y, CITY_STREET_Y + rise);
+    // Driving UNDER a bridge on a crossing street: no lift onto the deck
+    const onCrossingStreet =
+      rise > 2.5 &&
+      Math.abs(along) > flat * 0.55 &&
+      (nearGridLine(r, GRID_R) < 4 ||
+        nearGridLine(o, GRID_O) < 4 ||
+        CITY_CONNECTORS.some((c) => segmentDistance(r, o, c).dist < 4));
+    if (!onCrossingStreet) y = Math.max(y, CITY_STREET_Y + rise);
   }
   return y;
 }
@@ -399,15 +411,55 @@ const CELL = 78;
 /** Buckets building footprints so a collision check only looks at the block the car is on */
 export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
   const cells = new Map<string, SolidRect[]>();
+  // Landmark AABBs often sit across streets/connectors (Arts Center on the
+  // riverfront, Capitol hill over avenues, footprints under bridge decks).
+  // Carve the street corridors out of every solid so GPS routes are actually
+  // driveable; the building stays solid everywhere off-street.
+  const carve = (s: CitySolid): SolidRect[] => {
+    let pieces: { r0: number; r1: number; o0: number; o1: number }[] = [
+      { r0: s.r - s.halfW, r1: s.r + s.halfW, o0: s.o - s.halfD, o1: s.o + s.halfD },
+    ];
+    const splitBand = (axis: 'r' | 'o', centre: number, half: number) => {
+      const next: typeof pieces = [];
+      for (const pc of pieces) {
+        const lo = axis === 'r' ? pc.r0 : pc.o0;
+        const hi = axis === 'r' ? pc.r1 : pc.o1;
+        if (centre + half <= lo || centre - half >= hi) { next.push(pc); continue; }
+        if (centre - half > lo) next.push(axis === 'r' ? { ...pc, r1: centre - half } : { ...pc, o1: centre - half });
+        if (centre + half < hi) next.push(axis === 'r' ? { ...pc, r0: centre + half } : { ...pc, o0: centre + half });
+      }
+      pieces = next;
+    };
+    for (let k = Math.floor((s.r - s.halfW - GRID_R) / BLOCK); k <= Math.ceil((s.r + s.halfW - GRID_R) / BLOCK); k += 1) {
+      splitBand('r', GRID_R + k * BLOCK, 7);
+    }
+    for (let m = Math.floor((s.o - s.halfD - GRID_O) / BLOCK); m <= Math.ceil((s.o + s.halfD - GRID_O) / BLOCK); m += 1) {
+      splitBand('o', GRID_O + m * BLOCK, 7);
+    }
+    // Axis-aligned connectors/bridge landings carve their band too
+    for (const seg of [...CITY_CONNECTORS, ...CITY_BRIDGES]) {
+      const dr = Math.abs(seg.b[0] - seg.a[0]);
+      const do_ = Math.abs(seg.b[1] - seg.a[1]);
+      if (dr > do_ * 3) splitBand('o', (seg.a[1] + seg.b[1]) / 2, seg.half - 1);
+      else if (do_ > dr * 3) splitBand('r', (seg.a[0] + seg.b[0]) / 2, seg.half - 1);
+    }
+    return pieces
+      .filter((pc) => pc.r1 - pc.r0 > 1 && pc.o1 - pc.o0 > 1)
+      .filter((pc) => {
+        // Drop pieces centred on a connector/bridge (diagonal streets)
+        const cr = (pc.r0 + pc.r1) / 2;
+        const co = (pc.o0 + pc.o1) / 2;
+        const onSeg = [...CITY_CONNECTORS, ...CITY_BRIDGES].some(
+          (seg) => segmentDistance(cr, co, seg).dist < seg.half - 1
+        );
+        return !onSeg;
+      })
+      .map((pc) => ({ x0: -pc.r1, x1: -pc.r0, z0: pc.o0 + DEEPER, z1: pc.o1 + DEEPER }));
+  };
   for (const s of solids) {
     // The house tower is handled separately: the elevator tunnel runs through it
     if (Math.abs(s.r - 1.6) < 2 && Math.abs(s.o + 9.45) < 2) continue;
-    const rect: SolidRect = {
-      x0: -(s.r + s.halfW),
-      x1: -(s.r - s.halfW),
-      z0: s.o - s.halfD + DEEPER,
-      z1: s.o + s.halfD + DEEPER,
-    };
+    for (const rect of carve(s)) {
     const cx0 = Math.floor(rect.x0 / CELL);
     const cx1 = Math.floor(rect.x1 / CELL);
     const cz0 = Math.floor(rect.z0 / CELL);
@@ -417,6 +469,7 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
         const key = `${cx},${cz}`;
         cells.set(key, [...(cells.get(key) ?? []), rect]);
       }
+    }
     }
   }
   // The tower under the house (r -9.2..12.4, o -31.5..12.6), split round the

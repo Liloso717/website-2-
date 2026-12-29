@@ -62,8 +62,8 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   // detailed car from scripts/house/build_cars.py, as does the supercar below.
   // =========================================================
   const maybach = new THREE.Group();
-  maybach.position.set(-6.12, 0.02, 3.47);
-  maybach.rotation.y = 0.52;
+  maybach.position.set(-5.9, 0.02, 4.82);
+  maybach.rotation.y = 1.5;
   maybach.userData.carName = 'Maybach Two-Tone';
 
   const champagneLowerMat = new THREE.MeshPhysicalMaterial({
@@ -198,8 +198,8 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   // Parked foreground-center on cobblestone driveway with clean gap (IMG_4312!)
   // =========================================================
   const supercar = new THREE.Group();
-  supercar.position.set(0.6, 0.02, 3.9);
-  supercar.rotation.y = 0.58;
+  supercar.position.set(-2.2, 0.02, 4.82);
+  supercar.rotation.y = 1.5;
   supercar.userData.carName = 'Turquoise Supercar';
 
   const tealPaintMat = new THREE.MeshPhysicalMaterial({
@@ -327,10 +327,12 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   group.add(supercar);
 
   // =========================================================
-  // TRUCK: LIFTED DUALLY, in the studio's garage, nose to the door
+  // TRUCK: LIFTED DUALLY, parked in its own bay with the others — the
+  // garage platform stays empty and ready, never blocked by the truck
   // =========================================================
   const dually = buildDually({ glass: tintedGlassMat, chrome: chromeMat, head: mHeadMat, tail: mTailMat });
-  dually.position.set(TRUCK.x, 0.1, TRUCK.z - DEEPER); // all of the cars are that much further on
+  dually.position.set(1.6, 0.02, 4.82);
+  dually.rotation.y = 1.5;
   const duallyInterior = buildCarInterior('Lifted Dually');
   duallyInterior.group.visible = false;
   dually.add(duallyInterior.group);
