@@ -815,7 +815,7 @@ export function SocialWallModal({
       );
     }
     if (list.length === 0) {
-      pushMember('host-biggs', 'mrbiggs717o', '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg', 'navy');
+      pushMember('host-biggs', 'mrbiggs717o', '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp', 'navy');
     }
     return list.slice(0, 4);
   }, [listenerProfile, leaderboardProfiles, chatMessages, avatarLookup]);

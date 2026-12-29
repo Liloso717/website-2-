@@ -2,14 +2,14 @@ import { createKeyerBuffers } from './chromaKey';
 import { hasAnyFitLayer } from '../data/fitLayers';
 import { getProductArtUrl } from '../data/productArt';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
-import stripeHalfZipRelaxedImg from '../../assets/images/stripe_halfzip_relaxed_1796826571929.jpg';
-import stripeHalfZipTPoseImg from '../../assets/images/stripe_halfzip_top_1796826173374.jpg';
-import plaidShortsImg from '../../assets/images/plaid_shorts_bottoms_1796826176684.jpg';
-import whiteHightopsImg from '../../assets/images/white_hightop_sneakers_1796826175025.jpg';
-import amberWrapShadesImg from '../../assets/images/amber_wrap_shades_1796826175398.jpg';
+import stripeHalfZipRelaxedImg from '../../assets/images/stripe_halfzip_relaxed_1796826571929.webp';
+import stripeHalfZipTPoseImg from '../../assets/images/stripe_halfzip_top_1796826173374.webp';
+import plaidShortsImg from '../../assets/images/plaid_shorts_bottoms_1796826176684.webp';
+import whiteHightopsImg from '../../assets/images/white_hightop_sneakers_1796826175025.webp';
+import amberWrapShadesImg from '../../assets/images/amber_wrap_shades_1796826175398.webp';
 
 export const CLOTHING_FLAT_LAY_SRC = '/assets/aistudio/IMG_3787_d65c0f84.webp';
-export const ICED_BREAKDOWN_SHEET_SRC = '/assets/aistudio/IMG_4085_075f4ebc.jpeg';
+export const ICED_BREAKDOWN_SHEET_SRC = '/assets/aistudio/IMG_4085_075f4ebc.webp';
 
 export interface NormalizedClearRect {
   x0: number;
@@ -37,7 +37,7 @@ export interface FlatLayRegion {
 /**
  * Exact non-overlapping crop coordinates for every luxury piece in
  * /assets/aistudio/IMG_3787_d65c0f84.webp, the 6-piece Iced Medallion breakdown
- * sheet (/assets/aistudio/IMG_4085_075f4ebc.jpeg), plus dedicated studio-isolated
+ * sheet (/assets/aistudio/IMG_4085_075f4ebc.webp), plus dedicated studio-isolated
  * garments added via HD_PIECE_OVERRIDES.
  */
 export const FLAT_LAY_REGIONS: Record<string, FlatLayRegion> = {

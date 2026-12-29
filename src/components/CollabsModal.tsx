@@ -182,7 +182,7 @@ export function CollabsModal({
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-white/25 bg-black shrink-0 shadow-lg">
                 <img
-                  src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+                  src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp"
                   alt="Thewclubbiggs Billboard Visual"
                   className="w-full h-full object-cover"
                 />

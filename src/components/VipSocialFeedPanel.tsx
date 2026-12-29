@@ -105,7 +105,7 @@ const STARTER_FEED_POSTS: StarterFeedPost[] = [
     note: 'Late night studio fit in Nashville — drop your IRL fit or game fit below.',
     cleanBody: 'Late night studio fit in Nashville — drop your IRL fit or game fit below.',
     trackTag: 'Nashville Studio',
-    mediaUrl: '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg',
+    mediaUrl: '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp',
     noteTone: 'navy',
     pinType: 'clip',
     createdAt: new Date(Date.now() - 1000 * 60 * 34).toISOString(),
@@ -176,7 +176,7 @@ const STARTER_FEED_POSTS: StarterFeedPost[] = [
     taggedHandles: ['@Mrbiggs717o'],
     note: 'Off-duty archive layers before the show. Clean silhouettes only.',
     cleanBody: 'Off-duty archive layers before the show. Clean silhouettes only.',
-    mediaUrl: '/assets/aistudio/CaptureOne1272_6faa460f.jpeg',
+    mediaUrl: '/assets/aistudio/CaptureOne1272_6faa460f.webp',
     noteTone: 'teal',
     pinType: 'clip',
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
@@ -1119,9 +1119,9 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   post.noteTone,
                   'w-10 h-10',
                   post.profileId === 'host-mrbiggs717o'
-                    ? '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg'
+                    ? '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp'
                     : post.profileId === 'host-wclub-street'
-                    ? '/assets/aistudio/CaptureOne1272_6faa460f.jpeg'
+                    ? '/assets/aistudio/CaptureOne1272_6faa460f.webp'
                     : undefined
                 )}
               </button>
@@ -1400,7 +1400,7 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
                   <div className="relative rounded-2xl overflow-hidden">
                     <SafeVideoPlayer
                       src={post.mediaUrl}
-                      poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+                      poster="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp"
                       loop
                       muted
                       preload="none"

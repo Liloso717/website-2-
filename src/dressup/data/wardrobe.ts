@@ -12,16 +12,16 @@ import {
 export const MEDIA_ASSETS = {
   shirtlessHeroImage: '/assets/aistudio/IMG_4076_a922f251.webp',
   modelBaseTurnaroundSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
-  modelBaseTurnaroundSheetAlt: '/assets/aistudio/IMG_4075_494d41f4.jpeg',
+  modelBaseTurnaroundSheetAlt: '/assets/aistudio/IMG_4075_494d41f4.webp',
   modelBaseThreeQuarterSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
   modelBaseTPoseSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
-  modelBaseWithGlassesSheet: '/assets/aistudio/IMG_4075_494d41f4.jpeg',
+  modelBaseWithGlassesSheet: '/assets/aistudio/IMG_4075_494d41f4.webp',
   modelBaseNoGlassesSheet: '/assets/aistudio/IMG_4076_a922f251.webp',
   clothingFlatLay: '/assets/aistudio/IMG_3787_d65c0f84.webp',
-  heroImage: '/assets/aistudio/IMG_3771_edd67552.jpeg',
-  profileImage: '/assets/aistudio/IMG_3035_df376adb.jpeg',
-  profileLeftImage: '/assets/aistudio/IMG_3776_35683d74.jpeg',
-  profileRightImage: '/assets/aistudio/IMG_3775_a63b110b.jpeg',
+  heroImage: '/assets/aistudio/IMG_3771_edd67552.webp',
+  profileImage: '/assets/aistudio/IMG_3035_df376adb.webp',
+  profileLeftImage: '/assets/aistudio/IMG_3776_35683d74.webp',
+  profileRightImage: '/assets/aistudio/IMG_3775_a63b110b.webp',
   revealVideo: '/assets/aistudio/reveal_video.mp4',
 };
 
@@ -1773,7 +1773,7 @@ export const BACKDROPS: BackdropOption[] = [
     stageClass: 'bg-gradient-to-b from-[#F4F4F4] via-[#FAFAFA] to-[#F2F2F2]',
     editionLabel: 'Garage Collection',
     isCar: true,
-    imageSrc: '/assets/aistudio/IMG_4102_c7b19ce2.jpeg',
+    imageSrc: '/assets/aistudio/IMG_4102_c7b19ce2.webp',
     mobileObjectPosition: '70% 82%',
   },
 ];

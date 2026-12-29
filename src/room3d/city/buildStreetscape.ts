@@ -1254,14 +1254,14 @@ export function buildCityStreetscape(light = false): CityStreetscapeHandle {
   });
 
   // =========================================================================
-  // 3. EAST BANK RIVERFRONT PROMENADE (o = 24, r in [-40, 180])
-  //    & ELEVATOR EXIT PLAZA (r = 9.28, o in [-6, 24] WIDE OPEN!)
+  // 3. EAST BANK RIVERFRONT PROMENADE (o = 24, r in [-60, 156])
+  //    & ELEVATOR EXIT PLAZA (r = 9.28, o in [12.6, 24] WIDE OPEN!)
   // =========================================================================
   // Streetlamps along East Bank drive (o = 24 ± 8.4 -> 15.6 south, 32.4 north; >= 8.0m clearance)
-  // Skip: grid avenue r = -6 ([-16, 4]), elevator exit (r in [1.5, 17.5]),
+  // Skip: grid avenue r = -6 ([-16, 4]), elevator exit (r in [1.0, 18.0]),
   //       walking bridge foot (r in [38, 66]), Performing Arts Center (r in [66, 142]),
   //       grid avenue r = 150 ([139, 161]).
-  for (let r = -38; r <= 180; r += 22) {
+  for (let r = -60; r <= 156; r += 22) {
     const onGridAve = Math.abs(r - GRID_R) < 10.5 || Math.abs(r - 150) < 10.5;
     if (onGridAve) continue;
     // South sidewalk (o = 15.6, arm reaches +o toward drive)
@@ -1276,19 +1276,18 @@ export function buildCityStreetscape(light = false): CityStreetscapeHandle {
     }
   }
 
-  // Elevator Exit Plaza framing (r = 9.28, connector half-width 5m => drivable [4.28, 14.28])
-  // Keep r = -6 grid avenue ([-14.5, 2.5]) and elevator lane ([4.28, 14.28]) completely open!
-  // East edge (r = 15.8) gets lamps, bollards & planter; west island (r = 3.4) gets bollards & lamps.
-  for (const bo of [-1.5, 4.0, 9.0, 13.5]) {
+  // Elevator Exit Plaza framing strictly north of the tower face (o = 12.6),
+  // keeping r = -6 grid avenue ([-14.5, 2.5]) and the 8.4m apron ([5.08, 13.48]) wide open.
+  for (const bo of [13.5, 15.6]) {
     addBollard(furniture, 3.4, bo);
-    addBollard(furniture, 15.8, bo);
+    addBollard(furniture, 15.6, bo);
   }
-  addStreetlamp(furniture, globes, 15.8, 1.8, -1, 0, light);
-  addStreetlamp(furniture, globes, 15.8, 14.8, -1, 0, light);
+  addStreetlamp(furniture, globes, 3.4, 14.6, 1, 0, light);
+  addStreetlamp(furniture, globes, 15.6, 14.6, -1, 0, light);
   addPlanter(furniture, 17.4, 15.6);
 
   // East Bank Riverfront Promenade furniture (o = 34.2, strictly clear of drive, grid avenues, bridge & Arts Center)
-  const eastPromenadeRs = [-34, -22, 10, 22, 32, 164, 176];
+  const eastPromenadeRs = [-34, -22, 10, 22, 32, 164];
   for (const r of eastPromenadeRs) {
     if (river(r, 34.4).shore < 10) continue;
     addBench(furniture, r, 34.2, 0); // faces +o across the Cumberland River toward Broadway

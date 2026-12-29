@@ -196,7 +196,7 @@ export const TopHeader = React.memo(function TopHeader({
         >
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0 group-hover:scale-105 transition-transform">
             <img
-              src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+              src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp"
               alt="Thewclubbiggs Logo"
               loading="lazy"
               decoding="async"

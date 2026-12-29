@@ -294,7 +294,7 @@ export function FanBookingChatWidget({
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0">
                   <img
-                    src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+                    src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp"
                     alt="Thewclubbiggs AI Chat"
                     className="w-full h-full object-cover"
                   />

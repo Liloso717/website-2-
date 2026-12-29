@@ -171,7 +171,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
         <section
           id={drawerId}
           aria-label={`${carName} car stereo station tuner`}
-          className="car-drawer-in pointer-events-auto w-full max-w-md bg-[#0C3A3D]/95 border border-[#D8B15A]/40 rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.4)] text-white overflow-hidden backdrop-blur-md"
+          className="car-drawer-in pointer-events-auto w-full max-w-md bg-[#0C3A3D]/96 border border-[#D8B15A]/45 rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] text-white overflow-hidden"
         >
           <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-[#D8B15A]/20 bg-black/20">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -220,7 +220,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
       <div
         role="toolbar"
         aria-label={`${carName} driving view and radio controls`}
-        className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full p-1 shadow-[0_10px_32px_rgba(0,0,0,0.24)] max-w-full backdrop-blur-md ${glassSurface}`}
+        className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full p-1 shadow-[0_10px_32px_rgba(0,0,0,0.28)] max-w-full ${glassSurface}`}
       >
         {/* Camera View Toggle: Driver POV vs Chase */}
         <button
@@ -292,27 +292,18 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
           >
             <span className="relative flex items-center justify-center w-3.5 h-3.5 shrink-0" aria-hidden="true">
               {station ? (
-                <>
-                  {playing && (
-                    <span
-                      className="absolute inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400/75 animate-ping"
-                    />
-                  )}
-                  <span
-                    className={`relative inline-flex w-2.5 h-2.5 rounded-full ${starting ? 'animate-pulse' : ''}`}
-                    style={{
-                      backgroundColor: station.color,
-                      boxShadow: playing
-                        ? `0 0 8px ${station.color}`
-                        : `0 0 4px ${station.color}88`,
-                    }}
-                  />
-                </>
+                <span
+                  className="relative inline-flex w-2.5 h-2.5 rounded-full"
+                  style={{
+                    backgroundColor: station.color,
+                    opacity: starting ? 0.72 : 1,
+                    boxShadow: playing
+                      ? `0 0 8px ${station.color}`
+                      : `0 0 4px ${station.color}88`,
+                  }}
+                />
               ) : siteAudioPlaying ? (
-                <>
-                  <span className="absolute inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400/75 animate-ping" />
-                  <span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
-                </>
+                <span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
               ) : (
                 <Radio className="w-3.5 h-3.5 opacity-80" />
               )}

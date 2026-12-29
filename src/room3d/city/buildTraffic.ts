@@ -524,7 +524,7 @@ function buildParkedSpecs(rand: () => number, light: boolean): ParkedSpec[] {
 
     // East Bank riverfront drive (o = 24), clear of elevator exit (r ≈ 9.28) and Arts Center (r = 74..134)
     { r: -34, o: 24 - RIVERFRONT_CURB, dr: 1, do_: 0, mobile: true },
-    { r: -16, o: 24 + RIVERFRONT_CURB, dr: -1, do_: 0, mobile: false },
+    { r: -22, o: 24 + RIVERFRONT_CURB, dr: -1, do_: 0, mobile: false },
     { r: 38, o: 24 - RIVERFRONT_CURB, dr: 1, do_: 0, mobile: true },
     { r: 56, o: 24 + RIVERFRONT_CURB, dr: -1, do_: 0, mobile: true },
 

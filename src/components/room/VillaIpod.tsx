@@ -202,7 +202,7 @@ export const VillaIpod: React.FC<VillaIpodProps> = ({ audio, placeRef, onGesture
           <div className="flex flex-col px-2.5 pt-2.5 pb-2" style={{ height: IPOD_GLASS.h - HEAD }}>
             <div className="flex-1 min-h-0 flex gap-2.5">
               <img
-                src={station ? stationArt(station) : audio.trackArtwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg'}
+                src={station ? stationArt(station) : audio.trackArtwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp'}
                 alt=""
                 referrerPolicy="no-referrer"
                 className="w-[92px] h-[92px] shrink-0 rounded-[3px] object-cover bg-[#CBD5E1]"

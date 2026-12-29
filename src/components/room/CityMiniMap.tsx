@@ -16,6 +16,7 @@ import { formatNavDistance, NAV_DESTINATIONS } from '../../room3d/cityNav';
 import { toCity } from '../../room3d/cityDrive';
 import type { Spot } from '../../room3d/city/river';
 import type { DriveHudState } from '../../room3d/types';
+import { isMobileOrLowMemDevice, releaseCanvas } from '../../dressup/utils/mobilePerf';
 
 /** Fields the scene is adding to the HUD for free-roam; read defensively until types.ts lands them */
 type HudExtras = DriveHudState & {
@@ -106,57 +107,75 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   }, []);
 
   useEffect(() => {
+    // When collapsed to the MAP chip, stop the canvas loop completely until reopened
+    if (collapsed && !expanded) return;
     let raf = 0;
     let last = 0;
+    let lastDrawKey = '';
+    const isMobile = isMobileOrLowMemDevice();
+    const minInterval = expanded ? (isMobile ? 75 : 50) : isMobile ? 160 : 120;
+
     const paint = (now: number, force = false) => {
-      if (!force && now - last < (expanded ? 50 : 120)) return;
+      if (document.hidden) return;
+      if (!force && now - last < minInterval) return;
       last = now;
       const hud = hudRef.current as HudExtras | null;
       if (!hud) return;
-      const route =
-        hud.destinationId && hud.routePoints.length > 1
-          ? {
-              destination: {
-                id: hud.destinationId,
-                name: hud.destinationName ?? '',
-                at: hud.routePoints[hud.routePoints.length - 1],
-              },
-              points: hud.routePoints,
-              length: hud.remaining,
-            }
-          : null;
-      if (expanded) {
-        const canvas = bigCanvasRef.current;
-        const ctx = canvas?.getContext('2d');
-        if (canvas && ctx) {
-          drawFreeRoamMap(ctx, canvas.width, canvas.height, {
-            centre: viewRef.current.centre,
-            span: viewRef.current.span,
-            player: { x: hud.x, z: hud.z, y: hud.y, yaw: hud.yaw },
-            route,
-            cars: hud.cars,
-            waypoint: waypointRef.current,
-            night: hud.isNight,
-            labels: true,
-          });
-        }
-      } else {
-        const canvas = canvasRef.current;
-        const ctx = canvas?.getContext('2d');
-        if (canvas && ctx) {
-          drawMiniMap(ctx, canvas.width, canvas.height, {
-            x: hud.x,
-            z: hud.z,
-            y: hud.y,
-            yaw: hud.yaw,
-            route,
-            cars: hud.cars,
-            night: hud.isNight,
-            span: hud.inCity ? 430 : undefined,
-            labels: false,
-          });
+
+      const wp = waypointRef.current;
+      const view = viewRef.current;
+      const drawKey = expanded
+        ? `E|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${hud.routePoints.length}|${hud.isNight ? 1 : 0}|${wp ? `${Math.round(wp[0])},${Math.round(wp[1])}` : ''}|${Math.round(view.centre[0])},${Math.round(view.centre[1])},${Math.round(view.span)}`
+        : `M|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${hud.routePoints.length}|${hud.isNight ? 1 : 0}|${hud.inCity ? 1 : 0}`;
+
+      if (force || drawKey !== lastDrawKey) {
+        lastDrawKey = drawKey;
+        const route =
+          hud.destinationId && hud.routePoints.length > 1
+            ? {
+                destination: {
+                  id: hud.destinationId,
+                  name: hud.destinationName ?? '',
+                  at: hud.routePoints[hud.routePoints.length - 1],
+                },
+                points: hud.routePoints,
+                length: hud.remaining,
+              }
+            : null;
+        if (expanded) {
+          const canvas = bigCanvasRef.current;
+          const ctx = canvas?.getContext('2d');
+          if (canvas && ctx) {
+            drawFreeRoamMap(ctx, canvas.width, canvas.height, {
+              centre: view.centre,
+              span: view.span,
+              player: { x: hud.x, z: hud.z, y: hud.y, yaw: hud.yaw },
+              route,
+              cars: hud.cars,
+              waypoint: wp,
+              night: hud.isNight,
+              labels: true,
+            });
+          }
+        } else {
+          const canvas = canvasRef.current;
+          const ctx = canvas?.getContext('2d');
+          if (canvas && ctx) {
+            drawMiniMap(ctx, canvas.width, canvas.height, {
+              x: hud.x,
+              z: hud.z,
+              y: hud.y,
+              yaw: hud.yaw,
+              route,
+              cars: hud.cars,
+              night: hud.isNight,
+              span: hud.inCity ? 430 : undefined,
+              labels: false,
+            });
+          }
         }
       }
+
       const line = hud.instruction
         ? `${hud.instruction} · ${formatNavDistance(hud.instructionIn)}`
         : null;
@@ -184,17 +203,30 @@ export const CityMiniMap = React.memo(function CityMiniMap({
       raf = requestAnimationFrame(draw);
       paint(now);
     };
+    const onVisibility = () => {
+      if (!document.hidden) paint(performance.now(), true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     // Gestures repaint immediately instead of waiting for the next tick
     paintBigRef.current = () => paint(performance.now(), true);
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onVisibility);
       paintBigRef.current = null;
     };
-  }, [hudRef, expanded, setWaypointBoth]);
+  }, [hudRef, expanded, collapsed, setWaypointBoth]);
+
+  // Release mini canvas backing store on unmount to free iOS WebKit memory
+  useEffect(() => {
+    return () => {
+      releaseCanvas(canvasRef.current);
+      releaseCanvas(bigCanvasRef.current);
+    };
+  }, []);
 
   // Opening the map: whole city fitted to the canvas, places list tucked away
-  // so the map gets the height. Backing store follows the CSS size (≤2×).
+  // so the map gets the height. Backing store follows the CSS size (capped on mobile).
   useEffect(() => {
     if (!expanded) return;
     pendingFitRef.current = true;
@@ -202,10 +234,11 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     const wrap = mapWrapRef.current;
     const canvas = bigCanvasRef.current;
     if (!wrap || !canvas) return;
+    const maxDpr = isMobileOrLowMemDevice() ? 1.5 : 2;
     const size = () => {
       const rect = wrap.getBoundingClientRect();
       if (rect.width < 10 || rect.height < 10) return;
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
       canvas.width = Math.round(rect.width * dpr);
       canvas.height = Math.round(rect.height * dpr);
       if (pendingFitRef.current) {
@@ -217,7 +250,10 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     size();
     const observer = new ResizeObserver(size);
     observer.observe(wrap);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      releaseCanvas(canvas);
+    };
   }, [expanded, queuePaint]);
 
   /* ---------------- free-roam gestures: drag, pinch, tap ---------------- */
@@ -388,7 +424,12 @@ export const CityMiniMap = React.memo(function CityMiniMap({
             }}
             className="block w-[104px] h-[104px] sm:w-[128px] sm:h-[128px] rounded-[18px] sm:rounded-[22px] overflow-hidden border-2 border-[#D8B15A]/60 shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer active:scale-[0.98] transition-transform"
           >
-            <canvas ref={canvasRef} width={264} height={264} className="w-full h-full" />
+            <canvas
+              ref={canvasRef}
+              width={isMobileOrLowMemDevice() ? 192 : 256}
+              height={isMobileOrLowMemDevice() ? 192 : 256}
+              className="w-full h-full"
+            />
           </button>
           <button
             type="button"

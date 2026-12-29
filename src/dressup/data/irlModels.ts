@@ -25,7 +25,7 @@ export const IRL_MODEL_LOOKS: IrlModelLook[] = [
     title: 'Broadway Night Fit',
     shortLabel: 'Broadway',
     location: 'Lower Broadway · Nashville',
-    photoSrc: '/assets/aistudio/Untitled-7_859a93b1.jpeg',
+    photoSrc: '/assets/aistudio/Untitled-7_859a93b1.webp',
     objectPosition: 'center 24%',
     caption: 'Real IRL model on Broadway — tap Merch to put official W Club pieces on the model and buy them in your size.',
     hotspots: [],

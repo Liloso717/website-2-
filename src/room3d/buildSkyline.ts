@@ -141,6 +141,7 @@ function leafLump(detail: number): THREE.BufferGeometry {
  *  (the landmarks, the near shore and everything you'd pick out stay), and smaller pictures for the ground
  *  and clouds so it builds quicker. Nothing on a computer changes. */
 export function buildSkyline(light = false): SkylineHandle {
+  const isMobileBuild = light;
   const group = new THREE.Group();
   const rand = seeded(615);
 
@@ -217,9 +218,21 @@ export function buildSkyline(light = false): SkylineHandle {
       }
     }
   }
-  // The one the house is on top of
+  // The tower under the house, split cleanly around the elevator shaft & street-level tunnel
+  // opening (r 6.7..11.9, o -6.0..12.6) so no opaque wall blocks the tunnel mouth or shaft.
+  // The upper lintel above the tunnel (o 0.6..12.6, y = 4.9..61.38) is built in buildCarElevator.
   const [r0, r1, o0, o1] = TOWER;
-  spots.push({ r: (r0 + r1) / 2, o: (o0 + o1) / 2, w: r1 - r0, d: o1 - o0, h: -0.62 - STREET, tone: new THREE.Color(0xc9c1b2) });
+  const towerH = -0.62 - STREET;
+  const towerTone = new THREE.Color(0xc9c1b2);
+  const towerParts: [number, number, number, number][] = [
+    [r0, 6.7, o0, o1],       // west main tower mass
+    [6.7, r1, o0, -6.0],     // south mass behind the elevator shaft
+    [11.9, r1, -6.0, o1],    // east corner pilaster framing the tunnel & shaft
+  ];
+  const towerStart = spots.length;
+  for (const [tr0, tr1, to0, to1] of towerParts) {
+    spots.push({ r: (tr0 + tr1) / 2, o: (to0 + to1) / 2, w: tr1 - tr0, d: to1 - to0, h: towerH, tone: towerTone });
+  }
 
   // ---------- trees ----------
   let near: Tree[] = [];
@@ -304,9 +317,9 @@ export function buildSkyline(light = false): SkylineHandle {
   far = far.filter(treeClearOfRoads);
 
   if (light) {
-    // Phones: keep every landmark, the tower under the house (last), and all the filler within 650m;
+    // Phones: keep every landmark, the tower pieces under the house, and all the filler within 650m;
     // past that, every other house and tree. At that distance they're specks between the streets anyway.
-    spots = spots.filter((s, i) => i === spots.length - 1 || Math.hypot(s.r, s.o) < 650 || i % 2 === 0);
+    spots = spots.filter((s, i) => i >= towerStart || Math.hypot(s.r, s.o) < 650 || i % 2 === 0);
     // The first `mirrored` trees are the far shore, which is also what's mirrored in the river: keep them all
     far = far.filter((t, i) => i < mirrored || Math.hypot(t.at[0], t.at[1]) < 420 || i % 2 === 0);
   }
@@ -486,8 +499,27 @@ export function buildSkyline(light = false): SkylineHandle {
   };
 
   const bright = ({ r, g, b }: THREE.Color) => r * 0.2126 + g * 0.7152 + b * 0.0722;
-  const blend = (to: THREE.Color, night: number[], day: number[], dusk: number[], light: number, late: number) =>
-    to.setRGB(...([0, 1, 2].map((k) => THREE.MathUtils.lerp(night[k], THREE.MathUtils.lerp(day[k], dusk[k], late), light)) as [number, number, number]));
+  const blend = (to: THREE.Color, night: readonly [number, number, number], day: readonly [number, number, number], dusk: readonly [number, number, number], light: number, late: number) =>
+    to.setRGB(
+      THREE.MathUtils.lerp(night[0], THREE.MathUtils.lerp(day[0], dusk[0], late), light),
+      THREE.MathUtils.lerp(night[1], THREE.MathUtils.lerp(day[1], dusk[1], late), light),
+      THREE.MathUtils.lerp(night[2], THREE.MathUtils.lerp(day[2], dusk[2], late), light)
+    );
+  const NIGHT_AMB = [0.032, 0.044, 0.078] as const;
+  const DAY_AMB = [0.44, 0.5, 0.6] as const;
+  const DUSK_AMB = [0.25, 0.19, 0.24] as const;
+  const NIGHT_SUN = [0.03, 0.04, 0.062] as const;
+  const DAY_SUN = [1.02, 0.92, 0.75] as const;
+  const DUSK_SUN = [0.7, 0.3, 0.13] as const;
+
+  let lastLamps = -1;
+  let lastLight = -1;
+  let lastLate = -1;
+  let lastDistantTick = -1;
+  let lastPedTick = -1;
+  let lastAmbientTick = -1;
+  let seededInitial = false;
+
   return {
     group,
     colliders: [
@@ -506,18 +538,67 @@ export function buildSkyline(light = false): SkylineHandle {
       uniforms.horizon.value.copy(horizon);
       const light = THREE.MathUtils.smoothstep(bright(horizon), 0.05, 0.3);
       const late = 1 - THREE.MathUtils.smoothstep(bright(over), 0.03, 0.3);
-      blend(uniforms.ambient.value, [0.032, 0.044, 0.078], [0.44, 0.5, 0.6], [0.25, 0.19, 0.24], light, late);
-      blend(uniforms.sunlight.value, [0.03, 0.04, 0.062], [1.02, 0.92, 0.75], [0.7, 0.3, 0.13], light, late);
-      uniforms.lamps.value = Math.max(1 - light, late * 0.86);
-      uniforms.time.value = performance.now() / 1000;
-      sail(uniforms.time.value);
-      transit.update(uniforms.time.value);
-      airportAirfield.update(uniforms.lamps.value);
-      traffic.update(uniforms.time.value, uniforms.lamps.value, player);
-      foliage.update(uniforms.lamps.value, uniforms.sunlight.value, uniforms.ambient.value);
-      streetscape.update(uniforms.time.value, uniforms.lamps.value);
-      pedestrians.update(uniforms.time.value, player);
-      highways.update(uniforms.lamps.value);
+      const lamps = Math.max(1 - light, late * 0.86);
+      const lightingChanged =
+        !seededInitial ||
+        Math.abs(lamps - lastLamps) > 0.003 ||
+        Math.abs(light - lastLight) > 0.003 ||
+        Math.abs(late - lastLate) > 0.003;
+      if (lightingChanged) {
+        lastLamps = lamps;
+        lastLight = light;
+        lastLate = late;
+        blend(uniforms.ambient.value, NIGHT_AMB, DAY_AMB, DUSK_AMB, light, late);
+        blend(uniforms.sunlight.value, NIGHT_SUN, DAY_SUN, DUSK_SUN, light, late);
+        uniforms.lamps.value = lamps;
+        airportAirfield.update(lamps);
+        foliage.update(lamps, uniforms.sunlight.value, uniforms.ambient.value);
+        highways.update(lamps);
+      }
+
+      const now = performance.now() / 1000;
+      uniforms.time.value = now;
+
+      if (!seededInitial) {
+        seededInitial = true;
+        lastDistantTick = now;
+        lastPedTick = now;
+        lastAmbientTick = now;
+        sail(now);
+        transit.update(now);
+        traffic.update(now, uniforms.lamps.value, player);
+        streetscape.update(now, uniforms.lamps.value);
+        pedestrians.update(now, player);
+        return;
+      }
+
+      // Up at the villa / roof looking out over Nashville: pace distant city sims at ~15Hz
+      // and skip sub-pixel street pedestrian updates until the player descends to city level.
+      if (!player) {
+        if (now - lastDistantTick >= 0.066) {
+          lastDistantTick = now;
+          sail(now);
+          transit.update(now);
+          traffic.update(now, uniforms.lamps.value, null);
+          streetscape.update(now, uniforms.lamps.value);
+        }
+        return;
+      }
+
+      // Driving or walking in Nashville: keep nearby street/highway traffic at full frame rate
+      traffic.update(now, uniforms.lamps.value, player);
+
+      // Pace pedestrians (~24Hz on mobile, full rate on desktop) and distant transit/boat (~20Hz on mobile)
+      if (!isMobileBuild || now - lastPedTick >= 0.042) {
+        lastPedTick = now;
+        pedestrians.update(now, player);
+      }
+      if (!isMobileBuild || now - lastAmbientTick >= 0.05) {
+        lastAmbientTick = now;
+        sail(now);
+        transit.update(now);
+        streetscape.update(now, uniforms.lamps.value);
+      }
     },
     dispose: disposeAll,
   };

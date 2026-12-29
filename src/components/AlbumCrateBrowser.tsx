@@ -147,7 +147,7 @@ export function AlbumCrateBrowser({
           id: meta.key,
           title: meta.title,
           artist: meta.artist,
-          artwork: track.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg',
+          artwork: track.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp',
           tracks: [{ track, catalogIndex }],
           totalPlays: track.plays || 0,
           sourceLabel: meta.sourceLabel,

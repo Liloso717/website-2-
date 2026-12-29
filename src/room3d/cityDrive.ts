@@ -662,12 +662,37 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
     for (let m = Math.floor((s.o - s.halfD - GRID_O) / BLOCK); m <= Math.ceil((s.o + s.halfD - GRID_O) / BLOCK); m += 1) {
       splitBand('o', GRID_O + m * BLOCK, 7);
     }
-    // Axis-aligned connectors/bridge landings carve their band too
+    // Carve an axis-aligned rectangle [hr0..hr1] × [ho0..ho1] out of current pieces
+    const carveRect = (hr0: number, hr1: number, ho0: number, ho1: number) => {
+      const next: typeof pieces = [];
+      for (const pc of pieces) {
+        const cr0 = Math.max(pc.r0, hr0);
+        const cr1 = Math.min(pc.r1, hr1);
+        const co0 = Math.max(pc.o0, ho0);
+        const co1 = Math.min(pc.o1, ho1);
+        if (cr0 >= cr1 || co0 >= co1) {
+          next.push(pc);
+          continue;
+        }
+        if (pc.o0 < co0) next.push({ r0: pc.r0, r1: pc.r1, o0: pc.o0, o1: co0 });
+        if (co1 < pc.o1) next.push({ r0: pc.r0, r1: pc.r1, o0: co1, o1: pc.o1 });
+        if (pc.r0 < cr0) next.push({ r0: pc.r0, r1: cr0, o0: co0, o1: co1 });
+        if (cr1 < pc.r1) next.push({ r0: cr1, r1: pc.r1, o0: co0, o1: co1 });
+      }
+      pieces = next;
+    };
+    // Axis-aligned connectors/bridge landings carve ONLY within their actual longitudinal span
     for (const seg of [...CITY_CONNECTORS, ...CITY_BRIDGES]) {
       const dr = Math.abs(seg.b[0] - seg.a[0]);
       const do_ = Math.abs(seg.b[1] - seg.a[1]);
-      if (dr > do_ * 3) splitBand('o', (seg.a[1] + seg.b[1]) / 2, seg.half - 1);
-      else if (do_ > dr * 3) splitBand('r', (seg.a[0] + seg.b[0]) / 2, seg.half - 1);
+      const h = Math.max(0.5, seg.half - 1);
+      if (dr > do_ * 3) {
+        const midO = (seg.a[1] + seg.b[1]) / 2;
+        carveRect(Math.min(seg.a[0], seg.b[0]) - h, Math.max(seg.a[0], seg.b[0]) + h, midO - h, midO + h);
+      } else if (do_ > dr * 3) {
+        const midR = (seg.a[0] + seg.b[0]) / 2;
+        carveRect(midR - h, midR + h, Math.min(seg.a[1], seg.b[1]) - h, Math.max(seg.a[1], seg.b[1]) + h);
+      }
     }
     return pieces
       .filter((pc) => pc.r1 - pc.r0 > 1 && pc.o1 - pc.o0 > 1)
@@ -741,10 +766,7 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
       })
       .map((pc) => ({ x0: -pc.r1, x1: -pc.r0, z0: pc.o0 + DEEPER, z1: pc.o1 + DEEPER }));
   };
-  for (const s of solids) {
-    // The house tower is handled separately: the elevator tunnel runs through it
-    if (Math.abs(s.r - 1.6) < 2 && Math.abs(s.o + 9.45) < 2) continue;
-    for (const rect of carve(s)) {
+  const insertRect = (rect: SolidRect) => {
     const cx0 = Math.floor(rect.x0 / CELL);
     const cx1 = Math.floor(rect.x1 / CELL);
     const cz0 = Math.floor(rect.z0 / CELL);
@@ -755,19 +777,20 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
         cells.set(key, [...(cells.get(key) ?? []), rect]);
       }
     }
-    }
+  };
+  for (const s of solids) {
+    // The house tower pieces are handled explicitly below to match the physical elevator tunnel walls
+    if (s.r >= -9.5 && s.r <= 12.6 && s.o >= -32 && s.o <= 13) continue;
+    for (const rect of carve(s)) insertRect(rect);
   }
-  // The tower under the house (r -9.2..12.4, o -31.5..12.6), split round the
-  // elevator tunnel: the corridor r 4.5..12.4 stays open from the platform
-  // (o -6) out through the north face
+  // The tower under the house (r -9.2..12.4, o -31.5..12.6), matching the concrete tunnel walls
+  // around the elevator corridor (r 6.95..11.60 clear from the shaft back wall o -5.9 to mouth o 12.6)
   const tower: SolidRect[] = [
-    { x0: -4.5, x1: 9.2, z0: -31.5 + DEEPER, z1: 12.6 + DEEPER },
-    { x0: -12.4, x1: -4.5, z0: -31.5 + DEEPER, z1: -6 + DEEPER },
+    { x0: -6.95, x1: 9.2, z0: -31.5 + DEEPER, z1: 12.6 + DEEPER },    // west tower + west tunnel wall
+    { x0: -12.4, x1: -6.95, z0: -31.5 + DEEPER, z1: -5.9 + DEEPER },  // south tower + shaft back wall
+    { x0: -12.4, x1: -11.6, z0: -5.9 + DEEPER, z1: 12.6 + DEEPER },   // east pilaster + east tunnel wall
   ];
-  for (const rect of tower) {
-    const key = `${Math.floor(((rect.x0 + rect.x1) / 2) / CELL)},${Math.floor(((rect.z0 + rect.z1) / 2) / CELL)}`;
-    cells.set(key, [...(cells.get(key) ?? []), rect]);
-  }
+  for (const rect of tower) insertRect(rect);
   return { cells };
 }
 

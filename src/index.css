@@ -10,6 +10,10 @@
 @source not "../bun.lock";
 @source not "../metadata.json";
 @source not "../README.md";
+@source not "../src/dressup/three";
+@source not "../src/dressup/utils";
+@source not "../src/utils";
+@source not "../dist";
 @source not "../.aistudio";
 
 :root {

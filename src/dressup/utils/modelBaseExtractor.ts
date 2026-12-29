@@ -5,15 +5,15 @@ import {
   scaleSourceFrame,
 } from './chromaKey';
 import { isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
-import base1ShadesFrontImg from '../../assets/images/base1_shades_front_1796833496100.jpg';
-import base1ShadesSideImg from '../../assets/images/base1_shades_side_1796833495898.jpg';
-import base1NoGlassesFrontImg from '../../assets/images/base1_noglasses_front_1796833529813.jpg';
-import base1NoGlassesSideImg from '../../assets/images/base1_noglasses_side_1796833530435.jpg';
-import base1RelaxedBackImg from '../../assets/images/base1_relaxed_back_1796833502917.jpg';
-import base3IcedFrontImg from '../../assets/images/base3_iced_front_1796835591688.jpg';
-import base3IcedSideImg from '../../assets/images/base3_iced_side_1796835592222.jpg';
-import base3IcedBackImg from '../../assets/images/base3_iced_back_1796835592658.jpg';
-import base3IcedZoomImg from '../../assets/images/base3_iced_zoom_1796835594008.jpg';
+import base1ShadesFrontImg from '../../assets/images/base1_shades_front_1796833496100.webp';
+import base1ShadesSideImg from '../../assets/images/base1_shades_side_1796833495898.webp';
+import base1NoGlassesFrontImg from '../../assets/images/base1_noglasses_front_1796833529813.webp';
+import base1NoGlassesSideImg from '../../assets/images/base1_noglasses_side_1796833530435.webp';
+import base1RelaxedBackImg from '../../assets/images/base1_relaxed_back_1796833502917.webp';
+import base3IcedFrontImg from '../../assets/images/base3_iced_front_1796835591688.webp';
+import base3IcedSideImg from '../../assets/images/base3_iced_side_1796835592222.webp';
+import base3IcedBackImg from '../../assets/images/base3_iced_back_1796835592658.webp';
+import base3IcedZoomImg from '../../assets/images/base3_iced_zoom_1796835594008.webp';
 
 export type AvatarModelBaseId =
   | 'base-1'
@@ -41,27 +41,27 @@ export const MODEL_TURNTABLE_ANGLES: ModelAngle[] = [
 ];
 
 const MODEL_BASE2_CRIMSON_TURNAROUND_SRC =
-  '/assets/aistudio/IMG_4142_01a650e4.jpeg';
+  '/assets/aistudio/IMG_4142_01a650e4.webp';
 const MODEL_BASE2_CRIMSON_TURNAROUND_MOBILE_SRC =
   '/assets/aistudio/base2_crimson_mobile.webp';
-const MODEL_BASE2_AMBER_FRONT_SRC = '/assets/aistudio/IMG_4119_8535ec5c.jpeg';
+const MODEL_BASE2_AMBER_FRONT_SRC = '/assets/aistudio/IMG_4119_8535ec5c.webp';
 const MODEL_BASE2_AMBER_FRONT_MOBILE_SRC =
   '/assets/aistudio/base2_amber_front_mobile.webp';
 const MODEL_BASE2_AMBER_TURNAROUND_SRC =
-  '/assets/aistudio/IMG_4118_24603455.jpeg';
+  '/assets/aistudio/IMG_4118_24603455.webp';
 const MODEL_BASE2_AMBER_TURNAROUND_MOBILE_SRC =
   '/assets/aistudio/base2_amber_sheet_mobile.webp';
-const MODEL_BASE3_TPOSE_SRC = '/assets/aistudio/IMG_4084_0f926a39.jpeg';
+const MODEL_BASE3_TPOSE_SRC = '/assets/aistudio/IMG_4084_0f926a39.webp';
 const MODEL_BASE4_TIGER_TURNAROUND_SRC =
-  '/assets/aistudio/IMG_4188_0d42fc60.jpeg';
+  '/assets/aistudio/IMG_4188_0d42fc60.webp';
 const MODEL_BASE4_TIGER_TURNAROUND_MOBILE_SRC =
   '/assets/aistudio/base4_tiger_mobile.webp';
 const MODEL_BASE5_NAVY_TURNAROUND_SRC =
-  '/assets/aistudio/IMG_4242_e734cefc.jpeg';
+  '/assets/aistudio/IMG_4242_e734cefc.webp';
 const MODEL_BASE5_NAVY_TURNAROUND_MOBILE_SRC =
   '/assets/aistudio/base5_navy_mobile.webp';
 const MODEL_BASE5_SKY_TURNAROUND_SRC =
-  '/assets/aistudio/IMG_4241_7c657464.jpeg';
+  '/assets/aistudio/IMG_4241_7c657464.webp';
 const MODEL_BASE5_SKY_TURNAROUND_MOBILE_SRC =
   '/assets/aistudio/base5_sky_mobile.webp';
 

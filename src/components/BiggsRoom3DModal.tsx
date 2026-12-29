@@ -75,8 +75,6 @@ import { VillaPanel } from './room/VillaPanel';
 import { VillaTopHud } from './room/VillaTopHud';
 import { VillaJoystick } from './room/VillaJoystick';
 import { VillaHudDock } from './room/VillaHudDock';
-import { VillaExhibitLightbox } from './room/VillaExhibitLightbox';
-import { ShopTvRemoteModal } from './room/ShopTvRemoteModal';
 import {
   DEFAULT_SHOP_TV_STATE,
   loadCable99Channels,
@@ -85,7 +83,7 @@ import {
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
-import { BiggsSocialDeviceOverlay, type VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
+import type { VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
 import { GlassStarLoader } from './GlassStarLoader';
 import type { BookMeGroupId, BookMePresetItem, TourModalProps } from './tour/types';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
@@ -99,13 +97,11 @@ import {
   type PersistedStorefrontBagItem,
 } from '../dressup/utils/storefrontBag';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { CareerSheet, type CareerTab } from '../dressup/components/career/CareerSheet';
-import { CareerShowtime } from '../dressup/components/career/CareerShowtime';
+import type { CareerTab } from '../dressup/components/career/CareerSheet';
 import { houseFit, type JobFit } from '../dressup/career/jobFits';
 import { wearableShopMerch } from '../dressup/data/shopMerch';
 import type { ModelPoseId } from '../dressup/types/wardrobe';
 import { getClashingMerch, getSavedFit, getWearableMerch, onFitChange, saveFit, type MerchPart } from '../room3d/biggsMerch';
-import { ClosetSheet } from './room/ClosetSheet';
 import {
   CAREER_QUESTS,
   CAREER_UPDATED_EVENT,
@@ -163,21 +159,13 @@ import { publishCareerToBoard } from '../services/careerLeaderboard';
 import { isVillaAdOver, watchVillaAds } from '../services/villaAds';
 import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
 import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
-import { BitcoinTipSheet } from './room/BitcoinTipSheet';
-import { VillaAdSheet } from './room/VillaAdSheet';
-import { HouseMenuSheet } from './room/HouseMenuSheet';
-import { CitySheet } from './room/CitySheet';
-import { GlobeSheet } from './room/GlobeSheet';
 import { CITY_PLACES } from '../room3d/city/places';
 import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
 import { StationList } from './music/StationList';
 import { StationSlot } from './music/StationPlayer';
 import { useIpodColor } from '../utils/ipodColors';
 import { CLUB_STATIONS, pauseStation, playStation, stationNow, stepStation, useStation } from '../services/stationPlayer';
-import { CarRadioDeck } from './room/CarRadioDeck';
-import { CityMiniMap } from './room/CityMiniMap';
 import type { DriveHudState } from '../room3d/types';
-import { LibrarySheet } from './room/LibrarySheet';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
 import { loadIpodClickerEnabled, playIpodSound } from '../utils/ipodSounds';
@@ -186,6 +174,49 @@ import {
   type VillaAudioControllerProps,
   type VillaAudioDeviceMode,
 } from './room/VillaAudioDeck';
+
+const ShopTvRemoteModal = lazyWithRetry(() =>
+  import('./room/ShopTvRemoteModal').then((m) => ({ default: m.ShopTvRemoteModal }))
+);
+const VillaExhibitLightbox = lazyWithRetry(() =>
+  import('./room/VillaExhibitLightbox').then((m) => ({ default: m.VillaExhibitLightbox }))
+);
+const BiggsSocialDeviceOverlay = lazyWithRetry(() =>
+  import('./room/BiggsSocialDeviceOverlay').then((m) => ({ default: m.BiggsSocialDeviceOverlay }))
+);
+const CareerSheet = lazyWithRetry(() =>
+  import('../dressup/components/career/CareerSheet').then((m) => ({ default: m.CareerSheet }))
+);
+const CareerShowtime = lazyWithRetry(() =>
+  import('../dressup/components/career/CareerShowtime').then((m) => ({ default: m.CareerShowtime }))
+);
+const ClosetSheet = lazyWithRetry(() =>
+  import('./room/ClosetSheet').then((m) => ({ default: m.ClosetSheet }))
+);
+const BitcoinTipSheet = lazyWithRetry(() =>
+  import('./room/BitcoinTipSheet').then((m) => ({ default: m.BitcoinTipSheet }))
+);
+const VillaAdSheet = lazyWithRetry(() =>
+  import('./room/VillaAdSheet').then((m) => ({ default: m.VillaAdSheet }))
+);
+const HouseMenuSheet = lazyWithRetry(() =>
+  import('./room/HouseMenuSheet').then((m) => ({ default: m.HouseMenuSheet }))
+);
+const CitySheet = lazyWithRetry(() =>
+  import('./room/CitySheet').then((m) => ({ default: m.CitySheet }))
+);
+const GlobeSheet = lazyWithRetry(() =>
+  import('./room/GlobeSheet').then((m) => ({ default: m.GlobeSheet }))
+);
+const LibrarySheet = lazyWithRetry(() =>
+  import('./room/LibrarySheet').then((m) => ({ default: m.LibrarySheet }))
+);
+const CarRadioDeck = lazyWithRetry(() =>
+  import('./room/CarRadioDeck').then((m) => ({ default: m.CarRadioDeck }))
+);
+const CityMiniMap = lazyWithRetry(() =>
+  import('./room/CityMiniMap').then((m) => ({ default: m.CityMiniMap }))
+);
 
 const LookbookMagazine = lazyWithRetry(() =>
   import('./LookbookMagazine').then((m) => ({ default: m.LookbookMagazine }))
@@ -2350,14 +2381,16 @@ export function BiggsRoom3DModal({
 
       {(snapshot.driving || snapshot.cityWalk) && !hudHidden && !isPanelOpen && (
         <>
-          <CityMiniMap
-            hudRef={driveHudRef}
-            expanded={gpsOpen}
-            onExpandedChange={setGpsOpen}
-            onPickDestination={(id) => controllerRef.current?.setNavDestination(id)}
-            onDropWaypoint={(at) => controllerRef.current?.setNavWaypoint(at)}
-            onTriggerHaptic={onTriggerHaptic}
-          />
+          <Suspense fallback={null}>
+            <CityMiniMap
+              hudRef={driveHudRef}
+              expanded={gpsOpen}
+              onExpandedChange={setGpsOpen}
+              onPickDestination={(id) => controllerRef.current?.setNavDestination(id)}
+              onDropWaypoint={(at) => controllerRef.current?.setNavWaypoint(at)}
+              onTriggerHaptic={onTriggerHaptic}
+            />
+          </Suspense>
           {!gpsOpen && (
             <button
               type="button"
@@ -3043,19 +3076,21 @@ export function BiggsRoom3DModal({
               );
             })()}
             {snapshot.driving ? (
-              <CarRadioDeck
-                carName={snapshot.driving.name}
-                driverPov={Boolean(snapshot.driving.driverPov)}
-                onTogglePov={() => controllerRef.current?.toggleDriverPov()}
-                isDarkSky={isDarkSky}
-                glassSurface={glassSurface}
-                pillIdle={pillIdle}
-                onTriggerHaptic={onTriggerHaptic}
-                audio={audio}
-                tunerOpen={carRadioOpen}
-                onToggleTuner={() => setCarRadioOpen((open) => !open)}
-                onOpenGps={() => setGpsOpen(true)}
-              />
+              <Suspense fallback={null}>
+                <CarRadioDeck
+                  carName={snapshot.driving.name}
+                  driverPov={Boolean(snapshot.driving.driverPov)}
+                  onTogglePov={() => controllerRef.current?.toggleDriverPov()}
+                  isDarkSky={isDarkSky}
+                  glassSurface={glassSurface}
+                  pillIdle={pillIdle}
+                  onTriggerHaptic={onTriggerHaptic}
+                  audio={audio}
+                  tunerOpen={carRadioOpen}
+                  onToggleTuner={() => setCarRadioOpen((open) => !open)}
+                  onOpenGps={() => setGpsOpen(true)}
+                />
+              </Suspense>
             ) : (
               <VillaHudDock
                 view={view}
@@ -3087,6 +3122,7 @@ export function BiggsRoom3DModal({
 
       {/* GETTING DRESSED — in the house, at the mirror or wherever he is. Whatever's tapped goes straight onto him */}
       {closet && !showtime && (
+        <Suspense fallback={null}>
         <ClosetSheet
           away={isDressUpOpen}
           clothes={closetClothes}
@@ -3167,6 +3203,7 @@ export function BiggsRoom3DModal({
           onFullGame={renderDressUp ? () => openDressUp(null) : undefined}
           onClose={closeCloset}
         />
+        </Suspense>
       )}
 
       {/* THE WHOLE DRESS-UP GAME — the runway judges, the other models and the lookbook */}
@@ -3221,6 +3258,7 @@ export function BiggsRoom3DModal({
       )}
 
       {/* PERSISTENT BACKGROUND SHOP TV + 3D-PROJECTED LIVE SCREEN + FULL REMOTE (Stays playing & synced across all POVs!) */}
+      <Suspense fallback={null}>
       <ShopTvRemoteModal
         open={shopTvOpen}
         projectedScreenRef={shopTvProjectedElRef}
@@ -3252,7 +3290,9 @@ export function BiggsRoom3DModal({
         onClose={closeExhibit}
         onTriggerHaptic={onTriggerHaptic}
       />
+      </Suspense>
 
+      <Suspense fallback={null}>
       {activeExhibit &&
         !(activeExhibit.kind === 'video' && activeExhibit.source === 'shop-tv') && (
         /* IN-ROOM MUSEUM PHOTO & VIDEO WALL VIEWER (Keeps 3D villa live behind it!) */
@@ -3411,6 +3451,7 @@ export function BiggsRoom3DModal({
           onClose={leaveCity}
         />
       )}
+      </Suspense>
 
       {/* PART OF THE SITE — opened from the wall it hangs on */}
       {page && renderPage && (
@@ -3447,6 +3488,7 @@ export function BiggsRoom3DModal({
 
       {/* WCLUBBIGGS VIP SOCIAL — inside Biggs's whole in-hand Phone or 2F Studio PC Monitor */}
       {socialDevice && renderSocialApp && (
+        <Suspense fallback={null}>
         <BiggsSocialDeviceOverlay
           device={socialDevice}
           booting={socialBooting}
@@ -3465,6 +3507,7 @@ export function BiggsRoom3DModal({
         >
           {renderSocialApp()}
         </BiggsSocialDeviceOverlay>
+        </Suspense>
       )}
 
       {/* CAREER SHEET OVERLAY — Sidequests, Quests, Glow Up Shop, Fame Ladder & Top 100 */}
@@ -3476,6 +3519,7 @@ export function BiggsRoom3DModal({
             className="absolute inset-0 bg-[#1B1815]/45"
           />
           <div className="relative z-10 w-full max-w-3xl h-[86dvh] max-h-[820px]">
+            <Suspense fallback={null}>
             <CareerSheet
               tab={careerTab}
               onTab={(t) => setCareerTab(t)}
@@ -3511,6 +3555,7 @@ export function BiggsRoom3DModal({
                 onOpenSocialApp?.();
               }}
             />
+            </Suspense>
           </div>
         </div>
       )}
@@ -3536,6 +3581,7 @@ export function BiggsRoom3DModal({
       {/* A JOB — three poses on his own runway, in what he's wearing */}
       {showtime && (
         <div className="fixed inset-0 z-50">
+          <Suspense fallback={null}>
           <CareerShowtime
             key={`${showtime.job.id}-${showtime.run}`}
             job={showtime.job}
@@ -3557,6 +3603,7 @@ export function BiggsRoom3DModal({
               })
             }
           />
+          </Suspense>
         </div>
       )}
       <div

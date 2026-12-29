@@ -35,7 +35,7 @@ export function SiteFooter({
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full overflow-hidden border border-[#E5C158]/50 shrink-0">
               <img
-                src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg"
+                src="/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp"
                 alt="Thewclubbiggs Official Logo"
                 loading="lazy"
                 decoding="async"

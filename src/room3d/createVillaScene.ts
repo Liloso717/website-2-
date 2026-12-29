@@ -16,7 +16,7 @@ import type { ModelPoseId } from '../dressup/types/wardrobe';
 import type { BiggsPost } from './socialScreens';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { createContactShadows } from './contactShadows';
-import { buildSkyline, type SkylineHandle } from './buildSkyline';
+import type { SkylineHandle } from './buildSkyline';
 import { CITY_PLACES, type CityPlace } from './city/places';
 import { STREET } from './city/shaders';
 import { createVillaTextures } from './textures';
@@ -1497,13 +1497,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   scene.add(villa.group);
   scene.add(cars.group);
   let skyline: SkylineHandle | null = null;
+  let skylineLoading: Promise<void> | null = null;
   let citySolidIndex: ReturnType<typeof buildCitySolidIndex> | null = null;
-  const ensureSkyline = (): SkylineHandle => {
-    if (!skyline) {
-      skyline = buildSkyline(isMobile);
-      skyline.group.visible = false;
-      scene.add(skyline.group);
-      citySolidIndex = buildCitySolidIndex(skyline.colliders);
+  const ensureSkyline = (): SkylineHandle | null => {
+    if (skyline) return skyline;
+    if (!skylineLoading && !disposed) {
+      skylineLoading = import('./buildSkyline')
+        .then(({ buildSkyline }) => {
+          if (disposed || skyline) return;
+          skyline = buildSkyline(isMobile);
+          skyline.group.visible = false;
+          scene.add(skyline.group);
+          citySolidIndex = buildCitySolidIndex(skyline.colliders);
+        })
+        .catch(() => {
+          skylineLoading = null;
+        });
     }
     return skyline;
   };
@@ -1511,8 +1520,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!citySolidIndex) ensureSkyline();
     return citySolidIndex ? citySolidsNear(citySolidIndex, x, z) : [];
   };
-  // On phones, defer building Nashville/highways/airport until the user actually enters POV, drives, or takes the elevator
-  if (!isMobile) ensureSkyline();
+  // On desktop, warm the Nashville city chunk shortly after the house renders; on phones, defer until POV/driving/elevator
+  if (!isMobile) {
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(() => { if (!disposed) ensureSkyline(); }, { timeout: 1200 });
+    else window.setTimeout(() => { if (!disposed) ensureSkyline(); }, 450);
+  }
   const carElevator = buildCarElevator();
   scene.add(carElevator.group);
   const carShade = createContactShadows();
@@ -6224,19 +6237,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       isPerspectivePov() || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
     if (needSkyline) {
       const s = ensureSkyline();
-      s.group.visible = true;
-      // Traffic and pedestrians brake/step aside for Biggs's car in the city
-      const player =
-        driving && driving.state.y < -10
-          ? {
-              x: driving.state.x,
-              y: driving.state.y - CITY_STREET_Y,
-              z: driving.state.z - DEEPER,
-              vx: Math.sin(driving.state.yaw) * driving.state.speed,
-              vz: Math.cos(driving.state.yaw) * driving.state.speed,
-            }
-          : null;
-      s.setSky(currentBgTop, currentBgHorizon, player);
+      if (s) {
+        s.group.visible = true;
+        // Traffic and pedestrians brake/step aside for Biggs's car in the city
+        const player =
+          driving && driving.state.y < -10
+            ? {
+                x: driving.state.x,
+                y: driving.state.y - CITY_STREET_Y,
+                z: driving.state.z - DEEPER,
+                vx: Math.sin(driving.state.yaw) * driving.state.speed,
+                vz: Math.cos(driving.state.yaw) * driving.state.speed,
+              }
+            : null;
+        s.setSky(currentBgTop, currentBgHorizon, player);
+      }
     } else if (skyline) {
       skyline.group.visible = false;
     }
@@ -10594,6 +10609,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         m.sprite.material.dispose();
       });
       skyline?.dispose();
+      carElevator.dispose();
       const disposedMats = new Set<THREE.Material>();
       const disposedTex = new Set<THREE.Texture>();
       const releaseMat = (mat: THREE.Material | undefined) => {

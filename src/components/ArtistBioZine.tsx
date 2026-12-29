@@ -250,28 +250,28 @@ interface BioPhotoItem {
 const BIO_PHOTOS: BioPhotoItem[] = [
   {
     id: 'broadway-portrait',
-    src: '/assets/aistudio/CaptureOne1272_6faa460f.jpeg',
+    src: '/assets/aistudio/CaptureOne1272_6faa460f.webp',
     alt: 'Michael Morris aka Mrbiggs717o on Broadway in Nashville',
     caption: 'Broadway Night Portrait · Nashville, TN',
     objectPos: 'object-[50%_18%]',
   },
   {
     id: 'roberts-broadway',
-    src: '/assets/aistudio/Untitled-7_859a93b1.jpeg',
+    src: '/assets/aistudio/Untitled-7_859a93b1.webp',
     alt: 'Mrbiggs717o in front of Robert’s Western World on Broadway, Nashville',
     caption: 'Downtown Broadway · Music City',
     objectPos: 'object-[46%_22%]',
   },
   {
     id: 'stage-walk',
-    src: '/assets/aistudio/Untitled-8_3384b2df.jpeg',
+    src: '/assets/aistudio/Untitled-8_3384b2df.webp',
     alt: 'Mrbiggs717o walking past The Stage on Broadway in Nashville',
     caption: 'Late Night Walk · The Stage on Broadway',
     objectPos: 'object-[36%_24%]',
   },
   {
     id: 'after-hours-shades',
-    src: '/assets/aistudio/IMG_3311_658d3675.jpeg',
+    src: '/assets/aistudio/IMG_3311_658d3675.webp',
     alt: 'Mrbiggs717o close-up portrait in sunglasses and patterned headband under studio lights',
     caption: 'After Hours · Shades & Lights',
     objectPos: 'object-[50%_28%]',

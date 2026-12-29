@@ -310,7 +310,7 @@ export function MusicPlayerModal({
         <div className="flex items-center gap-3.5">
           <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-[18px] overflow-hidden shrink-0 border border-white/95 shadow-[0_10px_22px_-8px_rgba(15,23,42,0.3)] bg-slate-200">
             <img
-              src={trackInfo.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg'}
+              src={trackInfo.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp'}
               alt={trackInfo.title}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
@@ -713,7 +713,7 @@ export function MusicPlayerModal({
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <img
-                        src={track.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg'}
+                        src={track.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp'}
                         alt={track.title}
                         loading="lazy"
                         decoding="async"
@@ -762,7 +762,7 @@ export function MusicPlayerModal({
                 >
                   <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-slate-200 shrink-0 border border-white/95 shadow-sm">
                     <img
-                      src={track.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg'}
+                      src={track.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp'}
                       alt={track.title}
                       loading="lazy"
                       decoding="async"

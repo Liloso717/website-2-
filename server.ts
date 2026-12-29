@@ -2913,6 +2913,19 @@ async function startServer() {
     const compressedAssetCache = new Map<string, { buf: Buffer; mtimeMs: number }>();
     const MAX_COMPRESSED_CACHE_ENTRIES = 96;
 
+    // Backward-compatible fallback: serve .webp when legacy Firestore/cached URLs request converted .jpeg assets
+    router.use('/assets/aistudio', (req, _res, next) => {
+      if ((req.method === 'GET' || req.method === 'HEAD') && /\.jpeg$/i.test(req.path)) {
+        const webpRel = req.path.replace(/\.jpeg$/i, '.webp');
+        const webpCandidate = path.resolve(distDir, 'assets', 'aistudio', `.${webpRel}`);
+        const aistudioRoot = path.resolve(distDir, 'assets', 'aistudio');
+        if (webpCandidate.startsWith(aistudioRoot + path.sep) && fs.existsSync(webpCandidate)) {
+          req.url = req.url.replace(/\.jpeg(?=\?|$)/i, '.webp');
+        }
+      }
+      next();
+    });
+
     // Fast Brotli/Gzip middleware for production text/JS/CSS/HTML payloads (cuts mobile transfer by ~75%)
     router.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -3055,6 +3068,17 @@ async function startServer() {
   };
 
   if (isDevMode) {
+    app.use('/assets/aistudio', (req, _res, next) => {
+      if ((req.method === 'GET' || req.method === 'HEAD') && /\.jpeg$/i.test(req.path)) {
+        const webpRel = req.path.replace(/\.jpeg$/i, '.webp');
+        const aistudioRoot = path.resolve(__dirname, 'public', 'assets', 'aistudio');
+        const webpCandidate = path.resolve(aistudioRoot, `.${webpRel}`);
+        if (webpCandidate.startsWith(aistudioRoot + path.sep) && fs.existsSync(webpCandidate)) {
+          req.url = req.url.replace(/\.jpeg(?=\?|$)/i, '.webp');
+        }
+      }
+      next();
+    });
     app.use(
       '/assets/aistudio',
       express.static(path.resolve(__dirname, 'public', 'assets', 'aistudio'), {
@@ -3086,6 +3110,20 @@ async function startServer() {
     app.use(
       '/assets/dressup-hd',
       express.static(path.resolve(__dirname, 'public', 'assets', 'dressup-hd'), {
+        etag: true,
+        lastModified: true,
+        maxAge: '1d',
+        setHeaders(res) {
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=86400, stale-while-revalidate=604800'
+          );
+        },
+      })
+    );
+    app.use(
+      '/assets/villa',
+      express.static(path.resolve(__dirname, 'public', 'assets', 'villa'), {
         etag: true,
         lastModified: true,
         maxAge: '1d',

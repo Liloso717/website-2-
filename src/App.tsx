@@ -2939,7 +2939,7 @@ export default function App() {
       setTrackInfo({
         title: targetTrack.title,
         artist: targetTrack.artist,
-        artwork: targetTrack.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.jpeg',
+        artwork: targetTrack.artwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp',
         permalink: targetTrack.permalink,
         durationFormatted: targetTrack.durationFormatted,
         genre: targetTrack.genre,
