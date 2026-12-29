@@ -321,7 +321,8 @@ export const HeroTurntableStage = React.memo(
 
     // Keep initial landing instant with ONLY the front WebP plate.
     // On mobile, load secondary angles/video strictly on user interaction (scroll/drag/spin).
-    // On desktop, wait until user interacts or after a quiet idle window so startup stays lightweight.
+    // On desktop, secondary plates wait for a quiet idle window in a visible tab so
+    // startup stays lightweight and a backgrounded tab downloads nothing.
     useEffect(() => {
       if (typeof window === 'undefined') return;
       if (isMobileScreen) return;
@@ -331,11 +332,39 @@ export const HeroTurntableStage = React.memo(
         return;
       }
 
-      const timerId = window.setTimeout(() => {
+      let idleId: number | undefined;
+      let timerId: number | undefined;
+      let cancelled = false;
+      const appear = () => {
+        if (cancelled) return;
+        if (document.hidden) {
+          // Wait until the tab is actually looked at before fetching the plates.
+          document.addEventListener('visibilitychange', appear, { once: true });
+          return;
+        }
         setPageAppeared(true);
+      };
+      timerId = window.setTimeout(() => {
+        const ric = (
+          window as unknown as {
+            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+          }
+        ).requestIdleCallback;
+        if (typeof ric === 'function') {
+          idleId = ric(appear, { timeout: 3000 });
+        } else {
+          appear();
+        }
       }, 4200);
       return () => {
-        window.clearTimeout(timerId);
+        cancelled = true;
+        if (timerId !== undefined) window.clearTimeout(timerId);
+        if (idleId !== undefined) {
+          const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void })
+            .cancelIdleCallback;
+          if (typeof cic === 'function') cic(idleId);
+        }
+        document.removeEventListener('visibilitychange', appear);
       };
     }, [isMobileScreen]);
 
@@ -415,11 +444,26 @@ export const HeroTurntableStage = React.memo(
       [allowVideoArc, secondaryMediaReady]
     );
 
+    // The <video> element itself mounts only once the visitor actually scrubs/spins
+    // (videoActive), on desktop too — a mounted element with a src can still pull
+    // metadata/first chunks in some browsers even with preload="none", so visitors
+    // who never rotate Biggs now download zero hero-video bytes. The front plate
+    // (also the video poster) covers the first degrees while the file streams in,
+    // exactly as mobile already behaved.
     const showVideoElement =
-      secondaryMediaReady && allowVideoArc && (videoActive || (!isMobileScreen && pageAppeared) || (isMobileScreen && mobileVideoReady));
-    const videoSrc = isMobileScreen
-      ? '/assets/aistudio/hero_scrub_mobile.mp4'
-      : '/assets/aistudio/hero_scrub.mp4';
+      secondaryMediaReady && allowVideoArc && (videoActive || (isMobileScreen && mobileVideoReady));
+    // On a 3g-class connection serve the lighter mobile encode even on desktop
+    // (501KB vs 962KB); the sharp front plate still covers the resting hero.
+    const slowConnection =
+      typeof navigator !== 'undefined' &&
+      ['slow-2g', '2g', '3g'].includes(
+        (navigator as unknown as { connection?: { effectiveType?: string } }).connection
+          ?.effectiveType || ''
+      );
+    const videoSrc =
+      isMobileScreen || slowConnection
+        ? '/assets/aistudio/hero_scrub_mobile.mp4'
+        : '/assets/aistudio/hero_scrub.mp4';
 
     useEffect(() => {
       const video = videoRef.current;
