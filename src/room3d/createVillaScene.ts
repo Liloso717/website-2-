@@ -27,7 +27,7 @@ import { buildDrivewayCars } from './buildCars';
 import type { CarInteriorHandle } from './buildCarInterior';
 import { pauseCarStation, stationNow } from '../services/stationPlayer';
 import { CAR_BAYS, CITY_EXIT_SPOT, elevatorBusy, footprintOf, footprintSeparation, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stepVehicle, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
-import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, type NavProgress, type NavRoute } from './cityNav';
+import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, TELEPORT_DESTINATIONS, type NavProgress, type NavRoute } from './cityNav';
 import { buildCarElevator } from './buildCarElevator';
 import {
   buildCitySolidIndex,
@@ -38,6 +38,7 @@ import {
   ELEVATOR,
   isCityWalkable,
   isOnHighwayDeck,
+  toState,
 } from './cityDrive';
 import { HIGHWAY_RAMPS, HIGHWAY_ROUTES } from './city/highwayData';
 import {
@@ -323,6 +324,8 @@ export interface VillaSceneController {
   setNavDestination: (id: string | null) => void;
   /** Free-roam waypoint in city coords [right, out], or null to clear */
   setNavWaypoint: (at: [number, number] | null) => void;
+  /** Easy teleport by destination id (TELEPORT_DESTINATIONS). In a car the car comes too; Home is the house/garage. */
+  teleportTo: (id: string) => boolean;
   /** Back to the chase camera behind the car/Biggs */
   recenterCamera: () => void;
   /** Smoothly zoom/pan in or out in any active POV (1st, 2nd, or 3rd person). */
@@ -1843,6 +1846,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     quiet: false,
   };
   let cityWalk = false;
+  /** How fast he's falling after stepping off something high in Nashville */
+  let cityFallSpeed = 0;
+  /**
+   * One owner for which level he's on. Every house<->street transition
+   * bumps the generation, so a stale elevator arrival or camera move from
+   * the trip before can never throw him back to street level after he's
+   * already inside. The lock stops a double-tap on arrival (the prompt
+   * flips to "Drive the car" under the same finger) re-entering a car and
+   * riding straight back down.
+   */
+  let levelGen = 0;
+  let levelLockUntil = 0;
   // GPS route for the mini map and the car's centre screen
   let navRoute: NavRoute | null = null;
   let navProgress: NavProgress | null = null;
@@ -4393,8 +4408,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       isDancing,
       driving: driving ? { name: driving.name, speedMph: Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6)), driverPov } : null,
       cityWalk,
+      awayFromHouse: driving !== null || cityWalk || elevator.phase !== 'idle',
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -6839,6 +6855,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     quiet?: boolean;
   }) {
     if (elevator.phase !== 'idle') return false;
+    if (!opts?.quiet && performance.now() < levelLockUntil) return false;
     const down = elevatorAtHouse();
     if (!down && !elevatorAtCity()) return false;
     if (down) ensureSkyline();
@@ -6848,7 +6865,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     elevator.toY = down ? CITY_STREET_Y : 0;
     elevator.turntable = Boolean(opts?.turntable);
     elevator.fromYaw = driving?.state.yaw ?? 0;
-    elevator.onArrive = opts?.onArrive ?? null;
+    const gen = ++levelGen;
+    const arrive = opts?.onArrive ?? null;
+    elevator.onArrive = arrive
+      ? () => {
+          if (gen === levelGen) arrive();
+        }
+      : null;
     elevator.quiet = Boolean(opts?.quiet);
     elevator.walkRider = !driving && onElevatorPlatform(biggs.root.position.x, biggs.root.position.z);
     if (driving) {
@@ -6904,8 +6927,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         stopEngine();
         const down = elevatorAtCity();
         if (elevator.walkRider) cityWalk = down;
+        if (elevator.walkRider && !down) arriveInsideHouse();
         if (driving || elevator.walkRider) {
-          if (elevator.walkRider && !down && !isPerspectivePov()) {
+          if (elevator.walkRider && !down) {
             startCamBlend(0.38, housePose({ pos: new THREE.Vector3(), quat: new THREE.Quaternion() }), true);
           } else {
             startCamBlend(0.38, null, true);
@@ -6954,9 +6978,37 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateEngine(0);
   }
 
+  /** Cancel anything from the level he just left that could move him again */
+  function cancelStaleTransitions() {
+    levelGen += 1;
+    camTransition = null;
+    fpPendingEnter = false;
+    biggsBlend = null;
+    waypoints = [];
+    steering = false;
+    letGoOfJoystick();
+    pressedKeys.clear();
+  }
+
+  /**
+   * Arrival inside, enforced every time: full body with his head on,
+   * house camera with orbit controls handed back, and a short lock so the
+   * same tap that brought him home can't immediately send him back out.
+   */
+  function arriveInsideHouse() {
+    if (povMode !== 'third-person') applyPovMode('third-person', false);
+    biggs.setFirstPersonMode(false);
+    biggs.root.visible = true;
+    biggs.root.scale.setScalar(1);
+    controls.enabled = true;
+    setViewInside(false);
+    levelLockUntil = performance.now() + 800;
+  }
+
   /** Return Biggs and his car directly from Nashville street level back to the house garage */
   function returnToHouse() {
     if (!driving) return;
+    cancelStaleTransitions();
     const v = driving;
     const bay = freeHouseBayFor(v);
     v.state.x = bay.x;
@@ -6983,9 +7035,21 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     cityWalk = false;
     chaseReady = false;
     camBlend = null;
-    biggsBlend = null;
     placeVehicle(v, 0.016, 0);
+    // Biggs comes with the car: seat him in the bay before he steps out.
+    // Leaving him at the street-level seat made the step-out blend drag
+    // him from Nashville up through the floor — the bounce-back glitch.
+    const { seat: baySeat } = v;
+    const bayCos = Math.cos(bay.yaw);
+    const baySin = Math.sin(bay.yaw);
+    biggs.root.position.set(
+      bay.x + baySeat.x * bayCos + baySeat.z * baySin,
+      baySeat.y,
+      bay.z - baySeat.x * baySin + baySeat.z * bayCos
+    );
+    biggs.root.rotation.y = bay.yaw;
     exitVehicle();
+    arriveInsideHouse();
     options.onToast?.('Back in the garage');
     emitStateSnapshot(true);
   }
@@ -7163,6 +7227,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   function enterVehicle(v: DriveVehicle, quiet = false) {
     if (elevator.phase !== 'idle' && !quiet) return;
+    // Just arrived inside: the tap that brought him home doesn't bounce
+    // him straight back into a car and down to the street
+    if (!quiet && performance.now() < levelLockUntil) return;
     const fromHouse = v.state.y > -10;
     startCamBlend(0.4);
     biggsBlend =
@@ -7299,7 +7366,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         // On foot he belongs on streets (or under the viaduct), never up on
         // the interstate — unless the car itself is parked on the deck
         const yAbove = v.state.y - CITY_STREET_Y;
-        if (!isCityWalkable(sp.x, sp.z, -1.2) && !onHighwaySurface(sp.x, sp.z, yAbove, 1.2)) return false;
+        if (!isCityWalkable(sp.x, sp.z, -1.2) && !onHighwaySurface(sp.x, sp.z, yAbove, 0.3)) return false;
+        // Same level as the car: never step out off a bridge or deck edge
+        if (Math.abs(cityGroundY(sp.x, sp.z, yAbove) - CITY_STREET_Y - yAbove) > 0.62) return false;
         const solids = getCitySolidsNear(sp.x, sp.z);
         return !solids.some((r) => sp.x > r.x0 - 0.2 && sp.x < r.x1 + 0.2 && sp.z > r.z0 - 0.2 && sp.z < r.z1 + 0.2);
       }) ?? candidates[0];
@@ -7312,8 +7381,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       clamped.z
     );
     biggs.root.rotation.y = Math.atan2(v.state.x - clamped.x, v.state.z - clamped.z);
-    // Ease out of the seat instead of teleporting beside the car
-    if (!calmMotion) {
+    // Ease out of the seat instead of teleporting beside the car — but only
+    // when the seat is actually here. A seat left at another level would
+    // drag him across the map; snap instead, full size, head on.
+    const seatHere = seatPos.distanceTo(biggs.root.position) < 6;
+    if (!calmMotion && seatHere) {
       biggsBlend = {
         t: 0,
         dur: 0.32,
@@ -7323,6 +7395,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         exitPos: biggs.root.position.clone(),
         exitYaw: biggs.root.rotation.y,
       };
+    }
+    if (calmMotion || !seatHere) {
+      biggsBlend = null;
+      biggs.root.scale.setScalar(1);
     }
     syncInteriorVisibility();
     options.onDriveHud?.(null);
@@ -7340,6 +7416,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     activityMode = 'showroom';
     showroomFocusHoldTimer = 14;
     biggs.playClip('showroom', 0.3);
+    if (!inCity) arriveInsideHouse();
     options.onToast?.(`Parked the ${v.name}`);
     emitStateSnapshot(true);
   }
@@ -7462,6 +7539,141 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     navProgress = routeProgress(navRoute, from);
     options.onToast?.(`Waypoint set · ${navProgress.instruction}`);
     emitDriveHud(1, true);
+  }
+  /**
+   * Easy teleport: one tap and he's there, grounded, facing the place,
+   * camera easing over with free orbit. On foot he lands on the path,
+   * plaza or sidewalk; in a car the car comes too and lands parked on the
+   * street by it (never stacked on another car). Home on foot is inside
+   * the house, in a car it's his garage bay — no walking home, ever.
+   */
+  function teleportTo(id: string): boolean {
+    const dest = TELEPORT_DESTINATIONS.find((d) => d.id === id);
+    if (!dest) return false;
+    if (elevatorBusy(elevator.phase)) {
+      options.onToast?.('One second — elevator moving');
+      return false;
+    }
+    const yawToward = (from: [number, number], to: [number, number]) =>
+      Math.atan2(-(to[0] - from[0]), to[1] - from[1]);
+    // Teleport is also the unstuck button: whatever stale transition was
+    // half-finished, it stops here and he lands in a known-good state
+    cancelStaleTransitions();
+    navRoute = null;
+    navProgress = null;
+    cityFallSpeed = 0;
+
+    if (dest.id === 'home') {
+      if (driving) {
+        returnToHouse();
+        return true;
+      }
+      startCamBlend(0.5, null, true);
+      endAct();
+      seat = null;
+      seatNext = null;
+      satDown = false;
+      waypoints = [];
+      steering = false;
+      biggsBlend = null;
+      cityWalk = false;
+      currentFloor = 'downstairs';
+      activityMode = targetPose = activePose = 'showroom';
+      // Platform back up in the garage, unless a car is parked on it
+      if (!platformBlocker(elevator.y)) {
+        elevator.y = 0;
+        elevator.rails = 0;
+        elevator.walkRider = false;
+        carElevator.setPlatformY(0);
+        carElevator.setRails(0);
+        carElevator.setIndicator(false, false);
+      }
+      biggs.root.position.copy(OPEN_SPOT);
+      biggs.root.rotation.y = 0.2;
+      biggs.playClip('showroom', 0.3);
+      showroomFocusHoldTimer = 14;
+      arriveInsideHouse();
+      controls.target.set(OPEN_SPOT.x, LOWER_Y + 0.95, OPEN_SPOT.z);
+      camera.position.set(OPEN_SPOT.x + 4.6, LOWER_Y + 4.2, OPEN_SPOT.z + 7.6);
+      camera.lookAt(controls.target);
+      options.onToast?.('🏠 Home');
+      emitStateSnapshot(true);
+      emitDriveHud(1, true);
+      return true;
+    }
+
+    ensureSkyline();
+    startCamBlend(0.55, null, true);
+    if (driving) {
+      const v = driving;
+      const yaw = yawToward(dest.car, dest.carFace);
+      // Land clear of the other cars: nudge along the street if one's there
+      const along: [number, number] = [Math.sin(yaw) * -1, Math.cos(yaw)];
+      let spot: CarBay | null = null;
+      for (const shift of [0, 14, -14, 28, -28, 42, -42]) {
+        const at = toState(dest.car[0] + along[0] * shift, dest.car[1] + along[1] * shift);
+        const bay: CarBay = { x: at.x, z: at.z, yaw };
+        const wasY = v.state.y;
+        v.state.y = CITY_STREET_Y;
+        const clear = spotClearFor(v, bay, 0.4);
+        v.state.y = wasY;
+        if (clear) {
+          spot = bay;
+          break;
+        }
+      }
+      const bay = spot ?? { ...toState(dest.car[0], dest.car[1]), yaw };
+      v.state.x = bay.x;
+      v.state.z = bay.z;
+      v.state.y = CITY_STREET_Y;
+      v.state.yaw = yaw;
+      v.state.speed = 0;
+      v.state.steer = 0;
+      v.state.smoothThrottle = 0;
+      v.state.yawRate = 0;
+      v.state.longAccel = 0;
+      v.group.rotation.x = 0;
+      v.group.rotation.z = 0;
+      placeVehicle(v, 0.016, 0);
+      const { state, seat: carSeat } = v;
+      const cos = Math.cos(state.yaw);
+      const sin = Math.sin(state.yaw);
+      biggs.root.position.set(
+        state.x + carSeat.x * cos + carSeat.z * sin,
+        state.y + carSeat.y,
+        state.z - carSeat.x * sin + carSeat.z * cos
+      );
+      biggs.root.rotation.y = state.yaw;
+      biggs.root.visible = !driverPov;
+      chaseReady = false;
+      options.onToast?.(`⚡ ${dest.name} — parked up, drive on`);
+      emitStateSnapshot(true);
+      emitDriveHud(1, true);
+      return true;
+    }
+
+    endAct();
+    seat = null;
+    seatNext = null;
+    satDown = false;
+    waypoints = [];
+    steering = false;
+    biggsBlend = null;
+    const at = toState(dest.walk[0], dest.walk[1]);
+    cityWalk = true;
+    currentFloor = 'downstairs';
+    activityMode = 'walk';
+    biggs.root.position.set(at.x, cityGroundY(at.x, at.z) + LOWER_Y, at.z);
+    biggs.root.rotation.y = yawToward(dest.walk, dest.face);
+    arrivalFacingY = biggs.root.rotation.y;
+    biggs.root.scale.setScalar(1);
+    biggs.root.visible = povMode !== 'first-person';
+    biggs.playClip('showroom', 0.3);
+    chaseReady = false;
+    options.onToast?.(`⚡ ${dest.name}`);
+    emitStateSnapshot(true);
+    emitDriveHud(1, true);
+    return true;
   }
   function updateNav(dt: number) {
     if (!navRoute || (!driving && !cityWalk)) return;
@@ -8562,6 +8774,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     emitStateSnapshot();
   }
 
+  /**
+   * Feet on real ground in Nashville: small steps and slopes ease, a drop
+   * off a bridge, deck or podium falls with gravity and lands. He never
+   * hovers at street height over the river or hangs in the air.
+   */
+  function settleCityGround(dt: number) {
+    const at = biggs.root.position;
+    const groundY = cityGroundY(at.x, at.z, at.y - LOWER_Y - CITY_STREET_Y) + LOWER_Y;
+    if (at.y > groundY + 0.55) {
+      cityFallSpeed += 22 * dt;
+      at.y = Math.max(groundY, at.y - cityFallSpeed * dt);
+      if (at.y <= groundY + 0.001) cityFallSpeed = 0;
+    } else {
+      cityFallSpeed = 0;
+      at.y += (groundY - at.y) * Math.min(1, dt * 16);
+      if (Math.abs(groundY - at.y) < 0.01) at.y = groundY;
+    }
+  }
+
   /** Moves him for this frame. False when he should carry on by himself. */
   function updateSteering(dt: number): boolean {
     if (driving || elevator.phase !== 'idle') return false;
@@ -8589,10 +8820,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         // interstate; if he got out of a car parked on the deck he can walk
         // the deck/ramp back down, but he can't climb up from the street
         const yAbove = at.y - LOWER_Y - CITY_STREET_Y;
+        // No climbing up the side of a bridge, deck or podium: the ground
+        // there has to be within a stride of his feet. Stepping down off
+        // an edge is allowed — gravity below brings him down, never floats.
+        const destGround = cityGroundY(nx, nz, yAbove) - CITY_STREET_Y;
         const walkable =
-          isCityWalkable(nx, nz, -1.6) ||
-          (onHighwaySurface(at.x, at.z, yAbove, 1.6) &&
-            onHighwaySurface(nx, nz, yAbove, 1.6) &&
+          (isCityWalkable(nx, nz, -1.6) && destGround - yAbove < 0.62) ||
+          (onHighwaySurface(at.x, at.z, yAbove, 0.3) &&
+            onHighwaySurface(nx, nz, yAbove, 0.3) &&
             (yAbove > 3 || !isCityWalkable(at.x, at.z, -1.6)));
         if (!walkable) return false;
         const solids = getCitySolidsNear(nx, nz);
@@ -8625,7 +8860,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const dz = Math.cos(heading) * speed * dt;
         if (!tryMove(at.x + dx, at.z)) tryMove(at.x, at.z + dz);
       }
-      at.y = cityGroundY(at.x, at.z, at.y - LOWER_Y - CITY_STREET_Y) + LOWER_Y;
+      settleCityGround(dt);
       const turn = shortestAngleDelta(biggs.root.rotation.y, heading) * Math.min(1, dt * 7);
       biggs.root.rotation.y += turn;
       arrivalFacingY = biggs.root.rotation.y;
@@ -9043,17 +9278,55 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // Watchdogs (Mike's phone test: floating, missing car, stuck, camera):
     // feet on the floor and full size whenever he's on foot downstairs,
     // and every car drawn whenever it's on his level
+    // Level mismatch recovery: inside state at street height (or street
+    // state at house height) can never persist — he lands at a known safe
+    // spot with head, camera and controls, no reload needed
+    if (!driving && elevator.phase === 'idle' && !biggsBlend) {
+      if (!cityWalk && biggs.root.position.y < -10) {
+        cancelStaleTransitions();
+        endAct();
+        seat = null;
+        seatNext = null;
+        satDown = false;
+        currentFloor = 'downstairs';
+        activityMode = targetPose = activePose = 'showroom';
+        biggs.root.position.copy(OPEN_SPOT);
+        biggs.root.rotation.y = 0.2;
+        biggs.playClip('showroom', 0.3);
+        arriveInsideHouse();
+        controls.target.set(OPEN_SPOT.x, LOWER_Y + 0.95, OPEN_SPOT.z);
+        camera.position.set(OPEN_SPOT.x + 4.6, LOWER_Y + 4.2, OPEN_SPOT.z + 7.6);
+        camera.lookAt(controls.target);
+        emitStateSnapshot(true);
+      } else if (cityWalk && biggs.root.position.y > -10) {
+        cancelStaleTransitions();
+        const spot = toState(-6, 268);
+        biggs.root.position.set(spot.x, CITY_STREET_Y + LOWER_Y, spot.z);
+        biggs.root.scale.setScalar(1);
+        biggs.root.visible = povMode !== 'first-person';
+        if (povMode !== 'first-person') biggs.setFirstPersonMode(false);
+        chaseReady = false;
+        emitStateSnapshot(true);
+      }
+    }
     if (!driving && elevator.phase === 'idle' && !cityWalk && !act && !seat && !satDown && currentFloor === 'downstairs' && !biggsBlend) {
       const ground = groundAt('downstairs', biggs.root.position.x, biggs.root.position.z);
       if (Math.abs(biggs.root.position.y - ground) > 0.02) biggs.root.position.y = ground;
       if (Math.abs(biggs.root.scale.x - 1) > 0.01) biggs.root.scale.setScalar(1);
       if (!biggs.root.visible && povMode !== 'first-person') biggs.root.visible = true;
+      // Head on whenever the camera isn't his eyes
+      if (povMode !== 'first-person') biggs.setFirstPersonMode(false);
     }
     for (const v of driveVehicles) {
       if (!v.group.visible) v.group.visible = true;
     }
     const steered = updateSteering(dt);
-    if (cityWalk) { updateNav(dt); emitDriveHud(dt); }
+    if (cityWalk) {
+      updateNav(dt);
+      emitDriveHud(dt);
+      // Let go of the stick mid-drop and he still lands
+      if (!steered && !driving && elevator.phase === 'idle' && !biggsBlend) settleCityGround(dt);
+    }
     if (steered) {
       showroomWanderTimer = 0;
     } else if (waypoints.length > 0) {
@@ -10524,6 +10797,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setDriverPov,
     toggleDriverPov,
     setNavDestination,
+    teleportTo,
     setNavWaypoint,
     recenterCamera,
     zoomCamera,

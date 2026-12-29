@@ -23,6 +23,8 @@ interface VillaHudDockProps {
   onSeeCity: () => void;
   /** Shows the Bitcoin billboard outside */
   onTipBitcoin: () => void;
+  /** Easy teleport destinations */
+  onTeleport: () => void;
 }
 
 const VIEWS: { id: VillaView; label: string; title: string; icon: LucideIcon }[] = [
@@ -61,6 +63,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
   onGoTo,
   onSeeCity,
   onTipBitcoin,
+  onTeleport,
 }: VillaHudDockProps) {
   return (
     <>
@@ -91,6 +94,14 @@ export const VillaHudDock = React.memo(function VillaHudDock({
             className={`min-h-[44px] px-4 rounded-full text-[13px] font-bold whitespace-nowrap cursor-pointer transition-colors ${pillIdle}`}
           >
             Nashville
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={onTeleport}
+            className="min-h-[44px] px-4 rounded-full text-[13px] font-extrabold whitespace-nowrap cursor-pointer transition-colors bg-[#D8B15A] text-[#0C3A3D]"
+          >
+            ⚡ Teleport
           </button>
           <button
             type="button"

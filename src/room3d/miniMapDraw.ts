@@ -526,6 +526,7 @@ const LABEL_PRIORITY = [
   'old-stadium', 'new-stadium', 'capitol', 'campus', 'music-city-loop',
   'east-bank', 'interstate-loop', 'broadway', 'amphitheater', 'bridge', 'courthouse', 'batman',
   'arena', 'fifth', 'library', 'church', 'bus-station', 'wego-star',
+  'centennial-park', 'nashville-yards',
 ];
 
 /** Big soft area names, only while zoomed out far enough to read them as areas */
@@ -645,6 +646,10 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
   }
   rect(674, 686, 726, 908, green); // Bicentennial Mall lawn
   rect(416, 636, 508, 728, green); // First Horizon Park pitch
+  rect(-548, 382, -372, 592, green); // Centennial Park
+  ellipse([-395, 502], 16, 30, night ? '#164e63' : '#7dd3fc'); // Lake Watauga
+  rect(-503, 486, -433, 518, night ? '#8a8272' : '#e9e2d0'); // The Parthenon
+  rect(-280, 456, -140, 596, night ? '#1c2f3a' : '#d8e2da'); // Nashville Yards plaza
   ellipse([312, -22], 102, 71, night ? '#1c2f52' : '#c7d2dc'); // Titans' old stadium
   ellipse([306, -304], 108, 82, night ? '#24365c' : '#d3dde6'); // Titans' new stadium
 

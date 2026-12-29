@@ -178,6 +178,9 @@ import {
 const ShopTvRemoteModal = lazyWithRetry(() =>
   import('./room/ShopTvRemoteModal').then((m) => ({ default: m.ShopTvRemoteModal }))
 );
+const TeleportSheet = lazyWithRetry(() =>
+  import('./room/TeleportSheet').then((m) => ({ default: m.TeleportSheet }))
+);
 const VillaExhibitLightbox = lazyWithRetry(() =>
   import('./room/VillaExhibitLightbox').then((m) => ({ default: m.VillaExhibitLightbox }))
 );
@@ -445,10 +448,14 @@ export function BiggsRoom3DModal({
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
   const [carRadioOpen, setCarRadioOpen] = useState(false);
   const [gpsOpen, setGpsOpen] = useState(false);
+  const [teleportOpen, setTeleportOpen] = useState(false);
   // Map open pauses driving input cleanly; closing resumes
   useEffect(() => {
     if (gpsOpen) controllerRef.current?.setJoystick(0, 0);
   }, [gpsOpen]);
+  useEffect(() => {
+    if (teleportOpen) controllerRef.current?.setJoystick(0, 0);
+  }, [teleportOpen]);
   const driveHudRef = useRef<DriveHudState | null>(null);
 
   useEffect(() => {
@@ -984,6 +991,16 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setCareerEnergyRatio?.(careerEnergyRatio);
   }, [careerEnergyRatio]);
 
+  // In a car, on the elevator, or out in Nashville: the house TV remote and
+  // its sound stay in the house (ShopTvRemoteModal pauses + mutes itself)
+  const awayFromHouse = Boolean(snapshot.awayFromHouse || snapshot.driving || snapshot.cityWalk);
+  useEffect(() => {
+    if (!awayFromHouse) return;
+    setActiveExhibit((prev) =>
+      prev?.kind === 'video' && prev.source === 'shop-tv' ? null : prev
+    );
+  }, [awayFromHouse]);
+
   // Sync Cable 99 Shop TV state (power, channel, W Club TV mode) onto both 3D Showroom TVs
   const handleShopTvStateChange = useCallback((next: ShopTvVisualState) => {
     setShopTvState(next);
@@ -999,6 +1016,7 @@ export function BiggsRoom3DModal({
   }, []);
 
   const openShopTvRemote = useCallback(() => {
+    if (awayFromHouse) return;
     onTriggerHaptic?.(8);
     setBagDrawerOpen(false);
     setCareerTab(null);
@@ -1011,7 +1029,7 @@ export function BiggsRoom3DModal({
       title: 'House TV',
       source: 'shop-tv',
     });
-  }, [onTriggerHaptic]);
+  }, [awayFromHouse, onTriggerHaptic]);
 
   // Publish career progress to Top 100 when signed in with a social handle
   const lastBoardKeyRef = useRef('');
@@ -2388,9 +2406,26 @@ export function BiggsRoom3DModal({
               onExpandedChange={setGpsOpen}
               onPickDestination={(id) => controllerRef.current?.setNavDestination(id)}
               onDropWaypoint={(at) => controllerRef.current?.setNavWaypoint(at)}
+              onTeleport={(id) => {
+                setGpsOpen(false);
+                controllerRef.current?.teleportTo(id);
+              }}
               onTriggerHaptic={onTriggerHaptic}
             />
           </Suspense>
+          {!gpsOpen && !teleportOpen && (
+            <button
+              type="button"
+              aria-label="Teleport destinations"
+              onClick={() => {
+                onTriggerHaptic?.(6);
+                setTeleportOpen(true);
+              }}
+              className="pointer-events-auto fixed right-3 top-[calc(env(safe-area-inset-top,0px)+268px)] z-20 min-h-[44px] rounded-full bg-[#D8B15A] border border-white/40 px-3.5 text-[#0C3A3D] text-[12px] font-extrabold shadow cursor-pointer active:scale-95"
+            >
+              ⚡ Teleport
+            </button>
+          )}
           {!gpsOpen && (
             <button
               type="button"
@@ -3109,6 +3144,10 @@ export function BiggsRoom3DModal({
                 }}
                 onGoTo={handleGoTo}
                 onSeeCity={() => seeCity(CITY_PLACES[0].id)}
+                onTeleport={() => {
+                  setPlacesOpen(false);
+                  setTeleportOpen(true);
+                }}
                 onTipBitcoin={() => {
                   setPlacesOpen(false);
                   handleCameraPreset('bitcoin');
@@ -3257,13 +3296,30 @@ export function BiggsRoom3DModal({
         </VillaPanel>
       )}
 
+      {teleportOpen && !isPanelOpen && (
+        <Suspense fallback={null}>
+        <TeleportSheet
+          inCar={Boolean(snapshot.driving)}
+          onPick={(id) => {
+            setTeleportOpen(false);
+            setGpsOpen(false);
+            controllerRef.current?.teleportTo(id);
+          }}
+          onClose={() => setTeleportOpen(false)}
+          onTriggerHaptic={onTriggerHaptic}
+        />
+        </Suspense>
+      )}
+
       {/* PERSISTENT BACKGROUND SHOP TV + 3D-PROJECTED LIVE SCREEN + FULL REMOTE (Stays playing & synced across all POVs!) */}
       <Suspense fallback={null}>
       <ShopTvRemoteModal
-        open={shopTvOpen}
+        open={shopTvOpen && !awayFromHouse}
+        awayFromHouse={awayFromHouse}
         projectedScreenRef={shopTvProjectedElRef}
         suppressMiniVisual={Boolean(
-          hudHidden ||
+          awayFromHouse ||
+            hudHidden ||
             libraryAt !== null ||
             globeAt !== null ||
             cityAt !== null ||

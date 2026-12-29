@@ -898,37 +898,14 @@ export default function App() {
     }
   }, [activeModal, siteSearchOpen, isPlaying, ipodExpandSeq, ipodBringUpSeq, ensureFullCatalogLoaded]);
 
-  // Load the docked Classic iPod player lazily after the first screen appears (or immediately if opened/playing)
+  // The Classic iPod lives in the 3D house only (Mike: no iPod widget on
+  // the home screen), so it loads when the house opens, never on home idle
   useEffect(() => {
     if (ipodDeferredReady) return;
-    if (
-      ipodExpandSeq > 0 ||
-      ipodBringUpSeq > 0 ||
-      isPlaying ||
-      activeModal === 'music' ||
-      activeModal === 'room'
-    ) {
+    if (ipodExpandSeq > 0 || activeModal === 'room') {
       setIpodDeferredReady(true);
-      return;
     }
-    if (typeof window === 'undefined') return;
-    const isNarrowMobile = window.innerWidth < 768;
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => setIpodDeferredReady(true), {
-        timeout: isNarrowMobile ? 3200 : 1800,
-      });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(
-      () => setIpodDeferredReady(true),
-      isNarrowMobile ? 2400 : 900
-    );
-    return () => window.clearTimeout(timer);
-  }, [ipodDeferredReady, ipodExpandSeq, ipodBringUpSeq, isPlaying, activeModal]);
+  }, [ipodDeferredReady, ipodExpandSeq, activeModal]);
   const userPausedMusicRef = useRef(false);
   const userTappedPlayRef = useRef(false);
   const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(
@@ -5721,7 +5698,7 @@ export default function App() {
       )}
 
       <StationPlayer inHouse={activeModal === 'room'} covered={activeModal === 'room' && roomPanelOpen} />
-      {/* FLOATING CLASSIC IPOD PLAYER PINNED TO BOTTOM OF SCREEN (LAZY-LOADED AFTER FIRST SCREEN) */}
+      {/* CLASSIC IPOD — 3D HOUSE ONLY, never on the home screen */}
       {ipodDeferredReady && (
         <React.Suspense fallback={null}>
           <ClassicIpodPlayer
@@ -5739,10 +5716,10 @@ export default function App() {
             heroScrollOpacity={heroScrollOpacity}
             mobileMenuOpen={mobileMenuOpen}
             hidden={Boolean(
-              pendingBooking ||
+              activeModal !== 'room' ||
+                pendingBooking ||
                 mobileMenuOpen ||
-                siteSearchOpen ||
-                activeModal === 'shop'
+                siteSearchOpen
             )}
             isModalOpen={Boolean(activeModal)}
             isMusicModalOpen={activeModal === 'music'}

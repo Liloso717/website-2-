@@ -12,7 +12,7 @@ import {
   freeRoamUnproject,
   type FreeRoamView,
 } from '../../room3d/miniMapDraw';
-import { formatNavDistance, NAV_DESTINATIONS } from '../../room3d/cityNav';
+import { formatNavDistance, NAV_DESTINATIONS, TELEPORT_DESTINATIONS } from '../../room3d/cityNav';
 import { toCity } from '../../room3d/cityDrive';
 import type { Spot } from '../../room3d/city/river';
 import type { DriveHudState } from '../../room3d/types';
@@ -37,6 +37,8 @@ interface CityMiniMapProps {
    * the HUD as `waypoint`.
    */
   onDropWaypoint?: (at: [number, number] | null) => void;
+  /** Easy teleport by destination id, from the ⚡ beside a place */
+  onTeleport?: (id: string) => void;
   onTriggerHaptic?: (ms: number) => void;
 }
 
@@ -68,6 +70,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   onExpandedChange,
   onPickDestination,
   onDropWaypoint,
+  onTeleport,
   onTriggerHaptic,
 }: CityMiniMapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -480,7 +483,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                 )}
               </div>
               <div className="text-[11px] font-bold text-[#F4D482] leading-tight">
-                Tap map to drop a pin · drag to look around
+                Tap map for a pin · ⚡ teleports · drag to look
               </div>
             </div>
             <button
@@ -553,12 +556,13 @@ export const CityMiniMap = React.memo(function CityMiniMap({
             }}
             className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-[12px] font-extrabold text-[#F4D482] cursor-pointer active:bg-white/5"
           >
-            <span>Places — tap a name to route there</span>
+            <span>Places — tap a name to route, ⚡ to teleport</span>
             <span aria-hidden>{placesOpen ? '▴' : '▾'}</span>
           </button>
           {placesOpen && (
             <div className="max-h-[24dvh] overflow-y-auto overscroll-contain px-2 pb-2 grid grid-cols-2 gap-1.5">
               {NAV_DESTINATIONS.map((dest) => (
+                <div key={dest.id} className="flex gap-1">
                 <button
                   key={dest.id}
                   type="button"
@@ -571,7 +575,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                     onPickDestination(dest.id);
                     onExpandedChange(false);
                   }}
-                  className={`min-h-[44px] rounded-xl px-3 text-left text-[12px] font-bold cursor-pointer active:scale-[0.98] ${
+                  className={`min-h-[44px] flex-1 rounded-xl px-3 text-left text-[12px] font-bold cursor-pointer active:scale-[0.98] ${
                     destinationId === dest.id
                       ? 'bg-[#D8B15A] text-[#0C3A3D]'
                       : 'bg-white/10 text-white hover:bg-white/16'
@@ -579,6 +583,21 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                 >
                   {dest.name}
                 </button>
+                {onTeleport && TELEPORT_DESTINATIONS.some((t) => t.id === dest.id) && (
+                  <button
+                    type="button"
+                    aria-label={`Teleport to ${dest.name}`}
+                    title={`Teleport to ${dest.name}`}
+                    onClick={() => {
+                      onTriggerHaptic?.(10);
+                      onTeleport(dest.id);
+                    }}
+                    className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl bg-[#D8B15A] text-[#0C3A3D] text-sm font-extrabold cursor-pointer active:scale-95"
+                  >
+                    ⚡
+                  </button>
+                )}
+                </div>
               ))}
               {destinationId && (
                 <button

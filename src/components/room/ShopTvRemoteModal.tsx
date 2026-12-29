@@ -146,6 +146,8 @@ interface ShopTvRemoteModalProps {
   open: boolean;
   /** Hide the corner quick-remote bar (while keeping episode audio playing live in the background!) when another fullscreen sub-panel or Zen Mode is active. */
   suppressMiniVisual?: boolean;
+  /** Biggs is in a car / out in Nashville: no remote anywhere, and the TV itself pauses muted until he's back in the house and taps it */
+  awayFromHouse?: boolean;
   /** Ref to the 640×360 persistent screen element, so the scene can line it up behind the TV in view without React re-renders. */
   projectedScreenRef?: React.RefObject<HTMLDivElement | null>;
   tvState: ShopTvVisualState;
@@ -218,6 +220,7 @@ const GuideRow: React.FC<{ number: string; name: string; note: string; live?: bo
 export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   open,
   suppressMiniVisual = false,
+  awayFromHouse = false,
   projectedScreenRef,
   tvState,
   onTvStateChange,
@@ -264,6 +267,8 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   tvStateRef.current = tvState;
   const openRef = useRef(open);
   openRef.current = open;
+  const awayRef = useRef(awayFromHouse);
+  awayRef.current = awayFromHouse;
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
   const channelsRef = useRef(channels);
@@ -378,7 +383,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
   // Soft tactile remote click + brief warm analog channel-zap static sound
   const playRemoteSound = useCallback((withStatic: boolean) => {
-    if (tvStateRef.current.muted || !tvStateRef.current.powered) return;
+    if (awayRef.current || tvStateRef.current.muted || !tvStateRef.current.powered) return;
     try {
       const Ctx =
         window.AudioContext ||
@@ -463,7 +468,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
   const startNativeFallback = useCallback(
     (ch: Cable99Channel) => {
-      if (!ch.fallback) return false;
+      if (awayRef.current || !ch.fallback) return false;
       const v = nativeVideoRef.current;
       if (!v) return false;
       activeEngineRef.current = 'native';
@@ -592,6 +597,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const handleChannelFailure = useCallback(
     (failedCh: Cable99Channel) => {
       if (
+        awayRef.current ||
         !tvStateRef.current.powered ||
         tvStateRef.current.mode !== 'cable99-channel' ||
         tvStateRef.current.channelNumber !== failedCh.ch
@@ -649,7 +655,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
    */
   const keepPlaying = useCallback(() => {
     const player = ytPlayerRef.current;
-    if (!player || !ytReadyRef.current || pausedRef.current || document.hidden) return;
+    if (awayRef.current || !player || !ytReadyRef.current || pausedRef.current || document.hidden) return;
     if (activeEngineRef.current !== 'yt' || !tvStateRef.current.powered || tvStateRef.current.mode !== 'cable99-channel') return;
     const now = performance.now();
     if (now - lastNudge.current < 400) return;
@@ -678,7 +684,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
   // Looks in on it every couple of seconds: stopped, stuck, or the sound has come on
   useEffect(() => {
-    if (!tvState.powered || tvState.mode !== 'cable99-channel') return;
+    if (awayFromHouse || !tvState.powered || tvState.mode !== 'cable99-channel') return;
     let at = -1;
     let stuckFor = 0;
     const look = () => {
@@ -714,11 +720,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', back);
     };
-  }, [keepPlaying, tvState.mode, tvState.powered]);
+  }, [awayFromHouse, keepPlaying, tvState.mode, tvState.powered]);
 
   useEffect(() => {
-    onPicture(tvState.powered && tvState.mode === 'cable99-channel' && !open && (signalState === 'live' || signalState === 'native'));
-  }, [onPicture, open, signalState, tvState.mode, tvState.powered]);
+    onPicture(!awayFromHouse && tvState.powered && tvState.mode === 'cable99-channel' && !open && (signalState === 'live' || signalState === 'native'));
+  }, [awayFromHouse, onPicture, open, signalState, tvState.mode, tvState.powered]);
 
   const failRef = useRef(handleChannelFailure);
   failRef.current = handleChannelFailure;
@@ -789,6 +795,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     const applyChannelToPlayer = (player: YTPlayerInstance) => {
       try {
         player.loadVideoById(ch.live ? { videoId: ch.yt } : { videoId: ch.yt, startSeconds });
+        if (awayRef.current) {
+          player.mute();
+          player.pauseVideo();
+          return;
+        }
         if (tvStateRef.current.muted) {
           player.mute();
         } else {
@@ -852,6 +863,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             ytReadyRef.current = true;
             // Whatever's on by now, which may not be what was on when this started loading
             if (
+              awayRef.current ||
               activeEngineRef.current !== 'yt' ||
               !tvStateRef.current.powered ||
               tvStateRef.current.mode !== 'cable99-channel'
@@ -902,6 +914,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
           },
           onStateChange: (ev) => {
             if (
+              awayRef.current ||
               activeEngineRef.current !== 'yt' ||
               !tvStateRef.current.powered ||
               tvStateRef.current.mode !== 'cable99-channel'
@@ -1034,9 +1047,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   useEffect(() => {
     const v = reelVideoRef.current;
     if (!v || tvState.mode !== 'wclub') return;
-    v.muted = Boolean(tvState.muted);
+    v.muted = Boolean(tvState.muted || awayFromHouse);
     v.volume = Math.max(0, Math.min(1, volume / 100));
-  }, [tvState.mode, tvState.muted, volume]);
+    if (awayFromHouse) v.pause();
+  }, [awayFromHouse, tvState.mode, tvState.muted, volume]);
 
   const featuredChannels = useMemo(() => {
     const byNum = new Map(channels.map((c) => [c.ch, c]));
@@ -1231,6 +1245,55 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     if (!nextMuted) setNeedsSoundTap(false);
   }, []);
 
+  /** Every engine quiet and still: YouTube, the native clip and the W Club reel */
+  const pauseTvEngines = useCallback(() => {
+    try {
+      ytPlayerRef.current?.mute();
+      ytPlayerRef.current?.pauseVideo();
+    } catch {
+      // ignore
+    }
+    if (nativeVideoRef.current) {
+      nativeVideoRef.current.muted = true;
+      nativeVideoRef.current.pause();
+    }
+    if (reelVideoRef.current) {
+      reelVideoRef.current.muted = true;
+      reelVideoRef.current.pause();
+    }
+  }, []);
+
+  /** Back in the house and he tapped for it: the show carries on from here */
+  const resumeTv = useCallback(() => {
+    if (awayRef.current || !tvStateRef.current.powered) return;
+    setPaused(false);
+    if (tvStateRef.current.mode === 'wclub') {
+      void reelVideoRef.current?.play().catch(() => {});
+    } else if (signalStateRef.current === 'native' && nativeVideoRef.current?.getAttribute('src')) {
+      void nativeVideoRef.current.play().catch(() => {});
+    } else if (ytPlayerRef.current && ytReadyRef.current) {
+      try {
+        const on = activeChannelRef.current;
+        if (on?.live) ytPlayerRef.current.loadVideoById({ videoId: on.yt });
+        else ytPlayerRef.current.playVideo();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  // In the car / out in Nashville the house TV stays home: remote and guide
+  // gone, every engine paused and muted. Coming back does not restart it —
+  // it waits, muted and paused, until he taps the speaker or opens the remote.
+  useEffect(() => {
+    if (!awayFromHouse) return;
+    setGuideOpen(false);
+    setPaused(true);
+    setNeedsSoundTap(false);
+    pauseTvEngines();
+    if (!tvStateRef.current.muted) onTvStateChange({ ...tvStateRef.current, muted: true });
+  }, [awayFromHouse, onTvStateChange, pauseTvEngines]);
+
   const handleUnmuteTap = useCallback(() => {
     onTriggerHaptic?.(6);
     blinkIr();
@@ -1238,23 +1301,25 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     if (volumeRef.current === 0) setVolume(nextVol);
     onTvStateChange({ ...tvStateRef.current, muted: false });
     applySoundState(false, nextVol);
+    resumeTv();
     showVolOsd();
-  }, [applySoundState, blinkIr, onTriggerHaptic, onTvStateChange, showVolOsd]);
+  }, [applySoundState, blinkIr, onTriggerHaptic, onTvStateChange, resumeTv, showVolOsd]);
 
   // Opening the TV turns its sound on, and closing it leaves the show going on the TVs in the house, sound and all.
   // If the sound never came on, it goes back to quiet instead of asking for a tap that can't be made from there
   useEffect(() => {
-    if (open) {
+    if (open && !awayFromHouse) {
+      resumeTv();
       if (!tvStateRef.current.muted) return;
       onTvStateChange({ ...tvStateRef.current, muted: false });
       if (soundBlocked.current) setNeedsSoundTap(true);
       else applySoundState(false, volumeRef.current);
-    } else if (soundTapRef.current && !tvStateRef.current.muted) {
+    } else if (!open && soundTapRef.current && !tvStateRef.current.muted) {
       onTvStateChange({ ...tvStateRef.current, muted: true });
       applySoundState(true, volumeRef.current);
       setNeedsSoundTap(false);
     }
-  }, [open, applySoundState, onTvStateChange]);
+  }, [open, awayFromHouse, applySoundState, onTvStateChange, resumeTv]);
 
   // Turned quiet from outside, when his music comes on
   useEffect(() => {
@@ -1269,8 +1334,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     const nextMuted = needsSoundTap ? false : !tvStateRef.current.muted;
     onTvStateChange({ ...tvStateRef.current, muted: nextMuted });
     applySoundState(nextMuted, volumeRef.current);
+    if (!nextMuted) resumeTv();
     showVolOsd();
-  }, [applySoundState, blinkIr, needsSoundTap, onTriggerHaptic, onTvStateChange, showVolOsd]);
+  }, [applySoundState, blinkIr, needsSoundTap, onTriggerHaptic, onTvStateChange, resumeTv, showVolOsd]);
 
   const handleVolumeStep = useCallback(
     (delta: number) => {
@@ -1412,7 +1478,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     return `${formatBroadcastDuration(getCable99LiveOffset(activeChannel))} / ${formatBroadcastDuration(activeChannel.dur)}`;
   }, [activeChannel, clockTick, tvState.mode]);
 
-  const showQuickBar = !open && !suppressMiniVisual;
+  const showQuickBar = !open && !suppressMiniVisual && !awayFromHouse;
 
   return (
     <>
@@ -1569,7 +1635,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                     autoPlay
                     loop
                     playsInline
-                    muted={Boolean(tvState.muted)}
+                    muted={Boolean(tvState.muted || awayFromHouse)}
                     className="absolute inset-0 w-full h-full object-cover bg-black pointer-events-none"
                   />
                 )}
@@ -1820,7 +1886,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         </div>
 
         {/* RIGHT: TACTILE TELEVISION REMOTE CONTROL (Visible when Full TV Remote is open) */}
-        {open && (
+        {open && !awayFromHouse && (
           <aside
             aria-label="Shop TV Remote Control"
             className="shrink-0 w-full lg:w-[258px] border-t lg:border-t-0 lg:border-l border-white/10 bg-gradient-to-b from-[#11181C] via-[#0D1316] to-[#0A0F12] p-4 flex flex-col justify-between gap-3.5 select-none"
@@ -2128,7 +2194,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     )}
 
     {/* THE TV GUIDE — every channel and what's on it now, from the bar in the house or Guide on the remote. The show stays in sight over it */}
-    {guideOpen && tvState.powered && (
+    {guideOpen && tvState.powered && !awayFromHouse && (
       <div
         className={`fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4 ${open ? '' : 'lg:items-stretch lg:justify-end lg:pt-[124px]'}`}
         onPointerDown={(e) => e.stopPropagation()}
