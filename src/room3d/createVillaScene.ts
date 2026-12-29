@@ -6255,7 +6255,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const s = ensureSkyline();
       if (s) {
         s.group.visible = true;
-        // Traffic and pedestrians brake/step aside for Biggs's car in the city
+        // Traffic brakes for Biggs's car in the city
         const player =
           driving && driving.state.y < -10
             ? {

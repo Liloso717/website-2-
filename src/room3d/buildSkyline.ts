@@ -18,7 +18,6 @@ import { buildAirportAirfield } from './city/buildAirportAirfield';
 import { buildCityTraffic, type CityPlayerCar } from './city/buildTraffic';
 import { buildCityFoliage } from './city/buildFoliage';
 import { buildCityStreetscape } from './city/buildStreetscape';
-import { buildCityPedestrians } from './city/buildPedestrians';
 import { buildHighways, highwayClearance } from './city/buildHighways';
 import { isCityDrivable, streetCorridorClearance, toState } from './cityDrive';
 import { bank, BROADWAY, JEFFERSON, river, WATER, type Spot } from './city/river';
@@ -375,7 +374,6 @@ export function buildSkyline(light = false): SkylineHandle {
   const traffic = buildCityTraffic(light);
   const foliage = buildCityFoliage(town.taken, town.grounds, light);
   const streetscape = buildCityStreetscape(light);
-  const pedestrians = buildCityPedestrians(light);
   const highways = buildHighways(light);
   land.add(
     landmarks,
@@ -390,7 +388,6 @@ export function buildSkyline(light = false): SkylineHandle {
     traffic.group,
     foliage.group,
     streetscape.group,
-    pedestrians.group,
     highways.group,
     buildLandmarkSigns(),
     new THREE.Mesh(boards.geometry, material(BOARD_VERTEX, BOARD))
@@ -456,7 +453,6 @@ export function buildSkyline(light = false): SkylineHandle {
     traffic.dispose();
     foliage.dispose();
     streetscape.dispose();
-    pedestrians.dispose();
     highways.dispose();
     const seenTex = new Set<THREE.Texture>();
     group.traverse((obj) => {
@@ -516,7 +512,6 @@ export function buildSkyline(light = false): SkylineHandle {
   let lastLight = -1;
   let lastLate = -1;
   let lastDistantTick = -1;
-  let lastPedTick = -1;
   let lastAmbientTick = -1;
   let seededInitial = false;
 
@@ -562,18 +557,16 @@ export function buildSkyline(light = false): SkylineHandle {
       if (!seededInitial) {
         seededInitial = true;
         lastDistantTick = now;
-        lastPedTick = now;
         lastAmbientTick = now;
         sail(now);
         transit.update(now);
         traffic.update(now, uniforms.lamps.value, player);
         streetscape.update(now, uniforms.lamps.value);
-        pedestrians.update(now, player);
         return;
       }
 
       // Up at the villa / roof looking out over Nashville: pace distant city sims at ~15Hz
-      // and skip sub-pixel street pedestrian updates until the player descends to city level.
+      // until the player descends to city level.
       if (!player) {
         if (now - lastDistantTick >= 0.066) {
           lastDistantTick = now;
@@ -588,11 +581,7 @@ export function buildSkyline(light = false): SkylineHandle {
       // Driving or walking in Nashville: keep nearby street/highway traffic at full frame rate
       traffic.update(now, uniforms.lamps.value, player);
 
-      // Pace pedestrians (~24Hz on mobile, full rate on desktop) and distant transit/boat (~20Hz on mobile)
-      if (!isMobileBuild || now - lastPedTick >= 0.042) {
-        lastPedTick = now;
-        pedestrians.update(now, player);
-      }
+      // Pace distant transit/boat (~20Hz on mobile)
       if (!isMobileBuild || now - lastAmbientTick >= 0.05) {
         lastAmbientTick = now;
         sail(now);
