@@ -28,16 +28,13 @@ import { createBiggsMix } from '../../services/biggsMix';
 import {
   BET_CHANNELS,
   BIGGS_CHANNEL,
-  CABLE99_URL,
-  FALLBACK_CABLE99_CHANNELS,
-  FEATURED_CABLE99_CHANNEL_NUMBERS,
   HIGHLIGHTS_CHANNELS,
+  MIX_CHANNEL,
   formatBroadcastDuration,
   formatChannelNumber,
   getCable99LiveOffset,
   getCable99ProgramProgress,
   getCable99ThumbUrl,
-  loadCable99Channels,
   type Cable99Channel,
   type ShopTvVisualState,
 } from '../../services/cable99';
@@ -256,15 +253,14 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   showIronMeridian,
   onPickIronMeridian,
 }: ShopTvRemoteModalProps) {
-  const [cableChannels, setCableChannels] = useState<Cable99Channel[]>(FALLBACK_CABLE99_CHANNELS);
   // His own channel comes first, and goes live when he does
   const [biggsChannel, setBiggsChannel] = useState<Cable99Channel>(BIGGS_CHANNEL);
   // And one that shuffles his videos and Shorts
   const [mix] = useState(createBiggsMix);
   const [mixChannel, setMixChannel] = useState<Cable99Channel>(() => mix.next());
   const channels = useMemo(
-    () => [biggsChannel, mixChannel, ...HIGHLIGHTS_CHANNELS, ...BET_CHANNELS, ...cableChannels],
-    [biggsChannel, mixChannel, cableChannels]
+    () => [biggsChannel, mixChannel, ...HIGHLIGHTS_CHANNELS, ...BET_CHANNELS],
+    [biggsChannel, mixChannel]
   );
   /** The site has looked at his YouTube. Until then his channel waits, so it doesn't start on an old stream while he's live */
   const [looked, setLooked] = useState(false);
@@ -297,7 +293,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const [infoBarVisible, setInfoBarVisible] = useState(true);
   const [volOsdVisible, setVolOsdVisible] = useState(false);
   const [digitBuffer, setDigitBuffer] = useState('');
-  const [prevChannelNum, setPrevChannelNum] = useState<number>(10);
+  const [prevChannelNum, setPrevChannelNum] = useState<number>(MIX_CHANNEL.ch);
   const [powerFlash, setPowerFlash] = useState(false);
   const [clockTick, setClockTick] = useState(0);
 
@@ -334,16 +330,6 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const fallbackTimerRef = useRef<number | null>(null);
   const powerFlashTimerRef = useRef<number | null>(null);
 
-  // Load full 100-channel Cable 99 broadcast guide
-  useEffect(() => {
-    let active = true;
-    void loadCable99Channels().then((list) => {
-      if (active && list.length > 0) setCableChannels(list);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // Whether he's live, for as long as the house is open
   useEffect(() => {
@@ -1116,24 +1102,16 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     if (awayFromHouse) v.pause();
   }, [awayFromHouse, tvState.mode, tvState.muted, volume]);
 
-  const featuredChannels = useMemo(() => {
-    const byNum = new Map(channels.map((c) => [c.ch, c]));
-    return FEATURED_CABLE99_CHANNEL_NUMBERS.map((num) => byNum.get(num)).filter(
-      (c): c is Cable99Channel => Boolean(c)
-    );
-  }, [channels]);
-
   const categories = useMemo(() => {
     const seen = new Set<string>();
     channels.forEach((c) => seen.add(c.cat));
-    return ['Featured', 'All', ...Array.from(seen)];
+    return ['All', ...Array.from(seen)];
   }, [channels]);
 
   const filteredChannels = useMemo(() => {
     const q = guideSearch.trim().toLowerCase();
-    const base = guideCat === 'Featured' ? featuredChannels : channels;
-    return base.filter((c) => {
-      if (guideCat !== 'All' && guideCat !== 'Featured' && c.cat !== guideCat) return false;
+    return channels.filter((c) => {
+      if (guideCat !== 'All' && c.cat !== guideCat) return false;
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
@@ -1143,7 +1121,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         String(c.year).includes(q)
       );
     });
-  }, [channels, featuredChannels, guideCat, guideSearch]);
+  }, [channels, guideCat, guideSearch]);
 
   /** His own channels first, then each kind together */
   const guideSections = useMemo(() => {
@@ -1567,7 +1545,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
         <section
           role={open ? 'dialog' : 'region'}
           aria-modal={open ? 'true' : undefined}
-          aria-label="Shop TV and Cable 99 Remote Control"
+          aria-label="House TV Remote Control"
           onPointerDown={(e) => {
             if (open) e.stopPropagation();
           }}
@@ -1603,22 +1581,13 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                           ? 'WCLB · Plays continuously in background across all POVs'
                           : tvState.own
                           ? tvState.note
-                          : `${tvState.callSign} · ${activeChannel?.cat ?? 'Cable 99'} · ${tvState.year ?? 2000} · Keeps playing live on the 3D TVs & across all POVs`
+                          : `${tvState.callSign} · ${activeChannel?.cat ?? 'House TV'} · ${tvState.year ?? 2000} · Keeps playing live on the 3D TVs & across all POVs`
                         : 'Press Power on the remote to turn on the TV'}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <a
-                    href={CABLE99_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-semibold text-[#F4D482] whitespace-nowrap transition-colors"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>cable99.live</span>
-                  </a>
                   <button
                     type="button"
                     onClick={() => {
@@ -1673,7 +1642,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   <div
                     ref={ytHostRef}
                     className="w-full h-full scale-[1.03]"
-                    aria-label="Live Cable 99 Broadcast"
+                    aria-label="Live House TV Broadcast"
                   />
                 </div>
 
@@ -1880,10 +1849,10 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             </div>
           </div>
 
-          {/* QUICK PRESET CHANNEL STRIP (Channels 2, 1, 6, 7, 9, 11, 21, 24, 25, 67) */}
-          {open && featuredChannels.length > 0 && (
+          {/* QUICK PRESET CHANNEL STRIP (House TV lineup: Biggs, Sports & BET) */}
+          {open && channels.length > 0 && (
             <div className="shrink-0 px-3 py-2 border-t border-white/10 bg-[#07191C] flex flex-wrap items-center gap-1.5 overflow-x-hidden">
-              {featuredChannels.map((ch) => {
+              {channels.map((ch) => {
                 const isActive =
                   tvState.powered &&
                   tvState.mode === 'cable99-channel' &&
@@ -1993,7 +1962,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   }`}
                 />
                 <span className="font-mono text-[10px] tracking-[0.18em] text-[#D8B15A] font-semibold">
-                  CABLE99 REMOTE
+                  HOUSE TV REMOTE
                 </span>
               </div>
 
@@ -2128,7 +2097,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   setGuideOpen((isOpen) => !isOpen);
                 }}
                 aria-pressed={guideOpen}
-                title="100-Channel Guide (G)"
+                title="Channel Guide (G)"
                 className={`min-h-[40px] rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 active:translate-y-px transition-all cursor-pointer ${
                   guideOpen
                     ? 'bg-[#D8B15A] border-[#F4D482] text-[#07191C]'

@@ -84,7 +84,7 @@ const AD_SECONDS = 7;
 
 /**
  * Every TV in the house. They're on his own channel to begin with, which is his YouTube live while he's streaming, and
- * tune to CABLE 99 (cable99.live) as well, with a toggleable W Club TV reel mode, remote power LED, live broadcast progress bar, and static-snow zap.
+ * tune to House TV channels as well, with a toggleable W Club TV reel mode, remote power LED, live broadcast progress bar, and static-snow zap.
  */
 export function buildCornerTv(
   mats: { black: THREE.Material; metal: THREE.Material },
@@ -111,7 +111,7 @@ export function buildCornerTv(
   };
 
   let tvState: ShopTvVisualState = { ...DEFAULT_SHOP_TV_STATE };
-  let nowPlayingText = 'cable99.live · Remote Ready';
+  let nowPlayingText = 'W Club TV · Remote Ready';
   let loadedThumbYt: string | null = null;
   let loadedThumbImg: HTMLImageElement | null = null;
   let staticZapFrames = 0;
@@ -120,7 +120,7 @@ export function buildCornerTv(
   let visibleInView = true;
   let disposed = false;
 
-  // Shared 16:9 broadcast canvas for Cable 99 / standby display on both Shop TVs
+  // Shared 16:9 broadcast canvas for House TV / standby display on both Shop TVs
   const screenSurface = drawnSurface(640, 360);
   const bar = drawnSurface(1024, 56);
   // The man cave TV only gets Iron Meridian: a spectate battle playing
@@ -209,7 +209,7 @@ export function buildCornerTv(
         ctx.fillRect(0, y, width, 1.5);
       }
 
-      // Top-left CABLE99 LIVE watermark
+      // Top-left House TV LIVE watermark
       ctx.fillStyle = 'rgba(7, 25, 28, 0.84)';
       ctx.fillRect(16, 14, 174, 34);
       ctx.strokeStyle = 'rgba(244, 212, 130, 0.75)';
@@ -226,9 +226,9 @@ export function buildCornerTv(
       if (tvState.own) {
         ctx.fillText('BIGGS717O', 44, 32);
       } else {
-        ctx.fillText('CABLE', 44, 32);
+        ctx.fillText('W CLUB', 44, 32);
         ctx.fillStyle = '#78ff9b';
-        ctx.fillText('99.LIVE', 106, 32);
+        ctx.fillText('TV', 120, 32);
       }
       if (tvState.live) {
         ctx.fillStyle = '#e11d2e';
@@ -260,7 +260,7 @@ export function buildCornerTv(
       ctx.fillText(tvState.title, 20, height - 52, width - 40);
       ctx.fillStyle = '#b7d6d8';
       ctx.font = `600 16px ${BODY}`;
-      const subLine = `${tvState.own ? tvState.note : tvState.year ? `${tvState.year} Broadcast` : 'Cable 99 Live'} · Tap TV to Watch & Use Remote${tvState.muted ? ' · MUTED' : ''}`;
+      const subLine = `${tvState.own ? tvState.note : tvState.year ? `${tvState.year} Broadcast` : 'House TV Live'} · Tap TV to Watch & Use Remote${tvState.muted ? ' · MUTED' : ''}`;
       ctx.fillText(subLine, 20, height - 25, width - 40);
 
       // Live broadcast progress bar along bottom edge
@@ -295,7 +295,7 @@ export function buildCornerTv(
       ctx.textAlign = 'left';
       ctx.fillStyle = tvState.powered ? '#f4d482' : '#7f8c92';
       ctx.font = `800 30px ${HEADING}`;
-      ctx.fillText(tvState.mode === 'wclub' ? 'W CLUB TV' : tvState.own ? 'BIGGS717O' : 'CABLE99.LIVE', 20, height / 2 + 1);
+      ctx.fillText(tvState.mode === 'wclub' ? 'W CLUB TV' : tvState.own ? 'BIGGS717O' : 'W CLUB TV', 20, height / 2 + 1);
       ctx.textAlign = 'right';
       ctx.fillStyle = tvState.powered ? '#ffffff' : '#6c777d';
       ctx.font = `600 24px ${BODY}`;

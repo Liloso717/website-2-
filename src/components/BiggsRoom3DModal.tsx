@@ -77,10 +77,10 @@ import { VillaJoystick } from './room/VillaJoystick';
 import { VillaHudDock } from './room/VillaHudDock';
 import {
   DEFAULT_SHOP_TV_STATE,
-  loadCable99Channels,
   type ShopTvVisualState,
 } from '../services/cable99';
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
+import { BiggsMusicPhone } from './room/BiggsMusicPhone';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
 import type { VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
@@ -186,9 +186,6 @@ const VillaExhibitLightbox = lazyWithRetry(() =>
 );
 const BiggsSocialDeviceOverlay = lazyWithRetry(() =>
   import('./room/BiggsSocialDeviceOverlay').then((m) => ({ default: m.BiggsSocialDeviceOverlay }))
-);
-const BiggsMusicPhone = lazyWithRetry(() =>
-  import('./room/BiggsMusicPhone').then((m) => ({ default: m.BiggsMusicPhone }))
 );
 const CareerSheet = lazyWithRetry(() =>
   import('../dressup/components/career/CareerSheet').then((m) => ({ default: m.CareerSheet }))
@@ -1034,7 +1031,7 @@ export function BiggsRoom3DModal({
     pauseStation();
   }, [awayFromHouse]);
 
-  // Sync Cable 99 Shop TV state (power, channel, W Club TV mode) onto both 3D Showroom TVs
+  // Sync House TV state (power, channel, W Club TV mode) onto both 3D Showroom TVs
   const handleShopTvStateChange = useCallback((next: ShopTvVisualState) => {
     setShopTvState(next);
   }, []);
@@ -1042,11 +1039,6 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setShopTvState(shopTvState);
   }, [shopTvState]);
-
-  // Preload full 100-channel Cable 99 lineup so remote zapping is instant
-  useEffect(() => {
-    void loadCable99Channels();
-  }, []);
 
   const openShopTvRemote = useCallback(() => {
     if (awayFromHouse) return;
@@ -3668,9 +3660,7 @@ export function BiggsRoom3DModal({
 
       {/* HIS MUSIC PHONE — Apple Music, Spotify, YouTube, all inside the house */}
       {musicPhoneOpen && (
-        <Suspense fallback={null}>
-          <BiggsMusicPhone wallVideos={wallVideos} onClose={closeMusicPhone} onTriggerHaptic={onTriggerHaptic} />
-        </Suspense>
+        <BiggsMusicPhone wallVideos={wallVideos} onClose={closeMusicPhone} onTriggerHaptic={onTriggerHaptic} />
       )}
 
       {/* CAREER SHEET OVERLAY — Sidequests, Quests, Glow Up Shop, Fame Ladder & Top 100 */}

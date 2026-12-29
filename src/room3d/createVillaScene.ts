@@ -604,7 +604,7 @@ const SHOP_TV_STOP: PoseTarget = {
   pos: new THREE.Vector3(3.82, LOWER_Y, -1.58),
   facingY: 2.48,
   clip: 'showroom',
-  label: 'Watching Shop TV · Cable 99',
+  label: 'Watching House TV',
 };
 
 /** What he goes up on the roof for: a look round, the sofa, the front edge, the bar, or its menu */
