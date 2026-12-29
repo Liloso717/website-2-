@@ -352,6 +352,27 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const lawnStrip = shadowBox(3.4, 0.045, 4.7, lawnMat, 5.3, 0.012, 4.1 + DEEPER, false, true);
   group.add(lawnStrip);
 
+  // A street along the front and down the garage side, so he can drive out of the grounds and round.
+  // Nashville proper stays far below; this is his own road at house level.
+  const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.96 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.8 });
+  const streetFront = 12.71;
+  groundSlab(27.4, 0.56, 4.7, concreteDarkPlinthMat, -3, -0.32, streetFront + 2.32);
+  groundSlab(4.3, 0.56, 14.1, concreteDarkPlinthMat, -14.55, -0.32, 5.68);
+  // Sidewalk, then asphalt, with a dashed centre line
+  group.add(
+    shadowBox(27.4, 0.07, 0.62, concreteLightMat, -3, 0.0, streetFront + 0.31, false, true),
+    shadowBox(27.4, 0.05, 4.0, asphaltMat, -3, -0.005, streetFront + 2.62, false, true),
+    shadowBox(0.62, 0.07, 14.1, concreteLightMat, -12.73, 0.0, 5.68, false, true),
+    shadowBox(3.6, 0.05, 14.1, asphaltMat, -14.85, -0.005, 5.68, false, true)
+  );
+  for (let x = -16.2; x <= 10.2; x += 1.6) {
+    group.add(shadowBox(0.85, 0.012, 0.09, lineMat, x, 0.026, streetFront + 2.62, false, true));
+  }
+  for (let z = -0.6; z <= 11.8; z += 1.6) {
+    group.add(shadowBox(0.09, 0.012, 0.85, lineMat, -14.85, 0.026, z, false, true));
+  }
+
   // 2 Modern rectangular concrete stepping stones on right lawn/gravel transition
   const step1 = shadowBox(1.55, 0.06, 0.62, concreteLightMat, 4.95, 0.032, 4.75 + DEEPER, true, true);
   step1.rotation.y = 0.08;

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 export interface ContactShadows {
   group: THREE.Group;
   /** Patch under an object, sized from the object itself. */
-  under: (obj: THREE.Object3D, floorY: number, strength?: number, spread?: number) => void;
+  under: (obj: THREE.Object3D, floorY: number, strength?: number, spread?: number) => THREE.Group;
   /** Patch at a known spot. */
   patch: (x: number, z: number, w: number, d: number, floorY: number, strength?: number) => void;
   /** Shade along the foot of a wall. The wall is on the far (-z) side before turning. */
@@ -90,6 +90,7 @@ export function createContactShadows(): ContactShadows {
       holder.children[0].position.set(mid.x, 0, mid.z);
       holder.position.set(obj.position.x, floorY, obj.position.z);
       holder.rotation.y = turn;
+      return holder;
     },
     alongWall: (x, z, length, floorY, turn = 0) => {
       const depth = 0.75;

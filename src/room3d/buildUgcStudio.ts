@@ -55,6 +55,8 @@ export interface UgcStudioHandle {
   splash: (x: number, z: number) => void;
   /** Bends the diving board, 1 is all the way down */
   bendBoard: (amount: number) => void;
+  /** Rolls the garage door up: 0 shut, 1 open */
+  setGarageDoor: (amount: number) => void;
   /** `seen` is false when nothing in here is on screen, and then it all holds still */
   update: (dt: number, elapsed: number, seen: boolean) => void;
 }
@@ -267,6 +269,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   brickMap.repeat.set(3.4, 3.6);
   const garage = buildGarage({ concrete: mats.concrete, black: mats.black, glass: mats.glass, brick: withMap(brickMap, { roughness: 0.95 }), floor: concreteFloor }, walls);
   group.add(garage.group);
+  moving.push(...garage.moving);
 
   // Steel holds the roof up, and big lamps hang from it
   [2.6, 4.2, 5.8].forEach((z) => {
@@ -1124,6 +1127,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     bendBoard: (amount) => {
       board.rotation.x = amount * 0.12;
     },
+    setGarageDoor: (amount) => garage.setDoorOpen(amount),
     update: (dt, elapsed, seen) => {
       if (running) {
         beltMap.offset.y = (beltMap.offset.y + dt * 1.15) % 1;

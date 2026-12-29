@@ -12,7 +12,7 @@ type Batches = Map<string, any[]>;
 
 /** Sorts everything under `obj` that can be joined by material. The rest goes to `loose`. */
 function collect(obj: any, skip: Set<unknown>, batches: Batches, loose?: THREE.Mesh[]) {
-  if (skip.has(obj) || !obj.visible) return;
+  if (skip.has(obj) || !obj.visible || obj.userData?.noJoin) return;
   const mat = obj.material;
   const geo = obj.geometry;
   if (
