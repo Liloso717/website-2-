@@ -609,23 +609,23 @@ uniform float uLamps;
 varying vec3 vMeta;
 void main() {
   float cycle = mod(uTime + vMeta.z, 24.0);
-  float active = 0.0;
+  float isLit = 0.0;
   if (vMeta.y < 0.5) {
     // North-South (Broadway / Avenues)
-    if (vMeta.x > 1.5) active = step(cycle, 10.0);
-    else if (vMeta.x > 0.5) active = step(10.0, cycle) * step(cycle, 12.0);
-    else active = step(12.0, cycle);
+    if (vMeta.x > 1.5) isLit = step(cycle, 10.0);
+    else if (vMeta.x > 0.5) isLit = step(10.0, cycle) * step(cycle, 12.0);
+    else isLit = step(12.0, cycle);
   } else {
     // East-West (Cross streets, with 0.5s all-red clearance)
-    if (vMeta.x > 1.5) active = step(12.5, cycle) * step(cycle, 21.5);
-    else if (vMeta.x > 0.5) active = step(21.5, cycle) * step(cycle, 23.5);
-    else active = max(step(cycle, 12.5), step(23.5, cycle));
+    if (vMeta.x > 1.5) isLit = step(12.5, cycle) * step(cycle, 21.5);
+    else if (vMeta.x > 0.5) isLit = step(21.5, cycle) * step(cycle, 23.5);
+    else isLit = max(step(cycle, 12.5), step(23.5, cycle));
   }
   vec3 baseCol = vMeta.x > 1.5
     ? vec3(0.08, 0.96, 0.44)
     : (vMeta.x > 0.5 ? vec3(1.0, 0.72, 0.08) : vec3(1.0, 0.16, 0.12));
   float boost = mix(1.15, 2.15, uLamps);
-  vec3 col = baseCol * mix(0.07, boost, active);
+  vec3 col = baseCol * mix(0.07, boost, isLit);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;

@@ -1169,6 +1169,7 @@ export function buildCityFoliage(
     uniforms: sharedUniforms,
     vertexShader: BARK_VERTEX,
     fragmentShader: BARK_FRAGMENT,
+    vertexColors: true,
     side: THREE.FrontSide,
   });
   const barkMesh = new THREE.Mesh(barkGeo, barkMat);
@@ -1182,6 +1183,7 @@ export function buildCityFoliage(
     },
     vertexShader: LEAF_VERTEX,
     fragmentShader: LEAF_FRAGMENT,
+    vertexColors: true,
     side: THREE.DoubleSide,
   });
   const leafMesh = new THREE.Mesh(leafGeo, leafMat);
