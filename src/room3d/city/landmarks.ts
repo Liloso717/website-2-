@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { signTexture } from './buildTransit';
 import { buildCentennialPark } from './centennial';
+import { buildCivicLandmarks } from './civicLandmarks';
 import { buildLockerRoom } from './lockerRoom';
 import { buildNashvilleYards } from './nashvilleYards';
 import type { Spot } from './river';
@@ -543,6 +544,7 @@ export function buildLandmarks(town: Town) {
   bicentennialMall(town);
   songTellerHotel(town);
   printersAlley(town);
+  buildCivicLandmarks(town);
 }
 
 /** Canvas signs, the way the transit signs are made: one draw call each.
@@ -582,6 +584,14 @@ export function buildLandmarkSigns(): THREE.Group {
   sign(['SongTeller', 'Dolly Parton Hotel'], 20, 63.65, 10.6, 343, '#7a1e4d', '#ffe3f0', -Math.PI / 2);
   sign(['Life of Many Colors', 'Dolly Parton Museum'], 17, 44, 9.6, 359.55, '#7a1e4d', '#ffe3f0', 0);
   sign(['Jolene’s', 'Rooftop Lounge'], 15, 63.55, 42.3, 339, '#7a1e4d', '#ffe3f0', -Math.PI / 2);
+  // Civic landmarks: War Memorial facing Legislative Plaza (+out),
+  // Symphony and Music City Center facing +right, Municipal Auditorium
+  // facing 4th Ave (+out), Farmers' Market facing Rosa L. Parks (+right)
+  sign(['WAR MEMORIAL', '301 6th Ave N · Legislative Plaza'], 24, 579, 18.2, 589.2, '#2a3138', '#f4e2b8', 0);
+  sign(['SCHERMERHORN', 'Symphony Center · 1 Symphony Place'], 22, -62.8, 18.4, 409, '#2a2118', '#f4e2b8', -Math.PI / 2);
+  sign(['MUSIC CITY CENTER', '201 Rep. John Lewis Way S'], 34, -168.6, 20, 600, '#101820', '#bfe8ea', -Math.PI / 2);
+  sign(['MUNICIPAL AUDITORIUM', '417 4th Ave N'], 26, 345, 9, 440.3, '#1a0d2e', '#ffbe44', 0);
+  sign(["NASHVILLE FARMERS' MARKET", '900 Rosa L. Parks Blvd'], 26, 613.4, 8.2, 799, '#1e4d3a', '#f4f6f8', -Math.PI / 2);
   // Printer's Alley overhead neon arch signs on both front/back faces of each 3D marquee box
   for (const archR of [158.6, 219.4]) {
     sign(["PRINTER'S ALLEY", 'Historic Blues & Jazz District'], 9.6, archR - 0.11, 7.32, 331, '#1a0d2e', '#ffbe44', Math.PI / 2, false);

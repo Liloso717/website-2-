@@ -7,6 +7,7 @@ import { DEEPER } from './houseSize';
 import { crossing, JEFFERSON, river, type Spot } from './city/river';
 import { CENTENNIAL_PARK, inCentennialPark, inLakeWatauga, parthenonGroundY } from './city/centennialData';
 import { inLockerRoom } from './city/lockerRoomData';
+import { civicGroundY, inCivicGrounds } from './city/civicData';
 import { inNashvilleYards, NASHVILLE_YARDS } from './city/nashvilleYardsData';
 import {
   HIGHWAY_RAMPS,
@@ -219,6 +220,8 @@ export const CITY_SUPERBLOCKS: CityRegion[] = [
   { r0: 864, r1: 1460, o0: -520, o1: -108 }, // BNA Airport terminal, garages, and airfield
   { ...CENTENNIAL_PARK }, // Centennial Park: lawn, lake and Parthenon, streets round it
   { ...NASHVILLE_YARDS }, // Nashville Yards: towers and plaza, streets round it
+  { r0: -100, r1: -56, o0: 381, o1: 437 }, // Schermerhorn Symphony Center (crosses Demonbreun)
+  { r0: -241, r1: -166, o0: 545, o1: 655 }, // Music City Center (crosses 5th Ave; plaza + KVB stay open)
 ];
 
 export function inCitySuperblock(r: number, o: number, pad = 0): boolean {
@@ -310,6 +313,9 @@ export function isCityWalkable(x: number, z: number, margin = 0): boolean {
   // The Locker Room lot, walkway and sidewalk are for walking; the
   // building and parked cars stay solid through the collider list
   if (inLockerRoom(r, o, -margin)) return true;
+  // Civic landmark plazas, steps and market aisles are for walking;
+  // the buildings and stalls stay solid through the collider list
+  if (inCivicGrounds(r, o, -margin)) return true;
   // The river stops him at the bank. Only a bridge deck carries him over:
   // streets and connectors that clip the shoreline never put him on water.
   if (river(r, o).shore < 0.5 && !onBridgeDeck(r, o)) return false;
@@ -562,12 +568,14 @@ export function cityGroundY(x: number, z: number, currentY?: number): number {
   }
 
   const parthenonY = parthenonGroundY(r, o);
+  const civicY = civicGroundY(r, o);
   const route = highwayDistance(r, o);
   const ramp = rampDistance(r, o);
   const routeY = route.route && route.dist <= route.route.half ? route.y : null;
   const rampY = ramp.ramp && ramp.dist <= ramp.ramp.half ? ramp.y : null;
 
   if (currentY === undefined) {
+    if (civicY !== null) return CITY_STREET_Y + civicY;
     if (parthenonY !== null) return CITY_STREET_Y + parthenonY;
     if (bridgeRise > 0) return CITY_STREET_Y + bridgeRise;
     const deckY = Math.max(routeY ?? 0, rampY ?? 0);
@@ -580,10 +588,14 @@ export function cityGroundY(x: number, z: number, currentY?: number): number {
   if (parthenonY !== null && currentY > parthenonY - 0.62 && currentY < parthenonY + 2.5) {
     return CITY_STREET_Y + parthenonY;
   }
+  if (civicY !== null && currentY > civicY - 0.62 && currentY < civicY + 2.5) {
+    return CITY_STREET_Y + civicY;
+  }
   // Stacked surfaces: street always counts (so a street-level car pushed
   // under a deck never pops up onto it), plus every deck covering the point
   const candidates = [0];
   if (parthenonY !== null) candidates.push(parthenonY);
+  if (civicY !== null) candidates.push(civicY);
   if (bridgeRise > 0) candidates.push(bridgeRise);
   if (routeY !== null) candidates.push(routeY);
   if (rampY !== null) candidates.push(rampY);

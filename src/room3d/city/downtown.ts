@@ -316,36 +316,162 @@ function brickRow(town: Town, rand: () => number, from: number, to: number, out:
   }
 }
 
-/** Broadway from First to Fifth: honky-tonks down both sides, every one with its signs hung out over the street */
+/**
+ * The honky-tonk bar look Mike asked for: whole buildings painted the
+ * signature colors — a full ORANGE bar building and a full PURPLE bar
+ * building, with teal, pink, red, black, white and brick around them.
+ * Multi-story, big lit windows, balconies, awnings, rooftop terraces
+ * with string lights, neon trim and blade signs. NO artist names, NO
+ * real bar names anywhere — just the look and color; the generic neon
+ * marquees in buildStreetscape carry the words.
+ */
+const BAR_COLORS = [
+  0xe86a17, // orange
+  0x8f5a44, // brick
+  0x1f7a72, // teal
+  0x6d2fa0, // purple
+  0xd94f7a, // pink
+  0x232326, // black
+  0xe8e2d4, // white
+  0xa62b25, // red
+  0x7c4636, // brick
+  0x2a5f9e, // blue
+];
+const ORANGE_BAR = 0xe86a17;
+const PURPLE_BAR = 0x6d2fa0;
+
+/** One painted bar building: facade on the `face` plane, body behind it */
+function barBuilding(
+  town: Town,
+  rand: () => number,
+  tone: number,
+  /** Centre of the building */
+  r: number,
+  o: number,
+  /** Size across the street front / depth back from it, front axis */
+  front: number,
+  deep: number,
+  h: number,
+  /** Which way the front faces: 'r' faces -right/+right street, 'o' faces the avenue */
+  axis: 'r' | 'o',
+  faceSign: 1 | -1
+) {
+  const neon = NEONS[Math.floor(rand() * NEONS.length)];
+  const neon2 = NEONS[Math.floor(rand() * NEONS.length)];
+  const w = axis === 'r' ? deep : front;
+  const d = axis === 'r' ? front : deep;
+  // The whole building painted its color, windows punched in
+  town.box(r, o, w, d, 0, h, { tone, bay: 2.6, floor: 4.2 }, { roof: 0x3a3a3e });
+  // Cornice band in a lighter shade of the same color family
+  town.box(r, o, w + 0.7, d + 0.7, h - 1.1, h - 0.3, { tone: 0xf2ead8, kind: SOLID, glow: 0.3 });
+  const faceR = axis === 'r' ? r + faceSign * (deep / 2) : r;
+  const faceO = axis === 'o' ? o + faceSign * (deep / 2) : o;
+  const along = (t: number): [number, number] =>
+    axis === 'r' ? [faceR, o + t] : [r + t, faceO];
+  const out = (dist: number): [number, number] =>
+    axis === 'r' ? [faceSign * dist, 0] : [0, faceSign * dist];
+  const put = (t: number, dist: number, sizeAlong: number, thick: number, y0: number, y1: number, skin: Skin) => {
+    const [ar, ao] = along(t);
+    const [dr, do_] = out(dist);
+    town.box(ar + dr, ao + do_, axis === 'r' ? thick : sizeAlong, axis === 'r' ? sizeAlong : thick, y0, y1, skin);
+  };
+  // Big lit ground-floor windows and doors, open to the sidewalk
+  put(0, 0.35, front - 2.2, 0.7, 0.3, 3.4, { tone: 0xffd9a0, kind: LIGHT });
+  // Awning over the sidewalk in the neon color
+  put(0, 1.5, front - 1.6, 3, 3.55, 3.95, { tone: neon, kind: SOLID, glow: 0.5 });
+  // Neon trim lines up the facade edges and across the top
+  put(-front / 2 + 0.4, 0.3, 0.55, 0.6, 0.3, h - 0.3, { tone: neon, kind: NEON });
+  put(front / 2 - 0.4, 0.3, 0.55, 0.6, 0.3, h - 0.3, { tone: neon2, kind: NEON });
+  put(0, 0.3, front - 0.6, 0.6, h - 1.7, h - 1.15, { tone: neon, kind: NEON });
+  // Balcony on the second floor with a neon rail
+  if (h > 11) {
+    put(0, 1.1, front - 2.6, 2.2, 6.9, 7.25, { tone: 0x2a2a2e, kind: SOLID });
+    put(0, 2.1, front - 2.6, 0.28, 7.25, 8.25, { tone: neon2, kind: NEON });
+  }
+  // Rooftop terrace: deck, rail, string-light bulbs, a lit canopy
+  town.box(r, o, w - 3, d - 3, h, h + 0.35, { tone: 0x8a6a4a, kind: SOLID });
+  put(0, -1.2, front - 3, 0.3, h + 0.35, h + 1.5, { tone: neon, kind: NEON });
+  const bulbs = Math.max(3, Math.floor(front / 2.4));
+  for (let i = 0; i < bulbs; i += 1) {
+    const t = -front / 2 + 1.6 + (i * (front - 3.2)) / Math.max(1, bulbs - 1);
+    put(t, -1.2, 0.42, 0.42, h + 2.5 - Math.sin((i / Math.max(1, bulbs - 1)) * Math.PI) * 0.5, h + 2.92 - Math.sin((i / Math.max(1, bulbs - 1)) * Math.PI) * 0.5, { tone: 0xffd9a0, kind: LIGHT });
+  }
+  town.box(r, o, Math.min(w - 6, 12), Math.min(d - 6, 12), h + 2.7, h + 3.05, { tone: neon2, kind: SOLID, glow: 0.45 }, { under: true });
+  // Blade sign standing edge-on to the street, plus a round guitar-ish disc
+  const reach = 2.4 + rand() * 1.4;
+  put(-front / 2 + 1.8, reach / 2 + 0.3, 0.7, reach, 4.8, 4.8 + 5 + rand() * 5.5, { tone: neon, kind: NEON });
+  if (rand() > 0.4) {
+    const [gr, go] = along(front / 2 - 2.6);
+    const [dr, do_] = out(1.9);
+    town.round(gr + dr, go + do_, axis === 'r' ? 0.5 : 1.9, axis === 'r' ? 1.9 : 0.5, h - 2.2, h + 1.6, { tone: neon2, kind: NEON }, { sides: 12 });
+  }
+}
+
+/** Broadway from First to Fifth: painted honky-tonk bars down both sides */
 function broadway(town: Town, rand: () => number) {
   const { right, half, from } = BROADWAY;
+  let orangeDone = false;
+  let purpleDone = false;
+  let count = 0;
   [-1, 1].forEach((side) => {
     for (let o = from + 4; o < 516; ) {
-      const d = 9 + rand() * 8;
+      const d = 11 + rand() * 7;
       const mid = o + d / 2;
       const crossStreet = [214, 292, 370, 448, 526].some((s) => o < s + 10 && o + d > s - 10);
       const walkBridge = side < 0 && o < 236 && o + d > 220;
       const ryman = side > 0 && o + d > 456;
       if (!crossStreet && !walkBridge && !ryman) {
-        const h = 9.5 + rand() * 8;
+        // The two buildings Mike named: a full orange bar on the south
+        // side by 2nd Ave, a full purple bar on the north side by 3rd,
+        // both tall so they read from down the street
+        let tone = BAR_COLORS[count % BAR_COLORS.length];
+        let h = 10.5 + rand() * 7;
+        if (side < 0 && !orangeDone && o > 292) {
+          tone = ORANGE_BAR;
+          h = 18.5;
+          orangeDone = true;
+        } else if (side > 0 && !purpleDone && o > 370) {
+          tone = PURPLE_BAR;
+          h = 18.5;
+          purpleDone = true;
+        }
+        count += 1;
         const deep = side > 0 ? 24 : 34;
         const edge = right + side * half;
-        town.box(edge + (side * deep) / 2, mid, deep, d - 0.5, 0, h, { tone: BRICKS[Math.floor(rand() * BRICKS.length)], bay: 2.6, floor: 4.2 }, { roof: 0x77736c });
-        // The party's on the roof as well
-        town.box(edge + side * 5, mid, 9, d - 2.4, h + 2.6, h + 3, { tone: 0xffcf7a, kind: LIGHT }, { under: true });
-        const hang = () => NEONS[Math.floor(rand() * NEONS.length)];
-        // Signs stand edge on to the shop, so they face you all the way up the street
-        const reach = 2.2 + rand() * 1.6;
-        const y = 4.6 + rand() * 1.6;
-        town.box(edge - side * (reach / 2 + 0.3), o + 1.6, reach, 0.7, y, y + 5 + rand() * 6.5, { tone: hang(), kind: NEON });
-        const low = 1.8 + rand() * 1.4;
-        town.box(edge - side * (low / 2 + 0.2), mid + 1, low, 0.7, 3.6, 5.4 + rand() * 2.2, { tone: hang(), kind: NEON });
-        if (rand() > 0.55) town.round(edge - side * 2.1, mid + 2.4, 1.7, 0.5, h - 1, h + 2.4, { tone: hang(), kind: NEON }, { sides: 10 });
-        town.box(edge - side * 0.3, mid, 0.6, d - 1.4, 3.1, 4, { tone: hang(), kind: NEON });
+        barBuilding(town, rand, tone, edge + (side * deep) / 2, mid, d - 0.5, deep, h, 'r', side < 0 ? 1 : -1);
       }
       o += d;
     }
   });
+}
+
+/**
+ * 2nd Ave at Broadway: the same painted bar row turning the corner up
+ * 2nd Ave (o 292) between Commerce and Union — orange and purple
+ * facing each other across the avenue, signature colors around them.
+ * East side backs onto the Commerce brick row and the Courthouse;
+ * west side stops at Printer's Alley.
+ */
+function secondAveBars(town: Town, rand: () => number) {
+  const rows: { r0: number; r1: number; o: number; deep: number; face: 1 | -1; tone: number; h: number }[] = [
+    // West side of 2nd Ave (fronts face +out onto the avenue)
+    { r0: 84, r1: 102, o: 308, deep: 32, face: -1, tone: ORANGE_BAR, h: 17.5 },
+    { r0: 104, r1: 122, o: 308, deep: 32, face: -1, tone: 0xd94f7a, h: 14 },
+    { r0: 124, r1: 142, o: 308, deep: 32, face: -1, tone: 0x232326, h: 15.5 },
+    // East side of 2nd Ave (fronts face -out onto the avenue)
+    { r0: 84, r1: 102, o: 275, deep: 34, face: 1, tone: PURPLE_BAR, h: 17.5 },
+    { r0: 104, r1: 122, o: 275, deep: 34, face: 1, tone: 0x1f7a72, h: 13.5 },
+    { r0: 124, r1: 142, o: 275, deep: 34, face: 1, tone: 0x8f5a44, h: 15 },
+    // East side continuing past Church, shallow against the Courthouse
+    { r0: 162, r1: 180, o: 283, deep: 18, face: 1, tone: 0xa62b25, h: 14.5 },
+    { r0: 182, r1: 200, o: 283, deep: 18, face: 1, tone: 0xe8e2d4, h: 13 },
+    { r0: 202, r1: 216, o: 283, deep: 18, face: 1, tone: 0x2a5f9e, h: 16 },
+  ];
+  for (const b of rows) {
+    barBuilding(town, rand, b.tone, (b.r0 + b.r1) / 2, b.o, b.r1 - b.r0 - 0.5, b.deep, b.h, 'o', b.face);
+  }
+  town.grounds.push([113, 292, 36, 42]);
+  town.grounds.push([189, 283, 30, 14]);
 }
 
 /** Where Fifth meets Broadway: the corner screens and two towers on one side, the arena on the other, and the Ryman */
@@ -457,6 +583,7 @@ export function buildDowntown(town: Town, rand: () => number) {
   library(town, 267, 409, 0);
   churchStreet(town);
   broadway(town, rand);
+  secondAveBars(town, rand);
   fifthAndBroad(town);
   brickRow(town, rand, 6, 61, 226, [14, 23]);
   brickRow(town, rand, 83, 138, 226, [14, 23]);
