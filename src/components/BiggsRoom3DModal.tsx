@@ -2724,7 +2724,7 @@ export function BiggsRoom3DModal({
       {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
       <div
         className={`pointer-events-none fixed ${
-          activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-[54px] md:bottom-4'
+          activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-3 md:bottom-4'
         } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 px-2 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
         {activeAudioDevice === 'radio' && !isIpodWidgetExpanded && (

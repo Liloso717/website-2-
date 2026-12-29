@@ -399,7 +399,6 @@ export default function App() {
   const [ipodBringUpSeq, setIpodBringUpSeq] = useState(0);
   const [ipodExpandSeq, setIpodExpandSeq] = useState(0);
   const [ipodCollapseSeq, setIpodCollapseSeq] = useState(0);
-  const [roomAudioActive, setRoomAudioActive] = useState(false);
   const [roomPanelOpen, setRoomPanelOpen] = useState(false);
   const [ipodWidgetExpanded, setIpodWidgetExpanded] = useState(false);
   const [roomIpodModeRequest, setRoomIpodModeRequest] = useState<{
@@ -898,14 +897,14 @@ export default function App() {
     }
   }, [activeModal, siteSearchOpen, isPlaying, ipodExpandSeq, ipodBringUpSeq, ensureFullCatalogLoaded]);
 
-  // The Classic iPod lives in the 3D house only (Mike: no iPod widget on
-  // the home screen), so it loads when the house opens, never on home idle
+  // The Classic iPod full player only loads on demand when explicitly opened
+  // from Biggs's in-house iPod/Radio — no persistent floating mini-widget bar
   useEffect(() => {
     if (ipodDeferredReady) return;
-    if (ipodExpandSeq > 0 || activeModal === 'room') {
+    if (ipodExpandSeq > 0) {
       setIpodDeferredReady(true);
     }
-  }, [ipodDeferredReady, ipodExpandSeq, activeModal]);
+  }, [ipodDeferredReady, ipodExpandSeq]);
   const userPausedMusicRef = useRef(false);
   const userTappedPlayRef = useRef(false);
   const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(
@@ -5291,7 +5290,6 @@ export default function App() {
                     setRoomIpodModeRequest((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }));
                     setIpodCollapseSeq((s) => s + 1);
                   }}
-                  onRoomAudioActiveChange={setRoomAudioActive}
                   onFullPanelChange={setRoomPanelOpen}
                   isIpodWidgetExpanded={ipodWidgetExpanded}
                   memberHandle={listenerProfile?.handle}
@@ -5731,7 +5729,7 @@ export default function App() {
             isModalOpen={Boolean(activeModal)}
             isMusicModalOpen={activeModal === 'music'}
             isRoomModalOpen={activeModal === 'room'}
-            hideMiniBar={activeModal === 'room' && (roomAudioActive || roomPanelOpen)}
+            hideMiniBar={true}
             bringUpTrigger={ipodBringUpSeq}
             expandWidgetTrigger={ipodExpandSeq}
             collapseWidgetTrigger={ipodCollapseSeq}

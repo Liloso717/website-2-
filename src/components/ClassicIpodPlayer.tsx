@@ -3338,7 +3338,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
       )}
 
       {/* 2. FLOATING IPOD MINI-WIDGET BAR (Fixed to bottom of screen viewport, draggable on mobile & minimized desktop!) */}
-      {!(hideMiniBar && !isWidgetExpanded) && (
+      {!hideMiniBar && (
       <nav
         ref={miniBarRef}
         data-no-scrub
