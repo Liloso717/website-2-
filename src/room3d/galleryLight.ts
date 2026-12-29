@@ -24,6 +24,8 @@ export interface GalleryLamp {
 const LAMP_Y = 6.36;
 /** Where the big pictures hang along the new half of the museum's side wall */
 export const FRONT_PICTURES_Z = [0.62, 1.6, 2.58];
+/** The two left on that side wall, recentered either side of the middle slot */
+export const SIDE_PICTURES_Z = [1.11, 2.09];
 const back = (x: number, y: number, spread: number, power: number, fromX = x): GalleryLamp => ({
   from: [fromX, LAMP_Y, -2.4],
   to: [x, y, -3.61],
@@ -54,7 +56,7 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
     ([fromZ, z]): GalleryLamp => ({ from: [-1.95, LAMP_Y, fromZ], to: [-0.85, 5.2, z], spread: 0.32, power: 1.3, wall: 'side' })
   ),
   // Big pictures along the new half
-  ...FRONT_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })),
+  ...SIDE_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })),
   // The freestanding lookbook wall, lit from either side
   ...FRONT_PICTURES_Z.flatMap(
     (z): GalleryLamp[] => [

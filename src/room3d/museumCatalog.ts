@@ -26,7 +26,6 @@ import flameAirportUrl from '../assets/images/lookbook/flame-airport.webp';
 import blackWhiteUrl from '../assets/images/lookbook/black-white.webp';
 import figureUrl from '../assets/images/lookbook/figure.webp';
 import tigerHoodieUrl from '../assets/images/lookbook/tiger-hoodie.webp';
-import raceStandUrl from '../assets/images/lookbook/race-stand.webp';
 import snakeFurUrl from '../assets/images/lookbook/snake-fur.webp';
 import raceCrosswalkUrl from '../assets/images/lookbook/race-crosswalk.webp';
 import suitNecklaceUrl from '../assets/images/lookbook/suit-necklace.webp';
@@ -44,7 +43,7 @@ import onsetUrl from '../assets/images/villa_photo_onset.webp';
 import portraitUrl from '../assets/images/villa_photo_portrait.webp';
 import sessionUrl from '../assets/images/villa_photo_session.webp';
 import turntableUrl from '../assets/images/villa_photo_turntable.webp';
-import { FRONT_PICTURES_Z } from './galleryLight';
+import { FRONT_PICTURES_Z, SIDE_PICTURES_Z } from './galleryLight';
 import type { CameraPreset } from './types';
 
 export interface MuseumPhotoSpec {
@@ -101,11 +100,10 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
     at: [-4.02, 5.02, BACK_Z],
     turn: 0,
   },
-  // Along the side wall in the new half
+  // Along the side wall in the new half, recentered as a pair
   ...(
     [
       ['lookbook-tiger-hoodie', tigerHoodieUrl, 'Tiger Hoodie', 'W Club Lookbook'],
-      ['lookbook-race-stand', raceStandUrl, 'Race Day', 'W Club Lookbook'],
       ['lookbook-snake-fur', snakeFurUrl, 'Snake Print and Fur', 'W Club Lookbook'],
     ] as const
   ).map(
@@ -115,7 +113,7 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
       title,
       note,
       size: [0.78, 1.04],
-      at: [-0.85, 5.1, FRONT_PICTURES_Z[i]],
+      at: [-0.85, 5.1, SIDE_PICTURES_Z[i]],
       turn: -Math.PI / 2,
     })
   ),

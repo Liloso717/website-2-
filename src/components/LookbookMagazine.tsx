@@ -11,17 +11,13 @@ import creamBlue from '../assets/images/lookbook/cream-blue.webp';
 import creamWashed from '../assets/images/lookbook/cream-washed.webp';
 import creamWhite from '../assets/images/lookbook/cream-white.webp';
 import crew from '../assets/images/lookbook/crew.webp';
-import figureHat from '../assets/images/lookbook/figure-hat.webp';
 import figure from '../assets/images/lookbook/figure.webp';
 import flameAirport from '../assets/images/lookbook/flame-airport.webp';
 import flameBlue from '../assets/images/lookbook/flame-blue.webp';
 import flamePieces from '../assets/images/lookbook/flame-pieces.webp';
 import flamePortrait from '../assets/images/lookbook/flame-portrait.webp';
 import flameTurn from '../assets/images/lookbook/flame-turn.webp';
-import painting from '../assets/images/lookbook/painting.webp';
 import raceCrosswalk from '../assets/images/lookbook/race-crosswalk.webp';
-import raceStand from '../assets/images/lookbook/race-stand.webp';
-import raceWalk from '../assets/images/lookbook/race-walk.webp';
 import shortsGym from '../assets/images/lookbook/shorts-gym.webp';
 import shortsTan from '../assets/images/lookbook/shorts-tan.webp';
 import shortsTeal from '../assets/images/lookbook/shorts-teal.webp';
@@ -189,8 +185,6 @@ export function LookbookMagazine({ onClose, onOpenFanFits, onDressUp, onTurn }: 
     { page: <Photo src={snakeTee} alt="Biggs in a full-length white tee, snakeskin sleeves and snakeskin dice jeans" /> },
     { page: <Photo src={snakeFur} alt="Biggs with his arms out in a snakeskin fur coat and fur hat over a white jacket" /> },
     { page: <Photo src={raceCrosswalk} alt="Biggs in a racing jacket walking over a black and white crosswalk" label="Race Jacket" />, starts: 'Race Jacket' },
-    { page: <Photo src={raceStand} alt="Biggs standing in the racing jacket, black denim and a trucker cap" /> },
-    { page: <Photo src={raceWalk} alt="Biggs mid-step in the racing jacket, black denim and boots" /> },
     { page: <Photo src={blackWhite} alt="Biggs in a black long sleeve and white wide-leg jeans" label="Long sleeves" />, starts: 'Long Sleeves & Denim' },
     { page: <Photo src={creamWhite} alt="Biggs in a cream long sleeve and white wide-leg jeans" /> },
     { page: <Photo src={creamBlue} alt="Biggs in a cream long sleeve and blue baggy jeans" /> },
@@ -200,10 +194,8 @@ export function LookbookMagazine({ onClose, onOpenFanFits, onDressUp, onTurn }: 
     { page: <Photo src={shortsGym} alt="Biggs shirtless in tan shorts with a utility belt" /> },
     { page: <Photo src={tanShirt} alt="Biggs striding in a fedora, tan shirt, navy shorts and running shoes" /> },
     { page: <Photo src={figure} alt="Biggs as a jointed collectible figure in a white tank and teal tiger shorts" label="The figure" />, starts: 'Figures & Art' },
-    { page: <Photo src={figureHat} alt="Biggs as a jointed figure in a brown hat and tan slacks with a diamond pendant" /> },
     { page: <Photo src={suitNecklace} alt="Biggs as a jointed figure in a brown suit, beside the gold and diamond pendant he wears" /> },
     { page: <Framed src={suv} alt="Biggs in a brown suit leaning out of the window of a black and gold SUV" label="Suit up" /> },
-    { page: <Framed src={painting} alt="Painting of Biggs in a red robe and jeans, dribbling a basketball past a demon" label="Biggs Art" /> },
     { page: <div className="absolute inset-0 flex flex-col p-[6cqw]" style={{ background: PAPER, color: INK }}>
       <h3 className="font-extrabold uppercase text-[15cqw] leading-[0.86] tracking-[-0.04em]">Your turn</h3>
       <img
