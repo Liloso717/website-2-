@@ -522,7 +522,7 @@ export function freeRoamUnproject(view: FreeRoamView, w: number, h: number, px: 
 
 /** Label priority when names would collide (downtown is dense; the far-apart names win first) */
 const LABEL_PRIORITY = [
-  'bna', 'tennessee-state', 'fisk', 'jefferson', 'bicentennial-mall', 'sounds',
+  'bna', 'tennessee-state', 'fisk', 'locker-room', 'jefferson', 'bicentennial-mall', 'sounds',
   'old-stadium', 'new-stadium', 'capitol', 'campus', 'music-city-loop',
   'east-bank', 'interstate-loop', 'broadway', 'amphitheater', 'bridge', 'courthouse', 'batman',
   'arena', 'fifth', 'library', 'church', 'bus-station', 'wego-star',
@@ -650,6 +650,8 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
   ellipse([-395, 502], 16, 30, night ? '#164e63' : '#7dd3fc'); // Lake Watauga
   rect(-503, 486, -433, 518, night ? '#8a8272' : '#e9e2d0'); // The Parthenon
   rect(-280, 456, -140, 596, night ? '#1c2f3a' : '#d8e2da'); // Nashville Yards plaza
+  rect(1249, 1176, 1312, 1212, night ? '#2a2f36' : '#c9c9c2'); // The Locker Room lot on Buchanan
+  rect(1278, 1178, 1304, 1210, night ? '#3a2430' : '#8a6a72'); // the club building
   ellipse([312, -22], 102, 71, night ? '#1c2f52' : '#c7d2dc'); // Titans' old stadium
   ellipse([306, -304], 108, 82, night ? '#24365c' : '#d3dde6'); // Titans' new stadium
 
@@ -742,6 +744,8 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
     if (onScreen(bx, by, 70 * ui)) label('Broadway', bx - 10 * ui, by, streetFont, streetFill, { rotate: -Math.PI / 2 });
     const [jx, jy] = project([1008, 1180]);
     if (onScreen(jx, jy, 70 * ui)) label('Jefferson St', jx + 11 * ui, jy, streetFont, streetFill, { rotate: -Math.PI / 2 });
+    const [ux, uy] = project([1242, 1110]);
+    if (onScreen(ux, uy, 70 * ui)) label('Buchanan St', ux + 11 * ui, uy, streetFont, streetFill, { rotate: -Math.PI / 2 });
     const [mx, my] = project([845, -142]);
     if (onScreen(mx, my, 80 * ui)) {
       // Murfreesboro Pike runs down-right toward the airport

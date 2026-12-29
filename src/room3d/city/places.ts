@@ -47,6 +47,7 @@ export const CITY_PLACES: CityPlace[] = [
   { id: 'bicentennial-mall', name: 'Bicentennial Mall', note: 'The long green mall north from the Capitol steps, columns and all.', from: [700, 30, 952], to: [700, 22, 724], lens: 54 },
   { id: 'jefferson', name: 'Jefferson Street', note: 'Over the bridge and up through North Nashville.', from: [1008, 52, 812], to: [1008, 6, 980], lens: 54 },
   { id: 'fisk', name: 'Fisk University', note: 'Jubilee Hall, with its spire on the corner.', from: [1000, 44, 988], to: [1080, 17, 1082], lens: 50 },
+  { id: 'locker-room', name: 'The Locker Room', note: 'Sports bar & lounge at 2203 Buchanan St in North Nashville — DJs, weekend nights and free parking out front.', from: [1176, 36, 1106], to: [1291, 8, 1194], lens: 52 },
   { id: 'tennessee-state', name: 'Tennessee State', note: 'At the end of Jefferson Street, with the torch over it.', from: [1010, 56, 1300], to: [1004, 11, 1418], lens: 58 },
   { id: 'bna', name: 'BNA Airport', note: 'The terminal and its runways, out Murfreesboro Pike.', from: [760, 90, -40], to: [992, 14, -255], lens: 56 },
 ];

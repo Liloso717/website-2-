@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { signTexture } from './buildTransit';
 import { buildCentennialPark } from './centennial';
+import { buildLockerRoom } from './lockerRoom';
 import { buildNashvilleYards } from './nashvilleYards';
 import type { Spot } from './river';
 import { BANDS, GLASS, GREEN, LIGHT, NEON, POND, PUNCHED, SEATS, SOLID, oval, rounded, type Skin, type Town } from './town';
@@ -536,6 +537,7 @@ function printersAlley(town: Town) {
 export function buildLandmarks(town: Town) {
   buildCentennialPark(town);
   buildNashvilleYards(town);
+  buildLockerRoom(town);
   soundsStadium(town);
   courthouse(town);
   bicentennialMall(town);
@@ -570,6 +572,10 @@ export function buildLandmarkSigns(): THREE.Group {
   sign(['THE PINNACLE', 'Nashville Yards'], 20, -144.6, 66, 498, '#0d2b2e', '#bfe8ea', -Math.PI / 2);
   sign(['THE PINNACLE', 'Live at Nashville Yards'], 26, -208, 11, 458.8, '#1a0d2e', '#d8c8ff');
   sign(['BICENTENNIAL MALL', 'State Park'], 21, 700, 8.4, 693, '#1e4d3a', '#f4f6f8');
+  // The Locker Room on Buchanan: rooftop board facing the street (-r),
+  // then the Buchanan Street sign at the lot corner
+  sign(['THE LOCKER ROOM', 'Sports Bar & Lounge · 2203 Buchanan St'], 20, 1277.7, 9.5, 1194, '#160a12', '#ffd76b', Math.PI / 2);
+  sign(['BUCHANAN ST', '2203 · North Nashville'], 7.5, 1251.2, 4.1, 1178.5, '#14532d', '#f4f6f8', Math.PI / 2);
   // SongTeller: the big rooftop sign toward the river, then street level —
   // Commerce for the hotel, 3rd Ave for the museum, Jolene's over the terrace
   sign(['SONGTELLER', 'Dolly Parton'], 26, 48, 44.6, 319.55, '#7a1e4d', '#ffe3f0');
