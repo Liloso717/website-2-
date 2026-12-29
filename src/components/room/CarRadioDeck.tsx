@@ -44,6 +44,7 @@ export interface CarRadioDeckProps {
   };
   tunerOpen: boolean;
   onToggleTuner: () => void;
+  onOpenGps?: () => void;
 }
 
 const CarGlyph = ({ className = 'w-4 h-4' }: { className?: string }) => (
@@ -79,6 +80,7 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
   audio,
   tunerOpen,
   onToggleTuner,
+  onOpenGps,
 }: CarRadioDeckProps) {
   const { station, playing, starting, needsTap, failed } = useStation();
   const drawerId = useId();
@@ -252,6 +254,21 @@ export const CarRadioDeck = React.memo(function CarRadioDeck({
         </button>
 
         <span aria-hidden="true" className={`w-px h-5 shrink-0 ${dividerCls}`} />
+
+        {onOpenGps && (
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic?.(6);
+              onOpenGps();
+            }}
+            aria-label="Open GPS navigation and mini map"
+            title="GPS"
+            className={`min-h-[44px] min-w-[44px] px-2 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-all text-[11px] font-extrabold ${pillIdle}`}
+          >
+            GPS
+          </button>
+        )}
 
         {/* In-Car Radio Controls */}
         <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">

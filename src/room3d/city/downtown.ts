@@ -244,9 +244,11 @@ function library(town: Town, r: number, o: number, turn: number) {
   town.grounds.push([362, 344, 28, 24]);
 }
 
-/** The State Capitol, up on its hill */
+/** The State Capitol, up on its hill, with its grand steps and grounds */
 function capitol(town: Town, r: number, o: number) {
   const stone = 0xd5cdb8;
+  const pale: Skin = { tone: 0xe9e2d0, kind: SOLID, glow: 0.35 };
+  const steps: Skin = { tone: 0xcfc6b0, kind: SOLID, glow: 0.18 };
   town.round(r, o, 120, 96, 0, 20, { tone: 0x4c6b38, kind: GREEN }, { sides: 24, a2: 62, b2: 40, roof: { tone: 0x5a7a42, kind: GREEN } });
   town.box(r, o, 84, 42, 20, 24, { tone: stone, kind: SOLID, glow: 0.3 });
   town.box(r, o, 73, 33, 24, 40, { tone: stone, kind: RIBS, bay: 4, floor: 16 });
@@ -254,6 +256,50 @@ function capitol(town: Town, r: number, o: number) {
   town.box(r, o, 13, 13, 42, 60, { tone: stone, bay: 6, floor: 9, glow: 0 });
   town.round(r, o, 4.6, 4.6, 60, 74, { tone: 0xf2e6c8, kind: SOLID, glow: 1 }, { sides: 12 });
   town.round(r, o, 4.9, 4.9, 74, 82, { tone: stone, kind: SOLID, glow: 0.7 }, { sides: 12, a2: 0.5, b2: 0.5 });
+
+  // Portico columns on both fronts, under the gable
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 8; i += 1) {
+      town.round(r - 28 + i * 8, o + side * 18.6, 1.05, 1.05, 24, 39.6, pale, { sides: 10 });
+    }
+    town.box(r, o + side * 18.6, 66, 3.4, 39.6, 41, pale);
+    // A plaza on the plateau in front of each portico, flag poles at its corners
+    town.box(r, o + side * 27, 58, 13, 20, 20.45, steps);
+    for (const end of [-1, 1]) {
+      town.box(r + end * 25, o + side * 30, 0.35, 0.35, 20.4, 34, { tone: 0xc9ced1, kind: SOLID, glow: 0.4 });
+      town.box(r + end * 23.3, o + side * 30, 3.6, 0.18, 32.2, 33.9, { tone: end < 0 ? 0xb5202e : 0x1c2f52, kind: SOLID, glow: 0.3 });
+    }
+  }
+
+  // The grand steps down the north face to Bicentennial Mall, and a
+  // shorter flight down the south face. Each tread sits on the slope of
+  // the hill (plateau edge o 630 at 20 up, foot o 686 at street level).
+  const flight = (side: number, wide: number, count: number) => {
+    for (let k = 0; k < count; k += 1) {
+      const t = (k + 0.5) / count;
+      const at = o + side * (40 + 56 * t);
+      const y = 20 * (1 - t) + 0.7;
+      town.box(r, at, wide - k * 0.35, 56 / count + 1.2, 0, y, steps);
+    }
+    // Cheek walls and lamps down both sides of the flight
+    for (const end of [-1, 1]) {
+      town.beam([r + end * (wide / 2 + 0.8), 21.2, o + side * 39], [r + end * (wide / 2 + 0.8), 1.6, o + side * 97], 1.5, steps);
+      for (const t of [0.18, 0.5, 0.82]) {
+        const at = o + side * (40 + 56 * t);
+        const y = 20 * (1 - t) + 0.7;
+        town.box(r + end * (wide / 2 + 2.6), at, 0.3, 0.3, y - 1.4, y + 3.2, { tone: 0x2a3138, kind: SOLID });
+        town.box(r + end * (wide / 2 + 2.6), at, 0.85, 0.85, y + 3.2, y + 4.1, { tone: 0xffd9a0, kind: LIGHT });
+      }
+    }
+  };
+  flight(1, 38, 14);
+  flight(-1, 30, 14);
+  // Statues flanking the top of the north steps
+  for (const end of [-1, 1]) {
+    town.box(r + end * 23, o + 36, 3.2, 3.2, 20.4, 23.6, steps);
+    town.box(r + end * 23, o + 36, 1.5, 1.1, 23.6, 27.8, { tone: 0x6e7a72, kind: SOLID, glow: 0.25 });
+    town.round(r + end * 23, o + 36, 0.62, 0.62, 27.8, 29.2, { tone: 0x6e7a72, kind: SOLID, glow: 0.25 }, { sides: 8 });
+  }
 }
 
 /** Old brick warehouses with a pale trim, shoulder to shoulder */

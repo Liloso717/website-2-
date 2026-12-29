@@ -175,6 +175,8 @@ import { StationSlot } from './music/StationPlayer';
 import { useIpodColor } from '../utils/ipodColors';
 import { CLUB_STATIONS, pauseStation, playStation, stationNow, stepStation, useStation } from '../services/stationPlayer';
 import { CarRadioDeck } from './room/CarRadioDeck';
+import { CityMiniMap } from './room/CityMiniMap';
+import type { DriveHudState } from '../room3d/types';
 import { LibrarySheet } from './room/LibrarySheet';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
@@ -411,6 +413,8 @@ export function BiggsRoom3DModal({
   onSyncAudioModeRef.current = onSyncAudioMode;
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
   const [carRadioOpen, setCarRadioOpen] = useState(false);
+  const [gpsOpen, setGpsOpen] = useState(false);
+  const driveHudRef = useRef<DriveHudState | null>(null);
 
   useEffect(() => {
     onRoomAudioActiveChange?.(activeAudioDevice !== null);
@@ -1483,6 +1487,9 @@ export function BiggsRoom3DModal({
         setPlacesOpen(false);
         setBiggsMenu(at);
       },
+      onDriveHud: (hud) => {
+        driveHudRef.current = hud;
+      },
       onPromptUpdate: (prompt) => {
         const el = promptRef.current;
         if (el && prompt) el.style.transform = `translate3d(${prompt.x.toFixed(1)}px, ${prompt.y.toFixed(1)}px, 0)`;
@@ -2398,6 +2405,16 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
+      {snapshot.driving && !hudHidden && !isPanelOpen && (
+        <CityMiniMap
+          hudRef={driveHudRef}
+          expanded={gpsOpen}
+          onExpandedChange={setGpsOpen}
+          onPickDestination={(id) => controllerRef.current?.setNavDestination(id)}
+          onTriggerHaptic={onTriggerHaptic}
+        />
+      )}
+
       {/* WHAT HE CAN DO WHERE HE'S STANDING — sits right on the thing itself */}
       <div
         ref={promptRef}
@@ -3039,6 +3056,7 @@ export function BiggsRoom3DModal({
                 audio={audio}
                 tunerOpen={carRadioOpen}
                 onToggleTuner={() => setCarRadioOpen((open) => !open)}
+                onOpenGps={() => setGpsOpen(true)}
               />
             ) : (
               <VillaHudDock

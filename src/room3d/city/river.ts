@@ -33,7 +33,7 @@ export const RIVER_HALF = 65;
 export const WATER = -9;
 
 const STEPS = 78;
-const RIVER: Spot[] = new THREE.CatmullRomCurve3(
+export const RIVER_LINE: Spot[] = new THREE.CatmullRomCurve3(
   LINE.map(([r, o]) => new THREE.Vector3(r, 0, o)),
   false,
   'centripetal'
@@ -45,10 +45,10 @@ const RIVER: Spot[] = new THREE.CatmullRomCurve3(
 export function river(right: number, out: number): { shore: number; downtown: boolean } {
   let least = Infinity;
   let side = 0;
-  for (let i = 1; i < RIVER.length; i += 1) {
-    const [ar, ao] = RIVER[i - 1];
-    const dr = RIVER[i][0] - ar;
-    const d0 = RIVER[i][1] - ao;
+  for (let i = 1; i < RIVER_LINE.length; i += 1) {
+    const [ar, ao] = RIVER_LINE[i - 1];
+    const dr = RIVER_LINE[i][0] - ar;
+    const d0 = RIVER_LINE[i][1] - ao;
     const t = Math.min(1, Math.max(0, ((right - ar) * dr + (out - ao) * d0) / (dr * dr + d0 * d0)));
     const [er, eo] = [right - ar - dr * t, out - ao - d0 * t];
     const far = er * er + eo * eo;
@@ -62,9 +62,9 @@ export function river(right: number, out: number): { shore: number; downtown: bo
 
 /** The middle of the river as far along as `right` is, and which way is straight across to downtown */
 export function crossing(right: number): { at: Spot; across: Spot; along: Spot } {
-  const i = Math.max(1, RIVER.findIndex(([r]) => r <= right));
-  const [ar, ao] = RIVER[i - 1];
-  const [br, bo] = RIVER[i];
+  const i = Math.max(1, RIVER_LINE.findIndex(([r]) => r <= right));
+  const [ar, ao] = RIVER_LINE[i - 1];
+  const [br, bo] = RIVER_LINE[i];
   const t = (right - ar) / (br - ar);
   const long = Math.hypot(br - ar, bo - ao);
   const along: Spot = [(br - ar) / long, (bo - ao) / long];
@@ -74,9 +74,9 @@ export function crossing(right: number): { at: Spot; across: Spot; along: Spot }
 /** Both edges of the river, `inset` metres in from the water's edge */
 export function bank(downtown: boolean, inset: number): Spot[] {
   const side = downtown ? 1 : -1;
-  return RIVER.map(([r, o], i) => {
-    const [ar, ao] = RIVER[Math.max(0, i - 1)];
-    const [br, bo] = RIVER[Math.min(RIVER.length - 1, i + 1)];
+  return RIVER_LINE.map(([r, o], i) => {
+    const [ar, ao] = RIVER_LINE[Math.max(0, i - 1)];
+    const [br, bo] = RIVER_LINE[Math.min(RIVER_LINE.length - 1, i + 1)];
     const long = Math.hypot(br - ar, bo - ao);
     const away = side * (RIVER_HALF - inset);
     return [r + ((bo - ao) / long) * away, o - ((br - ar) / long) * away];

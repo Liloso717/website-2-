@@ -25,15 +25,18 @@ export const CITY_STREET_Y = -62;
 /** The car elevator platform in the garage, in vehicle state coordinates */
 export const ELEVATOR = { x: -9.28, z: 3.35, halfW: 1.9, halfD: 2.9 };
 
-const BLOCK = 78;
-const GRID_R = -6; // Broadway
-const GRID_O = 214;
+export const CITY_BLOCK = 78;
+const BLOCK = CITY_BLOCK;
+export const CITY_GRID_R = -6; // Broadway
+const GRID_R = CITY_GRID_R;
+export const CITY_GRID_O = 214;
+const GRID_O = CITY_GRID_O;
 const STREET_HALF = 8.5;
 
 export const toCity = (x: number, z: number): Spot => [-x, z - DEEPER];
 export const toState = (r: number, o: number): { x: number; z: number } => ({ x: -r, z: o + DEEPER });
 
-interface Segment {
+export interface CitySegment {
   a: Spot;
   b: Spot;
   half: number;
@@ -45,11 +48,11 @@ interface Segment {
   flat: number;
 }
 
-function bridge(a: Spot, b: Spot, half: number, deck: number, ramp: number, flat: number): Segment {
+function bridge(a: Spot, b: Spot, half: number, deck: number, ramp: number, flat: number): CitySegment {
   return { a, b, half, deck, ramp, flat };
 }
 
-function roadBridgeSegment(right: number, wide: number, way?: Spot): Segment {
+function roadBridgeSegment(right: number, wide: number, way?: Spot): CitySegment {
   const { at, across } = crossing(right);
   const dir = way ?? across;
   const reach = 112 + 80;
@@ -63,7 +66,7 @@ function roadBridgeSegment(right: number, wide: number, way?: Spot): Segment {
   );
 }
 
-function archSegment(): Segment {
+function archSegment(): CitySegment {
   const { at, across } = crossing(-214);
   const reach = 118 + 110;
   return bridge(
@@ -82,7 +85,7 @@ function archSegment(): Segment {
  * (city/bridges.ts roadway()), so the segment is stretched by the ramps and
  * the flat deck is the original half-span.
  */
-function walkingBridgeSegment(): Segment {
+function walkingBridgeSegment(): CitySegment {
   const a: Spot = [50, 26];
   const b: Spot = [-62, 228];
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -100,7 +103,7 @@ function walkingBridgeSegment(): Segment {
 }
 
 /** Every bridge a car can take, matching city/bridges.ts */
-export const CITY_BRIDGES: Segment[] = [
+export const CITY_BRIDGES: CitySegment[] = [
   walkingBridgeSegment(),
   archSegment(),
   roadBridgeSegment(418, 10),
@@ -109,7 +112,7 @@ export const CITY_BRIDGES: Segment[] = [
 ];
 
 /** Connectors the street grid doesn't draw: out of the elevator, along the riverfront */
-const CONNECTORS: Segment[] = [
+export const CITY_CONNECTORS: CitySegment[] = [
   // Tunnel out from under the garage, then north to the riverfront
   bridge([9.28, -6], [9.28, 24], 5, 0, 0, 0),
   // Riverfront drive, from the walking bridge foot east past the house tower
@@ -130,7 +133,7 @@ const CONNECTORS: Segment[] = [
   bridge([579, 109], [618, 58], 8, 0, 0, 0),
 ];
 
-function segmentDistance(r: number, o: number, seg: Segment): { dist: number; along: number; length: number } {
+function segmentDistance(r: number, o: number, seg: CitySegment): { dist: number; along: number; length: number } {
   const dr = seg.b[0] - seg.a[0];
   const d0 = seg.b[1] - seg.a[1];
   const length = Math.hypot(dr, d0);
@@ -145,7 +148,7 @@ const nearGridLine = (value: number, origin: number) => {
   return Math.abs(value - (origin + k * BLOCK));
 };
 
-interface Region {
+export interface CityRegion {
   r0: number;
   r1: number;
   o0: number;
@@ -153,11 +156,12 @@ interface Region {
 }
 
 /** Where the street grid is drivable. The river check keeps cars out of the water between bridges. */
-const REGIONS: Region[] = [
+export const CITY_REGIONS: CityRegion[] = [
   { r0: -440, r1: 660, o0: 186, o1: 1030 }, // downtown, the Capitol, the library
   { r0: -200, r1: 820, o0: -440, o1: 76 }, // East Bank, stadiums, under the house
   { r0: 420, r1: 980, o0: 76, o1: 580 }, // Oracle campus and the way to Jefferson
   { r0: 720, r1: 1300, o0: 700, o1: 1600 }, // North Nashville, Fisk, Tennessee State
+  { r0: 600, r1: 800, o0: 500, o1: 960 }, // the Capitol and Bicentennial Mall, east of the downtown grid's old edge
 ];
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -165,7 +169,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 function onGrid(r: number, o: number, margin: number): boolean {
-  if (!REGIONS.some((g) => r >= g.r0 && r <= g.r1 && o >= g.o0 && o <= g.o1)) return false;
+  if (!CITY_REGIONS.some((g) => r >= g.r0 && r <= g.r1 && o >= g.o0 && o <= g.o1)) return false;
   if (nearGridLine(r, GRID_R) > STREET_HALF - margin && nearGridLine(o, GRID_O) > STREET_HALF - margin) return false;
   return river(r, o).shore >= 10 - margin;
 }
@@ -174,7 +178,7 @@ function onGrid(r: number, o: number, margin: number): boolean {
 export function isCityDrivable(x: number, z: number, margin = 0): boolean {
   const [r, o] = toCity(x, z);
   if (onGrid(r, o, margin)) return true;
-  for (const seg of CONNECTORS) {
+  for (const seg of CITY_CONNECTORS) {
     if (segmentDistance(r, o, seg).dist <= seg.half - margin) return true;
   }
   for (const seg of CITY_BRIDGES) {
@@ -259,7 +263,7 @@ export function createCityBoundary(margin: number): DriveBoundary {
       }
     };
 
-    const considerSegment = (seg: Segment) => {
+    const considerSegment = (seg: CitySegment) => {
       const rad = seg.half - margin;
       if (rad <= 0) return;
       const dr = seg.b[0] - seg.a[0];
@@ -280,7 +284,7 @@ export function createCityBoundary(margin: number): DriveBoundary {
       }
     };
 
-    for (const seg of CONNECTORS) considerSegment(seg);
+    for (const seg of CITY_CONNECTORS) considerSegment(seg);
     for (const seg of CITY_BRIDGES) considerSegment(seg);
 
     if (streetHalf > 0) {
@@ -304,7 +308,7 @@ export function createCityBoundary(margin: number): DriveBoundary {
         }
       };
 
-      for (const g of REGIONS) {
+      for (const g of CITY_REGIONS) {
         const rMin = g.r0 + 1e-5;
         const rMax = g.r1 - 1e-5;
         const oMin = g.o0 + 1e-5;

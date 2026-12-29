@@ -7,8 +7,23 @@ import * as THREE from 'three';
 import { softBox } from './softBox';
 import { batchStatic, TAP_ONLY_LAYER } from './staticBatch';
 import { BODY, drawnSurface, fitText, HEADING, type DrawnSurface } from './wallPictures';
+import { drawMiniMap, type MiniMapCar } from './miniMapDraw';
+import { formatNavDistance, type NavRoute } from './cityNav';
 
 export type CarInteriorKind = 'Lifted Dually' | 'Maybach Two-Tone' | 'Turquoise Supercar';
+
+export interface CarNavScreenState {
+  route: NavRoute;
+  instruction: string;
+  instructionIn: number;
+  remaining: number;
+  turn: -1 | 0 | 1;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+  cars: MiniMapCar[];
+}
 
 export interface CarInteriorUpdateState {
   mph: number;
@@ -18,6 +33,8 @@ export interface CarInteriorUpdateState {
   stationColor?: string;
   radioPlaying: boolean;
   isNight: boolean;
+  /** GPS route for the centre screen, like a newer car's nav; null shows the radio */
+  nav?: CarNavScreenState | null;
 }
 
 export interface CarInteriorHandle {
@@ -674,6 +691,96 @@ function paintRadioScreen(
   });
 }
 
+
+/** Paints the centre screen as a GPS nav, like a newer car: map, route, next turn. */
+function paintNavScreen(
+  surf: DrawnSurface,
+  layout: InteriorLayout,
+  nav: CarNavScreenState,
+  stationName: string | null,
+  radioPlaying: boolean,
+  isNight: boolean
+) {
+  surf.paint((ctx, w, h) => {
+    // Map fills the screen, heading-up
+    drawMiniMap(ctx, w, h, {
+      x: nav.x,
+      z: nav.z,
+      y: nav.y,
+      yaw: nav.yaw,
+      route: nav.route,
+      cars: nav.cars,
+      night: isNight,
+      span: nav.y < -10 ? 340 : undefined,
+      labels: true,
+    });
+    // Next-turn banner across the top
+    ctx.fillStyle = isNight ? 'rgba(6,20,24,0.92)' : 'rgba(12,58,61,0.94)';
+    ctx.beginPath();
+    ctx.roundRect(8, 8, w - 16, 52, 12);
+    ctx.fill();
+    ctx.strokeStyle = layout.accentHex;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Turn arrow
+    ctx.save();
+    ctx.translate(38, 34);
+    ctx.strokeStyle = '#f4d482';
+    ctx.fillStyle = '#f4d482';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (nav.turn === 0) {
+      ctx.moveTo(0, 14);
+      ctx.lineTo(0, -10);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(-8, -6);
+      ctx.lineTo(8, -6);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const dir = nav.turn;
+      ctx.moveTo(-dir * 10, 14);
+      ctx.lineTo(-dir * 10, -4);
+      ctx.quadraticCurveTo(-dir * 10, -12, -dir * 2, -12);
+      ctx.lineTo(dir * 8, -12);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(dir * 17, -12);
+      ctx.lineTo(dir * 6, -19);
+      ctx.lineTo(dir * 6, -5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f4d482';
+    ctx.font = `800 17px ${BODY}`;
+    ctx.fillText(formatNavDistance(nav.instructionIn), 64, 24);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 19px ${HEADING}`;
+    ctx.fillText(fitText(ctx, nav.instruction, w - 150), 64, 45);
+    // Destination + radio strip along the bottom
+    ctx.fillStyle = isNight ? 'rgba(6,20,24,0.9)' : 'rgba(12,58,61,0.92)';
+    ctx.beginPath();
+    ctx.roundRect(8, h - 40, w - 16, 32, 10);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 15px ${BODY}`;
+    ctx.fillText(fitText(ctx, nav.route.destination.name, w - 190), 18, h - 24);
+    ctx.fillStyle = '#f4d482';
+    ctx.textAlign = 'right';
+    ctx.fillText(formatNavDistance(nav.remaining), w - 118, h - 24);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = `700 12px ${BODY}`;
+    ctx.fillText(radioPlaying && stationName ? `♪ ${fitText(ctx, stationName, 86)}` : 'GPS · 717', w - 16, h - 24);
+    ctx.textAlign = 'left';
+  });
+}
+
 /**
  * Builds a complete, bespoke 3D cockpit interior for one of the 3 drivable cars.
  * Every part stays strictly inside the car's exterior body/greenhouse envelope,
@@ -1306,10 +1413,15 @@ export function buildCarInterior(kind: CarInteriorKind): CarInteriorHandle {
       paintCluster(clusterSurface, kind, layout, roundedMph, quantRpm, gear, state.isNight);
     }
 
-    const radioKey = `${state.stationName ?? ''}|${state.stationDial ?? ''}|${state.stationColor ?? ''}|${state.radioPlaying ? 1 : 0}|${nightFlag}`;
+    const nav = state.nav ?? null;
+    const radioKey = nav
+      ? `nav|${nav.route.destination.id}|${nav.instruction}|${Math.round(nav.instructionIn / 10)}|${Math.round(nav.remaining / 25)}|${Math.round(nav.x / 6)}|${Math.round(nav.z / 6)}|${Math.round(nav.yaw / 0.12)}|${state.stationName ?? ''}|${state.radioPlaying ? 1 : 0}|${nightFlag}`
+      : `${state.stationName ?? ''}|${state.stationDial ?? ''}|${state.stationColor ?? ''}|${state.radioPlaying ? 1 : 0}|${nightFlag}`;
     if (radioKey !== lastRadioKey) {
       lastRadioKey = radioKey;
-      paintRadioScreen(
+      if (nav) {
+        paintNavScreen(radioSurface, layout, nav, state.stationName, state.radioPlaying, state.isNight);
+      } else paintRadioScreen(
         radioSurface,
         kind,
         layout,

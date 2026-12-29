@@ -28,7 +28,8 @@ export interface TransitHandle {
 
 const X = (r: number) => -r;
 
-function signTexture(lines: [string, string], bg = '#10151c', fg = '#f4f6f8'): THREE.CanvasTexture {
+/** A two-line sign on a canvas; long names shrink to fit instead of running off the edge */
+export function signTexture(lines: [string, string], bg = '#10151c', fg = '#f4f6f8'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 640;
   canvas.height = 200;
@@ -40,9 +41,14 @@ function signTexture(lines: [string, string], bg = '#10151c', fg = '#f4f6f8'): T
   ctx.strokeRect(10, 10, 620, 180);
   ctx.fillStyle = fg;
   ctx.textAlign = 'center';
-  ctx.font = '900 52px system-ui, sans-serif';
+  const fit = (text: string, weight: number, size: number) => {
+    ctx.font = `${weight} ${size}px system-ui, sans-serif`;
+    const wide = ctx.measureText(text).width;
+    if (wide > 588) ctx.font = `${weight} ${Math.floor((size * 588) / wide)}px system-ui, sans-serif`;
+  };
+  fit(lines[0], 900, 58);
   ctx.fillText(lines[0], 320, 88);
-  ctx.font = '700 34px system-ui, sans-serif';
+  fit(lines[1], 700, 36);
   ctx.fillText(lines[1], 320, 150);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -239,7 +245,16 @@ export function buildTransit(): TransitHandle {
   for (let i = 0; i < 9; i += 1) box(4.4, 8.5, 0.3, BUS[0] - 22 + i * 5.5, 5.2, BUS[1] - 17.1, 0x5f7d8c);
   box(58, 0.5, 15, BUS[0], 6.4, BUS[1] - 24.5, 0x2a3138); // bus canopy
   for (let i = 0; i < 7; i += 1) box(0.4, 6.4, 0.4, BUS[0] - 27 + i * 9, 3.2, BUS[1] - 31, 0x39424c);
-  sign(['ELIZABETH DUFF TRANSIT CENTER', 'WeGo Central · bus station'], 26, BUS[0], 16.8, BUS[1] - 17.6, Math.PI);
+  sign(['WeGo Central', 'Elizabeth Duff Transit Center'], 30, BUS[0], 16.8, BUS[1] - 17.6, Math.PI, '#0e5a6d');
+  // A fascia sign over the bus canopy and a totem at the corner, so it
+  // reads as the bus station from the street and from the house
+  sign(['WeGo', 'BUS STATION'], 17, BUS[0], 9.3, BUS[1] - 32.4, Math.PI, '#0e5a6d');
+  sign(['WeGo', 'Elizabeth Duff Transit Center'], 13, BUS[0] - 31, 7.6, BUS[1] - 34, Math.PI, '#0e5a6d');
+  // Painted bus bays under the canopy, and a glass waiting shelter
+  for (let i = 0; i < 5; i += 1) box(0.35, 0.06, 13, BUS[0] - 24 + i * 12, 0.05, BUS[1] - 24.5, 0xf4f6f8);
+  box(16, 0.3, 3.4, BUS[0] + 16, 3.4, BUS[1] - 34, 0x2a3138);
+  box(15.4, 2.6, 0.25, BUS[0] + 16, 1.7, BUS[1] - 32.5, 0x9fd4e8);
+  for (const dr of [-7.4, 7.4]) box(0.3, 3.4, 0.3, BUS[0] + 16 + dr, 1.7, BUS[1] - 35.3, 0x39424c);
   const bus = (r: number, o: number, color: number) => {
     box(11.5, 2.9, 2.9, r, 1.85, o, color);
     box(10.6, 1.05, 3.0, r, 2.55, o, 0x22303c);

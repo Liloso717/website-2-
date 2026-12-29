@@ -338,6 +338,26 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const sideDrive = shadowBox(0.9, 0.04, 11.1, cobblestoneMat, -7.15, 0.01, -4.6 + 5.55, false, true);
   group.add(driveway, sideDrive);
 
+  // A painted bay for each car on the forecourt, so the elevator platform
+  // is nobody's parking spot and the valet always has somewhere to put one
+  const bayLineMat = new THREE.MeshStandardMaterial({ color: 0xd8b15a, roughness: 0.6, emissive: 0x8a6a20, emissiveIntensity: 0.25 });
+  for (const bay of [
+    { x: -10.65, z: 11.1, yaw: 0.45 },
+    { x: -6.12, z: 10.32, yaw: 0.52 },
+    { x: 0.6, z: 10.75, yaw: 0.58 },
+  ]) {
+    const bayGroup = new THREE.Group();
+    bayGroup.position.set(bay.x, 0.045, bay.z);
+    bayGroup.rotation.y = bay.yaw;
+    for (const sx of [-1, 1]) {
+      const line = shadowBox(0.09, 0.012, 3.9, bayLineMat, sx * 0.98, 0, 0, false, true);
+      bayGroup.add(line);
+    }
+    const back = shadowBox(2.05, 0.012, 0.09, bayLineMat, 0, 0, -1.95, false, true);
+    bayGroup.add(back);
+    group.add(bayGroup);
+  }
+
   // Crushed limestone gravel bed hugging the front-right glass showroom
   const gravelBed = shadowBox(4.7, 0.055, 2.35, gravelMat, 3.6, 0.015, 2.95 + DEEPER, false, true);
   group.add(gravelBed);
