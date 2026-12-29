@@ -62,7 +62,6 @@ export default defineConfig(() => {
               { name: 'vendor-firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/, priority: 40 },
               { name: 'vendor-three', test: /node_modules[\\/]three[\\/]/, priority: 30 },
               { name: 'vendor-motion', test: /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/, priority: 20 },
-              { name: 'nashville-city', test: /src[\\/]room3d[\\/](buildSkyline|city[\\/](downtown|eastBank|northNashville|landmarks|bridges|town|board|build[A-Z]))/, priority: 15 },
               { name: 'apple-catalog', test: /src[\\/]data[\\/]appleMusicFullCatalog/, priority: 10 },
               { name: 'music-catalog', test: /src[\\/]data[\\/]soundcloudPlaylist/, priority: 10 },
             ],
