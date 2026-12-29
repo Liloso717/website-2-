@@ -122,7 +122,7 @@ export function HeroRunway({
         {/* Soft Directional Readability Scrim — direct GPU opacity update on scroll */}
         <div
           ref={heroScrimRef}
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%] bg-gradient-to-t from-black/78 via-black/32 to-transparent lg:inset-y-0 lg:right-auto lg:w-[46%] lg:h-full lg:bg-gradient-to-r lg:from-black/70 lg:via-black/24 to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[76%] sm:h-[52%] bg-gradient-to-t from-black/78 via-black/50 sm:via-black/32 to-transparent lg:inset-y-0 lg:right-auto lg:w-[46%] lg:h-full lg:bg-gradient-to-r lg:from-black/70 lg:via-black/24 to-transparent"
           style={{
             opacity: effectiveOpacity,
             willChange: 'opacity',
@@ -143,7 +143,7 @@ export function HeroRunway({
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-            className="mb-1.5 sm:mb-2 pointer-events-none select-none flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-mono tracking-[0.12em] text-[var(--scheme-accent-hover)]/90"
+            className="mb-1.5 sm:mb-2 pointer-events-none select-none flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-mono tracking-[0.12em] text-[var(--scheme-accent-hover)] [text-shadow:0_1px_2px_rgba(0,0,0,0.9),0_0_10px_rgba(0,0,0,0.75)]"
           >
             <span>Nashville · Rap &amp; Pop</span>
             <span className="text-white/40">·</span>
@@ -155,7 +155,7 @@ export function HeroRunway({
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.48, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-none select-none mb-2 text-white font-medium tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]"
+            className="pointer-events-none select-none mb-2 text-white font-medium tracking-tight [text-shadow:0_1px_3px_rgba(0,0,0,0.7),0_0_14px_rgba(0,0,0,0.6)]"
             style={{
               fontSize: 'clamp(21px, 5.4vw, 40px)',
               lineHeight: 1.12,
@@ -173,7 +173,7 @@ export function HeroRunway({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.46, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-            className="text-white/85 mb-3 sm:mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] max-w-[32ch]"
+            className="text-white/95 mb-3 sm:mb-5 [text-shadow:0_1px_2px_rgba(0,0,0,0.85),0_0_10px_rgba(0,0,0,0.7)] max-w-[32ch]"
             style={{
               fontSize: 'clamp(12px, 3vw, 15.5px)',
               lineHeight: 1.45,

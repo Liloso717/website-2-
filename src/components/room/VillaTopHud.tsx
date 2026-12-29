@@ -171,7 +171,7 @@ export const VillaTopHud = React.memo(function VillaTopHud({
           type="button"
           onClick={() => onOpenCareer('ladder')}
           title={`${careerTierId}-List · Level ${careerLevel} (${careerXpPct}% XP) · ${energyTooltip}`}
-          className={`relative min-h-[44px] sm:min-h-[32px] flex items-center gap-2 px-2.5 rounded-full transition-colors cursor-pointer shrink-0 ${pillIdle}`}
+          className={`relative min-h-[44px] sm:min-h-[32px] ${bagCount > 0 ? 'max-[400px]:hidden' : ''} flex items-center gap-2 px-2.5 max-[439px]:px-2 rounded-full transition-colors cursor-pointer shrink-0 ${pillIdle}`}
         >
           <span
             aria-hidden="true"
@@ -186,8 +186,8 @@ export const VillaTopHud = React.memo(function VillaTopHud({
           <span className="text-[11px] font-extrabold whitespace-nowrap tabular-nums">
             Lv{careerLevel}
           </span>
-          {/* Makes way for the bag on a phone. It's over his head as well */}
-          <span className={`${bagCount > 0 ? 'hidden sm:inline-flex' : 'inline-flex'} items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums`}>
+          {/* Makes way for the bag on a phone, and for the buttons on a narrow one. It's over his head as well */}
+          <span className={`${bagCount > 0 ? 'hidden sm:inline-flex' : 'inline-flex max-[400px]:hidden'} items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums`}>
             <Zap
               className={`w-3 h-3 fill-current shrink-0 ${
                 careerEnergy === 0 ? 'text-orange-500' : 'text-emerald-500'
@@ -225,14 +225,14 @@ export const VillaTopHud = React.memo(function VillaTopHud({
         <button
           type="button"
           onClick={() => onOpenCareer('jobs')}
-          className="min-h-[44px] sm:min-h-[32px] px-3 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-[11px] font-extrabold tracking-tight whitespace-nowrap transition-transform cursor-pointer shrink-0"
+          className="min-h-[44px] sm:min-h-[32px] px-3 max-[439px]:px-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-[11px] font-extrabold tracking-tight whitespace-nowrap transition-transform cursor-pointer shrink-0"
         >
           Quests
         </button>
       </div>
 
       {/* Right Utility Cluster: Walls Cutaway · Weather · Bag (conditional) · Zen Toggle · Close */}
-      <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+      <div className="pointer-events-auto flex items-center gap-1.5 max-[439px]:gap-1 shrink-0">
         <button
           type="button"
           onClick={onToggleCutaway}
@@ -244,8 +244,8 @@ export const VillaTopHud = React.memo(function VillaTopHud({
           }`}
         >
           <WallsGlyph open={cutaway} className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
-          {/* The longer label would run into Quests on a phone; the dark button already says it's on. On the narrowest ones, or next to the bag, there's only room for the picture */}
-          <span className={`whitespace-nowrap ${bagCount > 0 ? 'hidden sm:inline' : 'max-[385px]:hidden'}`}>
+          {/* The longer label would run into Quests on a phone; the dark button already says it's on. On most phones, or next to the bag, there's only room for the picture */}
+          <span className={`whitespace-nowrap ${bagCount > 0 ? 'hidden sm:inline' : 'max-[439px]:hidden'}`}>
             {cutaway && <span className="hidden sm:inline">No </span>}Walls
           </span>
         </button>
