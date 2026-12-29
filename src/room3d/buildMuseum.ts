@@ -135,7 +135,11 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     mesh.rotation.y = turn;
   };
   pane(3.3, -5.2, 1.0); // looks down into the tall hall
-  pane(DEEPER + 0.2, -3.5, 1.1 + DEEPER / 2, Math.PI / 2);
+  // The fun slide bursts through this pane on its way to the cereal bowl: a framed opening for it
+  pane(4.85, -3.5, 3.525, Math.PI / 2);
+  pane(0.35, -3.5, 7.125, Math.PI / 2);
+  box(0.1, 3.04, 0.09, mats.gold, -3.5, 5.08, 5.95);
+  box(0.1, 3.04, 0.09, mats.gold, -3.5, 5.08, 6.95);
   pane(2.75, -2.1, -0.3 + DEEPER);
   [-6.62, -5.85, -4.33, -3.5].forEach((x) => box(0.09, 3.04, 0.1, mats.black, x, 5.08, 1.0, walls));
   [2.55, 4.1, 5.65, 7.2].forEach((z) => box(0.1, 3.04, 0.09, mats.black, -3.5, 5.08, z, walls));

@@ -24,6 +24,9 @@ export type BiggsClipName =
   | 'useRadio'
   | 'dance'
   | 'walk'
+  | 'jog'
+  | 'slide'
+  | 'divePose'
   | 'climb'
   | 'sitFloor'
   | 'barSit'
@@ -1317,7 +1320,7 @@ export function buildBiggsCharacter(
   /** Puts the item where it belongs this moment, and his arm on it */
   const poseHandItem = (dt: number, elapsed: number) => {
     const busy = activeReach || heldProp || heldClothes || phoneOut || phoneStowing;
-    const clipFits = ['showroom', 'window', 'walk', 'climb', 'lounge', 'barSit', 'recline', 'feetUp', 'dance', 'holdUp', 'fitCheck'].includes(currentClip);
+    const clipFits = ['showroom', 'window', 'walk', 'jog', 'climb', 'lounge', 'barSit', 'recline', 'feetUp', 'dance', 'holdUp', 'fitCheck'].includes(currentClip);
     const wanted = !busy && clipFits ? handItem : null;
     if (wanted !== handShown && handIn <= 0.02) {
       if (handShown) handProps[handShown].visible = false;
@@ -1974,6 +1977,82 @@ export function buildBiggsCharacter(
     numTrack('ShinR.rotation[x]', [0, 0.18, 0.36, 0.54, 0.72], [0.32, 0.95, 0.85, 0.25, 0.32]),
   ]);
 
+  // 6B. JOG CYCLE (Faster and springier than the walk: bigger swing, bent elbows pumping,
+  // a forward lean and a real bounce between strides)
+  const clipJog = new THREE.AnimationClip('jog', 0.62, [
+    numTrack('Pelvis.position[y]', [0, 0.155, 0.31, 0.465, 0.62], [0.79, 0.885, 0.79, 0.885, 0.79]),
+    numTrack('Pelvis.rotation[x]', [0, 0.62], [0.1, 0.1]),
+    numTrack('Torso.rotation[x]', [0, 0.62], [0.17, 0.17]),
+    numTrack('Torso.rotation[y]', [0, 0.155, 0.31, 0.465, 0.62], [0.14, 0, -0.14, 0, 0.14]),
+    numTrack('Head.rotation[y]', [0, 0.31, 0.62], [-0.04, 0.04, -0.04]),
+    numTrack('Head.rotation[x]', [0, 0.62], [-0.06, -0.06]),
+    // Elbows bent near ninety degrees, fists pumping cheek-to-pocket
+    numTrack('ArmL.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [0.72, 0.05, -0.78, 0.05, 0.72]),
+    numTrack('ArmL.rotation[z]', [0, 0.62], [0.14, 0.14]),
+    numTrack('ForearmL.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [-1.35, -1.05, -1.5, -1.05, -1.35]),
+    numTrack('ForearmL.rotation[z]', [0, 0.62], [-0.12, -0.12]),
+    numTrack('ArmR.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [-0.78, 0.05, 0.72, 0.05, -0.78]),
+    numTrack('ArmR.rotation[z]', [0, 0.62], [-0.14, -0.14]),
+    numTrack('ForearmR.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [-1.5, -1.05, -1.35, -1.05, -1.5]),
+    numTrack('ForearmR.rotation[z]', [0, 0.62], [0.12, 0.12]),
+    // Long strides with a proper knee drive and heel kick
+    numTrack('LegL.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [-0.92, -0.1, 0.72, 0.25, -0.92]),
+    numTrack('LegL.rotation[z]', [0, 0.62], [-0.02, -0.02]),
+    numTrack('ShinL.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [0.55, 0.3, 1.15, 1.35, 0.55]),
+    numTrack('LegR.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [0.72, 0.25, -0.92, -0.1, 0.72]),
+    numTrack('LegR.rotation[z]', [0, 0.62], [0.02, 0.02]),
+    numTrack('ShinR.rotation[x]', [0, 0.155, 0.31, 0.465, 0.62], [1.15, 1.35, 0.55, 0.3, 1.15]),
+  ]);
+
+  // 6C. FUN SLIDE (Seated, leaning back, legs out front, both hands up — held for the ride,
+  // with a little whoop bounce so he doesn't look frozen)
+  const clipSlide = new THREE.AnimationClip('slide', 1.1, [
+    numTrack('Pelvis.position[y]', [0, 0.28, 0.55, 0.83, 1.1], [0.17, 0.2, 0.16, 0.2, 0.17]),
+    numTrack('Pelvis.rotation[x]', [0, 1.1], [-0.32, -0.32]),
+    numTrack('Torso.rotation[x]', [0, 0.55, 1.1], [-0.3, -0.24, -0.3]),
+    numTrack('Torso.rotation[y]', [0, 0.55, 1.1], [-0.08, 0.08, -0.08]),
+    numTrack('Head.rotation[x]', [0, 0.55, 1.1], [0.34, 0.28, 0.34]),
+    numTrack('Head.rotation[y]', [0, 0.55, 1.1], [-0.14, 0.14, -0.14]),
+    numTrack('ArmL.rotation[x]', [0, 0.28, 0.55, 0.83, 1.1], [-2.75, -2.6, -2.85, -2.6, -2.75]),
+    numTrack('ArmL.rotation[z]', [0, 1.1], [0.42, 0.42]),
+    numTrack('ForearmL.rotation[x]', [0, 0.55, 1.1], [-0.25, -0.45, -0.25]),
+    numTrack('ForearmL.rotation[z]', [0, 1.1], [0, 0]),
+    numTrack('ArmR.rotation[x]', [0, 0.28, 0.55, 0.83, 1.1], [-2.6, -2.85, -2.6, -2.85, -2.6]),
+    numTrack('ArmR.rotation[z]', [0, 1.1], [-0.42, -0.42]),
+    numTrack('ForearmR.rotation[x]', [0, 0.55, 1.1], [-0.45, -0.25, -0.45]),
+    numTrack('ForearmR.rotation[z]', [0, 1.1], [0, 0]),
+    numTrack('LegL.rotation[x]', [0, 0.55, 1.1], [-1.42, -1.36, -1.42]),
+    numTrack('LegL.rotation[z]', [0, 1.1], [-0.09, -0.09]),
+    numTrack('ShinL.rotation[x]', [0, 0.55, 1.1], [0.14, 0.24, 0.14]),
+    numTrack('LegR.rotation[x]', [0, 0.55, 1.1], [-1.36, -1.44, -1.36]),
+    numTrack('LegR.rotation[z]', [0, 1.1], [0.09, 0.09]),
+    numTrack('ShinR.rotation[x]', [0, 0.55, 1.1], [0.24, 0.12, 0.24]),
+  ]);
+
+  // 6D. CEREAL DIVE (Streamlined, arms overhead together, toes pointed — the launch off the lip)
+  const clipDivePose = new THREE.AnimationClip('divePose', 1.2, [
+    numTrack('Pelvis.position[y]', [0, 1.2], [0.84, 0.84]),
+    numTrack('Pelvis.rotation[x]', [0, 1.2], [0.06, 0.06]),
+    numTrack('Torso.rotation[x]', [0, 1.2], [0.1, 0.1]),
+    numTrack('Torso.rotation[y]', [0, 1.2], [0, 0]),
+    numTrack('Head.rotation[x]', [0, 1.2], [0.3, 0.3]),
+    numTrack('Head.rotation[y]', [0, 1.2], [0, 0]),
+    numTrack('ArmL.rotation[x]', [0, 1.2], [-3.05, -3.05]),
+    numTrack('ArmL.rotation[z]', [0, 1.2], [-0.06, -0.06]),
+    numTrack('ForearmL.rotation[x]', [0, 1.2], [-0.06, -0.06]),
+    numTrack('ForearmL.rotation[z]', [0, 1.2], [0, 0]),
+    numTrack('ArmR.rotation[x]', [0, 1.2], [-3.05, -3.05]),
+    numTrack('ArmR.rotation[z]', [0, 1.2], [0.06, 0.06]),
+    numTrack('ForearmR.rotation[x]', [0, 1.2], [-0.06, -0.06]),
+    numTrack('ForearmR.rotation[z]', [0, 1.2], [0, 0]),
+    numTrack('LegL.rotation[x]', [0, 1.2], [0.05, 0.05]),
+    numTrack('LegL.rotation[z]', [0, 1.2], [-0.03, -0.03]),
+    numTrack('ShinL.rotation[x]', [0, 1.2], [0.04, 0.04]),
+    numTrack('LegR.rotation[x]', [0, 1.2], [0.05, 0.05]),
+    numTrack('LegR.rotation[z]', [0, 1.2], [0.03, 0.03]),
+    numTrack('ShinR.rotation[x]', [0, 1.2], [0.04, 0.04]),
+  ]);
+
   // 7. SLEEP POSE (Lying horizontally on the loft bed with slow peaceful breathing)
   const clipSleep = new THREE.AnimationClip('sleep', 4.0, [
     numTrack('Pelvis.position[y]', [0, 2.0, 4.0], [0.5, 0.525, 0.5]),
@@ -2168,6 +2247,9 @@ export function buildBiggsCharacter(
     useRadio: mixer.clipAction(clipUseRadio),
     dance: mixer.clipAction(clipDance),
     walk: mixer.clipAction(clipWalk),
+    jog: mixer.clipAction(clipJog),
+    slide: mixer.clipAction(clipSlide),
+    divePose: mixer.clipAction(clipDivePose),
     climb: mixer.clipAction(clipClimb),
     sleep: mixer.clipAction(clipSleep),
     sitFloor: mixer.clipAction(clipSitFloor),
@@ -2328,7 +2410,7 @@ export function buildBiggsCharacter(
   let dynamicChainLag = 0;
 
   const setMotionHints = (speedRatio: number, turnRate = 0) => {
-    motionSpeedRatio = THREE.MathUtils.clamp(speedRatio, 0, 1.4);
+    motionSpeedRatio = THREE.MathUtils.clamp(speedRatio, 0, 2.1);
     motionTurnRate = THREE.MathUtils.clamp(turnRate, -6, 6);
   };
 
@@ -2462,7 +2544,7 @@ export function buildBiggsCharacter(
   };
 
   const applyReachAndQualityPose = (dt: number, elapsed: number, isSleeping: boolean) => {
-    const isMoving = currentClip === 'walk' || currentClip === 'climb';
+    const isMoving = currentClip === 'walk' || currentClip === 'jog' || currentClip === 'climb';
     const isPhoneActive = phoneOut || phoneStowing;
     const wantedPropReach =
       (heldProp || heldClothes) && heldGrip && (currentClip === 'holdUp' || (heldGrip.seated && currentClip === 'lounge') || phoneStowing || (isMoving && heldClothes)) ? 1 : 0;
@@ -2715,7 +2797,7 @@ export function buildBiggsCharacter(
     undoProceduralPose();
     snapshotProceduralBefore();
 
-    const isMoving = currentClip === 'walk' || currentClip === 'climb';
+    const isMoving = currentClip === 'walk' || currentClip === 'jog' || currentClip === 'climb';
     const isDancing = currentClip === 'dance';
     const musicGroove = isPlayingMusic && !isSleeping && !isMoving && !activeReach;
     const beatPhase = elapsed * 6.18; // ~118 BPM beat clock
@@ -2727,6 +2809,11 @@ export function buildBiggsCharacter(
       const targetScale = 0.52 + 0.56 * THREE.MathUtils.clamp(motionSpeedRatio, 0, 1.25);
       actions.walk.setEffectiveTimeScale(
         THREE.MathUtils.damp(actions.walk.getEffectiveTimeScale(), targetScale, 12, dt)
+      );
+    } else if (currentClip === 'jog') {
+      const targetScale = 0.72 + 0.34 * THREE.MathUtils.clamp(motionSpeedRatio - 1, 0, 1);
+      actions.jog.setEffectiveTimeScale(
+        THREE.MathUtils.damp(actions.jog.getEffectiveTimeScale(), targetScale, 12, dt)
       );
     } else if (currentClip === 'climb') {
       const targetScale = 0.6 + 0.45 * THREE.MathUtils.clamp(motionSpeedRatio, 0, 1.2);

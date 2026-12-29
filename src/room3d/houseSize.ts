@@ -141,3 +141,10 @@ export const CAVE_SCREEN = { x: -0.902, y: 1.62, z: 0.49, width: 1.28, height: 0
 
 /** The billboard, on the roof over the front of the shop */
 export const BILLBOARD = { x: 0.75, z: 0.35 + DEEPER, turn: -0.4 };
+
+/**
+ * The trap door in the roof by the front ledge: step on it and he falls onto the fun slide, which
+ * runs west over the tall hall (along the garage wall), loops back, and launches him into the
+ * cereal bowl. `stand` is where he stands to use it without stepping on it by accident.
+ */
+export const TRAP_DOOR = { x: -2.75, z: 6.55, half: 0.52, stand: { x: -1.85, z: 6.55 } };

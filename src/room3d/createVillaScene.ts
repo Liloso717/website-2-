@@ -69,7 +69,7 @@ import type { IpodColorTheme } from '../utils/ipodColors';
 import { LOFT_SOFA, SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL } from './houseSize';
+import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -317,6 +317,8 @@ export interface VillaSceneController {
   setPaused: (paused: boolean) => void;
   /** Walks Biggs by hand. x is right and y is up the screen, each -1 to 1. (0, 0) lets go. */
   setJoystick: (x: number, y: number) => void;
+  /** Hold to jog: faster than walking, with a jog. Shift does the same on a keyboard. */
+  setJogging: (on: boolean) => void;
   /** Switch between interior Driver POV and exterior Chase camera while driving. */
   setDriverPov: (on: boolean) => void;
   toggleDriverPov: () => void;
@@ -1798,6 +1800,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const pressedKeys = new Set<string>();
   /** Where the on-screen joystick is pushed */
   const joystick = { x: 0, y: 0 };
+  /** The JOG button held on screen; Shift on a keyboard does the same */
+  let jogButton = false;
+  const jogHeld = () => jogButton || pressedKeys.has('ShiftLeft') || pressedKeys.has('ShiftRight');
+  /** Walk and jog top speeds on foot in the house, and loose in Nashville */
+  const WALK_TOP = 2.15;
+  const JOG_TOP = 3.95;
+  const CITY_WALK_TOP = 3.4;
+  const CITY_JOG_TOP = 5.7;
   /** The joystick is moving him, so the view follows along */
   let steering = false;
   // Driving: the vehicle he's in, if any, and every vehicle he can take
@@ -1939,7 +1949,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** What he's doing on it: `step` counts through its moves, then stays at the end */
   let act: { set: StudioSet; step: number; t: number; from: THREE.Vector3; fromYaw: number; since: number; /** How far down the river */ drifted?: number } | null = null;
   /** On the roof and on his feet, free to walk about: where he's been sent, if anywhere, and whether he sits down there */
-  let roofWalk: { route: NavPoint[]; then: 'stand' | 'sit' | 'ledge' | 'bar' | 'scope' } | null = null;
+  let roofWalk: { route: NavPoint[]; then: 'stand' | 'sit' | 'ledge' | 'bar' | 'scope' | 'slide' } | null = null;
   /** Sitting on the front edge of the roof, not the sofa */
   let onLedge = false;
   /** What he does once he's up the steps */
@@ -3286,7 +3296,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   }
 
-  function walkRoofTo(spot: NavPoint, then: 'stand' | 'sit' | 'ledge' | 'bar' | 'scope' = 'stand') {
+  function walkRoofTo(spot: NavPoint, then: 'stand' | 'sit' | 'ledge' | 'bar' | 'scope' | 'slide' = 'stand') {
     const offSeat = seat?.spot.from;
     seat = seatNext = null;
     satDown = false;
@@ -3312,7 +3322,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const { x, z } = roofWalk.route[0];
     const last = roofWalk.route.length === 1;
     const gap = Math.hypot(x - root.position.x, z - root.position.z);
-    const step = (last ? THREE.MathUtils.clamp(gap * 4, 0.7, 2.15) : 2.15) * dt;
+    const roofTop = jogHeld() ? JOG_TOP : WALK_TOP;
+    const step = (last ? THREE.MathUtils.clamp(gap * 4, 0.7, roofTop) : roofTop) * dt;
     if (gap > step + 0.02) {
       const yaw = Math.atan2(x - root.position.x, z - root.position.z);
       root.position.x += Math.sin(yaw) * step;
@@ -3320,8 +3331,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       root.position.y = groundAt('roof', root.position.x, root.position.z);
       root.rotation.y += shortestAngleDelta(root.rotation.y, yaw) * Math.min(1, dt * 9.5);
       arrivalFacingY = root.rotation.y;
-      biggs.playClip('walk', 0.2);
-      biggs.setMotionHints(1, 0);
+      biggs.playClip(jogHeld() ? 'jog' : 'walk', 0.2);
+      biggs.setMotionHints(roofTop / WALK_TOP, 0);
       return;
     }
     root.position.set(x, groundAt('roof', x, z), z);
@@ -3338,6 +3349,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       act.fromYaw = root.rotation.y;
       biggs.playClip(moves[act.step].clip, 0.25);
       if (povMode === 'third-person') triggerCameraPreset(onLedge ? 'ledge' : 'roof');
+    } else if (roofWalk.then === 'slide') {
+      roofWalk = null;
+      startSlideRide();
+      return;
     } else {
       if (roofWalk.then === 'bar') arrivalFacingY = Math.PI / 2; // to the counter
       if (roofWalk.then === 'scope') arrivalFacingY = 0; // to the view
@@ -3621,6 +3636,204 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   }
 
+  // =========================================================
+  // TRAP DOOR FUN SLIDE: step on the door by the ledge, fall through,
+  // ride the chute over the tall hall, launch off the lip into the cereal.
+  // One state machine owns him for the whole ride; anything that sends him
+  // somewhere else (teleport, a tap, the stick home) cancels it cleanly.
+  // =========================================================
+  type SlidePhase = 'step' | 'drop' | 'ride' | 'dive' | 'settle';
+  let slideRide: {
+    phase: SlidePhase;
+    t: number;
+    gen: number;
+    from: THREE.Vector3;
+    fromYaw: number;
+    vel: THREE.Vector3;
+    splashed: boolean;
+  } | null = null;
+  let slideGen = 0;
+  let trapDoorOpen = 0;
+  const setTrapDoor = (open: number) => {
+    trapDoorOpen = THREE.MathUtils.clamp(open, 0, 1);
+    villa.funSlide.setDoor(trapDoorOpen);
+  };
+  const slidePoint = new THREE.Vector3();
+  const slideTangent = new THREE.Vector3();
+  const slidePrev = new THREE.Vector3();
+  const BOWL_LAND = new THREE.Vector3(BOWL.x, BOWL.milk - 0.55, BOWL.z);
+
+  function cancelSlideRide() {
+    if (!slideRide) return;
+    slideRide = null;
+    slideGen += 1;
+    biggs.root.rotation.x = 0;
+    biggs.root.rotation.z = 0;
+  }
+
+  function startSlideRide() {
+    if (slideRide || driving || cityWalk || elevator.phase !== 'idle') return;
+    if (!onRoof()) {
+      goToRoof('stand');
+      options.onToast?.("Trap door's up on the roof, by the ledge");
+      return;
+    }
+    if (activeAudioInteraction) applyAudioInteraction(null);
+    cancelPendingPickup();
+    releaseFolder();
+    releasePhone();
+    waypoints = [];
+    seat = seatNext = null;
+    satDown = false;
+    steering = false;
+    roofWalk = null;
+    onLedge = false;
+    slideRide = {
+      phase: 'step',
+      t: 0,
+      gen: ++slideGen,
+      from: biggs.root.position.clone(),
+      fromYaw: biggs.root.rotation.y,
+      vel: new THREE.Vector3(),
+      splashed: false,
+    };
+    biggs.playClip('walk', 0.18);
+    options.onToast?.('Trap door slide! 🛝');
+    emitStateSnapshot(true);
+  }
+
+  function updateSlideRide(dt: number) {
+    if (!slideRide) {
+      if (trapDoorOpen > 0) setTrapDoor(Math.max(0, trapDoorOpen - dt * 2.2));
+      return;
+    }
+    const ride = slideRide;
+    const { root } = biggs;
+    slidePrev.copy(root.position);
+    const curve = villa.funSlide.curve;
+
+    if (ride.phase === 'step') {
+      ride.t = Math.min(1, ride.t + dt / 0.5);
+      const k = ride.t * ride.t * (3 - 2 * ride.t);
+      root.position.lerpVectors(ride.from, slidePoint.set(TRAP_DOOR.x, ROOF.y, TRAP_DOOR.z), k);
+      root.rotation.y = ride.fromYaw + shortestAngleDelta(ride.fromYaw, -Math.PI / 2) * k;
+      arrivalFacingY = root.rotation.y;
+      setTrapDoor(THREE.MathUtils.smoothstep(ride.t, 0.55, 1));
+      biggs.setMotionHints(0.7, 0);
+      if (ride.t >= 1) {
+        ride.phase = 'drop';
+        ride.t = 0;
+        ride.from.copy(root.position);
+        currentFloor = 'downstairs';
+        biggs.playClip('slide', 0.16);
+      }
+    } else if (ride.phase === 'drop') {
+      ride.t = Math.min(1, ride.t + dt / 0.62);
+      const start = curve.getPointAt(0, slidePoint);
+      root.position.x = THREE.MathUtils.lerp(ride.from.x, start.x, ride.t);
+      root.position.z = THREE.MathUtils.lerp(ride.from.z, start.z, ride.t);
+      root.position.y = THREE.MathUtils.lerp(ride.from.y, start.y + 0.03, ride.t * ride.t);
+      root.rotation.x = THREE.MathUtils.damp(root.rotation.x, -0.34, 7, dt);
+      setTrapDoor(1 - THREE.MathUtils.smoothstep(ride.t, 0.3, 0.95));
+      biggs.setMotionHints(1.2, 0);
+      if (ride.t >= 1) {
+        ride.phase = 'ride';
+        ride.t = 0;
+      }
+    } else if (ride.phase === 'ride') {
+      const seconds = 3.6;
+      ride.t = Math.min(1, ride.t + dt / seconds);
+      // Slow off the drop, faster and faster to the lip
+      const u = 0.25 * ride.t + 0.75 * ride.t * ride.t;
+      curve.getPointAt(u, slidePoint);
+      curve.getTangentAt(u, slideTangent);
+      root.position.copy(slidePoint);
+      root.position.y += 0.03;
+      const yaw = Math.atan2(slideTangent.x, slideTangent.z);
+      const turn = shortestAngleDelta(root.rotation.y, yaw) * Math.min(1, dt * 10);
+      root.rotation.y += turn;
+      arrivalFacingY = root.rotation.y;
+      const slope = Math.atan2(slideTangent.y, Math.hypot(slideTangent.x, slideTangent.z));
+      root.rotation.x = THREE.MathUtils.damp(root.rotation.x, slope * 0.9 - 0.14, 8, dt);
+      biggs.playClip('slide', 0.2);
+      biggs.setMotionHints(1.3, turn / Math.max(dt, 0.001));
+      if (ride.t >= 1) {
+        ride.phase = 'dive';
+        ride.t = 0;
+        ride.from.copy(root.position);
+        // Ballistic arc off the lip, dead centre into the bowl
+        const flight = 0.85;
+        ride.vel.set(
+          (BOWL_LAND.x - ride.from.x) / flight,
+          (BOWL_LAND.y - ride.from.y + 4.9 * flight * flight) / flight,
+          (BOWL_LAND.z - ride.from.z) / flight
+        );
+        biggs.playClip('divePose', 0.14);
+        options.onToast?.('Cereal dive! 🥣');
+      }
+    } else if (ride.phase === 'dive') {
+      const flight = 0.85;
+      ride.t = Math.min(1, ride.t + dt / flight);
+      const t = ride.t * flight;
+      root.position.set(
+        ride.from.x + ride.vel.x * t,
+        ride.from.y + ride.vel.y * t - 4.9 * t * t,
+        ride.from.z + ride.vel.z * t
+      );
+      const vy = ride.vel.y - 9.8 * t;
+      const vh = Math.hypot(ride.vel.x, ride.vel.z);
+      root.rotation.x = THREE.MathUtils.clamp(Math.atan2(-vy, vh), -0.5, 1.0);
+      root.rotation.y += shortestAngleDelta(root.rotation.y, Math.atan2(ride.vel.x, ride.vel.z)) * Math.min(1, dt * 8);
+      arrivalFacingY = root.rotation.y;
+      biggs.setMotionHints(1.4, 0);
+      if (!ride.splashed && root.position.y < BOWL.milk + 0.3) {
+        ride.splashed = true;
+        villa.studio.splash(BOWL.x, BOWL.z);
+        villa.funSlide.splash();
+      }
+      if (ride.t >= 1) {
+        ride.phase = 'settle';
+        ride.t = 0;
+        root.position.copy(BOWL_LAND);
+        // Hand him to the cereal-bowl act, settled and splashing, so the
+        // stick and taps climb him out exactly like the high dive does
+        act = {
+          set: 'dive',
+          step: STUDIO_SETS.dive.moves.length,
+          t: 0,
+          from: root.position.clone(),
+          fromYaw: root.rotation.y,
+          since: 0,
+        };
+        currentFloor = 'downstairs';
+        biggs.playClip('dance', 0.3);
+        if (povMode === 'third-person') triggerCameraPreset('in-bowl');
+        emitStateSnapshot(true);
+      }
+    } else {
+      // settle: bob in the milk, upright again, then hand control back
+      ride.t = Math.min(1, ride.t + dt / 0.9);
+      root.position.y = BOWL_LAND.y + Math.sin(ride.t * Math.PI) * 0.14;
+      root.rotation.x = THREE.MathUtils.damp(root.rotation.x, 0, 8, dt);
+      biggs.setMotionHints(0.4, 0);
+      if (ride.t >= 1) {
+        root.position.y = BOWL_LAND.y;
+        root.rotation.x = 0;
+        slideRide = null;
+        options.onToast?.('Splash! In the cereal 🥣');
+        emitStateSnapshot(true);
+      }
+    }
+
+    // The house view rides along with him, same angle, no cuts. The settle
+    // hands over to the in-bowl preset glide instead.
+    if (povMode === 'third-person' && !camTransition && slideRide && slideRide.phase !== 'settle') {
+      slidePoint.subVectors(root.position, slidePrev);
+      camera.position.add(slidePoint);
+      controls.target.add(slidePoint);
+    }
+  }
+
   /** Book Me comes out wherever he is, like his phone. Its home is the stand on his desk. */
   function takeOutFolder() {
     if (holdingFolder || fetchingFolder) return;
@@ -3895,6 +4108,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   function buildPathTo(destination: PoseTarget) {
     if (driving) return; // he's in a car; park first
+    cancelSlideRide(); // sent somewhere else: the ride is over
     cancelPendingPickup();
     userLookedDuringWalk = false;
     if (atSchedule && povMode === 'first-person') fpTargetFov = 64;
@@ -4971,7 +5185,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Out back, the house's own things are behind a wall */
   const inReach = () =>
     onRoof() && act?.set === 'roof'
-      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'city') // the rooms are under his feet
+      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'city') // the rooms are under his feet
       : yardInView()
       ? tappable().filter((o) => OUT_BACK.includes(o.userData.villaAction as string))
       : tappable().filter((o) => o.userData.villaAction !== 'patio');
@@ -4995,6 +5209,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
+      ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, SCHEDULE_WALL.calendarZ - 0.485]],
       ['globe', 'Tour globe', 'Spin the tour globe', new THREE.Vector3(GLOBE.x + 0.86, UPPER_Y, GLOBE.z - 0.6), [GLOBE.x, GLOBE.y + GLOBE.r + 0.26, GLOBE.z]],
       ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.5, SCHEDULE_WALL.mapZ]],
@@ -5552,6 +5767,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'bitcoin'
         | 'frontDoor'
         | 'roof'
+        | 'slide'
         | 'bar'
         | 'city'
         | 'tv'
@@ -5684,6 +5900,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (rawAction === 'roof') {
         // The steps take him up, the sofa sits him down
         goToRoof(obj.userData.villaLabel === 'Roof deck' ? 'sit' : obj.userData.villaLabel === 'Roof ledge' ? 'ledge' : 'stand');
+        return true;
+      }
+      if (rawAction === 'slide') {
+        if (!onRoof()) startSlideRide(); // sends him up first, with a toast
+        else if (Math.hypot(biggs.root.position.x - TRAP_DOOR.x, biggs.root.position.z - TRAP_DOOR.z) < 1.7) startSlideRide();
+        else walkRoofTo(TRAP_DOOR.stand, 'slide');
         return true;
       }
       if (rawAction === 'bar') {
@@ -6980,6 +7202,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Cancel anything from the level he just left that could move him again */
   function cancelStaleTransitions() {
+    cancelSlideRide();
     levelGen += 1;
     camTransition = null;
     fpPendingEnter = false;
@@ -7226,6 +7449,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setDriverPov(!driverPov);
   }
   function enterVehicle(v: DriveVehicle, quiet = false) {
+    cancelSlideRide();
     if (elevator.phase !== 'idle' && !quiet) return;
     // Just arrived inside: the tap that brought him home doesn't bounce
     // him straight back into a car and down to the street
@@ -8308,6 +8532,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       writing ||
       villa.mailbox.isMoving() ||
       act !== null ||
+      slideRide !== null ||
       (seat !== null && seat.part !== 'sat') ||
       steering ||
       pressedKeys.size > 0
@@ -8462,7 +8687,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     const { heading } = onSteps;
     const moving = heading !== 0;
-    const wanted = moving ? 1.55 * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85)) : 0;
+    const wanted = moving ? (jogHeld() ? 2.35 : 1.55) * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85)) : 0;
     walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, 11, dt);
     onSteps.at += heading * walkSpeedCurrent * dt;
     // Pushed to the side he goes to that side of them
@@ -8481,7 +8706,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (moving) {
       const face = Math.atan2((points[leg + 1].x - points[leg].x) * heading, (points[leg + 1].z - points[leg].z) * heading);
       root.rotation.y += shortestAngleDelta(root.rotation.y, face) * Math.min(1, dt * 11);
-      biggs.playClip(flat ? 'walk' : 'climb', 0.2);
+      biggs.playClip(flat ? (walkSpeedCurrent > WALK_TOP + 0.45 ? 'jog' : 'walk') : 'climb', 0.2);
       biggs.setMotionHints(walkSpeedCurrent / 2.15, 0);
     } else {
       biggs.playClip('window', 0.28);
@@ -8795,6 +9020,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Moves him for this frame. False when he should carry on by himself. */
   function updateSteering(dt: number): boolean {
+    if (slideRide) return true; // the chute has him
     if (driving || elevator.phase !== 'idle') return false;
     const push = Math.hypot(joystick.x, joystick.y);
     if (cityWalk) {
@@ -8813,7 +9039,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.root.position.z - fpCamera.position.z
       );
       const heading = camYaw - stickAngle;
-      const speed = 3.4 * Math.min(1, push);
+      const speed = (jogHeld() ? CITY_JOG_TOP : CITY_WALK_TOP) * Math.min(1, push);
       const at = biggs.root.position;
       const tryMove = (nx: number, nz: number) => {
         // Streets and under the viaduct on foot, never up onto the
@@ -8846,27 +9072,31 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         at.z = nz;
         return true;
       };
-      // Slide round corners he only just catches, same as at the house
-      let moved = false;
-      for (const bend of [0, 0.45, -0.45, 0.85, -0.85]) {
-        const reach = speed * dt * Math.cos(bend);
-        if (tryMove(at.x + Math.sin(heading + bend) * reach, at.z + Math.cos(heading + bend) * reach)) {
-          moved = true;
-          break;
+      // Slide round corners he only just catches, same as at the house.
+      // Substepped, so jogging can't tunnel through a wall or off a bridge edge.
+      const chunks = Math.max(1, Math.ceil((speed * dt) / 0.09));
+      for (let c = 0; c < chunks; c++) {
+        let moved = false;
+        for (const bend of [0, 0.45, -0.45, 0.85, -0.85]) {
+          const reach = (speed * dt * Math.cos(bend)) / chunks;
+          if (tryMove(at.x + Math.sin(heading + bend) * reach, at.z + Math.cos(heading + bend) * reach)) {
+            moved = true;
+            break;
+          }
         }
-      }
-      if (!moved) {
-        const dx = Math.sin(heading) * speed * dt;
-        const dz = Math.cos(heading) * speed * dt;
-        if (!tryMove(at.x + dx, at.z)) tryMove(at.x, at.z + dz);
+        if (!moved) {
+          const dx = (Math.sin(heading) * speed * dt) / chunks;
+          const dz = (Math.cos(heading) * speed * dt) / chunks;
+          if (!tryMove(at.x + dx, at.z)) tryMove(at.x, at.z + dz);
+        }
       }
       settleCityGround(dt);
       const turn = shortestAngleDelta(biggs.root.rotation.y, heading) * Math.min(1, dt * 7);
       biggs.root.rotation.y += turn;
       arrivalFacingY = biggs.root.rotation.y;
       walkSpeedCurrent = speed;
-      biggs.playClip('walk', 0.18);
-      biggs.setMotionHints(speed / 2.15, turn / Math.max(dt, 0.001));
+      biggs.playClip(speed > CITY_WALK_TOP + 0.35 ? 'jog' : 'walk', 0.18);
+      biggs.setMotionHints(speed / WALK_TOP, turn / Math.max(dt, 0.001));
       return true;
     }
     if (steerWaiting) {
@@ -8965,11 +9195,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     const { root } = biggs;
-    // A light push strolls, a full one is his normal walk
-    const wanted = 2.15 * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85));
-    walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, 9, dt);
+    // A light push strolls, a full one is his normal walk — hold JOG (or Shift) and he jogs
+    const top = jogHeld() ? JOG_TOP : WALK_TOP;
+    const wanted = top * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85));
+    walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, jogHeld() ? 6.5 : 9, dt);
     steerFrom.copy(root.position);
-    steerStep(yaw, walkSpeedCurrent * dt);
+    // Substepped so jogging never tunnels through furniture or walls
+    const chunks = Math.max(1, Math.ceil((walkSpeedCurrent * dt) / 0.09));
+    for (let c = 0; c < chunks; c++) steerStep(yaw, (walkSpeedCurrent * dt) / chunks);
     root.position.y = groundAt(floorUnder(), root.position.x, root.position.z);
     const went = Math.hypot(root.position.x - steerFrom.x, root.position.z - steerFrom.z) / Math.max(dt, 0.001);
 
@@ -8985,8 +9218,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.playClip(holdingItemSpec ? 'holdUp' : currentFloor === 'upstairs' ? 'window' : 'showroom', 0.25);
       biggs.setMotionHints(0, turn / Math.max(dt, 0.001));
     } else {
-      biggs.playClip('walk', 0.18);
-      biggs.setMotionHints(walkSpeedCurrent / 2.15, turn / Math.max(dt, 0.001));
+      biggs.playClip(walkSpeedCurrent > WALK_TOP + 0.45 ? 'jog' : 'walk', 0.18);
+      biggs.setMotionHints(walkSpeedCurrent / WALK_TOP, turn / Math.max(dt, 0.001));
+    }
+    // Pushed up against the trap door on the roof: down he goes
+    if (
+      onRoof() &&
+      !slideRide &&
+      Math.hypot(root.position.x - TRAP_DOOR.x, root.position.z - TRAP_DOOR.z) < TRAP_DOOR.half + 0.24
+    ) {
+      startSlideRide();
     }
     return true;
   }
@@ -9320,6 +9561,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     for (const v of driveVehicles) {
       if (!v.group.visible) v.group.visible = true;
     }
+    updateSlideRide(dt);
     const steered = updateSteering(dt);
     if (cityWalk) {
       updateNav(dt);
@@ -9533,6 +9775,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.stairRail.group.visible = povMode !== 'second-person' || railAway() > 0.8;
     villa.scheduleWall.update(dt);
     villa.studio.update(dt, elapsed, cutawayEnabled || studioInView());
+    villa.funSlide.update(dt, elapsed);
     villa.cornerTv.rooms.cave.visible = act?.set !== 'cave'; // the game's on it while he's playing
     villa.backyard.patio.update(elapsed, yardInView());
     if (cardTrip && !atSchedule) endCardTrip(); // he's been sent somewhere else
@@ -9641,13 +9884,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (moveFwd !== 0 && waypoints.length === 0 && !steering && !onSteps && !seat && !cityWalk && !driving) {
         seatNext = null;
         if (roofWalk) roofWalk.route = [];
-        const walkStep = moveFwd * 2.15 * dt;
-        const nextX = biggs.root.position.x + Math.sin(fpYawOffset) * walkStep;
-        const nextZ = biggs.root.position.z + Math.cos(fpYawOffset) * walkStep;
-        slideTo(nextX, nextZ);
+        const roamTop = jogHeld() ? JOG_TOP : WALK_TOP;
+        const walkStep = moveFwd * roamTop * dt;
+        const chunks = Math.max(1, Math.ceil(Math.abs(walkStep) / 0.09));
+        for (let c = 0; c < chunks; c++) {
+          slideTo(
+            biggs.root.position.x + (Math.sin(fpYawOffset) * walkStep) / chunks,
+            biggs.root.position.z + (Math.cos(fpYawOffset) * walkStep) / chunks
+          );
+        }
         if (currentFloor !== 'stairs') biggs.root.position.y = groundAt(floorUnder(), biggs.root.position.x, biggs.root.position.z);
-        biggs.playClip('walk', 0.18);
-        biggs.setMotionHints(1, 0);
+        biggs.playClip(jogHeld() ? 'jog' : 'walk', 0.18);
+        biggs.setMotionHints(roamTop / WALK_TOP, 0);
+        if (
+          onRoof() &&
+          !slideRide &&
+          Math.hypot(biggs.root.position.x - TRAP_DOOR.x, biggs.root.position.z - TRAP_DOOR.z) < TRAP_DOOR.half + 0.24
+        ) {
+          startSlideRide();
+        }
       } else if (waypoints.length === 0 && (!act || (roofWalk && roofWalk.route.length === 0)) && !steering && biggs.getCurrentClip() === 'walk') {
         biggs.playClip(currentFloor === 'upstairs' ? 'window' : 'showroom', 0.25);
       }
@@ -10796,6 +11051,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const fit = push > 1 ? 1 / push : 1;
       joystick.x = x * fit;
       joystick.y = y * fit;
+    },
+    setJogging: (on) => {
+      jogButton = on && !paused && !disposed;
     },
     setDriverPov,
     toggleDriverPov,
