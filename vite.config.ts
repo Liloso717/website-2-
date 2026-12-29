@@ -16,6 +16,7 @@ export default defineConfig(() => {
         'firebase/app': '@firebase/app',
         'firebase/auth': '@firebase/auth',
         'firebase/firestore': '@firebase/firestore',
+        'idb': path.resolve(import.meta.dirname, './src/shims/idb.ts'),
         'lucide-react': path.resolve(import.meta.dirname, './src/shims/lucide-react.tsx'),
         'recharts': path.resolve(import.meta.dirname, './src/shims/recharts.tsx'),
       },

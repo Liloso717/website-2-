@@ -56,11 +56,23 @@ if (typeof window !== 'undefined') {
     triggerChunkRecoveryReload();
   });
   window.addEventListener('unhandledrejection', (event) => {
-    if (event.reason === undefined || event.reason === null) {
+    const reason = event.reason;
+    if (reason === undefined || reason === null) {
       event.preventDefault();
       return;
     }
-    if (isModuleLoadError(event.reason)) {
+    if (
+      typeof DOMException !== 'undefined' &&
+      reason instanceof DOMException &&
+      reason.name === 'AbortError' &&
+      (!reason.message ||
+        reason.message === 'AbortError' ||
+        /transaction|indexeddb/i.test(reason.message))
+    ) {
+      event.preventDefault();
+      return;
+    }
+    if (isModuleLoadError(reason)) {
       event.preventDefault();
       scheduleGlobalChunkReload();
     }
