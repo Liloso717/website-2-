@@ -32,7 +32,7 @@ export const CITY_PLACES: CityPlace[] = [
   { id: 'old-stadium', name: "Titans' old stadium", note: 'Home since 1999. It comes down once the new one opens.', from: [146, 96, 40], to: [322, 6, -28], lens: 56 },
   { id: 'new-stadium', name: "Titans' new stadium", note: '60,000 seats under a see-through roof, opening in 2027.', from: [60, 120, -60], to: [302, 28, -290], lens: 56 },
   { id: 'east-bank', name: 'New East Bank', note: 'The new performing arts center and the 37-story hotel, the way they’ll look finished.', from: [10, 72, 190], to: [150, 28, -60], lens: 54 },
-  { id: 'campus', name: 'Oracle campus', note: 'The $4.5 billion headquarters, the way it’ll look finished. It’s due to open in 2030.', from: [930, 118, 250], to: [700, 4, 316], lens: 54 },
+  { id: 'campus', name: 'Oracle campus', note: 'The $4.5 billion headquarters, the way it’ll look finished. First buildings are due in 2030.', from: [930, 118, 250], to: [700, 4, 316], lens: 54 },
   { id: 'capitol', name: 'State Capitol', note: 'Up on its hill, over the rest of downtown.', from: [800, 76, 650], to: [688, 38, 584], lens: 52 },
   { id: 'jefferson', name: 'Jefferson Street', note: 'Over the bridge and up through North Nashville.', from: [1008, 52, 812], to: [1008, 6, 980], lens: 54 },
   { id: 'fisk', name: 'Fisk University', note: 'Jubilee Hall, with its spire on the corner.', from: [1000, 44, 988], to: [1080, 17, 1082], lens: 50 },
