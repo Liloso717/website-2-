@@ -203,6 +203,7 @@ const STRIPES = '/assets/villa/stripes.webp?v=1';
 const STRIPE_REPEAT = { wide: 1.72, high: 1.815 };
 
 let sharedWall: THREE.MeshPhysicalMaterial | undefined;
+let sharedSolidFloor: THREE.MeshPhysicalMaterial | undefined;
 
 /**
  * The walls, in the museum floor's pattern: the same see-through teal epoxy
@@ -212,9 +213,20 @@ let sharedWall: THREE.MeshPhysicalMaterial | undefined;
  * for every interior wall — one pass, no extra render targets, and the pour
  * and stripes are sampled in house metres so the flow runs continuously
  * wall to wall instead of tiling per panel.
+ *
+ * The solid version is the same design fully opaque, for floors where the
+ * see-through version glitched on Mike's phone (showroom, garage): no
+ * transparency, so no sorting artifacts, just glossy tiger print epoxy.
  */
 export function createEpoxyTigerWall(): THREE.MeshPhysicalMaterial {
-  if (sharedWall) return sharedWall;
+  return (sharedWall ??= makeEpoxyTiger(false));
+}
+
+export function createSolidTigerEpoxyFloor(): THREE.MeshPhysicalMaterial {
+  return (sharedSolidFloor ??= makeEpoxyTiger(true));
+}
+
+function makeEpoxyTiger(solid: boolean): THREE.MeshPhysicalMaterial {
   const epoxy = { value: pour() };
   // Plain tiger-teal until the print's here, so the wall is epoxy-only for a beat
   const blank = document.createElement('canvas');
@@ -245,13 +257,14 @@ export function createEpoxyTigerWall(): THREE.MeshPhysicalMaterial {
     envMapIntensity: 1.25,
     emissive: 0x062a30,
     emissiveIntensity: 0.45,
-    transparent: true,
-    opacity: 1,
+    // Solid floors: fully opaque, writes depth, nothing to sort or glitch.
     // See-through walls must not hide each other or what's behind them;
     // depth testing still keeps art and TVs hung on them in front
-    depthWrite: false,
+    transparent: !solid,
+    opacity: 1,
+    depthWrite: solid,
   });
-  mat.customProgramCacheKey = () => 'epoxy-tiger-wall';
+  mat.customProgramCacheKey = () => (solid ? 'solid-tiger-epoxy-floor' : 'epoxy-tiger-wall');
   mat.onBeforeCompile = (shader: any) => {
     shader.uniforms.epoxy = epoxy;
     shader.uniforms.stripes = stripes;
@@ -282,10 +295,9 @@ export function createEpoxyTigerWall(): THREE.MeshPhysicalMaterial {
     // its own colour and near-solid; the teal field gives way to the pour
     float tiger = smoothstep(0.24, 0.13, dot(print.rgb, vec3(0.2126, 0.7152, 0.0722)));
     diffuseColor.rgb = mix(poured.rgb, print.rgb, tiger);
-    diffuseColor.a *= mix(mix(0.30, 0.68, poured.a), 0.97, tiger);
+    ${solid ? '' : 'diffuseColor.a *= mix(mix(0.30, 0.68, poured.a), 0.97, tiger);'}
   }`
       );
   };
-  sharedWall = mat;
   return mat;
 }
