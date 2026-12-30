@@ -129,6 +129,14 @@ export const ROOF_POND = { x0: 1.65, x1: 3.15, z0: 1.35, z1: 3.15 };
  */
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
 
+/**
+ * The see-through section of the rooftop bar floor: the whole bar footprint
+ * (stools, counter, back shelves) is a single-face epoxy tiger sheet over a
+ * real cut in the roof slab, so standing at the bar you look straight down
+ * into Biggs's room. Walk height is still ROOF.y.
+ */
+export const BAR_GLASS: Rect = { x0: 3.3, x1: 5.82, z0: 2.2, z1: 5.15 };
+
 /** The glass case with his jewelry in it, out in the middle of the shop */
 export const JEWELRY_CASE = { x: 2.3, z: 3.0 };
 /** The Lookbook's shelf, flat against the wall by the front window, clear of the stairs. It faces into the shop */

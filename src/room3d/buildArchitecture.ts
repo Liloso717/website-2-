@@ -27,7 +27,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, ROOF_POND, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, ROOF_POND, BAR_GLASS, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
 import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
@@ -1664,6 +1664,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
       // Cut out over the staircase tank's top segment: it is built into the
       // roof floor, with a walk-on glass section over it (below)
       .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
+      .flatMap((r) => around(r, BAR_GLASS))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.48, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 6.84, (r.z0 + r.z1) / 2)
     ),
@@ -1671,6 +1672,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
       .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
       .flatMap((r) => around(r, ROOF_POND))
       .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
+      .flatMap((r) => around(r, BAR_GLASS))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, roofMembraneMat, (r.x0 + r.x1) / 2, 7.1, (r.z0 + r.z1) / 2, false, true)
     ),
@@ -1689,6 +1691,8 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, ROOF.hatch)
     .flatMap((r) => around(r, { x0: 3.58, x1: 5.46, z0: -3.66, z1: -1.58 }))
     .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
+    // Cut round the bar's see-through floor too, so the room shows through it
+    .flatMap((r) => around(r, BAR_GLASS))
     .forEach((r) => {
       // Single faces, not thin boxes: the sheet at the old box's underside
       // (6.575), the offset pour behind it at its old underside (6.596)
@@ -1715,7 +1719,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
       [4.0, 6.58, lz],
     ]),
   ]; // none under the museum or Biggs's room: those floors are glass, so the showroom ceiling is too
-  recessedCoords.forEach(([lx, ly, lz]) => {
+  recessedCoords.filter(([lx, , lz]) => !(lx > BAR_GLASS.x0 && lx < BAR_GLASS.x1 && lz > BAR_GLASS.z0 && lz < BAR_GLASS.z1)).forEach(([lx, ly, lz]) => {
     const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.018, 16), mullionMat);
     bezel.position.set(lx, ly + 0.006, lz);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.026, 16), warmGlowMat);
