@@ -12,7 +12,7 @@ import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
  * staircase up to the roof (Mike: "Tank only at the staircase", "build in
  * the wall and floor", "fish can swim in the whole rectangle").
  *
- * One flat, thin, big rectangular tank wrapped along the climb in an
+ * One flat, wide, big rectangular tank on the left wall wrapped along the climb in an
  * L/diagonal: a low segment at the bottom-left (the foot of the steps),
  * rising diagonally with the stairs, then extending right along the top
  * past the head of the climb. The outline below is that one connected
@@ -40,8 +40,12 @@ import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
  * move while drawn and near. No extra render passes.
  */
 
-/** The tank's thin footprint and full extent, in house metres */
-export const AQUARIUM = { x0: 0.63, x1: 1.09, z0: -0.95, z1: 3.95, y0: 3.62, y1: 6.92 };
+/** The tank's wide footprint and full extent, in house metres. Mike widened
+ * it on the left wall (0.46m -> 1.09m thick): its east face stands in
+ * Biggs's room so the right side sees it from every angle, and its top
+ * segment runs under the whole see-through rooftop floor (deck x0 1.5),
+ * so the fish show through the ceiling glass from the roof too. */
+export const AQUARIUM = { x0: 0.63, x1: 1.72, z0: -0.95, z1: 3.95, y0: 3.62, y1: 6.92 };
 
 /**
  * The one tank's outline in the z-y plane (z along the house, y up):
@@ -135,7 +139,7 @@ export function buildAquarium(): THREE.Group {
     const outward = new THREE.Vector2(edge.y, -edge.x).normalize();
     if (outward.dot(mid.clone().sub(centroid)) < 0) outward.negate();
     const at = mid.clone().add(outward.multiplyScalar(0.13));
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.58, edge.length() + 0.26, 0.28), wall);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.12, edge.length() + 0.26, 0.28), wall);
     panel.position.set(cx, at.y, at.x);
     panel.rotation.x = Math.atan2(bz - az, by - ay);
     panel.castShadow = panel.receiveShadow = true;
@@ -202,10 +206,10 @@ export function buildAquarium(): THREE.Group {
     const rock = new THREE.IcosahedronGeometry(r, 0);
     rock.scale(0.55, 0.8 + rand() * 0.5, 1);
     rock.rotateY(rand() * Math.PI);
-    reef.add(place(rock, cx + (rand() - 0.5) * 0.1, y, z), tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45));
+    reef.add(place(rock, cx + (rand() - 0.5) * (x1 - x0 - 0.35), y, z), tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45));
   }
   [-1, 1].forEach((side) => {
-    const faceX = cx + side * 0.14;
+    const faceX = cx + side * ((x1 - x0) / 2 - 0.13);
     for (let i = 0; i < 52; i++) {
       const { z, y } = insidePoint(0.2);
       const color = tint(coralTints[Math.floor(rand() * coralTints.length)], 0.85 + rand() * 0.4);
@@ -304,7 +308,7 @@ export function buildAquarium(): THREE.Group {
   // No mullions: the big faces are single clear frameless panes
   // Light bars along the low and top segments, blue spill both sides
   const lightBar = (z: number, y: number, long: number) => {
-    const barMesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, long), new THREE.MeshBasicMaterial({ color: 0xbfeaff }));
+    const barMesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 - 0.3, 0.025, long), new THREE.MeshBasicMaterial({ color: 0xbfeaff }));
     barMesh.position.set(cx, y, z);
     group.add(barMesh);
   };
@@ -406,7 +410,7 @@ export function buildAquarium(): THREE.Group {
     for (let tries = 0; tries < 40; tries++) {
       const z = z0 + rand() * (z1 - z0);
       const y = yA + rand() * (yB - yA);
-      if (insideAquarium(z, y, 0.18)) return new THREE.Vector3(cx + (rand() - 0.5) * 0.26, y, z);
+      if (insideAquarium(z, y, 0.18)) return new THREE.Vector3(cx + (rand() - 0.5) * (x1 - x0 - 0.24), y, z);
     }
     return new THREE.Vector3(cx, 4.3, 2.9);
   };
@@ -451,7 +455,7 @@ export function buildAquarium(): THREE.Group {
     fed = performance.now() / 1000;
     flakes.forEach((f) => {
       f.live = true;
-      f.pos.set(cx + (rand() - 0.5) * 0.24, 4.82 - rand() * 0.1, 3.3 + (rand() - 0.5) * 0.6);
+      f.pos.set(cx + (rand() - 0.5) * (x1 - x0 - 0.3), 4.82 - rand() * 0.1, 3.3 + (rand() - 0.5) * 0.6);
     });
   };
 
@@ -466,7 +470,7 @@ export function buildAquarium(): THREE.Group {
   bubbleMesh.renderOrder = 5;
   const bubbles = Array.from({ length: BUBBLES }, () => {
     const { z, y } = insidePoint(0.14);
-    return { x: cx + (rand() - 0.5) * 0.3, z, y, speed: 0.22 + rand() * 0.3, wobble: rand() * Math.PI * 2 };
+    return { x: cx + (rand() - 0.5) * (x1 - x0 - 0.2), z, y, speed: 0.22 + rand() * 0.3, wobble: rand() * Math.PI * 2 };
   });
   group.add(bubbleMesh);
 

@@ -120,22 +120,15 @@ export const ROOF = {
   seat: { x: 3.7, z: 0.35 },
 };
 
-/** The walk-on glass window in the roof deck (glass floor only; the one fish tank is at the staircase) */
-export const ROOF_POND = { x0: 1.65, x1: 3.15, z0: 1.35, z1: 3.15 };
+/** The WHOLE rooftop deck floor is see-through (Mike: whole floor, no black
+ * borders, more transparency) — one frameless sheet over ROOF.deck, looking
+ * down into Biggs's room and the staircase tank's top segment. */
 
 /**
  * The hydration bar at the front of the roof deck. The counter's middle, how long and high it is, the shelves behind it
  * and the stools. He stands between the stools, at `standX`, with the menu on the counter next to him.
  */
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
-
-/**
- * The see-through section of the rooftop bar floor: the whole bar footprint
- * (stools, counter, back shelves) is a single-face epoxy tiger sheet over a
- * real cut in the roof slab, so standing at the bar you look straight down
- * into Biggs's room. Walk height is still ROOF.y.
- */
-export const BAR_GLASS: Rect = { x0: 3.3, x1: 5.82, z0: 2.2, z1: 5.15 };
 
 /** The glass case with his jewelry in it, out in the middle of the shop */
 export const JEWELRY_CASE = { x: 2.3, z: 3.0 };

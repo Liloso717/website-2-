@@ -27,7 +27,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, ROOF_POND, BAR_GLASS, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
 import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
@@ -373,12 +373,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     }
   };
   /** A flush clear-glass section in a floor, walk-on, with a steel frame */
-  const sightFloor = (x0: number, x1: number, z0: number, z1: number, y: number, name: string, parent: THREE.Object3D = group) => {
+  const sightFloor = (x0: number, x1: number, z0: number, z1: number, y: number, name: string, parent: THREE.Object3D = group, frameless = false) => {
     const pane = shadowBox(x1 - x0, 0.045, z1 - z0, sightGlassMat, (x0 + x1) / 2, y, (z0 + z1) / 2, false, false);
     pane.name = name;
     pane.renderOrder = 6;
     pane.raycast = () => {};
     parent.add(pane);
+    if (frameless) return; // Mike: no black borders on the rooftop floor
     parent.add(
       shadowBox(x1 - x0 + 0.06, 0.055, 0.07, mullionMat, (x0 + x1) / 2, y, z0, false, false),
       shadowBox(x1 - x0 + 0.06, 0.055, 0.07, mullionMat, (x0 + x1) / 2, y, z1, false, false),
@@ -1237,7 +1238,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(roofDeck.sofa, { action: 'roof', label: 'Roof deck' }, interactables);
   tagInteractable(roofDeck.ledge, { action: 'roof', label: 'Roof ledge' }, interactables);
   tagInteractable(roofDeck.bar, { action: 'bar', label: 'Hydration bar' }, interactables);
-  tagInteractable(roofDeck.pond, { action: 'roof', label: 'Roof glass floor' }, interactables);
+  tagInteractable(roofDeck.pond, { action: 'roof', label: 'Roof glass floor' }, interactables); // sheet raycast is off, so it never shields taps below
   tagInteractable(roofDeck.aquarium, { action: 'feed', label: 'Staircase fish tank' }, interactables);
   const telescope = buildTelescope();
   tagInteractable(telescope, { action: 'city', label: 'Telescope' }, interactables);
@@ -1660,28 +1661,28 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     // With a hatch in it for the steps up to the deck
     ...around({ x0: -3.955, x1: 6.195, z0: -3.995, z1: 2.355 + DEEPER }, ROOF.hatch)
       .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
-      .flatMap((r) => around(r, ROOF_POND))
-      // Cut out over the staircase tank's top segment: it is built into the
-      // roof floor, with a walk-on glass section over it (below)
+      // Cut out under the WHOLE rooftop deck: the entire floor is
+      // see-through glass over Biggs's room (Mike: whole floor)
+      .flatMap((r) => around(r, ROOF.deck))
+      // And over the staircase tank's top segment west of the deck: it is
+      // built into the roof floor, clear glass over it (below)
       .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
-      .flatMap((r) => around(r, BAR_GLASS))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.48, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 6.84, (r.z0 + r.z1) / 2)
     ),
     ...around({ x0: -3.73, x1: 5.97, z0: -3.77, z1: 2.13 + DEEPER }, ROOF.hatch)
       .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
-      .flatMap((r) => around(r, ROOF_POND))
+      .flatMap((r) => around(r, ROOF.deck))
       .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
-      .flatMap((r) => around(r, BAR_GLASS))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, roofMembraneMat, (r.x0 + r.x1) / 2, 7.1, (r.z0 + r.z1) / 2, false, true)
     ),
     shadowBox(3.45, 0.34, 5.15 + DEEPER, concreteMidMat, -5.2, 6.72, -1.42 + DEEPER / 2),
-    // Slim dark metal parapet coping strips along roof edges only (architectural modern detail)
-    shadowBox(10.22, 0.08, 0.14, mullionMat, 1.12, 7.12, 2.31 + DEEPER, false, false),
-    shadowBox(10.22, 0.08, 0.14, mullionMat, 1.12, 7.12, -3.95, false, false),
-    shadowBox(0.14, 0.08, 6.4 + DEEPER, mullionMat, 6.16, 7.12, -0.82 + DEEPER / 2, false, false),
-    shadowBox(0.14, 0.08, 6.4 + DEEPER, mullionMat, -3.92, 7.12, -0.82 + DEEPER / 2, false, false)
+    // Parapet coping in light concrete (Mike: no black borders on the roof)
+    shadowBox(10.22, 0.08, 0.14, concreteLightMat, 1.12, 7.12, 2.31 + DEEPER, false, false),
+    shadowBox(10.22, 0.08, 0.14, concreteLightMat, 1.12, 7.12, -3.95, false, false),
+    shadowBox(0.14, 0.08, 6.4 + DEEPER, concreteLightMat, 6.16, 7.12, -0.82 + DEEPER / 2, false, false),
+    shadowBox(0.14, 0.08, 6.4 + DEEPER, concreteLightMat, -3.92, 7.12, -0.82 + DEEPER / 2, false, false)
   );
 
   // Biggs's ceiling matches the walls: see-through teal epoxy with the tiger
@@ -1691,8 +1692,9 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, ROOF.hatch)
     .flatMap((r) => around(r, { x0: 3.58, x1: 5.46, z0: -3.66, z1: -1.58 }))
     .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
-    // Cut round the bar's see-through floor too, so the room shows through it
-    .flatMap((r) => around(r, BAR_GLASS))
+    // Cut round the whole see-through rooftop floor, so the room and the
+    // roof see each other two ways (bed mirror cut above stays)
+    .flatMap((r) => around(r, ROOF.deck))
     .forEach((r) => {
       // Single faces, not thin boxes: the sheet at the old box's underside
       // (6.575), the offset pour behind it at its old underside (6.596)
@@ -1706,7 +1708,10 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   // Walk-on clear glass floor section in the roof over the staircase tank's
   // top segment, flush with the roof surface: rooftop and hydration bar see
   // the fish through the deck, down into the one tank
-  sightFloor(0.57, 1.78, -1.01, 1.78, 7.1, 'clear glass roof floor over staircase tank top, rooftop sightline', cutawayRoofGroup);
+  // West of the deck only: east of x1.5 the whole-deck glass already covers
+  // the tank's widened top segment, so no double layer and no black frame
+  // line crossing the rooftop floor
+  sightFloor(0.57, ROOF.deck.x0, -1.01, 1.78, 7.1, 'clear glass roof floor over staircase tank top, rooftop sightline', cutawayRoofGroup, true);
 
   // Warm recessed ceiling downlight discs with machined dark trim bezels (upper ceiling)
   const recessedCoords: [number, number, number][] = [
@@ -1719,7 +1724,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
       [4.0, 6.58, lz],
     ]),
   ]; // none under the museum or Biggs's room: those floors are glass, so the showroom ceiling is too
-  recessedCoords.filter(([lx, , lz]) => !(lx > BAR_GLASS.x0 && lx < BAR_GLASS.x1 && lz > BAR_GLASS.z0 && lz < BAR_GLASS.z1)).forEach(([lx, ly, lz]) => {
+  recessedCoords.filter(([lx, , lz]) => !(lx > ROOF.deck.x0 && lx < ROOF.deck.x1 && lz > ROOF.deck.z0 && lz < ROOF.deck.z1)).forEach(([lx, ly, lz]) => {
     const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.018, 16), mullionMat);
     bezel.position.set(lx, ly + 0.006, lz);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.026, 16), warmGlowMat);

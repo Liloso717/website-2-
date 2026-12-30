@@ -36,7 +36,7 @@ const UPSTAIRS: Box[] = [
   [-0.82, -0.55, LANDING_WAY.z1, LANDING_DOORWAY.z0],
   [-0.82, -0.55, LANDING_DOORWAY.z1, 1.6 + DEEPER],
   [-3.5, -3.4, -3.7, -2.96],
-  [0.57, 1.15, -1.01, 4.01], // the one staircase fish tank, and the wall it's built into, beside the rooftop steps
+  [0.57, 1.78, -1.01, 4.01], // the one widened staircase fish tank, and the wall it's built into, beside the rooftop steps
   [LIBRARY.x - LIBRARY.deep / 2, LIBRARY.x + LIBRARY.deep / 2, LIBRARY.z - LIBRARY.wide / 2, LIBRARY.z + LIBRARY.wide / 2],
   [CLOSET.x0 - 0.07, CLOSET.x0 + 0.07, CLOSET.z0, CLOSET.door.z0],
   [CLOSET.x0 - 0.07, CLOSET.x0 + 0.07, CLOSET.door.z1, CLOSET.z1],

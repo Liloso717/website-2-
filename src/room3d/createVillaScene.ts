@@ -5456,7 +5456,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
-      ['waves', 'Staircase fish tank', 'Feed the fish', new THREE.Vector3(1.55, UPPER_Y, 3.35), [1.15, 4.65, 3.35]],
+      ['waves', 'Staircase fish tank', 'Feed the fish', new THREE.Vector3(2.12, UPPER_Y, 3.35), [1.78, 4.65, 3.35]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
@@ -6186,7 +6186,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         else
           buildPathTo({
             floor: 'upstairs',
-            pos: new THREE.Vector3(1.55, UPPER_Y, 3.35),
+            pos: new THREE.Vector3(2.12, UPPER_Y, 3.35),
             facingY: -Math.PI / 2,
             clip: 'window',
             label: 'Feeding the staircase fish',

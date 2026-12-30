@@ -226,6 +226,7 @@ const STRIPE_REPEAT = { wide: 1.72, high: 1.815 };
 let sharedWall: THREE.MeshPhysicalMaterial | undefined;
 let sharedSolidFloor: THREE.MeshPhysicalMaterial | undefined;
 let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
+let sharedRoofFloor: THREE.MeshPhysicalMaterial | undefined;
 let sharedFloorBacking: THREE.MeshPhysicalMaterial | undefined;
 let sharedLitBacking: THREE.MeshPhysicalMaterial | undefined;
 
@@ -324,7 +325,19 @@ export function createEpoxyTigerFloor(): THREE.MeshPhysicalMaterial {
   return (sharedSeeThroughFloor ??= makeEpoxyTiger(false, true));
 }
 
-function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysicalMaterial {
+/**
+ * The whole rooftop floor: same pour, same tiger print, same house-metre
+ * sampling as every other floor (pattern consistent, no seam), but clearer
+ * — Mike wants the whole floor see-through down into Biggs's room and the
+ * tank, not just a few sections. Field alpha roughly half the floor's, so
+ * even through the top+under sheet pair the room reads clearly; the tiger
+ * stripes stay near-solid so the print never washes out.
+ */
+export function createEpoxyTigerRoofFloor(): THREE.MeshPhysicalMaterial {
+  return (sharedRoofFloor ??= makeEpoxyTiger(false, true, true));
+}
+
+function makeEpoxyTiger(solid: boolean, strongPrint: boolean, clearer = false): THREE.MeshPhysicalMaterial {
   const epoxy = { value: pour() };
   // Plain tiger-teal until the print's here, so the wall is epoxy-only for a beat
   const blank = document.createElement('canvas');
@@ -360,9 +373,9 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     metalness: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.06,
-    envMapIntensity: 1.25,
+    envMapIntensity: clearer ? 1.0 : 1.25,
     emissive: 0x062a30,
-    emissiveIntensity: 0.45,
+    emissiveIntensity: clearer ? 0.18 : 0.45,
     // Solid floors: fully opaque, writes depth, nothing to sort or glitch.
     // See-through walls must not hide each other or what's behind them;
     // depth testing still keeps art and TVs hung on them in front
@@ -375,6 +388,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     if (sharedWall === mat) sharedWall = undefined;
     if (sharedSolidFloor === mat) sharedSolidFloor = undefined;
     if (sharedSeeThroughFloor === mat) sharedSeeThroughFloor = undefined;
+    if (sharedRoofFloor === mat) sharedRoofFloor = undefined;
     if (sharedPour === epoxy.value) {
       sharedPour = undefined;
       epoxy.value.dispose();
@@ -382,7 +396,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     stripes.value.dispose();
   });
   mat.customProgramCacheKey = () =>
-    solid ? 'solid-tiger-epoxy-floor' : strongPrint ? 'epoxy-tiger-floor' : 'epoxy-tiger-wall';
+    solid ? 'solid-tiger-epoxy-floor' : clearer ? 'epoxy-tiger-roof-floor' : strongPrint ? 'epoxy-tiger-floor' : 'epoxy-tiger-wall';
   mat.onBeforeCompile = (shader: any) => {
     shader.uniforms.epoxy = epoxy;
     shader.uniforms.stripes = stripes;
@@ -426,7 +440,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     // on the showroom, his room, the pool floor and the patio, and at wall
     // strength over a backing they still read as solid. The tiger stays
     // near-solid either way, so the print never washes out
-    diffuseColor.a *= mix(mix(${strongPrint ? '0.16, 0.46' : '0.30, 0.68'}, tint), 0.97, tiger);`
+    diffuseColor.a *= mix(mix(${clearer ? '0.06, 0.22' : strongPrint ? '0.16, 0.46' : '0.30, 0.68'}, tint), ${clearer ? '0.88' : '0.97'}, tiger);`
     }
   }`
       );
