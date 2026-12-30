@@ -6,19 +6,28 @@
 /**
  * Advertise with Biggs — packages people can buy to put their music or brand
  * on the website. Flexible pricing: buyers can pay more, but the minimum is
- * $1,500 firm on every package — nothing goes under it. Days and start
+ * $1,500 firm PER AD on every package — nothing goes under it. Days and start
  * time are flexible too: the buyer picks how long and when it starts.
  * Payment is Cash App
  * to $thewclubbiggsllc with the buyer's chosen amount filled in.
  */
-export const AD_MIN_PRICE_USD = 1500;
+export const AD_MIN_PRICE_USD = 1500; // per ad, firm
+export const AD_MIN_COUNT = 1;
+export const AD_MAX_COUNT = 10;
+export const AD_DEFAULT_COUNT = 1;
+
+/** Firm minimum total for a run: $1,500 per ad. */
+export function adMinTotalUsd(adCount: number): number {
+  const count = Math.min(AD_MAX_COUNT, Math.max(AD_MIN_COUNT, Math.round(adCount) || AD_MIN_COUNT));
+  return AD_MIN_PRICE_USD * count;
+}
 export const AD_MIN_DAYS = 1;
 export const AD_MAX_DAYS = 90;
 export const AD_DEFAULT_DAYS = 7;
 
-/** Cash App link with the amount prefilled; never under the firm minimum. */
-export function adCashAppLink(amountUsd: number): string {
-  const amount = Math.max(AD_MIN_PRICE_USD, Math.round(amountUsd));
+/** Cash App link with the total prefilled; never under $1,500 per ad. */
+export function adCashAppLink(amountUsd: number, adCount = AD_DEFAULT_COUNT): string {
+  const amount = Math.max(adMinTotalUsd(adCount), Math.round(amountUsd));
   return `https://cash.app/$thewclubbiggsllc/${amount}`;
 }
 export interface AdPackage {
