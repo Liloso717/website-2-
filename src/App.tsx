@@ -882,7 +882,6 @@ export default function App() {
   useEffect(() => {
     if (
       activeModal === 'music' ||
-      activeModal === 'room' ||
       activeModal === 'analytics' ||
       activeModal === 'club' ||
       activeModal === 'games' ||
@@ -2751,7 +2750,6 @@ export default function App() {
     if (scIframeSrc) return;
     if (
       activeModal !== 'music' &&
-      activeModal !== 'room' &&
       !isPlaying &&
       ipodExpandSeq === 0 &&
       ipodBringUpSeq === 0 &&

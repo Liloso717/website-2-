@@ -16,6 +16,8 @@ import { buildTransit } from './city/buildTransit';
 import { buildAirportTerminal } from './city/buildAirportTerminal';
 import { buildAirportAirfield } from './city/buildAirportAirfield';
 import { buildCityTraffic, type CityPlayerCar } from './city/buildTraffic';
+
+export interface TrafficFocus { x: number; z: number; radius: number }
 import { buildCityFoliage } from './city/buildFoliage';
 import { buildCityStreetscape } from './city/buildStreetscape';
 import { buildHighways, highwayClearance } from './city/buildHighways';
@@ -29,7 +31,7 @@ export interface SkylineHandle {
   /** Building footprints in city coordinates, for driving collision */
   colliders: { r: number; o: number; halfW: number; halfD: number }[];
   /** The sky overhead, and at the edge of the world, which the city fades into. The darker it is, the more windows are lit */
-  setSky: (top: THREE.Color, horizon: THREE.Color, player?: CityPlayerCar | null) => void;
+  setSky: (top: THREE.Color, horizon: THREE.Color, player?: CityPlayerCar | null, focus?: TrafficFocus | null) => void;
   /** Frees all city geometries, materials, textures, and backing canvases */
   dispose: () => void;
 }
@@ -332,6 +334,8 @@ export function buildSkyline(light = false): SkylineHandle {
     sunway: { value: new THREE.Vector3(0.5, 0.62, -0.6).normalize() },
     lamps: { value: 0 },
     time: { value: 0 },
+    focus: { value: new THREE.Vector2(0, 0) },
+    cullRadius: { value: 10000 },
     land: { value: landPicture([[2, 56, 76, 16], [312, -22, 134, 114], [306, -304, 134, 108], [696, 604, 60, 60], [-84, 594, 60, 60], [-190, 226, 70, 56], [1086, 1111, 58, 66], [JEFFERSON, 1462, 180, 66], [345, 331, 26, 24], [700, 799, 48, 106], [462, 682, 66, 66], [188, 240, 36, 28], [-460, 487, 84, 100], [-210, 526, 66, 66], ...[-140, -40, 60, 140].map((s) => [...place(s, 100), 82, 82] as [number, number, number, number])], light ? 160 : 224) },
     clouds: { value: cloudPicture(rand, light ? 96 : 128) },
     board: { value: boards.picture },
@@ -528,7 +532,7 @@ export function buildSkyline(light = false): SkylineHandle {
       // Highways bring none: containment is boundary-based, decks must not block streets below
       ...highways.colliders,
     ],
-    setSky: (over, horizon, player) => {
+    setSky: (over, horizon, player, focus) => {
       uniforms.top.value.copy(over);
       uniforms.horizon.value.copy(horizon);
       const light = THREE.MathUtils.smoothstep(bright(horizon), 0.05, 0.3);
@@ -553,6 +557,16 @@ export function buildSkyline(light = false): SkylineHandle {
 
       const now = performance.now() / 1000;
       uniforms.time.value = now;
+      // Landmark radius follows Biggs: filler buildings, trees and street
+      // detail outside it don't render; key landmarks (Town mesh, bridges,
+      // highways, signs) always do, so the telescope still reads Nashville.
+      if (focus) {
+        uniforms.focus.value.set(-focus.x, focus.z);
+        uniforms.cullRadius.value = focus.radius;
+        const bnaNear = Math.hypot(-focus.x - 1150, focus.z + 270) < focus.radius + 500;
+        airportTerminal.group.visible = bnaNear;
+        airportAirfield.group.visible = bnaNear;
+      }
 
       if (!seededInitial) {
         seededInitial = true;
@@ -560,7 +574,7 @@ export function buildSkyline(light = false): SkylineHandle {
         lastAmbientTick = now;
         sail(now);
         transit.update(now);
-        traffic.update(now, uniforms.lamps.value, player);
+        traffic.update(now, uniforms.lamps.value, player, focus);
         streetscape.update(now, uniforms.lamps.value);
         return;
       }
@@ -572,14 +586,14 @@ export function buildSkyline(light = false): SkylineHandle {
           lastDistantTick = now;
           sail(now);
           transit.update(now);
-          traffic.update(now, uniforms.lamps.value, null);
+          traffic.update(now, uniforms.lamps.value, null, focus);
           streetscape.update(now, uniforms.lamps.value);
         }
         return;
       }
 
       // Driving or walking in Nashville: keep nearby street/highway traffic at full frame rate
-      traffic.update(now, uniforms.lamps.value, player);
+      traffic.update(now, uniforms.lamps.value, player, focus);
 
       // Pace distant transit/boat (~20Hz on mobile)
       if (!isMobileBuild || now - lastAmbientTick >= 0.05) {

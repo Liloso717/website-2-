@@ -44,7 +44,6 @@ import type {
   PlayerOverheadScreenAnchor,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
-  IronMeridianScreenProjection,
   ShopTvScreenProjection,
   ShowroomMerchSpec,
   StudioSet,
@@ -235,10 +234,6 @@ const SquadBattleGame = lazyWithRetry(() =>
 
 const IronMeridianTv = lazyWithRetry(() =>
   import('./room/IronMeridianTv').then((m) => ({ default: m.IronMeridianTv }))
-);
-
-const IronMeridianDemo = lazyWithRetry(() =>
-  import('./room/IronMeridianDemo').then((m) => ({ default: m.IronMeridianDemo }))
 );
 
 /** The full game, published from its own repo with GitHub Pages */
@@ -853,19 +848,6 @@ export function BiggsRoom3DModal({
   const shopTvOpenRef = useRef(shopTvOpen);
   shopTvOpenRef.current = shopTvOpen;
   useEffect(placeShopTv, [placeShopTv, shopTvOpen]);
-  // The real Iron Meridian demo behind the man cave screen: loaded once Biggs
-  // is near the cave, kept playing in the background while he's in the house
-  const ironDemoElRef = useRef<HTMLDivElement | null>(null);
-  const lastIronProjRef = useRef<IronMeridianScreenProjection>({ visible: false, matrix3d: '', near: false });
-  const [ironDemoNear, setIronDemoNear] = useState(false);
-  const [ironDemoLatched, setIronDemoLatched] = useState(false);
-  const [ironDemoReady, setIronDemoReady] = useState(false);
-  const placeIronDemo = useCallback(() => {
-    const el = ironDemoElRef.current;
-    if (!el) return;
-    const { visible, matrix3d } = lastIronProjRef.current;
-    el.style.transform = visible && matrix3d ? matrix3d : 'scale(0.3)';
-  }, []);
   const shopTvPictureRef = useRef(false);
   const handleShopTvPicture = useCallback((on: boolean) => {
     shopTvPictureRef.current = on;
@@ -1018,20 +1000,8 @@ export function BiggsRoom3DModal({
     if (shopTvOpen && !awayFromHouse) controllerRef.current?.takeOutRemote();
     else controllerRef.current?.putAwayRemote();
   }, [shopTvOpen, awayFromHouse]);
-  // Load the demo when he gets near the man cave; unload it in the car, out in
-  // Nashville, or with the TVs off. Opening the playable game unloads it too
-  // (one instance only) and it reloads itself when he comes back to the house.
-  const ironDemoWanted =
-    ironDemoLatched && shopTvState.powered && !awayFromHouse && !ironMeridianOpen;
-  useEffect(() => {
-    if (ironDemoNear && shopTvState.powered && !awayFromHouse) setIronDemoLatched(true);
-    if (awayFromHouse || !shopTvState.powered) setIronDemoLatched(false);
-  }, [ironDemoNear, shopTvState.powered, awayFromHouse]);
-  useEffect(() => {
-    controllerRef.current?.setIronMeridianDemo(ironDemoReady && ironDemoWanted);
-    if (!ironDemoWanted) setIronDemoReady(false);
-  }, [ironDemoReady, ironDemoWanted]);
-  useEffect(placeIronDemo, [placeIronDemo, ironDemoWanted]);
+  // Iron Meridian never runs in the background (it crashed Mike's phone):
+  // the man cave TV shows a standby screen and the game loads only on tap.
   useEffect(() => {
     if (!awayFromHouse) return;
     setActiveExhibit((prev) =>
@@ -1664,11 +1634,6 @@ export function BiggsRoom3DModal({
       onShopTvScreenUpdate: (projection: ShopTvScreenProjection) => {
         lastShopTvProjRef.current = projection;
         placeShopTv();
-      },
-      onIronMeridianScreenUpdate: (projection: IronMeridianScreenProjection) => {
-        lastIronProjRef.current = projection;
-        placeIronDemo();
-        setIronDemoNear((prev) => (prev === projection.near ? prev : projection.near));
       },
     });
     } catch {
@@ -3395,19 +3360,6 @@ export function BiggsRoom3DModal({
           onClose={() => setTeleportOpen(false)}
           onTriggerHaptic={onTriggerHaptic}
         />
-        </Suspense>
-      )}
-
-      {/* THE REAL IRON MERIDIAN, AUTO-PLAYING ITS SPECTATE BATTLE ON THE MAN CAVE TV */}
-      {ironDemoWanted && (
-        <Suspense fallback={null}>
-          <IronMeridianDemo
-            projectedScreenRef={(el) => {
-              ironDemoElRef.current = el;
-              placeIronDemo();
-            }}
-            onReadyChange={setIronDemoReady}
-          />
         </Suspense>
       )}
 

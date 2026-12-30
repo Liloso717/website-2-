@@ -81,7 +81,6 @@ import type {
   PlayerOverheadScreenAnchor,
   RoomRuntimeSync,
   RoomSceneStateSnapshot,
-  IronMeridianScreenProjection,
   ShopTvScreenProjection,
   StudioSet,
   ShowroomMerchSpec,
@@ -231,8 +230,6 @@ export interface VillaSceneController {
   setShopTvState: (state: ShopTvVisualState) => void;
   /** Whether the player has a picture. Until it does, the TVs show their still one */
   setTvPicture: (on: boolean) => void;
-  /** The real Iron Meridian demo is loaded and spectating, so the man cave screen can window onto it */
-  setIronMeridianDemo: (on: boolean) => void;
   /** What's on the wall calendar and tour map */
   setSchedule: (schedule: WallSchedule) => void;
   /** The site's visits, for the counter under the shop's clock */
@@ -420,8 +417,6 @@ export interface VillaSceneOptions {
   onIpodPlace?: (at: { x: number; y: number; width: number } | null) => void;
   onPlayerOverheadUpdate?: (anchor: PlayerOverheadScreenAnchor) => void;
   onShopTvScreenUpdate?: (projection: ShopTvScreenProjection) => void;
-  /** Where the man cave TV screen is on the page, and whether Biggs is near enough to load the demo */
-  onIronMeridianScreenUpdate?: (projection: IronMeridianScreenProjection) => void;
   /** The GPU dropped the house (common on phones under memory pressure), or gave it back */
   onContextLostChange?: (lost: boolean) => void;
 }
@@ -1716,9 +1711,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let skyWeather: NashvilleWeather = FALLBACK_WEATHER;
   const skyBlend = { cloud: 0.08, precip: 0, fog: 0, snow: 0, storm: 0 };
   let skySnapped = false;
+  // Sun/palette change meaningfully once a minute; recomputing NOAA trig +
+  // Intl formatting 60x/sec is pure phone heat. Cache for 20 seconds.
+  let cachedSun: ReturnType<typeof nashvilleSun> | null = null;
+  let cachedPal: ReturnType<typeof blendedPalette> | null = null;
+  let cachedSunAt = 0;
+  const wTarget = { cloud: 0, precip: 0, fog: 0, snow: 0, storm: 0 };
   let lightningTimer = 4 + Math.random() * 6;
   let lightningFlash = 0;
   const refreshSkyWeather = () => {
+    // No background work while the tab is hidden — the next tick catches up
+    if (typeof document !== 'undefined' && document.hidden) return;
     void fetchNashvilleWeather().then((w) => {
       if (disposed) return;
       skyWeather = w;
@@ -6583,23 +6586,30 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   function updateEnvironment(dt: number, elapsed: number) {
-    const sun = nashvilleSun(new Date());
+    const nowMs = Date.now();
+    if (!cachedSun || !cachedPal || nowMs - cachedSunAt > 20_000) {
+      cachedSun = nashvilleSun(new Date(nowMs));
+      cachedPal = blendedPalette(cachedSun);
+      cachedSunAt = nowMs;
+    }
+    const sun = cachedSun;
     const slot = sun.slot;
-    const pal = blendedPalette(sun);
+    const pal = cachedPal;
+    pal.carLightsOn = sun.daylight < 0.45; // reset before weather ORs into it below
 
     // Ease the weather in/out so a new reading never snaps the sky
-    const wTarget = {
-      cloud: skyWeather.cloudCover,
-      precip: skyWeather.precip,
-      fog: skyWeather.fog,
-      snow: skyWeather.condition === 'snow' ? skyWeather.precip : 0,
-      storm: skyWeather.condition === 'storm' ? 1 : 0,
-    };
+    wTarget.cloud = skyWeather.cloudCover;
+    wTarget.precip = skyWeather.precip;
+    wTarget.fog = skyWeather.fog;
+    wTarget.snow = skyWeather.condition === 'snow' ? skyWeather.precip : 0;
+    wTarget.storm = skyWeather.condition === 'storm' ? 1 : 0;
     if (!skySnapped) Object.assign(skyBlend, wTarget);
     const wRate = Math.min(1, dt * 0.45);
-    (Object.keys(wTarget) as (keyof typeof wTarget)[]).forEach((k) => {
-      skyBlend[k] = THREE.MathUtils.lerp(skyBlend[k], wTarget[k], wRate);
-    });
+    skyBlend.cloud = THREE.MathUtils.lerp(skyBlend.cloud, wTarget.cloud, wRate);
+    skyBlend.precip = THREE.MathUtils.lerp(skyBlend.precip, wTarget.precip, wRate);
+    skyBlend.fog = THREE.MathUtils.lerp(skyBlend.fog, wTarget.fog, wRate);
+    skyBlend.snow = THREE.MathUtils.lerp(skyBlend.snow, wTarget.snow, wRate);
+    skyBlend.storm = THREE.MathUtils.lerp(skyBlend.storm, wTarget.storm, wRate);
     const isRain = skyBlend.precip > 0.04 && skyBlend.snow < skyBlend.precip * 0.6;
     const weatherDim = Math.max(0.3, 1 - skyBlend.cloud * 0.42 - skyBlend.precip * 0.22 - skyBlend.fog * 0.18);
     pal.carLightsOn = pal.carLightsOn || skyBlend.fog > 0.45 || skyBlend.storm > 0.4;
@@ -6650,8 +6660,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, THREE.MathUtils.lerp(clearFar, murkFar, murk), lerpRate);
       scene.fog.near = scene.fog.far * 0.22;
     }
+    // Whole Nashville is drawn frustumCulled=false, so don't pay for it from
+    // enclosed rooms (man cave/studio, closet) where none of it can be seen —
+    // that background draw was heating/crashing phones. It returns the moment
+    // he's anywhere with a view out, driving, walking the city, or blending.
+    const enclosedPov = isPerspectivePov() && (inStudio() || inCloset()) && !onRoof();
     const needSkyline =
-      isPerspectivePov() || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
+      (isPerspectivePov() && !enclosedPov) || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
     if (needSkyline) {
       const s = ensureSkyline();
       if (s) {
@@ -6667,7 +6682,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
                 vz: Math.cos(driving.state.yaw) * driving.state.speed,
               }
             : null;
-        s.setSky(currentBgTop, currentBgHorizon, player);
+        // Traffic only inside a radius around Biggs (or the telescope landmark):
+        // outside it cars pool instead of drawing/simulating across the city.
+        const trafficFocus = cityVisit
+          ? { x: -cityVisit.place.to[0], z: cityVisit.place.to[2], radius: isMobile ? 700 : 1000 }
+          : {
+              x: (driving ? driving.state.x : biggs.root.position.x),
+              z: (driving ? driving.state.z : biggs.root.position.z) - DEEPER,
+              radius: driving
+                ? isMobile ? 650 : 950
+                : cityWalk
+                  ? isMobile ? 520 : 750
+                  : isMobile ? 850 : 1250,
+            };
+        s.setSky(currentBgTop, currentBgHorizon, player, trafficFocus);
       }
     } else if (skyline) {
       skyline.group.visible = false;
@@ -6765,10 +6793,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       lerpRate
     );
     starField.rotation.y += dt * 0.008;
-    // Up close the city's sky has its own
-    starField.visible = !isPerspectivePov();
+    // Up close the city's sky has its own; and no draw at zero opacity all day
+    starField.visible = !isPerspectivePov() && starMat.opacity > 0.01;
 
-    cloudGroup.visible = skyBlend.cloud > 0.12;
+    // Sky weather only where the sky can be seen: shell view, roof, yard,
+    // out front, or down in Nashville. Indoors in POV it just heated the phone
+    // (and rained through the ceiling).
+    const skyVisible =
+      !isPerspectivePov() || onRoof() || inYard() || outFront() || cityWalk || driving !== null || cityVisit !== null;
+    cloudGroup.visible = skyVisible && skyBlend.cloud > 0.12;
     if (cloudGroup.visible) {
       cloudMat.opacity = 0.22 + skyBlend.cloud * 0.63;
       cloudMat.color.setHex(slot === 'night' ? 0x2d3b55 : skyBlend.precip > 0.25 ? 0x8d9cae : 0xf4f7fb);
@@ -6780,7 +6813,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
 
     const snowing = skyBlend.snow > 0.04;
-    rainLines.visible = isRain || snowing;
+    rainLines.visible = skyVisible && (isRain || snowing);
     if (rainLines.visible) {
       // Weather follows Biggs, house or Nashville street level alike
       rainLines.position.set(biggs.root.position.x, biggs.root.position.y - 1.6, biggs.root.position.z);
@@ -8730,13 +8763,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   /** Biggs is walking, reaching, dancing, busy with his hands, or camera is gliding */
-  // Telescope and POV city-watching count too, or traffic judders at half rate on a phone
+  // Telescope/city-watching count via cityVisit, or traffic judders at half rate.
+  // Plain POV standing still does NOT count: idle half-rate looks identical on a
+  // still scene and was a steady heat source. Any input/motion restores full rate.
   const isActive = () =>
     driving !== null ||
     cityWalk ||
     elevator.phase !== 'idle' ||
     cityVisit !== null ||
-    isPerspectivePov() ||
     camBlend !== null ||
     biggsBlend !== null ||
     isShadowCasterMoving() ||
@@ -9503,7 +9537,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       reelSpot.copy(at).project(cam);
       const visible = Math.abs(reelSpot.x) < 1.2 && Math.abs(reelSpot.y) < 1.2 && reelSpot.z < 1;
       if (visible) {
-        anyReelVisible = true;
+        // The reel only decodes where it's actually shown: the museum screen,
+        // or a shop TV that's on in W Club mode. In cable mode / TV off it was
+        // decoding invisibly behind the YouTube picture — pure heat.
+        if (!isShopTv || (shopTvPowered && shopTvWclub)) anyReelVisible = true;
         if (isShopTv) anyShopTvVisible = true;
       }
     }
@@ -9529,7 +9566,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     extras.forEach((o) => (o.visible = false));
     biggs.setPlumbobVisible(false);
     villa.cornerTv.setWindow(-1); // the player isn't part of the scene, so its TV shows the still picture
-    villa.cornerTv.setCaveWindow(false);
     try {
       const cropW = Math.min(w, (h * 4) / 5);
       if (portrait?.ready) {
@@ -9552,7 +9588,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       extras.forEach((o) => (o.visible = true));
       biggs.setPlumbobVisible(!portrait?.ready);
       villa.cornerTv.setWindow(tvOn);
-      villa.cornerTv.setCaveWindow(caveWindowWanted);
       renderer.setPixelRatio(usual);
       if (portrait?.ready) framePortrait(0);
       renderer.render(scene, cam);
@@ -10587,87 +10622,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
     }
 
-    // 7b. The man cave TV: line the real Iron Meridian demo up behind its screen,
-    // and tell the page when Biggs is near enough that it should be loaded and playing
-    if (options.onIronMeridianScreenUpdate) {
-      const caveQuad = villa.cornerTv.screenQuads.find((q) => q.room === 'cave');
-      const near = Boolean(caveQuad) && (inStudio() || tvInView('cave'));
-      let caveVisible = false;
-      if (caveQuad && near && !villa.cornerTv.adOn()) {
-        activeCam.getWorldDirection(tvCamFwd);
-        let facing = true;
-        if (!isPerspectivePov()) {
-          facing = caveQuad.normal.dot(tvCamFwd) <= -0.14;
-        } else {
-          tvToCam.copy(activeCam.position).sub(caveQuad.center);
-          const distSq = tvToCam.lengthSq();
-          facing =
-            distSq >= 0.16 &&
-            tvToCam.dot(caveQuad.normal) > 0.12 * Math.sqrt(distSq) &&
-            caveQuad.corners.every(
-              (corner) => tvCorner.copy(corner).sub(activeCam.position).dot(tvCamFwd) >= 0.2
-            );
-        }
-        if (facing) {
-          let minX = Infinity;
-          let maxX = -Infinity;
-          let minY = Infinity;
-          let maxY = -Infinity;
-          for (let k = 0; k < 4; k += 1) {
-            tvCorner.lerpVectors(caveQuad.center, caveQuad.corners[k], 1.03).project(activeCam);
-            const x = (tvCorner.x * 0.5 + 0.5) * viewW;
-            const y = (-tvCorner.y * 0.5 + 0.5) * viewH;
-            cavePts[k * 2] = x;
-            cavePts[k * 2 + 1] = y;
-            minX = Math.min(minX, x);
-            maxX = Math.max(maxX, x);
-            minY = Math.min(minY, y);
-            maxY = Math.max(maxY, y);
-          }
-          const [x0, y0, x1, y1, x2, y2, x3, y3] = cavePts;
-          const area =
-            0.5 *
-            ((x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) + (x2 - x3) * (y1 - y3) - (y2 - y3) * (x1 - x3));
-          caveVisible =
-            area >= 260 && maxX >= 8 && minX <= viewW - 8 && maxY >= 8 && minY <= viewH - 8;
-        }
-      }
-      caveWindowWanted = ironDemoOn && caveVisible;
-      villa.cornerTv.setCaveWindow(caveWindowWanted);
-      if (
-        caveVisible !== caveWasVisible ||
-        near !== caveWasNear ||
-        (caveVisible && cavePts.some((v, k) => Math.abs(v - caveLast[k]) >= 0.35))
-      ) {
-        let matrix3d = '';
-        if (caveVisible) {
-          const [bx0, by0, bx1, by1, bx2, by2, bx3, by3] = cavePts;
-          const dx1 = bx1 - bx3;
-          const dx2 = bx2 - bx3;
-          const dx3 = bx0 - bx1 + bx3 - bx2;
-          const dy1 = by1 - by3;
-          const dy2 = by2 - by3;
-          const dy3 = by0 - by1 + by3 - by2;
-          const det = dx1 * dy2 - dx2 * dy1;
-          if (Math.abs(det) > 1e-4) {
-            const g = (dx3 * dy2 - dx2 * dy3) / det;
-            const hCoef = (dx1 * dy3 - dx3 * dy1) / det;
-            const a = (bx1 - bx0 + g * bx1) / 640;
-            const b = (bx2 - bx0 + hCoef * bx2) / 360;
-            const d = (by1 - by0 + g * by1) / 640;
-            const e = (by2 - by0 + hCoef * by2) / 360;
-            matrix3d = `matrix3d(${a.toFixed(6)},${d.toFixed(6)},0,${(g / 640).toFixed(8)},${b.toFixed(6)},${e.toFixed(6)},0,${(hCoef / 360).toFixed(8)},0,0,1,0,${bx0.toFixed(2)},${by0.toFixed(2)},0,1)`;
-          } else {
-            caveVisible = false;
-          }
-        }
-        caveLast.set(cavePts);
-        caveWasVisible = caveVisible;
-        caveWasNear = near;
-        options.onIronMeridianScreenUpdate({ visible: caveVisible, matrix3d, near });
-      }
-    }
-
     if (isSoftwareGpu && !isLoopHalted()) {
       afterSoftwareDraw(animate);
     }
@@ -10680,18 +10634,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const overheadProjVec = new THREE.Vector3();
   /** The player has a picture to show, and which TV it's behind */
   let tvPictureOn = false;
+  let shopTvPowered = true;
+  let shopTvWclub = false;
   let tvOn = -1;
   /** Corners on the page: top left, top right, bottom left, bottom right */
   const tvPts = new Float32Array(8);
   const tvBest = new Float32Array(8);
   const tvLast = new Float32Array(8);
-  /** The real Iron Meridian demo behind the man cave screen */
-  let ironDemoOn = false;
-  let caveWindowWanted = false;
-  let caveWasVisible = false;
-  let caveWasNear = false;
-  const cavePts = new Float32Array(8);
-  const caveLast = new Float32Array(8);
   const tvCamFwd = new THREE.Vector3();
   const tvToCam = new THREE.Vector3();
   const tvCorner = new THREE.Vector3();
@@ -11151,16 +11100,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         );
       }
     },
-    setShopTvState: villa.cornerTv.setTvState,
+    setShopTvState: (state) => {
+      shopTvPowered = state.powered;
+      shopTvWclub = state.mode === 'wclub';
+      villa.cornerTv.setTvState(state);
+    },
     setTvPicture: (on) => {
       tvPictureOn = on;
-    },
-    setIronMeridianDemo: (on) => {
-      ironDemoOn = on;
-      if (!on) {
-        caveWindowWanted = false;
-        villa.cornerTv.setCaveWindow(false);
-      }
     },
     setSchedule: (schedule) => {
       villa.scheduleWall.setSchedule(schedule);

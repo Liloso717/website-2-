@@ -44,8 +44,6 @@ export interface CornerTvHandle {
   adOn: () => boolean;
   /** Makes that screen a window onto the player behind the scene, and the rest of them pictures. -1 for none */
   setWindow: (at: number) => void;
-  /** Makes the man cave screen a window onto the real Iron Meridian demo behind the scene */
-  setCaveWindow: (on: boolean) => void;
   /** Plays the ad again, for at least this many seconds */
   showAd: (seconds: number) => void;
   /** Counts the ad down. Only while a TV is in sight, so it's never over before anyone's seen it */
@@ -124,13 +122,11 @@ export function buildCornerTv(
   // Shared 16:9 broadcast canvas for House TV / standby display on both Shop TVs
   const screenSurface = drawnSurface(640, 360);
   const bar = drawnSurface(1024, 56);
-  // The man cave TV only gets Iron Meridian: the REAL game, loaded up and
-  // auto-playing its spectate battle behind the scene (IronMeridianDemo).
-  // This canvas is only the standby/loading picture until that demo is up,
-  // when the screen becomes a window onto it. Visual only, never a sound.
+  // The man cave TV only gets Iron Meridian, and only when Mike taps to play:
+  // running the game in the background crashed his phone, so this screen is
+  // just a light static standby picture. Nothing loads or runs behind it.
   const caveSurface = drawnSurface(640, 360);
   const caveBar = drawnSurface(1024, 56);
-  let caveWindow = false;
   const paintCave = () => {
     caveSurface.paint((ctx, width, height) => {
       if (!tvState.powered) {
@@ -155,7 +151,7 @@ export function buildCornerTv(
       ctx.fillText('IRON MERIDIAN', width / 2, height / 2 - 18);
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
       ctx.font = `600 19px ${BODY}`;
-      ctx.fillText('Loading the real battle…', width / 2, height / 2 + 22);
+      ctx.fillText('Tap TV to play', width / 2, height / 2 + 22);
     });
     caveBar.paint((ctx, width, height) => {
       ctx.fillStyle = tvState.powered ? '#141B2E' : '#12171b';
@@ -168,7 +164,7 @@ export function buildCornerTv(
       ctx.textAlign = 'right';
       ctx.fillStyle = tvState.powered ? '#ffffff' : '#6c777d';
       ctx.font = `600 24px ${BODY}`;
-      ctx.fillText(tvState.powered ? 'Real game · spectate demo · tap TV to play' : 'TV Off · Tap to power on', width - 20, height / 2 + 1);
+      ctx.fillText(tvState.powered ? 'Tap TV to play' : 'TV Off · Tap to power on', width - 20, height / 2 + 1);
     });
   };
   const ledMat = new THREE.MeshBasicMaterial({ color: 0x34d399, toneMapped: false });
@@ -353,9 +349,9 @@ export function buildCornerTv(
     });
     cableScreenMeshes.forEach((mesh, i) => {
       if (TVS[i].room === 'cave') {
-        // Man cave TV: the real Iron Meridian demo, whatever channel the rest are on
+        // Man cave TV: Iron Meridian standby picture, whatever channel the rest are on
         mesh.visible = true;
-        mesh.material = caveWindow && tvState.powered ? clear : caveSurface.material;
+        mesh.material = caveSurface.material;
         return;
       }
       mesh.visible = !showWclub;
@@ -485,6 +481,7 @@ export function buildCornerTv(
     if (!disposed) {
       paintScreen();
       paintBar();
+      paintCave();
     }
   });
 
@@ -545,11 +542,6 @@ export function buildCornerTv(
     adOn,
     setWindow: (at) => {
       windowAt = at;
-      refreshLayerVisibility();
-    },
-    setCaveWindow: (on) => {
-      if (on === caveWindow) return;
-      caveWindow = on;
       refreshLayerVisibility();
     },
     showAd: startAd,
