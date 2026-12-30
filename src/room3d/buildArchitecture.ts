@@ -1580,6 +1580,13 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   group.add(bioWall.group);
 
   // His Live Calendar and tour map, on the open east wall of his loft beside his desk (reachable on foot)
+  // Clean see-through tiger epoxy wall behind the calendar/tour map — Mike:
+  // no tank around them. Panel sits east of their backing (x 5.62..5.74,
+  // against the glass), filling where the tank frame used to be; calendar
+  // and map stay exactly where AI Studio placed them, readable and usable.
+  const scheduleWallPanel = shadowBox(0.12, 3.6, 3.92, interiorWallMat, 5.68, 5.1, 3.66);
+  scheduleWallPanel.name = 'clean tiger epoxy wall behind live calendar and tour map, no tank';
+  cutawayWallsGroup.add(scheduleWallPanel);
   const scheduleWall = buildScheduleWall(mullionMat);
   scheduleWall.group.position.set(SCHEDULE_WALL.x, SCHEDULE_WALL.y, SCHEDULE_WALL.z);
   scheduleWall.group.rotation.y = -Math.PI / 2;

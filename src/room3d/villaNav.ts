@@ -86,7 +86,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
     [0.57, 1.78, -1.01, 4.01], // the one widened staircase fish tank, beside the rooftop steps
     [0.26, 0.76, 3.51, 4.02], // tank ceiling riser at the stair foot
-    [5.24, 5.66, 1.66, 5.66], // tank frame carved round the live calendar and tour map on the right wall
+    [5.58, 5.7, 1.66, 5.66], // clean wall behind live calendar and tour map (no tank round them)
     [5.24, 5.66, -3.66, -3.24], // 360 tank north-east corner vertical riser
     [5.24, 5.66, -3.32, 1.75], // east wall tank baseboard + middle panel Biggs room
     [5.24, 5.66, 5.58, 7.7], // east wall south tank panel over closet
