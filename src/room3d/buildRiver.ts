@@ -146,7 +146,7 @@ function drawTiles(): HTMLCanvasElement {
   g.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 32)
     for (let x = 0; x < 256; x += 32) {
-      g.fillStyle = `hsl(${184 + rand() * 9} ${62 + rand() * 12}% ${44 + rand() * 10}%)`;
+      g.fillStyle = `hsl(${184 + rand() * 9}, ${62 + rand() * 12}%, ${44 + rand() * 10}%)`;
       g.fillRect(x + 1, y + 1, 30, 30);
     }
   return c;

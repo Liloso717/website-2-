@@ -79,8 +79,8 @@ export const DONUT = { x: GARAGE.x0 + 0.3, z: 5.9 };
 export const CAVE_SOFA = { x: -1.94, z: 0.49 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 
-/** The giant UGC studio wall mirror: what it spans */
-export const MIRRORS = { x0: -4.15, x1: -1.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
+/** The UGC studio gym wall mirror: single center pane */
+export const MIRRORS = { x0: -3.15, x1: -2.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
 
 /** A piece of cereal: how far round, and how fat */
 const LOOP_R = 0.105;
@@ -255,7 +255,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     const next = () => ((k = (k * 16807) % 2147483647) / 2147483647);
     for (let r = 0; r < 16; r++)
       for (let c = -1; c < 8; c++) {
-        ctx.fillStyle = `hsl(${12 + next() * 12} ${30 + next() * 16}% ${36 + next() * 15}%)`;
+        ctx.fillStyle = `hsl(${12 + next() * 12}, ${30 + next() * 16}%, ${36 + next() * 15}%)`;
         ctx.fillRect(c * 64 + (r % 2 ? 32 : 0) + 2, r * 32 + 2, 60, 28);
       }
   });
@@ -584,7 +584,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   // =========================================================
   const mirrorMat = new THREE.MeshBasicMaterial({ color: 0xe9f1f5 });
   const panes: Quad[] = [];
-  [-3.75, -2.75, -1.75].forEach((x) => {
+  [-2.75].forEach((x) => {
     box(0.94, 2.34, 0.03, mats.glow, x, 1.5, BACK_Z + 0.03);
     standIn('studio', box(0.88, 2.28, 0.05, mats.gold, x, 1.5, BACK_Z + 0.04));
     panes.push({

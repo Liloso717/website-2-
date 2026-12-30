@@ -1359,7 +1359,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.2, 1.05, 0.9, 0.75]
+      ? [1.0, 0.85, 0.72]
       : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
@@ -1426,16 +1426,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   scene.background = skyTexture;
 
   // Something for glass, chrome, gold and car paint to reflect
-  const buildReflections = () => {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const target = pmrem.fromScene(roomEnv, 0.03);
-    roomEnv.dispose();
-    pmrem.dispose();
-    return target;
+  const buildReflections = (): THREE.WebGLRenderTarget | null => {
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      const target = pmrem.fromScene(roomEnv, 0.03);
+      roomEnv.dispose();
+      pmrem.dispose();
+      return target;
+    } catch {
+      return null;
+    }
   };
   let reflections = buildReflections();
-  scene.environment = reflections.texture;
+  scene.environment = reflections?.texture ?? null;
   scene.environmentIntensity = 0.34;
 
   const baseFrustumSize = 13.8;
@@ -1557,7 +1561,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.1);
   sunLight.position.set(-9, 19, 14);
   sunLight.castShadow = true;
-  const shadowRes = isMobile ? 1024 : 2048;
+  const shadowRes = isMobile ? 512 : 2048;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -12;
   sunLight.shadow.camera.right = 12;
@@ -4930,7 +4934,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Which way he's going, and how fast, so the view can get ready for a doorway */
   const spMoving = new THREE.Vector3();
   let camOffReady = false;
-  let settledIn = false;
+  // Never yank the mobile camera automatically at 1.6s while the user is about to move
+  let settledIn = isMobile;
   /** Where the close camera may go in the room he's in: x from and to, z from and to */
   function closeWalls(): [number, number, number, number] | null {
     const { x, z } = biggs.root.position;
@@ -5070,6 +5075,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       : 'showroom';
 
   function setView(view: VillaView) {
+    settledIn = true;
     if (driving) {
       setDriverPov(view === 'eyes');
       return;
@@ -5253,6 +5259,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   const onControlsStart = () => {
+    settledIn = true;
     if (povMode === 'third-person' && !fpPendingEnter) {
       camTransition = null;
       thirdPersonZoomTarget = null;
@@ -5563,6 +5570,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   const onPointerDown = (ev: PointerEvent) => {
+    settledIn = true;
     if (activePointers.size === 0) {
       pointerDownPos.set(ev.clientX, ev.clientY);
       pointerMaxTravel = 0;
@@ -6457,12 +6465,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     window.clearTimeout(contextLostTimer);
     options.onContextLostChange?.(false);
     try {
-      reflections.dispose();
+      reflections?.dispose();
       reflections = buildReflections();
-      scene.environment = reflections.texture;
-      for (const mat of shinyMaterials) mat.envMap = reflections.texture;
-      for (const mat of glossMaterials) mat.envMap = reflections.texture;
-      villa.cobblestoneMat.envMap = reflections.texture;
+      const envTex = reflections?.texture ?? null;
+      scene.environment = envTex;
+      for (const mat of shinyMaterials) mat.envMap = envTex;
+      for (const mat of glossMaterials) mat.envMap = envTex;
+      villa.cobblestoneMat.envMap = envTex;
       renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
       if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
     } catch {
@@ -6686,8 +6695,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // that background draw was heating/crashing phones. It returns the moment
     // he's anywhere with a view out, driving, walking the city, or blending.
     const enclosedPov = isPerspectivePov() && (inStudio() || inCloset()) && !onRoof();
-    const needSkyline =
-      (isPerspectivePov() && !enclosedPov) || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
+    // On mobile, only load/render the 4.4km Nashville city when actually going to the city or up on the roof —
+    // never spike VRAM by building downtown skyscrapers when walking indoors
+    const cityActive =
+      driving !== null || cityWalk || cityVisit !== null || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
+    const needSkyline = isMobile
+      ? cityActive || onRoof()
+      : (isPerspectivePov() && !enclosedPov) || cityActive;
     if (needSkyline) {
       const s = ensureSkyline();
       if (s) {
@@ -6940,10 +6954,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const registerReflectiveMaterial = (mat: any) => {
     if (!mat?.isMeshStandardMaterial) return;
     if (mat.metalness >= 0.5 || (mat.clearcoat ?? 0) >= 0.5) {
-      mat.envMap = reflections.texture;
+      mat.envMap = reflections?.texture ?? null;
       shinyMaterials.add(mat);
     } else if (mat.roughness <= 0.28 || mat.transparent || mat.name === 'gloss' || mat.name === 'stone') {
-      mat.envMap = reflections.texture;
+      mat.envMap = reflections?.texture ?? null;
       glossMaterials.add(mat);
     }
   };
@@ -6953,7 +6967,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
   });
   registerReflectiveMaterial(cars.glass);
-  villa.cobblestoneMat.envMap = reflections.texture;
+  villa.cobblestoneMat.envMap = reflections?.texture ?? null;
   villa.cobblestoneMat.envMapIntensity = 0.16;
 
   // ---------- Lighter to draw ----------
@@ -8691,13 +8705,26 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     warmupTimer = window.setTimeout(() => scheduleWarmup(warmUpCityAndInteriors), 1200);
   }
 
-  // The museum's photos come once the rest of the house is up
+  // Stagger secondary room textures: on mobile, museum photos load lazily only when entering/viewing the museum
+  let museumPhotosRequested = false;
+  const ensureMuseumPhotos = () => {
+    if (museumPhotosRequested || disposed) return;
+    museumPhotosRequested = true;
+    villa.museum.hangPhotos();
+  };
+  let adSpacesTimer = 0;
   const photosTimer = window.setTimeout(() => {
     if (disposed) return;
-    villa.museum.hangPhotos();
+    if (!isMobile) ensureMuseumPhotos();
     villa.jewelry.load();
-    villa.adSpaces.load();
-  }, 3500);
+    if (isMobile) {
+      adSpacesTimer = window.setTimeout(() => {
+        if (!disposed) villa.adSpaces.load();
+      }, 2000);
+    } else {
+      villa.adSpaces.load();
+    }
+  }, isMobile ? 2500 : 3500);
 
   // He goes into the dark of the museum too
   lightAllForGallery(biggs.root, PERSON_IN_GALLERY);
@@ -9528,21 +9555,24 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   let shadowAge = 0;
-  const updateShadows = (dt: number) => {
-    if (isSoftwareGpu) return;
+  const updateShadows = (dt: number): boolean => {
+    if (isSoftwareGpu) return false;
     const moving = isShadowCasterMoving();
-    if (!moving && age >= 6) return;
+    if (!moving && age >= 6) return false;
     shadowAge += dt;
     const every = moving
       ? isMobile
         ? quality > 1
-          ? 0.1
-          : 0.066
+          ? 0.24
+          : 0.16
         : 0.033
+      : isMobile
+      ? 0.35
       : 0.2;
-    if (shadowAge < every) return;
+    if (shadowAge < every) return false;
     shadowAge = 0;
     renderer.shadowMap.needsUpdate = true;
+    return true;
   };
 
   /** Whether a TV in that room could be in the view */
@@ -9717,10 +9747,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.getElapsedTime();
 
-    // You arrive outside, then the camera settles in behind him
+    // You arrive outside, then on desktop the camera gently settles in behind him unless you already moved
     if (!settledIn && elapsed > 1.6) {
       settledIn = true;
-      if (povMode === 'third-person' && !camTransition && waypoints.length === 0 && !holdingFolder && !act) setView('behind');
+      if (povMode === 'third-person' && !camTransition && waypoints.length === 0 && !holdingFolder && !act && !steering && activePointers.size === 0) {
+        setView('behind');
+      }
     }
 
     // 1. Update smooth orthographic camera transition & smooth 3rd-person zoom buttons
@@ -10261,13 +10293,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           mirrorArmed = true;
         } else if (
           mirrorArmed &&
+          holdingItemSpec &&
+          !steering &&
+          walkSpeedCurrent < 0.08 &&
+          !fpDragActive &&
           mirrorGap < 0.6 &&
           waypoints.length === 0 &&
           nextLabel &&
           /mirror/i.test(nextLabel)
         ) {
           mirrorArmed = false;
-          options.onMirrorReached?.(holdingItemSpec?.itemId ?? null);
+          options.onMirrorReached?.(holdingItemSpec.itemId);
         }
       }
 
@@ -10524,6 +10560,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
     const inNashville = (driving !== null && driving.state.y < -10) || cityWalk;
+    const showMuseum = !inNashville && (cutawayEnabled || museumInView());
+    if (showMuseum && !museumPhotosRequested) ensureMuseumPhotos();
     rooms.show(
       inNashville
         ? { loft: false, showroom: false, outside: true, studio: false, museum: false }
@@ -10532,7 +10570,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             showroom: true,
             outside: true,
             studio: cutawayEnabled || studioInView(),
-            museum: cutawayEnabled || museumInView(),
+            museum: showMuseum,
           }
     );
     updateSharpness(activeCam, dt);
@@ -10541,8 +10579,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       frameDeviceIn -= dt;
       if (frameDeviceIn <= 0 && povMode === 'third-person') focusOnDevice();
     }
-    updateShadows(dt);
-    if (!inNashville) updateMirrors(activeCam, dt);
+    const shadowUpdated = updateShadows(dt);
+    // On mobile, never stack a mirror pass on top of a shadow-map pass in the same frame
+    if (!inNashville && !(isMobile && shadowUpdated)) updateMirrors(activeCam, dt);
     renderer.render(scene, activeCam);
 
     // 6. Project world-anchored overhead player HUD coordinates (cached viewport + diffed DOM writes!)
@@ -11317,6 +11356,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setJoystick: (x, y) => {
       if (paused || disposed) return letGoOfJoystick();
       const push = Math.hypot(x, y);
+      if (push > 0.05) settledIn = true;
       const fit = push > 1 ? 1 / push : 1;
       joystick.x = x * fit;
       joystick.y = y * fit;
@@ -11401,6 +11441,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.audioProps.dispose();
       villa.cornerTv.dispose();
       window.clearTimeout(photosTimer);
+      window.clearTimeout(adSpacesTimer);
       window.clearTimeout(warmupTimer);
       const cancelIdle = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
       if (warmupIdle && cancelIdle) cancelIdle(warmupIdle);
@@ -11457,7 +11498,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       releaseCanvas(moteCanvas);
       skyTexture.dispose();
       releaseCanvas(skyCanvas);
-      reflections.dispose();
+      reflections?.dispose();
       renderer.dispose();
       // Hand the GPU context back right away: iOS Safari caps live WebGL
       // contexts, and reopening the house (plus dress-up/shop viewers)

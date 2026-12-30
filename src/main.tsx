@@ -1,3 +1,4 @@
+import './utils/legacyCompat';
 import { Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import heroFrontWebp from './assets/images/hero_front_1600.webp';
@@ -113,12 +114,12 @@ function FirstScreenHeroShell() {
             isMobile
               ? {
                   width: '100vw',
-                  height: '100dvh',
+                  height: '100%',
                   paddingTop: '46px',
                 }
               : {
-                  width: 'min(100vw, calc((100dvh - 48px) * 1080 / 1608))',
-                  height: 'min(calc(100dvh - 48px), calc(100vw * 1608 / 1080))',
+                  width: 'min(100vw, calc((100vh - 48px) * 1080 / 1608))',
+                  height: 'min(calc(100vh - 48px), calc(100vw * 1608 / 1080))',
                   marginTop: '48px',
                 }
           }

@@ -31,7 +31,7 @@ float hash(vec2 p) {
 float soft(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 // Things further off go the color of the sky at the edge of the world, with a whisper of low river mist
 vec3 hazed(vec3 color, vec3 at) {
@@ -91,9 +91,9 @@ vec3 windows(float kind, vec3 tone, vec2 at, vec2 pitch, float seed, float glow,
   if (kind > 11.5) { on = step(0.2, hash(cell + seed)); lamp = vec3(1.0, 0.66, 0.32) * 0.85; }
   if (glow > 0.7) {
     if (kind > 1.5 && kind < 2.5) {
-      float sign = face.z < -0.5 ? number717(cell) : 0.0;
-      on = max(sign, step(0.94, hash(cell + 3.0)) * step(cell.y, 23.0));
-      lamp = mix(lamp * 0.5, vec3(1.3, 1.08, 0.7), sign);
+      float sign717 = face.z < -0.5 ? number717(cell) : 0.0;
+      on = max(sign717, step(0.94, hash(cell + 3.0)) * step(cell.y, 23.0));
+      lamp = mix(lamp * 0.5, vec3(1.3, 1.08, 0.7), sign717);
       blur = 0.0;
     } else { on = 1.0; lamp = tone * 1.05; }
   }

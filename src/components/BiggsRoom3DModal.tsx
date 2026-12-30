@@ -1625,53 +1625,59 @@ export function BiggsRoom3DModal({
     ctrl.setVisits(siteVisitsRef.current ?? null);
     ctrl.setIpodColor(ipodThemeRef.current);
     ctrl.setRuntimeSync(houseSyncRef.current);
-    void fetchSocialMetrics().then((metrics) => {
-      if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
-    });
-    void fetchWallVideos(COVER_COUNT).then((videos) => {
-      if (videos.length > 0 && controllerRef.current === ctrl) {
-        setWallVideos(videos);
-        ctrl.setWallVideos(videos);
-      }
-    });
-
-    void fetchBiggsPosts().then(({ posts, videos }) => {
-      if (controllerRef.current === ctrl) ctrl.setPosts(posts, videos);
-    });
-
-    const stopSchedule = watchLiveSchedule((schedule) => {
-      if (controllerRef.current !== ctrl) return;
-      ctrl.setSchedule(schedule);
-      setTourPins(tourStops(schedule.pins));
-    });
-
-    // An ad past its last day comes down by itself
-    const stopAds = watchVillaAds((all) => {
-      const up = all.filter((ad) => !isVillaAdOver(ad));
-      setVillaAds(up);
-      if (controllerRef.current === ctrl) ctrl.setAds(up);
-    });
-
-    const stopPrice = watchBtcPrice((price) => {
-      setBtcPrice(price);
-      if (controllerRef.current === ctrl) ctrl.setBtcPrice(price);
-    });
+    let feedsActive = true;
+    let stopSchedule: (() => void) | null = null;
+    let stopAds: (() => void) | null = null;
+    let stopPrice: (() => void) | null = null;
+    // Defer non-critical background feeds until the 3D scene has booted and painted smoothly
+    const feedsTimer = window.setTimeout(() => {
+      if (!feedsActive || controllerRef.current !== ctrl) return;
+      void fetchSocialMetrics().then((metrics) => {
+        if (metrics && controllerRef.current === ctrl) ctrl.setSocialStats(metrics);
+      });
+      void fetchWallVideos(COVER_COUNT).then((videos) => {
+        if (videos.length > 0 && controllerRef.current === ctrl) {
+          setWallVideos(videos);
+          ctrl.setWallVideos(videos);
+        }
+      });
+      void fetchBiggsPosts().then(({ posts, videos }) => {
+        if (controllerRef.current === ctrl) ctrl.setPosts(posts, videos);
+      });
+      stopSchedule = watchLiveSchedule((schedule) => {
+        if (controllerRef.current !== ctrl) return;
+        ctrl.setSchedule(schedule);
+        setTourPins(tourStops(schedule.pins));
+      });
+      // An ad past its last day comes down by itself
+      stopAds = watchVillaAds((all) => {
+        const up = all.filter((ad) => !isVillaAdOver(ad));
+        setVillaAds(up);
+        if (controllerRef.current === ctrl) ctrl.setAds(up);
+      });
+      stopPrice = watchBtcPrice((price) => {
+        setBtcPrice(price);
+        if (controllerRef.current === ctrl) ctrl.setBtcPrice(price);
+      });
+    }, 1200);
 
     return () => {
-      stopSchedule();
-      stopAds();
-      stopPrice();
+      feedsActive = false;
+      window.clearTimeout(feedsTimer);
+      stopSchedule?.();
+      stopAds?.();
+      stopPrice?.();
       ctrl.dispose();
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
     };
-    const startTimer = window.setTimeout(() => {
+    const startRaf = window.requestAnimationFrame(() => {
       innerCleanup = initScene();
       setSceneReady(true);
-    }, 30);
+    });
     return () => {
-      window.clearTimeout(startTimer);
+      window.cancelAnimationFrame(startRaf);
       innerCleanup?.();
     };
     // Mount once (or on explicit retry); subsequent updates flow via controller methods below

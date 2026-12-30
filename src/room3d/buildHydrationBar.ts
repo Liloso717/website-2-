@@ -74,31 +74,15 @@ export function buildHydrationBar(): THREE.Group {
     box(0.012, 0.3, L - 0.04, BX + 0.125, Y + up + 0.17, Z, tint(i % 2 ? 0xffb676 : 0x57d6cf, 0.62), 0, glow);
     box(0.02, 0.012, L - 0.04, BX - 0.11, Y + up + 0.33, Z, warm, 0, glow);
   });
-  // Every bottle is the same one, drawn once
-  const one = buildSmoothBottle();
-  const across = 9;
-  const bottles = new THREE.InstancedMesh(one.geometry, one.material as THREE.Material, across * shelves.length + 5);
+  // Single display bottle centered on the middle lit shelf
+  const bottles = buildSmoothBottle();
   bottles.castShadow = false;
   bottles.receiveShadow = false;
-  bottles.frustumCulled = false;
-  const at = new THREE.Matrix4();
-  const spin = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  const size = new THREE.Vector3(1.18, 1.18, 1.18);
-  let n = 0;
-  const stand = (x: number, y: number, z: number, turn: number, tip = 0) => {
-    spin.setFromAxisAngle(up, turn);
-    if (tip) spin.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tip));
-    bottles.setMatrixAt(n++, at.compose(new THREE.Vector3(x, y, z), spin, size));
-  };
   const facing = -Math.PI / 2;
-  shelves.forEach((y) => {
-    for (let i = 0; i < across; i++) stand(BX - 0.03, Y + y, Z - L / 2 + 0.16 + (i * (L - 0.32)) / (across - 1), facing + (rand() - 0.5) * 0.3);
-  });
-  // Three on ice, and two poured for whoever's sitting down
+  bottles.position.set(BX - 0.03, Y + shelves[1], Z);
+  bottles.rotation.y = facing;
+  bottles.scale.setScalar(1.25);
   const iceZ = Z + L / 2 - 0.36;
-  [-0.14, 0, 0.14].forEach((dz, i) => stand(X + 0.02, TOP + 0.05, iceZ + dz, facing + i * 0.4 - 0.4, 0.16 - i * 0.16));
-  BAR.stools.forEach((z) => stand(X - 0.16, TOP, z + 0.13, facing));
 
   // ---------- on the counter: ice, glasses, fruit ----------
   box(0.32, 0.1, 0.56, X + 0.02, TOP + 0.05, iceZ, gold, 0.03, shiny);

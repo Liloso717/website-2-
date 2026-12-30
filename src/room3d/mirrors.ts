@@ -84,9 +84,9 @@ void main() {
  * is redrawn at a time, and only while it's in view and big enough to see something in.
  */
 export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, tidy }: MirrorsOptions): MirrorsHandle {
-  // Tall enough that a mirror filling a phone screen still looks like glass, not a thumbnail
-  const tall = isMobile ? 512 : 640;
-  const floats = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
+  // Keep mobile mirror targets light (256px UnsignedByteType) so moving never spikes mobile VRAM or causes iOS WebGL jetsam
+  const tall = isMobile ? 256 : 640;
+  const floats = !isMobile && (renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float'));
   const view = new THREE.PerspectiveCamera();
   view.matrixAutoUpdate = false;
   const plane = new THREE.Plane();
@@ -112,7 +112,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     return {
       mesh,
       uniforms,
-      wide: Math.max(192, wide),
+      wide: Math.max(isMobile ? 128 : 192, wide),
       middle: new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, z),
       corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld)),
       target: null as THREE.WebGLRenderTarget | null,
@@ -158,6 +158,12 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
   };
 
   const draw = (mirror: Mirror, camera: any, [ax, ay, bx, by]: [number, number, number, number]) => {
+    // On mobile, keep at most one live mirror render target allocated at a time to protect WebGL VRAM
+    if (isMobile && !mirror.target) {
+      for (const other of mirrors) {
+        if (other !== mirror && other.target) forget(other);
+      }
+    }
     mirror.target ??= new THREE.WebGLRenderTarget(mirror.wide, tall, {
       type: floats ? THREE.HalfFloatType : THREE.UnsignedByteType,
       samples: 0,
@@ -207,6 +213,8 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
       mirror.uniforms.picture.value = mirror.target.texture;
       mirror.uniforms.ready.value = 1;
       mirror.age = 0;
+    } catch {
+      forget(mirror);
     } finally {
       renderer.setRenderTarget(null);
       renderer.shadowMap.autoUpdate = shadows;
@@ -219,17 +227,28 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     update: (camera, dt, lively) => {
       camera.updateMatrixWorld();
       let due: { mirror: Mirror; box: [number, number, number, number]; late: number } | null = null;
+      const minSize = isMobile ? 0.18 : 0.11;
       for (const mirror of mirrors) {
         mirror.age += dt;
         const box = covers(mirror, camera);
         const size = box ? Math.max(box[2] - box[0], box[3] - box[1]) / 2 : 0;
-        if (!box || size < 0.11) {
+        if (!box || size < minSize) {
           mirror.unseen += dt;
-          if (mirror.target && mirror.unseen > 4) forget(mirror);
+          if (mirror.target && mirror.unseen > (isMobile ? 2 : 4)) forget(mirror);
           continue;
         }
         mirror.unseen = 0;
-        const every = !lively ? 0.45 : size > 0.35 ? (isMobile ? 0.08 : 0.055) : 0.16;
+        const every = isMobile
+          ? !lively
+            ? 0.85
+            : size > 0.35
+            ? 0.32
+            : 0.55
+          : !lively
+          ? 0.45
+          : size > 0.35
+          ? 0.055
+          : 0.16;
         const late = mirror.age / every;
         if (late >= 1 && (!due || late > due.late)) due = { mirror, box, late };
       }

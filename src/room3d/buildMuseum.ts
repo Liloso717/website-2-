@@ -540,24 +540,49 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     hangPhotos: () => {
       if (hung) return;
       hung = true;
-      hanging.forEach(({ url, material }) => {
-        let gone = false;
-        material.addEventListener('dispose', () => {
-          gone = true;
-          material.map?.dispose();
-        });
-        new THREE.TextureLoader().load(url, (tex: THREE.Texture) => {
-          if (gone) {
-            tex.dispose();
-            return;
-          }
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = isMobileOrLowMemDevice() ? 4 : 8;
-          material.map = tex;
-          material.color.set(0xffffff);
-          material.needsUpdate = true;
-        });
-      });
+      const mobile = isMobileOrLowMemDevice();
+      const loader = new THREE.TextureLoader();
+      const queue = hanging.slice();
+      const maxConcurrent = mobile ? 2 : 4;
+      let active = 0;
+
+      const pump = () => {
+        while (active < maxConcurrent && queue.length > 0) {
+          const item = queue.shift()!;
+          active += 1;
+          let gone = false;
+          item.material.addEventListener('dispose', () => {
+            gone = true;
+            item.material.map?.dispose();
+          });
+          const finish = () => {
+            active -= 1;
+            if (queue.length > 0) {
+              if (mobile) window.setTimeout(pump, 35);
+              else pump();
+            }
+          };
+          loader.load(
+            item.url,
+            (tex: THREE.Texture) => {
+              if (gone) {
+                tex.dispose();
+                finish();
+                return;
+              }
+              tex.colorSpace = THREE.SRGBColorSpace;
+              tex.anisotropy = mobile ? 2 : 8;
+              item.material.map = tex;
+              item.material.color.set(0xffffff);
+              item.material.needsUpdate = true;
+              finish();
+            },
+            undefined,
+            () => finish()
+          );
+        }
+      };
+      pump();
     },
     setVideos: (next) => {
       videos = next.slice(0, COVER_COUNT);

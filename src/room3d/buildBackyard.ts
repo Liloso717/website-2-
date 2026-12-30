@@ -124,7 +124,7 @@ function paintGround(): HTMLCanvasElement {
   const slab = px * 0.62;
   for (let r = 0; r * slab < c.height; r++)
     for (let k = -1; k * slab * 1.6 < c.width; k++) {
-      g.fillStyle = `hsl(${30 + rand() * 10} ${8 + rand() * 5}% ${62 + rand() * 8}%)`;
+      g.fillStyle = `hsl(${30 + rand() * 10}, ${8 + rand() * 5}%, ${62 + rand() * 8}%)`;
       g.fillRect(k * slab * 1.6 + (r % 2 ? slab * 0.8 : 0) + 1, r * slab + 1, slab * 1.6 - 2, slab - 2);
     }
   // Turf, orange by the house and purple at the far end

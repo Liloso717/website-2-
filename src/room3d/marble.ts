@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 /**
  * Mike's floor, from his reference photo: glossy teal epoxy resin with deep
@@ -15,7 +16,7 @@ import * as THREE from 'three';
  * room to room and pane to pane instead of tiling per slab. No mirror
  * render pass — the gloss is clearcoat and environment sheen only.
  */
-const SIZE = 512;
+const getPourSize = () => (isMobileOrLowMemDevice() ? 256 : 512);
 /** How much floor one pour of the texture covers, in metres */
 const SPAN = 11;
 
@@ -37,35 +38,35 @@ function seeded(seed: number) {
  * across x, more down y, so the flow streaks sideways like poured resin.
  * Periodic in both axes, so the texture wraps without a seam.
  */
-function octave(next: () => number, cellsX: number, cellsY: number, into: Float32Array, weight: number) {
+function octave(size: number, next: () => number, cellsX: number, cellsY: number, into: Float32Array, weight: number) {
   const grid = new Float32Array(cellsX * cellsY);
   for (let i = 0; i < grid.length; i++) grid[i] = next();
-  for (let y = 0; y < SIZE; y++) {
-    const gy = (y / SIZE) * cellsY;
+  for (let y = 0; y < size; y++) {
+    const gy = (y / size) * cellsY;
     const y0 = Math.floor(gy);
     const fy = gy - y0;
     const sy = fy * fy * (3 - 2 * fy);
     const row0 = (y0 % cellsY) * cellsX;
     const row1 = ((y0 + 1) % cellsY) * cellsX;
-    for (let x = 0; x < SIZE; x++) {
-      const gx = (x / SIZE) * cellsX;
+    for (let x = 0; x < size; x++) {
+      const gx = (x / size) * cellsX;
       const x0 = Math.floor(gx);
       const fx = gx - x0;
       const sx = fx * fx * (3 - 2 * fx);
       const x1 = (x0 + 1) % cellsX;
       const top = grid[row0 + (x0 % cellsX)] * (1 - sx) + grid[row0 + x1] * sx;
       const bottom = grid[row1 + (x0 % cellsX)] * (1 - sx) + grid[row1 + x1] * sx;
-      into[y * SIZE + x] += (top * (1 - sy) + bottom * sy) * weight;
+      into[y * size + x] += (top * (1 - sy) + bottom * sy) * weight;
     }
   }
 }
 
-function fbm(next: () => number, cellsX: number, cellsY: number, octaves: number) {
-  const field = new Float32Array(SIZE * SIZE);
+function fbm(size: number, next: () => number, cellsX: number, cellsY: number, octaves: number) {
+  const field = new Float32Array(size * size);
   let weight = 0.5;
   let total = 0;
   for (let i = 0; i < octaves; i++) {
-    octave(next, cellsX * 2 ** i, cellsY * 2 ** i, field, weight);
+    octave(size, next, cellsX * 2 ** i, cellsY * 2 ** i, field, weight);
     total += weight;
     weight *= 0.55;
   }
@@ -74,17 +75,17 @@ function fbm(next: () => number, cellsX: number, cellsY: number, octaves: number
 }
 
 /** Bilinear sample of a field, wrapping round the edges */
-function sample(field: Float32Array, x: number, y: number) {
-  const px = ((x % SIZE) + SIZE) % SIZE;
-  const py = ((y % SIZE) + SIZE) % SIZE;
+function sample(size: number, field: Float32Array, x: number, y: number) {
+  const px = ((x % size) + size) % size;
+  const py = ((y % size) + size) % size;
   const x0 = Math.floor(px);
   const y0 = Math.floor(py);
   const fx = px - x0;
   const fy = py - y0;
-  const x1 = (x0 + 1) % SIZE;
-  const y1 = (y0 + 1) % SIZE;
-  const top = field[y0 * SIZE + x0] * (1 - fx) + field[y0 * SIZE + x1] * fx;
-  const bottom = field[y1 * SIZE + x0] * (1 - fx) + field[y1 * SIZE + x1] * fx;
+  const x1 = (x0 + 1) % size;
+  const y1 = (y0 + 1) % size;
+  const top = field[y0 * size + x0] * (1 - fx) + field[y0 * size + x1] * fx;
+  const bottom = field[y1 * size + x0] * (1 - fx) + field[y1 * size + x1] * fx;
   return top * (1 - fy) + bottom * fy;
 }
 
@@ -100,23 +101,26 @@ const STOPS: [number, [number, number, number]][] = [
 ];
 
 function pourEpoxy(): THREE.CanvasTexture {
+  const mobile = isMobileOrLowMemDevice();
+  const size = getPourSize();
+  const scale = size / 512;
   const next = seeded(717);
   // Two warp fields bend the pour; the base and fine fields are the swirls
-  const warpX = fbm(next, 2, 5, 5);
-  const warpY = fbm(next, 2, 5, 5);
-  const base = fbm(next, 2, 4, 4);
-  const fine = fbm(next, 4, 9, 3);
+  const warpX = fbm(size, next, 2, 5, mobile ? 4 : 5);
+  const warpY = fbm(size, next, 2, 5, mobile ? 4 : 5);
+  const base = fbm(size, next, 2, 4, 4);
+  const fine = fbm(size, next, 4, 9, 3);
 
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(SIZE, SIZE);
+  const image = ctx.createImageData(size, size);
   const data = image.data;
-  for (let y = 0; y < SIZE; y++) {
-    for (let x = 0; x < SIZE; x++) {
-      const i = y * SIZE + x;
-      const flow = sample(base, x + (warpX[i] - 0.5) * 260, y + (warpY[i] - 0.5) * 150);
-      const detail = sample(fine, x + (warpX[i] - 0.5) * 160, y + (warpY[i] - 0.5) * 90);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const flow = sample(size, base, x + (warpX[i] - 0.5) * 260 * scale, y + (warpY[i] - 0.5) * 150 * scale);
+      const detail = sample(size, fine, x + (warpX[i] - 0.5) * 160 * scale, y + (warpY[i] - 0.5) * 90 * scale);
       const t = Math.min(1, Math.max(0, (flow - 0.5) * 1.5 + (detail - 0.5) * 0.3 + 0.48));
       // Wide soft dark veins where the flow folds, pale wisps on the crests
       const band = Math.abs(Math.sin((flow * 3.4 + detail * 0.8) * Math.PI));
@@ -143,12 +147,11 @@ function pourEpoxy(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  // Floors are nearly always seen at a slant, so keep the swirls sharp across the room, phone included
-  texture.anisotropy = 8;
+  texture.anisotropy = mobile ? 2 : 8;
   return texture;
 }
 
-/** The pour is made once and shared by the floors and the walls */
+/** The pour is made once per live scene and shared by the floors and the walls */
 let sharedPour: THREE.CanvasTexture | undefined;
 const pour = () => (sharedPour ??= pourEpoxy());
 
@@ -177,7 +180,7 @@ export function createMarbleFloors(): MarbleFloors {
           `
   {
     vec2 at = vFloor / ${SPAN.toFixed(2)};
-    vec4 poured = textureGrad(epoxy, at, dFdx(at), dFdy(at));
+    vec4 poured = texture2D(epoxy, at);
     diffuseColor.rgb *= poured.rgb;
   }`
         );
@@ -186,7 +189,10 @@ export function createMarbleFloors(): MarbleFloors {
   };
 
   const white = lay();
-  white.addEventListener('dispose', () => picture.value.dispose());
+  white.addEventListener('dispose', () => {
+    if (sharedPour === picture.value) sharedPour = undefined;
+    picture.value.dispose();
+  });
   return { white, checked: white };
 }
 
@@ -241,14 +247,21 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
   const blankCtx = blank.getContext('2d')!;
   blankCtx.fillStyle = '#33afb7';
   blankCtx.fillRect(0, 0, 1, 1);
-  const stripes: { value: THREE.Texture } = { value: new THREE.CanvasTexture(blank) };
+  const blankTex = new THREE.CanvasTexture(blank);
+  blankTex.colorSpace = THREE.SRGBColorSpace;
+  const stripes: { value: THREE.Texture } = { value: blankTex };
+  let matDisposed = false;
   new THREE.TextureLoader().load(
     STRIPES,
     (tex: THREE.Texture) => {
+      if (matDisposed) {
+        tex.dispose();
+        return;
+      }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      // The long walls are mostly seen at a slant, so keep the stripes sharp down their length, phone included
-      tex.anisotropy = 8;
+      tex.anisotropy = isMobileOrLowMemDevice() ? 2 : 8;
+      blankTex.dispose();
       stripes.value = tex;
     },
     undefined,
@@ -270,6 +283,17 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     transparent: !solid,
     opacity: 1,
     depthWrite: solid,
+  });
+  mat.addEventListener('dispose', () => {
+    matDisposed = true;
+    if (sharedWall === mat) sharedWall = undefined;
+    if (sharedSolidFloor === mat) sharedSolidFloor = undefined;
+    if (sharedSeeThroughFloor === mat) sharedSeeThroughFloor = undefined;
+    if (sharedPour === epoxy.value) {
+      sharedPour = undefined;
+      epoxy.value.dispose();
+    }
+    stripes.value.dispose();
   });
   mat.customProgramCacheKey = () =>
     solid ? 'solid-tiger-epoxy-floor' : strongPrint ? 'epoxy-tiger-floor' : 'epoxy-tiger-wall';
@@ -296,9 +320,9 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     // flat surfaces (the pool deck, the patio) are poured in plan, like a floor
     float along = abs(facing.x) > abs(facing.z) ? -sign(facing.x) * vWallAt.z : sign(facing.z) * vWallAt.x;
     vec2 at = abs(facing.y) > 0.7 ? vWallAt.xz : vec2(along, vWallAt.y);
-    vec4 poured = textureGrad(epoxy, at / ${SPAN.toFixed(2)}, dFdx(at / ${SPAN.toFixed(2)}), dFdy(at / ${SPAN.toFixed(2)}));
+    vec4 poured = texture2D(epoxy, at / ${SPAN.toFixed(2)});
     vec2 printAt = vec2(at.x / ${(strongPrint ? 1.28 : STRIPE_REPEAT.wide).toFixed(3)}, at.y / ${(strongPrint ? 1.35 : STRIPE_REPEAT.high).toFixed(3)});
-    vec4 print = textureGrad(stripes, printAt, dFdx(printAt), dFdy(printAt));
+    vec4 print = texture2D(stripes, printAt);
     // The print is dark stripes on teal: the dark part is the tiger, kept in
     // its own colour and near-solid; the teal field gives way to the pour.
     // On floors the stripes go near-black with a wider mask (see above), or

@@ -51,7 +51,7 @@ function paintTurf(ground: { w: number; l: number }, seal: number): HTMLCanvasEl
   for (let row = 0; row * slab < c.height; row++) {
     for (let col = -1; col * slab * 1.6 < c.width; col++) {
       const l = 50 + rand() * 9;
-      g.fillStyle = `hsl(${24 + rand() * 14} ${7 + rand() * 6}% ${l}%)`;
+      g.fillStyle = `hsl(${24 + rand() * 14}, ${7 + rand() * 6}%, ${l}%)`;
       g.fillRect(col * slab * 1.6 + (row % 2 ? slab * 0.8 : 0) + 1.5, row * slab + 1.5, slab * 1.6 - 3, slab - 3);
     }
   }

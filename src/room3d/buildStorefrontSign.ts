@@ -104,16 +104,26 @@ export function buildCoatedLogo(wide: number): THREE.Mesh {
       polygonOffset: true,
       polygonOffsetFactor: -2,
     });
-    coated = { mat, ready: false, waiting: [] };
+    const entry = { mat, ready: false, waiting: [] as THREE.Mesh[] };
+    coated = entry;
+    let entryDisposed = false;
+    mat.addEventListener('dispose', () => {
+      entryDisposed = true;
+      if (coated === entry) coated = undefined;
+    });
     new THREE.TextureLoader().load(logoUrl, (tex: THREE.Texture) => {
+      if (entryDisposed) {
+        tex.dispose();
+        return;
+      }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
       mat.map = tex;
       mat.emissiveMap = tex;
       mat.needsUpdate = true;
-      coated!.ready = true;
-      coated!.waiting.forEach((mesh) => (mesh.visible = true));
-      coated!.waiting = [];
+      entry.ready = true;
+      entry.waiting.forEach((mesh) => (mesh.visible = true));
+      entry.waiting = [];
       mat.addEventListener('dispose', () => tex.dispose());
     });
   }
